@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -8,6 +9,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestKanjiQuizRoundTrip(t *testing.T) {
@@ -102,5 +105,63 @@ func TestKanjiDisabledWithoutQuiz(t *testing.T) {
 	h.kanjiQuiz = nil
 	if rec := serveStatus(h.handleQuiz, "/ui/quiz?kind=kanji", nil); rec.Code != 501 {
 		t.Errorf("quiz status %d, want 501", rec.Code)
+	}
+}
+
+func TestKanjiEmptyLevelRendersKanjiUnavailable(t *testing.T) {
+	store, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
+	}
+	t.Cleanup(func() { store.Close() })
+
+	cat := domain.DefaultCatalog()
+	quizzes := practice.BuildQuizzes(cat)
+	h, err := newHandler(Params{
+		Quiz:      quizzes.Kana,
+		WordQuiz:  quizzes.Word,
+		KanjiQuiz: quizzes.Kanji,
+		Scheduler: practice.NewScheduler(store),
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(func() { h.sessions.Close() })
+	putSession(t, h.sessions, "test-session", 0)
+
+	got := decodeEnvelope[struct{}](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=read&set=n3", nil))
+	if got.View != "kanji_unavailable" {
+		t.Fatalf("view = %q, want kanji_unavailable for empty N3 kanji level", got.View)
+	}
+}
+
+func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
+	h := newTestHandler(t)
+	got := decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
+		"kind":      {"kanji"},
+		"direction": {"read"},
+		"set":       {"n5"},
+		"key":       {"日"},
+		"picked":    {"WRONG"},
+		"expected":  {"ひ"},
+	})).Data
+	if got.Correct || got.Answer != "ひ" || got.Speech != "ひ" {
+		t.Errorf("wrong read with valid expected = %+v, want Answer=ひ Speech=ひ", got)
+	}
+
+	forged := decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
+		"kind":      {"kanji"},
+		"direction": {"read"},
+		"set":       {"n5"},
+		"key":       {"日"},
+		"picked":    {"WRONG"},
+		"expected":  {"FORGED"},
+	})).Data
+	if forged.Correct || forged.Answer != "ニチ" || forged.Speech != "にち" {
+		t.Errorf("wrong read with forged expected = %+v, want Answer=ニチ Speech=にち", forged)
 	}
 }

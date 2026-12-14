@@ -199,3 +199,32 @@ func TestMockExamWithBuiltInData(t *testing.T) {
 		}
 	}
 }
+
+func TestMockExamNilWordsAndStemOnlyEligibility(t *testing.T) {
+	empty := NewMockExamBuilder(nil, nil, nil, nil).Build(domain.SetN5)
+	if len(empty.Questions) != 0 {
+		t.Fatalf("nil words produced %d questions, want 0", len(empty.Questions))
+	}
+
+	words := []domain.Word{
+		{Kanji: "高い", Kana: "たかい", Level: domain.LevelN5},
+		{Kanji: "山川", Kana: "やま", Level: domain.LevelN5},
+		{Kanji: "木火", Kana: "きか", Level: domain.LevelN5},
+		{Kanji: "水土", Kana: "みず", Level: domain.LevelN5},
+		{Kanji: "金石", Kana: "かね", Level: domain.LevelN5},
+	}
+	b := NewMockExamBuilder(NewWordQuiz(words), nil, nil, nil)
+	exam := b.Build(domain.SetN5)
+	var orthographyKeys []string
+	for _, q := range exam.Questions {
+		if q.Section == MockKanjiReading && q.Key == "高い\tたかい" {
+			t.Fatal("stem-only word appeared in kanji_reading")
+		}
+		if q.Section == MockOrthography {
+			orthographyKeys = append(orthographyKeys, q.Key)
+		}
+	}
+	if !slices.Contains(orthographyKeys, "高い\tたかい") {
+		t.Fatalf("stem-only word skipped by kanji_reading was excluded from orthography: %v", orthographyKeys)
+	}
+}

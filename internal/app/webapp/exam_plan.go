@@ -67,14 +67,19 @@ func (h *Handler) handleExamPlan(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			keys := h.vocabPoolKeys[set]
-			count := 0
-			for _, key := range keys {
-				if _, ok := learned[key]; ok {
-					count++
+			if len(keys) == 0 {
+				v.Error = localeText(r, "No vocabulary is loaded for this JLPT level yet.", "目前尚未載入這個 JLPT 等級的單字資料。")
+			} else {
+				marks := h.scheduler.MarksFor(r.Context(), userID)
+				count := 0
+				for _, key := range keys {
+					if _, ok := learned[key]; ok || marks[key] == domain.MarkKnown {
+						count++
+					}
 				}
+				v = examPlan(len(keys), count, days, minutes)
+				v.Set, v.Date, v.Minutes = string(set), r.URL.Query().Get("date"), minutes
 			}
-			v = examPlan(len(keys), count, days, minutes)
-			v.Set, v.Date, v.Minutes = string(set), r.URL.Query().Get("date"), minutes
 		}
 	}
 	if err := h.render(w, r, "exam_plan", v); err != nil {

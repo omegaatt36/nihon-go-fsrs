@@ -147,6 +147,17 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1) // SQLite is single-writer, so extra connections risk "database is locked"
 
+	if _, err := db.ExecContext(ctx, "PRAGMA busy_timeout = 5000;"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("sqlite: set busy_timeout: %w", err)
+	}
+	if path != ":memory:" {
+		if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL;"); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("sqlite: set journal_mode=WAL: %w", err)
+		}
+	}
+
 	if err := migrate(ctx, db); err != nil {
 		db.Close()
 		return nil, err

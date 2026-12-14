@@ -44,8 +44,10 @@ func main() {
 			}
 		}
 		fmt.Printf("%s: %d articles, %d sentences, %d ruby pairs, automatic ruby: %t\n", source.Name, len(feed.Articles), count, ruby, source.AutoRuby)
-		first := feed.Articles[0]
-		fmt.Printf("  First item: %s · %s\n  %s\n", first.Published.Format(time.DateOnly), first.Title, first.URL)
+		if len(feed.Articles) > 0 {
+			first := feed.Articles[0]
+			fmt.Printf("  First item: %s · %s\n  %s\n", first.Published.Format(time.DateOnly), first.Title, first.URL)
+		}
 	}
 	if failed {
 		os.Exit(1)

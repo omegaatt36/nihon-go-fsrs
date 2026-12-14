@@ -110,7 +110,8 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 	}
 	direction := domain.KanjiDirection(r.URL.Query().Get("direction")).Default()
 	set := kanjiSetOf(r.URL.Query().Get("set"))
-	pick := h.scheduler.KanjiPicker(r.Context(), userID, direction, time.Now())
+	now := time.Now()
+	pick := h.scheduler.KanjiPicker(r.Context(), userID, direction, now)
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// A retry link names its kanji; widen to every level so it is always found.
 		set = domain.SetAllWords
@@ -118,11 +119,22 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 	}
 	q, ok := h.kanjiQuiz.Generate(direction, set, pick)
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		if h.planSpent(r, userID, now) {
+			h.renderPlanUnavailable(w, r)
+		} else {
+			h.renderKanjiUnavailable(w, r)
+		}
 		return
 	}
 	if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(q, kanjiNextHref(direction, set), false)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+func (h *Handler) renderKanjiUnavailable(w http.ResponseWriter, r *http.Request) {
+	if err := h.render(w, r, "kanji_unavailable", nil); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render kanji-unavailable", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
@@ -151,7 +163,11 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 		isCorrect = item.Accepts(picked)
 		answer = picked
 		if !isCorrect {
-			answer = item.PrimaryReadings()[0]
+			if expected := r.PostFormValue("expected"); expected != "" && item.Accepts(expected) {
+				answer = expected
+			} else {
+				answer = item.PrimaryReadings()[0]
+			}
 		}
 	}
 

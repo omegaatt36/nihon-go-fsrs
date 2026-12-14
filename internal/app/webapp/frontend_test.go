@@ -14,7 +14,7 @@ func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
 	h := newGuestEntryHandler(t, false)
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
-	for _, path := range []string{"/ui/", "/ui/home", "/ui/params?kind=kana", "/ui/browse/item?key=test", "/ui/reading?source=n5&id=test"} {
+	for _, path := range []string{"/ui/", "/ui/home", "/ui/params?kind=kana", "/ui/browse/item?key=test", "/ui/reading?source=n5&id=test", "/ui/courses", "/ui/course?id=1"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -26,7 +26,7 @@ func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
 			}
 		})
 	}
-	for _, path := range []string{"/ui/missing", "/ui/api/missing", "/ui/_app/missing.js", "/ui/static/missing.css", "/ui/static/audio/missing.mp3"} {
+	for _, path := range []string{"/ui/mock?set=n5", "/ui/missing", "/ui/api/missing", "/ui/_app/missing.js", "/ui/static/missing.css", "/ui/static/audio/missing.mp3"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -38,6 +38,16 @@ func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
 			}
 		})
 	}
+	t.Run("mock SPA route enabled when mockExams configured", func(t *testing.T) {
+		mockHandler := newTestHandler(t)
+		mockMux := http.NewServeMux()
+		mockHandler.registerRoutes(mockMux)
+		rec := httptest.NewRecorder()
+		mockMux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/mock?set=n5", nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/ui/_app/") {
+			t.Fatalf("mock status=%d; expected SvelteKit entry: %s", rec.Code, rec.Body.String())
+		}
+	})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/health", nil))
 	if rec.Code != 200 || rec.Body.String() != "ok" {

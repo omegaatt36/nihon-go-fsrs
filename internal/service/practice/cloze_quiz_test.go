@@ -143,3 +143,20 @@ func TestClozeQuizDistractorScriptMatchesBlank(t *testing.T) {
 		}
 	}
 }
+
+func TestClozeQuizReturnsFalseWhenDistractorsAreInsufficient(t *testing.T) {
+	sentences := []domain.ClozeSentence{
+		{Key: "食\tたべる", Level: domain.LevelN5, Prefix: "パンを", Answer: "食", Suffix: "1。", KanjiBlank: true},
+		{Key: "食\tたべる", Level: domain.LevelN5, Prefix: "パンを", Answer: "食", Suffix: "2。", KanjiBlank: true},
+		{Key: "飲\tのむ", Level: domain.LevelN5, Prefix: "水を", Answer: "飲", Suffix: "3。", KanjiBlank: true},
+		{Key: "飲\tのむ", Level: domain.LevelN5, Prefix: "水を", Answer: "飲", Suffix: "4。", KanjiBlank: true},
+	}
+	words := []domain.Word{
+		{Kanji: "食", Kana: "たべる", Level: domain.LevelN5},
+		{Kanji: "飲", Kana: "のむ", Level: domain.LevelN5},
+	}
+	q := NewClozeQuiz(sentences, words)
+	if _, ok := q.GeneratePlanned(domain.SetN5, FocusClozePicker("食\tたべる")); ok {
+		t.Fatal("expected GeneratePlanned to return ok=false when fewer than 3 distractors exist")
+	}
+}

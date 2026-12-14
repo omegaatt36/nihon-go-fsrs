@@ -111,10 +111,15 @@ func summaryAgainHref(r *http.Request) string {
 			set = domain.SetAllWords
 		}
 		return clozeNextHref(set, InputMode(r.PostFormValue("input")))
+	case "sentence":
+		scope, scoped := parseCourseScope(r.PostForm)
+		return sentenceNextHref(scope, scoped)
 	case "grammar":
-		return grammarNextHref(courseScope{}, false)
+		scope, scoped := parseCourseScope(r.PostForm)
+		return grammarNextHref(scope, scoped)
 	case "order":
-		return orderNextHref(courseScope{}, false)
+		scope, scoped := parseCourseScope(r.PostForm)
+		return orderNextHref(scope, scoped)
 	case "counter":
 		return counterNextHref(counterGroupOf(r.PostFormValue("group")))
 	case "kanji":
