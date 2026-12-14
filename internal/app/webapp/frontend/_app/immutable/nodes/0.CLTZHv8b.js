@@ -1,1 +1,0 @@
-import{D as e,O as t,S as n,U as r}from"../chunks/C5dZauMn.js";var i=Object.defineProperty,a=((e,t)=>{let n={};for(var r in e)i(n,r,{get:e[r],enumerable:!0});return t||i(n,Symbol.toStringTag,{value:`Module`}),n})({ssr:()=>!1});function o(i,a){var o=t(),s=r(o);n(s,()=>a.children),e(i,o)}export{o as component,a as universal};
