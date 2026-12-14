@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,7 +18,8 @@ import (
 )
 
 const (
-	geminiAuthTokensURL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens"
+	defaultGeminiLiveModel = "gemini-4-live"
+	geminiAuthTokensURL    = "https://generativelanguage.googleapis.com/v1beta/auth_tokens"
 	// liveSessionTTL is the token's expireTime, the server-side cap on one
 	// conversation's length and so on its cost.
 	liveSessionTTL = 15 * time.Minute
@@ -121,6 +123,10 @@ func (e *liveEndpoint) finishReservation(userID int64, success bool, now time.Ti
 }
 
 func newLiveEndpoint(apiKey, model string, digester *practice.Digester) *liveEndpoint {
+	model = strings.TrimSpace(model)
+	if model == "" {
+		model = defaultGeminiLiveModel
+	}
 	return &liveEndpoint{
 		apiKey:   apiKey,
 		model:    model,
