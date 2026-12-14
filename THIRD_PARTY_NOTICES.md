@@ -23,6 +23,13 @@ redistributed in this repository.
   character library's terms of use—including displaying voice credit (for the
   default style `--speaker=2`, e.g., `VOICEVOX:四国めたん`) if you distribute or
   publicly host generated audio.
+- **Optional Open Data Pack Sources (`cmd/pack-jmdict` / `task pack-open`, downloaded at user runtime only)**
+  Generated data packs under `--data-dir` remain separate from the MIT-licensed
+  application code and emit a local `ATTRIBUTION.md` file covering their
+  upstream open-data licenses:
+  - **EDRDG JMdict** (`JMdict_e.gz`) — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (Electronic Dictionary Research and Development Group)
+  - **Tatoeba Corpus & Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `cmn_sentences.tsv.bz2`, `links.tar.bz2`) — [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)
+  - **open-anki-jlpt-decks** (`n5.csv`–`n1.csv`) — MIT repository packaging Jonathan Waller's [tanos.co.uk/jlpt](https://www.tanos.co.uk/jlpt/) lists (**CC-BY**)
 
 ## Core Go Dependencies (see `go.mod`)
 

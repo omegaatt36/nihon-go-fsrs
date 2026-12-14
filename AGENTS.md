@@ -28,6 +28,7 @@ work is done:
 | `task frontend-verify` | rebuild and compare all committed frontend output |
 | `task run-web` | dev-mode Mini App on :7003, no bot/Telegram needed |
 | `task sqlc` | regenerate `internal/repository/sqlite/sqlitedb` after editing `queries.sql`/`schema.sql` |
+| `task pack-open` / `pack-jmdict` | download open JMdict + Tatoeba + JLPT CSVs and generate `./tmp/open-pack` |
 | `task pack-anki` / `gen-particles` / `gen-cloze` / `gen-kana-audio` | build external Data Pack JSONs and audio clips into `--data-dir` / `--audio-dir` |
 
 - **Always run `task fmt` after editing code** so formatting matches the
@@ -52,9 +53,10 @@ Pragmatic clean layering; dependency direction points inward only:
 - `cmd/web`, `cmd/bot` — binaries (web-only vs web + Telegram launch bot);
   each loads the optional `--data-dir` Data Pack (`datapack.Load`) and wires the
   SQLite store into `ProgressRepository`.
-- `cmd/pack-anki`, `cmd/gen-particles`, `cmd/gen-cloze`, `cmd/gen-kana-audio`,
-  `cmd/check-reading` — standalone offline tools for building external Data
-  Packs and verifying reading feeds.
+- `cmd/pack-jmdict`, `cmd/pack-anki`, `cmd/gen-particles`, `cmd/gen-cloze`,
+  `cmd/gen-kana-audio`, `cmd/check-reading` — standalone offline tools for
+  building open-licensed or user-supplied external Data Packs and verifying
+  reading feeds.
 - `bootstrap/` — shared `urfave/cli` entry point for `cmd/web` and `cmd/bot`.
 - `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
 - `internal/app/bot` — Telegram bot layer (start button, reminders, admin).

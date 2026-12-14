@@ -60,6 +60,24 @@ tasks:
     cmds:
       - golangci-lint run ./...
 
+  # Build an open-licensed external data pack (words.json + ATTRIBUTION.md) from
+  # EDRDG JMdict, open-anki-jlpt-decks CSVs, and Tatoeba sentence archives into
+  # --data-dir (default ./tmp/open-pack). Pass `-- --lang=zh-TW` for Traditional
+  # Chinese glosses/examples when available.
+  pack-jmdict:
+    cmds:
+      - go run ./cmd/pack-jmdict --download --data-dir={{.DATA_DIR | default "tmp/open-pack"}} {{.CLI_ARGS}}
+
+  # Build a complete open-licensed N5-N1 data pack (words.json + particles.json +
+  # cloze.json + ATTRIBUTION.md) into ./tmp/open-pack without any proprietary decks.
+  pack-open:
+    vars:
+      DATA_DIR: '{{.DATA_DIR | default "tmp/open-pack"}}'
+    cmds:
+      - go run ./cmd/pack-jmdict --download --data-dir={{.DATA_DIR}} {{.CLI_ARGS}}
+      - go run ./cmd/gen-particles --data-dir={{.DATA_DIR}}
+      - go run ./cmd/gen-cloze --data-dir={{.DATA_DIR}}
+
   # Build an external data pack's words.json and deduplicated mp3 clips from
   # user-supplied *.apkg Anki decks. Pass explicit .apkg paths or flags via
   # `--` (for example: `task pack-anki -- --data-dir=./tmp/data-pack deck.apkg`).

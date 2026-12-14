@@ -98,3 +98,25 @@ func TestAdjectivePoolCoversBothClassesAtN5(t *testing.T) {
 		t.Errorf("N5 adjectives = %v, want both classes represented", counts)
 	}
 }
+
+func TestClassifyAdjectiveEnglishPOSTags(t *testing.T) {
+	cases := []struct {
+		name  string
+		w     Word
+		class AdjClass
+		ok    bool
+	}{
+		{"english i-adj", Word{Kanji: "高い", Kana: "たかい", Simple: "[i-adj] high; expensive"}, AdjI, true},
+		{"english i-adj requires trailing i", Word{Kanji: "綺麗", Kana: "きれい", Simple: "[i-adj] pretty"}, 0, false},
+		{"english na-adj", Word{Kanji: "静か", Kana: "しずか", Simple: "[na-adj] quiet"}, AdjNa, true},
+		{"english noun not adjective", Word{Kanji: "本", Kana: "ほん", Simple: "[n] book"}, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := ClassifyAdjective(tc.w)
+			if ok != tc.ok || (ok && got != tc.class) {
+				t.Errorf("ClassifyAdjective(%+v) = (%v, %v), want (%v, %v)", tc.w, got, ok, tc.class, tc.ok)
+			}
+		})
+	}
+}

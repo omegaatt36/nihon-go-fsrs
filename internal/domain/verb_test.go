@@ -567,3 +567,26 @@ func TestVerbFormsCoversEveryValidForm(t *testing.T) {
 		}
 	}
 }
+
+func TestIsVerbEnglishPOSTags(t *testing.T) {
+	cases := []struct {
+		name string
+		w    Word
+		want bool
+	}{
+		{"godan transitive", Word{Kanji: "書く", Kana: "かく", Simple: "[v5・vt] write"}, true},
+		{"ichidan intransitive", Word{Kanji: "起きる", Kana: "おきる", Simple: "[v1・vi] get up"}, true},
+		{"kuru irregular", Word{Kanji: "来る", Kana: "くる", Simple: "[vk] come"}, true},
+		{"suru irregular", Word{Kanji: "愛する", Kana: "あいする", Simple: "[vs-i] love"}, true},
+		{"suru noun ending in godan kana rejected", Word{Kanji: "旅行", Kana: "りょこう", Simple: "[n・suru] travel"}, false},
+		{"plain noun rejected", Word{Kanji: "本", Kana: "ほん", Simple: "[n] book"}, false},
+		{"unlisted non-dictionary ending rejected", Word{Kanji: "勉強", Kana: "べんきょう", Simple: "[n・suru] study"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsVerb(tc.w); got != tc.want {
+				t.Errorf("IsVerb(%+v) = %v, want %v", tc.w, got, tc.want)
+			}
+		})
+	}
+}
