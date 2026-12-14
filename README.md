@@ -8,19 +8,19 @@ binary so you can run immediately out of the box or plug in your own data pack.
 
 ## Quick start
 
-Run the published image with one local account, no Telegram needed:
+Run the current source checkout with one local account. Install the build
+tools listed in [CONTRIBUTING.md](CONTRIBUTING.md), then run the following
+from the repository root.
 
 ```sh
-docker run --rm -p 127.0.0.1:7003:7003 \
-  -e LOCAL_USER_ID=1 \
-  -e DB_PATH=/data/nihon-go.db \
-  -e TZ=Asia/Tokyo \
-  -v nihon-go-data:/data \
-  ghcr.io/omegaatt36/nihon-go-fsrs:latest
+task build
+mkdir -p tmp
+BOT_TOKEN= TZ=Asia/Tokyo ./build/bot \
+  --local-user-id=1 --ui-listen=127.0.0.1:7003 --db-path=./tmp/nihon-go.db
 ```
 
 Open <http://localhost:7003/ui/> and tap **Start learning**. Progress is kept
-in the `nihon-go-data` volume. The app starts with the built-in kana, ~200
+in `./tmp/nihon-go.db`. The app starts with the built-in kana, ~200
 beginner words, ~100 N5 kanji and the graded readings; see
 [External Data Packs](#out-of-the-box-vs-external-data-packs) to add more.
 
@@ -40,7 +40,7 @@ beginner words, ~100 N5 kanji and the graded readings; see
 | empty `ALLOWED_TELEGRAM_IDS` | Anyone, as a temporary guest (guest progress is purged and cannot be moved to an account) |
 | `cmd/web --dev-mode` | The dev user, with a login code printed in the terminal |
 
-Without `BOT_TOKEN` the image runs the web app alone. Set `BOT_LOCALE=zh-TW`
+Without `BOT_TOKEN` the app runs in web-only mode. Set `BOT_LOCALE=zh-TW`
 to make Traditional Chinese the bot's default for learners who never picked a
 language (default `en`). The bot refreshes its Telegram command menu every
 time it starts.

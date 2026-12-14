@@ -6,7 +6,7 @@ rules, and they apply to people as much as to coding agents.
 
 ## Setup
 
-- Go 1.27 (see `go.mod`), Node.js 22 or newer with npm, and
+- Go 1.27 (see `go.mod`), Node.js 26 with npm as used in CI, and
   [go-task](https://taskfile.dev/).
 - `task frontend` installs the frontend toolchain and builds it.
 - `task run-web` starts a dev server on <http://localhost:7003/ui/> and prints a
