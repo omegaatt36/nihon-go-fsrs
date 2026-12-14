@@ -1,6 +1,6 @@
-// Command pack-jmdict builds an openly licensed external data pack (words.json
-// and ATTRIBUTION.md) from EDRDG JMdict, open-anki-jlpt-decks JLPT N5-N1 CSVs,
-// and Tatoeba example sentence archives.
+// Command pack-jmdict builds an openly licensed external data pack (words.json,
+// kanji.json and ATTRIBUTION.md) from EDRDG JMdict and KANJIDIC2,
+// open-anki-jlpt-decks JLPT N5-N1 CSVs, and Tatoeba example sentence archives.
 package main
 
 import (
@@ -34,6 +34,8 @@ type config struct {
 	jlptDir    string
 	tatoebaDir string
 	noExamples bool
+	kanjidic   string
+	noKanji    bool
 	lang       string
 	maxWords   int
 	logW       io.Writer
@@ -49,17 +51,21 @@ type packSummary struct {
 	Verbs       int
 	Adjectives  int
 	WithExample int
+	Kanji       int
+	KanjiLevels map[domain.JLPTLevel]int
 }
 
 func main() {
 	var cfg config
-	flag.StringVar(&cfg.dataDir, "data-dir", filepath.Join("tmp", "open-pack"), "output directory receiving words.json and ATTRIBUTION.md")
+	flag.StringVar(&cfg.dataDir, "data-dir", filepath.Join("tmp", "open-pack"), "output directory receiving words.json, kanji.json and ATTRIBUTION.md")
 	flag.StringVar(&cfg.cacheDir, "cache-dir", filepath.Join("tmp", "jmdict-cache"), "directory storing downloaded or cached upstream archives")
-	flag.BoolVar(&cfg.download, "download", false, "download missing JMdict, JLPT CSV, and Tatoeba files into --cache-dir")
+	flag.BoolVar(&cfg.download, "download", false, "download missing JMdict, KANJIDIC2, JLPT CSV, and Tatoeba files into --cache-dir")
 	flag.StringVar(&cfg.jmdictPath, "jmdict", "", "path to JMdict_e.gz or JMdict_e.xml (default <cache-dir>/JMdict_e.gz)")
 	flag.StringVar(&cfg.jlptDir, "jlpt-dir", "", "directory containing n5.csv..n1.csv (default <cache-dir>/jlpt)")
 	flag.StringVar(&cfg.tatoebaDir, "tatoeba-dir", "", "directory containing Tatoeba archives (default <cache-dir>/tatoeba)")
 	flag.BoolVar(&cfg.noExamples, "no-examples", false, "skip Tatoeba example sentence matching")
+	flag.StringVar(&cfg.kanjidic, "kanjidic", "", "path to kanjidic2.xml.gz or kanjidic2.xml (default <cache-dir>/kanjidic2.xml.gz)")
+	flag.BoolVar(&cfg.noKanji, "no-kanji", false, "skip KANJIDIC2 and emit no kanji.json")
 	flag.StringVar(&cfg.lang, "lang", "en", "gloss and example preference: en or zh-TW")
 	flag.IntVar(&cfg.maxWords, "max-words", 0, "optional cap on emitted words (0 = unlimited)")
 	flag.Parse()
@@ -89,6 +95,9 @@ func run(cfg config) error {
 	}
 	if cfg.tatoebaDir == "" {
 		cfg.tatoebaDir = filepath.Join(cfg.cacheDir, "tatoeba")
+	}
+	if cfg.kanjidic == "" {
+		cfg.kanjidic = filepath.Join(cfg.cacheDir, "kanjidic2.xml.gz")
 	}
 
 	if cfg.download {
@@ -133,9 +142,30 @@ func run(cfg config) error {
 		fmt.Fprintf(cfg.logW, "tatoeba files not found in %s; emitting words without examples (pass --download to fetch)\n", cfg.tatoebaDir)
 	}
 
+	var kanji []domain.Kanji
+	if !cfg.noKanji && fileExists(cfg.kanjidic) {
+		kanji, err = loadKanjidic(cfg.kanjidic)
+		if err != nil {
+			return err
+		}
+	} else if !cfg.noKanji {
+		fmt.Fprintf(cfg.logW, "kanjidic not found at %s; emitting no kanji.json (pass --download to fetch)\n", cfg.kanjidic)
+	}
+
 	summary := summarizePack(words, stats, usedJLPT, cfg.lang)
+	summary.Kanji = len(kanji)
+	summary.KanjiLevels = kanjiLevelCounts(kanji)
 	if err := writeWordsJSON(filepath.Join(cfg.dataDir, "words.json"), words); err != nil {
 		return err
+	}
+	if len(kanji) > 0 {
+		if err := writeKanjiJSON(filepath.Join(cfg.dataDir, "kanji.json"), kanji); err != nil {
+			return err
+		}
+		fmt.Fprintf(cfg.logW, "wrote %s: %d kanji (N5:%d N4:%d N2:%d N1:%d)\n",
+			filepath.Join(cfg.dataDir, "kanji.json"), len(kanji),
+			summary.KanjiLevels[domain.LevelN5], summary.KanjiLevels[domain.LevelN4],
+			summary.KanjiLevels[domain.LevelN2], summary.KanjiLevels[domain.LevelN1])
 	}
 	if err := writeAttribution(filepath.Join(cfg.dataDir, "ATTRIBUTION.md"), summary); err != nil {
 		return err
@@ -214,22 +244,32 @@ func writeAttribution(path string, s packSummary) error {
 		s.ByLevel[domain.LevelN1],
 	)
 	fmt.Fprintf(&b, "- Conjugatable entries: **%d verbs**, **%d adjectives**\n", s.Verbs, s.Adjectives)
-	fmt.Fprintf(&b, "- Entries with example sentences: **%d**\n\n", s.WithExample)
-	b.WriteString("## Data Sources & Licenses\n\n")
-	b.WriteString("This generated data pack (`words.json` and any `particles.json` / `cloze.json` derived from it) is separate from the MIT-licensed source code of `nihon-go-fsrs` and incorporates third-party open-licensed datasets:\n\n")
+	fmt.Fprintf(&b, "- Entries with example sentences: **%d**\n", s.WithExample)
+	if s.Kanji > 0 {
+		fmt.Fprintf(&b, "- Kanji entries: **%d** (`N5: %d`, `N4: %d`, `N2: %d`, `N1: %d`; KANJIDIC2 keeps the pre-2010 four-level JLPT lists, so no kanji is tagged N3)\n",
+			s.Kanji, s.KanjiLevels[domain.LevelN5], s.KanjiLevels[domain.LevelN4], s.KanjiLevels[domain.LevelN2], s.KanjiLevels[domain.LevelN1])
+	}
+	b.WriteString("\n## Data Sources & Licenses\n\n")
+	b.WriteString("This generated data pack (`words.json`, `kanji.json` and any `particles.json` / `cloze.json` derived from it) is separate from the MIT-licensed source code of `nihon-go-fsrs` and incorporates third-party open-licensed datasets:\n\n")
+	n := 1
 	b.WriteString("1. **JMdict / EDRDG** (`JMdict_e.gz`)\n")
 	b.WriteString("   - Source: Electronic Dictionary Research and Development Group (https://www.edrdg.org/jmdict/j_jmdict.html)\n")
 	b.WriteString("   - License: **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/, EDRDG Licence: https://www.edrdg.org/edrdg/licence.html)\n")
+	if s.Kanji > 0 {
+		n++
+		fmt.Fprintf(&b, "\n%d. **KANJIDIC2 / EDRDG** (`kanjidic2.xml.gz`, used for `kanji.json`)\n", n)
+		b.WriteString("   - Source: Electronic Dictionary Research and Development Group, KANJIDIC Project (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project)\n")
+		b.WriteString("   - License: **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/, EDRDG Licence: https://www.edrdg.org/edrdg/licence.html)\n")
+		b.WriteString("   - Fields used: character, Japanese on/kun readings, English meanings, stroke count and JLPT level. Fields from other contributors (such as SKIP codes) are not used.\n")
+	}
 	if s.WithExample > 0 {
-		b.WriteString("\n2. **Tatoeba Sentence Corpus & Translation Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `links.tar.bz2`)\n")
+		n++
+		fmt.Fprintf(&b, "\n%d. **Tatoeba Sentence Corpus & Translation Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `links.tar.bz2`)\n", n)
 		b.WriteString("   - Source: Tatoeba contributors (https://tatoeba.org/en/downloads)\n")
 		b.WriteString("   - License: **CC BY 2.0 FR** (https://creativecommons.org/licenses/by/2.0/fr/)\n")
 	}
 	if s.UsedJLPTCSV {
-		n := 2
-		if s.WithExample > 0 {
-			n = 3
-		}
+		n++
 		fmt.Fprintf(&b, "\n%d. **JLPT N5–N1 Level Mappings** (`n5.csv`..`n1.csv`)\n", n)
 		b.WriteString("   - Source: `jamsinclair/open-anki-jlpt-decks` (https://github.com/jamsinclair/open-anki-jlpt-decks, MIT License) compiled from Jonathan Waller's JLPT lists (https://www.tanos.co.uk/jlpt/, CC-BY)\n")
 	}
@@ -243,6 +283,9 @@ func ensureDownloads(cfg config) error {
 	}
 	downloads := []item{
 		{url: jmdictDefaultURL, dst: cfg.jmdictPath},
+	}
+	if !cfg.noKanji {
+		downloads = append(downloads, item{url: kanjidicDefaultURL, dst: cfg.kanjidic})
 	}
 	for _, spec := range jlptFiles {
 		downloads = append(downloads, item{
