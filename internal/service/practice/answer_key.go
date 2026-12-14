@@ -18,6 +18,7 @@ func (q *Quiz) Answer(key string, mode domain.Mode, direction domain.Direction) 
 		if k.ItemKey() != key {
 			continue
 		}
+		mode = k.PracticeMode(mode)
 		prompt, answer := kanaPromptAnswer(k, mode, direction)
 		return Question{
 			Mode:      mode,

@@ -1,7 +1,9 @@
 package webapp
 
 import (
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -166,5 +168,54 @@ func TestDueResolvesSkipsHiraganaLoanwordRows(t *testing.T) {
 				t.Errorf("resolves = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// A loanword sound practised from the hiragana screen is asked, recorded and
+// reviewed in katakana, so its progress row comes back through the due queue.
+func TestLoanwordReviewLifecycle(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	key := domain.Gaikoku[0].ItemKey()
+
+	asked := decodeEnvelope[question](t, serve(t, h.handleQuiz, "/ui/quiz?mode=hiragana&direction=forward&set=gaikoku&focus="+url.QueryEscape(key), nil))
+	if asked.Data.Mode != domain.ModeKatakana || asked.Data.Hiragana != key {
+		t.Fatalf("asked (%s, %s), want (katakana, %s)", asked.Data.Mode, asked.Data.Hiragana, key)
+	}
+
+	serve(t, h.handleAnswer, "/ui/answer", answerForm(asked.View, asked.Data, asked.Data.Answer))
+	katakana := domain.KanaProgressDirection(domain.ModeKatakana, domain.DirectionForward)
+	for direction, want := range map[string]bool{katakana: true, string(domain.DirectionForward): false} {
+		_, found, err := store.Get(t.Context(), 0, domain.ItemKana, direction, key)
+		if err != nil || found != want {
+			t.Errorf("progress in %q: found = %v (err %v), want %v", direction, found, err, want)
+		}
+	}
+
+	seedDueProgress(t, store, domain.ItemKana, katakana, key)
+	due := decodeEnvelope[question](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	if due.View != "quiz" || due.Data.Mode != domain.ModeKatakana || due.Data.Hiragana != key {
+		t.Errorf("due question = %s (%s, %s), want quiz (katakana, %s)", due.View, due.Data.Mode, due.Data.Hiragana, key)
+	}
+}
+
+// Rows recorded before loanword sounds moved to katakana stay out of the due
+// queue, and their review retry link asks the sound in katakana.
+func TestLegacyHiraganaLoanwordProgress(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	key := domain.Gaikoku[0].ItemKey()
+	legacy := domain.KanaProgressDirection(domain.ModeHiragana, domain.DirectionForward)
+	seedDueProgress(t, store, domain.ItemKana, legacy, key)
+
+	if got := decodeEnvelope[question](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil)); got.View != "due_unavailable" {
+		t.Errorf("due view = %s (%s), want due_unavailable", got.View, got.Data.Hiragana)
+	}
+
+	href := reviewRetryHref(domain.ItemKana, key, legacy, false)
+	if !strings.Contains(href, "mode=katakana") {
+		t.Fatalf("retry href = %s, want katakana mode", href)
+	}
+	retry := decodeEnvelope[question](t, serve(t, h.handleQuiz, href, nil))
+	if retry.Data.Hiragana != key || retry.Data.Mode != domain.ModeKatakana {
+		t.Errorf("retry asked (%s, %s), want (katakana, %s)", retry.Data.Mode, retry.Data.Hiragana, key)
 	}
 }
