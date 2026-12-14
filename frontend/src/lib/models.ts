@@ -1,0 +1,501 @@
+// Shapes of the JSON the Go backend returns, taken from real responses. Every
+// API reply is an envelope: `view` names the screen and `data` is its model.
+
+export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter';
+
+export interface Word {
+  Kanji: string;
+  Kana: string;
+  Romaji: string;
+  Simple: string;
+  English: string;
+  ExampleJP: string;
+  ExampleEN: string;
+  Audio: string;
+  Level: string;
+  Pitch: number[] | null;
+}
+
+export interface Sentence {
+  Key: string;
+  Prefix: string;
+  Answer: string;
+  Suffix: string;
+  Translation: string;
+  Level: string;
+  KanjiBlank?: boolean;
+}
+
+export interface Segment {
+  Text: string;
+  Reading: string;
+}
+
+export interface ReadingSource {
+  ID: string;
+  Name: string;
+  URL: string;
+  License: string;
+  Notice: string;
+  AutoRuby: boolean;
+  Graded: boolean;
+}
+
+export interface ReadingArticle {
+  ID: string;
+  Revision: string;
+  Title: string;
+  URL: string;
+  Published: string;
+  Authors: string[];
+  Categories: string[] | null;
+  Sentences: Segment[][] | null;
+  Minutes: number;
+  /** Textbook lesson a graded passage is written for; 0 for news. */
+  Lesson: number;
+  /** One Chinese line per sentence of a graded passage. */
+  Translations: string[] | null;
+}
+
+export interface ReadingWord {
+  Surface: string;
+  Kanji: string;
+  Kana: string;
+  Summary: string;
+  Level: string;
+  DetailHref: string;
+}
+
+export interface ReadingData {
+  Sources: ReadingSource[];
+  Feed: {
+    Source: ReadingSource;
+    Articles: ReadingArticle[];
+    FetchedAt: string;
+    Stale: boolean;
+    Warning: string;
+  };
+  Article: ReadingArticle | null;
+  AIAllowed: boolean;
+}
+
+export interface KanaEntry {
+  h: string;
+  k: string;
+  r: string;
+}
+
+export type Labels = Record<string, Record<string, string>>;
+
+export interface Bootstrap {
+  DevMode: boolean;
+  AllowGuest: boolean;
+  HasSession: boolean;
+  UserID?: string;
+  AdminEnabled: boolean;
+  LiveEnabled: boolean;
+  SpeakEnabled?: boolean;
+  Labels: Labels;
+  Kana: KanaEntry[];
+  Preferences?: { Settings: unknown; Prefs: unknown } | null;
+}
+
+export interface Counter {
+  Show: boolean;
+  Count: number;
+}
+
+export interface DrillCard {
+  Kind: Kind;
+  Title: string;
+  Due: Counter;
+  Coverage: { Show: boolean; Have: number; Total: number };
+}
+
+/** The easiest JLPT level whose words are not all learned yet. */
+export interface WordPath {
+  Show: boolean;
+  Set: string;
+  Label: string;
+  Total: number;
+  Learned: number;
+  Learning: number;
+  Unseen: number;
+  DaysLeft: number;
+  Done: boolean;
+}
+
+/** A textbook's progress at the lesson the learner reached; only matched words count. */
+export interface CourseTrack {
+  ID: number;
+  Lessons: number;
+  CurrentLesson: number;
+  LessonTitle: string;
+  LessonTotal: number;
+  LessonLearned: number;
+  LessonLearning: number;
+  Total: number;
+  Learned: number;
+}
+
+/** One training focus on the home screen: a JLPT level's words or a textbook. */
+export interface Track {
+  ID: string;
+  Short: string;
+  Title: string;
+  Words?: WordPath;
+  Course?: CourseTrack;
+}
+
+export interface HomeData {
+	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
+	TodayAnswers: number;
+  Plan?: { NewLimit: number; Timezone: string; Introduced: number };
+  PlanAvailable: boolean;
+  TotalDue: Counter;
+  Streak: Counter;
+  Cards: DrillCard[];
+  WordPath: WordPath;
+  DueAvailable: boolean;
+  IsAdmin: boolean;
+  ReminderConfigured: boolean;
+  LiveAvailable: boolean;
+  CoursesAvailable: boolean;
+  Tracks?: Track[] | null;
+  DefaultTrack: string;
+}
+
+export interface ParamsData {
+  Kind: Kind;
+  Title: string;
+}
+
+/** A question to answer. The server sends the superset; each drill fills its own part. */
+export interface Question {
+  Mode?: string;
+  Direction?: string;
+  Set?: string;
+  Form?: string;
+  Input?: string;
+  Prompt: string;
+  Answer: string;
+  Options: string[];
+  Accepted?: string[];
+  Romaji?: string;
+  Glyph?: string;
+  Hiragana?: string;
+  Audio?: string;
+  Word?: Word;
+  Sentence?: Sentence;
+  Affixes?: { Prefix: string; Stem: string; Suffix: string; Reading: string };
+  StemOnly?: boolean;
+  PromptAudio?: boolean;
+  FromDueQueue?: boolean;
+  /** The textbook sentence drill's progress key: the sentence itself. */
+  ItemKey?: string;
+  /** The textbook lesson a sentence comes from. */
+  Lesson?: number;
+  /** The grammar drill's point, named above the sentence. */
+  Title?: string;
+  /** The numbers-and-counters drill's group and what the counter counts. */
+  Group?: string;
+  Meaning?: string;
+  NextHref: string;
+}
+
+export interface VerbForm {
+  Label: string;
+  Value: string;
+  Tested: boolean;
+}
+
+/** The server's verdict on one answer, plus what is worth reading afterwards. */
+export interface Result {
+  Correct: boolean;
+  Picked: string;
+  Answer?: string;
+  Audio?: string;
+  Glyph?: string;
+  Romaji?: string;
+  Word?: Word;
+  Sentence?: Sentence;
+  Forms?: VerbForm[];
+  /** The adjective drill's い/な pattern name, shown above the forms. */
+  ClassLabel?: string;
+  /** Text to speak when there is no recorded clip, such as a textbook sentence. */
+  Speech?: string;
+  /** The grammar drill's point, its shape and explanation, shown after each answer. */
+  Title?: string;
+  Pattern?: string;
+  Note?: string;
+  /** Every reading the numbers-and-counters drill scores correct, the taught one first. */
+  Accepted?: string[];
+  /** The word-order drill's sentence cut into its chunks, in order. */
+  Chunks?: string[];
+  NextHref: string;
+}
+
+export interface SummaryData {
+  Correct: number;
+  Total: number;
+  Missed: { Label: string; RetryHref: string }[];
+  AgainHref: string;
+}
+
+export interface Band {
+  Label: string;
+  Count: number;
+}
+
+export interface StatsSection {
+  Title: string;
+  Bands: Band[];
+  DueNow: number;
+  AccuracyPct: number;
+  Last7Days: number;
+}
+
+export interface RecallPair {
+  Correct: number;
+  Total: number;
+}
+
+export interface ForecastDay {
+  Date: string;
+  DateLabel: string;
+  Weekday: string;
+  DueCount: number;
+  WidthPct: number;
+}
+
+export interface DailyAnswer {
+  Date: string;
+  DateLabel: string;
+  Weekday: string;
+  Total: number;
+  Correct: number;
+  AccuracyPct: number;
+  WidthPct: number;
+}
+
+export interface StatsData {
+  Sections: StatsSection[];
+  Forecast: ForecastDay[] | null;
+  Forecast30Days: number;
+  Recall: { NextDay: RecallPair; ThreeDays: RecallPair } | null;
+  Daily: DailyAnswer[] | null;
+  DailyTotal: number;
+  DailyAccuracyPct: number;
+}
+
+export interface ReviewData {
+  Sections: { Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string }[] | null }[];
+}
+
+export interface BrowseRow {
+  Kanji: string;
+  Kana: string;
+  Summary: string;
+  Level: string;
+  Practiced: boolean;
+  Percent: number;
+  Mark: string;
+  DetailHref: string;
+}
+
+export interface BrowseData {
+  Rows: BrowseRow[] | null;
+  Query: string;
+  Set: string;
+  Band: string;
+  Bands: { Value: string; Label: string }[];
+  Page: number;
+  TotalPages: number;
+  Total: number;
+  PrevHref: string;
+  NextHref: string;
+}
+
+export interface BrowseItemData {
+  Word: Word;
+  Level: string;
+  Mark: string;
+  HasAudio: boolean;
+  KanjiRuby: Segment[] | null;
+  ExampleRuby: Segment[] | null;
+  Practiced: boolean;
+  Rows: { Direction: string; Percent: number; Correct: number; Wrong: number; Due: string }[] | null;
+}
+
+export interface ExamPlanData {
+  Set: string;
+  Date: string;
+  Minutes: number;
+  Calculated: boolean;
+  Error?: string;
+  Total: number;
+  Learned: number;
+  Remaining: number;
+  Days: number;
+  StudyDays: number;
+  NeededPerDay: number;
+  Capacity: number;
+  Fits: boolean;
+}
+
+export interface ReminderData {
+  Enabled: boolean;
+  Time: string;
+  Timezone: string;
+  Error: string;
+  Saved: boolean;
+}
+
+export interface Cycle {
+  At: string;
+  Scanned: number;
+  Sent: number;
+  Failed: number;
+  SkippedDedup: number;
+  SkippedSilent: number;
+  SkippedOptedOut: number;
+  SkippedWaiting: number;
+  SkippedErrored: number;
+}
+
+export interface CourseSummary {
+  ID: number;
+  Title: string;
+  CurrentLesson: number;
+  Lessons: number;
+  Entries: number;
+  Matched: number;
+}
+
+export interface CoursesData {
+  Courses: CourseSummary[] | null;
+  Error: string;
+  Data: string;
+  Guest: boolean;
+}
+
+export interface CourseEntry {
+  Word: string;
+  Reading: string;
+  Meaning: string;
+  POS: string;
+  Key: string;
+  Learned: boolean;
+}
+
+export interface CourseLesson {
+  Number: number;
+  Title: string;
+  Words: number;
+  Matched: number;
+  Learned: number;
+  Entries: CourseEntry[] | null;
+  Examples: { JA: string; ZH: string }[] | null;
+  /** The lesson's grammar points, for textbooks the app has notes for. */
+  Grammar?: GrammarNote[] | null;
+  /** How many of the lesson's sentences the word-order drill can cut into chunks. */
+  Orders?: number;
+}
+
+export interface GrammarNote {
+  Key: string;
+  Title: string;
+  Pattern: string;
+  Note: string;
+  Examples: { JA: string; ZH: string }[] | null;
+}
+
+export interface CourseData {
+  ID: number;
+  Title: string;
+  CurrentLesson: number;
+  Lessons: CourseLesson[] | null;
+  Imported: {
+    Lessons: number[] | null;
+    Partial: boolean;
+    Entries: number;
+    Matched: number;
+    Unmatched: string[] | null;
+  } | null;
+}
+
+export interface AdminData {
+  RemindersConfigured: boolean;
+  StatusError: string;
+  TriggerError: string;
+  Triggered?: Cycle;
+  SendResult?: { UserID: number; Sent: boolean; Reason: string; TotalDue: number };
+  HasLast: boolean;
+  Last?: Cycle;
+  Users: { UserID: number; TotalDue: number; RemindedToday: boolean }[] | null;
+}
+
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result'] as const;
+export type QuestionView = (typeof QUESTION_VIEWS)[number];
+export type ResultView = (typeof RESULT_VIEWS)[number];
+
+export type Envelope =
+  | { view: 'bootstrap'; data: Bootstrap }
+  | { view: 'home'; data: HomeData }
+  | { view: 'reading'; data: ReadingData }
+  | { view: 'reading_answer'; data: { Answer: string } }
+  | { view: 'reading_words'; data: { Words: ReadingWord[] } }
+  | { view: 'pronounce_result'; data: PronounceResult }
+  | { view: 'params'; data: ParamsData }
+  | { view: 'preferences' | 'live'; data: null }
+  | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable'; data: null }
+  | { view: QuestionView; data: Question }
+  | { view: ResultView; data: Result }
+  | { view: 'summary'; data: SummaryData }
+  | { view: 'stats'; data: StatsData }
+  | { view: 'review'; data: ReviewData }
+  | { view: 'browse'; data: BrowseData }
+  | { view: 'browse_item'; data: BrowseItemData }
+  | { view: 'exam_plan'; data: ExamPlanData }
+  | { view: 'reminder'; data: ReminderData }
+  | { view: 'admin'; data: AdminData }
+  | { view: 'courses'; data: CoursesData }
+  | { view: 'course'; data: CourseData };
+
+/** The drill a view belongs to, from the view names the server uses. */
+export function kindOfView(view: string): Kind {
+  if (view.startsWith('vocab') || view === 'type_vocab') return 'vocab';
+  if (view.startsWith('verb')) return 'verb';
+  if (view.startsWith('adjective')) return 'adjective';
+  if (view.startsWith('particle')) return 'particle';
+  if (view.startsWith('cloze')) return 'cloze';
+  if (view.startsWith('sentence')) return 'sentence';
+  if (view.startsWith('grammar')) return 'grammar';
+  if (view.startsWith('order')) return 'order';
+  if (view.startsWith('counter')) return 'counter';
+  return 'kana';
+}
+
+export function isQuestionView(view: string): view is QuestionView {
+  return (QUESTION_VIEWS as readonly string[]).includes(view);
+}
+
+export function isResultView(view: string): view is ResultView {
+  return (RESULT_VIEWS as readonly string[]).includes(view);
+}
+
+export interface PronounceMark {
+  Text: string;
+  Status: 'ok' | 'wrong' | 'missing' | 'extra';
+  Heard: string;
+}
+
+export interface PronounceResult {
+  Text: string;
+  Heard: string;
+  Expected: string;
+  Scored: boolean;
+  Score: number;
+  Marks: PronounceMark[] | null;
+}

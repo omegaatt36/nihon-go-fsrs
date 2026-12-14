@@ -1,0 +1,212 @@
+import type { Kind } from './models.ts';
+
+export type Input = 'choice' | 'type';
+
+export interface Settings {
+  kana: { mode: string; direction: string; set: string; input: Input };
+  vocab: { direction: string; set: string; input: Input };
+  verb: { form: string; set: string };
+  adjective: { form: string; set: string };
+  particle: { set: string };
+  cloze: { set: string; input: Input };
+  /** The textbook sentence drill has no options; it follows each textbook's current lesson. */
+  sentence: Record<string, never>;
+  /** The grammar drill has no options either; it follows the textbook's current lesson too. */
+  grammar: Record<string, never>;
+  /** The word-order drill follows the textbook's current lesson too. */
+  order: Record<string, never>;
+  counter: { group: string };
+}
+
+export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter'];
+
+// The drills that existed before the adjective drill. A stored review list holding all of
+// them was saved as "every drill", so a drill added later joins it instead of staying out.
+const ORIGINAL_KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
+
+export interface Prefs {
+  autoAudio: boolean;
+  autoNext: boolean;
+  /** Questions per round; 0 means no limit. */
+  sessionLength: number;
+  /** Drills 今日の復習 draws from; the rest keep their progress but stay out of the queue. */
+  reviewKinds: Kind[];
+  /** The home screen's training focus, a track ID such as "n5" or "course:3"; empty until picked. */
+  focus: string;
+}
+
+export const SESSION_LENGTHS = [10, 20, 0] as const;
+
+export const defaultSettings: Settings = {
+  kana: { mode: 'hiragana', direction: 'forward', set: 'seion', input: 'choice' },
+  vocab: { direction: 'kanji_to_reading', set: 'n5', input: 'choice' },
+  verb: { form: 'masu', set: 'n5' },
+  adjective: { form: 'negative', set: 'n5' },
+  particle: { set: 'n5' },
+  cloze: { set: 'n5', input: 'choice' },
+  sentence: {},
+  grammar: {},
+  order: {},
+  counter: { group: 'all' },
+};
+
+export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '' };
+
+const SETTINGS_KEY = 'nihongo_settings_v2';
+const PREFS_KEY = 'nihongo_prefs_v2';
+
+function read(key: string): unknown {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // WebViews may disable storage; settings then last for this visit only.
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Keeps a stored value only when it has the type of its default, so a stale or edited entry cannot break a screen. */
+function merge<T extends object>(defaults: T, stored: unknown): T {
+  const out = { ...defaults };
+  if (!isRecord(stored)) return out;
+  for (const key of Object.keys(defaults) as (keyof T)[]) {
+    const value = stored[key as string];
+    if (typeof value === typeof defaults[key] && value !== '') out[key] = value as T[keyof T];
+  }
+  return out;
+}
+
+/** Merges a server or localStorage value over the defaults, ignoring extra and mistyped fields. */
+export function normalizeSettings(stored: unknown): Settings {
+  const section = (kind: Kind) => (isRecord(stored) ? stored[kind] : undefined);
+  return {
+    kana: merge(defaultSettings.kana, section('kana')),
+    vocab: merge(defaultSettings.vocab, section('vocab')),
+    verb: merge(defaultSettings.verb, section('verb')),
+    adjective: merge(defaultSettings.adjective, section('adjective')),
+    particle: merge(defaultSettings.particle, section('particle')),
+    cloze: merge(defaultSettings.cloze, section('cloze')),
+    sentence: {},
+    grammar: {},
+    order: {},
+    counter: merge(defaultSettings.counter, section('counter')),
+  };
+}
+
+export function loadSettings(): Settings {
+  return normalizeSettings(read(SETTINGS_KEY));
+}
+
+export function saveSettings(settings: Settings): void {
+  write(SETTINGS_KEY, settings);
+}
+
+export function normalizePrefs(stored: unknown): Prefs {
+  const prefs = merge(defaultPrefs, stored);
+  const chosen = Array.isArray(prefs.reviewKinds) ? prefs.reviewKinds : [...KINDS];
+  const everyOriginal = ORIGINAL_KINDS.every((kind) => chosen.includes(kind));
+  const kinds = KINDS.filter((kind) => chosen.includes(kind) || (everyOriginal && !ORIGINAL_KINDS.includes(kind)));
+  const sessionLength = (SESSION_LENGTHS as readonly number[]).includes(prefs.sessionLength) ? prefs.sessionLength : defaultPrefs.sessionLength;
+  return { ...prefs, sessionLength, reviewKinds: kinds };
+}
+
+export function loadPrefs(): Prefs {
+  return normalizePrefs(read(PREFS_KEY));
+}
+
+export function savePrefs(prefs: Prefs): void {
+  write(PREFS_KEY, prefs);
+}
+
+/** Whether the server grades a typed answer for this drill and direction; the others always ask a choice. */
+export function canType(kind: Kind, direction?: string): boolean {
+  if (kind === 'kana') return direction !== 'writing';
+  if (kind === 'cloze') return true;
+  return kind === 'vocab' && direction !== 'reading_to_meaning' && direction !== 'listening';
+}
+
+export function quizHref(settings: Settings, kind: Kind): string {
+  const params = new URLSearchParams({ kind });
+  const s = settings[kind];
+  for (const [key, value] of Object.entries(s)) {
+    if (key === 'input' && !canType(kind, 'direction' in s ? s.direction : undefined)) continue;
+    params.set(key, value);
+  }
+  return `/ui/quiz?${params}`;
+}
+
+/** The vocabulary drill on one JLPT level, keeping the learner's direction and input mode. */
+export function wordPathHref(settings: Settings, set: string): string {
+  return quizHref({ ...settings, vocab: { ...settings.vocab, set } }, 'vocab');
+}
+
+/** The vocabulary drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+export function courseHref(settings: Settings, course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams(quizHref(settings, 'vocab').split('?')[1]);
+  params.set('set', 'all');
+  params.set('course', String(course));
+  params.set('lesson', String(lesson));
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+/** The textbook sentence drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+export function courseSentenceHref(course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'sentence', course: String(course), lesson: String(lesson) });
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+/** The grammar drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+export function courseGrammarHref(course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'grammar', course: String(course), lesson: String(lesson) });
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+/** The word-order drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+export function courseOrderHref(course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'order', course: String(course), lesson: String(lesson) });
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+/** The mixed review queue, limited to the chosen drills; the server serves every drill when none is named. */
+export function reviewHref(kinds: readonly Kind[]): string {
+  const params = new URLSearchParams({ kind: 'due' });
+  if (kinds.length < KINDS.length) for (const kind of kinds) params.append('only', kind);
+  return `/ui/quiz?${params}`;
+}
+
+// Go encodes maps with alphabetically sorted keys, so the label tables arrive as
+// "all, n1, n2 …" and "all, dakuon, gaikoku, seion, yoon". A learner expects the
+// teaching order, which only the frontend knows.
+const ORDER: Record<string, string[]> = {
+  mode: ['hiragana', 'katakana'],
+  direction: ['forward', 'reverse', 'listening', 'writing'],
+  set: ['seion', 'dakuon', 'yoon', 'gaikoku', 'all'],
+  vdir: ['kanji_to_reading', 'reading_to_meaning', 'meaning_to_reading', 'listening'],
+  vset: ['n5', 'n4', 'n3', 'n2', 'n1', 'all'],
+  vbform: ['masu', 'te', 'ta', 'nai', 'potential', 'volitional', 'conditional', 'passive', 'causative'],
+  adjform: ['negative', 'past', 'past_negative', 'te', 'adverb', 'conditional'],
+  cgroup: ['all', 'things', 'time', 'numbers'],
+};
+
+/** The options of one label group as [value, label] pairs in teaching order. */
+export function optionsOf(labels: Record<string, Record<string, string>>, group: string): [string, string][] {
+  const table = labels[group] ?? {};
+  const order = ORDER[group] ?? [];
+  const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  return Object.entries(table).sort(([a], [b]) => rank(a) - rank(b));
+}

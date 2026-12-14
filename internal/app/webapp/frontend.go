@@ -1,0 +1,61 @@
+package webapp
+
+import (
+	"net/http"
+	"strings"
+)
+
+func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path {
+	case "/ui/", "/ui/home", "/ui/params", "/ui/preferences", "/ui/exam-plan", "/ui/reminder", "/ui/quiz", "/ui/stats", "/ui/browse", "/ui/browse/item", "/ui/review", "/ui/summary", "/ui/reading":
+	case "/ui/admin":
+		if h.adminID == 0 {
+			http.NotFound(w, r)
+			return
+		}
+	case "/ui/live":
+		if h.live == nil {
+			http.NotFound(w, r)
+			return
+		}
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	entry, err := content.ReadFile("frontend/index.html")
+	if err != nil {
+		renderError(w, r, http.StatusInternalServerError, "前端資產尚未建置")
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(entry)
+}
+
+func serveFrontendAssets(mux *http.ServeMux) {
+	mux.HandleFunc("GET /ui/_app/", func(w http.ResponseWriter, r *http.Request) {
+		name := "frontend/" + strings.TrimPrefix(r.URL.Path, "/ui/")
+		asset, err := content.Open(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer asset.Close()
+		info, err := asset.Stat()
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := content.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.Contains(r.URL.Path, "/immutable/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		http.ServeContent(w, r, info.Name(), info.ModTime(), strings.NewReader(string(data)))
+	})
+}

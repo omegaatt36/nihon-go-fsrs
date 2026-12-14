@@ -1,0 +1,188 @@
+package sqlite
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func TestDailyPlanAllowsFirstWordWithDefaults(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "first", time.Now())
+	if err != nil || !ok {
+		t.Fatalf("first word: allowed=%v, error=%v", ok, err)
+	}
+}
+
+func TestDailyPlanDefaultTimezoneAndSavedZone(t *testing.T) {
+	local := time.Local
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Local = tokyo
+	t.Cleanup(func() { time.Local = local })
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Date(2026, 1, 1, 15, 30, 0, 0, time.UTC)
+	if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "word", now); err != nil || !ok {
+		t.Fatalf("introduce word: allowed=%v, err=%v", ok, err)
+	}
+	plan, err := s.DailyPlan(ctx, 1, now)
+	if err != nil || plan.Timezone != "Asia/Tokyo" || plan.Introduced != 1 {
+		t.Fatalf("default plan = %+v, err=%v", plan, err)
+	}
+	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: "America/New_York"}); err != nil {
+		t.Fatal(err)
+	}
+	plan, err = s.DailyPlan(ctx, 1, now)
+	if err != nil || plan.Timezone != "America/New_York" || plan.Introduced != 0 {
+		t.Fatalf("saved plan = %+v, err=%v", plan, err)
+	}
+}
+
+func TestSaveDailyPlanRejectsUnknownTimezone(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, zone := range []string{"", "Local", "+8", "Mars/Olympus"} {
+		if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: zone}); err == nil {
+			t.Errorf("SaveDailyPlan accepted timezone %q", zone)
+		}
+	}
+}
+
+func TestDailyPlanReservations(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Date(2026, 1, 1, 16, 30, 0, 0, time.UTC)
+	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 1, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	results := make(chan bool, 2)
+	errs := make(chan error, 2)
+	for _, key := range []string{"a", "b"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, key, now)
+			results <- ok
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(results)
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := 0
+	for ok := range results {
+		if ok {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("reserved %d words, want 1", count)
+	}
+	p, err := s.DailyPlan(ctx, 1, now)
+	if err != nil || p.Introduced != 1 {
+		t.Fatalf("plan: %+v, %v", p, err)
+	}
+	ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "c", now.Add(24*time.Hour))
+	if err != nil || !ok {
+		t.Fatalf("new day: %v %v", ok, err)
+	}
+}
+
+func TestGuestPurgeDailyPlan(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now()
+	if err = s.SaveDailyPlan(ctx, -1, domain.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "word", now); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.DeleteGuestProgressBefore(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM daily_plan_settings)+(SELECT count(*) FROM daily_plan_introductions)`).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("remaining: %d, %v", count, err)
+	}
+}
+
+// One budget covers every drill, and the due backlog lowers it before any new item shows.
+func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
+	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		kind domain.ItemKind
+		key  string
+		want bool
+	}{
+		{domain.ItemKana, "あ", true},
+		{domain.ItemCloze, "s1", true},
+		{domain.ItemParticle, "s1", false},
+		{domain.ItemKana, "あ", true}, // already reserved: free
+	} {
+		if ok, err := s.IntroduceItem(ctx, 1, step.kind, step.key, now); err != nil || ok != step.want {
+			t.Fatalf("IntroduceItem(%s, %s) = %v, %v, want %v", step.kind, step.key, ok, err, step.want)
+		}
+	}
+	keys, err := s.IntroducedKeys(ctx, 1, domain.ItemKana)
+	if _, ok := keys["あ"]; err != nil || !ok || len(keys) != 1 {
+		t.Fatalf("IntroducedKeys(kana) = %v, %v, want {あ}", keys, err)
+	}
+
+	// A review backlog never lowers the new-item limit.
+	for i := range 200 {
+		if err := s.Upsert(ctx, domain.Progress{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan, err := s.DailyPlan(ctx, 2, now)
+	if err != nil || plan.NewLimit != 5 {
+		t.Fatalf("DailyPlan = %+v, %v, want NewLimit=5", plan, err)
+	}
+	if ok, err := s.IntroduceItem(ctx, 2, domain.ItemVocab, "new", now); err != nil || !ok {
+		t.Fatalf("IntroduceItem with a 200-item backlog = %v, %v, want true", ok, err)
+	}
+}

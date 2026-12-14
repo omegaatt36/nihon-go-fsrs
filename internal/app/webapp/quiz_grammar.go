@@ -1,0 +1,281 @@
+package webapp
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// grammarSentenceView is a textbook sentence with the grammar point's form
+// blanked; it has the cloze drill's shape so the frontend draws it the same way.
+type grammarSentenceView struct {
+	Key         string
+	Prefix      string
+	Answer      string
+	Suffix      string
+	Translation string
+	Level       string
+}
+
+// grammarQuizView asks for the form that fills a grammar point's blank.
+type grammarQuizView struct {
+	Direction string
+	Prompt    string
+	Answer    string
+	Options   []string
+	ItemKey   string
+	Lesson    int
+	// Title names the grammar point; the explanation waits for the result.
+	Title    string
+	Sentence grammarSentenceView
+	NextHref string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+type grammarAnswerView struct {
+	Correct bool
+	Picked  string
+	Answer  string
+	Prompt  string
+	// Title, Pattern and Note explain the point after every answer.
+	Title   string
+	Pattern string
+	Note    string
+	// Speech is the whole sentence to synthesize: course sentences have no recorded clip.
+	Speech   string
+	NextHref string
+}
+
+// grammarNoteView is one grammar point on the course page, with the lesson's
+// sentences that use it.
+type grammarNoteView struct {
+	Key      string
+	Title    string
+	Pattern  string
+	Note     string
+	Examples []domain.CourseExample
+}
+
+// grammarReached returns the grammar points of every course up to the lesson it has reached.
+func (l learnerSentences) grammarReached() []domain.CourseGrammar {
+	var out []domain.CourseGrammar
+	for _, c := range l.courses {
+		out = append(out, l.catalog.CourseGrammar(c, c.CurrentLesson, false)...)
+	}
+	return out
+}
+
+// grammarAll returns every grammar point of every course, reached or not.
+func (l learnerSentences) grammarAll() []domain.CourseGrammar {
+	var out []domain.CourseGrammar
+	for _, c := range l.courses {
+		out = append(out, l.catalog.CourseGrammar(c, maxLesson(c), false)...)
+	}
+	return out
+}
+
+// grammarFind returns the first course's grammar point with the given key.
+func (l learnerSentences) grammarFind(key string) (domain.CourseGrammar, bool) {
+	for _, g := range l.grammarAll() {
+		if g.ItemKey() == key {
+			return g, true
+		}
+	}
+	return domain.CourseGrammar{}, false
+}
+
+// grammarKeys returns the progress keys of every grammar point a learner can be asked.
+func (h *Handler) grammarKeys(ctx context.Context, userID int64) map[string]struct{} {
+	sentences, err := h.loadLearnerSentences(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load course grammar", "error", err)
+		return map[string]struct{}{}
+	}
+	keys := map[string]struct{}{}
+	for _, g := range sentences.grammarAll() {
+		keys[g.ItemKey()] = struct{}{}
+	}
+	return keys
+}
+
+// grammarNotes lists a lesson's grammar points for the course page.
+func (h *Handler) grammarNotes(c domain.Course, lesson int) []grammarNoteView {
+	var out []grammarNoteView
+	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
+		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
+		for _, e := range g.Examples {
+			v.Examples = append(v.Examples, domain.CourseExample{JA: e.JA, ZH: e.ZH})
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func grammarNextHref(scope courseScope, scoped bool) string {
+	return "/ui/quiz?kind=grammar" + scopeQuery(scope, scoped)
+}
+
+// handleGrammarQuiz serves a grammar cloze from one course's lessons when the
+// URL names a course, otherwise from every course up to its current lesson.
+func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	query := r.URL.Query()
+	scope, scoped := parseCourseScope(query)
+	var pool []domain.CourseGrammar
+	if scoped {
+		found := false
+		for _, c := range sentences.courses {
+			if c.ID == scope.Course {
+				pool, found = h.catalog.CourseGrammar(c, scope.Lesson, scope.Only), true
+			}
+		}
+		if !found {
+			renderError(w, r, http.StatusNotFound, "course not found")
+			return
+		}
+	} else {
+		pool = sentences.grammarReached()
+	}
+
+	pick := h.scheduler.GrammarPicker(r.Context(), userID, time.Now())
+	if focus := query.Get("focus"); focus != "" {
+		pick = practice.FocusGrammarPicker(focus)
+		if !scoped {
+			pool = sentences.grammarAll()
+		}
+	}
+	if len(pool) == 0 {
+		renderError(w, r, http.StatusNotFound, "no grammar to practise")
+		return
+	}
+	h.renderGrammarQuestion(w, r, pool, pick, grammarNextHref(scope, scoped), false)
+}
+
+func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, pool []domain.CourseGrammar, pick practice.GrammarPickFunc, nextHref string, fromDueQueue bool) {
+	i := pick(pool)
+	ok := i >= 0 && i < len(pool)
+	var q practice.GrammarQuestion
+	if ok {
+		q, ok = practice.GenerateGrammar(pool[i])
+	}
+	if !ok {
+		if fromDueQueue {
+			h.renderDueUnavailable(w, r)
+		} else {
+			h.renderPlanUnavailable(w, r)
+		}
+		return
+	}
+	e := q.Example
+	if err := h.render(w, r, "grammar_quiz", grammarQuizView{
+		Direction: domain.GrammarFill,
+		Prompt:    e.Before + "（　）" + e.After,
+		Answer:    q.Answer,
+		Options:   q.Options,
+		ItemKey:   q.Point.Key,
+		Lesson:    q.Point.Lesson,
+		Title:     q.Point.Title,
+		Sentence: grammarSentenceView{
+			Key:         q.Point.Key,
+			Prefix:      e.Before,
+			Answer:      e.Blank,
+			Suffix:      e.After,
+			Translation: e.ZH,
+		},
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render grammar quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// handleGrammarAnswer scores the pick against the sentence the question showed,
+// found again by its text around the blank.
+func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	g, ok := sentences.grammarFind(r.PostFormValue("key"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	prefix, suffix, picked := r.PostFormValue("prefix"), r.PostFormValue("suffix"), r.PostFormValue("picked")
+	example, found, isCorrect := grammarExample(g.Examples, prefix, suffix, r.PostFormValue("zh"), picked)
+	if !found {
+		renderError(w, r, http.StatusBadRequest, "unknown sentence")
+		return
+	}
+
+	if !h.recordAnswer(w, r, userID, domain.ItemGrammar, domain.GrammarFill, g.ItemKey(), isCorrect, domain.InputChoice) {
+		return
+	}
+
+	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
+	nextHref := grammarNextHref(courseScope{}, false)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+	if err := h.render(w, r, "grammar_result", grammarAnswerView{
+		Correct:  isCorrect,
+		Picked:   picked,
+		Answer:   example.Blank,
+		Prompt:   example.ZH,
+		Title:    g.Point.Title,
+		Pattern:  g.Point.Pattern,
+		Note:     g.Point.Note,
+		Speech:   example.JA,
+		NextHref: nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render grammar result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// grammarExample finds the example an answer is about by its blanked frame and,
+// when the form names it, its translation, and reports whether picked fills it.
+// The first match is the one the drill asked; a repeat of it (あれは何ですか。
+// after それは何ですか。, both 那個是什麼？) cannot be told apart from it, so its
+// blank is a right answer too, shown with its own sentence.
+func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked string) (domain.GrammarBlank, bool, bool) {
+	var asked domain.GrammarBlank
+	found := false
+	for _, e := range examples {
+		if e.Before == prefix && e.After == suffix && (zh == "" || e.ZH == zh) && !e.Repeat {
+			asked, found = e, true
+			break
+		}
+	}
+	if !found {
+		return asked, false, false
+	}
+	if picked == asked.Blank {
+		return asked, true, true
+	}
+	for _, e := range examples {
+		if e.Repeat && e.Before == prefix && e.After == suffix && e.ZH == asked.ZH && e.Blank == picked {
+			return e, true, true
+		}
+	}
+	return asked, true, false
+}

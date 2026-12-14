@@ -1,0 +1,123 @@
+package domain
+
+import (
+	"context"
+	"time"
+)
+
+// ProgressRepository persists per-user FSRS progress for every drill.
+// direction is the raw string of the caller's drill type, never a new enum.
+type ProgressRepository interface {
+	// Get returns the stored Progress for the item and direction, or
+	// ok=false if never answered in that direction.
+	Get(ctx context.Context, userID int64, kind ItemKind, direction, itemKey string) (p Progress, ok bool, err error)
+
+	// Upsert persists p, replacing any prior row for the same
+	// (UserID, ItemKind, ItemKey, Direction).
+	Upsert(ctx context.Context, p Progress) error
+
+	// Due returns up to limit items due at or before now for the direction,
+	// ordered by due_at ascending.
+	Due(ctx context.Context, userID int64, kind ItemKind, direction string, now time.Time, limit int) ([]Progress, error)
+
+	// SeenKeys returns the ItemKeys ever answered in the direction, so
+	// callers can compute a new-item pool as pool minus seen.
+	SeenKeys(ctx context.Context, userID int64, kind ItemKind, direction string) (map[string]struct{}, error)
+
+	// Stats summarizes overall progress for one learner and item kind.
+	Stats(ctx context.Context, userID int64, kind ItemKind, now time.Time) (ProgressStats, error)
+
+	// LearnedKeys returns the ItemKeys whose every direction is in the Review
+	// state, for scoping progress bars to the current practice set. An item
+	// still being learned or relearned in any direction is not learned.
+	LearnedKeys(ctx context.Context, userID int64, kind ItemKind) (map[string]struct{}, error)
+
+	// RetrievabilityFor returns each ItemKey's highest retrievability at now
+	// across every direction, for browse-style views that show a word's best
+	// recall rather than its weakest. Keys with no rows are absent from the map.
+	RetrievabilityFor(ctx context.Context, userID int64, kind ItemKind, now time.Time) (map[string]float64, error)
+
+	// ItemProgress returns every direction's progress row for one item, so
+	// detail views can show retrievability/correct/wrong/due per direction. An item
+	// with no rows yields an empty slice, not an error.
+	ItemProgress(ctx context.Context, userID int64, kind ItemKind, itemKey string) ([]Progress, error)
+
+	// MostMissed returns up to limit items ordered by wrong-answer count descending.
+	MostMissed(ctx context.Context, userID int64, kind ItemKind, limit int) ([]Progress, error)
+
+	// DueCounts returns each ItemKind's count of due rows at or before now.
+	// A kind absent from the map has none.
+	DueCounts(ctx context.Context, userID int64, now time.Time) (map[ItemKind]int, error)
+
+	// DueAcrossKinds returns up to limit items due at or before now across every kind and direction,
+	// most-overdue first. Each row carries its own ItemKind and Direction.
+	DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]Progress, error)
+
+	// TouchedSince returns every progress row last answered at or after
+	// since, across every kind and direction, newest first.
+	TouchedSince(ctx context.Context, userID int64, since time.Time) ([]Progress, error)
+
+	// RecordActivityDay marks the learner active on the local calendar date
+	// of day. Repeating the same (user, day) is a no-op.
+	RecordActivityDay(ctx context.Context, userID int64, day time.Time) error
+
+	// Streak returns the learner's current consecutive active-day count,
+	// counted on the learner's local calendar days: today or yesterday
+	// must be active for a non-zero streak. now anchors "today".
+	Streak(ctx context.Context, userID int64, now time.Time) (int, error)
+
+	// Forecast returns due-item counts for the days learner-local calendar
+	// days starting with today: overdue rows (due_at before today's local
+	// midnight) count into today's bucket, zero-count days are present, and
+	// every item kind is included. The counting happens in SQL, not per row
+	// in Go. now anchors "today" in its own location.
+	Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]ForecastDay, error)
+
+	// Mark upserts the learner's word mark for itemKey. mark must be
+	// domain.MarkKnown or domain.MarkWeak; enforcing that is the caller's
+	// job. Marks live separately from progress, so marking never changes memory state.
+	Mark(ctx context.Context, userID int64, itemKey, mark string) error
+
+	// Unmark deletes the learner's word mark for itemKey, returning the
+	// item to unmarked selection. Unmarking an absent mark is a no-op.
+	Unmark(ctx context.Context, userID int64, itemKey string) error
+
+	// MarksFor returns every word mark the learner holds, keyed by item
+	// key. Selection-time callers derive the known set and weak set by
+	// filtering on the mark values.
+	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
+
+	// ApplyMarkWithResets stores the word mark and the caller-computed
+	// progress resets in one transaction: either the mark and every reset
+	// land, or nothing changes. Each reset's UserID is normalized to the
+	// method's userID parameter, so mismatched UserIDs on the caller's
+	// structs cannot write another user's rows. This backs the
+	// reset-on-mark rule, which must never partially apply.
+	ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []Progress) error
+
+	// DailyPlan returns the learner's plan with today's introductions and effective cap.
+	DailyPlan(ctx context.Context, userID int64, now time.Time) (DailyPlan, error)
+
+	// SaveDailyPlan stores the learner's plan settings.
+	SaveDailyPlan(ctx context.Context, userID int64, p DailyPlan) error
+
+	// IntroduceItem reports whether itemKey may be shown as a new item now. An
+	// item with progress or an earlier reservation is free; any other item takes
+	// one of today's slots, and ok=false means none is left.
+	IntroduceItem(ctx context.Context, userID int64, kind ItemKind, itemKey string, now time.Time) (ok bool, err error)
+
+	// IntroducedKeys returns the ItemKeys of kind that have progress in any
+	// direction or a daily-plan reservation.
+	IntroducedKeys(ctx context.Context, userID int64, kind ItemKind) (map[string]struct{}, error)
+
+	// ResetKind erases the learner's progress, new-item reservations, and answer
+	// history for one drill in a single transaction, so the drill starts over as
+	// if never practiced. Word marks, streaks, and other drills are untouched.
+	ResetKind(ctx context.Context, userID int64, kind ItemKind) error
+
+	// DeleteGuestProgressBefore purges progress rows with a negative UserID
+	// (guest namespace) whose last_seen is older than before, and deletes
+	// the word marks of guest users left with no progress rows, in one
+	// transaction.
+	DeleteGuestProgressBefore(ctx context.Context, before time.Time) error
+}

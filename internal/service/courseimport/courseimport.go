@@ -1,0 +1,112 @@
+// Package courseimport loads textbook course files from a directory into one
+// learner's courses, so a deployment can keep its own textbooks without
+// uploading them through the UI.
+package courseimport
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path"
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+// Result counts what one ImportDir run stored. Failed lists the files that
+// could not be read, parsed or saved, with the reason.
+type Result struct {
+	Files   int
+	Lessons int
+	Words   int
+	Matched int
+	Failed  []string
+}
+
+// ImportDir imports every .json file under dir for userID, in lexical path
+// order. Each file goes through the same parser and matching as an upload: a
+// whole-book file replaces that book's lessons, a lesson file replaces only
+// its lessons. The lesson the learner reached is kept, and progress lives on
+// the matched vocabulary items, so running it at every start is safe.
+// A bad file is skipped and reported; only an unreadable dir is an error.
+func ImportDir(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
+	return importFS(ctx, store, catalog, userID, os.DirFS(dir))
+}
+
+func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS) (Result, error) {
+	var res Result
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == "." {
+				return err
+			}
+			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", p, err))
+			return nil
+		}
+		if d.IsDir() || !strings.EqualFold(path.Ext(p), ".json") {
+			return nil
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := importFile(ctx, store, catalog, userID, fsys, p, &res); err != nil {
+			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", p, err))
+		}
+		return nil
+	})
+	if err != nil {
+		return res, fmt.Errorf("courseimport: %w", err)
+	}
+	return res, nil
+}
+
+func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, p string, res *Result) error {
+	f, err := fsys.Open(p)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	parsed, err := domain.ParseCourse(f)
+	if err != nil {
+		return err
+	}
+	course := catalog.BuildCourse(parsed)
+	if _, err := store.SaveCourse(ctx, userID, course, !parsed.Partial); err != nil {
+		return err
+	}
+	res.Files++
+	for _, l := range course.Lessons {
+		res.Lessons++
+		for _, e := range l.Entries {
+			res.Words++
+			if e.ItemKey != "" {
+				res.Matched++
+			}
+		}
+	}
+	return nil
+}
+
+// AtStartup runs ImportDir when dir is set and logs the outcome. A missing user
+// or a failed import is logged and never stops the app.
+func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) {
+	if strings.TrimSpace(dir) == "" {
+		return
+	}
+	if userID <= 0 {
+		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_TELEGRAM_ID to the Telegram ID that owns the courses", "dir", dir)
+		return
+	}
+	res, err := ImportDir(ctx, store, catalog, userID, dir)
+	if err != nil {
+		slog.ErrorContext(ctx, "course import failed", "dir", dir, "error", err)
+		return
+	}
+	for _, f := range res.Failed {
+		slog.WarnContext(ctx, "course file skipped", "reason", f)
+	}
+	slog.InfoContext(ctx, "imported courses", "dir", dir, "user_id", userID,
+		"files", res.Files, "lessons", res.Lessons, "words", res.Words, "matched", res.Matched, "failed", len(res.Failed))
+}

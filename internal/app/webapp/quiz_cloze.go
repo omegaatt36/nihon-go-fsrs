@@ -1,0 +1,116 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// clozeQuizView is the cloze quiz question.
+type clozeQuizView struct {
+	Set      domain.WordSet
+	Input    InputMode
+	Prompt   string
+	Answer   string
+	Options  []string
+	Sentence domain.ClozeSentence
+	Word     domain.Word
+	Accepted []string
+	NextHref string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if h.clozeQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+		return
+	}
+	set := domain.WordSet(r.URL.Query().Get("set"))
+	input := InputMode(r.URL.Query().Get("input"))
+
+	pick := h.scheduler.ClozePicker(r.Context(), userID, time.Now())
+	if focus := r.URL.Query().Get("focus"); focus != "" {
+		pick = practice.FocusClozePicker(focus)
+	}
+	q, ok := h.clozeQuiz.GeneratePlanned(set, pick)
+	if !ok {
+		h.renderPlanUnavailable(w, r)
+		return
+	}
+
+	if err := h.render(w, r, "cloze_quiz", clozeQuizView{
+		Set:      q.Set,
+		Input:    input,
+		Prompt:   q.Prompt,
+		Answer:   q.Answer,
+		Options:  q.Options,
+		Sentence: q.Sentence,
+		Word:     q.Word,
+		Accepted: q.Accepted,
+		NextHref: clozeNextHref(q.Set, input),
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render cloze quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+func clozeNextHref(set domain.WordSet, inputs ...InputMode) string {
+	href := "/ui/quiz?kind=cloze&set=" + string(set)
+	if len(inputs) > 0 && inputs[0] == InputType {
+		href += "&input=type"
+	}
+	return href
+}
+
+type clozeAnswerView struct {
+	Set      domain.WordSet
+	Correct  bool
+	Picked   string
+	Answer   string
+	Sentence domain.ClozeSentence
+	Word     domain.Word
+	NextHref string
+}
+
+// handleClozeAnswer scores the picked or typed answer against the catalog sentence the form names.
+func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if h.clozeQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+		return
+	}
+	set := domain.WordSet(r.PostFormValue("set"))
+	input := InputMode(r.PostFormValue("input"))
+	q, ok := h.clozeQuiz.Answer(r.PostFormValue("key"), r.PostFormValue("prefix"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	picked := r.PostFormValue("picked")
+	isCorrect := scoreAccepted(picked, q.Accepted)
+
+	if !h.recordAnswer(w, r, userID, domain.ItemCloze, domain.ClozeFill, q.Sentence.ItemKey(), isCorrect, historyInput(input)) {
+		return
+	}
+
+	nextHref := clozeNextHref(set, input)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+
+	if err := h.render(w, r, "cloze_result", clozeAnswerView{
+		Set:      set,
+		Correct:  isCorrect,
+		Picked:   picked,
+		Answer:   q.Answer,
+		Sentence: q.Sentence,
+		Word:     q.Word,
+		NextHref: nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render cloze result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}

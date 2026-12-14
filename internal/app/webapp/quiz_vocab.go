@@ -1,0 +1,188 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+type vocabQuizView struct {
+	Direction domain.WordDirection
+	Set       domain.WordSet
+	Prompt    string
+	Answer    string
+	Options   []string
+	Word      domain.Word
+	// Every string the answer handler treats as correct, including the word's
+	// alternate spellings where they exist.
+	Accepted []string
+	NextHref string
+	// See practice.WordQuestion.
+	Affixes  domain.KanaAffixes
+	StemOnly bool
+	// Authorizes the pre-answer audio button; see promptAudioAllowed.
+	PromptAudio bool
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+// The pre-answer clip pronounces the word, so it leaks the answer unless the prompt is the
+// pronunciation itself. Listening is the exception: there the clip is the whole prompt.
+func promptAudioAllowed(d domain.WordDirection) bool {
+	return d == domain.WordReadingMeaning || d == domain.WordListening
+}
+
+func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if h.wordQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+		return
+	}
+	// Match WordQuiz.Generate's internal resolution so picker and generator read one bucket.
+	direction := domain.WordDirection(r.URL.Query().Get("direction")).Default()
+	set := domain.WordSet(r.URL.Query().Get("set"))
+	input := InputMode(r.URL.Query().Get("input"))
+
+	now := time.Now()
+	pick := h.scheduler.WordPicker(r.Context(), userID, direction, now)
+	if focus := r.URL.Query().Get("focus"); focus != "" {
+		pick = practice.FocusWordPicker(focus)
+	}
+	filter := h.scheduler.VocabFilter(r.Context(), userID)
+	scope, scoped := parseCourseScope(r.URL.Query())
+	if scoped {
+		courseFilter, found, err := h.courseFilter(r, userID, scope, filter)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to load course for the vocab quiz", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		if !found {
+			renderError(w, r, http.StatusNotFound, "course not found")
+			return
+		}
+		filter, set = courseFilter, domain.SetAllWords
+	}
+	wq, ok := h.wordQuiz.GeneratePlanned(direction, set, filter, pick)
+	if !ok {
+		// Nothing eligible: either today's new-item slots are spent, or known
+		// marks emptied the pool. Never a random pick over excluded words.
+		if h.planSpent(r, userID, now) {
+			h.renderPlanUnavailable(w, r)
+		} else {
+			h.renderVocabUnavailable(w, r)
+		}
+		return
+	}
+
+	tmpl := "vocab_quiz"
+	if input == InputType && vocabTypeSupported(wq.Direction) {
+		tmpl = "type_vocab"
+	}
+
+	if err := h.render(w, r, tmpl, vocabQuizView{
+		Direction:   wq.Direction,
+		Set:         wq.Set,
+		Prompt:      wq.Prompt,
+		Answer:      wq.Answer,
+		Options:     wq.Options,
+		Word:        wq.Word,
+		Accepted:    wq.Accepted,
+		NextHref:    vocabNextHref(wq.Direction, wq.Set, input, vocabTypeSupported(wq.Direction)) + scopeQuery(scope, scoped),
+		Affixes:     wq.Affixes,
+		StemOnly:    wq.StemOnly,
+		PromptAudio: promptAudioAllowed(wq.Direction),
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render vocab quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// renderVocabUnavailable shows the vocab drill's "nothing to select" state:
+// every word in the requested pool is known-marked (or the pool is otherwise
+// empty), so no question can be built without resurrecting excluded words.
+func (h *Handler) renderVocabUnavailable(w http.ResponseWriter, r *http.Request) {
+	if err := h.render(w, r, "vocab_unavailable", nil); err != nil {
+		slog.Error("failed to render vocab-unavailable", "error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+	}
+}
+
+// scopeQuery is the course scope's URL suffix, or nothing outside a course.
+func scopeQuery(scope courseScope, scoped bool) string {
+	if !scoped {
+		return ""
+	}
+	return scope.query()
+}
+
+// Keeps input=type only when the direction supports typed answers.
+func vocabNextHref(direction domain.WordDirection, set domain.WordSet, input InputMode, typeSupported bool) string {
+	s := "/ui/quiz?kind=vocab&direction=" + string(direction) + "&set=" + string(set)
+	if input == InputType && typeSupported {
+		s += "&input=type"
+	}
+	return s
+}
+
+type vocabAnswerView struct {
+	Direction domain.WordDirection
+	Set       domain.WordSet
+	Input     InputMode
+	Correct   bool
+	Picked    string
+	Word      domain.Word
+	NextHref  string
+}
+
+// handleVocabAnswer scores the picked answer against the catalog word the form names.
+func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if h.wordQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+		return
+	}
+	set := domain.WordSet(r.PostFormValue("set"))
+	input := InputMode(r.PostFormValue("input"))
+	q, ok := h.wordQuiz.Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	picked := r.PostFormValue("picked")
+	isCorrect := scoreAccepted(picked, q.Accepted)
+
+	if !h.recordAnswer(w, r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), isCorrect, historyInput(input)) {
+		return
+	}
+
+	nextHref := vocabNextHref(q.Direction, set, input, vocabTypeSupported(q.Direction))
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+
+	if err := h.render(w, r, "vocab_result", vocabAnswerView{
+		Direction: q.Direction,
+		Set:       set,
+		Input:     input,
+		Correct:   isCorrect,
+		Picked:    picked,
+		Word:      q.Word,
+		NextHref:  nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render vocab result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// scoreAccepted reports whether picked matches any accepted spelling.
+func scoreAccepted(picked string, accepted []string) bool {
+	normPicked := normalizeAnswer(picked)
+	for _, entry := range accepted {
+		if normalizeAnswer(entry) == normPicked {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,195 @@
+# nihon-go-fsrs
+
+A self-contained Japanese drill app powered by FSRS-6. It runs as a Telegram
+Mini App or a standalone local web app, serves spaced-repetition drills over a
+single SQLite database, and ships as a static Go binary with an embedded
+SvelteKit frontend. Audio clips and third-party datasets live outside the
+binary so you can run immediately out of the box or plug in your own data pack.
+
+## Drills
+
+| Drill | Question → answer | Data source |
+|---|---|---|
+| 五十音 | romaji ↔ kana, audio → kana, or romaji → kana written by hand (手寫假名) | built-in kana tables (optional `kana-audio.json` + clips in `NIHONGO_AUDIO_DIR`) |
+| Vocabulary | kanji → reading · reading → meaning · meaning → kanji · listening | built-in `StarterWords` (~200 N5–N4 words) merged with optional `words.json` |
+| Verb conjugation | dictionary form → ます / て / た / ない / 可能 / 意向 / ば / 受身 / 使役 | rule-derived over loaded N5–N1 verbs |
+| Adjective conjugation | い/な adjective → 否定 / 過去 / 過去否定 / て / 副詞 / 條件 | rule-derived over loaded `[イ形]` / `[ナ形]` tags |
+| Particle cloze | example sentence with one particle blanked | active when `particles.json` is provided in `--data-dir` |
+| Sentence cloze | example sentence with its headword blanked | active when `cloze.json` is provided in `--data-dir` |
+| 課本句子 | an imported textbook sentence's Chinese translation → Japanese sentence | learner-imported course JSON or `NIHONGO_COURSES_DIR` |
+| 課本文法 | a textbook sentence with a grammar point blanked → form that fills it | active when `grammar/*.json` rules match the imported course's book title |
+| 排語序 | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
+| Numbers and counters | written number → reading (`3本 → さんぼん`, `4時 → よじ`, `300 → さんびゃく`) | built-in rules in `internal/domain/counter.go` |
+
+Kana, vocabulary, and sentence cloze accept typed answers as well as multiple
+choice. Interface text is 正體中文.
+
+手寫假名 plays the kana prompt's audio (or browser speech synthesis if no audio
+file is configured), provides a stroke guide box for finger or mouse practice,
+and overlays the standard glyph so the learner grades 寫對了 / 寫錯了.
+
+## Out-of-the-box vs. External Data Packs
+
+Without any external files, `nihon-go-fsrs` boots cleanly with:
+- Built-in kana tables (`Hiragana`, `Katakana`, `Dakuon`, `Handakuon`, `Yoon`, `Gaikoku`)
+- Built-in `StarterWords` (~200 beginner words tagged for verb & adjective drills)
+- Built-in number & counter drills
+- Built-in N5 分級短文 (12 original graded passages) + Global Voices 日本語 RSS (CC BY 3.0)
+- User-imported textbook courses (`我的課本`) and sentence / word-order drills
+
+When `particles.json`, `cloze.json`, or matching `grammar/*.json` rules are
+absent, those optional drills are omitted cleanly from the home cards, queues,
+and settings without affecting other drills.
+
+### Data Pack Layout (`--data-dir` / `NIHONGO_DATA_DIR`)
+
+Point `--data-dir` (or `NIHONGO_DATA_DIR`) at any directory containing any subset
+of these optional UTF-8 JSON files:
+
+| File | Schema | Purpose |
+|---|---|---|
+| `words.json` | `[]domain.Word` (`Kanji`, `Kana`, `Romaji`, `Simple`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch`) | Extended vocabulary merged with `StarterWords` (pack wins on duplicate `Kanji\tKana` key) |
+| `particles.json` | `[]domain.ParticleSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation`) | Particle fill-in-the-blank drill items |
+| `cloze.json` | `[]domain.ClozeSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation`) | Sentence headword cloze drill items |
+| `kana-audio.json` | `map[string]string` (`{"あ": "abc123.mp3", ...}`) | Maps each hiragana key to its `.mp3` filename under `NIHONGO_AUDIO_DIR/kana/` |
+| `grammar/*.json` | `domain.GrammarBookFile` (`book`, `points[]` with `key`, `lesson`, `title`, `pattern`, `note`, `blanks[]` regex strings, `options[]`, `alike[][]`) | Regex-based blanking rules matched to imported courses by `book` title |
+| `reading-sources.json` | `[]reading.Source` (`ID`, `Name`, `URL`, `FeedURL`, `License`, `Notice`, `AutoRuby`) | Appends extra `https://` RSS reading sources after built-in `n5` and `globalvoices` (`n5` and `globalvoices` cannot be overridden) |
+
+Point `--audio-dir` (or `NIHONGO_AUDIO_DIR`) at the directory containing word
+`.mp3` files and (if using `kana-audio.json`) a `kana/` subdirectory. When no
+clip is found or `--audio-dir` is unset, audio requests return 404 and the
+frontend falls back to browser speech synthesis where applicable.
+
+## Data Pipeline (Bring Your Own Decks & Audio)
+
+No copyrighted `.apkg` decks, textbook extracts, or generated audio binaries are
+committed to this repository. Build your own local pack into `./tmp/data-pack`
+and `./tmp/audio` (both gitignored) with:
+
+```sh
+# 1. Import one or more personal Anki .apkg decks into words.json + 32k mono mp3 clips
+task pack-anki -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio /path/to/decks/*.apkg
+
+# 2. Derive particle and sentence cloze questions from words.json using Kagome IPA
+task gen-particles -- --data-dir=./tmp/data-pack
+task gen-cloze -- --data-dir=./tmp/data-pack
+
+# 3. Synthesize 124 五十音 clips locally via VOICEVOX ENGINE + ffmpeg
+task voicevox
+# Wait until http://127.0.0.1:50021/version responds 200
+task gen-kana-audio -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio
+task voicevox-down
+
+# 4. Run the web app with your local pack and audio
+task run-web -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio
+```
+
+`cmd/pack-anki` de-duplicates entries, converts glosses to Traditional Chinese
+via `opencc` (`s2twp`), and content-addresses audio files so redundant clips are
+stored once. Rerunning `gen-kana-audio` overwrites `kana-audio.json` and writes
+updated `kana/*.mp3` files using katakana spelling prompts to avoid particle
+misreadings. Remember to comply with VOICEVOX attribution rules (see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) if you redistribute clips
+generated with `gen-kana-audio`.
+
+### Future Open-Data Roadmap
+
+A future release plans to provide a scriptable **Phase 2 Open Data Pack**
+generator built solely from openly licensed sources such as **JMdict /
+EDRDG** (vocabulary & glosses) and **Tatoeba** (CC-BY example sentences), so a
+rich multi-thousand-word vocabulary, particle, and cloze pack can be built
+without importing external `.apkg` decks.
+
+## Reading
+
+日文閱讀 opens on **N5 分級短文** (twelve original beginner passages built into
+the binary in [graded.go](internal/service/reading/graded.go)) and **Global
+Voices 日本語** (RSS under CC BY 3.0, with furigana generated by Kagome IPA).
+Additional `https://` RSS sources can be appended via `reading-sources.json` in
+your Data Pack. Each feed caches in memory for 30 minutes (5-minute retry
+backoff on failure), retains original publication dates and attribution links,
+and lets learners inspect sentence words against the loaded catalog
+(`GET /ui/api/reading/words`).
+
+With `--gemini-api-key`, allowlisted or admin accounts can ask sentence
+questions (`--gemini-reading-model`) and practice browser voice chat
+(`--gemini-live-model`) plus pronunciation feedback (`POST /ui/api/pronounce`).
+Both stay completely off when `--gemini-api-key` is empty.
+
+## Textbook Courses
+
+我的課本 lets a signed-in learner import their own textbook lesson files via the
+UI or at startup via `--courses-dir` / `NIHONGO_COURSES_DIR` and
+`--courses-user-id` / `NIHONGO_COURSES_USER_ID`.
+
+A whole-book or single-lesson JSON looks like:
+
+```json
+{
+  "book": "Sample Japanese 1",
+  "lesson": 1,
+  "title": "Lesson 1",
+  "words": [
+    { "ja": "私", "kana": "わたし", "zh": "我", "pos": "代名詞" },
+    { "ja": "学生", "kana": "がくせい", "zh": "學生", "pos": "名詞" }
+  ],
+  "examples": [
+    { "ja": "私は学生です。", "zh": "我是學生。" }
+  ]
+}
+```
+
+- Course words match against the loaded catalog (handling okurigana variants,
+  masu stems via `pos`, alternative notations, and gloss overlap disambiguation)
+  and share FSRS progress with vocabulary drills.
+- Course examples feed **課本句子** (translation → Japanese) and **排語序**
+  (3–7-chunk arrangement). If `grammar/*.json` provides rules whose `book` title
+  matches the imported book (spaces ignored), **課本文法** is also enabled for
+  that course.
+
+## Scheduling & Architecture
+
+- **FSRS-6** via `go-fsrs`: 90% target retention, `1m` / `10m` learning steps,
+  `10m` relearning step, interval fuzzing enabled, and separate cards per
+  `(item_kind, direction, item_key)`.
+- Selection mixes due (`0.60`), new (`0.25`), and seen (`0.15`), honoring a
+  shared daily new-item limit across drills and re-queuing misses after three
+  intervening questions.
+- Clean inward dependency layers:
+  ```
+  cmd/{web,bot} → internal/app/{webapp,bot} → internal/service/{practice,reading,datapack,courseimport}
+                                    ↘ internal/domain ← internal/repository/sqlite
+  ```
+- SQLite progress persistence via `modernc.org/sqlite` + `sqlc` (`sqlitedb/`),
+  with immutable embedded migrations in `internal/repository/sqlite/store.go`.
+
+## Commands & Local Development
+
+```sh
+task                    # vet + full Go test suite
+task fmt                # golangci-lint fmt + go mod tidy
+task lint               # golangci-lint run
+task build              # build frontend + static web and bot binaries into build/
+task frontend           # npm ci + svelte-check + JS tests + static build
+task frontend-verify    # verify committed embedded frontend matches build output
+task run-web            # dev server on :7003 (auto-creates ./tmp/nihon-go.db)
+task run-web-clean      # reset ./tmp/nihon-go.db and run-web
+task reading-check      # verify configured reading feeds (pass `-- --data-dir=...`)
+task db-dump            # inspect FSRS state distribution in ./tmp/nihon-go.db
+task sqlc               # regenerate internal/repository/sqlite/sqlitedb
+```
+
+Run locally without Telegram or Docker:
+
+```sh
+task run-web
+# open http://localhost:7003/ui/
+```
+
+Dev mode prints a one-time OTP login code in the terminal (`otp` issues another).
+For production Telegram Mini App deployments, run `cmd/bot` behind HTTPS with
+`--bot-token`, `--web-app-url`, and `--allowed-telegram-ids`.
+
+## License
+
+MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

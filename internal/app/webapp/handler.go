@@ -1,0 +1,272 @@
+package webapp
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
+)
+
+// Handler implements the Mini App HTTP routes.
+type Handler struct {
+	quiz          *practice.Quiz
+	wordQuiz      *practice.WordQuiz
+	verbQuiz      *practice.VerbQuiz
+	adjectiveQuiz *practice.AdjectiveQuiz
+	particleQuiz  *practice.ParticleQuiz
+	clozeQuiz     *practice.ClozeQuiz
+	scheduler     *practice.Scheduler
+	botToken      string
+	allowlist     *Allowlist
+	adminID       int64
+	devMode       bool
+	sessions      *SessionStore
+	otp           *otp.Store
+	audio         *audioHandler
+	adminStatus   AdminReminderStatusSource
+	adminTrigger  AdminReminderTrigger
+	// reminderSettings persists per-user reminder preferences; nil disables
+	// saving (GET still renders the defaults).
+	reminderSettings domain.ReminderSettingsStore
+	// preferences stores the browser-owned drill settings and study prefs;
+	// nil keeps the frontend local-only and the due queue on choice answers.
+	preferences domain.LearnerPreferencesStore
+	// live is nil unless a Gemini API key is configured; the route then stays unregistered.
+	live         *liveEndpoint
+	liveSessions domain.LiveSessionStore
+	courses      domain.CourseStore
+	catalog      *domain.Catalog
+	reading      *reading.Reader
+	readingIdx   *readingCatalogIndex
+	readingTutor *readingTutor
+
+	guestLimit        *rateLimiter
+	trustForwardedFor bool
+
+	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
+	// Vocab and verb keys are disjoint and share one set; particle keys overlap and keep their own.
+	kanaPoolKeys      map[domain.KanaSet][]string
+	vocabPoolKeys     map[domain.WordSet][]string
+	verbPoolKeys      map[domain.WordSet][]string
+	adjectivePoolKeys map[domain.WordSet][]string
+	particlePoolKeys  map[domain.WordSet][]string
+	clozePoolKeys     map[domain.WordSet][]string
+
+	// dueResolves reports whether some pool still contains the item; it filters stale due
+	// rows on read and unknown (forged) keys on write.
+	dueResolves func(practice.DueItem) bool
+}
+
+var (
+	allKanaSets = []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetYoon, domain.SetGaikoku, domain.SetAll}
+	allWordSets = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
+)
+
+// Params wires the Handler dependencies. Drill fields are optional; a nil drill
+// disables that drill. Sessions is required and validated in newHandler.
+type Params struct {
+	Quiz          *practice.Quiz
+	WordQuiz      *practice.WordQuiz
+	VerbQuiz      *practice.VerbQuiz
+	AdjectiveQuiz *practice.AdjectiveQuiz
+	ParticleQuiz  *practice.ParticleQuiz
+	ClozeQuiz     *practice.ClozeQuiz
+	Scheduler     *practice.Scheduler
+	BotToken      string
+	Allowlist     *Allowlist
+	DevMode       bool
+	AudioDir      string
+	// Sessions is required; NewServer builds it from SessionRepo when left nil.
+	Sessions    *SessionStore
+	SessionRepo SessionRepository
+	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
+	TrustForwardedFor bool
+	OTP               *otp.Store
+	AdminTelegramID   int64
+	// AdminReminder status/trigger are optional; nil disables that side of the
+	// admin page (e.g. reminders off while the feature flag is set).
+	AdminReminderStatus  AdminReminderStatusSource
+	AdminReminderTrigger AdminReminderTrigger
+	// ReminderSettings persists per-user reminder preferences; nil
+	// keeps the settings page read-only at the defaults.
+	ReminderSettings domain.ReminderSettingsStore
+	// LearnerPreferences persists drill settings and study prefs so they
+	// survive a device change; nil keeps them in browser storage only.
+	LearnerPreferences domain.LearnerPreferencesStore
+	// LiveSessions records Live conversations for prompt tuning; nil records nothing.
+	LiveSessions domain.LiveSessionStore
+	// Courses stores learner-imported textbooks; nil turns the feature off.
+	Courses domain.CourseStore
+	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
+	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
+	Catalog *domain.Catalog
+	// ReadingSources appends optional RSS reading sources to the built-in ones.
+	ReadingSources []reading.Source
+	// GeminiAPIKey enables Live chat and reading questions; empty keeps both off.
+	GeminiAPIKey string
+	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
+	GeminiLiveModel    string
+	GeminiReadingModel string
+}
+
+func newHandler(p Params) (*Handler, error) {
+	if p.Sessions == nil {
+		return nil, fmt.Errorf("newHandler: sessions must not be nil")
+	}
+	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
+	if p.Quiz != nil {
+		for _, set := range allKanaSets {
+			kanaPoolKeys[set] = p.Quiz.PoolKeys(set)
+		}
+	}
+	vocabPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.WordQuiz != nil {
+		for _, set := range allWordSets {
+			vocabPoolKeys[set] = p.WordQuiz.PoolKeys(set)
+		}
+	}
+	verbPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.VerbQuiz != nil {
+		for _, set := range allWordSets {
+			verbPoolKeys[set] = p.VerbQuiz.PoolKeys(set)
+		}
+	}
+	adjectivePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.AdjectiveQuiz != nil {
+		for _, set := range allWordSets {
+			adjectivePoolKeys[set] = p.AdjectiveQuiz.PoolKeys(set)
+		}
+	}
+
+	particlePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.ParticleQuiz != nil {
+		for _, set := range allWordSets {
+			particlePoolKeys[set] = p.ParticleQuiz.PoolKeys(set)
+		}
+	}
+
+	clozePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.ClozeQuiz != nil {
+		for _, set := range allWordSets {
+			clozePoolKeys[set] = p.ClozeQuiz.PoolKeys(set)
+		}
+	}
+
+	cat := p.Catalog
+	if cat == nil {
+		cat = domain.DefaultCatalog()
+	}
+
+	var live *liveEndpoint
+	if p.GeminiAPIKey != "" {
+		live = newLiveEndpoint(p.GeminiAPIKey, p.GeminiLiveModel, practice.NewDigester(p.Scheduler, cat.Words, domain.All))
+	}
+
+	return &Handler{
+		quiz:              p.Quiz,
+		wordQuiz:          p.WordQuiz,
+		verbQuiz:          p.VerbQuiz,
+		adjectiveQuiz:     p.AdjectiveQuiz,
+		particleQuiz:      p.ParticleQuiz,
+		clozeQuiz:         p.ClozeQuiz,
+		scheduler:         p.Scheduler,
+		botToken:          p.BotToken,
+		allowlist:         p.Allowlist,
+		adminID:           p.AdminTelegramID,
+		devMode:           p.DevMode,
+		sessions:          p.Sessions,
+		otp:               p.OTP,
+		audio:             newAudioHandler(p.AudioDir),
+		adminStatus:       p.AdminReminderStatus,
+		adminTrigger:      p.AdminReminderTrigger,
+		reminderSettings:  p.ReminderSettings,
+		preferences:       p.LearnerPreferences,
+		live:              live,
+		liveSessions:      p.LiveSessions,
+		courses:           p.Courses,
+		catalog:           cat,
+		reading:           reading.New(p.ReadingSources...),
+		readingIdx:        newReadingCatalogIndex(cat.Words),
+		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiReadingModel),
+		guestLimit:        newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
+		trustForwardedFor: p.TrustForwardedFor,
+		kanaPoolKeys:      kanaPoolKeys,
+		vocabPoolKeys:     vocabPoolKeys,
+		verbPoolKeys:      verbPoolKeys,
+		adjectivePoolKeys: adjectivePoolKeys,
+		particlePoolKeys:  particlePoolKeys,
+		clozePoolKeys:     clozePoolKeys,
+		dueResolves:       buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords]),
+	}, nil
+}
+
+// buildDueResolves skips due rows whose item key no pool contains anymore, so stale
+// rows never render stand-in questions. It is built once; pools never change after boot.
+func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKeys []string) func(practice.DueItem) bool {
+	kana := make(map[string]struct{}, len(domain.All))
+	for _, k := range domain.All {
+		kana[k.ItemKey()] = struct{}{}
+	}
+	words := make(map[string]struct{}, len(vocabKeys))
+	for _, key := range vocabKeys {
+		words[key] = struct{}{}
+	}
+	verbs := make(map[string]struct{}, len(verbKeys))
+	for _, key := range verbKeys {
+		verbs[key] = struct{}{}
+	}
+	adjectives := make(map[string]struct{}, len(adjectiveKeys))
+	for _, key := range adjectiveKeys {
+		adjectives[key] = struct{}{}
+	}
+	particles := make(map[string]struct{}, len(particleKeys))
+	for _, key := range particleKeys {
+		particles[key] = struct{}{}
+	}
+	cloze := make(map[string]struct{}, len(clozeKeys))
+	for _, key := range clozeKeys {
+		cloze[key] = struct{}{}
+	}
+	return func(d practice.DueItem) bool {
+		switch d.Kind {
+		case domain.ItemKana:
+			_, ok := kana[d.ItemKey]
+			return ok
+		case domain.ItemVocab:
+			_, ok := words[d.ItemKey]
+			return ok
+		case domain.ItemVerb:
+			_, ok := verbs[d.ItemKey]
+			return ok
+		case domain.ItemAdjective:
+			_, ok := adjectives[d.ItemKey]
+			return ok
+		case domain.ItemParticle:
+			_, ok := particles[d.ItemKey]
+			return ok
+		case domain.ItemCloze:
+			_, ok := cloze[d.ItemKey]
+			return ok
+		case domain.ItemCounter:
+			_, ok := domain.CounterByKey(d.ItemKey)
+			return ok
+		default:
+			return false
+		}
+	}
+}
+
+func (h *Handler) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /ui/", h.serveFrontend)
+	h.registerAPIRoutes(mux)
+	mux.HandleFunc("GET /ui/health", h.handleHealth)
+	mux.Handle("GET /ui/static/audio/", h.audio)
+	serveFrontendAssets(mux)
+}
+
+func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	_, _ = w.Write([]byte("ok"))
+}

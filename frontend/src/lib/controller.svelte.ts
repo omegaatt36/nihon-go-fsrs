@@ -1,0 +1,561 @@
+// Application controller: what is on screen, who is signed in, and the state of
+// the current practice round. Components render it and call its methods; the Go
+// backend stays the authority on grading and scheduling.
+
+import { tick } from 'svelte';
+import { answerBody, missOf, retryHref } from './answer.ts';
+import { APIError, api, userMessage } from './api.ts';
+import { Player, type AudioState } from './audio.ts';
+import { authResponse } from './auth.ts';
+import {
+  type BrowseItemData,
+  type Bootstrap,
+  type Envelope,
+  type Kind,
+  type Question,
+  type QuestionView,
+  type ResultView,
+  type Result,
+  isQuestionView,
+  isResultView,
+  kindOfView,
+} from './models.ts';
+import { navigationState, withNavigationState } from './navigation.ts';
+import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
+import { Session } from './session.ts';
+import { type Prefs, type Settings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { confirmDialog, followSystemScheme, haptic, initTelegram, setBackButton } from './telegram.ts';
+
+type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable';
+type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'reading_words' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
+
+export type Screen =
+  | { view: 'loading' | 'login' | 'boot_error' | 'not_found' }
+  | Plain
+  | { view: 'question'; kind: Kind; typed: boolean; data: Question }
+  | { view: 'result'; kind: Kind; typed: boolean; question: Question; data: Result }
+  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'plan' };
+
+type History = 'push' | 'replace' | 'none';
+
+const HOME = '/ui/home';
+const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', plan_unavailable: 'plan' } as const;
+
+class App {
+  screen = $state.raw<Screen>({ view: 'loading' });
+  config = $state.raw<Bootstrap | null>(null);
+  loggedIn = $state(false);
+  /** True after "switch account", so the login screen can offer the way back. */
+  canResume = $state(false);
+  pending = $state(false);
+  error = $state('');
+  /** Where a word detail's back link returns: the word list or a reading article. */
+  detailReturn = $state('');
+  preferenceStatus = $state<SyncStatus>('local');
+  settings = $state<Settings>(loadSettings());
+  prefs = $state<Prefs>(loadPrefs());
+  tally = $state({ total: 0, correct: 0, streak: 0 });
+  audioState = $state.raw<AudioState>({ status: 'idle', audio: '', text: '', rate: 1 });
+  listeningReady = $state(false);
+  answerToRetry = $state<string | null>(null);
+  retryQueued = $state(false);
+  private draining = $state(false);
+  /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
+  composing = false;
+
+  private tg: TelegramWebApp | null = null;
+  private session = new Session();
+  private sessionHref = '';
+  private dueSkipped = new Set<string>();
+  private answerRequestID = '';
+  /** The question on screen is an in-round retry of a miss. */
+  private retrying = $state(false);
+  private locationQueued = false;
+  private player = new Player((state) => {
+    this.audioState = state;
+    if (this.screen.view === 'question' && this.screen.data.Direction === 'listening') {
+      if (state.status === 'ended') this.listeningReady = true;
+      else if (state.status === 'error') this.listeningReady = false;
+    }
+  });
+  private accountGeneration = 0;
+  private preferenceSync = new PreferenceSync((status) => { this.preferenceStatus = status; });
+
+  get labels() {
+    return this.config?.Labels ?? {};
+  }
+
+  get kana() {
+    return this.config?.Kana ?? [];
+  }
+
+  get inDrill(): boolean {
+    return this.screen.view === 'question' || this.screen.view === 'result';
+  }
+
+  get roundLimit(): number {
+    return this.prefs.sessionLength;
+  }
+
+  get roundDone(): boolean {
+    return this.firstAttemptsDone && this.session.pendingRetries === 0;
+  }
+
+  get firstAttemptsDone(): boolean {
+    return this.draining || (this.roundLimit > 0 && this.tally.total >= this.roundLimit);
+  }
+
+  get isRetry(): boolean {
+    return this.retrying;
+  }
+
+  play = (audio: string, text = '', rate = 1): void => this.player.play(audio, text, rate);
+
+  /** Wires global listeners; returns the cleanup. */
+  mount(): () => void {
+    const onPop = () => this.queueLocation();
+    const onKey = (event: KeyboardEvent) => this.handleKey(event);
+    const unlock = () => this.player.unlock();
+    const online = () => this.retryPreferences();
+    const oldScrollRestoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    window.addEventListener('online', online);
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', unlock, { once: true });
+    void this.boot();
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', unlock);
+      this.player.stop();
+      window.removeEventListener('online', online);
+      history.scrollRestoration = oldScrollRestoration;
+      this.preferenceSync.detach();
+    };
+  }
+
+  // ---- boot and authentication ----
+
+  async boot(): Promise<void> {
+    const generation = ++this.accountGeneration;
+    this.error = '';
+    try {
+      const envelope = await api('/ui/api/bootstrap');
+      if (generation !== this.accountGeneration) return;
+      if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
+      this.config = envelope.data;
+      const context = initTelegram(envelope.data.DevMode, () => void this.back());
+      this.tg = context.tg;
+      if (!context.tg) followSystemScheme();
+      this.loggedIn = envelope.data.HasSession;
+      if (!this.loggedIn && context.initData) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
+      if (!this.loggedIn) {
+        this.preferenceSync.detach();
+        this.screen = { view: 'login' };
+        return;
+      }
+      this.adoptPreferences(envelope.data);
+      await this.loadLocation();
+    } catch {
+      if (generation !== this.accountGeneration) return;
+      this.error = '無法載入應用程式，請檢查連線後再試一次。';
+      this.screen = { view: 'boot_error' };
+    }
+  }
+
+  signInWithCode(code: string): Promise<void> {
+    return this.signIn('/ui/api/auth/otp', { body: { code }, failure: '登入碼無效或已過期。' });
+  }
+
+  signInAsGuest(): Promise<void> {
+    return this.signIn('/ui/api/auth?guest=true', { failure: '無法以訪客開始，請稍後再試。' });
+  }
+
+  private async signIn(url: string, { headers = {}, body, failure = '無法登入，請重新取得登入碼。' }: { headers?: Record<string, string>; body?: object; failure?: string }): Promise<void> {
+    if (this.pending) return;
+    this.preferenceSync.detach();
+    const generation = ++this.accountGeneration;
+    this.pending = true;
+    this.error = '';
+    let ok = false;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
+        body: body && JSON.stringify(body),
+      });
+      const payload = await response.json();
+      if (generation !== this.accountGeneration) return;
+      if (!response.ok || !payload.authorized) this.error = failure;
+      else ok = true;
+    } catch {
+      if (generation === this.accountGeneration) this.error = '連線發生錯誤，請再試一次。';
+    } finally {
+      if (generation === this.accountGeneration) this.pending = false;
+    }
+    if (!ok || generation !== this.accountGeneration) return;
+    this.pending = true;
+    this.loggedIn = true;
+    this.canResume = false;
+    await this.loadPreferences();
+    if (generation !== this.accountGeneration) return;
+    this.pending = false;
+    await this.go(HOME);
+  }
+
+  /** Replaces the local settings with the account's saved ones after a sign-in. */
+  private async loadPreferences(): Promise<void> {
+    const generation = this.accountGeneration;
+    try {
+      const envelope = await api('/ui/api/bootstrap');
+      if (generation !== this.accountGeneration || envelope.view !== 'bootstrap') return;
+      this.config = envelope.data;
+      this.adoptPreferences(envelope.data);
+    } catch {
+      // Without the account identity, saving remotely could cross account boundaries.
+      this.preferenceStatus = 'local';
+    }
+  }
+
+  private applyPreferences(preferences: Bootstrap['Preferences'] | undefined): void {
+    this.settings = normalizeSettings(preferences?.Settings);
+    this.prefs = normalizePrefs(preferences?.Prefs);
+    saveSettings(this.settings);
+    savePrefs(this.prefs);
+  }
+
+  private adoptPreferences(data: Bootstrap): void {
+    const pending = this.preferenceSync.attach(data.UserID ?? '');
+    this.applyPreferences(pending ? { Settings: pending.settings, Prefs: pending.prefs } : data.Preferences);
+    if (pending) this.retryPreferences();
+    else if (!data.Preferences) this.syncPreferences();
+  }
+
+  private syncPreferences(): void {
+    if (this.loggedIn) this.preferenceSync.save({ settings: this.settings, prefs: this.prefs });
+  }
+
+  retryPreferences = (): void => { void this.preferenceSync.retry(); };
+
+  async resumeAccount(): Promise<void> {
+    this.screen = { view: 'loading' };
+    await this.boot();
+  }
+
+  switchAccount(): void {
+    this.accountGeneration++;
+    this.preferenceSync.detach();
+    this.pending = false;
+    this.locationQueued = false;
+    this.loggedIn = false;
+    this.canResume = true;
+    this.screen = { view: 'login' };
+    setBackButton(this.tg, false);
+  }
+
+  // ---- requests and navigation ----
+
+  private async request(path: string, body?: URLSearchParams, history: History = 'none', url = path): Promise<boolean> {
+    if (this.pending) return false;
+    this.pending = true;
+    this.error = '';
+    const generation = this.accountGeneration;
+    try {
+      const envelope = await api(path, body);
+      if (generation !== this.accountGeneration) return false;
+      const state = navigationState(globalThis.history.state);
+      // A word detail opened from the word list or from a reading article returns there.
+      const leavingBrowse = this.screen.view === 'browse' || this.screen.view === 'reading' && this.screen.data.Article !== null;
+      const origin = leavingBrowse ? { href: location.pathname + location.search, scroll: window.scrollY } : state.browseReturn;
+      if (history !== 'none') globalThis.history.replaceState(withNavigationState(globalThis.history.state, { ...state, scroll: window.scrollY }), '');
+      this.detailReturn = envelope.view === 'browse_item' ? origin?.href ?? '' : '';
+      await this.show(envelope);
+      if (generation !== this.accountGeneration) return false;
+      if (history !== 'none') {
+        const same = url === location.pathname + location.search;
+        globalThis.history[history === 'push' && !same ? 'pushState' : 'replaceState'](withNavigationState(same ? globalThis.history.state : {}, { scroll: 0, browseReturn: envelope.view === 'browse_item' ? origin : undefined }), '', url);
+      }
+      return true;
+    } catch (err) {
+      if (generation !== this.accountGeneration) return false;
+      if (err instanceof APIError) {
+        const next = authResponse(err.status, { loggedIn: this.loggedIn, view: this.screen.view });
+        this.loggedIn = next.loggedIn;
+        if (!next.loggedIn) { this.preferenceSync.detach(); this.screen = { view: 'login' }; }
+        // A rejected form comes back as its own screen with the validation message filled in.
+        else if (err.envelope && !this.inDrill) await this.show(err.envelope);
+      }
+      this.error = this.loggedIn ? userMessage(err) : '登入已過期，請重新登入。';
+      if (this.loggedIn && this.screen.view === 'loading') this.screen = { view: 'boot_error' };
+      return false;
+    } finally {
+      if (generation === this.accountGeneration) {
+        this.pending = false;
+        if (this.locationQueued) {
+          this.locationQueued = false;
+          setTimeout(() => void this.loadLocation(), 0);
+        }
+      }
+    }
+  }
+
+  private async show(envelope: Envelope): Promise<void> {
+    const previous = this.screen;
+    this.player.stop();
+    this.listeningReady = false;
+    const { view } = envelope;
+    if (isQuestionView(view)) {
+      const data = envelope.data as Question;
+      this.answerRequestID = crypto.randomUUID();
+      this.answerToRetry = null;
+      this.retryQueued = false;
+      const typed = view === 'type_kana' || view === 'type_vocab' || (view === 'cloze_quiz' && data.Input === 'type');
+      this.screen = { view: 'question', kind: kindOfView(view), typed, data };
+    } else if (isResultView(view)) {
+      if (previous.view !== 'question') throw new Error('result without a question');
+      this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };
+    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'plan_unavailable') {
+      this.screen = { view: 'unavailable', reason: UNAVAILABLE[view] };
+    } else if (view === 'bootstrap') {
+      throw new Error('unexpected bootstrap view');
+    } else {
+      this.screen = envelope as Plain;
+    }
+    setBackButton(this.tg, this.screen.view !== 'home');
+    // Marking a word re-renders the same page; every other change starts at the top.
+    if (!(previous.view === 'browse_item' && this.screen.view === 'browse_item')) window.scrollTo(0, 0);
+    await tick();
+    this.autoplay();
+  }
+
+  /** The server decides whether a prompt may carry audio; a result always may, as confirmation. */
+  private autoplay(): void {
+    if (!this.prefs.autoAudio) return;
+    const s = this.screen;
+    if (s.view === 'result') this.play(s.data.Audio || s.data.Word?.Audio || '', s.data.Glyph || s.data.Word?.Kana || s.data.Speech || (s.kind === 'counter' ? s.question.Answer : ''));
+    else if (s.view === 'question' && s.data.PromptAudio) this.play(s.data.Word?.Audio || s.data.Audio || '', s.data.Word?.Kana || s.data.Glyph || '');
+  }
+
+  /** Opens a page. Leaving a practice round replaces its history entry instead of stacking one. */
+  go(path: string): Promise<boolean> {
+    return this.request(path, undefined, this.inDrill ? 'replace' : 'push');
+  }
+
+  private queueLocation(): void {
+    if (this.pending) this.locationQueued = true;
+    else void this.loadLocation();
+  }
+
+  /** Renders whatever URL the browser is at, without touching history. */
+  private async loadLocation(): Promise<void> {
+    const home = location.pathname === '/ui' || location.pathname === '/ui/';
+    const path = home ? HOME : location.pathname + location.search;
+    if (path.startsWith('/ui/quiz')) await this.start(path, 'none');
+    else if (await this.request(path)) window.scrollTo(0, navigationState(globalThis.history.state).scroll);
+  }
+
+  /** From the Telegram back button or an on-screen back control: one level up. */
+  async back(): Promise<void> {
+    const view = this.screen.view;
+    if (this.screen.view === 'reading' && this.screen.data.Article) {
+      await this.go(`/ui/reading?source=${encodeURIComponent(this.screen.data.Feed.Source.ID)}`);
+    } else if (view === 'question' || view === 'result') {
+      if (this.tally.total > 0) await this.end();
+      else await this.go(HOME);
+    } else if (view === 'browse_item') {
+      const origin = navigationState(globalThis.history.state).browseReturn;
+      if (origin) {
+        globalThis.history.back();
+      } else await this.request('/ui/browse', undefined, 'replace');
+    } else {
+      await this.go(HOME);
+    }
+  }
+
+  // ---- practice rounds ----
+
+  private resetSession(href: string): void {
+    this.session = new Session();
+    this.tally = { total: 0, correct: 0, streak: 0 };
+    this.dueSkipped.clear();
+    this.sessionHref = this.withDueExclusions(href);
+    this.retrying = false;
+    this.draining = false;
+  }
+
+  async start(href: string, history: History = 'push'): Promise<void> {
+    if (this.pending) return;
+    this.resetSession(href);
+    href = this.sessionHref;
+    if (!(await this.request(href, undefined, history))) return;
+    const s = this.screen;
+    // The server names the URL that serves the next question; retries must not replace it.
+    if (s.view === 'question') this.sessionHref = s.data.NextHref || href;
+  }
+
+  startDrill(kind: Kind): Promise<void> {
+    return this.start(quizHref(this.settings, kind));
+  }
+
+  /** Practises one JLPT level's words without changing the saved vocabulary set. */
+  startWordPath(set: string): Promise<void> {
+    return this.start(wordPathHref(this.settings, set));
+  }
+
+  /** Practises a textbook's words without changing the saved vocabulary set. */
+  startCourse(course: number, lesson: number, only = false): Promise<void> {
+    return this.start(courseHref(this.settings, course, lesson, only));
+  }
+
+  startCourseSentences(course: number, lesson: number, only = false): Promise<void> {
+    return this.start(courseSentenceHref(course, lesson, only));
+  }
+
+  startCourseGrammar(course: number, lesson: number, only = false): Promise<void> {
+    return this.start(courseGrammarHref(course, lesson, only));
+  }
+
+  startCourseOrder(course: number, lesson: number, only = false): Promise<void> {
+    return this.start(courseOrderHref(course, lesson, only));
+  }
+
+  /** Removes an imported textbook after the learner confirms; progress on its words stays. */
+  async deleteCourse(course: number, title: string): Promise<void> {
+    if (!(await confirmDialog(this.tg, `要刪除「${title}」嗎？課次和單字表會刪掉，已練習的單字進度會保留。`))) return;
+    await this.post('/ui/course/delete', { id: String(course) });
+  }
+
+  startReview(): Promise<void> {
+    return this.start(reviewHref(this.prefs.reviewKinds));
+  }
+
+  /** Erases one drill's progress and history after the learner confirms; the reply is the refreshed home screen. */
+  async resetProgress(kind: Kind): Promise<void> {
+    const title = this.config?.Labels.ui?.[kind] ?? kind;
+    if (!(await confirmDialog(this.tg, `這會清除「${title}」所有的學習進度與答題紀錄，無法復原。確定要清除嗎？`))) return;
+    await this.post('/ui/progress/reset', { kind });
+  }
+
+  async answer(picked: string): Promise<void> {
+    const s = this.screen;
+    if (s.view !== 'question' || this.pending || this.composing) return;
+    if (s.data.Direction === 'listening' && !this.listeningReady) return;
+    if (this.answerToRetry !== null && picked !== this.answerToRetry) return;
+    this.player.unlock();
+    if (!(await this.request('/ui/answer', answerBody(s.kind, s.data, picked, s.typed, this.retrying, this.answerRequestID)))) {
+      if (this.screen.view === 'question') this.answerToRetry = picked;
+      return;
+    }
+    this.answerToRetry = null;
+    const now = this.screen;
+    if (now.view !== 'result') return;
+    this.session.record(now.data.Correct === true, missOf(s.kind, s.data), this.retrying);
+    this.retryQueued = this.session.hasRetry(missOf(s.kind, s.data));
+    this.tally = { total: this.session.total, correct: this.session.correct, streak: this.session.streak };
+    haptic(this.tg, now.data.Correct === true);
+  }
+
+  async next(): Promise<void> {
+    if (this.pending) return;
+    if (this.roundDone) return this.end();
+    // At the round limit, finish pending reinforcement without counting it as new work.
+    const retry = this.session.nextRetry(this.firstAttemptsDone);
+    const href = retry ? retryHref(retry, this.settings) : this.withDueExclusions(this.sessionHref || '/ui/quiz');
+    const ok = await this.request(href, undefined, 'replace');
+    if (ok) this.retrying = !!retry;
+    if (!ok && retry) this.session.restoreRetry(retry);
+    // The due queue can run dry mid-round; the round still deserves its summary.
+    else if (ok && this.screen.view === 'unavailable' && this.tally.total > 0) {
+      this.draining = true;
+      await this.next();
+    }
+  }
+
+  private withDueExclusions(href: string): string {
+    const url = new URL(href, 'http://nihongo.local');
+    if (url.searchParams.get('kind') !== 'due') return href;
+    url.searchParams.delete('skip');
+    for (const identity of this.dueSkipped) url.searchParams.append('skip', identity);
+    return url.pathname + url.search;
+  }
+
+  async skipTechnical(): Promise<void> {
+    if (this.screen.view !== 'question' || this.screen.data.Direction !== 'listening' || this.pending || this.answerToRetry !== null) return;
+    this.player.stop();
+    if (this.screen.data.FromDueQueue) {
+      const miss = missOf(this.screen.kind, this.screen.data);
+      this.dueSkipped.add(JSON.stringify([miss.kind, miss.direction, miss.key]));
+      if (this.dueSkipped.size >= 100) {
+        await this.end();
+        if ((this.screen as Screen).view === 'summary') this.error = '本回合已跳過 100 題，請確認音訊後再開始新回合。';
+        return;
+      }
+    }
+    await this.next();
+  }
+
+  async end(): Promise<void> {
+    if (this.pending) return;
+    const body = new URLSearchParams(this.sessionHref.split('?')[1] ?? '');
+    body.set('correct', String(this.tally.correct));
+    body.set('total', String(this.tally.total));
+    for (const miss of this.session.misses.values()) {
+      body.append('miss_kind', miss.kind);
+      body.append('miss_key', miss.key);
+      body.append('miss_direction', miss.direction);
+    }
+    await this.request('/ui/summary', body, 'replace', HOME);
+  }
+
+  // ---- forms and actions ----
+
+  async submitForm(event: SubmitEvent, path: string, method: 'GET' | 'POST' = 'POST'): Promise<void> {
+    event.preventDefault();
+    const body = new URLSearchParams(new FormData(event.currentTarget as HTMLFormElement) as unknown as Record<string, string>);
+    if (method === 'GET') await this.go(`${path}?${body}`);
+    else await this.request(path, body);
+  }
+
+  async mark(item: BrowseItemData, mark: string): Promise<void> {
+    if (mark === 'forgotten' && !(await confirmDialog(this.tg, '這會重設此單字所有方向的記憶進度。確定忘記了嗎？'))) return;
+    await this.request('/ui/browse/item/mark', new URLSearchParams({ key: `${item.Word.Kanji}\t${item.Word.Kana}`, mark }));
+  }
+
+  post(path: string, params: Record<string, string> = {}): Promise<boolean> {
+    return this.request(path, new URLSearchParams(params));
+  }
+
+  setPrefs(patch: Partial<Prefs>): void {
+    this.prefs = { ...this.prefs, ...patch };
+    savePrefs(this.prefs);
+    this.syncPreferences();
+  }
+
+  persistSettings(): void {
+    saveSettings(this.settings);
+    this.syncPreferences();
+  }
+
+  // ---- keyboard ----
+
+  /**
+   * Digits answer a choice question. Enter and Space are deliberately left to
+   * whichever control has focus: the result screen focuses its Next button, so
+   * a handler here would fire twice and skip a question.
+   */
+  private handleKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || this.pending) return;
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, a')) return;
+    const s = this.screen;
+    if (s.view === 'question' && !s.typed && s.kind !== 'order' && s.data.Direction !== 'writing' && /^[1-4]$/.test(event.key)) {
+      const option = s.data.Options[Number(event.key) - 1];
+      if (option !== undefined) void this.answer(option);
+    } else if (s.view === 'result' && event.key === 'Enter') {
+      event.preventDefault();
+      void this.next();
+    }
+  }
+}
+
+export const app = new App();

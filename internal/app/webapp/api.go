@@ -1,0 +1,115 @@
+package webapp
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strconv"
+)
+
+type apiView struct {
+	View string `json:"view"`
+	Data any    `json:"data"`
+}
+
+// render writes the {view, data} envelope the frontend renders.
+func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	switch view := data.(type) {
+	case reminderSettingsView:
+		if view.status != 0 {
+			w.WriteHeader(view.status)
+		}
+	case coursesView:
+		if view.status != 0 {
+			w.WriteHeader(view.status)
+		}
+	case adminView:
+		if view.StatusError != "" || view.TriggerError != "" {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}
+
+	return json.NewEncoder(w).Encode(apiView{View: name, Data: data})
+}
+
+func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /ui/api/bootstrap", h.handleBootstrap)
+	mux.HandleFunc("POST /ui/api/auth", h.handleAuth)
+	mux.HandleFunc("POST /ui/api/auth/otp", h.handleOTP)
+	mux.HandleFunc("GET /ui/api/home", h.handleHome)
+	mux.HandleFunc("POST /ui/api/daily-plan", h.handleDailyPlanSave)
+	mux.HandleFunc("POST /ui/api/progress/reset", h.handleProgressReset)
+	mux.HandleFunc("GET /ui/api/params", h.handleParams)
+	mux.HandleFunc("GET /ui/api/preferences", h.handlePreferences)
+	mux.HandleFunc("POST /ui/api/preferences", h.handleLearnerPreferencesSave)
+	mux.HandleFunc("GET /ui/api/exam-plan", h.handleExamPlan)
+	mux.HandleFunc("GET /ui/api/reminder", h.handleReminderSettings)
+	mux.HandleFunc("POST /ui/api/reminder", h.handleReminderSettingsSave)
+	mux.HandleFunc("GET /ui/api/quiz", h.handleQuiz)
+	mux.HandleFunc("POST /ui/api/answer", h.handleAnswer)
+	mux.HandleFunc("GET /ui/api/stats", h.handleStats)
+	mux.HandleFunc("GET /ui/api/browse", h.handleBrowse)
+	mux.HandleFunc("GET /ui/api/browse/item", h.handleBrowseItem)
+	mux.HandleFunc("POST /ui/api/browse/item/mark", h.handleBrowseItemMark)
+	mux.HandleFunc("GET /ui/api/review", h.handleReview)
+	mux.HandleFunc("GET /ui/api/reading", h.handleReading)
+	mux.HandleFunc("POST /ui/api/reading/ask", h.handleReadingAsk)
+	mux.HandleFunc("GET /ui/api/reading/words", h.handleReadingWords)
+	mux.HandleFunc("POST /ui/api/pronounce", h.handlePronounce)
+	mux.HandleFunc("POST /ui/api/summary", h.handleSummary)
+	mux.HandleFunc("GET /ui/api/courses", h.handleCourses)
+	mux.HandleFunc("POST /ui/api/courses/import", h.handleCourseImport)
+	mux.HandleFunc("GET /ui/api/course", h.handleCourse)
+	mux.HandleFunc("POST /ui/api/course/current", h.handleCourseCurrent)
+	mux.HandleFunc("POST /ui/api/course/delete", h.handleCourseDelete)
+	if h.live != nil {
+		mux.HandleFunc("GET /ui/api/live", h.handleLivePage)
+		mux.HandleFunc("POST /ui/api/live-token", h.handleLiveToken)
+		if h.liveSessions != nil {
+			mux.HandleFunc("POST /ui/api/live-transcript", h.handleLiveTranscript)
+			mux.HandleFunc("GET /ui/api/admin/live-sessions", h.handleAdminLiveSessions)
+		}
+	}
+	if h.adminID != 0 {
+		mux.HandleFunc("GET /ui/api/admin", h.handleAdmin)
+		mux.HandleFunc("POST /ui/api/admin/remind", h.handleAdminTrigger)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		mux.HandleFunc(method+" /ui/api/", func(w http.ResponseWriter, r *http.Request) { renderError(w, r, http.StatusNotFound, "not found") })
+	}
+}
+
+func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
+	userID, hasSession := h.sessionUserID(r)
+	accountID := ""
+	if hasSession {
+		accountID = strconv.FormatInt(userID, 10)
+	}
+	var preferences *learnerPreferencesView
+	if hasSession && h.preferences != nil {
+		stored, found, err := h.preferences.LearnerPreferences(r.Context(), userID)
+		if err != nil {
+			slog.WarnContext(r.Context(), "failed to load learner preferences", "user_id", userID, "error", err)
+		} else if found && json.Valid(stored.Settings) && json.Valid(stored.Prefs) {
+			preferences = &learnerPreferencesView{Settings: stored.Settings, Prefs: stored.Prefs}
+		}
+	}
+	data := struct {
+		DevMode      bool
+		AllowGuest   bool
+		HasSession   bool
+		UserID       string
+		AdminEnabled bool
+		LiveEnabled  bool
+		// SpeakEnabled shows pronunciation scoring, which spends Gemini credit.
+		SpeakEnabled bool
+		Labels       map[string]any
+		Kana         json.RawMessage
+		Preferences  *learnerPreferencesView
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.live != nil && h.liveAllowed(userID), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
+	if err := h.render(w, r, "bootstrap", data); err != nil {
+		renderError(w, r, http.StatusInternalServerError, "failed to load application")
+	}
+}

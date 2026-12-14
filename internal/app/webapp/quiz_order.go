@@ -1,0 +1,202 @@
+package webapp
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// orderQuizView gives a textbook sentence's chunks shuffled under its
+// translation; the learner taps them back into order.
+type orderQuizView struct {
+	Direction string
+	// Prompt is the translation; Answer is the whole sentence the chunks rejoin to.
+	Prompt string
+	Answer string
+	// Options holds the shuffled chunks.
+	Options  []string
+	ItemKey  string
+	Lesson   int
+	NextHref string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+type orderAnswerView struct {
+	Correct bool
+	Picked  string
+	Answer  string
+	Prompt  string
+	// Chunks is the sentence cut in its own order, shown after every answer.
+	Chunks []string
+	// Speech is the sentence to synthesize: course sentences have no recorded clip.
+	Speech   string
+	NextHref string
+}
+
+// ordersReached returns the word-order sentences of every course up to the lesson it has reached.
+func (l learnerSentences) ordersReached() []domain.CourseOrder {
+	var out []domain.CourseOrder
+	for _, c := range l.courses {
+		out = append(out, l.catalog.CourseOrders(c, c.CurrentLesson, false)...)
+	}
+	return out
+}
+
+// ordersAll returns every word-order sentence of every course, reached or not.
+func (l learnerSentences) ordersAll() []domain.CourseOrder {
+	var out []domain.CourseOrder
+	for _, c := range l.courses {
+		out = append(out, l.catalog.CourseOrders(c, maxLesson(c), false)...)
+	}
+	return out
+}
+
+// orderFind returns the first course's word-order sentence with the given key.
+func (l learnerSentences) orderFind(key string) (domain.CourseOrder, bool) {
+	for _, o := range l.ordersAll() {
+		if o.ItemKey() == key {
+			return o, true
+		}
+	}
+	return domain.CourseOrder{}, false
+}
+
+// orderKeys returns the progress keys of every word-order sentence a learner can be asked.
+func (h *Handler) orderKeys(ctx context.Context, userID int64) map[string]struct{} {
+	sentences, err := h.loadLearnerSentences(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load course word-order sentences", "error", err)
+		return map[string]struct{}{}
+	}
+	keys := map[string]struct{}{}
+	for _, o := range sentences.ordersAll() {
+		keys[o.ItemKey()] = struct{}{}
+	}
+	return keys
+}
+
+func orderNextHref(scope courseScope, scoped bool) string {
+	return "/ui/quiz?kind=order" + scopeQuery(scope, scoped)
+}
+
+// handleOrderQuiz serves a word-order question from one course's lessons when
+// the URL names a course, otherwise from every course up to its current lesson.
+func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course word-order sentences", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	query := r.URL.Query()
+	scope, scoped := parseCourseScope(query)
+	var pool []domain.CourseOrder
+	if scoped {
+		found := false
+		for _, c := range sentences.courses {
+			if c.ID == scope.Course {
+				pool, found = h.catalog.CourseOrders(c, scope.Lesson, scope.Only), true
+			}
+		}
+		if !found {
+			renderError(w, r, http.StatusNotFound, "course not found")
+			return
+		}
+	} else {
+		pool = sentences.ordersReached()
+	}
+
+	pick := h.scheduler.OrderPicker(r.Context(), userID, time.Now())
+	if focus := query.Get("focus"); focus != "" {
+		pick = practice.FocusOrderPicker(focus)
+		if !scoped {
+			pool = sentences.ordersAll()
+		}
+	}
+	if len(pool) == 0 {
+		renderError(w, r, http.StatusNotFound, "no sentences to arrange")
+		return
+	}
+	h.renderOrderQuestion(w, r, pool, pick, orderNextHref(scope, scoped), false)
+}
+
+func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, pool []domain.CourseOrder, pick practice.OrderPickFunc, nextHref string, fromDueQueue bool) {
+	i := pick(pool)
+	ok := i >= 0 && i < len(pool)
+	var q practice.OrderQuestion
+	if ok {
+		q, ok = practice.GenerateOrder(pool[i])
+	}
+	if !ok {
+		if fromDueQueue {
+			h.renderDueUnavailable(w, r)
+		} else {
+			h.renderPlanUnavailable(w, r)
+		}
+		return
+	}
+	s := q.Sentence
+	if err := h.render(w, r, "order_quiz", orderQuizView{
+		Direction:    domain.OrderArrange,
+		Prompt:       s.ZH,
+		Answer:       s.JA,
+		Options:      q.Chunks,
+		ItemKey:      s.ItemKey(),
+		Lesson:       s.Lesson,
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render word-order quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// handleOrderAnswer scores the arranged chunks, sent joined, against the sentence.
+func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course word-order sentences", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	o, ok := sentences.orderFind(r.PostFormValue("key"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	picked := r.PostFormValue("picked")
+	isCorrect := picked == o.JA
+
+	if !h.recordAnswer(w, r, userID, domain.ItemOrder, domain.OrderArrange, o.ItemKey(), isCorrect, domain.InputChoice) {
+		return
+	}
+
+	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
+	nextHref := orderNextHref(courseScope{}, false)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+	if err := h.render(w, r, "order_result", orderAnswerView{
+		Correct:  isCorrect,
+		Picked:   picked,
+		Answer:   o.JA,
+		Prompt:   o.ZH,
+		Chunks:   o.Chunks,
+		Speech:   o.JA,
+		NextHref: nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render word-order result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}

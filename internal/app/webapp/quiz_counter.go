@@ -1,0 +1,118 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// counterQuizView is one numbers-and-counters question: the written form and four readings.
+type counterQuizView struct {
+	Group   domain.CounterGroup
+	Prompt  string
+	Answer  string
+	Options []string
+	// Accepted lists every reading scored correct; the first is the taught one.
+	Accepted []string
+	ItemKey  string
+	// Meaning says what the counter counts, shown under the prompt.
+	Meaning  string
+	NextHref string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+type counterAnswerView struct {
+	Group    domain.CounterGroup
+	Correct  bool
+	Picked   string
+	Prompt   string
+	Answer   string
+	Accepted []string
+	Meaning  string
+	NextHref string
+}
+
+func counterGroupOf(v string) domain.CounterGroup {
+	group := domain.CounterGroup(v)
+	if !group.Valid() {
+		return domain.CounterAllGroups
+	}
+	return group
+}
+
+func counterNextHref(group domain.CounterGroup) string {
+	return "/ui/quiz?kind=counter&group=" + url.QueryEscape(string(group))
+}
+
+func counterQuestionView(q practice.CounterQuestion, group domain.CounterGroup, nextHref string, fromDueQueue bool) counterQuizView {
+	return counterQuizView{
+		Group:        group,
+		Prompt:       q.Prompt,
+		Answer:       q.Answer,
+		Options:      q.Options,
+		Accepted:     q.Item.Readings,
+		ItemKey:      q.Item.ItemKey(),
+		Meaning:      q.Item.Meaning,
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}
+}
+
+func (h *Handler) handleCounterQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	group := counterGroupOf(r.URL.Query().Get("group"))
+	pick := h.scheduler.CounterPicker(r.Context(), userID, time.Now())
+	if focus := r.URL.Query().Get("focus"); focus != "" {
+		// A retry link names its item; widen to every group so it is always found.
+		group = domain.CounterAllGroups
+		pick = practice.FocusCounterPicker(focus)
+	}
+	q, ok := practice.GenerateCounter(group, pick)
+	if !ok {
+		h.renderPlanUnavailable(w, r)
+		return
+	}
+	if err := h.render(w, r, "counter_quiz", counterQuestionView(q, group, counterNextHref(group), false)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render counter quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// handleCounterAnswer scores the picked reading against every reading of the item the form names.
+func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	item, ok := domain.CounterByKey(r.PostFormValue("key"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	group := counterGroupOf(r.PostFormValue("group"))
+	picked := r.PostFormValue("picked")
+	isCorrect := item.Accepts(normalizeAnswer(picked))
+
+	if !h.recordAnswer(w, r, userID, domain.ItemCounter, domain.CounterRead, item.ItemKey(), isCorrect, domain.InputChoice) {
+		return
+	}
+
+	nextHref := counterNextHref(group)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+
+	if err := h.render(w, r, "counter_result", counterAnswerView{
+		Group:    group,
+		Correct:  isCorrect,
+		Picked:   picked,
+		Prompt:   item.Written,
+		Answer:   item.Readings[0],
+		Accepted: item.Readings,
+		Meaning:  item.Meaning,
+		NextHref: nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render counter result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}

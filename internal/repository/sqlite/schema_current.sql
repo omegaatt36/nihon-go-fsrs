@@ -1,0 +1,145 @@
+-- schema_current.sql is the current (post-migration) shape of every table,
+-- applied directly to a genuinely fresh database by store.go's
+-- applyCurrentSchema — see that function's doc
+-- comment for why a fresh install skips the append-only migrations slice
+-- entirely instead of creating schema.sql's pre-direction shape only to
+-- immediately rebuild it via migration_add_progress_direction.sql. This
+-- file must always describe the exact same shape the migrations produce
+-- together; it is not itself a migration step and is deliberately left out
+-- of sqlc.yaml's schema list (migration_fsrs_progress.sql already
+-- type-checks queries.sql against this shape).
+CREATE TABLE IF NOT EXISTS progress (
+    user_id         INTEGER NOT NULL,
+    item_kind       TEXT    NOT NULL, -- 'kana' | 'vocab' | 'verb' | 'particle' | 'cloze'
+    item_key        TEXT    NOT NULL, -- kana: hiragana glyph / vocab & verb: "Kanji\tKana"
+    direction       TEXT    NOT NULL DEFAULT '',
+    state           INTEGER NOT NULL DEFAULT 0, -- fsrs.State: 0 new, 1 learning, 2 review, 3 relearning
+    stability       REAL    NOT NULL DEFAULT 0, -- days for recall to decay to 90%
+    difficulty      REAL    NOT NULL DEFAULT 0,
+    remaining_steps INTEGER NOT NULL DEFAULT 0,
+    due_at          TEXT    NOT NULL, -- RFC3339 UTC
+    correct         INTEGER NOT NULL DEFAULT 0,
+    wrong           INTEGER NOT NULL DEFAULT 0,
+    last_seen       TEXT    NOT NULL,
+    PRIMARY KEY (user_id, item_kind, item_key, direction)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_progress_due
+    ON progress(user_id, item_kind, due_at);
+
+CREATE TABLE IF NOT EXISTS reminder_dedup (
+    user_id INTEGER NOT NULL,
+    day     TEXT    NOT NULL, -- 'YYYY-MM-DD' local calendar date
+    PRIMARY KEY (user_id, day)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS daily_activity (
+    user_id INTEGER NOT NULL,
+    day     TEXT    NOT NULL, -- 'YYYY-MM-DD' learner-local calendar date
+    PRIMARY KEY (user_id, day)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS reminder_settings (
+    user_id            INTEGER PRIMARY KEY,
+    enabled            INTEGER NOT NULL DEFAULT 0, -- 0/1 boolean
+    minute_of_day      INTEGER NOT NULL DEFAULT 330, -- 05:30
+    timezone           TEXT    NOT NULL DEFAULT 'Asia/Taipei' -- IANA zone name
+);
+
+CREATE TABLE IF NOT EXISTS word_mark (
+    user_id  INTEGER NOT NULL,
+    item_key TEXT    NOT NULL, -- kana: hiragana glyph / vocab & verb: "Kanji\tKana"
+    mark     TEXT    NOT NULL, -- 'known' | 'weak'
+    PRIMARY KEY (user_id, item_key)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS answer_history (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    item_kind TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    answered_at TEXT NOT NULL,
+    previous_at TEXT,
+    correct INTEGER NOT NULL,
+    input_mode INTEGER NOT NULL,
+    is_new INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_answer_history_user_time ON answer_history(user_id, answered_at);
+CREATE INDEX IF NOT EXISTS idx_answer_history_card ON answer_history(user_id, item_kind, item_key, direction, id);
+CREATE TABLE IF NOT EXISTS daily_plan_settings (
+    user_id INTEGER PRIMARY KEY,
+    new_limit INTEGER NOT NULL DEFAULT 5,
+    timezone TEXT NOT NULL DEFAULT 'Asia/Taipei'
+);
+CREATE TABLE IF NOT EXISTS daily_plan_introductions (
+    user_id INTEGER NOT NULL,
+    item_kind TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    day TEXT NOT NULL,
+    PRIMARY KEY (user_id, item_kind, item_key)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_daily_plan_introductions_day ON daily_plan_introductions(user_id, day);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    expires_at TEXT    NOT NULL -- RFC3339 UTC
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS learner_preferences (
+    user_id    INTEGER PRIMARY KEY,
+    settings   TEXT    NOT NULL, -- browser-owned JSON object
+    prefs      TEXT    NOT NULL, -- browser-owned JSON object
+    updated_at TEXT    NOT NULL -- RFC3339 UTC
+);
+
+CREATE TABLE IF NOT EXISTS answer_receipts (
+    user_id INTEGER NOT NULL,
+    request_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    PRIMARY KEY (user_id, request_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS live_sessions (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id            INTEGER NOT NULL,
+    started_at         TEXT    NOT NULL, -- RFC3339 UTC
+    model              TEXT    NOT NULL,
+    system_instruction TEXT    NOT NULL,
+    transcript         TEXT    NOT NULL DEFAULT '[]' -- JSON array of {role, text}
+);
+CREATE INDEX IF NOT EXISTS idx_live_sessions_started ON live_sessions(started_at);
+
+CREATE TABLE IF NOT EXISTS courses (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL,
+    title          TEXT    NOT NULL,
+    current_lesson INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (user_id, title)
+);
+CREATE TABLE IF NOT EXISTS course_lessons (
+    course_id INTEGER NOT NULL,
+    number    INTEGER NOT NULL,
+    title     TEXT    NOT NULL,
+    PRIMARY KEY (course_id, number)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS course_entries (
+    course_id     INTEGER NOT NULL,
+    lesson_number INTEGER NOT NULL,
+    position      INTEGER NOT NULL,
+    word          TEXT    NOT NULL,
+    reading       TEXT    NOT NULL,
+    meaning       TEXT    NOT NULL,
+    pos           TEXT    NOT NULL DEFAULT '',
+    item_key      TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (course_id, lesson_number, position)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS course_examples (
+    course_id     INTEGER NOT NULL,
+    lesson_number INTEGER NOT NULL,
+    position      INTEGER NOT NULL,
+    ja            TEXT    NOT NULL,
+    zh            TEXT    NOT NULL,
+    PRIMARY KEY (course_id, lesson_number, position)
+) WITHOUT ROWID;

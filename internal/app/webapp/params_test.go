@@ -1,0 +1,67 @@
+package webapp
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func TestParamsNamesTheDrill(t *testing.T) {
+	cases := []struct {
+		query    string
+		wantKind domain.ItemKind
+	}{
+		{"kana", domain.ItemKana},
+		{"vocab", domain.ItemVocab},
+		{"verb", domain.ItemVerb},
+		{"adjective", domain.ItemAdjective},
+		// Only a stale or hand-typed URL reaches the fallback.
+		{"nonsense", domain.ItemKana},
+	}
+	for _, tc := range cases {
+		t.Run(tc.query, func(t *testing.T) {
+			got := decodeEnvelope[paramsView](t, serve(t, newTestHandler(t).handleParams, "/ui/params?kind="+tc.query, nil))
+			if got.View != "params" || got.Data.Kind != tc.wantKind || got.Data.Title != kindTitle(tc.wantKind) {
+				t.Errorf("params = %q %+v, want the %s drill", got.View, got.Data, tc.wantKind)
+			}
+		})
+	}
+}
+
+// The frontend builds the direction picker from the bootstrap labels, so a
+// direction missing here strands it before any request fires.
+func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
+	labels, ok := appLabelsTable["vdir"].(map[domain.WordDirection]string)
+	if !ok {
+		t.Fatalf("vdir labels have type %T", appLabelsTable["vdir"])
+	}
+	for _, d := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening} {
+		if labels[d] == "" {
+			t.Errorf("vdir labels lack %s", d)
+		}
+	}
+}
+
+func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
+	h, err := newHandler(Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	putSession(t, h.sessions, "test-session", 0)
+	t.Cleanup(func() { h.sessions.Close() })
+
+	for _, kind := range []string{"vocab", "verb"} {
+		t.Run(kind, func(t *testing.T) {
+			if rec := serveStatus(h.handleParams, "/ui/params?kind="+kind, nil); rec.Code != http.StatusNotImplemented {
+				t.Errorf("handleParams(kind=%s) status = %d, want %d", kind, rec.Code, http.StatusNotImplemented)
+			}
+		})
+	}
+}
+
+func TestPreferencesView(t *testing.T) {
+	if got := decodeEnvelope[struct{}](t, serve(t, newTestHandler(t).handlePreferences, "/ui/preferences", nil)).View; got != "preferences" {
+		t.Errorf("view = %q, want preferences", got)
+	}
+}

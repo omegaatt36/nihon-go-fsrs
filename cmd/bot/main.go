@@ -1,0 +1,240 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/urfave/cli/v3"
+
+	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
+	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/coordinator"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+var (
+	botToken           string
+	webAppURL          string
+	uiListen           string
+	allowedTelegramIDs string
+	adminTelegramID    string
+	verbose            bool
+	dbPath             string
+	dataDir            string
+	audioDir           string
+	reminderEnabled    bool
+	geminiAPIKey       string
+	trustForwardedFor  bool
+	geminiLiveModel    string
+	geminiReadingModel string
+	coursesDir         string
+	coursesUserID      int64
+)
+
+func Main(ctx context.Context, _ *cli.Command) error {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
+	loaded, err := datapack.Load(dataDir)
+	if err != nil {
+		return fmt.Errorf("load data pack: %w", err)
+	}
+	quizzes := practice.BuildQuizzes(loaded.Catalog)
+
+	store, err := sqlite.Open(ctx, dbPath)
+	if err != nil {
+		return fmt.Errorf("open progress database %s: %w", dbPath, err)
+	}
+	defer store.Close()
+	scheduler := practice.NewScheduler(store)
+
+	coord := coordinator.New()
+	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	loginCodes := otp.New()
+	// An absent, empty, or malformed admin ID keeps the feature off; no error so a
+	// mis-typed env var never blocks an otherwise working deployment.
+	adminID, adminEnabled := webapp.ParseAdminTelegramID(adminTelegramID)
+	if !adminEnabled && strings.TrimSpace(adminTelegramID) != "" {
+		slog.Warn("ignoring invalid ADMIN_TELEGRAM_ID — admin endpoints stay disabled", "raw", adminTelegramID)
+	}
+	courseOwner := coursesUserID
+	if courseOwner == 0 {
+		courseOwner = adminID
+	}
+	courseimport.AtStartup(ctx, store, loaded.Catalog, courseOwner, coursesDir)
+	var reminders *telegrambot.ReminderDeps
+	if reminderEnabled {
+		reminders = &telegrambot.ReminderDeps{
+			Users:    telegrambot.NewAllowlistedUsers(store, allowlist),
+			Dues:     scheduler,
+			Dedup:    telegrambot.SQLiteDedup{Store: store},
+			Settings: telegrambot.SQLiteSettingsStore{Store: store},
+			Now:      time.Now,
+		}
+	}
+	var adminReminders *telegrambot.ReminderAdmin
+	if reminders != nil && adminEnabled {
+		adminReminders = telegrambot.NewReminderAdmin(reminders)
+	}
+	// Auth stays on because users reach the UI through Telegram with fresh initData.
+	params := webapp.Params{
+		Quiz:               quizzes.Kana,
+		WordQuiz:           quizzes.Word,
+		VerbQuiz:           quizzes.Verb,
+		AdjectiveQuiz:      quizzes.Adjective,
+		ParticleQuiz:       quizzes.Particle,
+		ClozeQuiz:          quizzes.Cloze,
+		Scheduler:          scheduler,
+		SessionRepo:        store,
+		TrustForwardedFor:  trustForwardedFor,
+		BotToken:           botToken,
+		OTP:                loginCodes,
+		Allowlist:          allowlist,
+		AudioDir:           audioDir,
+		ReminderSettings:   telegrambot.SQLiteSettingsStore{Store: store},
+		LearnerPreferences: store,
+		LiveSessions:       store,
+		Courses:            store,
+		Catalog:            loaded.Catalog,
+		ReadingSources:     loaded.ReadingSources,
+		GeminiAPIKey:       geminiAPIKey,
+		GeminiLiveModel:    geminiLiveModel,
+		GeminiReadingModel: geminiReadingModel,
+	}
+	if adminEnabled {
+		params.AdminTelegramID = adminID
+		params.AdminReminderStatus = adminReminders
+		params.AdminReminderTrigger = adminReminders
+	}
+	coord.Register(webapp.NewServer(uiListen, params))
+	coord.Register(telegrambot.NewServer(telegrambot.Config{
+		BotToken:         botToken,
+		WebAppURL:        webAppURL,
+		OTP:              loginCodes,
+		Allowlist:        allowlist,
+		Verbose:          verbose,
+		RemindersEnabled: reminderEnabled,
+		Reminders:        reminders,
+	}))
+
+	return coord.Run(ctx)
+}
+
+func main() {
+	application := bootstrap.App{
+		Main: Main,
+		Flags: []cli.Flag{
+			&cli.StringFlag{
+				Name:        "bot-token",
+				Sources:     cli.EnvVars("BOT_TOKEN"),
+				Destination: &botToken,
+				Required:    true,
+			},
+			&cli.StringFlag{
+				Name:        "web-app-url",
+				Sources:     cli.EnvVars("WEB_APP_URL"),
+				Destination: &webAppURL,
+				Required:    true,
+				Usage:       "public HTTPS URL of the Mini App (the UI_LISTEN server behind TLS)",
+			},
+			&cli.StringFlag{
+				Name:        "ui-listen",
+				Sources:     cli.EnvVars("UI_LISTEN"),
+				Destination: &uiListen,
+				Value:       ":7003",
+				Usage:       "local address the Mini App HTTP server binds to",
+			},
+			&cli.StringFlag{
+				Name:        "allowed-telegram-ids",
+				Sources:     cli.EnvVars("ALLOWED_TELEGRAM_IDS"),
+				Destination: &allowedTelegramIDs,
+				Usage:       "comma-separated Telegram user IDs permitted to use the Mini App (empty = unrestricted, no limit)",
+			},
+			&cli.StringFlag{
+				Name:        "admin-telegram-id",
+				Sources:     cli.EnvVars("ADMIN_TELEGRAM_ID"),
+				Destination: &adminTelegramID,
+				Usage:       "Telegram user ID granted access to admin endpoints (empty = admin feature disabled)",
+			},
+			&cli.BoolFlag{
+				Name:        "verbose",
+				Sources:     cli.EnvVars("VERBOSE"),
+				Destination: &verbose,
+				Usage:       "verbose telebot logging",
+			},
+			&cli.StringFlag{
+				Name:        "data-dir",
+				Sources:     cli.EnvVars("NIHONGO_DATA_DIR"),
+				Destination: &dataDir,
+				Usage:       "directory containing optional external data pack JSON files (words.json, particles.json, cloze.json, kana-audio.json, grammar/*.json, reading-sources.json)",
+			},
+			&cli.StringFlag{
+				Name:        "audio-dir",
+				Sources:     cli.EnvVars("NIHONGO_AUDIO_DIR"),
+				Destination: &audioDir,
+				Usage:       "directory holding the mp3 clips served under /ui/static/audio/ (empty = audio requests 404)",
+			},
+			&cli.StringFlag{
+				Name:        "gemini-api-key",
+				Sources:     cli.EnvVars("GEMINI_API_KEY"),
+				Destination: &geminiAPIKey,
+				Usage:       "Gemini API key for voice chat and reading questions (empty = AI off)",
+			},
+			&cli.StringFlag{
+				Name:        "gemini-live-model",
+				Sources:     cli.EnvVars("GEMINI_LIVE_MODEL"),
+				Destination: &geminiLiveModel,
+				Value:       "gemini-3.8-live",
+				Usage:       "Gemini Live model id used for voice chat",
+			},
+			&cli.StringFlag{
+				Name:        "gemini-reading-model",
+				Sources:     cli.EnvVars("GEMINI_READING_MODEL"),
+				Destination: &geminiReadingModel,
+				Value:       "gemini-3.8-flash",
+				Usage:       "Gemini text model id used for reading questions",
+			},
+			&cli.BoolFlag{
+				Name:        "reminder-enabled",
+				Sources:     cli.EnvVars("REMINDER_ENABLED"),
+				Destination: &reminderEnabled,
+				Usage:       "enable the reminder loop; per-user opt-in settings govern who receives reminders (off by default)",
+			},
+			&cli.BoolFlag{
+				Name:        "trust-forwarded-for",
+				Sources:     cli.EnvVars("TRUST_FORWARDED_FOR"),
+				Destination: &trustForwardedFor,
+				Usage:       "rate-limit clients by the last X-Forwarded-For entry; enable only behind a reverse proxy that sets it",
+			},
+			&cli.StringFlag{
+				Name:        "courses-dir",
+				Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
+				Destination: &coursesDir,
+				Usage:       "directory of textbook course JSON files to import at startup (off when empty)",
+			},
+			&cli.Int64Flag{
+				Name:        "courses-user-id",
+				Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
+				Destination: &coursesUserID,
+				Usage:       "Telegram ID that owns the imported courses (default ADMIN_TELEGRAM_ID)",
+			},
+			&cli.StringFlag{
+				Name:        "db-path",
+				Sources:     cli.EnvVars("DB_PATH"),
+				Destination: &dbPath,
+				Value:       "./tmp/nihon-go.db",
+				Usage:       "path to the SQLite progress database (\":memory:\" for a disposable run)",
+			},
+		},
+	}
+
+	application.Run()
+}
