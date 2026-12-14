@@ -192,7 +192,7 @@ func stepClock(start time.Time, step time.Duration) func() time.Time {
 	}
 }
 
-func (s *senderStub) SendReminder(_ context.Context, userID int64, text string) error {
+func (s *senderStub) SendReminder(_ context.Context, userID int64, text, _ string) error {
 	if s.err != nil && userID == 2 {
 		return s.err
 	}
@@ -396,7 +396,7 @@ type flakySenderStub struct {
 	sent   map[int64]string
 }
 
-func (s *flakySenderStub) SendReminder(_ context.Context, userID int64, text string) error {
+func (s *flakySenderStub) SendReminder(_ context.Context, userID int64, text, _ string) error {
 	if !s.failed[userID] {
 		if s.failed == nil {
 			s.failed = map[int64]bool{}

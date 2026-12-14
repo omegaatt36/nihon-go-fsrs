@@ -28,6 +28,7 @@ var (
 	allowedTelegramIDs string
 	adminTelegramID    string
 	verbose            bool
+	botLocale          string
 	dbPath             string
 	dataDir            string
 	audioDir           string
@@ -74,11 +75,12 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	var reminders *telegrambot.ReminderDeps
 	if reminderEnabled {
 		reminders = &telegrambot.ReminderDeps{
-			Users:    telegrambot.NewAllowlistedUsers(store, allowlist),
-			Dues:     scheduler,
-			Dedup:    telegrambot.SQLiteDedup{Store: store},
-			Settings: telegrambot.SQLiteSettingsStore{Store: store},
-			Now:      time.Now,
+			Users:       telegrambot.NewAllowlistedUsers(store, allowlist),
+			Dues:        scheduler,
+			Dedup:       telegrambot.SQLiteDedup{Store: store},
+			Settings:    telegrambot.SQLiteSettingsStore{Store: store},
+			Preferences: store,
+			Now:         time.Now,
 		}
 	}
 	var adminReminders *telegrambot.ReminderAdmin
@@ -125,6 +127,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Verbose:          verbose,
 		RemindersEnabled: reminderEnabled,
 		Reminders:        reminders,
+		DefaultLocale:    botLocale,
 	}))
 
 	return coord.Run(ctx)
@@ -203,6 +206,13 @@ func main() {
 				Destination: &geminiReadingModel,
 				Value:       "gemini-3.8-flash",
 				Usage:       "Gemini text model id used for reading questions",
+			},
+			&cli.StringFlag{
+				Name:        "bot-locale",
+				Sources:     cli.EnvVars("BOT_LOCALE"),
+				Destination: &botLocale,
+				Value:       "en",
+				Usage:       "bot language (en or zh-TW) for users whose Telegram language is neither, and for reminders to learners whose Mini App language is automatic",
 			},
 			&cli.BoolFlag{
 				Name:        "reminder-enabled",

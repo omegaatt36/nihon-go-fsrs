@@ -48,7 +48,7 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newFakeMessenger()
-	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code); err != nil {
+	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[localeEN]); err != nil {
 		t.Fatalf("sendLoginCode: %v", err)
 	}
 	if len(m.sent) != 1 || !strings.Contains(m.sent[0].text, code) {
@@ -72,8 +72,8 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 		if strings.Contains(got, code) {
 			t.Errorf("edited text still contains the code: %q", got)
 		}
-		if !strings.HasSuffix(got, loginUsedText) {
-			t.Errorf("edited text = %q, want %q", got, loginUsedText)
+		if !strings.HasSuffix(got, botTexts[localeEN].LoginUsed) {
+			t.Errorf("edited text = %q, want %q", got, botTexts[localeEN].LoginUsed)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("message was not edited after the code was used")
@@ -85,7 +85,7 @@ func TestSendLoginCodeSendFailureWatchesNothing(t *testing.T) {
 	code, _ := store.Issue(42)
 	m := newFakeMessenger()
 	m.sendErr = errors.New("telegram down")
-	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code); err == nil {
+	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[localeEN]); err == nil {
 		t.Fatal("send error swallowed")
 	}
 	if _, ok := store.Consume(code); !ok {
