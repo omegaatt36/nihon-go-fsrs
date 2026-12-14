@@ -8,6 +8,12 @@
     event.preventDefault();
     if (code.trim()) void app.signInWithCode(code.trim());
   }
+
+  function openAbout(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void app.go('/ui/about');
+  }
 </script>
 
 <section class="login">
@@ -40,4 +46,5 @@
     <p class="hint center">{app.t('login.guestNote')}</p>
   {/if}
   {#if app.canResume}<button class="btn ghost block" onclick={() => app.resumeAccount()}>{app.t('login.resume')}</button>{/if}
+  <p class="center"><a href="/ui/about" onclick={openAbout}>{app.t('about.title')}</a></p>
 </section>
