@@ -47,9 +47,6 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if strings.HasSuffix(r.URL.Path, ".mp3") {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	}
 	if h.root == nil {
 		h.logOnce("audio dir not configured", "NIHONGO_AUDIO_DIR")
 		http.NotFound(w, r)
@@ -61,6 +58,9 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.logOnce("audio file missing", r.URL.Path)
 		http.NotFound(w, r)
 		return
+	}
+	if strings.HasSuffix(r.URL.Path, ".mp3") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	http.StripPrefix(audioURLPrefix, http.FileServerFS(h.root)).ServeHTTP(w, r)
 }

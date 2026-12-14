@@ -47,6 +47,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("load data pack: %w", err)
 	}
+	datapack.LogAudioAudit(datapack.AuditAudio(loaded.Catalog, audioDir))
 	quizzes := practice.BuildQuizzes(loaded.Catalog)
 
 	store, err := sqlite.Open(ctx, dbPath)
@@ -175,7 +176,7 @@ func main() {
 				Name:        "data-dir",
 				Sources:     cli.EnvVars("NIHONGO_DATA_DIR"),
 				Destination: &dataDir,
-				Usage:       "directory containing optional external data pack JSON files (words.json, particles.json, cloze.json, kana-audio.json, grammar/*.json, reading-sources.json)",
+				Usage:       "directory containing optional external data pack JSON files (words.json, kanji.json, particles.json, cloze.json, kana-audio.json, grammar/*.json, reading-sources.json)",
 			},
 			&cli.StringFlag{
 				Name:        "audio-dir",
@@ -193,7 +194,7 @@ func main() {
 				Name:        "gemini-live-model",
 				Sources:     cli.EnvVars("GEMINI_LIVE_MODEL"),
 				Destination: &geminiLiveModel,
-				Value:       "gemini-3.8-live",
+				Value:       "gemini-4-live",
 				Usage:       "Gemini Live model id used for voice chat",
 			},
 			&cli.StringFlag{
