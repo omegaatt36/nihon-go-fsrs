@@ -45,6 +45,8 @@ type homeView struct {
 	LiveAvailable bool
 	// CoursesAvailable gates the 我的課本 entry.
 	CoursesAvailable bool
+	// MockAvailable gates the mock test entry.
+	MockAvailable bool
 	// Tracks are the training focuses the learner can pick: JLPT levels and
 	// textbooks. DefaultTrack is shown until they pick one.
 	Tracks       []trackView
@@ -162,6 +164,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		ReminderConfigured: h.reminderSettings != nil,
 		LiveAvailable:      h.live != nil && h.liveAllowed(userID),
 		CoursesAvailable:   h.courses != nil,
+		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,
 		DefaultTrack:       defaultTrack,
 	}); err != nil {

@@ -19,16 +19,20 @@ type Handler struct {
 	particleQuiz  *practice.ParticleQuiz
 	clozeQuiz     *practice.ClozeQuiz
 	kanjiQuiz     *practice.KanjiQuiz
-	scheduler     *practice.Scheduler
-	botToken      string
-	allowlist     *Allowlist
-	adminID       int64
-	devMode       bool
-	sessions      *SessionStore
-	otp           *otp.Store
-	audio         *audioHandler
-	adminStatus   AdminReminderStatusSource
-	adminTrigger  AdminReminderTrigger
+	// mockExams is nil without a vocabulary quiz; mockKey signs exam tokens
+	// and is new at every start, so a restart voids exams in progress.
+	mockExams    *practice.MockExamBuilder
+	mockKey      []byte
+	scheduler    *practice.Scheduler
+	botToken     string
+	allowlist    *Allowlist
+	adminID      int64
+	devMode      bool
+	sessions     *SessionStore
+	otp          *otp.Store
+	audio        *audioHandler
+	adminStatus  AdminReminderStatusSource
+	adminTrigger AdminReminderTrigger
 	// reminderSettings persists per-user reminder preferences; nil disables
 	// saving (GET still renders the defaults).
 	reminderSettings domain.ReminderSettingsStore
@@ -170,6 +174,11 @@ func newHandler(p Params) (*Handler, error) {
 		cat = domain.DefaultCatalog()
 	}
 
+	var mockExams *practice.MockExamBuilder
+	if p.WordQuiz != nil {
+		mockExams = practice.NewMockExamBuilder(p.WordQuiz, p.ClozeQuiz, p.ParticleQuiz, cat.Kanji)
+	}
+
 	var live *liveEndpoint
 	if p.GeminiAPIKey != "" {
 		live = newLiveEndpoint(p.GeminiAPIKey, p.GeminiLiveModel, practice.NewDigester(p.Scheduler, cat.Words, domain.All))
@@ -183,6 +192,8 @@ func newHandler(p Params) (*Handler, error) {
 		particleQuiz:      p.ParticleQuiz,
 		clozeQuiz:         p.ClozeQuiz,
 		kanjiQuiz:         p.KanjiQuiz,
+		mockExams:         mockExams,
+		mockKey:           newMockKey(),
 		scheduler:         p.Scheduler,
 		botToken:          p.BotToken,
 		allowlist:         p.Allowlist,
