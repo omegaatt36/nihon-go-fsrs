@@ -162,6 +162,15 @@ func (s KanaSet) Matches(kind KanaKind) bool {
 	}
 }
 
+// PracticeMode returns the syllabary a question on this set uses. Loanword sounds
+// exist only in katakana, so the loanword set always practises katakana.
+func (s KanaSet) PracticeMode(m Mode) Mode {
+	if s == SetGaikoku {
+		return ModeKatakana
+	}
+	return m
+}
+
 // Kana is one row of the kana tables: the same sound written in both
 // syllabaries, plus its Hepburn romaji and its kind.
 type Kana struct {
@@ -182,6 +191,21 @@ func (k Kana) Char(m Mode) string {
 // distinguish its hiragana and katakana cards.
 func (k Kana) ItemKey() string {
 	return k.Hiragana
+}
+
+// PracticeMode returns the syllabary this kana is practised in. Loanword sounds
+// exist only in katakana, so their questions and progress always use ModeKatakana.
+func (k Kana) PracticeMode(m Mode) Mode {
+	if k.Kind == KindGaikoku {
+		return ModeKatakana
+	}
+	return m
+}
+
+// IsLoanwordKey reports whether key is the ItemKey of a loanword sound.
+func IsLoanwordKey(key string) bool {
+	_, ok := loanwordKeys[key]
+	return ok
 }
 
 // Gojuon is the modern 46-kana seion table, the seion-only subset. Dakuon,
@@ -336,6 +360,14 @@ var Gaikoku = []Kana{
 // All is every kana across all kinds. It is the source the practice engine
 // filters by KanaSet.
 var All = concat(Gojuon, Dakuon, Handakuon, Yoon, Gaikoku)
+
+var loanwordKeys = func() map[string]struct{} {
+	keys := make(map[string]struct{}, len(Gaikoku))
+	for _, k := range Gaikoku {
+		keys[k.ItemKey()] = struct{}{}
+	}
+	return keys
+}()
 
 func concat(slices ...[]Kana) []Kana {
 	var n int

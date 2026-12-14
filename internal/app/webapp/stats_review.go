@@ -387,6 +387,10 @@ func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed
 		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(itemKey)
 	default:
 		mode, direction := domain.ParseKanaProgressDirection(worstDirection)
+		if domain.IsLoanwordKey(itemKey) {
+			// A hiragana retry could not ask a katakana-only sound.
+			mode = domain.ModeKatakana
+		}
 		href := "/ui/quiz?mode=" + string(mode) + "&direction=" + url.QueryEscape(string(direction)) + "&set=all&focus=" + url.QueryEscape(itemKey)
 		if typed {
 			href += "&input=type"

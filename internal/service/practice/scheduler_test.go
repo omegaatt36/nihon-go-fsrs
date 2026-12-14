@@ -447,6 +447,34 @@ func TestPickNew(t *testing.T) {
 	}
 }
 
+// Over the real table a beginner meets every seion before any dakuon, yoon or
+// loanword sound, in the order the kana chart teaches them.
+func TestPickNewIntroducesRealKanaInTableOrder(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	pool := NewQuiz(domain.All).PoolKeys(domain.SetAll)
+	s := NewScheduler(&stubProgressRepository{})
+	seen := make(map[string]struct{}, len(pool))
+	got := make([]string, 0, len(pool))
+	for range pool {
+		key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, pool, seen, now)
+		if !ok {
+			t.Fatalf("pickNew stopped after %d kana", len(got))
+		}
+		got = append(got, key)
+		seen[key] = struct{}{}
+	}
+	var want []string
+	for _, k := range domain.All {
+		want = append(want, k.ItemKey())
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("introduction order = %v, want the kana table order", got[:min(len(got), 10)])
+	}
+	if got[0] != "あ" || got[len(domain.Gojuon)] != domain.Dakuon[0].ItemKey() || got[len(got)-1] != domain.Gaikoku[len(domain.Gaikoku)-1].ItemKey() {
+		t.Errorf("first, first dakuon and last = %s, %s, %s", got[0], got[len(domain.Gojuon)], got[len(got)-1])
+	}
+}
+
 // A spent daily plan must never let an unseen item through any bucket: the
 // learner gets seen items, and nothing at all when none were seen.
 func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {

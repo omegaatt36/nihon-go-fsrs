@@ -206,37 +206,115 @@ func TestGenerateAllQuestion(t *testing.T) {
 	}
 }
 
-func TestGenerateHiraganaSkipsLoanwordSounds(t *testing.T) {
-	loanwords := make(map[string]struct{}, len(domain.Gaikoku))
-	for _, k := range domain.Gaikoku {
-		loanwords[k.Katakana] = struct{}{}
-	}
+// Loanword sounds are katakana only: hiragana questions in any direction can
+// neither ask nor offer one, and the loanword set always practises katakana.
+func TestGenerateLoanwordSoundsUseKatakana(t *testing.T) {
+	loanword := domain.Gaikoku[0].ItemKey()
+	directions := []domain.Direction{domain.DirectionForward, domain.DirectionReverse, domain.DirectionListening, domain.DirectionWriting}
 	tests := []struct {
-		name string
-		mode domain.Mode
-		set  domain.KanaSet
-		want bool
+		name     string
+		mode     domain.Mode
+		set      domain.KanaSet
+		wantOK   bool
+		wantMode domain.Mode
 	}{
-		{"hiragana all", domain.ModeHiragana, domain.SetAll, false},
-		{"hiragana loanword set", domain.ModeHiragana, domain.SetGaikoku, true},
-		{"katakana all", domain.ModeKatakana, domain.SetAll, true},
+		{"hiragana all", domain.ModeHiragana, domain.SetAll, false, ""},
+		{"hiragana loanword set", domain.ModeHiragana, domain.SetGaikoku, true, domain.ModeKatakana},
+		{"katakana all", domain.ModeKatakana, domain.SetAll, true, domain.ModeKatakana},
+		{"katakana loanword set", domain.ModeKatakana, domain.SetGaikoku, true, domain.ModeKatakana},
 	}
 	quiz := NewQuiz(domain.All)
 	for _, tt := range tests {
+		for _, direction := range directions {
+			t.Run(tt.name+" "+string(direction), func(t *testing.T) {
+				q, ok := quiz.GeneratePlanned(tt.mode, direction, tt.set, FocusPicker(loanword))
+				if ok != tt.wantOK {
+					t.Fatalf("ok = %v, want %v", ok, tt.wantOK)
+				}
+				if ok && q.Mode != tt.wantMode {
+					t.Errorf("Mode = %q, want %q", q.Mode, tt.wantMode)
+				}
+			})
+		}
+	}
+}
+
+func TestEligibleKeepsHiraganaFreeOfLoanwordSounds(t *testing.T) {
+	quiz := NewQuiz(domain.All)
+	for _, set := range []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetYoon, domain.SetAll} {
+		for _, k := range quiz.eligible(domain.ModeHiragana, set) {
+			if k.Kind == domain.KindGaikoku {
+				t.Errorf("hiragana %s pool holds loanword sound %s", set, k.Katakana)
+			}
+		}
+	}
+}
+
+// What a mode can ask stays inside the set's curriculum, and katakana asks all of it.
+func TestEligibleStaysInsidePoolKeys(t *testing.T) {
+	quiz := NewQuiz(domain.All)
+	for _, set := range []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetYoon, domain.SetGaikoku, domain.SetAll} {
+		curriculum := quiz.PoolKeys(set)
+		for _, mode := range []domain.Mode{domain.ModeHiragana, domain.ModeKatakana} {
+			mode = set.PracticeMode(mode)
+			var keys []string
+			for _, k := range quiz.eligible(mode, set) {
+				keys = append(keys, k.ItemKey())
+				if !slices.Contains(curriculum, k.ItemKey()) {
+					t.Errorf("%s %s asks %s outside PoolKeys", mode, set, k.ItemKey())
+				}
+			}
+			if mode == domain.ModeKatakana && !slices.Equal(keys, curriculum) {
+				t.Errorf("katakana %s asks %d of %d curriculum kana", set, len(keys), len(curriculum))
+			}
+		}
+	}
+}
+
+// A table that cannot fill four hiragana choices is refused up front, so no
+// question has to borrow a katakana-only sound or run short of options.
+func TestNewQuizRequiresFourHiraganaKana(t *testing.T) {
+	tests := []struct {
+		name      string
+		kanas     []domain.Kana
+		wantPanic bool
+	}{
+		{"two loanword sounds make up the four", []domain.Kana{domain.All[0], domain.All[1], domain.Gaikoku[0], domain.Gaikoku[1]}, true},
+		{"four hiragana kana", []domain.Kana{domain.All[0], domain.All[1], domain.All[2], domain.All[3], domain.Gaikoku[0]}, false},
+	}
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			found := false
-			for range 500 {
-				q := quiz.Generate(tt.mode, domain.DirectionForward, tt.set)
-				for _, option := range q.Options {
-					if _, ok := loanwords[option]; ok {
-						found = true
+			defer func() {
+				if got := recover() != nil; got != tt.wantPanic {
+					t.Errorf("panicked = %v, want %v", got, tt.wantPanic)
+				}
+			}()
+			NewQuiz(tt.kanas)
+		})
+	}
+}
+
+// The smallest accepted table still yields four distinct choices in every mode,
+// set and direction, widening instead of panicking when a set runs short.
+func TestGenerateSmallTableNeverRunsShort(t *testing.T) {
+	kanas := []domain.Kana{domain.All[0], domain.All[1], domain.All[2], domain.All[3], domain.Gaikoku[0], domain.Gaikoku[1]}
+	quiz := NewQuiz(kanas)
+	for _, mode := range []domain.Mode{domain.ModeHiragana, domain.ModeKatakana} {
+		for _, set := range []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetGaikoku, domain.SetAll} {
+			for _, direction := range []domain.Direction{domain.DirectionForward, domain.DirectionReverse, domain.DirectionListening} {
+				q := quiz.Generate(mode, direction, set)
+				if len(q.Options) != 4 {
+					t.Errorf("%s %s %s: %d options, want 4", mode, set, direction, len(q.Options))
+				}
+				if q.Mode == domain.ModeHiragana {
+					for _, option := range q.Options {
+						if domain.IsLoanwordKey(option) {
+							t.Errorf("%s %s %s offers loanword sound %s", mode, set, direction, option)
+						}
 					}
 				}
 			}
-			if found != tt.want {
-				t.Errorf("loanword option seen = %v, want %v", found, tt.want)
-			}
-		})
+		}
 	}
 }
 

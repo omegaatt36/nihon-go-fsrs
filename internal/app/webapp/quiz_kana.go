@@ -77,6 +77,8 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 		direction = domain.DirectionForward
 	}
 	set := domain.KanaSet(r.URL.Query().Get("set"))
+	// Resolve before the picker so it reads the progress bucket the answer is recorded in.
+	mode = set.PracticeMode(mode)
 	input := InputMode(r.URL.Query().Get("input"))
 
 	pick := h.scheduler.KanaPicker(r.Context(), userID, direction, time.Now(), mode)

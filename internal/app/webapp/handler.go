@@ -230,12 +230,8 @@ func newHandler(p Params) (*Handler, error) {
 // rows never render stand-in questions. It is built once; pools never change after boot.
 func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKeys, kanjiKeys []string) func(practice.DueItem) bool {
 	kana := make(map[string]struct{}, len(domain.All))
-	loanwords := make(map[string]struct{}, len(domain.Gaikoku))
 	for _, k := range domain.All {
 		kana[k.ItemKey()] = struct{}{}
-		if k.Kind == domain.KindGaikoku {
-			loanwords[k.ItemKey()] = struct{}{}
-		}
 	}
 	words := make(map[string]struct{}, len(vocabKeys))
 	for _, key := range vocabKeys {
@@ -267,10 +263,10 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 			if _, ok := kana[d.ItemKey]; !ok {
 				return false
 			}
-			// Hiragana questions never ask loanword sounds, which are katakana only.
+			// Loanword sounds are practised and recorded in katakana only; a hiragana
+			// row for one is a leftover the hiragana pool can no longer ask.
 			mode, _ := domain.ParseKanaProgressDirection(d.Direction)
-			_, loanword := loanwords[d.ItemKey]
-			return mode == domain.ModeKatakana || !loanword
+			return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey)
 		case domain.ItemVocab:
 			_, ok := words[d.ItemKey]
 			return ok
