@@ -33,7 +33,7 @@ import {
 import { navigationState, withNavigationState } from './navigation.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { Session } from './session.ts';
-import { type Prefs, type Settings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -463,6 +463,10 @@ class App {
 
   startDrill(kind: Kind): Promise<void> {
     return this.start(quizHref(this.settings, kind));
+  }
+
+  startHiragana(): Promise<void> {
+    return this.start(quizHref(defaultSettings, 'kana'));
   }
 
   /** Practises one JLPT level's words without changing the saved vocabulary set. */

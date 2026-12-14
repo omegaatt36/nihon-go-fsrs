@@ -46,6 +46,26 @@ const question = { Mode: 'hiragana', Direction: 'forward', Hiragana: 'あ', Prom
 const result = (correct, picked) => ({ view: 'result', data: { Correct: correct, Picked: picked, NextHref: '/ui/quiz?kind=kana' } });
 const summary = { view: 'summary', data: { Correct: 0, Total: 1, Missed: [], AgainHref: '/ui/quiz' } };
 
+test('the hiragana starter uses beginner options while the kana drill keeps its saved options', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    const params = new URL(url, 'http://test').searchParams;
+    requests.push(Object.fromEntries(params));
+    return { payload: { view: 'quiz', data: question } };
+  });
+  const savedKana = { mode: 'katakana', direction: 'listening', set: 'gaikoku', input: 'type' };
+  app.settings.kana = { ...savedKana };
+
+  await app.startHiragana();
+  await app.startDrill('kana');
+
+  assert.deepEqual(requests, [
+    { kind: 'kana', mode: 'hiragana', direction: 'forward', set: 'seion', input: 'choice' },
+    { kind: 'kana', ...savedKana },
+  ]);
+  assert.deepEqual(app.settings.kana, savedKana);
+});
+
 test('a last-question miss is retried once before the round summary', async t => {
   const requests = [];
   const app = await controller(t, (url, body) => {

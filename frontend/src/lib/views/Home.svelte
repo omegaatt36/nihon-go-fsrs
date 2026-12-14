@@ -127,7 +127,7 @@
   <section class="card kana-start">
     <p class="hero-count">{app.t('home.kanaStart.title')}</p>
     <p class="hint">{app.t('home.kanaStart.hint')}</p>
-    <button class="btn block" class:primary={!track} disabled={app.pending} onclick={() => app.startDrill('kana')}>{app.t('home.kanaStart.button')}</button>
+    <button class="btn block" class:primary={!track} disabled={app.pending} onclick={() => app.startHiragana()}>{app.t('home.kanaStart.button')}</button>
   </section>
 {/if}
 
