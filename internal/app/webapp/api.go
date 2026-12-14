@@ -39,6 +39,7 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/api/auth", h.handleAuth)
 	mux.HandleFunc("POST /ui/api/auth/otp", h.handleOTP)
 	mux.HandleFunc("GET /ui/api/home", h.handleHome)
+	mux.HandleFunc("GET /ui/api/about", h.handleAbout)
 	mux.HandleFunc("POST /ui/api/daily-plan", h.handleDailyPlanSave)
 	mux.HandleFunc("POST /ui/api/progress/reset", h.handleProgressReset)
 	mux.HandleFunc("GET /ui/api/params", h.handleParams)

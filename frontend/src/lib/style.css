@@ -437,6 +437,7 @@ th { font-weight: 600; color: var(--ink-2); }
 
 textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; resize: vertical; }
 pre.code { overflow-x: auto; padding: 0.7rem; border-radius: 0.7rem; background: var(--surface-2); font-size: 0.8rem; }
+pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0.7rem; border-radius: 0.7rem; background: var(--surface-2); font-size: 0.8rem; max-height: 24rem; overflow-y: auto; }
 .lesson summary { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; cursor: pointer; }
 .lesson table { margin: 0.6rem 0; }
 .lesson td { padding: 0.35rem 0.3rem; border-bottom: 1px solid var(--line); }

@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { app } from './controller.svelte';
   import { htmlLang } from './i18n';
+  import About from './views/About.svelte';
   import Admin from './views/Admin.svelte';
   import Browse from './views/Browse.svelte';
   import BrowseItem from './views/BrowseItem.svelte';
@@ -112,6 +113,7 @@
     {:else if screen.view === 'course'}<Course data={screen.data} />
     {:else if screen.view === 'reminder'}<Reminder data={screen.data} />
     {:else if screen.view === 'admin'}<Admin data={screen.data} />
+    {:else if screen.view === 'about'}<About data={screen.data} />
     {:else if screen.view === 'live'}<Live />
     {:else}
       <section class="center">
