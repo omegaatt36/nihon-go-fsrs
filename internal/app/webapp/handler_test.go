@@ -165,8 +165,15 @@ func TestVerbAnswerRoundTrip(t *testing.T) {
 	if !right.Correct || right.Answer != q.Data.Answer {
 		t.Errorf("correct answer %q scored %+v", q.Data.Answer, right)
 	}
-	if len(right.Forms) != len(domain.VerbForms) || !slices.ContainsFunc(right.Forms, func(r verbFormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
-		t.Errorf("paradigm rows = %+v, want every form with the tested te-form marked", right.Forms)
+	// Verbs like 分かる have no potential or imperative, so only the forms the verb takes are rows.
+	wantRows := 0
+	for _, f := range domain.VerbForms {
+		if domain.HasForm(q.Data.Word.Kanji, q.Data.Word.Kana, f) {
+			wantRows++
+		}
+	}
+	if len(right.Forms) != wantRows || !slices.ContainsFunc(right.Forms, func(r verbFormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
+		t.Errorf("paradigm rows = %+v, want the %d forms %s takes with the tested te-form marked", right.Forms, wantRows, q.Data.Word.Kanji)
 	}
 	wrong := post("ZZZ-WRONG-ON-PURPOSE")
 	if wrong.Correct || wrong.Picked != "ZZZ-WRONG-ON-PURPOSE" {
