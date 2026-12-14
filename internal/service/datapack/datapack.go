@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,7 +22,18 @@ import (
 type Loaded struct {
 	Catalog        *domain.Catalog
 	ReadingSources []reading.Source
+	// Files names the data pack files that were found, relative to the pack
+	// directory, so the app can show what it is running on.
+	Files []string
+	// Attribution is the pack's ATTRIBUTION.md, if it has one.
+	Attribution string
 }
+
+// attributionFile is the credits file cmd/pack-jmdict writes next to the data.
+const attributionFile = "ATTRIBUTION.md"
+
+// maxAttributionBytes bounds the credits text kept in memory and served.
+const maxAttributionBytes = 64 << 10
 
 // Load reads optional data pack JSON files from dir. When dir is empty or
 // whitespace, it returns the built-in starter catalog with no extra reading
@@ -40,51 +52,94 @@ func Load(dir string) (*Loaded, error) {
 		return nil, fmt.Errorf("datapack: %s is not a directory", dir)
 	}
 
+	var files []string
+	read := func(name string, target any) (bool, error) {
+		ok, err := readOptionalJSON(filepath.Join(dir, name), target)
+		if ok {
+			files = append(files, name)
+		}
+		return ok, err
+	}
+
 	words := domain.StarterWords
 	var extWords []domain.Word
-	if ok, err := readOptionalJSON(filepath.Join(dir, "words.json"), &extWords); err != nil {
+	if ok, err := read("words.json", &extWords); err != nil {
 		return nil, err
 	} else if ok {
 		words = domain.MergeVocabulary(extWords, domain.StarterWords)
 	}
 
 	var particles []domain.ParticleSentence
-	if _, err := readOptionalJSON(filepath.Join(dir, "particles.json"), &particles); err != nil {
+	if _, err := read("particles.json", &particles); err != nil {
 		return nil, err
 	}
 
 	var cloze []domain.ClozeSentence
-	if _, err := readOptionalJSON(filepath.Join(dir, "cloze.json"), &cloze); err != nil {
+	if _, err := read("cloze.json", &cloze); err != nil {
 		return nil, err
 	}
 
 	var kanaAudio map[string]string
-	if _, err := readOptionalJSON(filepath.Join(dir, "kana-audio.json"), &kanaAudio); err != nil {
+	if _, err := read("kana-audio.json", &kanaAudio); err != nil {
 		return nil, err
 	}
 
-	grammar, err := loadGrammarDir(filepath.Join(dir, "grammar"))
+	grammar, grammarFiles, err := loadGrammarDir(filepath.Join(dir, "grammar"))
 	if err != nil {
 		return nil, err
 	}
+	for _, name := range grammarFiles {
+		files = append(files, "grammar/"+name)
+	}
 
-	sources, err := loadReadingSources(filepath.Join(dir, "reading-sources.json"))
+	sources, ok, err := loadReadingSources(filepath.Join(dir, "reading-sources.json"))
 	if err != nil {
 		return nil, err
+	}
+	if ok {
+		files = append(files, "reading-sources.json")
 	}
 
 	catalog := domain.NewCatalog(words, particles, cloze, kanaAudio, grammar)
 	var extKanji []domain.Kanji
-	if ok, err := readOptionalJSON(filepath.Join(dir, "kanji.json"), &extKanji); err != nil {
+	if ok, err := read("kanji.json", &extKanji); err != nil {
 		return nil, err
 	} else if ok {
 		catalog = catalog.WithKanji(domain.MergeKanji(extKanji, domain.StarterKanji))
 	}
 
+	attribution, err := readAttribution(filepath.Join(dir, attributionFile))
+	if err != nil {
+		return nil, err
+	}
+	if attribution != "" {
+		files = append(files, attributionFile)
+	}
+	sort.Strings(files)
+
 	return &Loaded{
 		Catalog:        catalog,
 		ReadingSources: sources,
+		Files:          files,
+		Attribution:    attribution,
 	}, nil
+}
+
+// readAttribution returns the pack's credits text, cut at maxAttributionBytes.
+func readAttribution(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("datapack: read %s: %w", path, err)
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, maxAttributionBytes))
+	if err != nil {
+		return "", fmt.Errorf("datapack: read %s: %w", path, err)
+	}
+	return strings.TrimSpace(strings.ToValidUTF8(string(raw), "")), nil
 }
 
 func readOptionalJSON(path string, target any) (bool, error) {
@@ -101,13 +156,13 @@ func readOptionalJSON(path string, target any) (bool, error) {
 	return true, nil
 }
 
-func loadGrammarDir(dir string) (*domain.GrammarCatalog, error) {
+func loadGrammarDir(dir string) (*domain.GrammarCatalog, []string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, fmt.Errorf("datapack: read grammar dir %s: %w", dir, err)
+		return nil, nil, fmt.Errorf("datapack: read grammar dir %s: %w", dir, err)
 	}
 	var names []string
 	for _, e := range entries {
@@ -118,33 +173,33 @@ func loadGrammarDir(dir string) (*domain.GrammarCatalog, error) {
 	}
 	sort.Strings(names)
 	if len(names) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	files := make([]domain.GrammarBookFile, 0, len(names))
 	for _, name := range names {
 		p := filepath.Join(dir, name)
 		raw, err := os.ReadFile(p)
 		if err != nil {
-			return nil, fmt.Errorf("datapack: read %s: %w", p, err)
+			return nil, nil, fmt.Errorf("datapack: read %s: %w", p, err)
 		}
 		var book domain.GrammarBookFile
 		if err := json.Unmarshal(raw, &book); err != nil {
-			return nil, fmt.Errorf("datapack: parse %s: %w", p, err)
+			return nil, nil, fmt.Errorf("datapack: parse %s: %w", p, err)
 		}
 		files = append(files, book)
 	}
 	gc, err := domain.NewGrammarCatalog(files...)
 	if err != nil {
-		return nil, fmt.Errorf("datapack: grammar rules: %w", err)
+		return nil, nil, fmt.Errorf("datapack: grammar rules: %w", err)
 	}
-	return gc, nil
+	return gc, names, nil
 }
 
-func loadReadingSources(path string) ([]reading.Source, error) {
+func loadReadingSources(path string) ([]reading.Source, bool, error) {
 	var sources []reading.Source
 	ok, err := readOptionalJSON(path, &sources)
 	if !ok || err != nil {
-		return nil, err
+		return nil, ok, err
 	}
 	seen := make(map[string]bool)
 	for _, s := range reading.DefaultSources() {
@@ -156,22 +211,22 @@ func loadReadingSources(path string) ([]reading.Source, error) {
 		s.ID = strings.TrimSpace(s.ID)
 		s.Name = strings.TrimSpace(s.Name)
 		if s.ID == "" {
-			return nil, fmt.Errorf("datapack: %s entry %d has empty ID", path, i)
+			return nil, true, fmt.Errorf("datapack: %s entry %d has empty ID", path, i)
 		}
 		if seen[s.ID] {
-			return nil, fmt.Errorf("datapack: %s duplicate or reserved ID %q", path, s.ID)
+			return nil, true, fmt.Errorf("datapack: %s duplicate or reserved ID %q", path, s.ID)
 		}
 		if s.Name == "" {
-			return nil, fmt.Errorf("datapack: %s source %q has empty Name", path, s.ID)
+			return nil, true, fmt.Errorf("datapack: %s source %q has empty Name", path, s.ID)
 		}
 		if !validHTTPSURL(s.URL) || !validHTTPSURL(s.FeedURL) {
-			return nil, fmt.Errorf("datapack: %s source %q requires https URL and FeedURL", path, s.ID)
+			return nil, true, fmt.Errorf("datapack: %s source %q requires https URL and FeedURL", path, s.ID)
 		}
 		s.Graded = false
 		seen[s.ID] = true
 		out = append(out, *s)
 	}
-	return out, nil
+	return out, true, nil
 }
 
 func validHTTPSURL(raw string) bool {

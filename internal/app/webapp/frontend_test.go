@@ -14,7 +14,7 @@ func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
 	h := newGuestEntryHandler(t, false)
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
-	for _, path := range []string{"/ui/", "/ui/home", "/ui/params?kind=kana", "/ui/browse/item?key=test", "/ui/reading?source=n5&id=test", "/ui/courses", "/ui/course?id=1"} {
+	for _, path := range []string{"/ui/", "/ui/home", "/ui/params?kind=kana", "/ui/browse/item?key=test", "/ui/reading?source=n5&id=test", "/ui/courses", "/ui/course?id=1", "/ui/about"} {
 		t.Run(path, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

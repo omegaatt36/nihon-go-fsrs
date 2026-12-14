@@ -180,5 +180,6 @@
     <button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>
     {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
     {#if data.IsAdmin}<button onclick={() => app.go('/ui/admin')}>{app.t('home.links.admin')}</button>{/if}
+    <button onclick={() => app.go('/ui/about')}>{app.t('home.links.about')}</button>
   </nav>
 </details>
