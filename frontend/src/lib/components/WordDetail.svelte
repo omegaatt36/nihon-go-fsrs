@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { app } from '../controller.svelte';
   import type { Segment, Word } from '../models';
   import { parseRuby } from '../ruby';
   import AudioButton from './AudioButton.svelte';
@@ -24,11 +25,11 @@
   <p class="word-gloss"><Gloss text={word.Simple} /></p>
   {#key word.Kana}<SpeakCheck text={word.Kanji || word.Kana} kana={word.Kana} />{/key}
   {#if !compact}
-    {#if word.English}<details><summary>字典</summary><p>{word.English}</p></details>{/if}
+    {#if word.English}<details><summary>{app.t('word.dictionary')}</summary><p>{word.English}</p></details>{/if}
     {#if word.ExampleJP}
       <div class="example">
         <p lang="ja"><Ruby segments={example || parseRuby(word.ExampleJP)} /></p>
-        {#if word.ExampleEN}<details><summary>翻譯</summary><p>{word.ExampleEN}</p></details>{/if}
+        {#if word.ExampleEN}<details><summary>{app.t('word.translation')}</summary><p>{word.ExampleEN}</p></details>{/if}
       </div>
     {/if}
   {/if}

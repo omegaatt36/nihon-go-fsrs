@@ -206,7 +206,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 	minted = true
 
-	instruction := liveSystemInstruction(digest)
+	instruction := liveSystemInstructionForLocale(digest, requestLocale(r))
 	var sessionID int64
 	if h.liveSessions != nil {
 		// A failed record costs only the transcript, not the conversation.

@@ -203,6 +203,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .brand span { color: var(--accent); }
 .login { padding-top: 8vh; }
 .login .brand { text-align: center; margin-bottom: 0.5rem; }
+.login-lang { display: flex; justify-content: center; gap: 0.4rem; margin-bottom: 1rem; }
 .login form { margin: 1.5rem 0 1rem; }
 
 .home-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
@@ -313,7 +314,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .audio.big svg { width: 2.4rem; height: 2.4rem; }
 
 .forms { margin: 0.8rem 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 1rem; }
-.forms th { width: 5rem; color: var(--ink-2); font-weight: 500; }
+.forms th { width: 7.5rem; color: var(--ink-2); font-weight: 500; }
 .forms tr:last-child th, .forms tr:last-child td { border-bottom: 0; }
 .forms tr.tested { background: var(--accent-soft); }
 .forms tr.tested th, .forms tr.tested td { font-weight: 700; color: var(--accent); }
@@ -329,6 +330,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .gloss .sense { display: block; }
 .gloss.inline .sense { display: inline; }
 .gloss.inline .sense + .sense::before { content: '；'; }
+:lang(en) .gloss.inline .sense + .sense::before { content: '; '; }
 .pos { display: inline-block; margin-right: 0.4em; padding: 0 0.45em; border-radius: 0.4em; background: var(--surface-2); color: var(--ink-2); font-size: 0.7em; font-weight: 600; vertical-align: 0.1em; }
 .opt.good .pos, .opt.bad .pos { background: transparent; color: inherit; opacity: 0.8; }
 
@@ -410,7 +412,7 @@ th { font-weight: 600; color: var(--ink-2); }
 .chunk.placed { background: var(--accent-soft); border-color: transparent; }
 .order-card .chunks .sep { color: var(--ink-2); }
 .audio-buttons { display: inline-flex; align-items: center; gap: 0.4rem; }
-.audio.slow { width: 2.2rem; height: 2.2rem; font-family: var(--font); font-size: 0.85rem; font-weight: 600; letter-spacing: normal; }
+.audio.slow { min-width: 2.2rem; width: auto; height: 2.2rem; padding: 0 0.35rem; border-radius: 99px; font-family: var(--font); font-size: 0.78rem; font-weight: 600; letter-spacing: normal; }
 .audio.slow.active { background: var(--accent-soft); border-color: transparent; }
 
 textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; resize: vertical; }

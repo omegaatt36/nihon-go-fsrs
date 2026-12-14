@@ -1,3 +1,4 @@
+import { normalizeLocalePref, type LocalePref } from './i18n.ts';
 import type { Kind } from './models.ts';
 
 export type Input = 'choice' | 'type';
@@ -29,10 +30,12 @@ export interface Prefs {
   autoNext: boolean;
   /** Questions per round; 0 means no limit. */
   sessionLength: number;
-  /** Drills 今日の復習 draws from; the rest keep their progress but stay out of the queue. */
+  /** Drills Today's Review draws from; the rest keep their progress but stay out of the queue. */
   reviewKinds: Kind[];
   /** The home screen's training focus, a track ID such as "n5" or "course:3"; empty until picked. */
   focus: string;
+  /** Preferred UI language; empty follows Telegram/browser settings. */
+  locale: LocalePref;
 }
 
 export const SESSION_LENGTHS = [10, 20, 0] as const;
@@ -50,7 +53,7 @@ export const defaultSettings: Settings = {
   counter: { group: 'all' },
 };
 
-export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '' };
+export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '', locale: '' };
 
 const SETTINGS_KEY = 'nihongo_settings_v2';
 const PREFS_KEY = 'nihongo_prefs_v2';
@@ -118,7 +121,7 @@ export function normalizePrefs(stored: unknown): Prefs {
   const everyOriginal = ORIGINAL_KINDS.every((kind) => chosen.includes(kind));
   const kinds = KINDS.filter((kind) => chosen.includes(kind) || (everyOriginal && !ORIGINAL_KINDS.includes(kind)));
   const sessionLength = (SESSION_LENGTHS as readonly number[]).includes(prefs.sessionLength) ? prefs.sessionLength : defaultPrefs.sessionLength;
-  return { ...prefs, sessionLength, reviewKinds: kinds };
+  return { ...prefs, locale: normalizeLocalePref(prefs.locale), sessionLength, reviewKinds: kinds };
 }
 
 export function loadPrefs(): Prefs {

@@ -112,7 +112,7 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 				"user_id", userID,
 				"error", err,
 			)
-			view.TriggerError = "提醒傳送失敗，請再試一次。"
+			view.TriggerError = localeText(r, "Failed to send reminder. Please try again.", "提醒傳送失敗，請再試一次。")
 		} else {
 			slog.Info("admin triggered single reminder",
 				"admin_id", adminID,
@@ -131,7 +131,7 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 			"admin_id", adminID,
 			"error", err,
 		)
-		view.TriggerError = "提醒執行失敗，請再試一次。"
+		view.TriggerError = localeText(r, "Failed to run reminders. Please try again.", "提醒執行失敗，請再試一次。")
 	} else {
 		slog.Info("admin triggered immediate reminder cycle",
 			"admin_id", adminID,
@@ -155,7 +155,7 @@ func (h *Handler) renderAdmin(w http.ResponseWriter, r *http.Request, view admin
 		users, err := h.adminStatus.AdminUserStatuses(r.Context())
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to assemble admin status", "error", err)
-			view.StatusError = "無法載入使用者狀態。"
+			view.StatusError = localeText(r, "Could not load user statuses.", "無法載入使用者狀態。")
 		}
 		view.Users = users
 		view.Last, view.HasLast = h.adminStatus.LastCycle()

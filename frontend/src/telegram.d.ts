@@ -13,6 +13,7 @@ interface TelegramWebAppUser {
   id?: number;
   first_name?: string;
   username?: string;
+  language_code?: string;
 }
 
 interface TelegramWebApp {

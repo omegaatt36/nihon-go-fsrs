@@ -1,40 +1,62 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
   import Choice from '../components/Choice.svelte';
+  import { LOCALE_NAMES, type LocalePref, detectLocale, normalizeLocalePref } from '../i18n';
   import { KINDS } from '../settings';
 
-  const lengths: [string, string][] = [['10', '10 題'], ['20', '20 題'], ['0', '不限']];
+  const lengths = $derived<[string, string][]>([
+    ['10', app.t('prefs.length.10')],
+    ['20', app.t('prefs.length.20')],
+    ['0', app.t('prefs.length.0')],
+  ]);
+  const detectedLocale = $derived(detectLocale('', app.telegramLang));
+  const locales = $derived<[string, string][]>([
+    ['', app.t('prefs.language.auto', { detected: LOCALE_NAMES[detectedLocale] })],
+    ['en', LOCALE_NAMES.en],
+    ['zh-TW', LOCALE_NAMES['zh-TW']],
+  ]);
   let length = $state(String(app.prefs.sessionLength));
+  let locale = $state<string>(app.prefs.locale);
+
+  $effect(() => { length = String(app.prefs.sessionLength); });
+  $effect(() => { locale = app.prefs.locale; });
 </script>
 
-<h2>設定</h2>
+<h2>{app.t('prefs.title')}</h2>
+
+<Choice
+  legend={app.t('prefs.language')}
+  options={locales}
+  bind:value={locale}
+  onchange={() => app.setPrefs({ locale: normalizeLocalePref(locale) as LocalePref })}
+/>
 
 <label class="card toggle">
   <span>
-    自動播放語音
-    <small class="muted">答題後自動播放正確發音</small>
+    {app.t('prefs.autoAudio')}
+    <small class="muted">{app.t('prefs.autoAudioHint')}</small>
   </span>
   <input type="checkbox" checked={app.prefs.autoAudio} onchange={(event) => app.setPrefs({ autoAudio: event.currentTarget.checked })} />
 </label>
 <label class="card toggle">
   <span>
-    答對後自動下一題
-    <small class="muted">點一下畫面即可暫停，慢慢讀例句</small>
+    {app.t('prefs.autoNext')}
+    <small class="muted">{app.t('prefs.autoNextHint')}</small>
   </span>
   <input type="checkbox" checked={app.prefs.autoNext} onchange={(event) => app.setPrefs({ autoNext: event.currentTarget.checked })} />
 </label>
 
-<Choice legend="每回合題數" options={lengths} bind:value={length} onchange={() => app.setPrefs({ sessionLength: Number(length) })} />
+<Choice legend={app.t('prefs.sessionLength')} options={lengths} bind:value={length} onchange={() => app.setPrefs({ sessionLength: Number(length) })} />
 
 <section class="card reset">
-  <h3>清除學習紀錄</h3>
-  <p class="muted small">還沒準備好的練習可以整個重來：該練習的進度、複習排程與答題紀錄都會清除，其他練習不受影響。</p>
+  <h3>{app.t('prefs.resetTitle')}</h3>
+  <p class="muted small">{app.t('prefs.resetHint')}</p>
   {#each KINDS as kind}
-    <button class="btn danger block" disabled={app.pending} onclick={() => app.resetProgress(kind)}>清除{app.config?.Labels.ui?.[kind] ?? kind}紀錄</button>
+    <button class="btn danger block" disabled={app.pending} onclick={() => app.resetProgress(kind)}>{app.t('prefs.resetButton', { drill: app.kindTitle(kind) })}</button>
   {/each}
 </section>
 
 <section class="card account">
-  <p class="muted small">使用其他帳號練習？</p>
-  <button class="btn block" onclick={() => app.switchAccount()}>切換帳號</button>
+  <p class="muted small">{app.t('prefs.switchHint')}</p>
+  <button class="btn block" onclick={() => app.switchAccount()}>{app.t('prefs.switchAccount')}</button>
 </section>

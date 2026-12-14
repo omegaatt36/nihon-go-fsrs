@@ -126,3 +126,10 @@ test('the counters drill keeps its group in the quiz URL', () => {
   assert.equal(quizHref(settings, 'counter'), '/ui/quiz?kind=counter&group=time');
   assert.equal(quizHref(normalizeSettings({}), 'counter'), '/ui/quiz?kind=counter&group=all');
 });
+
+test('locale preference defaults to auto and ignores unknown tags', () => {
+  withStorage({}, () => assert.equal(loadPrefs().locale, ''));
+  withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'en' }) }, () => assert.equal(loadPrefs().locale, 'en'));
+  withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'zh-TW' }) }, () => assert.equal(loadPrefs().locale, 'zh-TW'));
+  withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'fr' }) }, () => assert.equal(loadPrefs().locale, ''));
+});

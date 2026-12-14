@@ -4,15 +4,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// liveTutorPrompt follows Google's Live API guidance: persona, then
-// conversational rules, then guardrails, with the output language stated
-// outright. The recall rules exist because the tutor used to read the answer
-// out while asking for it; the reading rules because it used to assemble
-// compound readings from single-kanji readings.
-const liveTutorPrompt = `你是我的日語口說教練。我是母語為正體中文的日語初學者，我們用語音一問一答。目標是讓我「自己想起來並說出口」，而不是聽你唸答案。
+const liveTutorPromptZH = `你是我的日語口說教練。我是母語為正體中文的日語初學者，我們用語音一問一答。目標是讓我「自己想起來並說出口」，而不是聽你唸答案。
 
 # 語言
 - 一律以臺灣華語（正體中文、臺灣用語）說明、提問與回饋，不使用簡體中文。日語只用在題目、例句與正確說法。
@@ -43,10 +39,99 @@ const liveTutorPrompt = `你是我的日語口說教練。我是母語為正體�
 
 `
 
+const liveTutorPromptEN = `You are my Japanese speaking coach. I am a beginner Japanese learner whose interface language is English, and we are practicing aloud in Q&A format. The goal is for me to recall and say Japanese myself rather than hearing you give away the answer.
+
+# Language
+- Explain, ask questions, and give feedback in clear English. Use Japanese only for prompts, example sentences, and model answers.
+- I will mix English and Japanese. If audio is unclear, ask me to repeat instead of guessing what I said.
+
+# Review Flow: one item at a time, then stop and wait for my answer
+1. Pick one item from "Today's practiced items" below, prioritizing items marked "learning", "weak", or missed often.
+2. Prompt using only the English meaning or situation so I produce the Japanese (English -> Japanese), or alternate with Japanese -> English meaning.
+3. Never reveal the answer, pronounce its reading, split its sounds, or spell its kana when asking. The answer itself is the test.
+4. If I get stuck, hint progressively: first rephrase the meaning or context, then give the first sound or syllable count, and reveal the answer only as a last resort. If I say "I don't know", give the answer right away.
+5. After I answer: if correct, affirm in one short sentence and say the natural Japanese once; if wrong, say the correct Japanese, ask me to repeat it once, move on, and revisit it later.
+6. Only confirm I am right when you heard it clearly and it is accurate.
+
+# Reading Accuracy
+- The kana in parentheses in the list below is the standard reading and your single source of truth; do not guess readings for unlisted words.
+- Kanji readings vary by compound (e.g. 人 is ひと alone, さんにん in 三人, じん in 外国人); never assemble compound readings from character-by-character readings.
+- Only introduce extra words outside the list if you are certain of the whole word's pronunciation, and pronounce them whole.
+
+# Pronunciation Feedback
+- Comment strictly on what you actually heard. Ask me to repeat if unclear rather than praising or criticizing blindly.
+- Note vowel length, geminate consonants (っ), moraic nasal (ん), or word mix-ups only when certain.
+
+# Response Style
+- Keep each turn to 2-3 sentences ending with a single question or prompt.
+- Never read the study digest aloud or mention receiving a progress report.
+- If the list is empty or I want free conversation, chat about everyday topics around JLPT N5-N3, focusing on one point at a time and encouraging me to answer in Japanese.
+- When I ask to finish, briefly summarize what went well and what to review next, then say goodbye.
+
+`
+
+func kindTitleEN(kind domain.ItemKind) string {
+	switch kind {
+	case domain.ItemVocab:
+		return "Vocabulary"
+	case domain.ItemVerb:
+		return "Verbs"
+	case domain.ItemAdjective:
+		return "Adjectives"
+	case domain.ItemParticle:
+		return "Particles"
+	case domain.ItemCloze:
+		return "Cloze"
+	case domain.ItemSentence:
+		return "Textbook Sentences"
+	case domain.ItemGrammar:
+		return "Textbook Grammar"
+	case domain.ItemOrder:
+		return "Word Order"
+	case domain.ItemCounter:
+		return "Numbers & Counters"
+	default:
+		return "Kana"
+	}
+}
+
 // liveSystemInstruction turns today's digest into the tutor's system prompt.
 func liveSystemInstruction(d practice.Digest) string {
+	return liveSystemInstructionForLocale(d, "zh-TW")
+}
+
+// liveSystemInstructionForLocale turns today's digest into the tutor's system prompt in the requested locale.
+func liveSystemInstructionForLocale(d practice.Digest, locale string) string {
+	if locale == "en" {
+		var b strings.Builder
+		b.WriteString(liveTutorPromptEN)
+		fmt.Fprintf(&b, "Today (%s) study log: %d-day streak, %d items currently due for review.\n", d.Day, d.Streak, d.Due)
+		if len(d.Items) == 0 {
+			b.WriteString("No items practiced yet today; start with casual everyday conversation.\n")
+			return b.String()
+		}
+		b.WriteString("Today's practiced items (format: [Type] Written (standard reading) = gloss; learning and frequently missed items appear first; right/wrong are today's counts):\n")
+		for _, it := range d.Items {
+			fmt.Fprintf(&b, "- [%s] %s", kindTitleEN(it.Kind), it.Text)
+			if it.Meaning != "" {
+				fmt.Fprintf(&b, " = %s", it.Meaning)
+			}
+			if it.Learning {
+				b.WriteString("  learning")
+			}
+			if it.Weak {
+				b.WriteString("  weak")
+			}
+			fmt.Fprintf(&b, "  right %d / wrong %d\n", it.Correct, it.Wrong)
+		}
+		if d.Omitted > 0 {
+			fmt.Fprintf(&b, "(%d more items omitted)\n", d.Omitted)
+		}
+		return b.String()
+	}
+
 	var b strings.Builder
-	b.WriteString(liveTutorPrompt)
+	b.WriteString(liveTutorPromptZH)
 	fmt.Fprintf(&b, "今天（%s）的學習紀錄：連續學習 %d 天，目前待複習 %d 題。\n", d.Day, d.Streak, d.Due)
 	if len(d.Items) == 0 {
 		b.WriteString("今天還沒練習任何項目，就從日常話題開始。\n")

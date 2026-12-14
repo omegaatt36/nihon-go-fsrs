@@ -32,7 +32,7 @@ func (h *Handler) handleReminderSettings(w http.ResponseWriter, r *http.Request)
 		settings, err := h.reminderSettings.Get(r.Context(), userID)
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to load reminder settings", "user_id", userID, "error", err)
-			view.Error = "無法載入設定。"
+			view.Error = localeText(r, "Could not load settings.", "無法載入設定。")
 			view.status = http.StatusInternalServerError
 		} else {
 			view.Enabled = settings.Enabled
@@ -73,13 +73,13 @@ func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Requ
 	view := reminderSettingsView{Enabled: enabled, Time: timeRaw, Timezone: timezone}
 	minuteOfDay, err := domain.ParseReminderTime(timeRaw)
 	if err != nil {
-		view.Error = "時間格式須為 HH:MM（例如 05:30）。"
+		view.Error = localeText(r, "Time must be formatted as HH:MM (for example 05:30).", "時間格式須為 HH:MM（例如 05:30）。")
 		view.status = http.StatusUnprocessableEntity
 		h.renderReminderSettings(w, r, view)
 		return
 	}
 	if _, err := domain.ParseTimezone(timezone); err != nil {
-		view.Error = "請輸入有效的時區名稱（例如 Asia/Taipei），或按「使用裝置時區」。"
+		view.Error = localeText(r, "Enter a valid timezone name (for example Asia/Taipei) or tap \"Use device timezone\".", "請輸入有效的時區名稱（例如 Asia/Taipei），或按「使用裝置時區」。")
 		view.status = http.StatusUnprocessableEntity
 		h.renderReminderSettings(w, r, view)
 		return
@@ -88,7 +88,7 @@ func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Requ
 	settings := domain.ReminderSettings{Enabled: enabled, MinuteOfDay: minuteOfDay, Timezone: timezone}
 	if err := h.reminderSettings.Save(r.Context(), userID, settings); err != nil {
 		slog.ErrorContext(r.Context(), "failed to save reminder settings", "user_id", userID, "error", err)
-		view.Error = "無法儲存設定，請再試一次。"
+		view.Error = localeText(r, "Could not save settings. Please try again.", "無法儲存設定，請再試一次。")
 		view.status = http.StatusInternalServerError
 		h.renderReminderSettings(w, r, view)
 		return

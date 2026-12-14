@@ -37,4 +37,23 @@ test('server English errors are presented in Traditional Chinese', async () => {
 test('an unsaved answer explains that the learner can retry', async () => {
   const { userMessage } = await import('../src/lib/api.ts');
   assert.equal(userMessage(new APIError(500, 'failed to save answer')), '答案尚未儲存，請重試送出。');
+  assert.equal(userMessage(new APIError(500, 'failed to save answer'), 'en'), 'Your answer could not be saved. Please try submitting again.');
+});
+
+test('English locale errors and setAPILocale header work cleanly', async () => {
+  const { setAPILocale, userMessage } = await import('../src/lib/api.ts');
+  assert.equal(userMessage(new APIError(500, 'Internal Server Error'), 'en'), 'Server error. Please try again later.');
+  assert.equal(userMessage(new APIError(403, 'Custom forbidden', undefined, true), 'en'), 'Custom forbidden');
+  const original = globalThis.fetch;
+  setAPILocale('en');
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(new Headers(init.headers).get('X-Nihongo-Locale'), 'en');
+      return new Response(JSON.stringify({ view: 'home', data: {} }));
+    };
+    await api('/ui/home');
+  } finally {
+    setAPILocale('');
+    globalThis.fetch = original;
+  }
 });

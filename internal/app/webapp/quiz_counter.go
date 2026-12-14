@@ -19,6 +19,8 @@ type counterQuizView struct {
 	// Accepted lists every reading scored correct; the first is the taught one.
 	Accepted []string
 	ItemKey  string
+	// Counter names the counter word ("本") or "" for plain numbers.
+	Counter string
 	// Meaning says what the counter counts, shown under the prompt.
 	Meaning  string
 	NextHref string
@@ -33,6 +35,7 @@ type counterAnswerView struct {
 	Prompt   string
 	Answer   string
 	Accepted []string
+	Counter  string
 	Meaning  string
 	NextHref string
 }
@@ -57,6 +60,7 @@ func counterQuestionView(q practice.CounterQuestion, group domain.CounterGroup, 
 		Options:      q.Options,
 		Accepted:     q.Item.Readings,
 		ItemKey:      q.Item.ItemKey(),
+		Counter:      q.Item.Counter,
 		Meaning:      q.Item.Meaning,
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
@@ -109,6 +113,7 @@ func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, us
 		Prompt:   item.Written,
 		Answer:   item.Readings[0],
 		Accepted: item.Readings,
+		Counter:  item.Counter,
 		Meaning:  item.Meaning,
 		NextHref: nextHref,
 	}); err != nil {

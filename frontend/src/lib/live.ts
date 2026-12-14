@@ -7,6 +7,7 @@
 // This file owns the audio pipeline only. What the user sees is reported
 // through LiveUI, so the component decides how to show it.
 
+import { getAPILocale } from "./api.ts";
 import workletURL from "./pcm_worklet.ts?worker&url";
 
 const LIVE_WS_URL =
@@ -127,7 +128,10 @@ class LiveSession {
   }
 
   private async fetchGrant(): Promise<LiveGrant> {
-    const res = await fetch("/ui/api/live-token", { method: "POST", signal: this.request.signal });
+    const loc = getAPILocale();
+    const init: RequestInit = { method: "POST", signal: this.request.signal };
+    if (loc) init.headers = { "X-Nihongo-Locale": loc };
+    const res = await fetch("/ui/api/live-token", init);
     if (res.status === 403) throw new Error("msgForbidden");
     if (res.status === 429) {
       const delay = res.headers.get("Retry-After") ?? "";
@@ -152,7 +156,7 @@ class LiveSession {
             model: grant.model,
             generationConfig: { responseModalities: ["AUDIO"] },
             systemInstruction: { parts: [{ text: grant.system_instruction }] },
-            inputAudioTranscription: { languageCodes: ["zh-TW", "ja-JP"] },
+            inputAudioTranscription: { languageCodes: getAPILocale() === "en" ? ["en-US", "ja-JP"] : ["zh-TW", "ja-JP"] },
             outputAudioTranscription: {},
           },
         }),

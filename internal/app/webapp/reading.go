@@ -26,7 +26,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	}
 	feed, err := h.reading.Load(r.Context(), source)
 	if errors.Is(err, reading.ErrSource) {
-		renderError(w, r, http.StatusBadRequest, "未知的文章來源。")
+		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Unknown reading source.", "未知的文章來源。"))
 		return
 	}
 	if err != nil {
@@ -41,7 +41,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if view.Article == nil {
-			renderError(w, r, http.StatusNotFound, "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。")
+			renderUserError(w, r, http.StatusNotFound, localeText(r, "This article is no longer in the current source list. Please return to the list and pick another article.", "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。"))
 			return
 		}
 	}
@@ -50,6 +50,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	for i := range view.Feed.Articles {
 		view.Feed.Articles[i].Sentences = nil
 		view.Feed.Articles[i].Translations = nil
+		view.Feed.Articles[i].TranslationsEN = nil
 	}
 	if err := h.render(w, r, "reading", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)

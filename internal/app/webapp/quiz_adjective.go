@@ -73,12 +73,20 @@ func adjectiveFormRows(kana string, class domain.AdjClass, tested domain.AdjForm
 	rows := make([]verbFormRow, 0, len(domain.AdjForms))
 	for _, f := range domain.AdjForms {
 		rows = append(rows, verbFormRow{
+			Key:    string(f),
 			Label:  f.Label(),
 			Value:  domain.ConjugateAdjective(kana, class, f),
 			Tested: f == tested,
 		})
 	}
 	return rows
+}
+
+func adjClassKey(class domain.AdjClass) string {
+	if class == domain.AdjNa {
+		return "na"
+	}
+	return "i"
 }
 
 type adjectiveAnswerView struct {
@@ -88,6 +96,7 @@ type adjectiveAnswerView struct {
 	Picked     string
 	Answer     string
 	Word       domain.Word
+	Class      string
 	ClassLabel string
 	Forms      []verbFormRow
 	NextHref   string
@@ -123,6 +132,7 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 		Picked:     picked,
 		Answer:     q.Answer,
 		Word:       q.Word,
+		Class:      adjClassKey(q.Class),
 		ClassLabel: q.Class.Label(),
 		Forms:      adjectiveFormRows(q.Word.Kana, q.Class, q.Form),
 		NextHref:   nextHref,

@@ -40,6 +40,14 @@ export function contour(parts: readonly string[], drop: number): Mora[] {
   });
 }
 
+export type AccentType = 'heiban' | 'atamadaka' | 'odaka' | 'nakadaka';
+
+export function accentType(drop: number, moraCount: number): AccentType {
+  if (drop === 0) return 'heiban';
+  if (drop === 1) return 'atamadaka';
+  return drop === moraCount ? 'odaka' : 'nakadaka';
+}
+
 export function accentName(drop: number, moraCount: number): string {
   if (drop === 0) return '平板';
   if (drop === 1) return '頭高';

@@ -1,20 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { app } from '../controller.svelte';
+  import type { MessageKey } from '../i18n';
   import { type LiveUI, type Role, type StatusKey, muteLive, stopLive, toggleLive } from '../live';
 
-  const MESSAGES: Record<StatusKey, string> = {
-    msgUnsupported: '這個瀏覽器無法使用語音。請以支援麥克風的瀏覽器開啟 HTTPS 網址。',
-    msgTimeout: '連線等候逾時，請檢查網路後重試。',
-    msgConnecting: '正在準備麥克風與連線，請允許麥克風權限…',
-    msgListening: '已連線，開口說話就能開始。',
-    msgEnded: '對話已結束，麥克風已關閉。',
-    msgExpired: '本次時間已到，麥克風已關閉。',
-    msgMicDenied: '無法取得麥克風。請檢查瀏覽器權限，並確認裝置已連接。',
-    msgForbidden: '此帳號無法使用 AI 對話，請以獲授權的帳號登入。',
-    msgLimited: '目前已有對話或已達用量上限。結束對話後，名額仍會保留至本次 15 分鐘到期，請稍後再試。',
-    msgTokenFailed: '暫時無法開始對話，請稍後再試。',
-    msgError: '語音連線中斷，麥克風已關閉。請檢查網路後重試。',
-  };
+  const statusMessage = (key: StatusKey): string => app.t(`live.${key}` as MessageKey);
   let status = $state<StatusKey | null>(null);
   let running = $state(false);
   let muted = $state(false);
@@ -63,39 +53,39 @@
   onDestroy(stopLive);
 </script>
 
-<h2>AI 日語對話</h2>
-<p class="muted center">從今天練過的內容，開始一段日語對話。</p>
+<h2>{app.t('live.title')}</h2>
+<p class="muted center">{app.t('live.subtitle')}</p>
 
-<section class="card voice-panel" aria-label="語音控制">
+<section class="card voice-panel" aria-label={app.t('live.panelAria')}>
   <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
-  <p class="voice-status" role="status">{muted ? '麥克風已靜音，仍可聽 AI 說話。' : status ? MESSAGES[status] : '準備好了嗎？先從一句簡單的問候開始。'}</p>
-  {#if running && expires}<p class="hint">本次剩餘 <strong>{clock(remaining)}</strong></p>{/if}
-  {#if retryRemaining > 0}<p class="hint">可在 <strong>{clock(retryRemaining)}</strong> 後重試。</p>{/if}
+  <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
+  {#if running && expires}<p class="hint">{app.t('live.remaining', { clock: clock(remaining) })}</p>{/if}
+  {#if retryRemaining > 0}<p class="hint">{app.t('live.retryAfter', { clock: clock(retryRemaining) })}</p>{/if}
   <div class="controls">
     {#if connected}
-      <button class="btn" aria-pressed={muted} onclick={() => { muted = !muted; muteLive(muted); }}>{muted ? '開啟麥克風' : '靜音麥克風'}</button>
+      <button class="btn" aria-pressed={muted} onclick={() => { muted = !muted; muteLive(muted); }}>{muted ? app.t('live.btnUnmute') : app.t('live.btnMute')}</button>
     {/if}
-    <button class="btn" class:primary={!running} class:danger={running} disabled={retryRemaining > 0} onclick={toggle}>{running ? connected ? '結束對話' : '取消連線' : failed ? '重新嘗試' : lines.length ? '開始新對話' : '開始語音對話'}</button>
+    <button class="btn" class:primary={!running} class:danger={running} disabled={retryRemaining > 0} onclick={toggle}>{running ? (connected ? app.t('live.btnStop') : app.t('live.btnCancel')) : failed ? app.t('live.btnRetry') : lines.length ? app.t('live.btnNew') : app.t('live.btnStart')}</button>
   </div>
-  <p class="hint">每次最多 15 分鐘。結束後名額仍保留至到期；離開此頁會關閉麥克風。</p>
+  <p class="hint">{app.t('live.limitNote')}</p>
 </section>
 
 {#if !running && !lines.length}
   <section class="card starters">
-    <h3>不知道說什麼？試著說</h3>
+    <h3>{app.t('live.startersTitle')}</h3>
     <p lang="ja">「こんにちは。日本語を練習したいです。」</p>
-    <p>也可以用中文說「幫我複習今天的單字」，或請 AI 說慢一點、給你提示。</p>
-    <p class="hint">建議戴上耳機。語音與選用的學習摘要會送交 Gemini；AI 的解釋可能有誤。</p>
+    <p>{app.t('live.startersHint')}</p>
+    <p class="hint">{app.t('live.startersPrivacy')}</p>
   </section>
 {/if}
 
-<section aria-label="對話逐字稿">
-  <div class="transcript-head"><h3>對話紀錄</h3><span class="hint">對話文字會儲存供管理員調整 AI 提示；畫面上開始新對話會清除</span></div>
-  <div class="transcript live-transcript" bind:this={transcript} role="log" aria-label="語音逐字稿" aria-live="polite" onscroll={() => { follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64; }}>
+<section aria-label={app.t('live.transcriptAria')}>
+  <div class="transcript-head"><h3>{app.t('live.transcriptTitle')}</h3><span class="hint">{app.t('live.transcriptNote')}</span></div>
+  <div class="transcript live-transcript" bind:this={transcript} role="log" aria-label={app.t('live.transcriptLogAria')} aria-live="polite" onscroll={() => { follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64; }}>
     {#each lines as line}
-      <p class={line.role}><small>{line.role === 'user' ? '你' : 'AI 老師'}</small>{line.text}</p>
+      <p class={line.role}><small>{line.role === 'user' ? app.t('live.roleUser') : app.t('live.roleAi')}</small>{line.text}</p>
     {:else}
-      <p class="muted empty">{connected ? '正在聆聽，你說的話與 AI 回覆會出現在這裡。' : '連線後會顯示你與 AI 的對話文字。'}</p>
+      <p class="muted empty">{connected ? app.t('live.emptyConnected') : app.t('live.emptyIdle')}</p>
     {/each}
   </div>
 </section>

@@ -58,7 +58,7 @@ func (h *Handler) handleExamPlan(w http.ResponseWriter, r *http.Request) {
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 		days := int(date.Sub(today).Hours() / 24)
 		if err != nil || minutes < 1 || minutes > 1440 || !set.Valid() || set == domain.SetAllWords || dateErr != nil || days < 1 || days > 3650 {
-			v.Error = "請選擇 N5–N1、未來十年內的考試日期及每天 1–1440 分鐘。"
+			v.Error = localeText(r, "Choose N5–N1, an exam date within the next 10 years, and 1–1440 minutes per day.", "請選擇 N5–N1、未來十年內的考試日期及每天 1–1440 分鐘。")
 		} else {
 			learned, err := h.scheduler.LearnedKeys(r.Context(), userID, domain.ItemVocab)
 			if err != nil {

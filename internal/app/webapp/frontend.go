@@ -24,7 +24,7 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 	}
 	entry, err := content.ReadFile("frontend/index.html")
 	if err != nil {
-		renderError(w, r, http.StatusInternalServerError, "前端資產尚未建置")
+		renderError(w, r, http.StatusInternalServerError, "frontend assets not built")
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

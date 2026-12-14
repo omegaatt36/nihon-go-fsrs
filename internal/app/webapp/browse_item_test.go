@@ -134,8 +134,8 @@ func TestBrowseItemProgressPerDirection(t *testing.T) {
 	wantDue := due.Local().Format("2006-01-02 15:04")
 	// Each direction gets its own row; the two seeded rows must not blur.
 	for _, want := range []progressRowView{
-		{Direction: domain.WordKanjiReading.Label(), Percent: 100, Correct: 5, Wrong: 1, Due: wantDue},
-		{Direction: domain.WordListening.Label(), Percent: 0, Correct: 1, Wrong: 3, Due: wantDue},
+		{DirectionKey: string(domain.WordKanjiReading), Direction: domain.WordKanjiReading.Label(), Percent: 100, Correct: 5, Wrong: 1, Due: wantDue},
+		{DirectionKey: string(domain.WordListening), Direction: domain.WordListening.Label(), Percent: 0, Correct: 1, Wrong: 3, Due: wantDue},
 	} {
 		if !slices.Contains(got.Rows, want) {
 			t.Errorf("rows = %+v, want %+v", got.Rows, want)

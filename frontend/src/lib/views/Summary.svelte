@@ -1,34 +1,43 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { localizedReviewLabel } from '../i18n';
   import type { SummaryData } from '../models';
 
   let { data }: { data: SummaryData } = $props();
 
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
-  const message = $derived(percent === 100 ? '全部答對，漂亮！' : percent >= 80 ? '很穩，繼續保持。' : percent >= 50 ? '可從下方選擇錯題，再練習一次。' : '剛開始都是這樣，多練幾次就熟了。');
+  const message = $derived(
+    percent === 100
+      ? app.t('summary.msg100')
+      : percent >= 80
+        ? app.t('summary.msg80')
+        : percent >= 50
+          ? app.t('summary.msg50')
+          : app.t('summary.msgLow'),
+  );
 </script>
 
 <section class="summary">
-  <h2>本回合結算</h2>
+  <h2>{app.t('summary.title')}</h2>
   <div class="score-ring" style:--p="{percent}">
     <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
   </div>
   <p class="center">{message}</p>
-  <p class="hint">僅計入首次作答；錯題重試與音訊問題跳過不計分。</p>
+  <p class="hint">{app.t('summary.hint')}</p>
 
   {#if data.Missed.length}
-    <h3 class="section-title">再練習一次</h3>
+    <h3 class="section-title">{app.t('summary.retryTitle')}</h3>
     <div class="list">
       {#each data.Missed as miss}
         <button class="row-btn" disabled={app.pending} onclick={() => app.start(miss.RetryHref)}>
-          <span lang="ja">{miss.Label}</span><span aria-hidden="true">→</span>
+          <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><span aria-hidden="true">→</span>
         </button>
       {/each}
     </div>
   {/if}
 
   <div class="dock inline">
-    <button class="btn primary block" disabled={app.pending} onclick={() => app.start(data.AgainHref)}>再來一回合</button>
-    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>回首頁</button>
+    <button class="btn primary block" disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t('summary.again')}</button>
+    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 </section>

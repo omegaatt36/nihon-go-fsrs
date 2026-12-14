@@ -55,6 +55,8 @@ export interface ReadingArticle {
   Lesson: number;
   /** One Chinese line per sentence of a graded passage. */
   Translations: string[] | null;
+  CategoriesEN?: string[] | null;
+  TranslationsEN?: string[] | null;
 }
 
 export interface ReadingWord {
@@ -197,13 +199,15 @@ export interface Question {
   Lesson?: number;
   /** The grammar drill's point, named above the sentence. */
   Title?: string;
-  /** The numbers-and-counters drill's group and what the counter counts. */
+  /** The numbers-and-counters drill's group, counter stem, and what the counter counts. */
   Group?: string;
+  Counter?: string;
   Meaning?: string;
   NextHref: string;
 }
 
 export interface VerbForm {
+  Key?: string;
   Label: string;
   Value: string;
   Tested: boolean;
@@ -220,7 +224,8 @@ export interface Result {
   Word?: Word;
   Sentence?: Sentence;
   Forms?: VerbForm[];
-  /** The adjective drill's い/な pattern name, shown above the forms. */
+  /** The adjective drill's い/な pattern key & name, shown above the forms. */
+  Class?: string;
   ClassLabel?: string;
   /** Text to speak when there is no recorded clip, such as a textbook sentence. */
   Speech?: string;
@@ -248,6 +253,7 @@ export interface Band {
 }
 
 export interface StatsSection {
+  Kind?: Kind;
   Title: string;
   Bands: Band[];
   DueNow: number;
@@ -289,7 +295,7 @@ export interface StatsData {
 }
 
 export interface ReviewData {
-  Sections: { Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string }[] | null }[];
+  Sections: { Kind?: Kind; Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string }[] | null }[];
 }
 
 export interface BrowseRow {
@@ -324,7 +330,7 @@ export interface BrowseItemData {
   KanjiRuby: Segment[] | null;
   ExampleRuby: Segment[] | null;
   Practiced: boolean;
-  Rows: { Direction: string; Percent: number; Correct: number; Wrong: number; Due: string }[] | null;
+  Rows: { DirectionKey?: string; Direction: string; Percent: number; Correct: number; Wrong: number; Due: string }[] | null;
 }
 
 export interface ExamPlanData {

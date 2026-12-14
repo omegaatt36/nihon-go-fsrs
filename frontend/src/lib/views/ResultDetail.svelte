@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { app } from '../controller.svelte';
+  import { localizedAdjClass } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import WordDetail from '../components/WordDetail.svelte';
   import type { Kind, Question, Result } from '../models';
@@ -6,6 +8,11 @@
   let { kind, q, result }: { kind: Kind; q: Question; result: Result } = $props();
 
   const word = $derived(result.Word ?? q.Word);
+  const classLabel = $derived(localizedAdjClass(result.Class, result.ClassLabel, app.locale));
+  const formLabel = (key: string | undefined, fallback: string) => {
+    if (!key) return fallback;
+    return (kind === 'adjective' ? app.labels.adjform?.[key] : app.labels.vbform?.[key]) ?? fallback;
+  };
 </script>
 
 {#if kind === 'kana'}
@@ -27,15 +34,15 @@
 {:else if kind === 'counter'}
   <section class="card counter-card">
     <p lang="ja">{q.Prompt}：{q.Answer} <AudioButton text={q.Answer} /></p>
-    {#if result.Accepted && result.Accepted.length > 1}<p class="hint">也可以念：<span lang="ja">{result.Accepted.slice(1).join('、')}</span></p>{/if}
+    {#if result.Accepted && result.Accepted.length > 1}<p class="hint">{app.t('result.alsoAccepted')} <span lang="ja">{result.Accepted.slice(1).join(app.t('common.listSep'))}</span></p>{/if}
   </section>
 {:else}
-  {#if result.ClassLabel}<p class="class-label" lang="ja">{result.ClassLabel}</p>{/if}
+  {#if classLabel}<p class="class-label">{classLabel}</p>{/if}
   {#if result.Forms}
     <table class="forms">
       <tbody>
         {#each result.Forms as form}
-          <tr class:tested={form.Tested}><th>{form.Label}</th><td lang="ja">{form.Value}</td></tr>
+          <tr class:tested={form.Tested}><th>{formLabel(form.Key, form.Label)}</th><td lang="ja">{form.Value}</td></tr>
         {/each}
       </tbody>
     </table>

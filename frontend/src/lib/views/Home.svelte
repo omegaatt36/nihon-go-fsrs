@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { localizedTrackShort } from '../i18n';
   import type { HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
   import { lessonRange, pickTrack } from '../tracks';
@@ -15,6 +16,7 @@
   const reviewDue = $derived(dueByKind.filter((card) => reviewKinds.has(card.Kind)).reduce((sum, card) => sum + card.Due.Count, 0));
   const tracks = $derived(data.Tracks ?? []);
   const track = $derived(pickTrack(tracks, app.prefs.focus, data.DefaultTrack));
+  const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
 
   function toggleReview(kind: Kind): void {
     const next = new Set(reviewKinds);
@@ -30,43 +32,43 @@
 
 <header class="home-head">
   <h1 class="brand">nihon<span>-go</span></h1>
-  {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title="連續練習天數">🔥 {data.Streak.Count} 天</span>{/if}
+  {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}>{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
 {#if data.DueAvailable}
   <section class="hero card">
-    <p class="hero-count"><strong>{reviewDue}</strong> 題待複習</p>
-    <p class="hint">趁記憶還沒淡掉，先複習再學新的。</p>
-    <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>開始今日複習</button>
+    <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
+    <p class="hint">{app.t('home.due.hint')}</p>
+    <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
     {#if dueByKind.length > 1}
       <details class="review-scope">
-        <summary>複習範圍</summary>
-        <div class="review-filter" role="group" aria-label="複習範圍">
+        <summary>{app.t('home.due.scopeSummary')}</summary>
+        <div class="review-filter" role="group" aria-label={app.t('home.due.filterAria')}>
           {#each dueByKind as card}
-            <button class="chip" class:off={!reviewKinds.has(card.Kind)} aria-pressed={reviewKinds.has(card.Kind)} onclick={() => toggleReview(card.Kind)}>{card.Title} {card.Due.Count}</button>
+            <button class="chip" class:off={!reviewKinds.has(card.Kind)} aria-pressed={reviewKinds.has(card.Kind)} onclick={() => toggleReview(card.Kind)}>{app.kindTitle(card.Kind)} {card.Due.Count}</button>
           {/each}
         </div>
-        <p class="hint">點選項目可從今日複習中排除，進度不會被清除。</p>
+        <p class="hint">{app.t('home.due.filterHint')}</p>
       </details>
     {/if}
   </section>
 {:else if data.LearningState === 'completed'}
-  <p class="day-note">今天已練習 {data.TodayAnswers} 題，沒有待複習項目。</p>
+  <p class="day-note">{app.t('home.completedToday', { count: data.TodayAnswers })}</p>
 {:else if data.LearningState === 'unavailable'}
   <section class="hero card calm">
-    <p class="hero-count">暫時無法取得學習進度</p>
-    <p class="hint">請重新載入後再試。</p>
-    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>重新載入</button>
+    <p class="hero-count">{app.t('home.progress.unavailableTitle')}</p>
+    <p class="hint">{app.t('home.progress.unavailableBody')}</p>
+    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('home.progress.reload')}</button>
   </section>
 {/if}
 
 {#if track}
   <section class="focus" aria-labelledby="focus-title">
-    <h2 class="section-title" id="focus-title">訓練主題</h2>
+    <h2 class="section-title" id="focus-title">{app.t('home.track.focusTitle')}</h2>
     {#if tracks.length > 1}
-      <div class="track-picker" role="group" aria-label="選擇訓練主題">
+      <div class="track-picker" role="group" aria-label={app.t('home.track.focusAria')}>
         {#each tracks as t}
-          <button aria-pressed={t.ID === track.ID} disabled={app.pending} onclick={() => app.setPrefs({ focus: t.ID })}>{t.Short}</button>
+          <button aria-pressed={t.ID === track.ID} disabled={app.pending} onclick={() => app.setPrefs({ focus: t.ID })}>{localizedTrackShort(t, app.locale)}</button>
         {/each}
       </div>
     {/if}
@@ -75,105 +77,106 @@
       {#if track.Words}
         {@const w = track.Words}
         {#if w.Learned === w.Total}
-          <p class="hero-count">{track.Title}都已熟練</p>
-          <p class="hint">接下來靠今日複習維持記憶就好，也可以換下一個主題。</p>
+          <p class="hero-count">{app.t('home.track.allMastered', { title: trackTitle })}</p>
+          <p class="hint">{app.t('home.track.allMasteredHint')}</p>
         {:else}
           <div class="plan-head">
-            <strong>{track.Title}</strong>
-            <span>熟練 {w.Learned} / {w.Total}</span>
+            <strong>{trackTitle}</strong>
+            <span>{app.t('home.track.mastered', { learned: w.Learned, total: w.Total })}</span>
           </div>
-          <div class="bar" role="progressbar" aria-label="{track.Title}熟練" aria-valuemin="0" aria-valuemax={w.Total} aria-valuenow={w.Learned}>
+          <div class="bar" role="progressbar" aria-label={app.t('home.track.masteredAria', { title: trackTitle })} aria-valuemin="0" aria-valuemax={w.Total} aria-valuenow={w.Learned}>
             <span style:width="{percent(w.Learned, w.Total)}%"></span>
           </div>
-          <p class="hint">學習中 {w.Learning} 字，還沒學 {w.Unseen} 字。{#if w.DaysLeft > 0}照每天的新項目上限，大約 {w.DaysLeft} 天能全部學過一輪。{/if}</p>
-          <button class="btn primary block" disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>繼續學 {w.Label} 單字</button>
+          <p class="hint">{app.t('home.track.wordsHint', { learning: w.Learning, unseen: w.Unseen })}{#if w.DaysLeft > 0}{app.t('home.track.wordsHintDays', { days: w.DaysLeft })}{/if}</p>
+          <button class="btn primary block" disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>{app.t('home.track.continueWords', { level: w.Label })}</button>
         {/if}
       {:else if track.Course}
         {@const c = track.Course}
         <div class="plan-head">
-          <strong>第 {c.CurrentLesson} 課{#if c.LessonTitle && c.LessonTitle !== `第 ${c.CurrentLesson} 課`}　{c.LessonTitle}{/if}</strong>
-          <span>共 {c.Lessons} 課</span>
+          <strong>{app.t('home.course.lessonHeading', { lesson: c.CurrentLesson })}{#if c.LessonTitle && c.LessonTitle !== `第 ${c.CurrentLesson} 課` && c.LessonTitle !== `Lesson ${c.CurrentLesson}`}　{c.LessonTitle}{/if}</strong>
+          <span>{app.t('home.course.lessonCount', { count: c.Lessons })}</span>
         </div>
         <p class="track-book muted">{track.Title}</p>
         {#if c.LessonTotal > 0}
-          <div class="bar" role="progressbar" aria-label="第 {c.CurrentLesson} 課單字熟練" aria-valuemin="0" aria-valuemax={c.LessonTotal} aria-valuenow={c.LessonLearned}>
+          <div class="bar" role="progressbar" aria-label={app.t('home.course.lessonAria', { lesson: c.CurrentLesson })} aria-valuemin="0" aria-valuemax={c.LessonTotal} aria-valuenow={c.LessonLearned}>
             <span style:width="{percent(c.LessonLearned, c.LessonTotal)}%"></span>
           </div>
-          <p class="hint">這一課可練習的 {c.LessonTotal} 字裡，熟練 {c.LessonLearned} 字、學習中 {c.LessonLearning} 字。整本熟練 {c.Learned} / {c.Total}。</p>
+          <p class="hint">{app.t('home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
           <div class="actions">
-            <button class="btn primary block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>練習第 {c.CurrentLesson} 課單字</button>
-            {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>第 {lessonRange(c.CurrentLesson)} 課一起複習</button>{/if}
+            <button class="btn primary block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>
+            {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
           </div>
         {:else}
-          <p class="hint">這一課的字都不在內建單字表裡，暫時沒有題目。整本熟練 {c.Learned} / {c.Total}。</p>
-          {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>第 {lessonRange(c.CurrentLesson)} 課一起複習</button>{/if}
+          <p class="hint">{app.t('home.course.allDoneHint', { learned: c.Learned, total: c.Total })}</p>
+          {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
         {/if}
-        <button class="text-link" disabled={app.pending} onclick={() => app.go(`/ui/course?id=${c.ID}`)}>看課文、例句與換課</button>
+        <button class="text-link" disabled={app.pending} onclick={() => app.go(`/ui/course?id=${c.ID}`)}>{app.t('home.course.manageLink')}</button>
       {/if}
 
       {#if data.PlanAvailable && data.Plan}
         {@const plan = data.Plan}
-        <p class="today-line">今日新項目 {plan.Introduced} / {Math.max(plan.NewLimit, plan.Introduced)}</p>
+        <p class="today-line">{app.t('home.plan.todayNew', { introduced: plan.Introduced, limit: Math.max(plan.NewLimit, plan.Introduced) })}</p>
       {/if}
     </article>
 
     {#if data.LearningState === 'new'}
-      <p class="hint">還不熟假名的話，可以先到下方「更多練習與工具」練五十音。</p>
+      <p class="hint">{app.t('home.newHint')}</p>
     {/if}
   </section>
 {/if}
 
 <nav class="tiles">
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><span aria-hidden="true">🎯</span>弱點</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><span aria-hidden="true">📊</span>統計</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><span aria-hidden="true">📚</span>詞庫</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><span aria-hidden="true">⚙</span>設定</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><span aria-hidden="true">🎯</span>{app.t('home.tiles.review')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><span aria-hidden="true">📊</span>{app.t('home.tiles.stats')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><span aria-hidden="true">📚</span>{app.t('home.tiles.browse')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><span aria-hidden="true">⚙</span>{app.t('home.tiles.preferences')}</button>
 </nav>
 
 <details class="card more" open={!track}>
-  <summary>更多練習與工具</summary>
+  <summary>{app.t('home.moreTools')}</summary>
 
   <div class="drills">
     {#each data.Cards as card}
+      {@const title = app.kindTitle(card.Kind)}
       <article class="drill">
         <button class="drill-main" disabled={app.pending} onclick={() => app.startDrill(card.Kind)}>
           <span class="badge" lang="ja" aria-hidden="true">{BADGE[card.Kind]}</span>
           <span class="drill-body">
-            <strong>{card.Title}</strong>
+            <strong>{title}</strong>
             {#if card.Coverage.Show}
               <span class="bar thin" aria-hidden="true"><span style:width="{percent(card.Coverage.Have, card.Coverage.Total)}%"></span></span>
-              <small class="muted">熟練 {card.Coverage.Have} / {card.Coverage.Total}</small>
+              <small class="muted">{app.t('home.drills.mastered', { have: card.Coverage.Have, total: card.Coverage.Total })}</small>
             {/if}
           </span>
-          {#if card.Due.Show && card.Due.Count > 0}<span class="chip due">{card.Due.Count} 待複習</span>{/if}
+          {#if card.Due.Show && card.Due.Count > 0}<span class="chip due">{app.t('home.drills.dueChip', { count: card.Due.Count })}</span>{/if}
         </button>
-        <button class="drill-gear" aria-label="{card.Title}設定" disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}>⚙</button>
+        <button class="drill-gear" aria-label={app.t('home.drills.settingsAria', { title })} disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}>⚙</button>
       </article>
     {/each}
   </div>
 
   <div class="more-tools">
-    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/reading')}>日文閱讀</button>
-    {#if data.CoursesAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/courses')}>管理課本</button>{/if}
-    {#if data.LiveAvailable}<button class="btn block" onclick={() => app.go('/ui/live')}>🎙 AI 對話練習</button>{/if}
+    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/reading')}>{app.t('home.tools.reading')}</button>
+    {#if data.CoursesAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('home.tools.courses')}</button>{/if}
+    {#if data.LiveAvailable}<button class="btn block" onclick={() => app.go('/ui/live')}>{app.t('home.tools.live')}</button>{/if}
   </div>
 
   {#if data.PlanAvailable && data.Plan}
     {@const plan = data.Plan}
     <details>
-      <summary>調整每日計畫</summary>
+      <summary>{app.t('home.plan.summary')}</summary>
       <form onsubmit={(event) => app.submitForm(event, '/ui/daily-plan')}>
-        <label class="field">每天新項目上限<input type="number" inputmode="numeric" name="new_limit" min="0" max="100" value={plan.NewLimit} required /></label>
-        <label class="field">時區<input name="timezone" value={plan.Timezone} required /></label>
-        <button type="button" class="btn block" onclick={deviceZone}>使用裝置時區</button>
-        <button class="btn primary block" disabled={app.pending}>儲存計畫</button>
+        <label class="field">{app.t('home.plan.dailyLimit')}<input type="number" inputmode="numeric" name="new_limit" min="0" max="100" value={plan.NewLimit} required /></label>
+        <label class="field">{app.t('home.plan.timezone')}<input name="timezone" value={plan.Timezone} required /></label>
+        <button type="button" class="btn block" onclick={deviceZone}>{app.t('home.plan.useDeviceZone')}</button>
+        <button class="btn primary block" disabled={app.pending}>{app.t('home.plan.save')}</button>
       </form>
     </details>
   {/if}
 
   <nav class="links">
-    <button onclick={() => app.go('/ui/exam-plan')}>JLPT 考試計畫</button>
-    {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>提醒設定</button>{/if}
-    {#if data.IsAdmin}<button onclick={() => app.go('/ui/admin')}>管理</button>{/if}
+    <button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>
+    {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
+    {#if data.IsAdmin}<button onclick={() => app.go('/ui/admin')}>{app.t('home.links.admin')}</button>{/if}
   </nav>
 </details>

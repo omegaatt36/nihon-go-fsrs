@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { APIError, api, userMessage } from '../api';
   import { app } from '../controller.svelte';
+  import { htmlLang, localizedReadingSource } from '../i18n';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
   import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
@@ -9,10 +10,15 @@
 
   let { article, source, aiAllowed }: { article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
+  const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let selected = $state(0);
   let ruby = $state(true);
-  let showZH = $state(false);
-  const translations = $derived(article.Translations ?? []);
+  let showTranslation = $state(false);
+  const translations = $derived(
+    app.locale === 'en' && article.TranslationsEN?.length
+      ? article.TranslationsEN
+      : (article.Translations ?? []),
+  );
   let completed = $state(false);
   let saved = $state(true);
   const maxQuestionLength = 500;
@@ -69,7 +75,7 @@
       if (response.view !== 'reading_words') throw new Error('unexpected reading words');
       words[index] = response.data.Words ?? [];
     } catch (err) {
-      if (!disposed && selected === index) wordsError = userMessage(err);
+      if (!disposed && selected === index) wordsError = userMessage(err, app.locale);
     }
     finally { if (!disposed) lookingUp = null; }
   }
@@ -91,8 +97,8 @@
       if (selected === index && question.trim() === submitted) question = '';
     } catch (err) {
       if (disposed) return;
-      if (err instanceof APIError && err.status === 409) revisionError = userMessage(err);
-      else if (selected === index) { error = userMessage(err); failedQuestion = submitted; }
+      if (err instanceof APIError && err.status === 409) revisionError = userMessage(err, app.locale);
+      else if (selected === index) { error = userMessage(err, app.locale); failedQuestion = submitted; }
     }
     finally { if (!disposed) { asking = false; pendingSentence = null; } }
   }
@@ -104,43 +110,43 @@
 </script>
 
 <header class="article-head">
-  <p class="hint">{source.Name} · {article.Lesson ? `第 ${article.Lesson} 課程度` : new Date(article.Published).toLocaleDateString('zh-TW')} · 約 {article.Minutes} 分鐘</p>
+  <p class="hint">{sourceInfo.name} · {article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : new Date(article.Published).toLocaleDateString(app.locale)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</p>
   <h2 lang="ja">{article.Title}</h2>
-  {#if article.Authors.length}<p class="hint">作者／譯者：{article.Authors.join('、')}</p>{/if}
-  <p class="hint">{#if article.URL}<a href={article.URL} target="_blank" rel="noopener noreferrer">閱讀原站文章 ↗</a> · {/if}{#if source.ID === 'globalvoices'}<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">{source.License}</a>{:else}{source.License}{/if}</p>
+  {#if article.Authors.length}<p class="hint">{app.t('reading.article.authors', { authors: article.Authors.join(app.t('common.listSep')) })}</p>{/if}
+  <p class="hint">{#if article.URL}<a href={article.URL} target="_blank" rel="noopener noreferrer">{app.t('reading.article.originalLink')}</a> · {/if}{#if source.ID === 'globalvoices'}<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">{sourceInfo.license}</a>{:else}{sourceInfo.license}{/if}</p>
 </header>
-<p class="hint">{source.Notice}</p>
-<label class="toggle ruby-toggle"><span>顯示ふりがな</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>
-{#if translations.length}<label class="toggle ruby-toggle"><span>顯示中文翻譯</span><input type="checkbox" bind:checked={showZH} /></label>{/if}
-<p class="hint">點選一句，可記住閱讀位置、查這句的單字或向 AI 提問。進度僅儲存在這個裝置。</p>
-<div class="reading-text" lang="ja" aria-label="文章內容">
+<p class="hint">{sourceInfo.notice}</p>
+<label class="toggle ruby-toggle"><span>{app.t('reading.article.showFurigana')}</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>
+{#if translations.length}<label class="toggle ruby-toggle"><span>{app.t('reading.article.showTranslation')}</span><input type="checkbox" bind:checked={showTranslation} /></label>{/if}
+<p class="hint">{app.t('reading.article.contextHint')}</p>
+<div class="reading-text" lang="ja" aria-label={app.t('reading.article.textAria')}>
   {#each sentences as segments, index}
     <button class="sentence" class:current={selected === index} aria-pressed={selected === index} onclick={() => select(index)}>
       {#if ruby}<Ruby {segments} />{:else}{segments.map((s) => s.Text).join('')}{/if}
-      {#if showZH && translations[index]}<span class="zh" lang="zh-Hant">{translations[index]}</span>{/if}
+      {#if showTranslation && translations[index]}<span class="zh" lang={htmlLang(app.locale)}>{translations[index]}</span>{/if}
     </button>
   {/each}
 </div>
-<p class="hint center">目前選擇第 {selected + 1} / {sentences.length} 句</p>
+<p class="hint center">{app.t('reading.article.selectedStatus', { current: selected + 1, total: sentences.length })}</p>
 <div class="reading-actions">
-  <button class="btn" disabled={selected === 0} onclick={() => select(selected - 1)}>上一句</button>
-  <button class="btn" disabled={selected >= sentences.length - 1} onclick={() => select(selected + 1)}>下一句</button>
-  <button class="btn" aria-pressed={completed} onclick={() => { completed = !completed; save(); }}>{completed ? '已讀完 ✓' : '標記讀完'}</button>
+  <button class="btn" disabled={selected === 0} onclick={() => select(selected - 1)}>{app.t('reading.article.prevSentence')}</button>
+  <button class="btn" disabled={selected >= sentences.length - 1} onclick={() => select(selected + 1)}>{app.t('reading.article.nextSentence')}</button>
+  <button class="btn" aria-pressed={completed} onclick={() => { completed = !completed; save(); }}>{completed ? app.t('reading.article.markedDone') : app.t('reading.article.markDone')}</button>
 </div>
-{#if !saved}<p class="notice" role="status">無法儲存閱讀位置，離開後可能需要重新選句。</p>{/if}
+{#if !saved}<p class="notice" role="status">{app.t('reading.article.progressSaveError')}</p>{/if}
 
 <section class="card lookup">
-  <h3>這句的單字</h3>
+  <h3>{app.t('reading.lookup.title')}</h3>
   {#if words[selected]}
     {#if words[selected].length}
-      <p class="hint">第 {selected + 1} 句中收錄在 JLPT 單字表的字，點選可看讀音、例句與標記。</p>
+      <p class="hint">{app.t('reading.lookup.found', { n: selected + 1 })}</p>
       <div class="list">
         {#each words[selected] as word}
           <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>
             <span class="word-main">
               <strong lang="ja">{word.Kanji || word.Kana}</strong>
               {#if word.Kana !== word.Kanji}<small lang="ja" class="muted">{word.Kana}</small>{/if}
-              {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">（文中：{word.Surface}）</small>{/if}
+              {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
             </span>
             <span class="word-sum"><Gloss text={word.Summary} inline /></span>
             <span class="word-meta"><span class="chip">{word.Level}</span></span>
@@ -148,47 +154,47 @@
         {/each}
       </div>
     {:else}
-      <p class="muted">第 {selected + 1} 句沒有收錄在 JLPT 單字表的字。</p>
+      <p class="muted">{app.t('reading.lookup.empty', { n: selected + 1 })}</p>
     {/if}
   {:else}
-    <p class="hint">用內建字典斷詞，再對照 N5–N1 單字表；不會送出到外部服務。斷詞可能誤判專有名詞。</p>
-    <button class="btn block" disabled={lookingUp !== null} onclick={lookUp}>{lookingUp === selected ? '查詢中…' : `查第 ${selected + 1} 句的單字`}</button>
+    <p class="hint">{app.t('reading.lookup.hint')}</p>
+    <button class="btn block" disabled={lookingUp !== null} onclick={lookUp}>{lookingUp === selected ? app.t('reading.lookup.buttonBusy') : app.t('reading.lookup.button', { n: selected + 1 })}</button>
   {/if}
   {#if wordsError}<p class="notice bad" role="alert">{wordsError}</p>{/if}
 </section>
 
 <section class="card tutor">
-  <h3>AI 陪讀</h3>
+  <h3>{app.t('reading.aiTitle')}</h3>
   {#if aiAllowed}
     <blockquote lang="ja">{sentences[selected]?.map((s) => s.Text).join('')}</blockquote>
-    <p class="hint">只在提問時，將選句、前後文與問題送交 Gemini。AI 的解釋可能有誤。</p>
-    <p class="hint">針對第 {selected + 1} 句提問</p>
+    <p class="hint">{app.t('reading.tutor.privacy')}</p>
+    <p class="hint">{app.t('reading.tutor.scope', { n: selected + 1 })}</p>
     <div class="reading-actions">
-      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask('請解釋這句的意思與重要文法。')}>解釋這一句</button>
-      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask('請幫我斷句，並解釋助詞的用法。')}>斷句與助詞</button>
+      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask(app.t('reading.tutor.promptExplain'))}>{app.t('reading.tutor.btnExplain')}</button>
+      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask(app.t('reading.tutor.promptBreakdown'))}>{app.t('reading.tutor.btnBreakdown')}</button>
     </div>
-    <p class="hint">每小時最多 20 次提問；每次獨立回答，不會帶入先前問答。</p>
+    <p class="hint">{app.t('reading.tutor.quotaNote')}</p>
     <form onsubmit={(event) => { event.preventDefault(); void ask(); }}>
-      <label class="field">你的問題<textarea bind:value={question} maxlength={maxQuestionLength * 2} rows="3" placeholder="例如：這裡的「として」是什麼意思？" required></textarea></label>
-      <p class="hint">{questionLength} / {maxQuestionLength} 字{questionLength > maxQuestionLength ? '，請縮短問題。' : ''}</p>
-      <button class="btn primary block" disabled={asking || !!revisionError || !question.trim() || questionLength > maxQuestionLength}>{asking ? 'AI 正在思考…' : '送出問題'}</button>
+      <label class="field">{app.t('reading.tutor.questionLabel')}<textarea bind:value={question} maxlength={maxQuestionLength * 2} rows="3" placeholder={app.t('reading.tutor.placeholder')} required></textarea></label>
+      <p class="hint">{app.t('reading.tutor.charCount', { count: questionLength, max: maxQuestionLength })}{questionLength > maxQuestionLength ? app.t('reading.tutor.charOverLimit') : ''}</p>
+      <button class="btn primary block" disabled={asking || !!revisionError || !question.trim() || questionLength > maxQuestionLength}>{asking ? app.t('reading.tutor.submitBusy') : app.t('reading.tutor.submit')}</button>
     </form>
-    {#if asking}<p class="notice" role="status">正在解釋第 {(pendingSentence ?? 0) + 1} 句，你可以繼續閱讀，回答會留在原句下方。</p>{/if}
+    {#if asking}<p class="notice" role="status">{app.t('reading.tutor.askingStatus', { n: (pendingSentence ?? 0) + 1 })}</p>{/if}
     {#if revisionError}
       <p class="notice bad" role="alert">{revisionError}</p>
-      <button class="btn" disabled={app.pending} onclick={reloadArticle}>重新載入文章</button>
+      <button class="btn" disabled={app.pending} onclick={reloadArticle}>{app.t('reading.tutor.reloadArticle')}</button>
     {:else if error}
       <p class="notice bad" role="alert">{error}</p>
-      <button class="btn" disabled={asking} onclick={() => ask(failedQuestion)}>重試這個問題</button>
+      <button class="btn" disabled={asking} onclick={() => ask(failedQuestion)}>{app.t('reading.tutor.retry')}</button>
     {/if}
     <div aria-live="polite" aria-busy={asking && pendingSentence === selected}>
       {#each answers[selected] ?? [] as entry}
-        <article class="tutor-answer"><p class="hint">你問：{entry.question}</p><p class="answer">{entry.answer}</p></article>
+        <article class="tutor-answer"><p class="hint">{app.t('reading.tutor.youAsked', { question: entry.question })}</p><p class="answer">{entry.answer}</p></article>
       {/each}
     </div>
-    <p class="hint">問答紀錄僅留在此頁，離開後會清除。</p>
+    <p class="hint">{app.t('reading.tutor.historyNote')}</p>
   {:else}
-    <p class="muted">AI 陪讀尚未開放給此帳號，你仍可選句、查看讀音與儲存閱讀進度。</p>
+    <p class="muted">{app.t('reading.aiDisabled')}</p>
   {/if}
 </section>
 

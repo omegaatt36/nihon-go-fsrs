@@ -10,23 +10,24 @@ binary so you can run immediately out of the box or plug in your own data pack.
 
 | Drill | Question → answer | Data source |
 |---|---|---|
-| 五十音 | romaji ↔ kana, audio → kana, or romaji → kana written by hand (手寫假名) | built-in kana tables (optional `kana-audio.json` + clips in `NIHONGO_AUDIO_DIR`) |
+| Kana (五十音) | romaji ↔ kana, audio → kana, or romaji → kana written by hand | built-in kana tables (optional `kana-audio.json` + clips in `NIHONGO_AUDIO_DIR`) |
 | Vocabulary | kanji → reading · reading → meaning · meaning → kanji · listening | built-in `StarterWords` (~200 N5–N4 words) merged with optional `words.json` |
 | Verb conjugation | dictionary form → ます / て / た / ない / 可能 / 意向 / ば / 受身 / 使役 | rule-derived over loaded N5–N1 verbs |
-| Adjective conjugation | い/な adjective → 否定 / 過去 / 過去否定 / て / 副詞 / 條件 | rule-derived over loaded `[イ形]` / `[ナ形]` tags |
+| Adjective conjugation | い/な adjective → negative / past / past negative / て / adverbial / conditional | rule-derived over loaded `[イ形]` / `[ナ形]` / `[i-adj]` / `[na-adj]` tags |
 | Particle cloze | example sentence with one particle blanked | active when `particles.json` is provided in `--data-dir` |
 | Sentence cloze | example sentence with its headword blanked | active when `cloze.json` is provided in `--data-dir` |
-| 課本句子 | an imported textbook sentence's Chinese translation → Japanese sentence | learner-imported course JSON or `NIHONGO_COURSES_DIR` |
-| 課本文法 | a textbook sentence with a grammar point blanked → form that fills it | active when `grammar/*.json` rules match the imported course's book title |
-| 排語序 | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
+| Textbook sentences | an imported textbook sentence's translation → Japanese sentence | learner-imported course JSON or `NIHONGO_COURSES_DIR` |
+| Textbook grammar | a textbook sentence with a grammar point blanked → form that fills it | active when `grammar/*.json` rules match the imported course's book title |
+| Word order | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
 | Numbers and counters | written number → reading (`3本 → さんぼん`, `4時 → よじ`, `300 → さんびゃく`) | built-in rules in `internal/domain/counter.go` |
 
 Kana, vocabulary, and sentence cloze accept typed answers as well as multiple
-choice. Interface text is 正體中文.
+choice. Interface text supports **English (`en`)** and **Traditional Chinese
+(`zh-TW`)** with automatic Telegram/browser detection and an in-app switcher.
 
-手寫假名 plays the kana prompt's audio (or browser speech synthesis if no audio
-file is configured), provides a stroke guide box for finger or mouse practice,
-and overlays the standard glyph so the learner grades 寫對了 / 寫錯了.
+Handwriting kana plays the prompt's audio (or browser speech synthesis if no
+audio file is configured), provides a stroke guide box for finger or mouse
+practice, and overlays the standard glyph for self-grading.
 
 ## Out-of-the-box vs. External Data Packs
 
@@ -116,11 +117,25 @@ misreadings. Remember to comply with VOICEVOX attribution rules (see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) if you redistribute clips
 generated with `gen-kana-audio`.
 
-### Roadmap
+## Localization & Hosted Weblate
 
-- **UI i18n / l10n**: full English and Traditional Chinese UI localization
-  (switcher for labels, hints, drill controls, and onboarding) ahead of switching
-  the repository to public release.
+UI strings live in flat, Weblate-ready JSON catalogs under
+`frontend/src/lib/locales/`:
+
+- [`en.json`](frontend/src/lib/locales/en.json) — English (base / source language)
+- [`zh-TW.json`](frontend/src/lib/locales/zh-TW.json) — Traditional Chinese (正體中文)
+
+Locale selection resolves `prefs.locale` → Telegram `language_code` →
+browser `navigator.languages`, defaulting to `en` outside Chinese locales and
+persisting across sessions in SQLite `learner_preferences`.
+
+To add a language via PR or connect [Hosted Weblate](https://hosted.weblate.org)
+(free for public FLOSS repositories):
+
+- **File format**: JSON (`JSON`, monolingual base file `frontend/src/lib/locales/en.json`)
+- **File mask**: `frontend/src/lib/locales/*.json`
+- **Check flags**: `python-brace-format` (matches `{param}` placeholders)
+- **Verification**: `npm --prefix frontend run test` enforces sorted keys, 100% key parity, non-empty values, and matching `{placeholder}` variables across all catalogs.
 
 ## Reading
 

@@ -67,6 +67,7 @@ func verbNextHref(form domain.VerbForm, set domain.WordSet) string {
 
 // Shown as a full paradigm after answering, so the forms reinforce the verb class together.
 type verbFormRow struct {
+	Key    string
 	Label  string
 	Value  string
 	Tested bool
@@ -80,6 +81,7 @@ func verbFormRows(kanji, kana string, class domain.VerbClass, tested domain.Verb
 			continue
 		}
 		rows = append(rows, verbFormRow{
+			Key:    string(f),
 			Label:  f.Label(),
 			Value:  domain.Conjugate(kanji, kana, class, f),
 			Tested: f == tested,

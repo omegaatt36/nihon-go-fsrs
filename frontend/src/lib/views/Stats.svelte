@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { app } from '../controller.svelte';
+  import { localizedWeekday } from '../i18n';
   import type { StatsData } from '../models';
 
   let { data }: { data: StatsData } = $props();
@@ -7,18 +9,18 @@
   const total = (bands: { Count: number }[]) => bands.reduce((sum, band) => sum + band.Count, 0);
 </script>
 
-<h2>學習統計</h2>
+<h2>{app.t('stats.title')}</h2>
 
 {#each data.Sections as section}
   {@const sum = total(section.Bands)}
   <section class="card">
-    <h3>{section.Title}</h3>
+    <h3>{section.Kind ? app.kindTitle(section.Kind) : section.Title}</h3>
     {#if sum === 0}
-      <p class="muted small">還沒有練習紀錄。</p>
+      <p class="muted small">{app.t('stats.empty')}</p>
     {:else}
-      <div class="stack" role="img" aria-label="記憶率分佈">
+      <div class="stack" role="img" aria-label={app.t('stats.bandAria')}>
         {#each section.Bands as band, index}
-          {#if band.Count > 0}<span style:flex-grow={band.Count} style:background="var(--band-{index})" title="{band.Label}：{band.Count}"></span>{/if}
+          {#if band.Count > 0}<span style:flex-grow={band.Count} style:background="var(--band-{index})" title="{band.Label}: {band.Count}"></span>{/if}
         {/each}
       </div>
       <ul class="legend">
@@ -26,52 +28,52 @@
           <li><i style:background="var(--band-{index})"></i>{band.Label}<strong>{band.Count}</strong></li>
         {/each}
       </ul>
-      <p class="hint">今日待複習 {section.DueNow} · 正確率 {section.AccuracyPct}% · 近 7 天 {section.Last7Days} 題</p>
+      <p class="hint">{app.t('stats.metrics', { due: section.DueNow, accuracy: section.AccuracyPct, last7: section.Last7Days })}</p>
     {/if}
   </section>
 {/each}
 
 {#if data.Recall}
   <section class="card">
-    <h3>記憶檢驗（近 7 天）</h3>
+    <h3>{app.t('stats.recallTitle')}</h3>
     <div class="recall">
-      <div><strong>{data.Recall.NextDay.Correct}<small> / {data.Recall.NextDay.Total}</small></strong><span>隔 1 天後答對</span></div>
-      <div><strong>{data.Recall.ThreeDays.Correct}<small> / {data.Recall.ThreeDays.Total}</small></strong><span>隔 3 天以上答對</span></div>
+      <div><strong>{data.Recall.NextDay.Correct}<small> / {data.Recall.NextDay.Total}</small></strong><span>{app.t('stats.recall1d')}</span></div>
+      <div><strong>{data.Recall.ThreeDays.Correct}<small> / {data.Recall.ThreeDays.Total}</small></strong><span>{app.t('stats.recall3d')}</span></div>
     </div>
-    <p class="hint">同一題在各期間只計入第一次作答；開始記錄前的作答不計入。</p>
+    <p class="hint">{app.t('stats.recallHint')}</p>
   </section>
 {/if}
 
 {#if data.Daily?.length}
   <section class="card">
-    <h3>近 7 天作答</h3>
+    <h3>{app.t('stats.dailyTitle')}</h3>
     <div class="forecast">
       {#each data.Daily as day}
         <div class="day">
           <span class="n">{day.Total}</span>
           <span class="col"><span style:height="{Math.max(day.Total ? 4 : 0, day.WidthPct)}%"></span></span>
           <span class="d">{day.DateLabel}</span>
-          <span class="w">{day.Weekday}</span>
+          <span class="w">{localizedWeekday(day.Date, app.locale, day.Weekday)}</span>
         </div>
       {/each}
     </div>
-    <p class="hint center">共 {data.DailyTotal} 題 · 正確率 {data.DailyAccuracyPct}%</p>
+    <p class="hint center">{app.t('stats.dailySummary', { total: data.DailyTotal, pct: data.DailyAccuracyPct })}</p>
   </section>
 {/if}
 
 {#if data.Forecast?.length}
   <section class="card">
-    <h3>複習預測</h3>
+    <h3>{app.t('stats.forecastTitle')}</h3>
     <div class="forecast">
       {#each data.Forecast as day}
         <div class="day">
           <span class="n">{day.DueCount}</span>
           <span class="col"><span style:height="{Math.max(day.DueCount ? 4 : 0, day.WidthPct)}%"></span></span>
           <span class="d">{day.DateLabel}</span>
-          <span class="w">{day.Weekday}</span>
+          <span class="w">{localizedWeekday(day.Date, app.locale, day.Weekday)}</span>
         </div>
       {/each}
     </div>
-    <p class="hint center">未來 30 天預計共 {data.Forecast30Days} 題</p>
+    <p class="hint center">{app.t('stats.forecastSummary', { total: data.Forecast30Days })}</p>
   </section>
 {/if}

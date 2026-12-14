@@ -18,6 +18,7 @@ type statsBandView struct {
 }
 
 type statsSectionView struct {
+	Kind        domain.ItemKind
 	Title       string
 	Bands       []statsBandView
 	DueNow      int
@@ -219,13 +220,14 @@ func (h *Handler) statsSection(r *http.Request, userID int64, kind domain.ItemKi
 	stats, err := h.scheduler.Stats(r.Context(), userID, kind, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load stats", "error", err, "kind", kind)
-		return statsSectionView{Title: title}
+		return statsSectionView{Kind: kind, Title: title}
 	}
 	bands := make([]statsBandView, domain.RetentionBands)
 	for i, label := range domain.RetentionBandLabels {
 		bands[i] = statsBandView{Label: label, Count: stats.Retention[i]}
 	}
 	return statsSectionView{
+		Kind:        kind,
 		Title:       title,
 		Bands:       bands,
 		DueNow:      stats.DueNow,
@@ -244,6 +246,7 @@ type reviewEntryView struct {
 }
 
 type reviewSectionView struct {
+	Kind    domain.ItemKind
 	Title   string
 	Entries []reviewEntryView
 }
@@ -292,7 +295,7 @@ func (h *Handler) reviewSection(r *http.Request, userID int64, kind domain.ItemK
 	items, err := h.scheduler.MostMissed(r.Context(), userID, kind, reviewMissedLimit)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load most-missed items", "error", err, "kind", kind)
-		return reviewSectionView{Title: title}
+		return reviewSectionView{Kind: kind, Title: title}
 	}
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
@@ -303,7 +306,7 @@ func (h *Handler) reviewSection(r *http.Request, userID int64, kind domain.ItemK
 			RetryHref: reviewRetryHref(kind, p.ItemKey, p.Direction, inputs.typed(kind, p.Direction)),
 		})
 	}
-	return reviewSectionView{Title: title, Entries: entries}
+	return reviewSectionView{Kind: kind, Title: title, Entries: entries}
 }
 
 // Renders a word drill's "Kanji\tKana" key as Kanji（Kana）for display; other keys pass through.
