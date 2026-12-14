@@ -105,6 +105,10 @@ test('a kanji question names its character and direction, and a miss retries it 
   assert.equal(body.get('key'), '山');
   assert.equal(body.get('direction'), 'write');
   assert.equal(body.get('set'), 'n5');
+  assert.equal(body.get('expected'), null);
+  const kanjiRead = { Direction: 'read', Set: 'n5', ItemKey: '日', Prompt: '日', Answer: 'ひ', Options: ['ひ', 'か'], NextHref: '/ui/quiz?kind=kanji&direction=read&set=n5' };
+  assert.equal(answerBody('kanji', kanjiRead, 'か', false).get('expected'), 'ひ');
+  assert.equal(answerBody('kanji', { ...kanji, Direction: 'pick' }, '山', false).get('expected'), null);
   const miss = missOf('kanji', kanji);
   assert.deepEqual(miss, { kind: 'kanji', key: '山', direction: 'write' });
   const url = new URL(retryHref(miss, defaultSettings), 'http://x').searchParams;

@@ -12,6 +12,11 @@
   let error = $state('');
   let recorder: Recorder | null = null;
   let disposed = false;
+  const promptParts = $derived.by(() => {
+    const tpl = app.t('speak.recordingPrompt');
+    const i = tpl.indexOf('{text}');
+    return i < 0 ? [tpl, ''] : [tpl.slice(0, i), tpl.slice(i + '{text}'.length)];
+  });
   onDestroy(() => { disposed = true; recorder?.cancel(); });
 
   async function record(): Promise<void> {
@@ -51,7 +56,7 @@
   <section class="speak" aria-live="polite">
     {#if phase === 'recording'}
       <button type="button" class="btn danger block" onclick={() => recorder?.stop()}>{app.t('speak.recordingStop')}</button>
-      <p class="hint">{app.t('speak.recordingPrompt', { text })}</p>
+      <p class="hint">{promptParts[0]}<span lang="ja">{text}</span>{promptParts[1]}</p>
     {:else}
       <button type="button" class="btn block" disabled={phase === 'scoring'} onclick={record}>{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
     {/if}

@@ -120,6 +120,26 @@ export function localizedKanjiMeaning(kanji: { Meaning: string; MeaningEN: strin
   return locale === 'zh-TW' ? kanji.Meaning || kanji.MeaningEN : kanji.MeaningEN || kanji.Meaning;
 }
 
+/**
+ * Gloss shown on a kanji prompt before answering: strips any clause that
+ * contains the answer character itself so Chinese meanings like "山" or "日；太陽"
+ * never leak the kanji to pick or write.
+ */
+export function kanjiPromptMeaning(kanji: { Char: string; Meaning: string; MeaningEN: string } | undefined, locale: Locale): string {
+  if (!kanji) return '';
+  const sep = locale === 'zh-TW' ? '；' : '; ';
+  const safeMeaning = (raw: string): string => {
+    if (!raw) return '';
+    return raw
+      .split(/[；;、,，]/)
+      .map((part) => part.trim())
+      .filter((part) => part !== '' && (!kanji.Char || !part.includes(kanji.Char)))
+      .join(sep);
+  };
+  if (locale === 'zh-TW') return safeMeaning(kanji.Meaning) || safeMeaning(kanji.MeaningEN);
+  return safeMeaning(kanji.MeaningEN) || safeMeaning(kanji.Meaning);
+}
+
 export function localizedCounterMeaning(counter: string | undefined, fallbackMeaning: string | undefined, locale: Locale): string {
   if (counter && COUNTER_KEYS.has(counter)) {
     return formatMessage(locale, `counter.meaning.${counter}` as MessageKey);
