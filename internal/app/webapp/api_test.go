@@ -130,6 +130,23 @@ func TestAPIProtectedRoutesRejectAnonymous(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("panic english locale", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
+		req.Header.Set("X-Nihongo-Locale", "en")
+		rec := httptest.NewRecorder()
+		recoverPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") })).ServeHTTP(rec, req)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status=%d", rec.Code)
+		}
+		var body struct{ Error string }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Error != "Internal Server Error" {
+			t.Fatalf("panic EN error = %q, want %q", body.Error, "Internal Server Error")
+		}
+	})
 }
 
 func TestAPICrossOriginAndPanicErrorsAreJSON(t *testing.T) {
@@ -159,6 +176,23 @@ func TestAPICrossOriginAndPanicErrorsAreJSON(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("panic english locale", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
+		req.Header.Set("X-Nihongo-Locale", "en")
+		rec := httptest.NewRecorder()
+		recoverPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") })).ServeHTTP(rec, req)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status=%d", rec.Code)
+		}
+		var body struct{ Error string }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Error != "Internal Server Error" {
+			t.Fatalf("panic EN error = %q, want %q", body.Error, "Internal Server Error")
+		}
+	})
 }
 
 func TestAPIBootstrapDoesNotLeakSession(t *testing.T) {

@@ -144,7 +144,7 @@ func (h *Handler) counterProgress(ctx context.Context, userID int64) progressVie
 	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemCounter, practice.CounterPoolKeys(domain.CounterAllGroups)))
 }
 
-// kanjiProgress covers the kanji of set; the home card follows N5, where a beginner starts.
+// kanjiProgress covers the kanji of set.
 func (h *Handler) kanjiProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
 	if h.scheduler == nil {
 		return progressView{}

@@ -119,6 +119,9 @@ func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...Cloze
 	answer := correct.Answer
 
 	options := q.distractors(correct)
+	if len(options) < distractorCount {
+		return ClozeQuestion{}, false
+	}
 	options = append(options[:distractorCount:distractorCount], answer)
 	shuffleStrings(options)
 
@@ -196,10 +199,15 @@ func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 // allCandidates merges a level's script-specific pool with the other script's,
 // so a cross-level top-up can still fill either blank style.
 func allCandidates(f clozeForms, kanjiBlank bool) []clozeForm {
+	primary, secondary := f.kana, f.kanji
 	if kanjiBlank {
-		return append(f.kanji[:0:0], f.kanji...)
+		primary, secondary = f.kanji, f.kana
 	}
-	return append(f.kana[:0:0], f.kana...)
+	first := append(primary[:0:0], primary...)
+	second := append(secondary[:0:0], secondary...)
+	rand.Shuffle(len(first), func(i, j int) { first[i], first[j] = first[j], first[i] })
+	rand.Shuffle(len(second), func(i, j int) { second[i], second[j] = second[j], second[i] })
+	return append(first, second...)
 }
 
 // splitSimilar partitions candidates into readings within one mora of the

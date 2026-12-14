@@ -429,7 +429,7 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM answer_history WHERE user_id < 0 AND user_id NOT IN (SELECT user_id FROM progress)`); err != nil {
 		return fmt.Errorf("sqlite: delete guest answer history: %w", err)
 	}
-	for _, table := range []string{"daily_plan_settings", "daily_plan_introductions", "learner_preferences", "answer_receipts"} {
+	for _, table := range []string{"daily_activity", "daily_plan_settings", "daily_plan_introductions", "learner_preferences", "answer_receipts"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id < 0 AND user_id NOT IN (SELECT user_id FROM progress)`); err != nil {
 			return fmt.Errorf("sqlite: delete guest %s: %w", table, err)
 		}

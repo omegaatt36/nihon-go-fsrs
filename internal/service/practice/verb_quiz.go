@@ -74,6 +74,9 @@ func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePic
 	if len(pool) == 0 {
 		pool = verbsWithForm(q.verbs, form)
 	}
+	if len(pool) == 0 {
+		return VerbQuestion{}, false
+	}
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {

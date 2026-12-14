@@ -107,6 +107,13 @@ func TestBrowseKeywordSearch(t *testing.T) {
 			t.Errorf("search %q did not match word %q", q, w.ItemKey())
 		}
 	}
+
+	dictionaryWord := domain.Word{Kanji: "辞書", Kana: "じしょ", English: "dictionary"}
+	for _, q := range []string{"字典", "dictionary", "DICTIONARY"} {
+		if _, ok := browseRow(browseGet(t, h, "?set=n5&q="+url.QueryEscape(q)), dictionaryWord); !ok {
+			t.Errorf("gloss search %q did not match 辞書", q)
+		}
+	}
 }
 
 func TestBrowseEmptyResult(t *testing.T) {

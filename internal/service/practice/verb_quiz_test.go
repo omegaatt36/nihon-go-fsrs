@@ -302,3 +302,17 @@ func TestVerbQuizSkipsVerbsWithoutTheForm(t *testing.T) {
 		t.Fatalf("ある still needs ます形, got %+v %v", got, ok)
 	}
 }
+
+func TestVerbQuizReturnsFalseWhenNoVerbsTakeRequestedForm(t *testing.T) {
+	pool := []domain.Word{
+		{Kanji: "ある", Kana: "ある", Simple: "to be", Level: domain.LevelN5},
+		{Kanji: "分かる", Kana: "わかる", Simple: "to understand", Level: domain.LevelN5},
+	}
+	q := NewVerbQuiz(pool)
+	if _, ok := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, func(p []domain.Word) int { return 0 }); ok {
+		t.Fatal("expected ok=false when no verb in the catalog takes FormPotential")
+	}
+	if got := q.Generate(domain.FormPotential, domain.SetAllWords); got.Prompt != "" {
+		t.Fatalf("expected empty VerbQuestion, got %+v", got)
+	}
+}

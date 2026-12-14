@@ -7,7 +7,12 @@ import (
 
 func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
-	case "/ui/", "/ui/home", "/ui/params", "/ui/preferences", "/ui/exam-plan", "/ui/reminder", "/ui/quiz", "/ui/stats", "/ui/browse", "/ui/browse/item", "/ui/review", "/ui/summary", "/ui/reading":
+	case "/ui/", "/ui/home", "/ui/params", "/ui/preferences", "/ui/exam-plan", "/ui/reminder", "/ui/quiz", "/ui/stats", "/ui/browse", "/ui/browse/item", "/ui/review", "/ui/summary", "/ui/reading", "/ui/courses", "/ui/course":
+	case "/ui/mock":
+		if h.mockExams == nil {
+			http.NotFound(w, r)
+			return
+		}
 	case "/ui/admin":
 		if h.adminID == 0 {
 			http.NotFound(w, r)

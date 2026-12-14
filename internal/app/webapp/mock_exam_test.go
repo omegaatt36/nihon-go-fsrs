@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -94,6 +95,10 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	emptyTicket, err := h.sealMockTicket(mockTicket{Set: "n2", Issued: time.Now().Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
 	other := newTestHandler(t)
 	fresh := decodeEnvelope[mockExamView](t, serve(t, other.handleMockExam, "/ui/mock", nil)).Data.Token
 	tests := []struct {
@@ -103,6 +108,7 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 		{"empty", ""},
 		{"garbage", "not-a-token"},
 		{"expired", token},
+		{"zero items", emptyTicket},
 		{"sealed by another server", fresh},
 		{"tampered", fresh[:len(fresh)-2] + "AA"},
 	}
@@ -113,5 +119,28 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 				t.Fatalf("status %d, want 409", rec.Code)
 			}
 		})
+	}
+}
+
+func TestMockExamEmptyLevelOmitsToken(t *testing.T) {
+	cat := domain.DefaultCatalog()
+	quizzes := practice.BuildQuizzes(cat)
+	h, err := newHandler(Params{
+		Quiz:      quizzes.Kana,
+		WordQuiz:  quizzes.Word,
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(func() { h.sessions.Close() })
+	putSession(t, h.sessions, "test-session", 0)
+
+	exam := decodeEnvelope[mockExamView](t, serve(t, h.handleMockExam, "/ui/mock?set=n2", nil)).Data
+	if exam.Token != "" || len(exam.Sections) != 0 {
+		t.Fatalf("empty N2 exam = %+v, want empty Sections and empty Token", exam)
 	}
 }

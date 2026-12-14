@@ -20,6 +20,7 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 
 	rows := []domain.Progress{
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowA-guest-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
+		{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "rowE-guest-stale-gone", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
 		{UserID: 0, ItemKind: domain.ItemKana, ItemKey: "rowB-zero-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
 		{UserID: 12345, ItemKind: domain.ItemKana, ItemKey: "rowC-telegram-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowD-guest-fresh", Direction: "kana_to_reading", DueAt: now, Correct: 0, Wrong: 0, LastSeen: fresh},
@@ -27,6 +28,11 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	for _, p := range rows {
 		if err := s.Upsert(ctx, p); err != nil {
 			t.Fatalf("upsert %+v failed: %v", p, err)
+		}
+	}
+	for _, uid := range []int64{-1, -2, 12345} {
+		if err := s.RecordActivityDay(ctx, uid, stale); err != nil {
+			t.Fatalf("RecordActivityDay(%d): %v", uid, err)
 		}
 	}
 
@@ -46,6 +52,7 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 		{"B zero-stale kept", 0, "", "rowB-zero-stale", true},
 		{"C telegram-stale kept", 12345, "", "rowC-telegram-stale", true},
 		{"D guest-fresh kept", -1, "kana_to_reading", "rowD-guest-fresh", true},
+		{"E expired guest deleted", -2, "", "rowE-guest-stale-gone", false},
 	}
 	for _, c := range cases {
 		_, ok, err := s.Get(ctx, c.userID, domain.ItemKana, c.direction, c.itemKey)
@@ -55,5 +62,15 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 		if ok != c.wantOK {
 			t.Errorf("%s: Get ok=%v, want %v", c.name, ok, c.wantOK)
 		}
+	}
+
+	if days, err := s.ActivityDays(ctx, -2); err != nil || len(days) != 0 {
+		t.Errorf("expired guest activity days = %v (err %v), want empty", days, err)
+	}
+	if days, err := s.ActivityDays(ctx, -1); err != nil || len(days) != 1 {
+		t.Errorf("active guest activity days = %v (err %v), want 1 kept", days, err)
+	}
+	if days, err := s.ActivityDays(ctx, 12345); err != nil || len(days) != 1 {
+		t.Errorf("telegram user activity days = %v (err %v), want 1 kept", days, err)
 	}
 }
