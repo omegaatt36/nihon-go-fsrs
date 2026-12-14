@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -17,6 +19,10 @@ const (
 	guestSessionMaxAge = 7 * 24 * time.Hour
 	sessionCookieName  = "nihongo_session"
 )
+
+// timezoneHeader carries the browser's IANA zone at sign-in, so a learner
+// starts with their own day boundary instead of the server's.
+const timezoneHeader = "X-Nihongo-Timezone"
 
 // initDataHeader carries Telegram's signed initData. A header keeps the
 // credential out of URLs, so proxy access logs and history never record it.
@@ -95,6 +101,10 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if initData := r.Header.Get(initDataHeader); initData == "" {
+		if h.localUserID > 0 && r.URL.Query().Get("local") == "true" {
+			h.signIn(w, r, h.localUserID, "local")
+			return
+		}
 		if h.allowlist.Unrestricted() && r.URL.Query().Get("guest") == "true" {
 			if !h.guestLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()) {
 				w.WriteHeader(http.StatusTooManyRequests)
@@ -112,6 +122,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 				renderError(w, r, http.StatusInternalServerError, "failed to issue session")
 				return
 			}
+			h.adoptDeviceTimezone(r, userID)
 			writeAuthJSON(w, AuthResponse{Authorized: true, Nickname: "guest"})
 			return
 		}
@@ -142,13 +153,43 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 		nickname = strconv.FormatInt(telegramData.UserID, 10)
 	}
 
-	if err := h.issueSessionCookie(w, r, telegramData.UserID); err != nil {
+	h.signIn(w, r, telegramData.UserID, nickname)
+}
+
+// signIn issues the session cookie for an authenticated user and answers the
+// auth request.
+func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, nickname string) {
+	if err := h.issueSessionCookie(w, r, userID); err != nil {
 		slog.Error("failed to issue session cookie", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to issue session")
 		return
 	}
-
+	h.adoptDeviceTimezone(r, userID)
 	writeAuthJSON(w, AuthResponse{Authorized: true, Nickname: nickname})
+}
+
+// adoptDeviceTimezone gives a learner who never saved a daily plan the zone
+// their browser reported, keeping the default new-item limit. A saved plan is
+// the learner's choice and stays untouched.
+func (h *Handler) adoptDeviceTimezone(r *http.Request, userID int64) {
+	zone := strings.TrimSpace(r.Header.Get(timezoneHeader))
+	if zone == "" {
+		return
+	}
+	if _, err := domain.ParseTimezone(zone); err != nil {
+		return
+	}
+	plan, ok, err := h.scheduler.DailyPlan(r.Context(), userID, time.Now())
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load daily plan at sign-in", "user_id", userID, "error", err)
+		return
+	}
+	if !ok || plan.Saved {
+		return
+	}
+	if err := h.scheduler.SaveDailyPlan(r.Context(), userID, domain.DailyPlan{NewLimit: plan.NewLimit, Timezone: zone}); err != nil {
+		slog.WarnContext(r.Context(), "failed to adopt device timezone", "user_id", userID, "error", err)
+	}
 }
 
 func writeAuthJSON(w http.ResponseWriter, resp AuthResponse) {
@@ -226,5 +267,6 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, AuthResponse{Error: "failed to issue session"})
 		return
 	}
+	h.adoptDeviceTimezone(r, userID)
 	writeAuthJSON(w, AuthResponse{Authorized: true, Nickname: strconv.FormatInt(userID, 10)})
 }

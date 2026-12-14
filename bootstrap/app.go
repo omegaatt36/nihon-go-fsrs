@@ -51,9 +51,12 @@ func (a *App) wrapMain(parent context.Context, cmd *cli.Command) error {
 	return a.Main(ctx, cmd)
 }
 
+// setLocalTimezone pins time.Local to TZ. An empty TZ keeps the zone the Go
+// runtime found on the host (UTC in a minimal container), which only matters
+// as the default for learners whose browser has not reported a zone.
 func setLocalTimezone(name string) error {
 	if name == "" {
-		name = "Asia/Taipei"
+		return nil
 	}
 	location, err := time.LoadLocation(name)
 	if err != nil {

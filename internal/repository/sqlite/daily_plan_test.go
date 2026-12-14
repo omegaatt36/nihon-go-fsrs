@@ -42,14 +42,14 @@ func TestDailyPlanDefaultTimezoneAndSavedZone(t *testing.T) {
 		t.Fatalf("introduce word: allowed=%v, err=%v", ok, err)
 	}
 	plan, err := s.DailyPlan(ctx, 1, now)
-	if err != nil || plan.Timezone != "Asia/Tokyo" || plan.Introduced != 1 {
+	if err != nil || plan.Timezone != "Asia/Tokyo" || plan.Introduced != 1 || plan.Saved {
 		t.Fatalf("default plan = %+v, err=%v", plan, err)
 	}
 	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: "America/New_York"}); err != nil {
 		t.Fatal(err)
 	}
 	plan, err = s.DailyPlan(ctx, 1, now)
-	if err != nil || plan.Timezone != "America/New_York" || plan.Introduced != 0 {
+	if err != nil || plan.Timezone != "America/New_York" || plan.Introduced != 0 || !plan.Saved {
 		t.Fatalf("saved plan = %+v, err=%v", plan, err)
 	}
 }
