@@ -26,6 +26,10 @@ type Config struct {
 	Reminders *ReminderDeps
 	OTP       otpIssuer
 	Allowlist otpAllowlist
+	// DefaultLocale answers users whose Telegram app language is neither English
+	// nor Chinese, and reminders for learners who left the Mini App language on
+	// automatic. Empty means English.
+	DefaultLocale string
 }
 
 type otpIssuer interface {
@@ -117,46 +121,42 @@ func (s *BotServer) Start(ctx context.Context) error {
 	}
 
 	slog.Info("Telegram bot created", "id", bot.Me.ID, "username", bot.Me.Username)
-
-	openButton := func() *telebot.ReplyMarkup {
-		return &telebot.ReplyMarkup{
-			InlineKeyboard: [][]telebot.InlineButton{{
-				{Text: "開始練習 🎌", WebApp: &telebot.WebApp{URL: s.cfg.WebAppURL}},
-			}},
-		}
-	}
+	s.syncCommands(bot)
 
 	bot.Handle("/start", func(c telebot.Context) error {
 		if c.Chat().Type != telebot.ChatPrivate {
 			return nil
 		}
-		return c.Send("你好！這裡可以練習日語五十音、單字與文法，按下方按鈕開始吧。", openButton())
+		text := senderText(c, s.cfg.DefaultLocale)
+		return c.Send(text.Welcome, openButton(text, s.cfg.WebAppURL))
 	})
 
 	bot.Handle("/otp", func(c telebot.Context) error {
 		if c.Chat().Type != telebot.ChatPrivate || c.Sender() == nil || s.cfg.OTP == nil || s.cfg.Allowlist == nil {
 			return nil
 		}
+		text := senderText(c, s.cfg.DefaultLocale)
 		userID := c.Sender().ID
 		if !s.cfg.Allowlist.IsAuthorized(userID) {
-			return c.Send("你沒有登入權限。")
+			return c.Send(text.NotAllowed)
 		}
 		if !s.otpCooldown.allow(userID, time.Now()) {
-			return c.Send("請稍候幾秒再索取新的登入碼。")
+			return c.Send(text.OTPCooldown)
 		}
 		code, err := s.cfg.OTP.Issue(userID)
 		if err != nil {
 			slog.Error("failed to issue login code", "error", err)
-			return c.Send("無法產生登入碼，請再試一次。")
+			return c.Send(text.OTPFailed)
 		}
-		return sendLoginCode(c.Bot(), c.Chat(), s.cfg.OTP, code)
+		return sendLoginCode(c.Bot(), c.Chat(), s.cfg.OTP, code, text)
 	})
 
 	bot.Handle(telebot.OnText, func(c telebot.Context) error {
 		if c.Chat().Type != telebot.ChatPrivate {
 			return nil
 		}
-		return c.Send("按下方按鈕開始練習。", openButton())
+		text := senderText(c, s.cfg.DefaultLocale)
+		return c.Send(text.TapButton, openButton(text, s.cfg.WebAppURL))
 	})
 
 	if s.cfg.RemindersEnabled && s.cfg.Reminders != nil {
@@ -166,6 +166,9 @@ func (s *BotServer) Start(ctx context.Context) error {
 		if s.cfg.Reminders.Sender == nil {
 			s.cfg.Reminders.Sender = NewTelebotSender(bot, s.cfg.WebAppURL)
 		}
+		if s.cfg.Reminders.DefaultLocale == "" {
+			s.cfg.Reminders.DefaultLocale = s.cfg.DefaultLocale
+		}
 		go RunReminders(ctx, *s.cfg.Reminders)
 	}
 
@@ -173,6 +176,28 @@ func (s *BotServer) Start(ctx context.Context) error {
 
 	<-ctx.Done()
 	return nil
+}
+
+// syncCommands overwrites the command menu on every start, so a deploy that
+// changes commands or their wording never leaves Telegram showing a stale list.
+func (s *BotServer) syncCommands(bot *telebot.Bot) {
+	for lang, commands := range commandSets(s.cfg.OTP != nil) {
+		opts := []any{commands}
+		if lang != "" {
+			opts = append(opts, lang)
+		}
+		if err := bot.SetCommands(opts...); err != nil {
+			slog.Warn("failed to update bot commands", "language", lang, "error", err)
+		}
+	}
+}
+
+func openButton(text botText, webAppURL string) *telebot.ReplyMarkup {
+	return &telebot.ReplyMarkup{
+		InlineKeyboard: [][]telebot.InlineButton{{
+			{Text: text.OpenButton, WebApp: &telebot.WebApp{URL: webAppURL}},
+		}},
+	}
 }
 
 func (s *BotServer) Stop(context.Context) error {
@@ -186,5 +211,5 @@ func (s *BotServer) Stop(context.Context) error {
 func (s *BotServer) Name() string { return "Telegram Bot" }
 
 func (s *BotServer) Description() string {
-	return "Provides the /start launch button that opens the gojuon Mini App"
+	return "Provides the /start launch button that opens the nihon-go-fsrs Mini App"
 }

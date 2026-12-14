@@ -23,10 +23,10 @@ type DueCounter interface {
 	DueCounts(ctx context.Context, userID int64, now time.Time) (map[domain.ItemKind]int, error)
 }
 
-// ReminderSender delivers one reminder message (with the Mini App button
-// attached by the implementation) to a single user proactively.
+// ReminderSender delivers one reminder message with a Mini App button labeled
+// button to a single user proactively.
 type ReminderSender interface {
-	SendReminder(ctx context.Context, userID int64, text string) error
+	SendReminder(ctx context.Context, userID int64, text, button string) error
 }
 
 // TelebotSender is the production ReminderSender over a live telebot bot,
@@ -42,10 +42,10 @@ func NewTelebotSender(bot *telebot.Bot, webAppURL string) *TelebotSender {
 }
 
 // SendReminder sends text to userID with the Mini App open button attached.
-func (s *TelebotSender) SendReminder(_ context.Context, userID int64, text string) error {
+func (s *TelebotSender) SendReminder(_ context.Context, userID int64, text, button string) error {
 	markup := &telebot.ReplyMarkup{
 		InlineKeyboard: [][]telebot.InlineButton{{
-			{Text: "開始練習 🎌", WebApp: &telebot.WebApp{URL: s.webAppURL}},
+			{Text: button, WebApp: &telebot.WebApp{URL: s.webAppURL}},
 		}},
 	}
 	_, err := s.bot.Send(&telebot.User{ID: userID}, text, markup)
@@ -64,6 +64,10 @@ type ReminderDeps struct {
 	// reports it instead of guessing a default.
 	Settings domain.ReminderSettingsStore
 	Sender   ReminderSender
+	// Preferences, when set, supplies the language each learner picked in the
+	// Mini App; learners on automatic get DefaultLocale (English when empty).
+	Preferences   domain.LearnerPreferencesStore
+	DefaultLocale string
 	// Now returns server-local wall-clock time; tests substitute a fixed clock.
 	Now func() time.Time
 	// Record, when set, observes every completed cycle regardless of whether it
@@ -177,8 +181,8 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 	if total == 0 {
 		return userOutcome{Skipped: "nothing_due"} // nothing due today stays silent
 	}
-	text := fmt.Sprintf("今天有 %d 題待複習！按下方按鈕開始吧。", total)
-	if err := deps.Sender.SendReminder(ctx, id, text); err != nil {
+	text := textFor(storedLocale(ctx, deps.Preferences, id), deps.DefaultLocale)
+	if err := deps.Sender.SendReminder(ctx, id, fmt.Sprintf(text.Reminder, total), text.OpenButton); err != nil {
 		slog.Warn("send reminder failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true, TotalDue: total}
 	}
