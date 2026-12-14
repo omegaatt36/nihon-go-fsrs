@@ -49,6 +49,7 @@ export type Screen =
 type History = 'push' | 'replace' | 'none';
 
 const HOME = '/ui/home';
+const ABOUT = '/ui/about';
 const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', plan_unavailable: 'plan', kanji_unavailable: 'kanji' } as const;
 
 class App {
@@ -179,13 +180,11 @@ class App {
       setAPILocale(this.locale);
       if (!context.tg) followSystemScheme();
       this.loggedIn = envelope.data.HasSession;
-      if (!this.loggedIn && context.initData) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
-      if (!this.loggedIn) {
+      if (this.loggedIn) this.adoptPreferences(envelope.data);
+      else {
         this.preferenceSync.detach();
-        this.screen = { view: 'login' };
-        return;
+        if (context.initData && location.pathname !== ABOUT) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
       }
-      this.adoptPreferences(envelope.data);
       await this.loadLocation();
     } catch {
       if (generation !== this.accountGeneration) return;
@@ -293,14 +292,25 @@ class App {
     this.locationQueued = false;
     this.loggedIn = false;
     this.canResume = true;
+    this.showLogin();
+  }
+
+  private showLogin(): void {
     this.screen = { view: 'login' };
     setBackButton(this.tg, false);
+    window.scrollTo(0, 0);
   }
 
   // ---- requests and navigation ----
 
   private async request(path: string, body?: URLSearchParams, history: History = 'none', url = path): Promise<boolean> {
     if (this.pending) return false;
+    const publicPage = body === undefined && path.split('?', 1)[0] === ABOUT;
+    if (!this.loggedIn && !publicPage) {
+      this.showLogin();
+      return false;
+    }
+    const fromLogin = this.screen.view === 'login';
     this.pending = true;
     this.error = '';
     const generation = this.accountGeneration;
@@ -317,20 +327,26 @@ class App {
       if (generation !== this.accountGeneration) return false;
       if (history !== 'none') {
         const same = url === location.pathname + location.search;
-        globalThis.history[history === 'push' && !same ? 'pushState' : 'replaceState'](withNavigationState(same ? globalThis.history.state : {}, { scroll: 0, browseReturn: envelope.view === 'browse_item' ? origin : undefined }), '', url);
+        const push = history === 'push' && !same;
+        const nextState = {
+          scroll: 0,
+          browseReturn: envelope.view === 'browse_item' ? origin : undefined,
+          aboutFromLogin: push && fromLogin && publicPage,
+        };
+        globalThis.history[push ? 'pushState' : 'replaceState'](withNavigationState(same ? globalThis.history.state : {}, nextState), '', url);
       }
       return true;
     } catch (err) {
       if (generation !== this.accountGeneration) return false;
-      if (err instanceof APIError) {
+      if (err instanceof APIError && !publicPage) {
         const next = authResponse(err.status, { loggedIn: this.loggedIn, view: this.screen.view });
         this.loggedIn = next.loggedIn;
-        if (!next.loggedIn) { this.preferenceSync.detach(); this.screen = { view: 'login' }; }
+        if (!next.loggedIn) { this.preferenceSync.detach(); this.showLogin(); }
         // A rejected form comes back as its own screen with the validation message filled in.
         else if (err.envelope && !this.inDrill) await this.show(err.envelope);
       }
-      this.error = this.loggedIn ? userMessage(err, this.locale) : this.t('error.auth.expired');
-      if (this.loggedIn && this.screen.view === 'loading') this.screen = { view: 'boot_error' };
+      this.error = this.loggedIn || publicPage ? userMessage(err, this.locale) : this.t('error.auth.expired');
+      if (this.screen.view === 'loading') this.screen = { view: 'boot_error' };
       return false;
     } finally {
       if (generation === this.accountGeneration) {
@@ -394,14 +410,22 @@ class App {
   private async loadLocation(): Promise<void> {
     const home = location.pathname === '/ui' || location.pathname === '/ui/';
     const path = home ? HOME : location.pathname + location.search;
-    if (path.startsWith('/ui/quiz')) await this.start(path, 'none');
+    if (this.loggedIn && path.startsWith('/ui/quiz')) await this.start(path, 'none');
     else if (await this.request(path)) window.scrollTo(0, navigationState(globalThis.history.state).scroll);
   }
 
   /** From the Telegram back button or an on-screen back control: one level up. */
   async back(): Promise<void> {
     const view = this.screen.view;
-    if (this.screen.view === 'reading' && this.screen.data.Article) {
+    if (view === 'about' && !this.loggedIn) {
+      if (navigationState(globalThis.history.state).aboutFromLogin) {
+        globalThis.history.back();
+      } else {
+        globalThis.history.replaceState(withNavigationState(globalThis.history.state, { scroll: 0 }), '', '/ui/');
+        this.error = '';
+        this.showLogin();
+      }
+    } else if (this.screen.view === 'reading' && this.screen.data.Article) {
       await this.go(`/ui/reading?source=${encodeURIComponent(this.screen.data.Feed.Source.ID)}`);
     } else if (view === 'question' || view === 'result') {
       if (this.tally.total > 0) await this.end();

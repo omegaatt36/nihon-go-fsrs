@@ -127,6 +127,35 @@ try {
       return response;
     };
   ` });
+  await goto('/ui/about');
+  await waitText('這台伺服器的內容');
+  await clickText('登入');
+  await waitText('以訪客開始');
+  assert.equal(await evaluate('location.pathname'), '/ui/', 'direct About did not return to sign-in');
+
+  await click('.login a[href="/ui/about"]');
+  await waitText('這台伺服器的內容');
+  assert.equal(await evaluate('location.pathname'), '/ui/about');
+  await evaluate('history.back()');
+  await waitText('以訪客開始');
+  await evaluate('history.forward()');
+  await waitText('這台伺服器的內容');
+  await clickText('登入');
+  await waitText('以訪客開始');
+  assert.equal(await evaluate('location.pathname'), '/ui/', 'About back did not return to sign-in');
+  await evaluate('history.forward()');
+  await waitText('這台伺服器的內容');
+
+  await goto('/ui/stats');
+  await waitText('以訪客開始');
+  assert.equal(await evaluate('location.pathname'), '/ui/stats', 'protected deep link bypassed sign-in');
+  await click('.login a[href="/ui/about"]');
+  await waitText('這台伺服器的內容');
+  await clickText('登入');
+  await waitText('以訪客開始');
+  assert.equal(await evaluate('location.pathname'), '/ui/stats', 'About back lost the sign-in page location');
+  console.log('PASS public About and protected deep-link navigation');
+
   await goto('/ui/');
   await waitText('以訪客開始');
   await clickText('以訪客開始');

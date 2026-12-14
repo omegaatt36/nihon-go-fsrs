@@ -62,7 +62,7 @@
       {#if app.tally.streak > 1}<span class="chip streak" title={app.t('app.round.streakTitle')}>🔥 {app.tally.streak}</span>{/if}
     </div>
   {:else if hasBack}
-      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}>← {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : app.t('app.back.home')}</button>
+      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}>← {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
   {/if}
 
   {#if app.loggedIn && ['home', 'params', 'preferences'].includes(screen.view)}
