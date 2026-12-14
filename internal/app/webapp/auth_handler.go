@@ -173,21 +173,10 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, n
 // the learner's choice and stays untouched.
 func (h *Handler) adoptDeviceTimezone(r *http.Request, userID int64) {
 	zone := strings.TrimSpace(r.Header.Get(timezoneHeader))
-	if zone == "" {
-		return
-	}
 	if _, err := domain.ParseTimezone(zone); err != nil {
 		return
 	}
-	plan, ok, err := h.scheduler.DailyPlan(r.Context(), userID, time.Now())
-	if err != nil {
-		slog.WarnContext(r.Context(), "failed to load daily plan at sign-in", "user_id", userID, "error", err)
-		return
-	}
-	if !ok || plan.Saved {
-		return
-	}
-	if err := h.scheduler.SaveDailyPlan(r.Context(), userID, domain.DailyPlan{NewLimit: plan.NewLimit, Timezone: zone}); err != nil {
+	if err := h.scheduler.InitializeDailyPlan(r.Context(), userID, zone); err != nil {
 		slog.WarnContext(r.Context(), "failed to adopt device timezone", "user_id", userID, "error", err)
 	}
 }

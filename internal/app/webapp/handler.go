@@ -106,8 +106,7 @@ type Params struct {
 	// admin page (e.g. reminders off while the feature flag is set).
 	AdminReminderStatus  AdminReminderStatusSource
 	AdminReminderTrigger AdminReminderTrigger
-	// ReminderSettings persists per-user reminder preferences; nil
-	// keeps the settings page read-only at the defaults.
+	// ReminderSettings persists per-user reminder preferences; nil disables the settings page.
 	ReminderSettings domain.ReminderSettingsStore
 	// LearnerPreferences persists drill settings and study prefs so they
 	// survive a device change; nil keeps them in browser storage only.
@@ -132,8 +131,8 @@ func newHandler(p Params) (*Handler, error) {
 	if p.Sessions == nil {
 		return nil, fmt.Errorf("newHandler: sessions must not be nil")
 	}
-	if p.LocalUserID < 0 || (p.LocalUserID > 0 && !p.Allowlist.IsAuthorized(p.LocalUserID)) {
-		return nil, fmt.Errorf("newHandler: local user ID must be positive and allowed")
+	if err := p.Allowlist.ValidateLocalUserID(p.LocalUserID); err != nil {
+		return nil, err
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
 	if p.Quiz != nil {

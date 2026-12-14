@@ -23,3 +23,10 @@ func (s *Scheduler) SaveDailyPlan(ctx context.Context, userID int64, p domain.Da
 	}
 	return s.repo.SaveDailyPlan(ctx, userID, p)
 }
+
+func (s *Scheduler) InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error {
+	if s == nil || s.repo == nil {
+		return nil
+	}
+	return s.repo.InitializeDailyPlan(ctx, userID, timezone)
+}
