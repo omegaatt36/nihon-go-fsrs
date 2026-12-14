@@ -32,7 +32,7 @@
 </script>
 
 <header class="home-head">
-  <h1 class="brand">nihon<span>-go</span></h1>
+  <h1 class="brand">nihon<span>-go-fsrs</span></h1>
   {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}>{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
@@ -120,9 +120,14 @@
       {/if}
     </article>
 
-    {#if data.LearningState === 'new'}
-      <p class="hint">{app.t('home.newHint')}</p>
-    {/if}
+  </section>
+{/if}
+
+{#if data.LearningState === 'new'}
+  <section class="card kana-start">
+    <p class="hero-count">{app.t('home.kanaStart.title')}</p>
+    <p class="hint">{app.t('home.kanaStart.hint')}</p>
+    <button class="btn block" class:primary={!track} disabled={app.pending} onclick={() => app.startDrill('kana')}>{app.t('home.kanaStart.button')}</button>
   </section>
 {/if}
 
@@ -133,9 +138,8 @@
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><span aria-hidden="true">⚙</span>{app.t('home.tiles.preferences')}</button>
 </nav>
 
-<details class="card more" open={!track}>
-  <summary>{app.t('home.moreTools')}</summary>
-
+<section aria-labelledby="drills-title">
+  <h2 class="section-title" id="drills-title">{app.t('home.drills.title')}</h2>
   <div class="drills">
     {#each data.Cards as card}
       {@const title = app.kindTitle(card.Kind)}
@@ -155,6 +159,10 @@
       </article>
     {/each}
   </div>
+</section>
+
+<details class="card more">
+  <summary>{app.t('home.moreTools')}</summary>
 
   <div class="more-tools">
     {#if data.MockAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/mock?set=n5')}>{app.t('home.tools.mock')}</button>{/if}

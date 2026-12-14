@@ -2,6 +2,7 @@
   import { app } from '../controller.svelte';
   import Choice from '../components/Choice.svelte';
   import { LOCALE_NAMES, type LocalePref, detectLocale, normalizeLocalePref } from '../i18n';
+  import type { Kind } from '../models';
   import { KINDS } from '../settings';
 
   const lengths = $derived<[string, string][]>([
@@ -17,6 +18,7 @@
   ]);
   let length = $state(String(app.prefs.sessionLength));
   let locale = $state<string>(app.prefs.locale);
+  let resetKind = $state<Kind>(KINDS[0]);
 
   $effect(() => { length = String(app.prefs.sessionLength); });
   $effect(() => { locale = app.prefs.locale; });
@@ -51,9 +53,12 @@
 <section class="card reset">
   <h3>{app.t('prefs.resetTitle')}</h3>
   <p class="muted small">{app.t('prefs.resetHint')}</p>
-  {#each KINDS as kind}
-    <button class="btn danger block" disabled={app.pending} onclick={() => app.resetProgress(kind)}>{app.t('prefs.resetButton', { drill: app.kindTitle(kind) })}</button>
-  {/each}
+  <label class="field">{app.t('prefs.resetDrill')}
+    <select bind:value={resetKind}>
+      {#each KINDS as kind}<option value={kind}>{app.kindTitle(kind)}</option>{/each}
+    </select>
+  </label>
+  <button class="btn danger block" disabled={app.pending} onclick={() => app.resetProgress(resetKind)}>{app.t('prefs.resetButton', { drill: app.kindTitle(resetKind) })}</button>
 </section>
 
 <section class="card account">

@@ -172,7 +172,7 @@ func requestLogging(next http.Handler) http.Handler {
 
 func (s *Server) Description() string {
 	if s.params.Allowlist.Unrestricted() {
-		return fmt.Sprintf("Serves the gojuon Mini App on %s (unrestricted: no allowed IDs configured)", s.listen)
+		return fmt.Sprintf("Serves the nihon-go-fsrs web app on %s (unrestricted: no allowed IDs configured)", s.listen)
 	}
-	return fmt.Sprintf("Serves the gojuon Mini App on %s (allowed IDs: %d)", s.listen, s.params.Allowlist.Size())
+	return fmt.Sprintf("Serves the nihon-go-fsrs web app on %s (allowed IDs: %d)", s.listen, s.params.Allowlist.Size())
 }
