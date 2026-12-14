@@ -159,13 +159,15 @@ func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
 	}
 	exam := h.mockExams.Build(set)
 	view, ticket := mockExamViews(exam)
-	ticket.Issued = time.Now().Unix()
-	token, err := h.sealMockTicket(ticket)
-	if err != nil {
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		return
+	if len(ticket.Items) > 0 {
+		ticket.Issued = time.Now().Unix()
+		token, err := h.sealMockTicket(ticket)
+		if err != nil {
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		view.Token = token
 	}
-	view.Token = token
 	if err := h.render(w, r, "mock", view); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
@@ -208,7 +210,7 @@ func (h *Handler) handleMockGrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ticket, ok := h.openMockTicket(r.PostForm.Get("token"), time.Now())
-	if !ok {
+	if !ok || len(ticket.Items) == 0 {
 		renderUserError(w, r, http.StatusConflict, localeText(r, "This mock test has expired. Please start a new one.", "這份模擬考已經失效，請重新開始一份。"))
 		return
 	}

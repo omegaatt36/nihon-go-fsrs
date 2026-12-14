@@ -89,11 +89,6 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	// Repository errors fold into the same omit state instead of failing the page.
 	hasDueRepo := err == nil && dueCounts != nil
 
-	total := 0
-	for _, n := range dueCounts {
-		total += n
-	}
-
 	// Streak degrades like DueCounts: a nil scheduler omits the figure
 	// entirely; a configured database always shows the count, including 0
 	// — an inactive learner sees a truthful 0, never a nonzero guess.
@@ -142,7 +137,11 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	cards = append(cards, homeCard(domain.ItemCounter, kindTitle(domain.ItemCounter), dueCounts, hasDueRepo, h.counterProgress(r.Context(), userID)))
 	if h.kanjiQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemKanji, kindTitle(domain.ItemKanji), dueCounts, hasDueRepo, h.kanjiProgress(r.Context(), userID, domain.SetN5)))
+		cards = append(cards, homeCard(domain.ItemKanji, kindTitle(domain.ItemKanji), dueCounts, hasDueRepo, h.kanjiProgress(r.Context(), userID, domain.SetAllWords)))
+	}
+	total := 0
+	for _, card := range cards {
+		total += card.Due.Count
 	}
 	learningState, todayAnswers := h.homeLearningState(r, userID, now, plan, cards, hasDueRepo && planErr == nil, total)
 	newLimit := wordPathLimit(plan, planAvailable)

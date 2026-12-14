@@ -145,8 +145,14 @@ func browseMatches(w domain.Word, set domain.WordSet, query, band string, retent
 	if !set.Matches(w.Level) {
 		return false
 	}
-	if query != "" && !strings.Contains(w.Kanji, query) && !strings.Contains(w.Kana, query) {
-		return false
+	if query != "" {
+		q := strings.ToLower(query)
+		if !strings.Contains(strings.ToLower(w.Kanji), q) &&
+			!strings.Contains(strings.ToLower(w.Kana), q) &&
+			!strings.Contains(strings.ToLower(w.Simple), q) &&
+			!strings.Contains(strings.ToLower(w.English), q) {
+			return false
+		}
 	}
 	r, practiced := retention[w.ItemKey()]
 	if band == "none" {

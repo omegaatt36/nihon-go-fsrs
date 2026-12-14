@@ -1,8 +1,16 @@
 package webapp
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestExamPlanEstimatesRemainingAndCapacity(t *testing.T) {
@@ -24,12 +32,51 @@ func TestExamPlanHandlerValidatesInput(t *testing.T) {
 	}
 }
 
-// Every word not yet in review counts as remaining, learning or known-marked alike.
-func TestExamPlanCountsRemainingAsNotYetInReview(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
+func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
 	date := time.Now().AddDate(0, 0, 30).Format(time.DateOnly)
-	got := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
-	if !got.Calculated || got.Error != "" || got.Total == 0 || got.Learned != 0 || got.Remaining != got.Total {
-		t.Errorf("plan = %+v, want every N5 word remaining for a learner with no reviews", got)
+	base := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
+	if !base.Calculated || base.Error != "" || base.Total == 0 || base.Learned != 0 || base.Remaining != base.Total {
+		t.Fatalf("plan = %+v, want every N5 word remaining for a learner with no reviews", base)
+	}
+
+	if err := store.Mark(context.Background(), 0, h.vocabPoolKeys[domain.SetN5][0], domain.MarkKnown); err != nil {
+		t.Fatalf("Mark: %v", err)
+	}
+	afterKnown := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
+	if afterKnown.Learned != 1 || afterKnown.Remaining != base.Total-1 {
+		t.Errorf("after MarkKnown: %+v, want Learned=1 Remaining=%d", afterKnown, base.Total-1)
+	}
+
+	emptyStore, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open: %v", err)
+	}
+	t.Cleanup(func() { emptyStore.Close() })
+	cat := domain.DefaultCatalog()
+	quizzes := practice.BuildQuizzes(cat)
+	emptyH, err := newHandler(Params{
+		Quiz:      quizzes.Kana,
+		WordQuiz:  quizzes.Word,
+		Scheduler: practice.NewScheduler(emptyStore),
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(func() { emptyH.sessions.Close() })
+	putSession(t, emptyH.sessions, "test-session", 0)
+
+	req := httptest.NewRequest(http.MethodGet, "/ui/exam-plan?set=n2&minutes=15&date="+date, nil)
+	req.Header.Set("X-Nihongo-Locale", "en")
+	signIn(emptyH, req, 0)
+	rec := httptest.NewRecorder()
+	emptyH.handleExamPlan(rec, req)
+	emptyView := decodeEnvelope[examPlanView](t, rec).Data
+	if emptyView.Calculated || !strings.Contains(emptyView.Error, "No vocabulary") {
+		t.Errorf("empty N2 plan = %+v, want Calculated=false and error", emptyView)
 	}
 }

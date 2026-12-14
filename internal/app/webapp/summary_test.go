@@ -184,3 +184,25 @@ func TestSummaryEntryViewLabelMatchesReview(t *testing.T) {
 		t.Errorf("missed = %+v, want label %q", got.Missed, want)
 	}
 }
+
+func TestSummaryAgainHrefCourseDrills(t *testing.T) {
+	h := newTestHandlerWithDB(t)
+	cases := []struct {
+		name   string
+		fields []string
+		want   string
+	}{
+		{"sentence unscoped", []string{"kind=sentence"}, "/ui/quiz?kind=sentence"},
+		{"sentence scoped", []string{"kind=sentence", "course=3", "lesson=2", "scope=only"}, "/ui/quiz?kind=sentence&course=3&lesson=2&scope=only"},
+		{"grammar scoped", []string{"kind=grammar", "course=3", "lesson=2", "scope=only"}, "/ui/quiz?kind=grammar&course=3&lesson=2&scope=only"},
+		{"order scoped", []string{"kind=order", "course=3", "lesson=2"}, "/ui/quiz?kind=order&course=3&lesson=2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := postSummary(t, h, append([]string{"correct=1", "total=1"}, tc.fields...)...)
+			if got.AgainHref != tc.want {
+				t.Errorf("AgainHref = %q, want %q", got.AgainHref, tc.want)
+			}
+		})
+	}
+}

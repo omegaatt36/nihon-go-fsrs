@@ -105,7 +105,7 @@ func recoverPanics(next http.Handler) http.Handler {
 				"path", r.URL.Path,
 				"stack", string(debug.Stack()),
 			)
-			renderError(w, r, http.StatusInternalServerError, "發生錯誤（500 Internal Server Error）")
+			renderError(w, r, http.StatusInternalServerError, localeText(r, "Internal Server Error", "發生錯誤（500 Internal Server Error）"))
 		}()
 		next.ServeHTTP(w, r)
 	})

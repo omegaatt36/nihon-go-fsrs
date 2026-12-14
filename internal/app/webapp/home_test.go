@@ -124,3 +124,35 @@ func TestHomeOmitsReminderLinkWithoutStore(t *testing.T) {
 		t.Error("home offers reminder settings with no settings store")
 	}
 }
+
+func TestHomeIgnoresStaleDueCountsForDisabledDrills(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	h.particleQuiz = nil
+	seedDueProgress(t, store, domain.ItemParticle, domain.ParticleFill, "水\tみず")
+
+	home := getHome(t, h)
+	if home.TotalDue.Count != 0 || home.DueAvailable {
+		t.Errorf("home due = %+v available=%v, want 0 and false when particle drill is disabled", home.TotalDue, home.DueAvailable)
+	}
+}
+
+func TestHomeKanjiProgressIncludesAllLevels(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	kanji := []domain.Kanji{
+		{Char: "一", On: []string{"イチ"}, Meaning: "一", MeaningEN: "one", Level: domain.LevelN5},
+		{Char: "二", On: []string{"ニ"}, Meaning: "二", MeaningEN: "two", Level: domain.LevelN5},
+		{Char: "三", On: []string{"サン"}, Meaning: "三", MeaningEN: "three", Level: domain.LevelN5},
+		{Char: "四", On: []string{"シ"}, Meaning: "四", MeaningEN: "four", Level: domain.LevelN5},
+		{Char: "漢", On: []string{"カン"}, Meaning: "漢", MeaningEN: "Han", Level: domain.LevelN4},
+	}
+	h.kanjiQuiz = practice.NewKanjiQuiz(kanji)
+	for _, set := range allWordSets {
+		h.kanjiPoolKeys[set] = h.kanjiQuiz.PoolKeys(set)
+	}
+	seedLearnedProgress(t, store, domain.ItemKanji, string(domain.KanjiRead), "漢")
+
+	card := cardOf(t, getHome(t, h), domain.ItemKanji)
+	if card.Coverage.Total != len(kanji) || card.Coverage.Have != 1 {
+		t.Errorf("kanji coverage = %+v, want Have=1 Total=%d", card.Coverage, len(kanji))
+	}
+}

@@ -1,6 +1,7 @@
 package practice
 
 import (
+	"maps"
 	"math/rand/v2"
 	"slices"
 
@@ -132,17 +133,27 @@ func unusedWordPicker(used map[string]bool) WordPickFunc {
 }
 
 func (b *MockExamBuilder) kanjiReading(set domain.WordSet, n int, used map[string]bool) []MockQuestion {
+	if b.words == nil {
+		return nil
+	}
+	tried := maps.Clone(used)
+	if tried == nil {
+		tried = map[string]bool{}
+	}
 	out := make([]MockQuestion, 0, n)
 	for len(out) < n {
-		q, ok := b.words.GeneratePlanned(domain.WordKanjiReading, set, nil, unusedWordPicker(used))
+		q, ok := b.words.GeneratePlanned(domain.WordKanjiReading, set, nil, unusedWordPicker(tried))
 		if !ok {
 			break
 		}
-		used[q.Word.ItemKey()] = true
+		tried[q.Word.ItemKey()] = true
 		// A stem-only question needs the drill's highlight to make sense, so
 		// the exam asks a word whose whole reading is the answer.
 		if q.StemOnly {
 			continue
+		}
+		if used != nil {
+			used[q.Word.ItemKey()] = true
 		}
 		out = append(out, MockQuestion{
 			Section: MockKanjiReading, Prompt: q.Prompt, Answer: q.Answer, Options: q.Options,
@@ -153,6 +164,9 @@ func (b *MockExamBuilder) kanjiReading(set domain.WordSet, n int, used map[strin
 }
 
 func (b *MockExamBuilder) orthography(set domain.WordSet, n int, used map[string]bool) []MockQuestion {
+	if b.words == nil {
+		return nil
+	}
 	pool := filterHasKanji(filterWordsBySet(b.words.words, set))
 	spellings := map[string][]string{}
 	for _, w := range b.words.words {
