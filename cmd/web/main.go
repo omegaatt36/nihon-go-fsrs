@@ -33,6 +33,7 @@ var (
 	geminiReadingModel string
 	coursesDir         string
 	coursesUserID      int64
+	localUserID        int64
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -82,6 +83,8 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		BotToken:           botToken,
 		Allowlist:          allowlist,
 		OTP:                otpStore,
+		CodeSignIn:         devMode,
+		LocalUserID:        localUserID,
 		DevMode:            devMode,
 		AudioDir:           audioDir,
 		GeminiAPIKey:       geminiAPIKey,
@@ -181,6 +184,12 @@ func main() {
 				Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 				Destination: &coursesUserID,
 				Usage:       "user ID that owns the imported courses (default DEV_USER_ID in dev mode)",
+			},
+			&cli.Int64Flag{
+				Name:        "local-user-id",
+				Sources:     cli.EnvVars("LOCAL_USER_ID"),
+				Destination: &localUserID,
+				Usage:       "sign every visitor into this account with one tap, no Telegram needed (0 = off); anyone who can reach the server gets in, so bind to localhost or put your own sign-in in front",
 			},
 			&cli.StringFlag{
 				Name:        "db-path",

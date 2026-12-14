@@ -39,6 +39,7 @@ var (
 	geminiReadingModel string
 	coursesDir         string
 	coursesUserID      int64
+	localUserID        int64
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -60,6 +61,12 @@ func Main(ctx context.Context, _ *cli.Command) error {
 
 	coord := coordinator.New()
 	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	if botToken != "" && webAppURL == "" {
+		return fmt.Errorf("WEB_APP_URL is required when BOT_TOKEN is set")
+	}
+	if botToken == "" && localUserID == 0 && !allowlist.Unrestricted() {
+		return fmt.Errorf("nobody could sign in: set BOT_TOKEN, LOCAL_USER_ID, or leave ALLOWED_TELEGRAM_IDS empty for guests")
+	}
 	loginCodes := otp.New()
 	// An absent, empty, or malformed admin ID keeps the feature off; no error so a
 	// mis-typed env var never blocks an otherwise working deployment.
@@ -73,7 +80,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	courseimport.AtStartup(ctx, store, loaded.Catalog, courseOwner, coursesDir)
 	var reminders *telegrambot.ReminderDeps
-	if reminderEnabled {
+	if reminderEnabled && botToken != "" {
 		reminders = &telegrambot.ReminderDeps{
 			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
@@ -102,6 +109,8 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		TrustForwardedFor:  trustForwardedFor,
 		BotToken:           botToken,
 		OTP:                loginCodes,
+		CodeSignIn:         botToken != "",
+		LocalUserID:        localUserID,
 		Allowlist:          allowlist,
 		AudioDir:           audioDir,
 		ReminderSettings:   telegrambot.SQLiteSettingsStore{Store: store},
@@ -120,6 +129,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		params.AdminReminderTrigger = adminReminders
 	}
 	coord.Register(webapp.NewServer(uiListen, params))
+	if botToken == "" {
+		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot")
+		return coord.Run(ctx)
+	}
 	coord.Register(telegrambot.NewServer(telegrambot.Config{
 		BotToken:         botToken,
 		WebAppURL:        webAppURL,
@@ -142,14 +155,13 @@ func main() {
 				Name:        "bot-token",
 				Sources:     cli.EnvVars("BOT_TOKEN"),
 				Destination: &botToken,
-				Required:    true,
+				Usage:       "Telegram bot token; empty runs the web app alone (sign in with --local-user-id or guest access)",
 			},
 			&cli.StringFlag{
 				Name:        "web-app-url",
 				Sources:     cli.EnvVars("WEB_APP_URL"),
 				Destination: &webAppURL,
-				Required:    true,
-				Usage:       "public HTTPS URL of the Mini App (the UI_LISTEN server behind TLS)",
+				Usage:       "public HTTPS URL of the Mini App (the UI_LISTEN server behind TLS); required with BOT_TOKEN",
 			},
 			&cli.StringFlag{
 				Name:        "ui-listen",
@@ -238,6 +250,12 @@ func main() {
 				Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 				Destination: &coursesUserID,
 				Usage:       "Telegram ID that owns the imported courses (default ADMIN_TELEGRAM_ID)",
+			},
+			&cli.Int64Flag{
+				Name:        "local-user-id",
+				Sources:     cli.EnvVars("LOCAL_USER_ID"),
+				Destination: &localUserID,
+				Usage:       "sign every visitor into this account with one tap, no Telegram needed (0 = off); anyone who can reach the server gets in, so bind to localhost or put your own sign-in in front",
 			},
 			&cli.StringFlag{
 				Name:        "db-path",

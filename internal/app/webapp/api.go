@@ -99,8 +99,11 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := struct {
-		DevMode      bool
-		AllowGuest   bool
+		DevMode    bool
+		AllowGuest bool
+		// CodeSignIn offers the login-code form; LocalSignIn the one-tap local account.
+		CodeSignIn   bool
+		LocalSignIn  bool
 		HasSession   bool
 		UserID       string
 		AdminEnabled bool
@@ -110,7 +113,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Labels       map[string]any
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.live != nil && h.liveAllowed(userID), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.live != nil && h.liveAllowed(userID), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}

@@ -92,6 +92,8 @@ export type Labels = Record<string, Record<string, string>>;
 export interface Bootstrap {
   DevMode: boolean;
   AllowGuest: boolean;
+  CodeSignIn: boolean;
+  LocalSignIn: boolean;
   HasSession: boolean;
   UserID?: string;
   AdminEnabled: boolean;

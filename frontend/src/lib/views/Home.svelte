@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { deviceTimezone } from '../auth';
   import { localizedTrackShort } from '../i18n';
   import type { HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
@@ -26,7 +27,7 @@
 
   function deviceZone(event: MouseEvent): void {
     const input = (event.currentTarget as HTMLElement).closest('form')?.querySelector<HTMLInputElement>('[name=timezone]');
-    if (input) input.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (input) input.value = deviceTimezone();
   }
 </script>
 

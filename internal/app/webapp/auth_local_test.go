@@ -1,0 +1,141 @@
+package webapp
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			return c
+		}
+	}
+	t.Fatalf("no %q cookie in %v", sessionCookieName, rec.Result().Header.Values("Set-Cookie"))
+	return nil
+}
+
+func TestHandleAuthLocal(t *testing.T) {
+	tests := []struct {
+		name        string
+		localUserID int64
+		wantStatus  int
+	}{
+		{"enabled signs into the local account", 7, http.StatusOK},
+		{"disabled falls through to the Telegram arm", 0, http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandlerWithStore(t)
+			h.localUserID = tt.localUserID
+			rec := httptest.NewRecorder()
+			h.handleAuth(rec, httptest.NewRequest(http.MethodPost, "/ui/api/auth?local=true", nil))
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d, body: %s", rec.Code, tt.wantStatus, rec.Body.String())
+			}
+			if tt.wantStatus != http.StatusOK {
+				return
+			}
+			var resp AuthResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || !resp.Authorized {
+				t.Fatalf("response = %+v, err = %v", resp, err)
+			}
+			uid, ok := h.sessions.Get(t.Context(), sessionCookie(t, rec).Value)
+			if !ok || uid != tt.localUserID {
+				t.Errorf("session user = %d (found %v), want %d", uid, ok, tt.localUserID)
+			}
+		})
+	}
+}
+
+func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
+	tests := []struct {
+		name      string
+		allowlist string
+		localID   int64
+		wantErr   bool
+	}{
+		{"off", "111", 0, false},
+		{"allowed", "111", 111, false},
+		{"unrestricted", "", 5, false},
+		{"not on the allowlist", "111", 5, true},
+		{"negative", "", -1, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, err := newHandler(Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+			if h != nil {
+				t.Cleanup(h.sessions.Close)
+			}
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("newHandler error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestBootstrapReportsSignInOptions(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	h.localUserID = 7
+	h.codeSignIn = true
+	rec := httptest.NewRecorder()
+	h.handleBootstrap(rec, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
+	var env struct {
+		Data struct {
+			CodeSignIn  bool
+			LocalSignIn bool
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode bootstrap: %v, body: %s", err, rec.Body.String())
+	}
+	if !env.Data.CodeSignIn || !env.Data.LocalSignIn {
+		t.Errorf("bootstrap = %+v, want both sign-in options on", env.Data)
+	}
+}
+
+func TestSignInAdoptsDeviceTimezone(t *testing.T) {
+	tests := []struct {
+		name  string
+		saved *domain.DailyPlan
+		zone  string
+		want  domain.DailyPlan
+	}{
+		{"new learner takes the device zone", nil, "America/Chicago", domain.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}},
+		{"saved plan stays", &domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}, "America/Chicago", domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}},
+		{"unknown zone is ignored", nil, "Mars/Olympus", domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
+		{"no zone is ignored", nil, "", domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandlerWithStore(t)
+			h.localUserID = 7
+			if tt.saved != nil {
+				if err := h.scheduler.SaveDailyPlan(t.Context(), 7, *tt.saved); err != nil {
+					t.Fatal(err)
+				}
+			}
+			req := httptest.NewRequest(http.MethodPost, "/ui/api/auth?local=true", nil)
+			req.Header.Set(timezoneHeader, tt.zone)
+			rec := httptest.NewRecorder()
+			h.handleAuth(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
+			}
+			plan, _, err := h.scheduler.DailyPlan(t.Context(), 7, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan.Introduced = 0
+			if plan != tt.want {
+				t.Errorf("plan = %+v, want %+v", plan, tt.want)
+			}
+		})
+	}
+}

@@ -18,15 +18,24 @@
     {/each}
   </div>
   <p class="muted center">{app.t('login.subtitle')}</p>
-  <form class="card" onsubmit={submit}>
-    <p>{app.t('login.otpBefore')}<code>/otp</code>{app.t('login.otpAfter')}</p>
-    {#if app.config?.DevMode}<p class="hint">{app.t('login.otpDevHint')}</p>{/if}
-    <label class="field">{app.t('login.otpLabel')}
-      <input bind:value={code} autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
-    </label>
-    <button class="btn primary block" disabled={app.pending}>{app.t('login.submit')}</button>
-  </form>
-  {#if app.config?.AllowGuest}
+  {#if app.config?.LocalSignIn}
+    <button class="btn primary block" disabled={app.pending} onclick={() => app.signInLocally()}>{app.t('login.localButton')}</button>
+    <p class="hint center">{app.t('login.localNote')}</p>
+  {/if}
+  {#if app.config?.CodeSignIn}
+    <form class="card" onsubmit={submit}>
+      <p>{app.t('login.otpBefore')}<code>/otp</code>{app.t('login.otpAfter')}</p>
+      {#if app.config?.DevMode}<p class="hint">{app.t('login.otpDevHint')}</p>{/if}
+      <label class="field">{app.t('login.otpLabel')}
+        <input bind:value={code} autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
+      </label>
+      <button class="btn primary block" disabled={app.pending}>{app.t('login.submit')}</button>
+    </form>
+  {/if}
+  {#if !app.config?.LocalSignIn && !app.config?.CodeSignIn && !app.config?.AllowGuest}
+    <p class="notice bad" role="alert">{app.t('login.noMethod')}</p>
+  {/if}
+  {#if app.config?.AllowGuest && !app.config?.LocalSignIn}
     <button class="btn block" disabled={app.pending} onclick={() => app.signInAsGuest()}>{app.t('login.guestButton')}</button>
     <p class="hint center">{app.t('login.guestNote')}</p>
   {/if}
