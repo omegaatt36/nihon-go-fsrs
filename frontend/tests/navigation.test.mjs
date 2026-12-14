@@ -12,7 +12,7 @@ test('direct detail and invalid history fall back without an external or detail 
   for (const href of ['https://example.com', '/ui/browse/item?key=x', '//example.com']) {
     assert.equal(navigationState({ nihongo: { browseReturn: { href, scroll: 10 } } }).browseReturn, undefined);
   }
-  assert.deepEqual(navigationState(null), { scroll: 0, browseReturn: undefined });
+  assert.deepEqual(navigationState(null), { scroll: 0, browseReturn: undefined, aboutFromLogin: false });
 });
 test('a reading article is a valid return for a word detail', () => {
   const browseReturn = { href: '/ui/reading?source=n5&id=abc', scroll: 300 };
