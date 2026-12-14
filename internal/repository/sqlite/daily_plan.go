@@ -26,7 +26,10 @@ func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (dom
 func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (domain.DailyPlan, error) {
 	p := defaultDailyPlan()
 	err := q.QueryRowContext(ctx, `SELECT new_limit, timezone FROM daily_plan_settings WHERE user_id=?`, userID).Scan(&p.NewLimit, &p.Timezone)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	switch {
+	case err == nil:
+		p.Saved = true
+	case !errors.Is(err, sql.ErrNoRows):
 		return p, err
 	}
 	loc, err := domain.ParseTimezone(p.Timezone)

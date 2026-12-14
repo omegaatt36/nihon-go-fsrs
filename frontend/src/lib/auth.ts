@@ -6,3 +6,17 @@ export function initialAuth(config: { HasSession?: boolean; DevMode?: boolean })
 export function authResponse(status: number, current: AuthState): AuthState {
   return status === 401 ? { loggedIn: false, view: 'login' } : current;
 }
+
+// deviceTimezone is the browser's IANA zone, or '' when the runtime hides it.
+export function deviceTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+// signInHeaders adds the device zone so a new learner's day starts at their midnight.
+export function signInHeaders(headers: Record<string, string>, zone = deviceTimezone()): Record<string, string> {
+  return zone ? { ...headers, 'X-Nihongo-Timezone': zone } : headers;
+}

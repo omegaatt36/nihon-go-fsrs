@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
 import { APIError, api, setAPILocale, userMessage } from './api.ts';
 import { Player, type AudioState } from './audio.ts';
-import { authResponse } from './auth.ts';
+import { authResponse, signInHeaders } from './auth.ts';
 import {
   type Locale,
   type LocalePref,
@@ -202,6 +202,10 @@ class App {
     return this.signIn('/ui/api/auth?guest=true', { failure: this.t('error.auth.guest') });
   }
 
+  signInLocally(): Promise<void> {
+    return this.signIn('/ui/api/auth?local=true', {});
+  }
+
   private async signIn(url: string, { headers = {}, body, failure = this.t('error.auth.failed') }: { headers?: Record<string, string>; body?: object; failure?: string }): Promise<void> {
     if (this.pending) return;
     this.preferenceSync.detach();
@@ -212,7 +216,7 @@ class App {
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
+        headers: signInHeaders(body ? { ...headers, 'Content-Type': 'application/json' } : headers),
         body: body && JSON.stringify(body),
       });
       const payload = await response.json();

@@ -30,6 +30,8 @@ type Handler struct {
 	devMode      bool
 	sessions     *SessionStore
 	otp          *otp.Store
+	codeSignIn   bool
+	localUserID  int64
 	audio        *audioHandler
 	adminStatus  AdminReminderStatusSource
 	adminTrigger AdminReminderTrigger
@@ -92,7 +94,14 @@ type Params struct {
 	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
 	TrustForwardedFor bool
 	OTP               *otp.Store
-	AdminTelegramID   int64
+	// CodeSignIn says a login code can be obtained (from the bot or the dev
+	// console), so the sign-in page offers the code form.
+	CodeSignIn bool
+	// LocalUserID signs every visitor into this account with one tap; 0 turns
+	// it off. Anyone who can reach the server gets in, so pair it with a
+	// localhost-only listen address or a sign-in in front of the app.
+	LocalUserID     int64
+	AdminTelegramID int64
 	// AdminReminder status/trigger are optional; nil disables that side of the
 	// admin page (e.g. reminders off while the feature flag is set).
 	AdminReminderStatus  AdminReminderStatusSource
@@ -122,6 +131,9 @@ type Params struct {
 func newHandler(p Params) (*Handler, error) {
 	if p.Sessions == nil {
 		return nil, fmt.Errorf("newHandler: sessions must not be nil")
+	}
+	if p.LocalUserID < 0 || (p.LocalUserID > 0 && !p.Allowlist.IsAuthorized(p.LocalUserID)) {
+		return nil, fmt.Errorf("newHandler: local user ID must be positive and allowed")
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
 	if p.Quiz != nil {
@@ -201,6 +213,8 @@ func newHandler(p Params) (*Handler, error) {
 		devMode:           p.DevMode,
 		sessions:          p.Sessions,
 		otp:               p.OTP,
+		codeSignIn:        p.CodeSignIn,
+		localUserID:       p.LocalUserID,
 		audio:             newAudioHandler(p.AudioDir),
 		adminStatus:       p.AdminReminderStatus,
 		adminTrigger:      p.AdminReminderTrigger,
