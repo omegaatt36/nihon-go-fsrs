@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
-  import { localizedCounterMeaning } from '../i18n';
+  import { localizedCounterMeaning, localizedKanjiMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
   import NextButton from '../components/NextButton.svelte';
@@ -30,14 +30,17 @@
   const kicker = $derived.by(() => {
     const labels = app.labels;
     const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' ? (q.Lesson ? app.t('quiz.kicker.lesson', { lesson: q.Lesson }) : '') : q.Set === 'all' ? labels.vset?.all : q.Set?.toUpperCase();
-    const how = kind === 'sentence' || kind === 'order' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : '';
+    const how = kind === 'sentence' || kind === 'order' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : kind === 'kanji' ? labels.kdir?.[direction] : '';
     return [q.FromDueQueue ? app.t('quiz.kicker.due') : '', app.isRetry ? app.t('quiz.kicker.retry') : '', app.kindTitle(kind), kind === 'kana' ? labels.mode?.[q.Mode ?? ''] : '', where, how].filter(Boolean).join(' · ');
   });
 
   const counterMeaning = $derived(localizedCounterMeaning(q.Counter, q.Meaning, app.locale));
+  // Picking or writing a kanji starts from its readings, with the meaning as the clue.
+  const kanjiFromReadings = $derived(kind === 'kanji' && direction !== 'read');
+  const kanjiMeaning = $derived(localizedKanjiMeaning(q.Kanji, app.locale));
 
   // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
-  const writing = $derived(kind === 'kana' && direction === 'writing');
+  const writing = $derived((kind === 'kana' && direction === 'writing') || (kind === 'kanji' && direction === 'write'));
   const listeningBlocked = $derived(!result && direction === 'listening' && !app.listeningReady);
   const autoDelay = $derived(kind === 'kana' ? 900 : 2600);
 </script>
@@ -49,7 +52,7 @@
     <input type="checkbox" checked={app.prefs.autoNext} onchange={(event) => app.setPrefs({ autoNext: event.currentTarget.checked })} />
   </label>
 
-  <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana'} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
+  <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
     {#if q.PromptAudio && direction === 'listening'}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={q.Word?.Kana ?? q.Glyph ?? ''} big />
       <p class="hint">{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
@@ -67,6 +70,9 @@
     {:else if kind === 'counter'}
       <p>{q.Prompt}</p>
       {#if counterMeaning}<p class="hint">{app.t('quiz.counterHint', { meaning: counterMeaning })}</p>{/if}
+    {:else if kanjiFromReadings}
+      <p>{q.Prompt}</p>
+      {#if kanjiMeaning}<p class="hint">{app.t('quiz.kanjiMeaningHint', { meaning: kanjiMeaning })}</p>{/if}
     {:else if glossPrompt}
       <Gloss text={q.Prompt} />
     {:else if translationPrompt}

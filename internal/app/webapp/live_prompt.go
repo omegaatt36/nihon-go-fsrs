@@ -90,6 +90,8 @@ func kindTitleEN(kind domain.ItemKind) string {
 		return "Word Order"
 	case domain.ItemCounter:
 		return "Numbers & Counters"
+	case domain.ItemKanji:
+		return "Kanji"
 	default:
 		return "Kana"
 	}

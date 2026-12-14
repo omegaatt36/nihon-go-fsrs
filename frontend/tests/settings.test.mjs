@@ -63,17 +63,17 @@ test('new learners advance manually unless they explicitly enable automatic adva
 });
 
 test('review covers every drill until the learner leaves one out', () => {
-  withStorage({}, () => assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter']));
+  withStorage({}, () => assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['verb', 'bogus', 'vocab', 'vocab'] }) }, () => {
     assert.deepEqual(loadPrefs().reviewKinds, ['vocab', 'verb']);
   });
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: [] }) }, () => assert.deepEqual(loadPrefs().reviewKinds, []));
-  withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: 'kana' }) }, () => assert.equal(loadPrefs().reviewKinds.length, 10));
+  withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: 'kana' }) }, () => assert.equal(loadPrefs().reviewKinds.length, 11));
 });
 
 test('a review list saved before newer drills existed takes them in only when it held every drill', () => {
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['kana', 'vocab', 'verb', 'particle', 'cloze'] }) }, () => {
-    assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter']);
+    assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']);
   });
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['kana', 'vocab', 'particle', 'cloze'] }) }, () => {
     assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'particle', 'cloze']);
@@ -81,7 +81,7 @@ test('a review list saved before newer drills existed takes them in only when it
 });
 
 test('the review URL names the drills only when some are left out', () => {
-  assert.equal(reviewHref(['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter']), '/ui/quiz?kind=due');
+  assert.equal(reviewHref(['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']), '/ui/quiz?kind=due');
   assert.equal(reviewHref(['vocab', 'verb']), '/ui/quiz?kind=due&only=vocab&only=verb');
 });
 
@@ -119,6 +119,11 @@ test('the home focus is kept as a string and defaults to none', () => {
   withStorage({}, () => assert.equal(loadPrefs().focus, ''));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ focus: 'course:3' }) }, () => assert.equal(loadPrefs().focus, 'course:3'));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ focus: 5 }) }, () => assert.equal(loadPrefs().focus, ''));
+});
+
+test('the kanji drill keeps its direction and level in the quiz URL', () => {
+  assert.equal(quizHref(normalizeSettings({}), 'kanji'), '/ui/quiz?kind=kanji&direction=read&set=n5');
+  assert.equal(quizHref(normalizeSettings({ kanji: { direction: 'write', set: 'all' } }), 'kanji'), '/ui/quiz?kind=kanji&direction=write&set=all');
 });
 
 test('the counters drill keeps its group in the quiz URL', () => {

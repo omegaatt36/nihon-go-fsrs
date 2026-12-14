@@ -31,6 +31,7 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 		AdjectiveQuiz: quizzes.Adjective,
 		ParticleQuiz:  quizzes.Particle,
 		ClozeQuiz:     quizzes.Cloze,
+		KanjiQuiz:     quizzes.Kanji,
 		Scheduler:     practice.NewScheduler(store),
 		Courses:       store,
 		Catalog:       cat,

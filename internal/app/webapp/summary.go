@@ -117,6 +117,8 @@ func summaryAgainHref(r *http.Request) string {
 		return orderNextHref(courseScope{}, false)
 	case "counter":
 		return counterNextHref(counterGroupOf(r.PostFormValue("group")))
+	case "kanji":
+		return kanjiNextHref(domain.KanjiDirection(r.PostFormValue("direction")).Default(), kanjiSetOf(r.PostFormValue("set")))
 	case "due":
 		only, _ := parseOnly(r.PostForm["only"])
 		return dueNextHref(only...)

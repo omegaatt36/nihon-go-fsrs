@@ -27,6 +27,8 @@ func kindTitle(kind domain.ItemKind) string {
 		return "排語序"
 	case domain.ItemCounter:
 		return "數字量詞"
+	case domain.ItemKanji:
+		return "漢字"
 	default:
 		return "五十音"
 	}
@@ -92,6 +94,11 @@ var appLabelsTable = map[string]any{
 		domain.CounterTime:      domain.CounterTime.Label(),
 		domain.CounterNumbers:   domain.CounterNumbers.Label(),
 	},
+	"kdir": map[domain.KanjiDirection]string{
+		domain.KanjiRead:  domain.KanjiRead.Label(),
+		domain.KanjiPick:  domain.KanjiPick.Label(),
+		domain.KanjiWrite: domain.KanjiWrite.Label(),
+	},
 	// Shared interface labels.
 	"ui": map[string]string{
 		"kana":             kindTitle(domain.ItemKana),
@@ -104,6 +111,7 @@ var appLabelsTable = map[string]any{
 		"grammar":          kindTitle(domain.ItemGrammar),
 		"order":            kindTitle(domain.ItemOrder),
 		"counter":          kindTitle(domain.ItemCounter),
+		"kanji":            kindTitle(domain.ItemKanji),
 		"inputTag":         " · 輸入",
 		"questions":        "題",
 		"streak":           "連對",

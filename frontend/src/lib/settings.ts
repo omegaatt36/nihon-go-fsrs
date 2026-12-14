@@ -17,9 +17,10 @@ export interface Settings {
   /** The word-order drill follows the textbook's current lesson too. */
   order: Record<string, never>;
   counter: { group: string };
+  kanji: { direction: string; set: string };
 }
 
-export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter'];
+export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji'];
 
 // The drills that existed before the adjective drill. A stored review list holding all of
 // them was saved as "every drill", so a drill added later joins it instead of staying out.
@@ -51,6 +52,7 @@ export const defaultSettings: Settings = {
   grammar: {},
   order: {},
   counter: { group: 'all' },
+  kanji: { direction: 'read', set: 'n5' },
 };
 
 export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '', locale: '' };
@@ -104,6 +106,7 @@ export function normalizeSettings(stored: unknown): Settings {
     grammar: {},
     order: {},
     counter: merge(defaultSettings.counter, section('counter')),
+    kanji: merge(defaultSettings.kanji, section('kanji')),
   };
 }
 
@@ -204,6 +207,7 @@ const ORDER: Record<string, string[]> = {
   vbform: ['masu', 'te', 'ta', 'nai', 'potential', 'volitional', 'conditional', 'passive', 'causative'],
   adjform: ['negative', 'past', 'past_negative', 'te', 'adverb', 'conditional'],
   cgroup: ['all', 'things', 'time', 'numbers'],
+  kdir: ['read', 'pick', 'write'],
 };
 
 /** The options of one label group as [value, label] pairs in teaching order. */

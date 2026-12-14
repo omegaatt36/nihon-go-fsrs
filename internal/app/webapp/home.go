@@ -139,6 +139,9 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		cards = append(cards, homeCard(domain.ItemOrder, kindTitle(domain.ItemOrder), dueCounts, hasDueRepo, progress))
 	}
 	cards = append(cards, homeCard(domain.ItemCounter, kindTitle(domain.ItemCounter), dueCounts, hasDueRepo, h.counterProgress(r.Context(), userID)))
+	if h.kanjiQuiz != nil {
+		cards = append(cards, homeCard(domain.ItemKanji, kindTitle(domain.ItemKanji), dueCounts, hasDueRepo, h.kanjiProgress(r.Context(), userID, domain.SetN5)))
+	}
 	learningState, todayAnswers := h.homeLearningState(r, userID, now, plan, cards, hasDueRepo && planErr == nil, total)
 	newLimit := wordPathLimit(plan, planAvailable)
 	progress, progressOK := h.loadWordProgress(r.Context(), userID)

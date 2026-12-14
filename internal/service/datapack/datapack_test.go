@@ -185,3 +185,27 @@ func writePackJSON(t *testing.T, path string, v any) {
 		t.Fatal(err)
 	}
 }
+
+func TestLoadKanjiPackKeepsStarterGlosses(t *testing.T) {
+	dir := t.TempDir()
+	writePackJSON(t, filepath.Join(dir, "kanji.json"), []domain.Kanji{
+		{Char: "日", On: []string{"ニチ", "ジツ"}, Kun: []string{"ひ"}, MeaningEN: "day; sun", Strokes: 4, Level: domain.LevelN5},
+		{Char: "鬱", On: []string{"ウツ"}, MeaningEN: "gloom", Strokes: 29, Level: domain.LevelN1},
+	})
+	loaded, err := datapack.Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	kanji := loaded.Catalog.Kanji
+	if len(kanji) != len(domain.StarterKanji)+1 || kanji[0].Char != "日" || kanji[1].Char != "鬱" {
+		t.Fatalf("kanji pool starts %v (len %d), want the pack first with the starter set appended", kanji[:2], len(kanji))
+	}
+	if kanji[0].Meaning == "" || kanji[0].MeaningEN != "day; sun" {
+		t.Errorf("日 = %+v, want the pack's English with the starter's Chinese gloss", kanji[0])
+	}
+
+	empty, err := datapack.Load("")
+	if err != nil || len(empty.Catalog.Kanji) != len(domain.StarterKanji) {
+		t.Errorf("no pack: %d kanji, want the starter set", len(empty.Catalog.Kanji))
+	}
+}
