@@ -174,7 +174,9 @@ func weakMark(weak map[string]struct{}, key string) string {
 
 // pickNew returns an item never answered in this direction. An item the learner
 // already met (another direction, or reserved earlier) costs no daily slot and
-// goes first; otherwise one random unseen item must win a slot from the daily plan.
+// goes first; otherwise one unseen item must win a slot from the daily plan.
+// Kana follow the pool's table order (あいうえお before dakuon, yoon and loanword
+// sounds) because beginners learn them in that sequence; other kinds pick at random.
 // ok=false on repository error, when every item is seen, or when no slot is left.
 func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemKind, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
 	introduced, err := s.repo.IntroducedKeys(ctx, userID, kind)
@@ -193,16 +195,23 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemK
 		}
 	}
 	if len(met) > 0 {
-		return met[s.randIntN(len(met))], true
+		return s.pickIntro(kind, met), true
 	}
 	if len(unmet) == 0 {
 		return "", false
 	}
-	key := unmet[s.randIntN(len(unmet))]
+	key := s.pickIntro(kind, unmet)
 	if ok, err := s.repo.IntroduceItem(ctx, userID, kind, key, now); err != nil || !ok {
 		return "", false
 	}
 	return key, true
+}
+
+func (s *Scheduler) pickIntro(kind domain.ItemKind, keys []string) string {
+	if kind == domain.ItemKana {
+		return keys[0]
+	}
+	return keys[s.randIntN(len(keys))]
 }
 
 // pickSeen returns a uniformly random item already answered in this direction:
