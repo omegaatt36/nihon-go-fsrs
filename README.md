@@ -41,6 +41,7 @@ Without any external files, `nihon-go-fsrs` boots cleanly with:
 - Built-in `StarterWords` (~200 beginner words tagged for verb & adjective drills)
 - Built-in number & counter drills
 - Built-in `StarterKanji` (~100 N5 kanji written for this project) for the kanji drill
+- A JLPT-style mock test (kanji reading and writing in kanji from the built-in words; the context and grammar parts appear when `cloze.json` / `particles.json` are present)
 - Built-in N5 分級短文 (12 original graded passages) + Global Voices 日本語 RSS (CC BY 3.0)
 - User-imported textbook courses (`我的課本`) and sentence / word-order drills
 
