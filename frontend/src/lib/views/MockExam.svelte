@@ -14,6 +14,7 @@
   let now = $state(Date.now());
 
   const current = $derived(questions[index]);
+  const twoColumns = $derived(!!current && current.Options.every((option) => [...option].length <= 5));
   const seconds = $derived(startedAt ? (now - startedAt) / 1000 : 0);
   const overTime = $derived(seconds > data.Minutes * 60);
   const sentence = $derived(current ? splitBlank(current.Prompt) : null);
@@ -33,6 +34,9 @@
 
   function pick(option: string): void {
     choices[index] = option;
+    if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.opts')) {
+      document.activeElement.blur();
+    }
     if (index < questions.length - 1) index += 1;
   }
 
@@ -42,10 +46,16 @@
 
   function onKey(event: KeyboardEvent): void {
     if (!startedAt || !current || app.pending || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, a')) return;
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
     if (/^[1-4]$/.test(event.key)) {
       const option = current.Options[Number(event.key) - 1];
       if (option !== undefined) pick(option);
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      index -= 1;
+    } else if (event.key === 'ArrowRight' && index < questions.length - 1) {
+      event.preventDefault();
+      index += 1;
     }
   }
 </script>
@@ -94,7 +104,7 @@
     {/if}
   </section>
 
-  <div class="opts two" role="group" aria-label={app.t('quiz.optionsAria')}>
+  <div class="opts" class:two={twoColumns} role="group" aria-label={app.t('quiz.optionsAria')}>
     {#each current.Options as option, i}
       <button class="opt" class:on={choices[index] === option} aria-pressed={choices[index] === option} disabled={app.pending} onclick={() => pick(option)}>
         <kbd aria-hidden="true">{i + 1}</kbd><span lang="ja">{option}</span>

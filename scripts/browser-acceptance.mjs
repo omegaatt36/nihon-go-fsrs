@@ -27,7 +27,7 @@ const errors = [];
 try {
   server = spawn(resolve('build/web'), ['--dev-mode', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
-  browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
   await until(() => existsSync(activePort), 'Chrome did not start');
   const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
@@ -63,11 +63,14 @@ try {
     await until(() => evaluate(`!document.querySelector('main[aria-busy="true"]')`), 'UI remained busy');
     assert.ok(await evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
   };
+  const openMoreTools = () => evaluate(`(() => { const d = document.querySelector('details.card.more'); if (d) d.open = true; })()`);
   const goto = async path => { await send('Page.navigate', { url: origin + path }); await until(() => evaluate('document.readyState === "complete"'), 'page did not load'); };
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['zh-TW', 'zh'] });
+    Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'zh-TW' });
     const originalFetch = window.fetch.bind(window);
     window.liveTrack = { enabled: true, stopped: false, stop() { this.stopped = true; } };
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
@@ -127,11 +130,12 @@ try {
   await goto('/ui/');
   await waitText('以訪客開始');
   await clickText('以訪客開始');
-  await waitText('開始你的第一回合');
+  await waitText('訓練主題');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'mobile horizontal overflow');
   console.log('PASS fresh guest and mobile home');
 
-  await clickText('日文新聞閱讀');
+  await openMoreTools();
+  await clickText('日文閱讀');
   await waitText('N5 分級短文');
   await clickText('日本の秋');
   await waitText('目前選擇第 1 / 2 句');
@@ -186,12 +190,12 @@ try {
   await clickText('文章列表');
   await clickText('Global Voices 日本語');
   await clickText('日本の秋');
-  await waitText('讀音自動產生');
+  await waitText('由字典自動產生');
   assert.ok(await evaluate('document.querySelectorAll(".reading-text ruby rt").length > 0'), 'progress crossed source boundary');
   assert.ok((await text()).includes('CC BY 3.0'), 'license credit missing');
   await clickText('文章列表');
   await clickText('首頁');
-  await waitText('開始你的第一回合');
+  await waitText('訓練主題');
   console.log('PASS reading source switch, ruby, saved position, AI retry, article revision recovery and attribution');
 
   await goto('/ui/live');
@@ -273,8 +277,9 @@ try {
   console.log('PASS filtered paginated browse return and scroll');
 
   await goto('/ui/home');
-  await waitText('開始你的第一回合');
-  await clickText('開始五十音練習');
+  await waitText('訓練主題');
+  await openMoreTools();
+  await clickText('五十音');
   await waitText('我不知道');
   assert.equal(await evaluate('document.querySelector(".round-auto input").checked'), false, 'new account must default to manual advancement');
   await clickText('我不知道');
@@ -299,6 +304,38 @@ try {
   await clickText('回首頁');
   await waitText('今天已練習');
   console.log('PASS wrong answer, reduced-motion auto-next, summary, retry, home guidance');
+
+  await goto('/ui/courses');
+  await waitText('我的課本');
+  assert.equal((await text()).includes('找不到頁面'), false, '/ui/courses hit 404');
+
+  await goto('/ui/quiz?kind=kanji&direction=pick&set=n5');
+  await until(() => evaluate('!!document.querySelector(".opt") && !!window.lastQuestion?.Kanji?.Char && window.lastQuestion?.Direction === "pick"'), 'kanji quiz did not load');
+  assert.equal(await evaluate('(() => { const h = document.querySelector(".prompt .hint")?.textContent ?? ""; return h.includes(window.lastQuestion.Kanji.Char); })()'), false, 'kanji meaning hint leaked the answer char');
+
+  await goto('/ui/mock?set=n5');
+  await waitText('JLPT N5 模擬考');
+  await clickText('開始作答');
+  await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("1/")'), 'mock Q1 missing');
+  await click('.opt');
+  await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("2/")'), 'mock Q2 missing');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '2', text: '2' });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: '2', text: '2' });
+  await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("3/")'), 'mock Q3 missing');
+  await evaluate('window.confirm = () => true');
+  await clickText('交卷');
+  await waitText('模擬考成績');
+
+  await goto('/ui/preferences');
+  await waitText('介面語言');
+  await click('input[type="radio"][value="en"]');
+  await waitText('Auto-play audio');
+  await send('Page.reload');
+  await waitText('Auto-play audio');
+  await click('input[type="radio"][value="zh-TW"]');
+  await waitText('自動播放語音');
+  console.log('PASS direct SPA routes, kanji leak check, mock keyboard flow, and i18n switch');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();

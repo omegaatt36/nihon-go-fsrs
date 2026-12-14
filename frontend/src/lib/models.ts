@@ -502,7 +502,7 @@ export type Envelope =
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }
   | { view: 'preferences' | 'live'; data: null }
-  | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable'; data: null }
+  | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable'; data: null }
   | { view: QuestionView; data: Question }
   | { view: ResultView; data: Result }
   | { view: 'summary'; data: SummaryData }

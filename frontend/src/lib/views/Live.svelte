@@ -19,6 +19,12 @@
   const remaining = $derived(Math.max(0, Math.ceil((expires - now) / 1000)));
   const retryRemaining = $derived(Math.max(0, Math.ceil((retryAt - now) / 1000)));
   const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const splitClock = (template: string): [string, string] => {
+    const i = template.indexOf('{clock}');
+    return i < 0 ? [template, ''] : [template.slice(0, i), template.slice(i + '{clock}'.length)];
+  };
+  const remainingParts = $derived(splitClock(app.t('live.remaining')));
+  const retryParts = $derived(splitClock(app.t('live.retryAfter')));
 
   const ui: LiveUI = {
     status(key) {
@@ -59,8 +65,8 @@
 <section class="card voice-panel" aria-label={app.t('live.panelAria')}>
   <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
   <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
-  {#if running && expires}<p class="hint">{app.t('live.remaining', { clock: clock(remaining) })}</p>{/if}
-  {#if retryRemaining > 0}<p class="hint">{app.t('live.retryAfter', { clock: clock(retryRemaining) })}</p>{/if}
+  {#if running && expires}<p class="hint">{remainingParts[0]}<strong>{clock(remaining)}</strong>{remainingParts[1]}</p>{/if}
+  {#if retryRemaining > 0}<p class="hint">{retryParts[0]}<strong>{clock(retryRemaining)}</strong>{retryParts[1]}</p>{/if}
   <div class="controls">
     {#if connected}
       <button class="btn" aria-pressed={muted} onclick={() => { muted = !muted; muteLive(muted); }}>{muted ? app.t('live.btnUnmute') : app.t('live.btnMute')}</button>
@@ -92,7 +98,7 @@
 
 <style>
   .voice-panel { text-align: center; margin-top: 1rem; }
-  .voice-icon { display: grid; place-items: center; margin: .25rem auto 1rem; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 2rem; }
+  .voice-icon { display: grid; place-items: center; margin: .25rem auto 1rem; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: 2rem; }
   .voice-icon.active { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .4rem var(--surface-2); }
   .voice-status { min-height: 3em; overflow-wrap: anywhere; }
   .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 1rem 0; }
