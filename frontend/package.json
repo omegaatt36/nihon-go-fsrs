@@ -1,0 +1,29 @@
+{
+  "name": "nihon-go-fsrs-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "imports": {
+    "#lib": "./src/lib",
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "check": "svelte-kit sync && svelte-check --tsgo --tsconfig ./tsconfig.json",
+    "build": "vite build",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "precheck": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('.svelte-kit/.svelte-check', { recursive: true, force: true });\""
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "4.0.1",
+    "@sveltejs/kit": "3.5.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "svelte": "5.60.2",
+    "svelte-check": "4.7.9",
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
+  }
+}

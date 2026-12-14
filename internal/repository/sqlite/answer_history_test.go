@@ -1,0 +1,145 @@
+package sqlite
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func TestAnswersSinceReturnsScopedHistory(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	early := time.Date(2026, 1, 10, 9, 0, 0, 0, time.UTC)
+	late := early.Add(2 * time.Hour)
+
+	first := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", LastSeen: early, DueAt: early}
+	firstNext := first
+	firstNext.Correct = 1
+	if err := s.RecordAnswer(ctx, first, firstNext, true, domain.InputChoice, true); err != nil {
+		t.Fatal(err)
+	}
+	second := firstNext
+	second.LastSeen = late
+	second.Wrong = 1
+	if err := s.RecordAnswer(ctx, firstNext, second, false, domain.InputType, false); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := s.AnswersSince(ctx, 1, early)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("AnswersSince = %+v, want two rows", rows)
+	}
+	if !rows[0].Correct || rows[0].InputMode != domain.InputChoice || !rows[0].IsNew {
+		t.Errorf("first row = %+v, want correct/choice/new", rows[0])
+	}
+	if rows[1].Correct || rows[1].InputMode != domain.InputType || rows[1].IsNew {
+		t.Errorf("second row = %+v, want wrong/type/not-new", rows[1])
+	}
+
+	if rows, err := s.AnswersSince(ctx, 1, late.Add(time.Second)); err != nil || len(rows) != 0 {
+		t.Errorf("AnswersSince after cutoff = %+v, %v; want none", rows, err)
+	}
+	if rows, err := s.AnswersSince(ctx, 2, early); err != nil || len(rows) != 0 {
+		t.Errorf("AnswersSince for another user = %+v, %v; want none", rows, err)
+	}
+}
+
+func TestAnswerReceiptIsAtomicAndUserScoped(t *testing.T) {
+	s := openTestStore(t)
+	ctx := t.Context()
+	now := time.Now()
+	p := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", LastSeen: now, DueAt: now}
+	next := p
+	next.Wrong = 1
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER fail_answer BEFORE INSERT ON answer_history BEGIN SELECT RAISE(ABORT, 'failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordAnswerOnce(ctx, p, next, false, domain.InputChoice, true, "attempt", "answer"); err == nil {
+		t.Fatal("expected transaction failure")
+	}
+	if found, err := s.AnswerRecorded(ctx, 1, "attempt", "answer"); err != nil || found {
+		t.Fatalf("failed receipt survived: %v, %v", found, err)
+	}
+	if _, found, err := s.Get(ctx, 1, domain.ItemKana, "forward", "あ"); err != nil || found {
+		t.Fatalf("failed progress survived: %v, %v", found, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER fail_answer`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordAnswerOnce(ctx, p, next, false, domain.InputChoice, true, "attempt", "answer"); err != nil {
+		t.Fatal(err)
+	}
+	next.Wrong = 2
+	if err := s.RecordAnswerOnce(ctx, p, next, false, domain.InputChoice, false, "attempt", "answer"); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.Get(ctx, 1, domain.ItemKana, "forward", "あ")
+	if err != nil || got.Wrong != 1 {
+		t.Fatalf("replay changed progress: %+v, %v", got, err)
+	}
+	rows, err := s.AnswersSince(ctx, 1, now.Add(-time.Second))
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("replay changed history: %+v, %v", rows, err)
+	}
+	if _, err := s.AnswerRecorded(ctx, 1, "attempt", "different answer"); err == nil {
+		t.Fatal("reused request ID accepted different answer")
+	}
+	if found, err := s.AnswerRecorded(ctx, 2, "attempt", "answer"); err != nil || found {
+		t.Fatalf("receipt leaked across users: %v, %v", found, err)
+	}
+}
+
+func TestRecallBaselineIncludesExtraPractice(t *testing.T) {
+	s := openTestStore(t)
+	ctx := t.Context()
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	prev := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
+	if err := s.Upsert(ctx, prev); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordPractice(ctx, prev, domain.InputChoice, now.Add(-time.Minute), "extra", "extra"); err != nil {
+		t.Fatal(err)
+	}
+	next := prev
+	next.LastSeen = now
+	next.Correct = 1
+	if err := s.RecordAnswer(ctx, prev, next, true, domain.InputChoice, false); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.RecallReport(ctx, 1, now)
+	if err != nil || report.NextDay.Total != 0 || report.ThreeDays.Total != 0 {
+		t.Fatalf("one-minute recall counted as delayed recall: %+v, %v", report, err)
+	}
+}
+
+func TestAnswerHistoryRecallAndIsolation(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	p := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
+	next := p
+	next.LastSeen = now
+	next.Correct = 1
+	if err := s.RecordAnswer(ctx, p, next, true, domain.InputType, false); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.RecallReport(ctx, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.NextDay.Total != 1 || report.NextDay.Correct != 1 || report.ThreeDays.Total != 0 {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+	other, err := s.RecallReport(ctx, 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.NextDay.Total != 0 {
+		t.Fatalf("other user: %+v", other)
+	}
+}

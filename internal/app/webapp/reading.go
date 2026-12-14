@@ -1,0 +1,57 @@
+package webapp
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
+)
+
+type readingView struct {
+	Sources   []reading.Source
+	Feed      reading.Feed
+	Article   *reading.Article
+	AIAllowed bool
+}
+
+func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	source := r.URL.Query().Get("source")
+	if source == "" {
+		source = "n5"
+	}
+	feed, err := h.reading.Load(r.Context(), source)
+	if errors.Is(err, reading.ErrSource) {
+		renderError(w, r, http.StatusBadRequest, "未知的文章來源。")
+		return
+	}
+	if err != nil {
+		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
+	}
+	view := readingView{Sources: h.reading.Sources(), Feed: feed, AIAllowed: h.live != nil && h.liveAllowed(userID)}
+	if id := r.URL.Query().Get("id"); id != "" {
+		for _, article := range feed.Articles {
+			if article.ID == id {
+				view.Article = &article
+				break
+			}
+		}
+		if view.Article == nil {
+			renderError(w, r, http.StatusNotFound, "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。")
+			return
+		}
+	}
+	// Article bodies are only needed for the reader, not the list payload.
+	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)
+	for i := range view.Feed.Articles {
+		view.Feed.Articles[i].Sentences = nil
+		view.Feed.Articles[i].Translations = nil
+	}
+	if err := h.render(w, r, "reading", view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)
+	}
+}

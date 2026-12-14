@@ -1,0 +1,244 @@
+package webapp
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// sentenceQuizView asks for the Japanese sentence that says a textbook translation.
+type sentenceQuizView struct {
+	Direction string
+	Prompt    string
+	Answer    string
+	Options   []string
+	ItemKey   string
+	Lesson    int
+	NextHref  string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+type sentenceAnswerView struct {
+	Correct bool
+	Picked  string
+	Answer  string
+	Prompt  string
+	// Speech is the sentence to synthesize: course sentences have no recorded clip.
+	Speech   string
+	NextHref string
+}
+
+// learnerSentences holds every translated example sentence of a learner's
+// courses, grouped by course, with the lesson each course has reached.
+type learnerSentences struct {
+	courses []domain.Course
+	catalog *domain.Catalog
+}
+
+func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learnerSentences, error) {
+	if h.courses == nil {
+		return learnerSentences{catalog: h.catalog}, nil
+	}
+	summaries, err := h.courses.Courses(ctx, userID)
+	if err != nil {
+		return learnerSentences{}, err
+	}
+	out := learnerSentences{
+		courses: make([]domain.Course, 0, len(summaries)),
+		catalog: h.catalog,
+	}
+	for _, s := range summaries {
+		c, found, err := h.courses.Course(ctx, userID, s.ID)
+		if err != nil {
+			return learnerSentences{}, err
+		}
+		if found {
+			out.courses = append(out.courses, c)
+		}
+	}
+	return out, nil
+}
+
+// reached returns the sentences of every course up to the lesson it has reached.
+func (l learnerSentences) reached() []domain.CourseSentence {
+	var out []domain.CourseSentence
+	for _, c := range l.courses {
+		out = append(out, c.Sentences(c.CurrentLesson, false)...)
+	}
+	return out
+}
+
+// all returns every sentence of every course, reached or not.
+func (l learnerSentences) all() []domain.CourseSentence {
+	var out []domain.CourseSentence
+	for _, c := range l.courses {
+		out = append(out, c.Sentences(maxLesson(c), false)...)
+	}
+	return out
+}
+
+// course returns all sentences of the course with the given ID.
+func (l learnerSentences) course(id int64) []domain.CourseSentence {
+	for _, c := range l.courses {
+		if c.ID == id {
+			return c.Sentences(maxLesson(c), false)
+		}
+	}
+	return nil
+}
+
+// find returns the sentence with the given progress key.
+func (l learnerSentences) find(key string) (domain.CourseSentence, bool) {
+	for _, s := range l.all() {
+		if s.ItemKey() == key {
+			return s, true
+		}
+	}
+	return domain.CourseSentence{}, false
+}
+
+func maxLesson(c domain.Course) int {
+	n := 0
+	for _, l := range c.Lessons {
+		n = max(n, l.Number)
+	}
+	return n
+}
+
+// sentenceKeys returns the progress keys of every sentence a learner can be asked.
+func (h *Handler) sentenceKeys(ctx context.Context, userID int64) map[string]struct{} {
+	sentences, err := h.loadLearnerSentences(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load course sentences", "error", err)
+		return map[string]struct{}{}
+	}
+	keys := map[string]struct{}{}
+	for _, s := range sentences.all() {
+		keys[s.ItemKey()] = struct{}{}
+	}
+	return keys
+}
+
+func sentenceNextHref(scope courseScope, scoped bool) string {
+	return "/ui/quiz?kind=sentence" + scopeQuery(scope, scoped)
+}
+
+// handleSentenceQuiz serves a sentence question from one course's lessons when
+// the URL names a course, otherwise from every course up to its current lesson.
+func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course sentences", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	query := r.URL.Query()
+	scope, scoped := parseCourseScope(query)
+	var pool []domain.CourseSentence
+	if scoped {
+		found := false
+		for _, c := range sentences.courses {
+			if c.ID == scope.Course {
+				pool, found = c.Sentences(scope.Lesson, scope.Only), true
+			}
+		}
+		if !found {
+			renderError(w, r, http.StatusNotFound, "course not found")
+			return
+		}
+	} else {
+		pool = sentences.reached()
+	}
+
+	pick := h.scheduler.SentencePicker(r.Context(), userID, time.Now())
+	if focus := query.Get("focus"); focus != "" {
+		pick = practice.FocusSentencePicker(focus)
+		if !scoped {
+			pool = sentences.all()
+		}
+	}
+	if len(pool) == 0 {
+		renderError(w, r, http.StatusNotFound, "no sentences to practise")
+		return
+	}
+	h.renderSentenceQuestion(w, r, sentences, pool, pick, sentenceNextHref(scope, scoped), false)
+}
+
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, sentences learnerSentences, pool []domain.CourseSentence, pick practice.SentencePickFunc, nextHref string, fromDueQueue bool) {
+	i := pick(pool)
+	ok := i >= 0 && i < len(pool)
+	var q practice.SentenceQuestion
+	if ok {
+		q, ok = practice.GenerateSentence(pool[i], sentences.course(pool[i].Course))
+	}
+	if !ok {
+		if fromDueQueue {
+			h.renderDueUnavailable(w, r)
+		} else {
+			h.renderPlanUnavailable(w, r)
+		}
+		return
+	}
+	if err := h.render(w, r, "sentence_quiz", sentenceQuizView{
+		Direction:    domain.SentenceCompose,
+		Prompt:       q.Prompt,
+		Answer:       q.Answer,
+		Options:      q.Options,
+		ItemKey:      q.Sentence.ItemKey(),
+		Lesson:       q.Sentence.Lesson,
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render sentence quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// handleSentenceAnswer scores the picked sentence against the learner's own course.
+func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course sentences", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	s, ok := sentences.find(r.PostFormValue("key"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	picked := r.PostFormValue("picked")
+	isCorrect := picked == s.JA
+
+	if !h.recordAnswer(w, r, userID, domain.ItemSentence, domain.SentenceCompose, s.ItemKey(), isCorrect, domain.InputChoice) {
+		return
+	}
+
+	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
+	nextHref := sentenceNextHref(courseScope{}, false)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+	if err := h.render(w, r, "sentence_result", sentenceAnswerView{
+		Correct:  isCorrect,
+		Picked:   picked,
+		Answer:   s.JA,
+		Prompt:   s.ZH,
+		Speech:   s.JA,
+		NextHref: nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render sentence result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}

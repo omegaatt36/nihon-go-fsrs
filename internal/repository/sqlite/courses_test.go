@@ -1,0 +1,138 @@
+package sqlite
+
+import (
+	"context"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func testCourse(title string, words ...string) domain.Course {
+	c := domain.Course{Title: title, CurrentLesson: 1}
+	for i, w := range words {
+		c.Lessons = append(c.Lessons, domain.CourseLesson{Number: i + 1, Title: "第" + w, Entries: []domain.CourseEntry{
+			{Word: w, Reading: "よみ", Meaning: "意思", POS: "名詞", ItemKey: w + "\tよみ"},
+			{Word: "未收錄", Reading: "みしゅうろく"},
+		}, Examples: []domain.CourseExample{{JA: w + "です。", ZH: "是" + w + "。"}}})
+	}
+	return c
+}
+
+func TestCourseRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+
+	id, err := s.SaveCourse(ctx, 7, testCourse("課本", "一", "二"), true)
+	if err != nil {
+		t.Fatalf("SaveCourse: %v", err)
+	}
+	list, err := s.Courses(ctx, 7)
+	if err != nil {
+		t.Fatalf("Courses: %v", err)
+	}
+	want := domain.CourseSummary{ID: id, Title: "課本", CurrentLesson: 1, Lessons: 2, Entries: 4, Matched: 2}
+	if len(list) != 1 || list[0] != want {
+		t.Fatalf("Courses = %+v, want [%+v]", list, want)
+	}
+
+	c, ok, err := s.Course(ctx, 7, id)
+	if err != nil || !ok {
+		t.Fatalf("Course: ok=%v err=%v", ok, err)
+	}
+	if len(c.Lessons) != 2 || c.Lessons[1].Title != "第二" || c.Lessons[1].Entries[0].ItemKey != "二\tよみ" || c.Lessons[1].Entries[1].Word != "未收錄" {
+		t.Errorf("Course = %+v, want both lessons with entries in order", c)
+	}
+	if c.Lessons[1].Entries[0].POS != "名詞" || len(c.Lessons[1].Examples) != 1 || c.Lessons[1].Examples[0].JA != "二です。" {
+		t.Errorf("lesson 2 = %+v, want pos and the example", c.Lessons[1])
+	}
+
+	if _, ok, _ := s.Course(ctx, 8, id); ok {
+		t.Error("another user loaded the course")
+	}
+	if ok, _ := s.SetCurrentLesson(ctx, 8, id, 2); ok {
+		t.Error("another user moved the current lesson")
+	}
+	if ok, _ := s.DeleteCourse(ctx, 8, id); ok {
+		t.Error("another user deleted the course")
+	}
+}
+
+func TestCourseReimportKeepsCurrentLesson(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	id, err := s.SaveCourse(ctx, 7, testCourse("課本", "一", "二"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetCurrentLesson(ctx, 7, id, 2); err != nil || !ok {
+		t.Fatalf("SetCurrentLesson: ok=%v err=%v", ok, err)
+	}
+	again, err := s.SaveCourse(ctx, 7, testCourse("課本", "三"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != id {
+		t.Errorf("reimport id = %d, want the same course %d", again, id)
+	}
+	c, _, _ := s.Course(ctx, 7, id)
+	if c.CurrentLesson != 2 || len(c.Lessons) != 1 || c.Lessons[0].Entries[0].Word != "三" {
+		t.Errorf("Course after reimport = %+v, want lesson 2 kept and the new content only", c)
+	}
+}
+
+func TestCourseLessonImportReplacesOnlyThatLesson(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	id, err := s.SaveCourse(ctx, 7, testCourse("課本", "一", "二"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := testCourse("課本", "x", "新")
+	two.Lessons = two.Lessons[1:]
+	if again, err := s.SaveCourse(ctx, 7, two, false); err != nil || again != id {
+		t.Fatalf("SaveCourse lesson 2: id=%d err=%v, want the same course", again, err)
+	}
+	three := domain.Course{Title: "課本", CurrentLesson: 3, Lessons: []domain.CourseLesson{{Number: 3, Title: "第三"}}}
+	if _, err := s.SaveCourse(ctx, 7, three, false); err != nil {
+		t.Fatal(err)
+	}
+	c, _, _ := s.Course(ctx, 7, id)
+	if c.CurrentLesson != 1 || len(c.Lessons) != 3 || c.Lessons[0].Entries[0].Word != "一" || c.Lessons[1].Entries[0].Word != "新" || len(c.Lessons[1].Examples) != 1 || c.Lessons[2].Title != "第三" {
+		t.Errorf("Course = %+v, want lesson 1 kept, lesson 2 replaced and lesson 3 added", c)
+	}
+
+	fresh, err := s.SaveCourse(ctx, 7, three, false)
+	if err != nil || fresh != id {
+		t.Fatalf("re-adding lesson 3: id=%d err=%v", fresh, err)
+	}
+	other := domain.Course{Title: "另一本", CurrentLesson: 5, Lessons: []domain.CourseLesson{{Number: 5}}}
+	oid, err := s.SaveCourse(ctx, 7, other, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o, _, _ := s.Course(ctx, 7, oid); o.CurrentLesson != 5 {
+		t.Errorf("new course from one lesson starts at %d, want 5", o.CurrentLesson)
+	}
+}
+
+func TestDeleteCourse(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	id, err := s.SaveCourse(ctx, 7, testCourse("課本", "一"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.DeleteCourse(ctx, 7, id); err != nil || !ok {
+		t.Fatalf("DeleteCourse: ok=%v err=%v", ok, err)
+	}
+	if list, _ := s.Courses(ctx, 7); len(list) != 0 {
+		t.Errorf("Courses after delete = %+v, want none", list)
+	}
+	var left int
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM course_lessons) + (SELECT count(*) FROM course_entries) + (SELECT count(*) FROM course_examples)`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Errorf("%d lesson or entry rows left after delete", left)
+	}
+}

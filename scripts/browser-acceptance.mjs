@@ -1,0 +1,314 @@
+// Runs against an isolated dev server and Chrome profile. No npm dependencies.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'node:net';
+
+const chrome = process.env.CHROME_BIN ?? [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+].find(existsSync);
+assert.ok(chrome, 'Set CHROME_BIN to a Chrome or Chromium executable');
+const dir = mkdtempSync(join(tmpdir(), 'nihongo-acceptance-'));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(fn, message) {
+  for (let i = 0; i < 100; i++) { if (await fn()) return; await sleep(80); }
+  throw new Error(message);
+}
+const socket = createServer();
+await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
+const port = socket.address().port;
+await new Promise(resolve => socket.close(resolve));
+const origin = `http://127.0.0.1:${port}`;
+let server, browser, ws;
+const errors = [];
+try {
+  server = spawn(resolve('build/web'), ['--dev-mode', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
+  await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
+  browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  const activePort = join(dir, 'chrome', 'DevToolsActivePort');
+  await until(() => existsSync(activePort), 'Chrome did not start');
+  const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
+  const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
+  ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let id = 0;
+  const pending = new Map();
+  ws.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.id) {
+      const request = pending.get(message.id);
+      if (request) { clearTimeout(request.timer); pending.delete(message.id); message.error ? request.reject(new Error(JSON.stringify(message.error))) : request.resolve(message.result); }
+    } else if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
+  };
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const requestID = ++id;
+    const timer = setTimeout(() => { pending.delete(requestID); reject(new Error(`CDP timeout: ${method}`)); }, 10000);
+    pending.set(requestID, { resolve, reject, timer });
+    ws.send(JSON.stringify({ id: requestID, method, params }));
+  });
+  const evaluate = async expression => {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const text = () => evaluate('document.body.innerText');
+  const waitText = value => until(async () => (await text()).includes(value), `missing UI text: ${value}`);
+  const click = async selector => {
+    assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.click(); return true; })()`), `missing ${selector}`);
+  };
+  const clickText = async value => {
+    await until(() => evaluate(`!document.querySelector('main[aria-busy="true"]')`), 'UI remained busy');
+    assert.ok(await evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
+  };
+  const goto = async path => { await send('Page.navigate', { url: origin + path }); await until(() => evaluate('document.readyState === "complete"'), 'page did not load'); };
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const originalFetch = window.fetch.bind(window);
+    window.liveTrack = { enabled: true, stopped: false, stop() { this.stopped = true; } };
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+      getUserMedia: async () => ({ getTracks: () => [window.liveTrack], getAudioTracks: () => [window.liveTrack] })
+    } });
+    window.AudioContext = class {
+      audioWorklet = { addModule: async () => {} };
+      resume() { return Promise.resolve(); }
+      close() { return Promise.resolve(); }
+      createMediaStreamSource() { return { connect() {} }; }
+    };
+    window.AudioWorkletNode = class { port = {}; };
+    const NativeSocket = window.WebSocket;
+    window.WebSocket = class extends NativeSocket {
+      constructor(url, ...rest) {
+        if (!String(url).includes('generativelanguage.googleapis.com')) { super(url, ...rest); return; }
+        const socket = { readyState: 1, send() {
+          queueMicrotask(() => socket.onmessage?.({data: JSON.stringify({setupComplete: {}})}));
+          queueMicrotask(() => socket.onmessage?.({data: JSON.stringify({serverContent: {outputTranscription: {text: window.liveReply ?? 'こんにちは。一緒に練習しましょう。'}}})}));
+        }, close() {} };
+        queueMicrotask(() => socket.onopen?.());
+        return socket;
+      }
+    };
+    window.fetch = async (...args) => {
+      if (String(args[0]).includes('/api/live-token') && window.limitNextLive) {
+        window.limitNextLive = false;
+        return new Response('{}', {status: 429, headers: {'Retry-After': '2'}});
+      }
+      if (String(args[0]).includes('/api/live-token')) return new Response(JSON.stringify({token: 'fake', model: 'fake', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString()}));
+      if (String(args[0]).endsWith('/api/live')) return new Response(JSON.stringify({view: 'live', data: null}));
+      if (window.failPreferences && String(args[0]).includes('/api/preferences') && args[1]?.method === 'POST') return new Response('{}', {status: window.failPreferences});
+      if (String(args[0]).includes('/api/reading/ask')) {
+        window.lastReadingQuestion = Object.fromEntries(args[1].body);
+        if (window.readingRevision === 'second' && window.lastReadingQuestion.revision !== 'second') {
+          return new Response(JSON.stringify({error: '文章已更新，請重新載入後再選句。'}), {status: 409});
+        }
+        return new Response(JSON.stringify(window.failReadingQuestion ? {error: 'AI 暫時無法回答，請稍後重試。'} : {view: 'reading_answer', data: {Answer: '這裡的「は」用來提示主題。'}}), {status: window.failReadingQuestion ? 503 : 200});
+      }
+      if (String(args[0]).includes('/api/reading')) {
+        const params = new URL(String(args[0]), location.origin).searchParams;
+        const sources = [
+          {ID: 'n5', Name: 'N5 分級短文', URL: '', License: 'nihon-go-fsrs 原創短文', Notice: '分級短文閱讀', AutoRuby: false, Graded: true},
+          {ID: 'globalvoices', Name: 'Global Voices 日本語', URL: 'https://jp.globalvoices.org/', License: 'CC BY 3.0', Notice: '讀音自動產生', AutoRuby: true, Graded: false},
+        ];
+        const source = sources.find(s => s.ID === params.get('source')) ?? sources[0];
+        const revision = source.ID === 'n5' ? window.readingRevision ?? 'first' : 'first';
+        const article = {ID: 'reading-fixture', Revision: revision, Title: revision === 'second' ? '日本の秋（更新版）' : '日本の秋', URL: source.URL + 'test', Published: '2026-11-17T00:00:00Z', Authors: ['作者與譯者'], Categories: ['生活'], Minutes: 1,
+          Sentences: [[{Text: '日本', Reading: 'にほん'}, {Text: 'は秋です。', Reading: ''}], [{Text: '紅葉', Reading: 'こうよう'}, {Text: 'がきれいです。', Reading: ''}]]};
+        return new Response(JSON.stringify({view: 'reading', data: {Sources: sources, Feed: {Source: source, Articles: [{...article, Sentences: null}], FetchedAt: '2026-11-17T00:00:00Z', Stale: false, Warning: ''}, Article: params.has('id') ? article : null, AIAllowed: true}}));
+      }
+      const response = await originalFetch(...args);
+      if (String(args[0]).includes('/api/quiz')) response.clone().json().then(e => { window.lastQuestion = e.data; }).catch(() => {});
+      return response;
+    };
+  ` });
+  await goto('/ui/');
+  await waitText('以訪客開始');
+  await clickText('以訪客開始');
+  await waitText('開始你的第一回合');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'mobile horizontal overflow');
+  console.log('PASS fresh guest and mobile home');
+
+  await clickText('日文新聞閱讀');
+  await waitText('N5 分級短文');
+  await clickText('日本の秋');
+  await waitText('目前選擇第 1 / 2 句');
+  assert.ok(await evaluate('document.querySelectorAll(".reading-text ruby rt").length > 0'), 'reading ruby missing');
+  await click('.ruby-toggle input');
+  assert.equal(await evaluate('document.querySelectorAll(".reading-text ruby rt").length'), 0, 'ruby toggle failed');
+  await clickText('下一句');
+  await waitText('目前選擇第 2 / 2 句');
+  await send('Page.reload');
+  await waitText('目前選擇第 2 / 2 句');
+  assert.equal(await evaluate('document.querySelectorAll(".reading-text ruby rt").length'), 0, 'ruby preference lost after reload');
+  await clickText('上一句');
+  await evaluate('window.failReadingQuestion = true');
+  await clickText('解釋這一句');
+  await waitText('AI 暫時無法回答');
+  await evaluate('window.failReadingQuestion = false');
+  await clickText('重試這個問題');
+  await waitText('用來提示主題');
+  await clickText('斷句與助詞');
+  await until(() => evaluate('document.querySelectorAll(".tutor-answer").length === 2'), 'reading answer history lost');
+  await clickText('下一句');
+  assert.equal(await evaluate('document.querySelectorAll(".tutor-answer").length'), 0, 'answer crossed sentences');
+  await clickText('上一句');
+  assert.equal(await evaluate('document.querySelectorAll(".tutor-answer").length'), 2, 'answer history lost when returning');
+  assert.equal((await evaluate('window.lastReadingQuestion')).sentence, '0', 'AI asked about wrong sentence');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'reading mobile overflow');
+  assert.equal((await evaluate('window.lastReadingQuestion')).revision, 'first', 'question omitted the displayed article revision');
+  await evaluate('window.readingRevision = "second"');
+  await clickText('解釋這一句');
+  await waitText('文章已更新');
+  await clickText('下一句');
+  await waitText('目前選擇第 2 / 2 句');
+  assert.ok(await evaluate('[...document.querySelectorAll(".tutor button")].find(button => button.textContent.includes("解釋這一句")).disabled'), 'selecting another sentence allowed asking on stale content');
+  await evaluate('window.readingRevision = "first"');
+  await clickText('重新載入文章');
+  await until(() => evaluate('[...document.querySelectorAll(".tutor button")].some(button => !button.disabled && button.textContent.includes("解釋這一句"))'), 'reloading the original revision left questions disabled');
+  await evaluate('window.readingRevision = "second"');
+  await clickText('解釋這一句');
+  await waitText('文章已更新');
+  await clickText('重新載入文章');
+  await waitText('日本の秋（更新版）');
+  await clickText('上一句');
+  assert.equal(await evaluate('document.querySelectorAll(".tutor-answer").length'), 0, 'old answers carried over to a new article revision');
+  await clickText('解釋這一句');
+  await waitText('用來提示主題');
+  assert.equal((await evaluate('window.lastReadingQuestion')).revision, 'second', 'asking after reload still used the old revision');
+  await evaluate('document.querySelector(".tutor textarea").focus()');
+  await send('Input.insertText', { text: '𠮷'.repeat(500) });
+  await waitText('500 / 500 字');
+  await clickText('送出問題');
+  assert.equal((await evaluate('window.lastReadingQuestion')).question, '𠮷'.repeat(500), 'question was truncated by the browser');
+  await clickText('文章列表');
+  await clickText('Global Voices 日本語');
+  await clickText('日本の秋');
+  await waitText('讀音自動產生');
+  assert.ok(await evaluate('document.querySelectorAll(".reading-text ruby rt").length > 0'), 'progress crossed source boundary');
+  assert.ok((await text()).includes('CC BY 3.0'), 'license credit missing');
+  await clickText('文章列表');
+  await clickText('首頁');
+  await waitText('開始你的第一回合');
+  console.log('PASS reading source switch, ruby, saved position, AI retry, article revision recovery and attribution');
+
+  await goto('/ui/live');
+  await waitText('AI 日語對話');
+  await clickText('開始語音對話');
+  await waitText('こんにちは。一緒に練習しましょう。');
+  await waitText('本次剩餘');
+  await clickText('靜音麥克風');
+  assert.equal(await evaluate('window.liveTrack.enabled'), false, 'mute kept microphone active');
+  await clickText('開啟麥克風');
+  assert.equal(await evaluate('window.liveTrack.enabled'), true, 'unmute did not restore microphone');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'Live mobile overflow');
+  await clickText('結束對話');
+  await waitText('對話已結束');
+  assert.equal(await evaluate('window.liveTrack.stopped'), true, 'ending kept microphone open');
+  assert.ok((await text()).includes('こんにちは。一緒に練習しましょう。'), 'ending lost transcript');
+  await evaluate('window.limitNextLive = true');
+  await clickText('開始新對話');
+  await waitText('目前已有對話或已達用量上限');
+  assert.ok((await text()).includes('こんにちは。一緒に練習しましょう。'), 'a rejected restart erased the existing transcript');
+  await waitText('後重試');
+  assert.ok(await evaluate('[...document.querySelectorAll(".voice-panel button")].find(button => button.textContent.includes("重新嘗試")).disabled'), 'retry was allowed during the cooldown');
+  await until(() => evaluate('[...document.querySelectorAll(".voice-panel button")].some(button => !button.disabled && button.textContent.includes("重新嘗試"))'), 'retry did not become available after the cooldown');
+  await evaluate('window.liveReply = "新しい会話を始めましょう。"');
+  await clickText('重新嘗試');
+  await waitText('新しい会話を始めましょう。');
+  assert.ok(!(await text()).includes('こんにちは。一緒に練習しましょう。'), 'a successful restart kept the previous transcript');
+  await clickText('首頁');
+  console.log('PASS Live countdown, mute, rejected restart, transcript replacement and microphone cleanup (fake upstream)');
+
+  await clickText('設定');
+  await waitText('自動播放語音');
+  await evaluate('window.failPreferences = 500');
+  await click('input[type=checkbox]');
+  await waitText('尚未同步');
+  await send('Page.reload');
+  await waitText('設定已儲存至帳號');
+  assert.equal(await evaluate('document.querySelector("input[type=checkbox]").checked'), false, 'pending settings lost on reload');
+  await evaluate('window.failPreferences = 401');
+  await click('input[type=checkbox]');
+  await waitText('尚未同步');
+  await evaluate('window.failPreferences = 0');
+  await clickText('重試同步');
+  await waitText('設定已儲存至帳號');
+  await evaluate('window.failPreferences = 500');
+  await click('input[type=checkbox]');
+  await waitText('尚未同步');
+  await evaluate('window.failPreferences = 0; window.dispatchEvent(new Event("online"))');
+  await waitText('設定已儲存至帳號');
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  await click('input[type=checkbox]');
+  await waitText('尚未同步');
+  await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await waitText('設定已儲存至帳號');
+  assert.equal(await evaluate('(async () => { const b = await (await fetch("/ui/api/bootstrap")).json(); return b.data.Preferences.Prefs.autoAudio; })()'), true, 'server did not store recovered preferences');
+  // Keep acceptance silent when testing question transitions.
+  await click('input[type=checkbox]');
+  await waitText('設定已儲存至帳號');
+  console.log('PASS failed settings, reload, HTTP 401, offline, explicit and online retries');
+
+  await goto('/ui/browse?set=n5&q=&page=2');
+  await waitText('下一頁');
+  await evaluate('window.scrollTo(0, 450)');
+  const listURL = await evaluate('location.pathname + location.search');
+  const scroll = await evaluate('window.scrollY');
+  await click('.word-row');
+  await waitText('← 詞庫');
+  await clickText('← 詞庫');
+  await waitText('下一頁');
+  assert.equal(await evaluate('location.pathname + location.search'), listURL);
+  assert.ok(Math.abs(await evaluate('window.scrollY') - scroll) < 5, 'on-screen return lost scroll');
+  await click('.word-row');
+  await waitText('← 詞庫');
+  await evaluate('history.back()');
+  await waitText('下一頁');
+  assert.equal(await evaluate('location.pathname + location.search'), listURL);
+  assert.ok(Math.abs(await evaluate('window.scrollY') - scroll) < 5, 'browser return lost scroll');
+  console.log('PASS filtered paginated browse return and scroll');
+
+  await goto('/ui/home');
+  await waitText('開始你的第一回合');
+  await clickText('開始五十音練習');
+  await waitText('我不知道');
+  assert.equal(await evaluate('document.querySelector(".round-auto input").checked'), false, 'new account must default to manual advancement');
+  await clickText('我不知道');
+  await waitText('先記起來');
+  await clickText('下一題');
+  await waitText('我不知道');
+  await click('.round-auto input');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
+  await waitText('答對了');
+  await waitText('正確答案');
+  await until(async () => (await text()).includes('我不知道'), 'reduced-motion auto-next stalled');
+  await click('[aria-label="結束本回合"]');
+  await waitText('本回合結算');
+  await waitText('再練習一次');
+  await click('.list .row-btn');
+  await waitText('我不知道');
+  await clickText('我不知道');
+  await waitText('先記起來');
+  await click('[aria-label="結束本回合"]');
+  await waitText('本回合結算');
+  await clickText('回首頁');
+  await waitText('今天已練習');
+  console.log('PASS wrong answer, reduced-motion auto-next, summary, retry, home guidance');
+  assert.deepEqual(errors, [], 'uncaught browser exceptions');
+} finally {
+  ws?.close();
+  for (const child of [browser, server]) {
+    if (child && child.exitCode === null) {
+      const stopped = new Promise(resolve => child.once('exit', resolve));
+      child.kill();
+      await Promise.race([stopped, sleep(3000)]);
+      if (child.exitCode === null) child.kill('SIGKILL');
+    }
+  }
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}

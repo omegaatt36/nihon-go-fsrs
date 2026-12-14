@@ -1,0 +1,240 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
+)
+
+//go:embed schema.sql
+var schemaSQL string
+
+//go:embed schema_current.sql
+var currentSchemaSQL string
+
+// migrationAddProgressDirection rekeys progress to include direction. The
+// file stays standalone so sqlc.yaml can include it in its schema list.
+//
+//go:embed migration_add_progress_direction.sql
+var migrationAddProgressDirection string
+
+//go:embed migration_repair_legacy_direction.sql
+var migrationRepairLegacyDirection string
+
+// migrationAddReminderDedup adds the daily reminder dedup table. The file
+// stays standalone so sqlc.yaml can include it in its schema list.
+//
+//go:embed migration_add_reminder_dedup.sql
+var migrationAddReminderDedup string
+
+// migrationAddDailyActivity adds the daily activity table. The file
+// stays standalone so sqlc.yaml can include it in its schema list.
+//
+//go:embed migration_add_daily_activity.sql
+var migrationAddDailyActivity string
+
+// migrationAddReminderSettings adds the per-user reminder settings table. See
+// the .sql twin for why the file exists standalone.
+//
+//go:embed migration_add_reminder_settings.sql
+var migrationAddReminderSettings string
+
+// migrationAddWordMarks adds the per-user word mark table. The file stays
+// standalone so sqlc.yaml can include it in its schema list.
+//
+//go:embed migration_add_word_marks.sql
+var migrationAddWordMarks string
+
+// migrationFSRSProgress replaces the Leitner progress table with the FSRS
+// one, discarding existing progress. The file stays standalone so sqlc.yaml
+// can include it in its schema list.
+//
+//go:embed migration_fsrs_progress.sql
+var migrationFSRSProgress string
+
+//go:embed migration_answer_history.sql
+var migrationAnswerHistory string
+
+//go:embed migration_daily_plan.sql
+var migrationDailyPlan string
+
+// migrationTimezone replaces the UTC offset columns with IANA zone names. The
+// file stays standalone so sqlc.yaml can include it in its schema list.
+//
+//go:embed migration_timezone.sql
+var migrationTimezone string
+
+// migrationSessions adds the persistent session table.
+//
+//go:embed migration_sessions.sql
+var migrationSessions string
+
+// migrationLearnerPreferences adds the per-user settings/prefs blob table.
+//
+//go:embed migration_learner_preferences.sql
+var migrationLearnerPreferences string
+
+// migrationItemIntroductions keys daily-plan reservations by item kind.
+//
+//go:embed migration_item_introductions.sql
+var migrationItemIntroductions string
+
+//go:embed migration_answer_receipts.sql
+var migrationAnswerReceipts string
+
+//go:embed migration_drop_plan_minutes.sql
+var migrationDropPlanMinutes string
+
+//go:embed migration_live_sessions.sql
+var migrationLiveSessions string
+
+// migrationCourses adds learner-imported textbook courses.
+//
+//go:embed migration_courses.sql
+var migrationCourses string
+
+// migrations is append-only once released. Index i+1 is the PRAGMA
+// user_version after step i applies, so old versions keep their meaning.
+var migrations = []string{
+	schemaSQL,
+	migrationAddProgressDirection,
+	migrationRepairLegacyDirection,
+	migrationAddReminderDedup,
+	migrationAddDailyActivity,
+	migrationAddReminderSettings,
+	migrationAddWordMarks,
+	migrationFSRSProgress,
+	migrationAnswerHistory,
+	migrationDailyPlan,
+	migrationSessions,
+	migrationTimezone,
+	migrationLearnerPreferences,
+	migrationItemIntroductions,
+	migrationAnswerReceipts,
+	migrationDropPlanMinutes,
+	migrationLiveSessions,
+	migrationCourses,
+}
+
+// Store wraps the *sql.DB and generated sqlc queries for the progress table.
+type Store struct {
+	db      *sql.DB
+	queries *sqlitedb.Queries
+}
+
+// Open opens the SQLite database at path and applies pending migrations.
+// It creates missing parent directories, and accepts ":memory:" for tests.
+func Open(ctx context.Context, path string) (*Store, error) {
+	if path != ":memory:" {
+		if dir := filepath.Dir(path); dir != "" && dir != "." {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return nil, fmt.Errorf("sqlite: create db directory %s: %w", dir, err)
+			}
+		}
+	}
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: open %s: %w", path, err)
+	}
+	db.SetMaxOpenConns(1) // SQLite is single-writer, so extra connections risk "database is locked"
+
+	if err := migrate(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, queries: sqlitedb.New(db)}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// migrate applies steps beyond the current PRAGMA user_version, each in a
+// transaction that also bumps user_version, so a crash cannot desync them.
+func migrate(ctx context.Context, db *sql.DB) error {
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return fmt.Errorf("sqlite: read user_version: %w", err)
+	}
+
+	if version == 0 {
+		fresh, err := isFreshDatabase(ctx, db)
+		if err != nil {
+			return err
+		}
+		if fresh {
+			return applyCurrentSchema(ctx, db)
+		}
+	}
+
+	for i := version; i < len(migrations); i++ {
+		if err := applyMigration(ctx, db, i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// isFreshDatabase tells a new file from a legacy deployed database. Both
+// read PRAGMA user_version 0, but only a new file can take the fast path.
+func isFreshDatabase(ctx context.Context, db *sql.DB) (bool, error) {
+	var name string
+	err := db.QueryRowContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'progress'").Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("sqlite: check for existing progress table: %w", err)
+	}
+	return false, nil
+}
+
+// applyCurrentSchema creates the final table shape and sets user_version to
+// len(migrations) directly, so a fresh install never replays old migrations.
+func applyCurrentSchema(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: begin fresh schema: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, currentSchemaSQL); err != nil {
+		return fmt.Errorf("sqlite: apply current schema: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", len(migrations))); err != nil {
+		return fmt.Errorf("sqlite: set user_version to %d: %w", len(migrations), err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: commit fresh schema: %w", err)
+	}
+	return nil
+}
+
+func applyMigration(ctx context.Context, db *sql.DB, i int) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: begin migration %d: %w", i, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
+		return fmt.Errorf("sqlite: apply migration %d: %w", i, err)
+	}
+	// PRAGMA user_version rejects bound parameters, and i+1 is never user input.
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+		return fmt.Errorf("sqlite: bump user_version to %d: %w", i+1, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: commit migration %d: %w", i, err)
+	}
+	return nil
+}

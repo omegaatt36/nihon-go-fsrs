@@ -1,0 +1,171 @@
+package webapp
+
+import (
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const testCourseJSON = `{"book":"課本","lessons":[
+ {"lesson":1,"title":"第一課","words":[
+  {"ja":"私","kana":"わたし","zh":"我","pos":"代名詞"},
+  {"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"},
+  {"ja":"先生","kana":"せんせい","zh":"老師","pos":"名詞"},
+  {"ja":"テレビ","kana":"テレビ","zh":"電視","pos":"名詞"},
+  {"ja":"田中","kana":"たなか","zh":"人名","pos":"名詞"}],
+  "examples":[{"ja":"私は学生です。","zh":"我是學生。"}]},
+ {"lesson":2,"title":"","words":[
+  {"ja":"本","kana":"ほん","zh":"書","pos":"名詞"},
+  {"ja":"雑誌","kana":"ざっし","zh":"雜誌","pos":"名詞"},
+  {"ja":"辞書","kana":"じしょ","zh":"字典","pos":"名詞"},
+  {"ja":"新聞","kana":"しんぶん","zh":"報紙","pos":"名詞"}],
+  "examples":[]}]}`
+
+func TestCourseImportOneLessonFile(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	first := importTestCourse(t, h)
+	lesson := `{"book":"課本","lesson":3,"title":"第三課","words":[{"ja":"学校","kana":"がっこう","zh":"學校","pos":"名詞"}],"examples":[{"ja":"学校へ行きます。","zh":"去學校。"}]}`
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {lesson}})).Data
+	if got.ID != first.ID || len(got.Lessons) != 3 || got.Lessons[2].Title != "第三課" || got.Lessons[0].Words != 5 {
+		t.Fatalf("course = %+v, want lesson 3 added beside the first two", got)
+	}
+	if got.Imported == nil || !got.Imported.Partial || !slices.Equal(got.Imported.Lessons, []int{3}) || got.Imported.Matched != 1 {
+		t.Errorf("Imported = %+v, want lesson 3 alone, matched", got.Imported)
+	}
+}
+
+func importTestCourse(t *testing.T, h *Handler) courseView {
+	t.Helper()
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {testCourseJSON}}))
+	if got.View != "course" {
+		t.Fatalf("view = %q, want course", got.View)
+	}
+	return got.Data
+}
+
+func TestCourseImportReportsMatches(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	c := importTestCourse(t, h)
+	if c.Title != "課本" || c.CurrentLesson != 1 || len(c.Lessons) != 2 {
+		t.Fatalf("course = %+v, want two lessons starting at lesson 1", c)
+	}
+	if c.Imported == nil || c.Imported.Entries != 9 || c.Imported.Matched != 8 || !slices.Equal(c.Imported.Unmatched, []string{"田中（たなか）"}) {
+		t.Errorf("Imported = %+v, want 8 of 9 matched with 田中 left out", c.Imported)
+	}
+	if l := c.Lessons[0]; l.Words != 5 || l.Matched != 4 || l.Entries[4].Key != "" || l.Entries[0].Key != "私\tわたし" {
+		t.Errorf("lesson 1 = %+v, want 4 of 5 matched", l)
+	}
+	if l := c.Lessons[0]; l.Entries[0].POS != "代名詞" || len(l.Examples) != 1 || l.Examples[0].ZH != "我是學生。" {
+		t.Errorf("lesson 1 = %+v, want pos and the example sentence", l)
+	}
+	if c.Imported.Partial || !slices.Equal(c.Imported.Lessons, []int{1, 2}) {
+		t.Errorf("Imported = %+v, want a whole book with lessons 1 and 2", c.Imported)
+	}
+
+	list := decodeEnvelope[coursesView](t, serve(t, h.handleCourses, "/ui/api/courses", nil)).Data
+	if len(list.Courses) != 1 || list.Courses[0].Matched != 8 || list.Courses[0].Lessons != 2 {
+		t.Errorf("courses = %+v, want the imported course", list.Courses)
+	}
+}
+
+func TestCourseImportRejectsBadFiles(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	rec := serveStatus(h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {`{"book":"x"}`}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	got := decodeEnvelope[coursesView](t, rec)
+	if got.View != "courses" || got.Data.Error == "" || got.Data.Data != `{"book":"x"}` {
+		t.Errorf("courses = %+v, want the error and the pasted text back", got.Data)
+	}
+}
+
+func TestCourseImportRefusesGuests(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	putSession(t, h.sessions, "test-session", -42)
+	rec := serveStatus(h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {testCourseJSON}})
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+	if got := decodeEnvelope[coursesView](t, rec).Data; !got.Guest || len(got.Courses) != 0 {
+		t.Errorf("courses = %+v, want a guest with nothing stored", got)
+	}
+}
+
+func TestCourseQuizServesOnlyCourseWords(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	c := importTestCourse(t, h)
+	id := strconv.FormatInt(c.ID, 10)
+	lesson1 := []string{"私\tわたし", "学生\tがくせい", "先生\tせんせい", "テレビ\tテレビ"}
+
+	for range 8 {
+		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=1", nil)).Data
+		if !slices.Contains(lesson1, q.Word.ItemKey()) {
+			t.Fatalf("lesson 1 quiz asked %q", q.Word.ItemKey())
+		}
+		if !strings.Contains(q.NextHref, "&course="+id+"&lesson=1") || q.Set != "all" {
+			t.Errorf("NextHref = %q set = %q, want the course scope kept", q.NextHref, q.Set)
+		}
+		answer := url.Values{"kind": {"vocab"}, "direction": {"reading_to_meaning"}, "set": {"all"}, "key": {q.Word.ItemKey()}, "picked": {q.Answer}, "input": {"choice"}}
+		serve(t, h.handleAnswer, "/ui/api/answer", answer)
+	}
+
+	q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=2&scope=only", nil)).Data
+	if slices.Contains(lesson1, q.Word.ItemKey()) || !strings.HasSuffix(q.NextHref, "&scope=only") {
+		t.Errorf("lesson 2 only asked %q with NextHref %q", q.Word.ItemKey(), q.NextHref)
+	}
+}
+
+func TestCourseQuizUnknownCourse(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	if rec := serveStatus(h.handleQuiz, "/ui/api/quiz?kind=vocab&course=999&lesson=1", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestCourseCurrentLessonAndDelete(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	id := strconv.FormatInt(importTestCourse(t, h).ID, 10)
+
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {id}, "lesson": {"2"}})).Data
+	if got.CurrentLesson != 2 || got.Imported != nil {
+		t.Errorf("course = %+v, want lesson 2 and no import report", got)
+	}
+	if rec := serveStatus(h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {id}, "lesson": {"0"}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("lesson 0 status = %d, want 400", rec.Code)
+	}
+
+	list := decodeEnvelope[coursesView](t, serve(t, h.handleCourseDelete, "/ui/api/course/delete", url.Values{"id": {id}})).Data
+	if len(list.Courses) != 0 {
+		t.Errorf("courses after delete = %+v, want none", list.Courses)
+	}
+	if rec := serveStatus(h.handleCourse, "/ui/api/course?id="+id, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("deleted course status = %d, want 404", rec.Code)
+	}
+}
+
+func TestCoursesNeedAStore(t *testing.T) {
+	h := newTestHandler(t)
+	if rec := serveStatus(h.handleCourses, "/ui/api/courses", nil); rec.Code != http.StatusNotImplemented {
+		t.Errorf("status = %d, want 501 without a store", rec.Code)
+	}
+	if getHome(t, h).CoursesAvailable {
+		t.Error("home offers courses without a store")
+	}
+	h2, _ := newTestHandlerWithStore(t)
+	if !getHome(t, h2).CoursesAvailable {
+		t.Error("home hides courses with a store")
+	}
+}
+
+func TestSummaryAgainKeepsCourseScope(t *testing.T) {
+	form := url.Values{"kind": {"vocab"}, "direction": {"kanji_to_reading"}, "set": {"all"}, "course": {"3"}, "lesson": {"2"}, "scope": {"only"}}
+	req, _ := http.NewRequest(http.MethodPost, "/ui/api/summary", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if got, want := summaryAgainHref(req), "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=all&course=3&lesson=2&scope=only"; got != want {
+		t.Errorf("summaryAgainHref = %q, want %q", got, want)
+	}
+}

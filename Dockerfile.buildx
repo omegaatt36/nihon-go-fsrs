@@ -1,0 +1,7 @@
+FROM gcr.io/distroless/static-debian13
+
+ARG TARGETARCH
+
+COPY nihon-go-fsrs-${TARGETARCH} /nihon-go-fsrs
+
+CMD ["/nihon-go-fsrs"]

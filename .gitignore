@@ -1,0 +1,14 @@
+.env
+build
+bin
+*.apkg
+tmp
+# specs/ holds local change proposals; never tracked
+specs/
+.task/
+
+# Frontend dependencies and intermediate SvelteKit build cache
+frontend/node_modules/
+frontend/.svelte-kit/
+
+.DS_Store

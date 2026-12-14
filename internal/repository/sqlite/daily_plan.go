@@ -1,0 +1,106 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+// queryer is the read surface shared by *sql.DB and *sql.Tx, so the plan
+// arithmetic runs identically inside and outside a reservation transaction.
+type queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// DailyPlan returns the learner's plan with today's introductions. The new-item
+// limit is independent of the review backlog, so falling behind on reviews never
+// blocks learning something new.
+func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (domain.DailyPlan, error) {
+	return dailyPlan(ctx, s.db, userID, now)
+}
+
+func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (domain.DailyPlan, error) {
+	p := defaultDailyPlan()
+	err := q.QueryRowContext(ctx, `SELECT new_limit, timezone FROM daily_plan_settings WHERE user_id=?`, userID).Scan(&p.NewLimit, &p.Timezone)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return p, err
+	}
+	loc, err := domain.ParseTimezone(p.Timezone)
+	if err != nil {
+		return p, err
+	}
+	day := now.In(loc).Format(time.DateOnly)
+	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM daily_plan_introductions WHERE user_id=? AND day=?`, userID, day).Scan(&p.Introduced); err != nil {
+		return p, err
+	}
+	return p, nil
+}
+
+func defaultDailyPlan() domain.DailyPlan {
+	return domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}
+}
+
+func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p domain.DailyPlan) error {
+	if p.NewLimit < 0 || p.NewLimit > 100 {
+		return fmt.Errorf("invalid daily plan")
+	}
+	if _, err := domain.ParseTimezone(p.Timezone); err != nil {
+		return fmt.Errorf("invalid daily plan: %w", err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET new_limit=excluded.new_limit,timezone=excluded.timezone`, userID, p.NewLimit, p.Timezone)
+	return err
+}
+
+// IntroduceItem reports whether the item may be shown as new. An item with progress
+// or an earlier reservation is free; any other item takes one of today's slots.
+func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind domain.ItemKind, key string, now time.Time) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var known int
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM progress WHERE user_id=? AND item_kind=? AND item_key=? UNION ALL SELECT 1 FROM daily_plan_introductions WHERE user_id=? AND item_kind=? AND item_key=?)`, userID, string(kind), key, userID, string(kind), key).Scan(&known); err != nil {
+		return false, err
+	}
+	if known != 0 {
+		return true, tx.Commit()
+	}
+	p, err := dailyPlan(ctx, tx, userID, now)
+	if err != nil {
+		return false, err
+	}
+	if p.Introduced >= p.NewLimit {
+		return false, nil
+	}
+	loc, err := domain.ParseTimezone(p.Timezone)
+	if err != nil {
+		return false, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO daily_plan_introductions(user_id,item_kind,item_key,day) VALUES(?,?,?,?)`, userID, string(kind), key, now.In(loc).Format(time.DateOnly)); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// IntroducedKeys returns the items of kind that have progress or a reservation.
+func (s *Store) IntroducedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT item_key FROM progress WHERE user_id=? AND item_kind=? UNION SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=?`, userID, string(kind), userID, string(kind))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[string]struct{})
+	for rows.Next() {
+		var key string
+		if err = rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		result[key] = struct{}{}
+	}
+	return result, rows.Err()
+}

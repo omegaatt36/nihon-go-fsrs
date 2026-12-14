@@ -1,0 +1,146 @@
+version: "3"
+
+vars:
+  WEB_BIN: build/web
+  BOT_BIN: build/bot
+
+tasks:
+  default:
+    cmds:
+      - task: vet
+      - task: test
+
+  vet:
+    cmds:
+      - go vet ./...
+
+  test:
+    cmds:
+      - go test ./...
+
+  build:
+    deps: [frontend]
+    cmds:
+      - mkdir -p build
+      - CGO_ENABLED=0 go build -o {{.WEB_BIN}} ./cmd/web
+      - CGO_ENABLED=0 go build -o {{.BOT_BIN}} ./cmd/bot
+
+  frontend:
+    desc: Check and build the embedded SvelteKit frontend
+    cmds:
+      - npm --prefix frontend ci
+      - npm --prefix frontend run check
+      - npm --prefix frontend run test
+      - npm --prefix frontend run build
+
+  frontend-verify:
+    desc: Rebuild and compare the complete committed frontend output
+    cmds:
+      - task: frontend
+      - node --test scripts/verify-frontend.test.mjs
+      - node scripts/verify-frontend.mjs
+
+  reading-check:
+    desc: Check configured reading feeds without storing article content or calling Gemini
+    cmds:
+      - go run ./cmd/check-reading {{.CLI_ARGS}}
+
+  frontend-acceptance:
+    desc: Run isolated Chrome acceptance checks (requires Chrome or CHROME_BIN)
+    deps: [build]
+    cmds:
+      - node scripts/browser-acceptance.mjs
+
+  fmt:
+    cmds:
+      - golangci-lint fmt ./...
+      - go mod tidy
+
+  lint:
+    cmds:
+      - golangci-lint run ./...
+
+  # Build an external data pack's words.json and deduplicated mp3 clips from
+  # user-supplied *.apkg Anki decks. Pass explicit .apkg paths or flags via
+  # `--` (for example: `task pack-anki -- --data-dir=./tmp/data-pack deck.apkg`).
+  pack-anki:
+    cmds:
+      - go run ./cmd/pack-anki --audio-bitrate=32k {{.CLI_ARGS}}
+
+  # Mine particle fill-in-the-blank questions (particles.json) from words.json
+  # in --data-dir (default ./tmp/data-pack) using Kagome IPA tokenization.
+  gen-particles:
+    cmds:
+      - go run ./cmd/gen-particles {{.CLI_ARGS}}
+
+  # Mine sentence cloze questions (cloze.json) from words.json in --data-dir
+  # (default ./tmp/data-pack).
+  gen-cloze:
+    cmds:
+      - go run ./cmd/gen-cloze {{.CLI_ARGS}}
+
+  # Regenerate internal/repository/sqlite/sqlitedb from queries.sql +
+  # schema.sql. Requires the sqlc CLI.
+  sqlc:
+    cmds:
+      - sqlc generate
+
+  # Run the Mini App server alone in dev mode for local browser testing.
+  # Open http://localhost:7003/ui/ — no bot or Telegram needed. Set
+  # NIHONGO_DATA_DIR / NIHONGO_AUDIO_DIR (or pass flags after `--`) to load
+  # an external data pack and audio directory.
+  run-web:
+    deps: [frontend]
+    cmds:
+      - go run ./cmd/web --dev-mode --ui-listen=:7003 {{.CLI_ARGS}}
+
+  # Delete the local progress DB and start fresh, to verify the brand-new user path.
+  run-web-clean:
+    cmds:
+      - rm -f ./tmp/nihon-go.db
+      - task: run-web
+
+  # Inspect the local progress DB's FSRS state distribution (0 new, 1 learning, 2 review, 3 relearning).
+  db-dump:
+    cmds:
+      - sqlite3 ./tmp/nihon-go.db "select item_kind, state, count(*), round(avg(stability), 2) from progress group by 1,2;"
+
+  # Print the newest Live conversations from the local DB as markdown-ish text,
+  # each under the system instruction it ran with, for prompt review.
+  # A deployed server serves the same data as JSON at GET /ui/api/admin/live-sessions.
+  live-log:
+    cmds:
+      - |
+        sqlite3 -list -separator ' ' ./tmp/nihon-go.db "
+        select '=== #' || s.id || ' ' || s.started_at || ' user ' || s.user_id || char(10) || s.system_instruction || char(10) || '--- transcript' || char(10) ||
+               coalesce((select group_concat(json_extract(t.value, '$.role') || ': ' || json_extract(t.value, '$.text'), char(10)) from json_each(s.transcript) t), '')
+        from live_sessions s order by s.id desc limit 5;"
+
+  # Run the full deployment (Mini App + launch bot). Requires a real bot token,
+  # a public HTTPS WEB_APP_URL, and your Telegram user ID allowlisted.
+  run-bot:
+    deps: [frontend]
+    cmds:
+      - go run ./cmd/bot --bot-token={{.BOT_TOKEN}} --web-app-url={{.WEB_APP_URL}} --allowed-telegram-ids={{.ALLOWED_IDS}} {{.CLI_ARGS}}
+
+  # Synthesize 五十音 pronunciation clips into --audio-dir/kana/ and write
+  # --data-dir/kana-audio.json. Needs ffmpeg and a running VOICEVOX ENGINE
+  # (start one with `task voicevox`).
+  gen-kana-audio:
+    vars:
+      ENDPOINT: '{{.ENDPOINT | default "http://127.0.0.1:50021"}}'
+      SPEAKER: '{{.SPEAKER | default "2"}}'
+    cmds:
+      - go run ./cmd/gen-kana-audio --endpoint={{.ENDPOINT}} --speaker={{.SPEAKER}} {{.CLI_ARGS}}
+
+  # Start a VOICEVOX ENGINE in Docker for `task gen-kana-audio`. CPU mode takes
+  # a few minutes to load its models on first request; poll /version until 200.
+  # Remove with `task voicevox-down`.
+  voicevox:
+    cmds:
+      - docker run -d --name voicevox-engine -p 127.0.0.1:50021:50021 voicevox/voicevox_engine:cpu-latest
+
+  # Stop and remove the `task voicevox` container.
+  voicevox-down:
+    cmds:
+      - docker rm -f voicevox-engine

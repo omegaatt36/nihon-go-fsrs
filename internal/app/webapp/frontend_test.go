@@ -1,0 +1,65 @@
+package webapp
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
+	h := newGuestEntryHandler(t, false)
+	mux := http.NewServeMux()
+	h.registerRoutes(mux)
+	for _, path := range []string{"/ui/", "/ui/home", "/ui/params?kind=kana", "/ui/browse/item?key=test", "/ui/reading?source=n5&id=test"} {
+		t.Run(path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/ui/_app/") {
+				t.Fatalf("page status=%d; expected SvelteKit entry: %s", rec.Code, rec.Body.String())
+			}
+			if strings.Contains(rec.Body.String(), "htmx") {
+				t.Error("frontend entry loads legacy htmx")
+			}
+		})
+	}
+	for _, path := range []string{"/ui/missing", "/ui/api/missing", "/ui/_app/missing.js", "/ui/static/missing.css", "/ui/static/audio/missing.mp3"} {
+		t.Run(path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status=%d, want 404", rec.Code)
+			}
+			if strings.Contains(rec.Body.String(), "/ui/_app/") {
+				t.Error("missing resource received SPA shell")
+			}
+		})
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/health", nil))
+	if rec.Code != 200 || rec.Body.String() != "ok" {
+		t.Fatalf("health = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func newGuestEntryHandler(t *testing.T, guestEnabled bool) *Handler {
+	t.Helper()
+	quiz := practice.NewQuiz(domain.All)
+	allowlist := NewAllowlist("")
+	if !guestEnabled {
+		allowlist = NewAllowlist("111")
+	}
+	h, err := newHandler(Params{Quiz: quiz, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(func() {
+		if h.sessions != nil {
+			h.sessions.Close()
+		}
+	})
+	return h
+}

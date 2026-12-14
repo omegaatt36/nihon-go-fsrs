@@ -1,0 +1,23 @@
+version: "2"
+sql:
+  - engine: "sqlite"
+    queries: "internal/repository/sqlite/queries.sql"
+    schema:
+      - "internal/repository/sqlite/schema.sql"
+      - "internal/repository/sqlite/migration_add_progress_direction.sql"
+      - "internal/repository/sqlite/migration_add_reminder_dedup.sql"
+      - "internal/repository/sqlite/migration_add_daily_activity.sql"
+      - "internal/repository/sqlite/migration_add_reminder_settings.sql"
+      - "internal/repository/sqlite/migration_add_word_marks.sql"
+      - "internal/repository/sqlite/migration_fsrs_progress.sql"
+      - "internal/repository/sqlite/migration_daily_plan.sql"
+      - "internal/repository/sqlite/migration_timezone.sql"
+      - "internal/repository/sqlite/migration_answer_history.sql"
+      - "internal/repository/sqlite/migration_answer_receipts.sql"
+      - "internal/repository/sqlite/migration_drop_plan_minutes.sql"
+    gen:
+      go:
+        package: "sqlitedb"
+        out: "internal/repository/sqlite/sqlitedb"
+        emit_json_tags: false
+        emit_db_tags: false

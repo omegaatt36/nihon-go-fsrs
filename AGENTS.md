@@ -1,0 +1,105 @@
+# AGENTS.md
+
+Guidance for AI agents working in this repository. The [README](README.md) is
+the authoritative product and architecture doc; this file only adds what an
+agent needs to work correctly here.
+
+`nihon-go-fsrs` is a self-contained Japanese-learning drill app (Telegram Mini
+App or local web app): shared FSRS-6 scheduling over built-in kana, beginner
+vocabulary (`StarterWords`), conjugations, counters, and graded reading, plus
+runtime-loaded external Data Packs (`--data-dir` / `NIHONGO_DATA_DIR`) and
+audio clips (`--audio-dir` / `NIHONGO_AUDIO_DIR`). It ships as a static Go
+binary with the SvelteKit frontend embedded; Node.js is a build dependency only.
+
+## Commands
+
+Use `task` (go-task) for anything the Taskfile covers. While iterating on a
+single package, a targeted bare `go test ./internal/service/practice -run
+TestRecordAnswer` is fine — but `task` (vet + full suite) must pass before
+work is done:
+
+| Command | Purpose |
+|---|---|
+| `task` | vet + test — the default verification for any Go change |
+| `task fmt` | format (golangci-lint fmt: gofumpt + goimports + gci) and `go mod tidy` |
+| `task lint` | golangci-lint run |
+| `task build` | build SvelteKit, then both static binaries into `build/` |
+| `task frontend` | npm ci, Svelte/TS check, tests, static build |
+| `task frontend-verify` | rebuild and compare all committed frontend output |
+| `task run-web` | dev-mode Mini App on :7003, no bot/Telegram needed |
+| `task sqlc` | regenerate `internal/repository/sqlite/sqlitedb` after editing `queries.sql`/`schema.sql` |
+| `task pack-anki` / `gen-particles` / `gen-cloze` / `gen-kana-audio` | build external Data Pack JSONs and audio clips into `--data-dir` / `--audio-dir` |
+
+- **Always run `task fmt` after editing code** so formatting matches the
+  repo's conventions, and `task` before considering work done.
+- The dev DB is `./tmp/nihon-go.db` (gitignored, created on first run);
+  `task run-web-clean` resets it and `task db-dump` prints its state
+  distribution.
+- Go tests use the stdlib `testing` package only — table-driven with
+  `t.Run`, no assertion libraries. Tests use synthetic fixtures from
+  `internal/testutil` or package-local test fixtures — never commit copyrighted
+  decks or textbook data.
+- Frontend source lives in `frontend/`; use Node.js 22+ and npm.
+  `npm --prefix frontend run test` runs plain Node tests without test packages.
+  CI uses Node.js 26. Type checks use TypeScript 7.0.2 via `svelte-check --tsgo`
+  and the pinned `@typescript/native` alias. TypeScript 6 is a Svelte tool API
+  dependency only.
+
+## Architecture
+
+Pragmatic clean layering; dependency direction points inward only:
+
+- `cmd/web`, `cmd/bot` — binaries (web-only vs web + Telegram launch bot);
+  each loads the optional `--data-dir` Data Pack (`datapack.Load`) and wires the
+  SQLite store into `ProgressRepository`.
+- `cmd/pack-anki`, `cmd/gen-particles`, `cmd/gen-cloze`, `cmd/gen-kana-audio`,
+  `cmd/check-reading` — standalone offline tools for building external Data
+  Packs and verifying reading feeds.
+- `bootstrap/` — shared `urfave/cli` entry point for `cmd/web` and `cmd/bot`.
+- `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
+- `internal/app/bot` — Telegram bot layer (start button, reminders, admin).
+- `internal/coordinator` — starts/stops the Mini App server and bot together.
+- `internal/service/practice` — question engines (`BuildQuizzes(*domain.Catalog)`)
+  + due/new/random FSRS scheduler.
+- `internal/service/datapack` — loads optional external Data Pack JSON files into
+  `*domain.Catalog` and extra `reading.Source` definitions.
+- `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
+  rules, `Catalog`, `GrammarCatalog`, FSRS scheduling, `ProgressRepository`.
+- `internal/repository/sqlite` — modernc.org/sqlite store; `sqlitedb/` is
+  sqlc-generated.
+
+Rules:
+
+- `service` and `domain` must never import `app` or `repository`; the concrete
+  store is injected at `main`.
+- **Never hand-edit generated files**: `internal/repository/sqlite/sqlitedb/`
+  (run `task sqlc`) and `internal/app/webapp/frontend/` (edit `frontend/` sources
+  and run `task frontend`). If `npm` or `sqlc` is unavailable, stop and report.
+- Schema changes: write a new standalone `.sql` file, add a `//go:embed` var,
+  and append it to the ordered `migrations` slice in
+  `internal/repository/sqlite/store.go`; keep `schema_current.sql` in sync.
+  Existing migrations are immutable — never edit, reorder, or delete an entry.
+- Embedding is enumerated in `internal/app/webapp/embed.go` (`all:frontend`).
+  Audio clips are served from disk (`NIHONGO_AUDIO_DIR`), never embedded.
+- Adding a drill starts with a question engine in `internal/service/practice`
+  (one file per drill: `quiz.go` kana, `word_quiz.go`, `verb_quiz.go`,
+  `particle_quiz.go`, `cloze_quiz.go`) wired through `practice.BuildQuizzes`.
+
+## Go style
+
+- Write modern, idiomatic Go: lean on the standard library and the module's
+  existing dependencies; no speculative abstractions or compatibility layers.
+- Formatting is enforced by golangci-lint's formatters (`gofumpt` with extras,
+  `goimports` with `local-prefixes: github.com/omegaatt36/nihon-go-fsrs`, `gci`
+  section order standard → default → local). Run `task fmt`.
+- Dependencies are deliberate: a small `go.mod` and a locked SvelteKit build
+  toolchain. Do not add Go modules or extra npm packages without authorization.
+- Commits follow conventional commits (`feat(webapp): …`, `refactor(sqlite): …`).
+
+## Comments
+
+- DRY applies to comments: if the code already says it, the comment is noise.
+  Keep only what code cannot express — the *why*, a non-obvious constraint, or
+  a pointer to an invariant that spans files.
+- **Never write spec/task bookkeeping comments** such as `T9 (spec R5)` or
+  `(spec R2 — …)` in any source file.

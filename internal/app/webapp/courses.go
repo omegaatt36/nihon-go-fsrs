@@ -1,0 +1,325 @@
+package webapp
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// coursesView lists the learner's imported textbooks and holds the import form.
+type coursesView struct {
+	Courses []domain.CourseSummary
+	// Error explains why an import was refused; Data echoes the pasted text so
+	// the learner can fix it in place.
+	Error string
+	Data  string
+	// Guest is true for guest accounts, which cannot import.
+	Guest  bool
+	status int
+}
+
+type courseEntryView struct {
+	Word    string
+	Reading string
+	Meaning string
+	POS     string
+	Key     string
+	Learned bool
+}
+
+type courseLessonView struct {
+	Number   int
+	Title    string
+	Words    int
+	Matched  int
+	Learned  int
+	Entries  []courseEntryView
+	Examples []domain.CourseExample
+	// Grammar explains the lesson's grammar points, for textbooks the app has notes for.
+	Grammar []grammarNoteView
+	// Orders counts the lesson's sentences the word-order drill can cut into chunks.
+	Orders int
+}
+
+// courseImportView reports what an import matched, so the learner can see
+// which words the drills will not use. Lessons lists the lesson numbers the
+// file held; Partial is true when only those lessons were replaced.
+type courseImportView struct {
+	Lessons   []int
+	Partial   bool
+	Entries   int
+	Matched   int
+	Unmatched []string
+}
+
+type courseView struct {
+	ID            int64
+	Title         string
+	CurrentLesson int
+	Lessons       []courseLessonView
+	Imported      *courseImportView
+}
+
+func (h *Handler) handleCourses(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	h.renderCourses(w, r, userID, coursesView{})
+}
+
+func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID int64, v coursesView) {
+	courses, err := h.courses.Courses(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to list courses", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	v.Courses = courses
+	v.Guest = userID < 0
+	if err := h.render(w, r, "courses", v); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render courses", "error", err)
+	}
+}
+
+func (h *Handler) coursesEnabled(w http.ResponseWriter, r *http.Request) bool {
+	if h.courses == nil {
+		renderError(w, r, http.StatusNotImplemented, "courses not configured")
+		return false
+	}
+	return true
+}
+
+// handleCourseImport stores a pasted course file for the learner. Guests are
+// refused because their data is purged and nothing would clean the course up.
+func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 3*domain.CourseMaxBytes)
+	if err := r.ParseForm(); err != nil {
+		renderError(w, r, http.StatusRequestEntityTooLarge, "course file too large")
+		return
+	}
+	data := r.PostFormValue("data")
+	if userID < 0 {
+		h.renderCourses(w, r, userID, coursesView{Error: "訪客模式不能匯入課本，請先登入。", status: http.StatusForbidden})
+		return
+	}
+	parsed, err := domain.ParseCourse(strings.NewReader(data))
+	if err != nil {
+		msg := "檔案格式不對，請對照下方的範例。"
+		if errors.Is(err, domain.ErrCourseInvalid) {
+			msg += "（" + strings.TrimPrefix(err.Error(), domain.ErrCourseInvalid.Error()+": ") + "）"
+		}
+		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
+		return
+	}
+	course := h.catalog.BuildCourse(parsed)
+	id, err := h.courses.SaveCourse(r.Context(), userID, course, !parsed.Partial)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to save course", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	imported := courseImportView{Partial: parsed.Partial}
+	for _, l := range course.Lessons {
+		imported.Lessons = append(imported.Lessons, l.Number)
+		for _, e := range l.Entries {
+			imported.Entries++
+			if e.ItemKey != "" {
+				imported.Matched++
+			} else if len(imported.Unmatched) < 30 {
+				imported.Unmatched = append(imported.Unmatched, entryLabel(e))
+			}
+		}
+	}
+	h.renderCourse(w, r, userID, id, &imported)
+}
+
+func entryLabel(e domain.CourseEntry) string {
+	if e.Word != "" && e.Reading != "" && e.Word != e.Reading {
+		return e.Word + "（" + e.Reading + "）"
+	}
+	if e.Word != "" {
+		return e.Word
+	}
+	return e.Reading
+}
+
+func (h *Handler) handleCourse(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
+	if err != nil {
+		renderError(w, r, http.StatusNotFound, "course not found")
+		return
+	}
+	h.renderCourse(w, r, userID, id, nil)
+}
+
+func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, id int64, imported *courseImportView) {
+	c, found, err := h.courses.Course(r.Context(), userID, id)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load course", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if !found {
+		renderError(w, r, http.StatusNotFound, "course not found")
+		return
+	}
+	learned, err := h.scheduler.LearnedKeys(r.Context(), userID, domain.ItemVocab)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load learned words for a course", "error", err)
+	}
+	marks := h.scheduler.MarksFor(r.Context(), userID)
+	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
+	for _, l := range c.Lessons {
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Examples: l.Examples, Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true))}
+		for _, e := range l.Entries {
+			ev := courseEntryView{Word: e.Word, Reading: e.Reading, Meaning: e.Meaning, POS: e.POS, Key: e.ItemKey}
+			if e.ItemKey != "" {
+				lv.Matched++
+				if _, ok := learned[e.ItemKey]; ok || marks[e.ItemKey] == domain.MarkKnown {
+					ev.Learned = true
+					lv.Learned++
+				}
+			}
+			lv.Entries = append(lv.Entries, ev)
+		}
+		v.Lessons = append(v.Lessons, lv)
+	}
+	if err := h.render(w, r, "course", v); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render course", "error", err)
+	}
+}
+
+func (h *Handler) handleCourseCurrent(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	id, idErr := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
+	lesson, lessonErr := strconv.Atoi(r.PostFormValue("lesson"))
+	if idErr != nil || lessonErr != nil || lesson < 1 {
+		renderError(w, r, http.StatusBadRequest, "invalid lesson")
+		return
+	}
+	found, err := h.courses.SetCurrentLesson(r.Context(), userID, id, lesson)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to set current lesson", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if !found {
+		renderError(w, r, http.StatusNotFound, "course not found")
+		return
+	}
+	h.renderCourse(w, r, userID, id, nil)
+}
+
+func (h *Handler) handleCourseDelete(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if !h.coursesEnabled(w, r) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
+	if err != nil {
+		renderError(w, r, http.StatusNotFound, "course not found")
+		return
+	}
+	found, err := h.courses.DeleteCourse(r.Context(), userID, id)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to delete course", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if !found {
+		renderError(w, r, http.StatusNotFound, "course not found")
+		return
+	}
+	h.renderCourses(w, r, userID, coursesView{})
+}
+
+// courseScope narrows the vocabulary drill to a course's lessons: every lesson
+// up to Lesson, or that lesson alone when Only is set.
+type courseScope struct {
+	Course int64
+	Lesson int
+	Only   bool
+}
+
+// parseCourseScope reads course, lesson and scope from a quiz URL or a summary
+// form. ok is false when no course is named.
+func parseCourseScope(v url.Values) (courseScope, bool) {
+	id, err := strconv.ParseInt(v.Get("course"), 10, 64)
+	if err != nil || id <= 0 {
+		return courseScope{}, false
+	}
+	lesson, err := strconv.Atoi(v.Get("lesson"))
+	if err != nil || lesson < 1 {
+		lesson = 1
+	}
+	return courseScope{Course: id, Lesson: lesson, Only: v.Get("scope") == "only"}, true
+}
+
+func (s courseScope) query() string {
+	q := "&course=" + strconv.FormatInt(s.Course, 10) + "&lesson=" + strconv.Itoa(s.Lesson)
+	if s.Only {
+		q += "&scope=only"
+	}
+	return q
+}
+
+// courseFilter keeps the words of the scope's lessons. The vocabulary drill
+// applies it after the known-mark filter, so known words stay skipped.
+func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
+	if h.courses == nil {
+		return nil, false, nil
+	}
+	c, found, err := h.courses.Course(r.Context(), userID, scope.Course)
+	if err != nil || !found {
+		return nil, found, err
+	}
+	keep := map[string]bool{}
+	for _, k := range c.CourseKeys(scope.Lesson, scope.Only) {
+		keep[k] = true
+	}
+	return func(pool []domain.Word) []domain.Word {
+		if base != nil {
+			pool = base(pool)
+		}
+		kept := make([]domain.Word, 0, len(keep))
+		for _, w := range pool {
+			if keep[w.ItemKey()] {
+				kept = append(kept, w)
+			}
+		}
+		return kept
+	}, true, nil
+}
