@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -183,7 +184,25 @@ func IsVerb(w Word) bool {
 		// A suru noun's final kana can resemble a godan ending (旅行/りょこう).
 		return false
 	}
-	return strings.HasPrefix(w.Simple, "to ") || strings.Contains(w.Simple, "自動") || strings.Contains(w.Simple, "他動")
+	if hasPOSToken(tag, "suru") && !hasPOSToken(tag, "v1", "v5", "vk", "vs-i") {
+		return false
+	}
+	return strings.HasPrefix(w.Simple, "to ") ||
+		strings.Contains(w.Simple, "自動") ||
+		strings.Contains(w.Simple, "他動") ||
+		hasPOSToken(tag, "動1", "動2", "v1", "v5", "vk", "vs-i")
+}
+
+func hasPOSToken(tag string, wants ...string) bool {
+	tag = strings.TrimPrefix(tag, "[")
+	for tok := range strings.FieldsFuncSeq(tag, func(r rune) bool {
+		return r == '・' || r == '•' || r == ',' || r == '/' || r == ' '
+	}) {
+		if slices.Contains(wants, tok) {
+			return true
+		}
+	}
+	return false
 }
 
 // hasDictionaryFormEnding reports whether kana ends like a dictionary-form verb: a る final, or any u-row kana.

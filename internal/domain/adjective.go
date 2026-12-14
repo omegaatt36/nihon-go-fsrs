@@ -99,12 +99,12 @@ func ClassifyAdjective(w Word) (class AdjClass, ok bool) {
 		return 0, false
 	}
 	switch {
-	case strings.Contains(tag, "イ形") || strings.Contains(tag, "ィ形"):
+	case strings.Contains(tag, "イ形") || strings.Contains(tag, "ィ形") || hasPOSToken(tag, "i-adj"):
 		if !strings.HasSuffix(w.Kana, "い") || !strings.HasSuffix(w.Kanji, "い") {
 			return 0, false
 		}
 		return AdjI, true
-	case strings.Contains(tag, "ナ形"):
+	case strings.Contains(tag, "ナ形") || hasPOSToken(tag, "na-adj"):
 		return AdjNa, true
 	default:
 		return 0, false

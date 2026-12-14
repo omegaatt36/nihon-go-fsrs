@@ -1,0 +1,308 @@
+// Command pack-jmdict builds an openly licensed external data pack (words.json
+// and ATTRIBUTION.md) from EDRDG JMdict, open-anki-jlpt-decks JLPT N5-N1 CSVs,
+// and Tatoeba example sentence archives.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+const (
+	jmdictDefaultURL    = "http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz"
+	jlptCSVBaseURL      = "https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/"
+	tatoebaExportsBase  = "https://downloads.tatoeba.org/exports/"
+	tatoebaPerLangBase  = tatoebaExportsBase + "per_language/"
+	downloadHTTPTimeout = 10 * time.Minute
+)
+
+type config struct {
+	dataDir    string
+	cacheDir   string
+	download   bool
+	jmdictPath string
+	jlptDir    string
+	tatoebaDir string
+	noExamples bool
+	lang       string
+	maxWords   int
+	logW       io.Writer
+}
+
+type packSummary struct {
+	GeneratedAt string
+	Lang        string
+	Stats       buildStats
+	UsedJLPTCSV bool
+	TotalWords  int
+	ByLevel     map[domain.JLPTLevel]int
+	Verbs       int
+	Adjectives  int
+	WithExample int
+}
+
+func main() {
+	var cfg config
+	flag.StringVar(&cfg.dataDir, "data-dir", filepath.Join("tmp", "open-pack"), "output directory receiving words.json and ATTRIBUTION.md")
+	flag.StringVar(&cfg.cacheDir, "cache-dir", filepath.Join("tmp", "jmdict-cache"), "directory storing downloaded or cached upstream archives")
+	flag.BoolVar(&cfg.download, "download", false, "download missing JMdict, JLPT CSV, and Tatoeba files into --cache-dir")
+	flag.StringVar(&cfg.jmdictPath, "jmdict", "", "path to JMdict_e.gz or JMdict_e.xml (default <cache-dir>/JMdict_e.gz)")
+	flag.StringVar(&cfg.jlptDir, "jlpt-dir", "", "directory containing n5.csv..n1.csv (default <cache-dir>/jlpt)")
+	flag.StringVar(&cfg.tatoebaDir, "tatoeba-dir", "", "directory containing Tatoeba archives (default <cache-dir>/tatoeba)")
+	flag.BoolVar(&cfg.noExamples, "no-examples", false, "skip Tatoeba example sentence matching")
+	flag.StringVar(&cfg.lang, "lang", "en", "gloss and example preference: en or zh-TW")
+	flag.IntVar(&cfg.maxWords, "max-words", 0, "optional cap on emitted words (0 = unlimited)")
+	flag.Parse()
+	cfg.logW = os.Stderr
+
+	if err := run(cfg); err != nil {
+		fmt.Fprintf(os.Stderr, "pack-jmdict: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(cfg config) error {
+	if cfg.lang == "" {
+		cfg.lang = "en"
+	}
+	if cfg.lang != "en" && cfg.lang != "zh-TW" {
+		return fmt.Errorf("unsupported --lang %q (want en or zh-TW)", cfg.lang)
+	}
+	if cfg.logW == nil {
+		cfg.logW = io.Discard
+	}
+	if cfg.jmdictPath == "" {
+		cfg.jmdictPath = filepath.Join(cfg.cacheDir, "JMdict_e.gz")
+	}
+	if cfg.jlptDir == "" {
+		cfg.jlptDir = filepath.Join(cfg.cacheDir, "jlpt")
+	}
+	if cfg.tatoebaDir == "" {
+		cfg.tatoebaDir = filepath.Join(cfg.cacheDir, "tatoeba")
+	}
+
+	if cfg.download {
+		if err := ensureDownloads(cfg); err != nil {
+			return err
+		}
+	}
+
+	idx, err := loadJMdict(cfg.jmdictPath)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(cfg.logW, "loaded %d JMdict entries\n", len(idx.entries))
+
+	var words []domain.Word
+	var stats buildStats
+	usedJLPT := hasJLPTFiles(cfg.jlptDir)
+	if usedJLPT {
+		rows, err := loadJLPTDir(cfg.jlptDir)
+		if err != nil {
+			return err
+		}
+		words, stats = buildWordsFromJLPT(idx, rows, cfg.lang)
+	} else {
+		words = idx.fallbackWords(cfg.lang)
+		stats.JMdictMatched = len(words)
+	}
+
+	if cfg.maxWords > 0 && len(words) > cfg.maxWords {
+		words = words[:cfg.maxWords]
+	}
+
+	exampleMatches := 0
+	if !cfg.noExamples && hasTatoebaFiles(cfg.tatoebaDir) {
+		matcher, err := loadTatoebaMatcher(cfg.tatoebaDir, cfg.lang)
+		if err != nil {
+			return err
+		}
+		exampleMatches = matcher.assignExamples(words)
+		fmt.Fprintf(cfg.logW, "loaded %d translated Tatoeba sentences; matched %d words\n", len(matcher.sentences), exampleMatches)
+	} else if !cfg.noExamples {
+		fmt.Fprintf(cfg.logW, "tatoeba files not found in %s; emitting words without examples (pass --download to fetch)\n", cfg.tatoebaDir)
+	}
+
+	summary := summarizePack(words, stats, usedJLPT, cfg.lang)
+	if err := writeWordsJSON(filepath.Join(cfg.dataDir, "words.json"), words); err != nil {
+		return err
+	}
+	if err := writeAttribution(filepath.Join(cfg.dataDir, "ATTRIBUTION.md"), summary); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(cfg.logW,
+		"wrote %s: %d words (N5:%d N4:%d N3:%d N2:%d N1:%d), %d verbs, %d adjectives, %d with examples (matched=%d fallback=%d skipped=%d)\n",
+		filepath.Join(cfg.dataDir, "words.json"),
+		summary.TotalWords,
+		summary.ByLevel[domain.LevelN5],
+		summary.ByLevel[domain.LevelN4],
+		summary.ByLevel[domain.LevelN3],
+		summary.ByLevel[domain.LevelN2],
+		summary.ByLevel[domain.LevelN1],
+		summary.Verbs,
+		summary.Adjectives,
+		summary.WithExample,
+		stats.JMdictMatched,
+		stats.CSVFallback,
+		stats.Skipped,
+	)
+	return nil
+}
+
+func summarizePack(words []domain.Word, stats buildStats, usedJLPT bool, lang string) packSummary {
+	s := packSummary{
+		GeneratedAt: time.Now().UTC().Format("2006-01-02"),
+		Lang:        lang,
+		Stats:       stats,
+		UsedJLPTCSV: usedJLPT,
+		TotalWords:  len(words),
+		ByLevel:     make(map[domain.JLPTLevel]int, 5),
+	}
+	for _, w := range words {
+		s.ByLevel[w.Level]++
+		if domain.IsVerb(w) {
+			s.Verbs++
+		}
+		if domain.IsAdjective(w) {
+			s.Adjectives++
+		}
+		if w.ExampleJP != "" {
+			s.WithExample++
+		}
+	}
+	return s
+}
+
+func writeWordsJSON(path string, words []domain.Word) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(words, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal words: %w", err)
+	}
+	data = append(data, '\n')
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return os.Rename(tmp, path)
+}
+
+func writeAttribution(path string, s packSummary) error {
+	var b strings.Builder
+	b.WriteString("# Open Data Pack Attribution\n\n")
+	fmt.Fprintf(&b, "- Generated on: `%s`\n", s.GeneratedAt)
+	fmt.Fprintf(&b, "- Gloss mode: `%s`\n", s.Lang)
+	fmt.Fprintf(&b, "- Vocabulary entries: **%d** (`N5: %d`, `N4: %d`, `N3: %d`, `N2: %d`, `N1: %d`)\n",
+		s.TotalWords,
+		s.ByLevel[domain.LevelN5],
+		s.ByLevel[domain.LevelN4],
+		s.ByLevel[domain.LevelN3],
+		s.ByLevel[domain.LevelN2],
+		s.ByLevel[domain.LevelN1],
+	)
+	fmt.Fprintf(&b, "- Conjugatable entries: **%d verbs**, **%d adjectives**\n", s.Verbs, s.Adjectives)
+	fmt.Fprintf(&b, "- Entries with example sentences: **%d**\n\n", s.WithExample)
+	b.WriteString("## Data Sources & Licenses\n\n")
+	b.WriteString("This generated data pack (`words.json` and any `particles.json` / `cloze.json` derived from it) is separate from the MIT-licensed source code of `nihon-go-fsrs` and incorporates third-party open-licensed datasets:\n\n")
+	b.WriteString("1. **JMdict / EDRDG** (`JMdict_e.gz`)\n")
+	b.WriteString("   - Source: Electronic Dictionary Research and Development Group (https://www.edrdg.org/jmdict/j_jmdict.html)\n")
+	b.WriteString("   - License: **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/, EDRDG Licence: https://www.edrdg.org/edrdg/licence.html)\n")
+	if s.WithExample > 0 {
+		b.WriteString("\n2. **Tatoeba Sentence Corpus & Translation Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `links.tar.bz2`)\n")
+		b.WriteString("   - Source: Tatoeba contributors (https://tatoeba.org/en/downloads)\n")
+		b.WriteString("   - License: **CC BY 2.0 FR** (https://creativecommons.org/licenses/by/2.0/fr/)\n")
+	}
+	if s.UsedJLPTCSV {
+		n := 2
+		if s.WithExample > 0 {
+			n = 3
+		}
+		fmt.Fprintf(&b, "\n%d. **JLPT N5–N1 Level Mappings** (`n5.csv`..`n1.csv`)\n", n)
+		b.WriteString("   - Source: `jamsinclair/open-anki-jlpt-decks` (https://github.com/jamsinclair/open-anki-jlpt-decks, MIT License) compiled from Jonathan Waller's JLPT lists (https://www.tanos.co.uk/jlpt/, CC-BY)\n")
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o644)
+}
+
+func ensureDownloads(cfg config) error {
+	client := &http.Client{Timeout: downloadHTTPTimeout}
+	type item struct {
+		url, dst string
+	}
+	downloads := []item{
+		{url: jmdictDefaultURL, dst: cfg.jmdictPath},
+	}
+	for _, spec := range jlptFiles {
+		downloads = append(downloads, item{
+			url: jlptCSVBaseURL + spec.filename,
+			dst: filepath.Join(cfg.jlptDir, spec.filename),
+		})
+	}
+	if !cfg.noExamples {
+		downloads = append(downloads,
+			item{url: tatoebaPerLangBase + "jpn/jpn_sentences.tsv.bz2", dst: filepath.Join(cfg.tatoebaDir, "jpn_sentences.tsv.bz2")},
+			item{url: tatoebaPerLangBase + "eng/eng_sentences.tsv.bz2", dst: filepath.Join(cfg.tatoebaDir, "eng_sentences.tsv.bz2")},
+			item{url: tatoebaExportsBase + "links.tar.bz2", dst: filepath.Join(cfg.tatoebaDir, "links.tar.bz2")},
+		)
+		if cfg.lang == "zh-TW" {
+			downloads = append(downloads, item{
+				url: tatoebaPerLangBase + "cmn/cmn_sentences.tsv.bz2",
+				dst: filepath.Join(cfg.tatoebaDir, "cmn_sentences.tsv.bz2"),
+			})
+		}
+	}
+
+	for _, d := range downloads {
+		if fileExists(d.dst) {
+			continue
+		}
+		fmt.Fprintf(cfg.logW, "downloading %s -> %s\n", d.url, d.dst)
+		if err := downloadAtomic(client, d.url, d.dst); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func downloadAtomic(client *http.Client, rawURL, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	resp, err := client.Get(rawURL)
+	if err != nil {
+		return fmt.Errorf("download %s: %w", rawURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("download %s: HTTP %s", rawURL, resp.Status)
+	}
+
+	tmp := dst + ".part"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	n, copyErr := io.Copy(f, resp.Body)
+	closeErr := f.Close()
+	if err := errors.Join(copyErr, closeErr); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("write %s: %w", dst, err)
+	}
+	if n == 0 {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("downloaded empty file from %s", rawURL)
+	}
+	return os.Rename(tmp, dst)
+}

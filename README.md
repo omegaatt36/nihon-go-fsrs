@@ -60,11 +60,35 @@ Point `--audio-dir` (or `NIHONGO_AUDIO_DIR`) at the directory containing word
 clip is found or `--audio-dir` is unset, audio requests return 404 and the
 frontend falls back to browser speech synthesis where applicable.
 
-## Data Pipeline (Bring Your Own Decks & Audio)
+## Data Pipeline
 
 No copyrighted `.apkg` decks, textbook extracts, or generated audio binaries are
-committed to this repository. Build your own local pack into `./tmp/data-pack`
-and `./tmp/audio` (both gitignored) with:
+committed to this repository. Build an external data pack into `./tmp/`
+(gitignored) using either open-licensed datasets or your own Anki decks:
+
+### Option 1: Open-Data Pack (`JMdict` + `Tatoeba` + Open JLPT CSVs)
+
+Generate a complete N5–N1 vocabulary, verb, adjective, particle, and sentence
+cloze pack from openly licensed sources (`CC BY-SA 4.0` / `CC BY 2.0 FR` /
+`CC-BY`, attributed in the generated `ATTRIBUTION.md` separately from the MIT
+application source):
+
+```sh
+# 1. Download JMdict, open-anki-jlpt-decks CSVs, and Tatoeba archives, then
+#    build words.json, particles.json, cloze.json, and ATTRIBUTION.md
+task pack-open
+# Optional Traditional Chinese preference (OpenCC s2twp + Tatoeba cmn when linked):
+# task pack-open -- --lang=zh-TW
+
+# 2. Run the web app with the generated open pack
+task run-web -- --data-dir=./tmp/open-pack
+```
+
+`cmd/pack-jmdict` supports `--lang=en` (default, emitting English POS tags such
+as `[v5・vt]`, `[v1・vi]`, `[i-adj]`, `[na-adj]`) and `--lang=zh-TW`, caching
+upstream archives under `--cache-dir` (default `./tmp/jmdict-cache`).
+
+### Option 2: Personal Anki Decks & Local VOICEVOX Audio
 
 ```sh
 # 1. Import one or more personal Anki .apkg decks into words.json + 32k mono mp3 clips
@@ -92,13 +116,11 @@ misreadings. Remember to comply with VOICEVOX attribution rules (see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) if you redistribute clips
 generated with `gen-kana-audio`.
 
-### Future Open-Data Roadmap
+### Roadmap
 
-A future release plans to provide a scriptable **Phase 2 Open Data Pack**
-generator built solely from openly licensed sources such as **JMdict /
-EDRDG** (vocabulary & glosses) and **Tatoeba** (CC-BY example sentences), so a
-rich multi-thousand-word vocabulary, particle, and cloze pack can be built
-without importing external `.apkg` decks.
+- **UI i18n / l10n**: full English and Traditional Chinese UI localization
+  (switcher for labels, hints, drill controls, and onboarding) ahead of switching
+  the repository to public release.
 
 ## Reading
 

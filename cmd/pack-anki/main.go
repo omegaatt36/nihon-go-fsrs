@@ -522,7 +522,7 @@ func parseKanaFieldNote(rec map[string]string, level string, nameToZip map[strin
 	return word{
 		Kanji:     kanji,
 		Kana:      correctDeckKana(rawWord, kana),
-		Romaji:    kanaToRomaji(kana),
+		Romaji:    domain.KanaToRomaji(kana),
 		Simple:    gloss,
 		ExampleJP: exJP,
 		ExampleEN: strings.TrimSpace(exZH),
@@ -631,84 +631,6 @@ func splitMarkedExample(raw string) (jp, zh string) {
 		return p, ""
 	}
 	return "", ""
-}
-
-// kanaToRomaji builds Hepburn romaji from the domain kana tables when a deck
-// carries no romanization. Unmatched runes pass through unchanged.
-func kanaToRomaji(kana string) string {
-	hira := map[string]string{}
-	kata := map[string]string{}
-	for _, k := range domain.All {
-		hira[k.Hiragana] = k.Romaji
-		kata[k.Katakana] = k.Romaji
-	}
-	lookup := func(runes []rune) (string, int, bool) {
-		if len(runes) >= 2 {
-			seq := string(runes[:2])
-			if r, ok := hira[seq]; ok {
-				return r, 2, true
-			}
-			if r, ok := kata[seq]; ok {
-				return r, 2, true
-			}
-		}
-		seq := string(runes[0])
-		if r, ok := hira[seq]; ok {
-			return r, 1, true
-		}
-		if r, ok := kata[seq]; ok {
-			return r, 1, true
-		}
-		return "", 0, false
-	}
-
-	runes := []rune(kana)
-	var out []byte
-	lastVowel := byte(' ')
-	for i := 0; i < len(runes); {
-		switch runes[i] {
-		case 'っ', 'ッ':
-			if i+1 < len(runes) {
-				r, _, ok := lookup(runes[i+1:])
-				if ok && r != "" {
-					out = append(out, r[0])
-				}
-			}
-			i++
-			continue
-		case 'ー':
-			out = append(out, lastVowel)
-			i++
-			continue
-		}
-		r, n, ok := lookup(runes[i:])
-		if !ok {
-			// Small foreign-sound kana the tables do not model (ァィゥェォ, ヴ)
-			// degrade to a vowel or a best-effort romaji.
-			switch runes[i] {
-			case 'ァ':
-				r, n = "a", 1
-			case 'ィ':
-				r, n = "i", 1
-			case 'ゥ':
-				r, n = "u", 1
-			case 'ェ':
-				r, n = "e", 1
-			case 'ォ':
-				r, n = "o", 1
-			case 'ヴ':
-				r, n = "vu", 1
-			default:
-				out = append(out, string(runes[i])...)
-				i++
-				continue
-			}
-		}
-		out = append(out, r...)
-		lastVowel = r[len(r)-1]
-		i += n
-	}
-	return string(out)
 }
 
 // zhConverter lazily builds the s2twp converter. The decks gloss in simplified
