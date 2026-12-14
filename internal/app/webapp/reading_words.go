@@ -36,13 +36,13 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 	}
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
 	if text == "" || utf8.RuneCountInString(text) > maxLookupRunes {
-		renderError(w, r, http.StatusBadRequest, "請選一句 400 字以內的句子。")
+		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Select a sentence of up to 400 characters.", "請選一句 400 字以內的句子。"))
 		return
 	}
 	lemmas, err := h.reading.Lemmas(text)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to split reading sentence", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "目前無法分析這一句，請稍後重試。")
+		renderUserError(w, r, http.StatusInternalServerError, localeText(r, "Could not analyze this sentence right now. Please try again later.", "目前無法分析這一句，請稍後重試。"))
 		return
 	}
 	view := readingWordsView{Words: []readingWordView{}}

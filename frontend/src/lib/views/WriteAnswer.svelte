@@ -96,7 +96,7 @@
   <div class="write-box" class:checked={showGlyph}>
     <canvas
       bind:this={canvas}
-      aria-label={`手寫區：寫出 ${q.Prompt} 的假名`}
+      aria-label={app.t('write.canvasAria', { prompt: q.Prompt })}
       onpointerdown={start}
       onpointermove={move}
       onpointerup={end}
@@ -108,16 +108,16 @@
   {#if done}
     <!-- The verdict and the glyph card below say the rest. -->
   {:else if revealed}
-    <p class="hint">格子裡淡色的字是標準字形。筆畫的位置、長短和方向都對，就算寫對。</p>
-    <button class="btn primary block" disabled={locked} onclick={() => app.answer(q.Answer)}>寫對了</button>
-    <button class="btn block" disabled={locked} onclick={() => app.answer('')}>寫錯了</button>
+    <p class="hint">{app.t('write.revealHint')}</p>
+    <button class="btn primary block" disabled={locked} onclick={() => app.answer(q.Answer)}>{app.t('write.correct')}</button>
+    <button class="btn block" disabled={locked} onclick={() => app.answer('')}>{app.t('write.wrong')}</button>
   {:else}
-    <p class="hint">用手指或滑鼠在格子裡寫出假名，寫完再對照標準字形。</p>
-    <button class="btn primary block" disabled={locked || strokes.length === 0} onclick={() => (revealed = true)}>對照標準字形</button>
+    <p class="hint">{app.t('write.drawHint')}</p>
+    <button class="btn primary block" disabled={locked || strokes.length === 0} onclick={() => (revealed = true)}>{app.t('write.check')}</button>
     <div class="write-tools">
-      <button class="btn ghost" disabled={locked || strokes.length === 0} onclick={undo}>擦掉一筆</button>
-      <button class="btn ghost" disabled={locked || strokes.length === 0} onclick={clear}>全部清除</button>
+      <button class="btn ghost" disabled={locked || strokes.length === 0} onclick={undo}>{app.t('write.undo')}</button>
+      <button class="btn ghost" disabled={locked || strokes.length === 0} onclick={clear}>{app.t('write.clear')}</button>
     </div>
-    <button class="btn ghost block skip" disabled={locked} onclick={() => app.answer('')}>我不知道</button>
+    <button class="btn ghost block skip" disabled={locked} onclick={() => app.answer('')}>{app.t('quiz.dontKnow')}</button>
   {/if}
 </section>

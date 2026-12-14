@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { accentName, accents, contour, morae } from '../pitch';
+  import { app } from '../controller.svelte';
+  import { accentType, accents, contour, morae } from '../pitch';
 
   let { kana, pitch = null }: { kana: string; pitch?: number[] | null } = $props();
 
@@ -7,7 +8,7 @@
   const shown = $derived(accents(pitch, parts.length));
   // The first accent sits nearest the reading, so it goes last.
   const rows = $derived(shown.map((drop) => contour(parts, drop)).reverse());
-  const label = $derived(shown.map((drop) => accentName(drop, parts.length)).join('、'));
+  const label = $derived(shown.map((drop) => app.t(`pitch.${accentType(drop, parts.length)}`)).join(app.t('common.listSep')));
 </script>
 
 {#if shown.length}

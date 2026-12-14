@@ -4,14 +4,24 @@
 
 import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
-import { APIError, api, userMessage } from './api.ts';
+import { APIError, api, setAPILocale, userMessage } from './api.ts';
 import { Player, type AudioState } from './audio.ts';
 import { authResponse } from './auth.ts';
+import {
+  type Locale,
+  type LocalePref,
+  type MessageKey,
+  detectLocale,
+  formatMessage,
+  localizedLabels,
+  normalizeLocalePref,
+} from './i18n.ts';
 import {
   type BrowseItemData,
   type Bootstrap,
   type Envelope,
   type Kind,
+  type Labels,
   type Question,
   type QuestionView,
   type ResultView,
@@ -80,9 +90,27 @@ class App {
   });
   private accountGeneration = 0;
   private preferenceSync = new PreferenceSync((status) => { this.preferenceStatus = status; });
+  telegramLang = $state('');
+  private preLoginLocale: LocalePref | null = null;
 
-  get labels() {
-    return this.config?.Labels ?? {};
+  constructor() {
+    setAPILocale(this.locale);
+  }
+
+  get locale(): Locale {
+    return detectLocale(this.prefs.locale, this.telegramLang);
+  }
+
+  t = (key: MessageKey, params?: Record<string, string | number>): string => {
+    return formatMessage(this.locale, key, params);
+  };
+
+  kindTitle = (kind: Kind): string => {
+    return this.t(`kind.${kind}` as MessageKey);
+  };
+
+  get labels(): Labels {
+    return localizedLabels(this.locale, this.config?.Labels);
   }
 
   get kana() {
@@ -147,6 +175,8 @@ class App {
       this.config = envelope.data;
       const context = initTelegram(envelope.data.DevMode, () => void this.back());
       this.tg = context.tg;
+      this.telegramLang = context.tg?.initDataUnsafe?.user?.language_code ?? '';
+      setAPILocale(this.locale);
       if (!context.tg) followSystemScheme();
       this.loggedIn = envelope.data.HasSession;
       if (!this.loggedIn && context.initData) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
@@ -159,20 +189,20 @@ class App {
       await this.loadLocation();
     } catch {
       if (generation !== this.accountGeneration) return;
-      this.error = '無法載入應用程式，請檢查連線後再試一次。';
+      this.error = this.t('error.auth.boot');
       this.screen = { view: 'boot_error' };
     }
   }
 
   signInWithCode(code: string): Promise<void> {
-    return this.signIn('/ui/api/auth/otp', { body: { code }, failure: '登入碼無效或已過期。' });
+    return this.signIn('/ui/api/auth/otp', { body: { code }, failure: this.t('error.auth.otp') });
   }
 
   signInAsGuest(): Promise<void> {
-    return this.signIn('/ui/api/auth?guest=true', { failure: '無法以訪客開始，請稍後再試。' });
+    return this.signIn('/ui/api/auth?guest=true', { failure: this.t('error.auth.guest') });
   }
 
-  private async signIn(url: string, { headers = {}, body, failure = '無法登入，請重新取得登入碼。' }: { headers?: Record<string, string>; body?: object; failure?: string }): Promise<void> {
+  private async signIn(url: string, { headers = {}, body, failure = this.t('error.auth.failed') }: { headers?: Record<string, string>; body?: object; failure?: string }): Promise<void> {
     if (this.pending) return;
     this.preferenceSync.detach();
     const generation = ++this.accountGeneration;
@@ -190,7 +220,7 @@ class App {
       if (!response.ok || !payload.authorized) this.error = failure;
       else ok = true;
     } catch {
-      if (generation === this.accountGeneration) this.error = '連線發生錯誤，請再試一次。';
+      if (generation === this.accountGeneration) this.error = this.t('error.network');
     } finally {
       if (generation === this.accountGeneration) this.pending = false;
     }
@@ -218,18 +248,27 @@ class App {
     }
   }
 
-  private applyPreferences(preferences: Bootstrap['Preferences'] | undefined): void {
+  private applyPreferences(preferences: Bootstrap['Preferences'] | undefined): boolean {
     this.settings = normalizeSettings(preferences?.Settings);
-    this.prefs = normalizePrefs(preferences?.Prefs);
+    const nextPrefs = normalizePrefs(preferences?.Prefs);
+    let preserved = false;
+    if (this.preLoginLocale !== null && nextPrefs.locale === '') {
+      nextPrefs.locale = this.preLoginLocale;
+      preserved = true;
+    }
+    this.prefs = nextPrefs;
     saveSettings(this.settings);
     savePrefs(this.prefs);
+    setAPILocale(this.locale);
+    return preserved;
   }
 
   private adoptPreferences(data: Bootstrap): void {
     const pending = this.preferenceSync.attach(data.UserID ?? '');
-    this.applyPreferences(pending ? { Settings: pending.settings, Prefs: pending.prefs } : data.Preferences);
+    const preserved = this.applyPreferences(pending ? { Settings: pending.settings, Prefs: pending.prefs } : data.Preferences);
+    this.preLoginLocale = null;
     if (pending) this.retryPreferences();
-    else if (!data.Preferences) this.syncPreferences();
+    else if (!data.Preferences || preserved) this.syncPreferences();
   }
 
   private syncPreferences(): void {
@@ -286,7 +325,7 @@ class App {
         // A rejected form comes back as its own screen with the validation message filled in.
         else if (err.envelope && !this.inDrill) await this.show(err.envelope);
       }
-      this.error = this.loggedIn ? userMessage(err) : '登入已過期，請重新登入。';
+      this.error = this.loggedIn ? userMessage(err, this.locale) : this.t('error.auth.expired');
       if (this.loggedIn && this.screen.view === 'loading') this.screen = { view: 'boot_error' };
       return false;
     } finally {
@@ -422,7 +461,7 @@ class App {
 
   /** Removes an imported textbook after the learner confirms; progress on its words stays. */
   async deleteCourse(course: number, title: string): Promise<void> {
-    if (!(await confirmDialog(this.tg, `要刪除「${title}」嗎？課次和單字表會刪掉，已練習的單字進度會保留。`))) return;
+    if (!(await confirmDialog(this.tg, this.t('confirm.deleteCourse', { title })))) return;
     await this.post('/ui/course/delete', { id: String(course) });
   }
 
@@ -432,8 +471,8 @@ class App {
 
   /** Erases one drill's progress and history after the learner confirms; the reply is the refreshed home screen. */
   async resetProgress(kind: Kind): Promise<void> {
-    const title = this.config?.Labels.ui?.[kind] ?? kind;
-    if (!(await confirmDialog(this.tg, `這會清除「${title}」所有的學習進度與答題紀錄，無法復原。確定要清除嗎？`))) return;
+    const title = this.kindTitle(kind);
+    if (!(await confirmDialog(this.tg, this.t('confirm.resetProgress', { title })))) return;
     await this.post('/ui/progress/reset', { kind });
   }
 
@@ -488,7 +527,7 @@ class App {
       this.dueSkipped.add(JSON.stringify([miss.kind, miss.direction, miss.key]));
       if (this.dueSkipped.size >= 100) {
         await this.end();
-        if ((this.screen as Screen).view === 'summary') this.error = '本回合已跳過 100 題，請確認音訊後再開始新回合。';
+        if ((this.screen as Screen).view === 'summary') this.error = this.t('error.skipLimit', { count: 100 });
         return;
       }
     }
@@ -518,7 +557,7 @@ class App {
   }
 
   async mark(item: BrowseItemData, mark: string): Promise<void> {
-    if (mark === 'forgotten' && !(await confirmDialog(this.tg, '這會重設此單字所有方向的記憶進度。確定忘記了嗎？'))) return;
+    if (mark === 'forgotten' && !(await confirmDialog(this.tg, this.t('confirm.markForgotten')))) return;
     await this.request('/ui/browse/item/mark', new URLSearchParams({ key: `${item.Word.Kanji}\t${item.Word.Kana}`, mark }));
   }
 
@@ -527,8 +566,12 @@ class App {
   }
 
   setPrefs(patch: Partial<Prefs>): void {
+    if (!this.loggedIn && 'locale' in patch) {
+      this.preLoginLocale = normalizeLocalePref(patch.locale);
+    }
     this.prefs = { ...this.prefs, ...patch };
     savePrefs(this.prefs);
+    setAPILocale(this.locale);
     this.syncPreferences();
   }
 

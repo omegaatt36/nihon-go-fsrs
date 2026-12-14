@@ -9,7 +9,7 @@
   const reached = $derived(lessons.filter((l) => l.Number <= data.CurrentLesson));
   const reachedMatched = $derived(reached.reduce((sum, l) => sum + l.Matched, 0));
   const reachedLearned = $derived(reached.reduce((sum, l) => sum + l.Learned, 0));
-  const lessonName = (number: number, title: string) => title || `第 ${number} 課`;
+  const lessonName = (number: number, title: string) => title || app.t('course.lessonTitle', { number });
   // The sentence drill needs a translation on each sentence and four distinct ones to choose from.
   const sentenceCount = (list: CourseLesson[]) => new Set(list.flatMap((l) => (l.Examples ?? []).filter((e) => e.JA && e.ZH).map((e) => e.JA))).size;
   const reachedSentences = $derived(sentenceCount(reached));
@@ -22,9 +22,9 @@
 {#if data.Imported}
   {@const imported = data.Imported}
   <section class="notice good">
-    <p>{#if imported.Partial}已更新{(imported.Lessons ?? []).map((n) => `第 ${n} 課`).join('、')}：{/if}匯入 {imported.Entries} 個字，其中 {imported.Matched} 個對到 JLPT 單字表，可以出題。</p>
+    <p>{#if imported.Partial}{app.t('course.importedUpdatedPrefix', { lessons: (imported.Lessons ?? []).map((n) => app.t('course.lessonTitle', { number: n })).join(app.t('common.listSep')) })}{/if}{app.t('course.importedSummary', { entries: imported.Entries, matched: imported.Matched })}</p>
     {#if imported.Unmatched?.length}
-      <p>沒對到的字會列在課次裡，但不會出題：<span lang="ja">{imported.Unmatched.join('、')}</span>{#if imported.Entries - imported.Matched > imported.Unmatched.length}…{/if}</p>
+      <p>{app.t('course.importedUnmatched')} <span lang="ja">{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Entries - imported.Matched > imported.Unmatched.length}…{/if}</p>
     {/if}
   </section>
 {/if}
@@ -32,24 +32,24 @@
 <section class="card">
   <form class="current" onsubmit={(event) => app.submitForm(event, '/ui/course/current')}>
     <input type="hidden" name="id" value={data.ID} />
-    <label class="field">目前上到
+    <label class="field">{app.t('course.currentLabel')}
       <select name="lesson" value={data.CurrentLesson}>
         {#each lessons as lesson}<option value={lesson.Number}>{lessonName(lesson.Number, lesson.Title)}</option>{/each}
       </select>
     </label>
-    <button class="btn block" disabled={app.pending}>儲存進度</button>
+    <button class="btn block" disabled={app.pending}>{app.t('course.saveLesson')}</button>
   </form>
-  <p class="hint">到{current ? lessonName(current.Number, current.Title) : `第 ${data.CurrentLesson} 課`}為止，可練習的 {reachedMatched} 個字裡已熟練 {reachedLearned} 個。</p>
-  <button class="btn primary block" disabled={app.pending || reachedMatched < 4} onclick={() => app.startCourse(data.ID, data.CurrentLesson)}>複習到這一課</button>
-  {#if reachedMatched < 4}<p class="hint">至少要有 4 個可練習的字才能出題。</p>{/if}
+  <p class="hint">{app.t('course.reachedSummary', { lesson: current ? lessonName(current.Number, current.Title) : app.t('course.lessonTitle', { number: data.CurrentLesson }), matched: reachedMatched, learned: reachedLearned })}</p>
+  <button class="btn primary block" disabled={app.pending || reachedMatched < 4} onclick={() => app.startCourse(data.ID, data.CurrentLesson)}>{app.t('course.drillCurrentWords')}</button>
+  {#if reachedMatched < 4}<p class="hint">{app.t('course.minWordsHint')}</p>{/if}
   {#if reachedSentences >= 4}
-    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, data.CurrentLesson)}>練習到這一課的例句（{reachedSentences} 句）</button>
+    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, data.CurrentLesson)}>{app.t('course.drillSentences', { count: reachedSentences })}</button>
   {/if}
   {#if reachedGrammar > 0}
-    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, data.CurrentLesson)}>練習到這一課的文法（{reachedGrammar} 個）</button>
+    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, data.CurrentLesson)}>{app.t('course.drillGrammar', { count: reachedGrammar })}</button>
   {/if}
   {#if reachedOrders > 0}
-    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, data.CurrentLesson)}>排到這一課的例句語序（{reachedOrders} 句）</button>
+    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, data.CurrentLesson)}>{app.t('course.drillOrder', { count: reachedOrders })}</button>
   {/if}
 </section>
 
@@ -57,7 +57,7 @@
   <details class="card lesson" open={lesson.Number === data.CurrentLesson}>
     <summary>
       <strong>{lessonName(lesson.Number, lesson.Title)}</strong>
-      <small class="muted">熟練 {lesson.Learned} / {lesson.Matched}{#if lesson.Words > lesson.Matched} · {lesson.Words - lesson.Matched} 字未對到{/if}</small>
+      <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
     </summary>
     <table>
       <tbody>
@@ -65,14 +65,14 @@
           <tr class:unmatched={!entry.Key}>
             <td lang="ja">{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
             <td lang="ja" class="muted">{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
-            <td>{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">（不出題）</small>{/if}</td>
+            <td>{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{/if}</td>
           </tr>
         {/each}
       </tbody>
     </table>
     {#if lesson.Grammar?.length}
       <section class="grammar">
-        <h3>文法</h3>
+        <h3>{app.t('course.grammarHeading')}</h3>
         {#each lesson.Grammar as point}
           <div class="grammar-point">
             <p><strong>{point.Title}</strong></p>
@@ -84,7 +84,7 @@
             {/if}
           </div>
         {/each}
-        <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, lesson.Number, true)}>只練這一課的文法</button>
+        <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, lesson.Number, true)}>{app.t('course.lessonGrammarOnly')}</button>
       </section>
     {/if}
     {#if lesson.Examples?.length}
@@ -94,14 +94,14 @@
         {/each}
       </ul>
     {/if}
-    <button class="btn block" disabled={app.pending || lesson.Matched < 4} onclick={() => app.startCourse(data.ID, lesson.Number, true)}>只練這一課</button>
+    <button class="btn block" disabled={app.pending || lesson.Matched < 4} onclick={() => app.startCourse(data.ID, lesson.Number, true)}>{app.t('course.lessonWordsOnly')}</button>
     {#if sentenceCount([lesson]) >= 4}
-      <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, lesson.Number, true)}>只練這一課的例句</button>
+      <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, lesson.Number, true)}>{app.t('course.lessonSentencesOnly')}</button>
     {/if}
     {#if lesson.Orders}
-      <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, lesson.Number, true)}>只排這一課的例句語序</button>
+      <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, lesson.Number, true)}>{app.t('course.lessonOrderOnly')}</button>
     {/if}
   </details>
 {/each}
 
-<button class="btn block danger" disabled={app.pending} onclick={() => app.deleteCourse(data.ID, data.Title)}>刪除這本課本</button>
+<button class="btn block danger" disabled={app.pending} onclick={() => app.deleteCourse(data.ID, data.Title)}>{app.t('course.delete')}</button>

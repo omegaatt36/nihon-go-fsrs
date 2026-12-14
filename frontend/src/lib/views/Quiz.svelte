@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
+  import { localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
   import NextButton from '../components/NextButton.svelte';
@@ -28,10 +29,12 @@
 
   const kicker = $derived.by(() => {
     const labels = app.labels;
-    const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' ? (q.Lesson ? `第 ${q.Lesson} 課` : '') : q.Set?.toUpperCase();
-    const how = kind === 'sentence' || kind === 'order' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : labels.vbform?.[q.Form ?? ''];
-    return [q.FromDueQueue ? '今日複習' : '', app.isRetry ? '錯題重試（不計分）' : '', labels.ui?.[kind], kind === 'kana' ? labels.mode?.[q.Mode ?? ''] : '', where, how].filter(Boolean).join(' · ');
+    const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' ? (q.Lesson ? app.t('quiz.kicker.lesson', { lesson: q.Lesson }) : '') : q.Set === 'all' ? labels.vset?.all : q.Set?.toUpperCase();
+    const how = kind === 'sentence' || kind === 'order' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : '';
+    return [q.FromDueQueue ? app.t('quiz.kicker.due') : '', app.isRetry ? app.t('quiz.kicker.retry') : '', app.kindTitle(kind), kind === 'kana' ? labels.mode?.[q.Mode ?? ''] : '', where, how].filter(Boolean).join(' · ');
   });
+
+  const counterMeaning = $derived(localizedCounterMeaning(q.Counter, q.Meaning, app.locale));
 
   // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
   const writing = $derived(kind === 'kana' && direction === 'writing');
@@ -42,14 +45,14 @@
 <div class="quiz">
   <p class="kicker">{kicker}</p>
   <label class="round-auto toggle">
-    <span>答對後自動換題 <small class="muted">{app.prefs.autoNext ? '已開啟；可隨時暫停' : '已關閉；按下一題繼續'}</small></span>
+    <span>{app.t('quiz.autoNext')} <small class="muted">{app.prefs.autoNext ? app.t('quiz.autoNextOn') : app.t('quiz.autoNextOff')}</small></span>
     <input type="checkbox" checked={app.prefs.autoNext} onchange={(event) => app.setPrefs({ autoNext: event.currentTarget.checked })} />
   </label>
 
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana'} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
     {#if q.PromptAudio && direction === 'listening'}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={q.Word?.Kana ?? q.Glyph ?? ''} big />
-      <p class="hint">{kind === 'kana' ? '聽發音，選出假名' : '聽發音，選出意思'}</p>
+      <p class="hint">{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
         {sentence.Prefix}<span class="blank" class:filled={result}>{result ? sentence.Answer : '　'}</span>{sentence.Suffix}
@@ -60,15 +63,15 @@
       <p>
         <span class="dim">{q.Affixes.Prefix}</span><u>{q.Affixes.Stem || q.Prompt}</u><span class="dim">{q.Affixes.Suffix}</span>
       </p>
-      <p class="hint">底線部分怎麼念？</p>
+      <p class="hint">{app.t('quiz.stemHint')}</p>
     {:else if kind === 'counter'}
       <p>{q.Prompt}</p>
-      {#if q.Meaning}<p class="hint" lang="zh-Hant">{q.Meaning}・選出正確念法</p>{/if}
+      {#if counterMeaning}<p class="hint">{app.t('quiz.counterHint', { meaning: counterMeaning })}</p>{/if}
     {:else if glossPrompt}
       <Gloss text={q.Prompt} />
     {:else if translationPrompt}
       <p>{q.Prompt}</p>
-      <p class="hint">{kind === 'order' ? '把下面的詞組依序點回去，排成這句日文' : '選出意思相同的日文句子'}</p>
+      <p class="hint">{kind === 'order' ? app.t('quiz.orderHint') : app.t('quiz.sentenceHint')}</p>
     {:else}
       {q.Prompt}
     {/if}
@@ -77,8 +80,8 @@
 
   {#if result && !writing}
     <section class="compare" role="status">
-        <p class:theirs={!result.Correct}><span class="label">你的答案</span>{#if glossOptions && result.Picked}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked || '（未作答）'}</span>{/if}</p>
-        <p class="ours"><span class="label">正確答案</span>{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}{#if kind === 'sentence' || kind === 'order'} <AudioButton text={q.Answer} />{/if}</p>
+        <p class:theirs={!result.Correct}><span class="label">{app.t('quiz.compare.yours')}</span>{#if glossOptions && result.Picked}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked || app.t('quiz.compare.unanswered')}</span>{/if}</p>
+        <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span>{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}{#if kind === 'sentence' || kind === 'order'} <AudioButton text={q.Answer} />{/if}</p>
         {#if kind === 'sentence' || kind === 'order'}{#key q.Answer}<SpeakCheck text={q.Answer} />{/key}{/if}
     </section>
   {/if}
@@ -90,7 +93,7 @@
   {:else if writing}
     {#key q}<WriteAnswer {q} done={!!result} />{/key}
   {:else}
-    <div class="opts" class:two={twoColumns} role="group" aria-label="選項">
+    <div class="opts" class:two={twoColumns} role="group" aria-label={app.t('quiz.optionsAria')}>
       {#each q.Options as option, index}
         <button
           class="opt"
@@ -106,30 +109,30 @@
       {/each}
     </div>
     {#if !result}
-      <button class="btn ghost block skip" disabled={app.pending || listeningBlocked || app.answerToRetry !== null} onclick={() => app.answer('')}>我不知道</button>
+      <button class="btn ghost block skip" disabled={app.pending || listeningBlocked || app.answerToRetry !== null} onclick={() => app.answer('')}>{app.t('quiz.dontKnow')}</button>
     {/if}
   {/if}
 
   {#if !result && app.answerToRetry !== null}
     <section class="card" role="alert">
-      <p>答案尚未確認儲存，請重試送出相同答案：{app.answerToRetry || '（我不知道）'}</p>
-      <button class="btn primary block" disabled={app.pending || listeningBlocked} onclick={() => app.answer(app.answerToRetry ?? '')}>重試送出答案</button>
+      <p>{app.t('quiz.retryNotice', { picked: app.answerToRetry || app.t('quiz.dontKnow') })}</p>
+      <button class="btn primary block" disabled={app.pending || listeningBlocked} onclick={() => app.answer(app.answerToRetry ?? '')}>{app.t('quiz.retrySubmit')}</button>
     </section>
   {/if}
 
   {#if !result && direction === 'listening'}
-    <p class="hint">{listeningBlocked ? '播放完成後即可作答。' : '已播放，可以作答或重播。'}</p>
-    <button class="btn ghost block" disabled={app.pending || app.answerToRetry !== null} onclick={() => app.skipTechnical()}>音訊有問題，跳過（不計分）</button>
+    <p class="hint">{listeningBlocked ? app.t('quiz.listening.blocked') : app.t('quiz.listening.ready')}</p>
+    <button class="btn ghost block" disabled={app.pending || app.answerToRetry !== null} onclick={() => app.skipTechnical()}>{app.t('quiz.listening.skip')}</button>
   {/if}
 
   {#if result}
     <div class="verdict" class:good={result.Correct} class:bad={!result.Correct} role="status">
-      <strong>{result.Correct ? '答對了' : result.Picked === '' ? '先記起來' : '答錯了'}</strong>
-      {#if !result.Correct}<span>{app.retryQueued ? '已加入錯題重試；完成新題後會補練未出現的錯題' : '本回合重試已完成，可在結果頁再次練習'}</span>{/if}
+      <strong>{result.Correct ? app.t('quiz.verdict.correct') : result.Picked === '' ? app.t('quiz.verdict.revealed') : app.t('quiz.verdict.wrong')}</strong>
+      {#if !result.Correct}<span>{app.retryQueued ? app.t('quiz.verdict.wrongQueued') : app.t('quiz.verdict.wrongDone')}</span>{/if}
     </div>
     <ResultDetail {kind} {q} {result} />
     <div class="dock">
-      <NextButton label={app.roundDone ? '看本回合結果' : app.firstAttemptsDone ? '繼續錯題重試' : '下一題'} auto={result.Correct && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
+      <NextButton label={app.roundDone ? app.t('quiz.next.done') : app.firstAttemptsDone ? app.t('quiz.next.retry') : app.t('quiz.next.next')} auto={result.Correct && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
     </div>
   {/if}
 </div>

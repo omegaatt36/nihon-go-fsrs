@@ -20,7 +20,8 @@ type rubySegView struct {
 
 // progressRowView is one direction's row in the detail page's progress table.
 type progressRowView struct {
-	Direction string
+	DirectionKey string
+	Direction    string
 	// Percent is the direction's recall probability now, floored to a whole percent.
 	Percent int
 	Correct int
@@ -130,11 +131,12 @@ func browseItemProgressRows(rows []domain.Progress, now time.Time) []progressRow
 		}
 		delete(byDirection, string(d))
 		out = append(out, progressRowView{
-			Direction: d.Label(),
-			Percent:   int(p.Retrievability(now) * 100),
-			Correct:   p.Correct,
-			Wrong:     p.Wrong,
-			Due:       formatDue(p.DueAt),
+			DirectionKey: string(d),
+			Direction:    d.Label(),
+			Percent:      int(p.Retrievability(now) * 100),
+			Correct:      p.Correct,
+			Wrong:        p.Wrong,
+			Due:          formatDue(p.DueAt),
 		})
 	}
 	// Any direction this file doesn't know about (a future drill reusing the
@@ -147,11 +149,12 @@ func browseItemProgressRows(rows []domain.Progress, now time.Time) []progressRow
 	for _, d := range rest {
 		p := byDirection[d]
 		out = append(out, progressRowView{
-			Direction: d,
-			Percent:   int(p.Retrievability(now) * 100),
-			Correct:   p.Correct,
-			Wrong:     p.Wrong,
-			Due:       formatDue(p.DueAt),
+			DirectionKey: d,
+			Direction:    d,
+			Percent:      int(p.Retrievability(now) * 100),
+			Correct:      p.Correct,
+			Wrong:        p.Wrong,
+			Due:          formatDue(p.DueAt),
 		})
 	}
 	return out

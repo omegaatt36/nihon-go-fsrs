@@ -116,14 +116,15 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	}
 	data := r.PostFormValue("data")
 	if userID < 0 {
-		h.renderCourses(w, r, userID, coursesView{Error: "訪客模式不能匯入課本，請先登入。", status: http.StatusForbidden})
+		h.renderCourses(w, r, userID, coursesView{Error: localeText(r, "Guest mode cannot import textbooks. Please sign in first.", "訪客模式不能匯入課本，請先登入。"), status: http.StatusForbidden})
 		return
 	}
 	parsed, err := domain.ParseCourse(strings.NewReader(data))
 	if err != nil {
-		msg := "檔案格式不對，請對照下方的範例。"
+		msg := localeText(r, "Invalid file format; check the example below.", "檔案格式不對，請對照下方的範例。")
 		if errors.Is(err, domain.ErrCourseInvalid) {
-			msg += "（" + strings.TrimPrefix(err.Error(), domain.ErrCourseInvalid.Error()+": ") + "）"
+			detail := strings.TrimPrefix(err.Error(), domain.ErrCourseInvalid.Error()+": ")
+			msg += localeText(r, " ("+detail+")", "（"+detail+"）")
 		}
 		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
 		return

@@ -48,18 +48,18 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.live == nil || !h.liveAllowed(userID) {
-		renderError(w, r, http.StatusForbidden, "發音評分需要設定 Gemini，並以允許的帳號登入。")
+		renderUserError(w, r, http.StatusForbidden, localeText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
 	kana := strings.TrimSpace(r.URL.Query().Get("kana"))
 	if text == "" || utf8.RuneCountInString(text) > maxPronounceRunes || utf8.RuneCountInString(kana) > maxPronounceRunes {
-		renderError(w, r, http.StatusBadRequest, "請選一句 60 字以內的日文。")
+		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Select Japanese text of up to 60 characters.", "請選一句 60 字以內的日文。"))
 		return
 	}
 	audio, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPronounceBytes))
 	if err != nil || !validPronounceWAV(audio) {
-		renderError(w, r, http.StatusBadRequest, "錄音格式不正確或超過 10 秒，請重錄一次。")
+		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Recording format is invalid or exceeds 10 seconds. Please record again.", "錄音格式不正確或超過 10 秒，請重錄一次。"))
 		return
 	}
 	view := pronounceView{Text: text}
@@ -74,13 +74,13 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 		defer func() { <-tutor.speaking }()
 	default:
 		w.Header().Set("Retry-After", "10")
-		renderError(w, r, http.StatusTooManyRequests, "正在評分其他錄音，請稍後重試。")
+		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "Scoring another recording right now. Please try again shortly.", "正在評分其他錄音，請稍後重試。"))
 		return
 	}
 	now := time.Now()
 	if !tutor.speakUsers.allow(strconv.FormatInt(userID, 10), now) || !tutor.speakGlobal.allow("pronounce", now) {
 		w.Header().Set("Retry-After", "3600")
-		renderError(w, r, http.StatusTooManyRequests, "發音評分已達每小時用量上限，請稍後再試。")
+		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "Hourly pronunciation scoring limit reached. Please try again later.", "發音評分已達每小時用量上限，請稍後再試。"))
 		return
 	}
 	body, _ := json.Marshal(map[string]any{
@@ -106,7 +106,7 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		slog.WarnContext(r.Context(), "pronunciation model failed", "error", err)
-		renderError(w, r, http.StatusBadGateway, "暫時無法評分，請稍後重試。")
+		renderUserError(w, r, http.StatusBadGateway, localeText(r, "Could not score pronunciation right now. Please try again later.", "暫時無法評分，請稍後重試。"))
 		return
 	}
 	heard, _ := domain.NormalizeKana(parsed.Heard)

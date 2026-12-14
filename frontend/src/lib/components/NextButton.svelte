@@ -23,8 +23,8 @@
 
 {#if auto}
   <div class="advance-status" role="status">
-    {#if paused}<span>自動換題已暫停，按下一題繼續</span>
-    {:else}<span>即將自動換題</span><button class="btn ghost" onclick={() => (paused = true)}>暫停自動換題</button>{/if}
+    {#if paused}<span>{app.t('next.autoPaused')}</span>
+    {:else}<span>{app.t('next.autoUpcoming')}</span><button class="btn ghost" onclick={() => (paused = true)}>{app.t('next.pause')}</button>{/if}
   </div>
 {/if}
 

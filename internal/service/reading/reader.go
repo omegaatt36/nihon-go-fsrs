@@ -48,19 +48,21 @@ func DefaultSources() []Source {
 }
 
 type Article struct {
-	ID         string
-	Revision   string
-	Title      string
-	URL        string
-	Published  time.Time
-	Authors    []string
-	Categories []string
-	Sentences  [][]domain.RubySegment
-	Minutes    int
+	ID           string
+	Revision     string
+	Title        string
+	URL          string
+	Published    time.Time
+	Authors      []string
+	Categories   []string
+	CategoriesEN []string `json:",omitempty"`
+	Sentences    [][]domain.RubySegment
+	Minutes      int
 	// Lesson is the textbook lesson a graded passage is written for; zero for news.
 	Lesson int
 	// Translations holds one Chinese line per sentence of a graded passage.
-	Translations []string
+	Translations   []string
+	TranslationsEN []string `json:",omitempty"`
 }
 
 type Feed struct {

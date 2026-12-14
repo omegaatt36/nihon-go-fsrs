@@ -17,14 +17,14 @@
   async function record(): Promise<void> {
     error = '';
     result = null;
-    if (!canRecord()) { error = '這個瀏覽器無法錄音，請以支援麥克風的瀏覽器開啟 HTTPS 網址。'; return; }
+    if (!canRecord()) { error = app.t('speak.unsupported'); return; }
     const take = new Recorder();
     recorder = take;
     try { await take.start(); }
     catch (err) {
       recorder = null;
       const name = err instanceof DOMException ? err.name : '';
-      error = name === 'NotAllowedError' || name === 'NotFoundError' ? '無法取得麥克風，請檢查瀏覽器權限。' : '無法開始錄音，請再試一次。';
+      error = name === 'NotAllowedError' || name === 'NotFoundError' ? app.t('speak.micPermission') : app.t('speak.micError');
       return;
     }
     if (disposed) { take.cancel(); return; }
@@ -40,7 +40,7 @@
       if (response.view !== 'pronounce_result') throw new Error('unexpected pronounce result');
       result = response.data;
     } catch (err) {
-      if (!disposed) error = userMessage(err);
+      if (!disposed) error = userMessage(err, app.locale);
     } finally {
       if (!disposed) phase = 'idle';
     }
@@ -50,26 +50,26 @@
 {#if app.config?.SpeakEnabled}
   <section class="speak" aria-live="polite">
     {#if phase === 'recording'}
-      <button type="button" class="btn danger block" onclick={() => recorder?.stop()}>● 錄音中，說完按這裡</button>
-      <p class="hint">念出「<span lang="ja">{text}</span>」，最長 10 秒。</p>
+      <button type="button" class="btn danger block" onclick={() => recorder?.stop()}>{app.t('speak.recordingStop')}</button>
+      <p class="hint">{app.t('speak.recordingPrompt', { text })}</p>
     {:else}
-      <button type="button" class="btn block" disabled={phase === 'scoring'} onclick={record}>{phase === 'scoring' ? '評分中…' : result ? '🎙 再念一次' : '🎙 跟讀評分'}</button>
+      <button type="button" class="btn block" disabled={phase === 'scoring'} onclick={record}>{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
     {/if}
     {#if result}
       {#if result.Scored}
-        <p class="speak-score" class:good={result.Score >= 80}><strong>{result.Score}</strong> 分</p>
-        <p class="speak-marks" lang="ja" aria-label="逐字比對">
+        <p class="speak-score" class:good={result.Score >= 80}><strong>{result.Score}</strong> {app.t('speak.scoreUnit')}</p>
+        <p class="speak-marks" lang="ja" aria-label={app.t('speak.marksAria')}>
           {#each result.Marks ?? [] as mark}
-            <span class={mark.Status} title={mark.Status === 'wrong' ? `聽起來像「${mark.Heard}」` : mark.Status === 'missing' ? '沒有聽到' : mark.Status === 'extra' ? '多出來的音' : ''}>{mark.Text}{#if mark.Status === 'wrong'}<small>{mark.Heard}</small>{/if}</span>
+            <span class={mark.Status} title={mark.Status === 'wrong' ? app.t('speak.wrongTitle', { heard: mark.Heard }) : mark.Status === 'missing' ? app.t('speak.missing') : mark.Status === 'extra' ? app.t('speak.extra') : ''}>{mark.Text}{#if mark.Status === 'wrong'}<small>{mark.Heard}</small>{/if}</span>
           {/each}
         </p>
-        <p class="hint">紅字是念錯的音（小字是聽到的），刪除線是沒聽到，灰色是多出來的音。</p>
+        <p class="hint">{app.t('speak.legend')}</p>
       {:else}
-        <p class="hint">這句的讀音無法自動比對（例如含有數字），只列出聽到的內容。</p>
+        <p class="hint">{app.t('speak.unscorable')}</p>
       {/if}
-      <p class="hint">聽到：<span lang="ja">{result.Heard || '（沒有聽到日語）'}</span></p>
+      <p class="hint">{app.t('speak.heardLabel')} <span lang="ja">{result.Heard || app.t('speak.heardNone')}</span></p>
     {/if}
     {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
-    {#if !result && phase === 'idle' && !error}<p class="hint">錄音會送交 Gemini 轉成假名，再由系統比對讀音；AI 聽寫可能有誤。</p>{/if}
+    {#if !result && phase === 'idle' && !error}<p class="hint">{app.t('speak.privacyHint')}</p>{/if}
   </section>
 {/if}

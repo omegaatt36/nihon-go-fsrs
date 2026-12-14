@@ -35,8 +35,13 @@ func TestGradedArticles(t *testing.T) {
 			t.Fatalf("passage %d metadata wrong: %+v", i+1, a)
 		}
 		ids[a.ID] = true
-		if len(a.Sentences) < 8 || len(a.Translations) != len(a.Sentences) {
-			t.Fatalf("lesson %d: %d sentences, %d translations", a.Lesson, len(a.Sentences), len(a.Translations))
+		if len(a.Sentences) < 8 || len(a.Translations) != len(a.Sentences) || len(a.TranslationsEN) != len(a.Sentences) || len(a.CategoriesEN) != len(a.Categories) {
+			t.Fatalf("lesson %d: %d sentences, %d zh translations, %d en translations, %d en categories", a.Lesson, len(a.Sentences), len(a.Translations), len(a.TranslationsEN), len(a.CategoriesEN))
+		}
+		for idx, en := range a.TranslationsEN {
+			if strings.TrimSpace(en) == "" {
+				t.Fatalf("lesson %d sentence %d: empty EN translation", a.Lesson, idx)
+			}
 		}
 		for _, sentence := range a.Sentences {
 			for _, s := range sentence {

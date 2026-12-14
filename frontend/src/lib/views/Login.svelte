@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n';
 
   let code = $state('');
 
@@ -11,18 +12,23 @@
 
 <section class="login">
   <h1 class="brand">nihon<span>-go</span></h1>
-  <p class="muted center">登入後會使用你在 Telegram 的學習紀錄。</p>
+  <div class="login-lang" role="group" aria-label={app.t('login.languageAria')}>
+    {#each SUPPORTED_LOCALES as loc}
+      <button type="button" class="chip" class:accent={app.locale === loc} aria-pressed={app.locale === loc} onclick={() => app.setPrefs({ locale: loc })}>{LOCALE_NAMES[loc]}</button>
+    {/each}
+  </div>
+  <p class="muted center">{app.t('login.subtitle')}</p>
   <form class="card" onsubmit={submit}>
-    <p>請傳送 <code>/otp</code> 給 Telegram 機器人，並輸入登入碼。</p>
-    {#if app.config?.DevMode}<p class="hint">開發模式的登入碼請查看伺服器終端機輸出。</p>{/if}
-    <label class="field">登入碼
+    <p>{app.t('login.otpBefore')}<code>/otp</code>{app.t('login.otpAfter')}</p>
+    {#if app.config?.DevMode}<p class="hint">{app.t('login.otpDevHint')}</p>{/if}
+    <label class="field">{app.t('login.otpLabel')}
       <input bind:value={code} autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
     </label>
-    <button class="btn primary block" disabled={app.pending}>登入</button>
+    <button class="btn primary block" disabled={app.pending}>{app.t('login.submit')}</button>
   </form>
   {#if app.config?.AllowGuest}
-    <button class="btn block" disabled={app.pending} onclick={() => app.signInAsGuest()}>以訪客開始</button>
-    <p class="hint center">訪客的學習紀錄不會轉移到你的帳號。</p>
+    <button class="btn block" disabled={app.pending} onclick={() => app.signInAsGuest()}>{app.t('login.guestButton')}</button>
+    <p class="hint center">{app.t('login.guestNote')}</p>
   {/if}
-  {#if app.canResume}<button class="btn ghost block" onclick={() => app.resumeAccount()}>返回</button>{/if}
+  {#if app.canResume}<button class="btn ghost block" onclick={() => app.resumeAccount()}>{app.t('login.resume')}</button>{/if}
 </section>
