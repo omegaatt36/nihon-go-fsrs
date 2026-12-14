@@ -427,6 +427,8 @@ func TestPickNew(t *testing.T) {
 		wantSlotOn string
 	}{
 		{"unseen item takes a slot", &stubProgressRepository{}, []string{"a", "b"}, map[string]struct{}{"a": {}}, "b", true, "b"},
+		{"kana start at the top of the table", &stubProgressRepository{}, []string{"あ", "い", "う", "ぞ"}, nil, "あ", true, "あ"},
+		{"kana met elsewhere also follow table order", &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"う": {}, "い": {}}}, []string{"あ", "い", "う"}, nil, "い", true, ""},
 		{"every item seen", &stubProgressRepository{}, []string{"a", "b"}, map[string]struct{}{"a": {}, "b": {}}, "", false, ""},
 		{"no slot left", &stubProgressRepository{noSlots: true}, []string{"a", "b"}, map[string]struct{}{"a": {}}, "", false, ""},
 		{"an item met elsewhere goes first and is free", &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"c": {}}}, []string{"a", "b", "c"}, map[string]struct{}{"a": {}}, "c", true, ""},

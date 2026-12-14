@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -138,6 +139,31 @@ func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 						"so the answer is findable without reading the kanji: %v",
 						word.Kanji, affixes.Prefix, affixes.Suffix, opt, options)
 				}
+			}
+		})
+	}
+}
+
+// Loanword sounds are katakana only, so a hiragana-direction row for one never
+// resolves; it would render a question whose answer is the only katakana option.
+func TestDueResolvesSkipsHiraganaLoanwordRows(t *testing.T) {
+	resolves := buildDueResolves(nil, nil, nil, nil, nil, nil)
+	loanword := domain.Gaikoku[0].ItemKey()
+	tests := []struct {
+		name      string
+		direction string
+		key       string
+		want      bool
+	}{
+		{"hiragana seion", domain.KanaProgressDirection(domain.ModeHiragana, domain.DirectionForward), "あ", true},
+		{"hiragana loanword", domain.KanaProgressDirection(domain.ModeHiragana, domain.DirectionForward), loanword, false},
+		{"katakana loanword", domain.KanaProgressDirection(domain.ModeKatakana, domain.DirectionForward), loanword, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := resolves(practice.DueItem{Kind: domain.ItemKana, Direction: tt.direction, ItemKey: tt.key})
+			if got != tt.want {
+				t.Errorf("resolves = %v, want %v", got, tt.want)
 			}
 		})
 	}

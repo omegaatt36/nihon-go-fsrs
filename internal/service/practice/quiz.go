@@ -100,9 +100,9 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 		set = domain.SetAll
 	}
 
-	pool := q.filterBySet(set)
+	pool := filterForMode(q.filterBySet(set), mode, set)
 	if len(pool) < 4 {
-		pool = q.kanas
+		pool = filterForMode(q.kanas, mode, set)
 	}
 
 	forced := -1
@@ -186,6 +186,21 @@ func (q *Quiz) filterBySet(set domain.KanaSet) []domain.Kana {
 	out := make([]domain.Kana, 0, len(q.kanas))
 	for _, k := range q.kanas {
 		if set.Matches(k.Kind) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// filterForMode drops loanword sounds from hiragana questions outside the loanword
+// set: they exist only in katakana, so as options they give the answer away.
+func filterForMode(pool []domain.Kana, mode domain.Mode, set domain.KanaSet) []domain.Kana {
+	if mode == domain.ModeKatakana || set == domain.SetGaikoku {
+		return pool
+	}
+	out := make([]domain.Kana, 0, len(pool))
+	for _, k := range pool {
+		if k.Kind != domain.KindGaikoku {
 			out = append(out, k)
 		}
 	}
