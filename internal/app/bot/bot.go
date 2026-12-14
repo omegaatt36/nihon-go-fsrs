@@ -166,9 +166,6 @@ func (s *BotServer) Start(ctx context.Context) error {
 		if s.cfg.Reminders.Sender == nil {
 			s.cfg.Reminders.Sender = NewTelebotSender(bot, s.cfg.WebAppURL)
 		}
-		if s.cfg.Reminders.DefaultLocale == "" {
-			s.cfg.Reminders.DefaultLocale = s.cfg.DefaultLocale
-		}
 		go RunReminders(ctx, *s.cfg.Reminders)
 	}
 

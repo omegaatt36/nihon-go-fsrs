@@ -82,12 +82,13 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	var reminders *telegrambot.ReminderDeps
 	if reminderEnabled && botToken != "" {
 		reminders = &telegrambot.ReminderDeps{
-			Users:       telegrambot.NewAllowlistedUsers(store, allowlist),
-			Dues:        scheduler,
-			Dedup:       telegrambot.SQLiteDedup{Store: store},
-			Settings:    telegrambot.SQLiteSettingsStore{Store: store},
-			Preferences: store,
-			Now:         time.Now,
+			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
+			Dues:          scheduler,
+			Dedup:         telegrambot.SQLiteDedup{Store: store},
+			Settings:      telegrambot.SQLiteSettingsStore{Store: store},
+			Preferences:   store,
+			DefaultLocale: botLocale,
+			Now:           time.Now,
 		}
 	}
 	var adminReminders *telegrambot.ReminderAdmin
