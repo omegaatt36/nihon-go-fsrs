@@ -2,17 +2,20 @@ package domain
 
 import "strings"
 
-// Catalog bundles the runtime vocabulary, sentence cloze, kana audio, and
-// textbook grammar data injected into the practice engines and HTTP handler.
+// Catalog bundles the runtime vocabulary, kanji, sentence cloze, kana audio,
+// and textbook grammar data injected into the practice engines and HTTP handler.
 type Catalog struct {
 	Words     []Word
 	Particles []ParticleSentence
 	Cloze     []ClozeSentence
 	KanaAudio map[string]string
 	Grammar   *GrammarCatalog
+	// Kanji defaults to StarterKanji; WithKanji replaces it.
+	Kanji []Kanji
 
 	vocabIdx       *VocabIndex
 	orderKanaWords map[string]bool
+	kanjiWords     map[string][]Word
 }
 
 // NewCatalog builds an immutable Catalog and precomputes its lookup indices.
@@ -30,9 +33,26 @@ func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentenc
 		Cloze:          cloze,
 		KanaAudio:      audio,
 		Grammar:        grammar,
+		Kanji:          StarterKanji,
 		vocabIdx:       NewVocabIndex(words),
 		orderKanaWords: OrderVocabulary(words),
+		kanjiWords:     indexKanjiWords(words),
 	}
+}
+
+// WithKanji returns a copy of c whose kanji pool is kanji.
+func (c *Catalog) WithKanji(kanji []Kanji) *Catalog {
+	out := *c
+	out.Kanji = kanji
+	return &out
+}
+
+// KanjiExamples returns up to three catalog words spelled with char, easiest first.
+func (c *Catalog) KanjiExamples(char string) []Word {
+	if c == nil {
+		return nil
+	}
+	return c.kanjiWords[char]
 }
 
 // DefaultCatalog returns the built-in starter catalog with no external data

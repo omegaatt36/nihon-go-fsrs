@@ -1,0 +1,187 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// kanjiInfo is what both the question and the result show about one kanji.
+type kanjiInfo struct {
+	// Char is the kanji; the reading question shows it, the others ask for it.
+	Char      string
+	Meaning   string
+	MeaningEN string
+	// On and Kun list the readings in display form (た（べる）).
+	On      []string
+	Kun     []string
+	Strokes int
+	Level   domain.JLPTLevel
+	// Speech is the hiragana to speak for the kanji's taught reading.
+	Speech string
+}
+
+func kanjiInfoOf(k domain.Kanji) kanjiInfo {
+	info := kanjiInfo{
+		Char:      k.Char,
+		Meaning:   k.Meaning,
+		MeaningEN: k.MeaningEN,
+		On:        k.OnReadings(),
+		Kun:       k.KunReadings(),
+		Strokes:   k.Strokes,
+		Level:     k.Level,
+	}
+	if primary := k.PrimaryReadings(); len(primary) > 0 {
+		info.Speech = domain.KanjiReadingSound(primary[0])
+	}
+	return info
+}
+
+// kanjiQuizView is one kanji question. For the pick and write directions the
+// prompt is the readings and Kanji.Char is the answer, so the frontend shows
+// only the meaning and readings before the answer.
+type kanjiQuizView struct {
+	Direction domain.KanjiDirection
+	Set       domain.WordSet
+	Prompt    string
+	Answer    string
+	Options   []string
+	Accepted  []string
+	ItemKey   string
+	Kanji     kanjiInfo
+	NextHref  string
+	// FromDueQueue — see quizView.FromDueQueue.
+	FromDueQueue bool
+}
+
+type kanjiAnswerView struct {
+	Direction domain.KanjiDirection
+	Set       domain.WordSet
+	Correct   bool
+	Picked    string
+	Answer    string
+	Accepted  []string
+	Kanji     kanjiInfo
+	// Examples are catalog words spelled with the kanji, easiest first.
+	Examples []domain.Word
+	Speech   string
+	NextHref string
+}
+
+func kanjiSetOf(v string) domain.WordSet {
+	set := domain.WordSet(v)
+	if !set.Valid() {
+		return domain.SetN5
+	}
+	return set
+}
+
+func kanjiNextHref(direction domain.KanjiDirection, set domain.WordSet) string {
+	return "/ui/quiz?kind=kanji&direction=" + url.QueryEscape(string(direction)) + "&set=" + url.QueryEscape(string(set))
+}
+
+func kanjiQuestionView(q practice.KanjiQuestion, nextHref string, fromDueQueue bool) kanjiQuizView {
+	options := q.Options
+	if options == nil {
+		options = []string{}
+	}
+	return kanjiQuizView{
+		Direction:    q.Direction,
+		Set:          q.Set,
+		Prompt:       q.Prompt,
+		Answer:       q.Answer,
+		Options:      options,
+		Accepted:     q.Accepted,
+		ItemKey:      q.Item.ItemKey(),
+		Kanji:        kanjiInfoOf(q.Item),
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}
+}
+
+func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
+	if h.kanjiQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+		return
+	}
+	direction := domain.KanjiDirection(r.URL.Query().Get("direction")).Default()
+	set := kanjiSetOf(r.URL.Query().Get("set"))
+	pick := h.scheduler.KanjiPicker(r.Context(), userID, direction, time.Now())
+	if focus := r.URL.Query().Get("focus"); focus != "" {
+		// A retry link names its kanji; widen to every level so it is always found.
+		set = domain.SetAllWords
+		pick = practice.FocusKanjiPicker(focus)
+	}
+	q, ok := h.kanjiQuiz.Generate(direction, set, pick)
+	if !ok {
+		h.renderPlanUnavailable(w, r)
+		return
+	}
+	if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(q, kanjiNextHref(direction, set), false)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render kanji quiz", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// handleKanjiAnswer scores a reading against every reading of the kanji, and a
+// picked or self-graded character against the kanji itself.
+func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if h.kanjiQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+		return
+	}
+	item, ok := h.kanjiQuiz.Find(r.PostFormValue("key"))
+	if !ok {
+		renderError(w, r, http.StatusBadRequest, "unknown item")
+		return
+	}
+	direction := domain.KanjiDirection(r.PostFormValue("direction")).Default()
+	set := kanjiSetOf(r.PostFormValue("set"))
+	picked := r.PostFormValue("picked")
+
+	answer := item.Char
+	accepted := []string{item.Char}
+	isCorrect := picked == item.Char
+	if direction == domain.KanjiRead {
+		accepted = item.Readings()
+		isCorrect = item.Accepts(picked)
+		answer = picked
+		if !isCorrect {
+			answer = item.PrimaryReadings()[0]
+		}
+	}
+
+	if !h.recordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, domain.InputChoice) {
+		return
+	}
+
+	nextHref := kanjiNextHref(direction, set)
+	if fromDueQueue {
+		nextHref = dueNextHref()
+	}
+
+	info := kanjiInfoOf(item)
+	speech := info.Speech
+	if direction == domain.KanjiRead {
+		speech = domain.KanjiReadingSound(answer)
+	}
+	if err := h.render(w, r, "kanji_result", kanjiAnswerView{
+		Direction: direction,
+		Set:       set,
+		Correct:   isCorrect,
+		Picked:    picked,
+		Answer:    answer,
+		Accepted:  accepted,
+		Kanji:     info,
+		Examples:  h.catalog.KanjiExamples(item.Char),
+		Speech:    speech,
+		NextHref:  nextHref,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render kanji result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}

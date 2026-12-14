@@ -99,6 +99,9 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		sections = append(sections, h.statsSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), now))
 	}
 	sections = append(sections, h.statsSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), now))
+	if h.kanjiQuiz != nil {
+		sections = append(sections, h.statsSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), now))
+	}
 
 	forecast, total30 := h.forecastView(r, userID, now)
 	daily, dailyTotal, dailyAccuracy := h.dailyAnswerView(r, userID, now)
@@ -283,6 +286,9 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		sections = append(sections, h.reviewSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), inputs))
 	}
 	sections = append(sections, h.reviewSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), inputs))
+	if h.kanjiQuiz != nil {
+		sections = append(sections, h.reviewSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), inputs))
+	}
 
 	if err := h.render(w, r, "review", reviewView{Sections: sections}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render review", "error", err)
@@ -325,6 +331,14 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 		}
 		return itemKey
 	}
+	if kind == domain.ItemKanji {
+		if h != nil && h.kanjiQuiz != nil {
+			if item, ok := h.kanjiQuiz.Find(itemKey); ok {
+				return item.Char + "（" + strings.Join(item.PrimaryReadings(), "・") + "）"
+			}
+		}
+		return itemKey
+	}
 	if kind != domain.ItemVocab && kind != domain.ItemVerb && kind != domain.ItemAdjective && kind != domain.ItemParticle && kind != domain.ItemCloze {
 		return itemKey
 	}
@@ -357,6 +371,8 @@ func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed
 		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemCounter:
 		return counterNextHref(domain.CounterAllGroups) + "&focus=" + url.QueryEscape(itemKey)
+	case domain.ItemKanji:
+		return kanjiNextHref(domain.KanjiDirection(worstDirection).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemCloze:
 		href := "/ui/quiz?kind=cloze&set=all&focus=" + url.QueryEscape(itemKey)
 		if typed {

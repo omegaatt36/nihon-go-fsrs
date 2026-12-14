@@ -1,5 +1,5 @@
-// Package datapack loads optional external Japanese vocabulary, cloze, audio,
-// grammar, and reading-source files from a directory at startup.
+// Package datapack loads optional external Japanese vocabulary, kanji, cloze,
+// audio, grammar, and reading-source files from a directory at startup.
 package datapack
 
 import (
@@ -73,8 +73,16 @@ func Load(dir string) (*Loaded, error) {
 		return nil, err
 	}
 
+	catalog := domain.NewCatalog(words, particles, cloze, kanaAudio, grammar)
+	var extKanji []domain.Kanji
+	if ok, err := readOptionalJSON(filepath.Join(dir, "kanji.json"), &extKanji); err != nil {
+		return nil, err
+	} else if ok {
+		catalog = catalog.WithKanji(domain.MergeKanji(extKanji, domain.StarterKanji))
+	}
+
 	return &Loaded{
-		Catalog:        domain.NewCatalog(words, particles, cloze, kanaAudio, grammar),
+		Catalog:        catalog,
 		ReadingSources: sources,
 	}, nil
 }

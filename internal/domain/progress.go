@@ -21,7 +21,7 @@ const (
 )
 
 // ItemKinds lists every drill's kind, in the order the learner sees them.
-var ItemKinds = []ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter}
+var ItemKinds = []ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
 
 // RetentionBands is the number of buckets RetentionBand sorts a recall probability into.
 const RetentionBands = 6

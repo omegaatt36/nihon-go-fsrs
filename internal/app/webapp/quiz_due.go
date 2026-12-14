@@ -225,6 +225,21 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		}
 
+	case domain.ItemKanji:
+		if h.kanjiQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+			return
+		}
+		kq, ok := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
+		if !ok {
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, true)); err != nil {
+			slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		}
+
 	case domain.ItemCloze:
 		if h.clozeQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")

@@ -51,6 +51,11 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		}
 	case domain.ItemCounter:
 		// Built from a static table, so always available.
+	case domain.ItemKanji:
+		if h.kanjiQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+			return
+		}
 	default:
 		kind = domain.ItemKana
 	}

@@ -1,7 +1,7 @@
 // Shapes of the JSON the Go backend returns, taken from real responses. Every
 // API reply is an envelope: `view` names the screen and `data` is its model.
 
-export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter';
+export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji';
 
 export interface Word {
   Kanji: string;
@@ -203,7 +203,22 @@ export interface Question {
   Group?: string;
   Counter?: string;
   Meaning?: string;
+  /** The kanji drill's character with its readings and gloss. */
+  Kanji?: KanjiInfo;
   NextHref: string;
+}
+
+/** One kanji as the kanji drill shows it; On and Kun are display readings such as た（べる）. */
+export interface KanjiInfo {
+  Char: string;
+  Meaning: string;
+  MeaningEN: string;
+  On: string[] | null;
+  Kun: string[] | null;
+  Strokes: number;
+  Level: string;
+  /** Hiragana to speak for the kanji's taught reading. */
+  Speech: string;
 }
 
 export interface VerbForm {
@@ -237,6 +252,9 @@ export interface Result {
   Accepted?: string[];
   /** The word-order drill's sentence cut into its chunks, in order. */
   Chunks?: string[];
+  /** The kanji drill's character, and loaded words spelled with it, easiest first. */
+  Kanji?: KanjiInfo;
+  Examples?: Word[] | null;
   NextHref: string;
 }
 
@@ -441,8 +459,8 @@ export interface AdminData {
   Users: { UserID: number; TotalDue: number; RemindedToday: boolean }[] | null;
 }
 
-export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz'] as const;
-export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result'] as const;
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result'] as const;
 export type QuestionView = (typeof QUESTION_VIEWS)[number];
 export type ResultView = (typeof RESULT_VIEWS)[number];
 
@@ -480,6 +498,7 @@ export function kindOfView(view: string): Kind {
   if (view.startsWith('grammar')) return 'grammar';
   if (view.startsWith('order')) return 'order';
   if (view.startsWith('counter')) return 'counter';
+  if (view.startsWith('kanji')) return 'kanji';
   return 'kana';
 }
 

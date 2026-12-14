@@ -12,6 +12,8 @@ type Quizzes struct {
 	Adjective *AdjectiveQuiz
 	Particle  *ParticleQuiz
 	Cloze     *ClozeQuiz
+	// Kanji is nil when fewer than four kanji have a reading.
+	Kanji *KanjiQuiz
 }
 
 // BuildQuizzes constructs all available drills from cat without panicking on
@@ -44,5 +46,6 @@ func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	if len(cat.Cloze) >= 4 {
 		q.Cloze = NewClozeQuiz(cat.Cloze, cat.Words)
 	}
+	q.Kanji = NewKanjiQuiz(cat.Kanji)
 	return q
 }

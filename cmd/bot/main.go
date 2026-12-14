@@ -92,6 +92,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AdjectiveQuiz:      quizzes.Adjective,
 		ParticleQuiz:       quizzes.Particle,
 		ClozeQuiz:          quizzes.Cloze,
+		KanjiQuiz:          quizzes.Kanji,
 		Scheduler:          scheduler,
 		SessionRepo:        store,
 		TrustForwardedFor:  trustForwardedFor,

@@ -99,6 +99,20 @@ test('a counters question names its item and group, and a miss retries it', () =
   assert.equal(url.get('focus'), '4時');
 });
 
+test('a kanji question names its character and direction, and a miss retries it the same way', () => {
+  const kanji = { Direction: 'write', Set: 'n5', ItemKey: '山', Prompt: 'サン・やま', Answer: '山', Options: [], NextHref: '/ui/quiz?kind=kanji&direction=write&set=n5' };
+  const body = answerBody('kanji', kanji, '山', false);
+  assert.equal(body.get('key'), '山');
+  assert.equal(body.get('direction'), 'write');
+  assert.equal(body.get('set'), 'n5');
+  const miss = missOf('kanji', kanji);
+  assert.deepEqual(miss, { kind: 'kanji', key: '山', direction: 'write' });
+  const url = new URL(retryHref(miss, defaultSettings), 'http://x').searchParams;
+  assert.equal(url.get('kind'), 'kanji');
+  assert.equal(url.get('direction'), 'write');
+  assert.equal(url.get('focus'), '山');
+});
+
 test('a grammar question names its point and the sentence around the blank', () => {
   const grammar = { ItemKey: 'sample-02-kore', Lesson: 2, Title: 'これ／それ／あれ', Prompt: '（　）は机です。', Answer: 'これ', Options: [], NextHref: '/ui/quiz?kind=grammar', Sentence: { Key: 'sample-02-kore', Prefix: '', Answer: 'これ', Suffix: 'は机です。', Translation: '這是桌子。', Level: '' } };
   const body = answerBody('grammar', grammar, 'それ', false);

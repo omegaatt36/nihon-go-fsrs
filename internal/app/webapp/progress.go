@@ -144,6 +144,14 @@ func (h *Handler) counterProgress(ctx context.Context, userID int64) progressVie
 	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemCounter, practice.CounterPoolKeys(domain.CounterAllGroups)))
 }
 
+// kanjiProgress covers the kanji of set; the home card follows N5, where a beginner starts.
+func (h *Handler) kanjiProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
+	if h.scheduler == nil {
+		return progressView{}
+	}
+	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemKanji, h.kanjiPoolKeys[set]))
+}
+
 // learnedProgress counts poolKeys entries present in the scheduler's learned keys.
 // ok is false on an empty pool or repository error, so callers hide the bar.
 func learnedProgress(ctx context.Context, scheduler *practice.Scheduler, userID int64, kind domain.ItemKind, poolKeys []string) (have, total int, ok bool) {

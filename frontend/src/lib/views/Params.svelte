@@ -43,6 +43,10 @@
 {:else if data.Kind === 'counter'}
   <Choice legend={app.t('params.common.scope')} options={optionsOf(labels, 'cgroup')} bind:value={s.counter.group} onchange={save} />
   <p class="hint">{app.t('params.counter.hint')}</p>
+{:else if data.Kind === 'kanji'}
+  <Choice legend={app.t('params.kanji.direction')} options={optionsOf(labels, 'kdir')} bind:value={s.kanji.direction} onchange={save} stacked />
+  <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.kanji.set} onchange={save} />
+  <p class="hint">{app.t('params.kanji.hint')}</p>
 {:else if data.Kind === 'particle'}
   <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.particle.set} onchange={save} />
 {:else}
