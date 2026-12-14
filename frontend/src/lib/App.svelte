@@ -8,6 +8,8 @@
   import Course from './views/Course.svelte';
   import Courses from './views/Courses.svelte';
   import ExamPlan from './views/ExamPlan.svelte';
+  import MockExam from './views/MockExam.svelte';
+  import MockResult from './views/MockResult.svelte';
   import Home from './views/Home.svelte';
   import Live from './views/Live.svelte';
   import Login from './views/Login.svelte';
@@ -104,6 +106,8 @@
     {:else if screen.view === 'browse'}<Browse data={screen.data} />
     {:else if screen.view === 'browse_item'}<BrowseItem data={screen.data} />
     {:else if screen.view === 'exam_plan'}<ExamPlan data={screen.data} />
+    {:else if screen.view === 'mock'}{#key screen.data.Token}<MockExam data={screen.data} />{/key}
+    {:else if screen.view === 'mock_result'}<MockResult data={screen.data} />
     {:else if screen.view === 'courses'}<Courses data={screen.data} />
     {:else if screen.view === 'course'}<Course data={screen.data} />
     {:else if screen.view === 'reminder'}<Reminder data={screen.data} />

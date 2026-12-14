@@ -163,6 +163,7 @@ export interface HomeData {
   ReminderConfigured: boolean;
   LiveAvailable: boolean;
   CoursesAvailable: boolean;
+  MockAvailable: boolean;
   Tracks?: Track[] | null;
   DefaultTrack: string;
 }
@@ -351,6 +352,34 @@ export interface BrowseItemData {
   Rows: { DirectionKey?: string; Direction: string; Percent: number; Correct: number; Wrong: number; Due: string }[] | null;
 }
 
+export type MockSection = 'kanji_reading' | 'orthography' | 'context' | 'grammar';
+
+export interface MockExamData {
+  Set: string;
+  Minutes: number;
+  Sections: { Section: MockSection; Questions: { Prompt: string; Options: string[] }[] }[] | null;
+  Missing: MockSection[] | null;
+  Token: string;
+}
+
+export interface MockResultData {
+  Set: string;
+  Correct: number;
+  Total: number;
+  Seconds: number;
+  Sections: { Section: MockSection; Correct: number; Total: number }[] | null;
+  Missed: {
+    Section: MockSection;
+    Prompt: string;
+    Choice: string;
+    Answer: string;
+    Spelling: string;
+    Reading: string;
+    Gloss: string;
+    RetryHref: string;
+  }[] | null;
+}
+
 export interface ExamPlanData {
   Set: string;
   Date: string;
@@ -482,6 +511,8 @@ export type Envelope =
   | { view: 'browse'; data: BrowseData }
   | { view: 'browse_item'; data: BrowseItemData }
   | { view: 'exam_plan'; data: ExamPlanData }
+  | { view: 'mock'; data: MockExamData }
+  | { view: 'mock_result'; data: MockResultData }
   | { view: 'reminder'; data: ReminderData }
   | { view: 'admin'; data: AdminData }
   | { view: 'courses'; data: CoursesData }
