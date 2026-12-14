@@ -72,9 +72,10 @@ export function localizedLabels(locale: Locale, fallback?: Labels): Labels {
     vbform: { ...fallback?.vbform, ...groupFromKeys(locale, 'labels.vbform.', ['masu', 'te', 'ta', 'nai', 'potential', 'volitional', 'conditional', 'passive', 'causative']) },
     adjform: { ...fallback?.adjform, ...groupFromKeys(locale, 'labels.adjform.', ['negative', 'past', 'past_negative', 'te', 'adverb', 'conditional']) },
     cgroup: { ...fallback?.cgroup, ...groupFromKeys(locale, 'labels.cgroup.', ['all', 'things', 'time', 'numbers']) },
+    kdir: { ...fallback?.kdir, ...groupFromKeys(locale, 'labels.kdir.', ['read', 'pick', 'write']) },
     ui: {
       ...fallback?.ui,
-      ...groupFromKeys(locale, 'kind.', ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter']),
+      ...groupFromKeys(locale, 'kind.', ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']),
       ...groupFromKeys(locale, 'labels.ui.', ['inputTag', 'questions', 'streak', 'sessionEnd', 'verdictCorrect', 'verdictIncorrect']),
       netError: formatMessage(locale, 'error.network'),
     },
@@ -112,6 +113,12 @@ export function localizedAdjClass(classKey: string | undefined, classLabel: stri
 }
 
 const COUNTER_KEYS = new Set(['つ', '人', '台', '枚', '冊', '本', '杯', '個', '頭', '匹', '回', '階', '歳', '時', '分', '月', '日']);
+
+/** The kanji's gloss in the learner's language, falling back to the other one a data pack may carry alone. */
+export function localizedKanjiMeaning(kanji: { Meaning: string; MeaningEN: string } | undefined, locale: Locale): string {
+  if (!kanji) return '';
+  return locale === 'zh-TW' ? kanji.Meaning || kanji.MeaningEN : kanji.MeaningEN || kanji.Meaning;
+}
 
 export function localizedCounterMeaning(counter: string | undefined, fallbackMeaning: string | undefined, locale: Locale): string {
   if (counter && COUNTER_KEYS.has(counter)) {

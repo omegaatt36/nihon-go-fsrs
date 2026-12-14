@@ -96,7 +96,7 @@
   <div class="write-box" class:checked={showGlyph}>
     <canvas
       bind:this={canvas}
-      aria-label={app.t('write.canvasAria', { prompt: q.Prompt })}
+      aria-label={app.t(q.Kanji ? 'write.canvasAriaKanji' : 'write.canvasAria', { prompt: q.Prompt })}
       onpointerdown={start}
       onpointermove={move}
       onpointerup={end}
@@ -112,7 +112,7 @@
     <button class="btn primary block" disabled={locked} onclick={() => app.answer(q.Answer)}>{app.t('write.correct')}</button>
     <button class="btn block" disabled={locked} onclick={() => app.answer('')}>{app.t('write.wrong')}</button>
   {:else}
-    <p class="hint">{app.t('write.drawHint')}</p>
+    <p class="hint">{app.t(q.Kanji ? 'write.drawHintKanji' : 'write.drawHint')}</p>
     <button class="btn primary block" disabled={locked || strokes.length === 0} onclick={() => (revealed = true)}>{app.t('write.check')}</button>
     <div class="write-tools">
       <button class="btn ghost" disabled={locked || strokes.length === 0} onclick={undo}>{app.t('write.undo')}</button>

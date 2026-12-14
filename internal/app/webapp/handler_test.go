@@ -24,6 +24,7 @@ func newTestHandler(t *testing.T) *Handler {
 		AdjectiveQuiz: quizzes.Adjective,
 		ParticleQuiz:  quizzes.Particle,
 		ClozeQuiz:     quizzes.Cloze,
+		KanjiQuiz:     quizzes.Kanji,
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,

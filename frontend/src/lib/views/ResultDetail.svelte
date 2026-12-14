@@ -1,13 +1,16 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
-  import { localizedAdjClass } from '../i18n';
+  import { localizedAdjClass, localizedKanjiMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
+  import Gloss from '../components/Gloss.svelte';
   import WordDetail from '../components/WordDetail.svelte';
   import type { Kind, Question, Result } from '../models';
 
   let { kind, q, result }: { kind: Kind; q: Question; result: Result } = $props();
 
   const word = $derived(result.Word ?? q.Word);
+  const kanji = $derived(result.Kanji ?? q.Kanji);
+  const kanjiMeaning = $derived(localizedKanjiMeaning(kanji, app.locale));
   const classLabel = $derived(localizedAdjClass(result.Class, result.ClassLabel, app.locale));
   const formLabel = (key: string | undefined, fallback: string) => {
     if (!key) return fallback;
@@ -35,6 +38,27 @@
   <section class="card counter-card">
     <p lang="ja">{q.Prompt}：{q.Answer} <AudioButton text={q.Answer} /></p>
     {#if result.Accepted && result.Accepted.length > 1}<p class="hint">{app.t('result.alsoAccepted')} <span lang="ja">{result.Accepted.slice(1).join(app.t('common.listSep'))}</span></p>{/if}
+  </section>
+{:else if kind === 'kanji' && kanji}
+  <section class="card kanji-card">
+    <div class="kanji-head">
+      <p class="kanji-glyph" lang="ja">{kanji.Char}</p>
+      <AudioButton text={result.Speech || kanji.Speech} />
+    </div>
+    {#if kanjiMeaning}<p class="kanji-meaning">{kanjiMeaning}</p>{/if}
+    <dl class="kanji-facts">
+      {#if kanji.On?.length}<dt>{app.t('result.kanji.on')}</dt><dd lang="ja">{kanji.On.join('・')}</dd>{/if}
+      {#if kanji.Kun?.length}<dt>{app.t('result.kanji.kun')}</dt><dd lang="ja">{kanji.Kun.join('・')}</dd>{/if}
+      {#if kanji.Strokes}<dt>{app.t('result.kanji.strokes')}</dt><dd>{kanji.Strokes}</dd>{/if}
+    </dl>
+    {#if result.Examples?.length}
+      <p class="label">{app.t('result.kanji.examples')}</p>
+      <ul class="kanji-examples">
+        {#each result.Examples as example}
+          <li><span lang="ja">{example.Kanji}（{example.Kana}）</span> <AudioButton audio={example.Audio} text={example.Kana} /> <Gloss text={example.Simple} inline /></li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 {:else}
   {#if classLabel}<p class="class-label">{classLabel}</p>{/if}

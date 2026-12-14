@@ -63,6 +63,9 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 	case "counter":
 		h.handleCounterQuiz(w, r, userID)
 		return
+	case "kanji":
+		h.handleKanjiQuiz(w, r, userID)
+		return
 	case "due":
 		h.handleDueQuiz(w, r, userID)
 		return
@@ -180,6 +183,8 @@ func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		h.handleOrderAnswer(w, r, userID, fromDueQueue)
 	case "counter":
 		h.handleCounterAnswer(w, r, userID, fromDueQueue)
+	case "kanji":
+		h.handleKanjiAnswer(w, r, userID, fromDueQueue)
 	case "kana":
 		h.handleKanaAnswer(w, r, userID, fromDueQueue)
 	default:

@@ -100,6 +100,7 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 		VerbQuiz:        quizzes.Verb,
 		ParticleQuiz:    quizzes.Particle,
 		ClozeQuiz:       quizzes.Cloze,
+		KanjiQuiz:       quizzes.Kanji,
 		Catalog:         cat,
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,

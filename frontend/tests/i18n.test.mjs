@@ -8,6 +8,7 @@ import {
   htmlLang,
   localizedAdjClass,
   localizedCounterMeaning,
+  localizedKanjiMeaning,
   localizedFeedWarning,
   localizedLabels,
   localizedReadingSource,
@@ -98,6 +99,11 @@ test('localized helper functions adapt tracks, weekdays, review labels, adjectiv
 
   assert.equal(localizedCounterMeaning('本', '枝、瓶：細長的東西', 'en'), 'long cylindrical objects (pens, bottles, etc.)');
   assert.equal(localizedCounterMeaning('', '數字', 'en'), 'number');
+
+  assert.equal(localizedKanjiMeaning({ Meaning: '山', MeaningEN: 'mountain' }, 'en'), 'mountain');
+  assert.equal(localizedKanjiMeaning({ Meaning: '山', MeaningEN: 'mountain' }, 'zh-TW'), '山');
+  assert.equal(localizedKanjiMeaning({ Meaning: '', MeaningEN: 'gloom' }, 'zh-TW'), 'gloom');
+  assert.equal(localizedKanjiMeaning(undefined, 'en'), '');
 
   const n5EN = localizedReadingSource({ ID: 'n5', Name: 'N5 分級短文', URL: '', License: 'orig', Notice: 'zh', AutoRuby: false, Graded: true }, 'en');
   assert.equal(n5EN.name, 'N5 Graded Passages');

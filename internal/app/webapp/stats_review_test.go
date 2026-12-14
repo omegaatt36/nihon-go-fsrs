@@ -40,6 +40,7 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 		AdjectiveQuiz: quizzes.Adjective,
 		ParticleQuiz:  quizzes.Particle,
 		ClozeQuiz:     quizzes.Cloze,
+		KanjiQuiz:     quizzes.Kanji,
 		Scheduler:     scheduler,
 		Courses:       store,
 		Catalog:       cat,

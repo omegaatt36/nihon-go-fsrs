@@ -18,6 +18,7 @@ type Handler struct {
 	adjectiveQuiz *practice.AdjectiveQuiz
 	particleQuiz  *practice.ParticleQuiz
 	clozeQuiz     *practice.ClozeQuiz
+	kanjiQuiz     *practice.KanjiQuiz
 	scheduler     *practice.Scheduler
 	botToken      string
 	allowlist     *Allowlist
@@ -54,6 +55,7 @@ type Handler struct {
 	adjectivePoolKeys map[domain.WordSet][]string
 	particlePoolKeys  map[domain.WordSet][]string
 	clozePoolKeys     map[domain.WordSet][]string
+	kanjiPoolKeys     map[domain.WordSet][]string
 
 	// dueResolves reports whether some pool still contains the item; it filters stale due
 	// rows on read and unknown (forged) keys on write.
@@ -74,6 +76,7 @@ type Params struct {
 	AdjectiveQuiz *practice.AdjectiveQuiz
 	ParticleQuiz  *practice.ParticleQuiz
 	ClozeQuiz     *practice.ClozeQuiz
+	KanjiQuiz     *practice.KanjiQuiz
 	Scheduler     *practice.Scheduler
 	BotToken      string
 	Allowlist     *Allowlist
@@ -155,6 +158,13 @@ func newHandler(p Params) (*Handler, error) {
 		}
 	}
 
+	kanjiPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
+	if p.KanjiQuiz != nil {
+		for _, set := range allWordSets {
+			kanjiPoolKeys[set] = p.KanjiQuiz.PoolKeys(set)
+		}
+	}
+
 	cat := p.Catalog
 	if cat == nil {
 		cat = domain.DefaultCatalog()
@@ -172,6 +182,7 @@ func newHandler(p Params) (*Handler, error) {
 		adjectiveQuiz:     p.AdjectiveQuiz,
 		particleQuiz:      p.ParticleQuiz,
 		clozeQuiz:         p.ClozeQuiz,
+		kanjiQuiz:         p.KanjiQuiz,
 		scheduler:         p.Scheduler,
 		botToken:          p.BotToken,
 		allowlist:         p.Allowlist,
@@ -199,13 +210,14 @@ func newHandler(p Params) (*Handler, error) {
 		adjectivePoolKeys: adjectivePoolKeys,
 		particlePoolKeys:  particlePoolKeys,
 		clozePoolKeys:     clozePoolKeys,
-		dueResolves:       buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords]),
+		kanjiPoolKeys:     kanjiPoolKeys,
+		dueResolves:       buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}, nil
 }
 
 // buildDueResolves skips due rows whose item key no pool contains anymore, so stale
 // rows never render stand-in questions. It is built once; pools never change after boot.
-func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKeys []string) func(practice.DueItem) bool {
+func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKeys, kanjiKeys []string) func(practice.DueItem) bool {
 	kana := make(map[string]struct{}, len(domain.All))
 	for _, k := range domain.All {
 		kana[k.ItemKey()] = struct{}{}
@@ -230,6 +242,10 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 	for _, key := range clozeKeys {
 		cloze[key] = struct{}{}
 	}
+	kanji := make(map[string]struct{}, len(kanjiKeys))
+	for _, key := range kanjiKeys {
+		kanji[key] = struct{}{}
+	}
 	return func(d practice.DueItem) bool {
 		switch d.Kind {
 		case domain.ItemKana:
@@ -252,6 +268,9 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 			return ok
 		case domain.ItemCounter:
 			_, ok := domain.CounterByKey(d.ItemKey)
+			return ok
+		case domain.ItemKanji:
+			_, ok := kanji[d.ItemKey]
 			return ok
 		default:
 			return false
