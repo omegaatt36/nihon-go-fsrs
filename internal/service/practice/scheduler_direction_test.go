@@ -101,6 +101,10 @@ func (f *fakeProgressRepository) SaveDailyPlan(context.Context, int64, domain.Da
 	return nil
 }
 
+func (f *fakeProgressRepository) InitializeDailyPlan(context.Context, int64, string) error {
+	return nil
+}
+
 func (f *fakeProgressRepository) IntroduceItem(context.Context, int64, domain.ItemKind, string, time.Time) (bool, error) {
 	return true, nil
 }

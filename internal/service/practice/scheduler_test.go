@@ -139,6 +139,10 @@ func (s *stubProgressRepository) SaveDailyPlan(context.Context, int64, domain.Da
 	return nil
 }
 
+func (s *stubProgressRepository) InitializeDailyPlan(context.Context, int64, string) error {
+	return nil
+}
+
 func (s *stubProgressRepository) IntroduceItem(_ context.Context, _ int64, _ domain.ItemKind, key string, _ time.Time) (bool, error) {
 	if s.noSlots {
 		return false, nil

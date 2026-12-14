@@ -68,6 +68,39 @@ func TestSaveDailyPlanRejectsUnknownTimezone(t *testing.T) {
 	}
 }
 
+func TestInitializeDailyPlanOnlyInserts(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	if err := s.InitializeDailyPlan(ctx, 1, "America/Chicago"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.InitializeDailyPlan(ctx, 1, "Europe/London"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	got, err := s.DailyPlan(ctx, 1, now)
+	want := domain.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}
+	if err != nil || got != want {
+		t.Fatalf("initialized plan = %+v, err=%v, want %+v", got, err, want)
+	}
+	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.InitializeDailyPlan(ctx, 1, "Europe/London"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.DailyPlan(ctx, 1, now)
+	want = domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}
+	if err != nil || got != want {
+		t.Fatalf("manually updated plan = %+v, err=%v, want %+v", got, err, want)
+	}
+}
+
 func TestDailyPlanReservations(t *testing.T) {
 	ctx := context.Background()
 	s, err := Open(ctx, ":memory:")

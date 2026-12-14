@@ -101,6 +101,9 @@ type ProgressRepository interface {
 	// SaveDailyPlan stores the learner's plan settings.
 	SaveDailyPlan(ctx context.Context, userID int64, p DailyPlan) error
 
+	// InitializeDailyPlan inserts defaults with the given timezone if the learner has no plan.
+	InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error
+
 	// IntroduceItem reports whether itemKey may be shown as a new item now. An
 	// item with progress or an earlier reservation is free; any other item takes
 	// one of today's slots, and ok=false means none is left.

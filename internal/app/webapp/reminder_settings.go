@@ -26,24 +26,21 @@ func (h *Handler) handleReminderSettings(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
+	if h.reminderSettings == nil {
+		renderError(w, r, http.StatusServiceUnavailable, "reminder feature is not enabled")
+		return
+	}
 
 	view := reminderSettingsView{}
-	if h.reminderSettings != nil {
-		settings, err := h.reminderSettings.Get(r.Context(), userID)
-		if err != nil {
-			slog.WarnContext(r.Context(), "failed to load reminder settings", "user_id", userID, "error", err)
-			view.Error = localeText(r, "Could not load settings.", "無法載入設定。")
-			view.status = http.StatusInternalServerError
-		} else {
-			view.Enabled = settings.Enabled
-			view.Time = domain.FormatReminderTime(settings.MinuteOfDay)
-			view.Timezone = settings.Timezone
-		}
+	settings, err := h.reminderSettings.Get(r.Context(), userID)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load reminder settings", "user_id", userID, "error", err)
+		view.Error = localeText(r, "Could not load settings.", "無法載入設定。")
+		view.status = http.StatusInternalServerError
 	} else {
-		defaults := domain.DefaultReminderSettings()
-		view.Enabled = defaults.Enabled
-		view.Time = domain.FormatReminderTime(defaults.MinuteOfDay)
-		view.Timezone = defaults.Timezone
+		view.Enabled = settings.Enabled
+		view.Time = domain.FormatReminderTime(settings.MinuteOfDay)
+		view.Timezone = settings.Timezone
 	}
 	h.renderReminderSettings(w, r, view)
 }

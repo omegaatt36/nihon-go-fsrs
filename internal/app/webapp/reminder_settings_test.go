@@ -93,6 +93,16 @@ func TestReminderSettingsGetRendersDefaults(t *testing.T) {
 	}
 }
 
+func TestReminderSettingsUnavailableWithoutStore(t *testing.T) {
+	h := newTestHandler(t)
+	if rec := getReminderSettings(t, h); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("GET status = %d, want 503", rec.Code)
+	}
+	if rec := postReminderSettings(t, h, nil); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("POST status = %d, want 503", rec.Code)
+	}
+}
+
 // A saved row renders its own values, not the defaults.
 func TestReminderSettingsGetRendersSavedValues(t *testing.T) {
 	h, store := newReminderTestHandler(t)

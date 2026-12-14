@@ -45,6 +45,11 @@ var (
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
+	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	if err := allowlist.ValidateLocalUserID(localUserID); err != nil {
+		return err
+	}
+
 	loaded, err := datapack.Load(dataDir)
 	if err != nil {
 		return fmt.Errorf("load data pack: %w", err)
@@ -60,7 +65,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	scheduler := practice.NewScheduler(store)
 
 	coord := coordinator.New()
-	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
 	if botToken != "" && webAppURL == "" {
 		return fmt.Errorf("WEB_APP_URL is required when BOT_TOKEN is set")
 	}
@@ -79,23 +83,19 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		courseOwner = adminID
 	}
 	courseimport.AtStartup(ctx, store, loaded.Catalog, courseOwner, coursesDir)
+	settings := telegrambot.SQLiteSettingsStore{Store: store}
 	var reminders *telegrambot.ReminderDeps
 	if reminderEnabled && botToken != "" {
 		reminders = &telegrambot.ReminderDeps{
 			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
 			Dedup:         telegrambot.SQLiteDedup{Store: store},
-			Settings:      telegrambot.SQLiteSettingsStore{Store: store},
+			Settings:      settings,
 			Preferences:   store,
 			DefaultLocale: botLocale,
 			Now:           time.Now,
 		}
 	}
-	var adminReminders *telegrambot.ReminderAdmin
-	if reminders != nil && adminEnabled {
-		adminReminders = telegrambot.NewReminderAdmin(reminders)
-	}
-	// Auth stays on because users reach the UI through Telegram with fresh initData.
 	params := webapp.Params{
 		Quiz:               quizzes.Kana,
 		WordQuiz:           quizzes.Word,
@@ -113,7 +113,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		LocalUserID:        localUserID,
 		Allowlist:          allowlist,
 		AudioDir:           audioDir,
-		ReminderSettings:   telegrambot.SQLiteSettingsStore{Store: store},
 		LearnerPreferences: store,
 		LiveSessions:       store,
 		Courses:            store,
@@ -123,10 +122,16 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		GeminiLiveModel:    geminiLiveModel,
 		GeminiReadingModel: geminiReadingModel,
 	}
+	if botToken != "" {
+		params.ReminderSettings = settings
+	}
 	if adminEnabled {
 		params.AdminTelegramID = adminID
-		params.AdminReminderStatus = adminReminders
-		params.AdminReminderTrigger = adminReminders
+		if reminders != nil {
+			adminReminders := telegrambot.NewReminderAdmin(reminders)
+			params.AdminReminderStatus = adminReminders
+			params.AdminReminderTrigger = adminReminders
+		}
 	}
 	coord.Register(webapp.NewServer(uiListen, params))
 	if botToken == "" {
