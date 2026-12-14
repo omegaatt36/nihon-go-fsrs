@@ -206,6 +206,40 @@ func TestGenerateAllQuestion(t *testing.T) {
 	}
 }
 
+func TestGenerateHiraganaSkipsLoanwordSounds(t *testing.T) {
+	loanwords := make(map[string]struct{}, len(domain.Gaikoku))
+	for _, k := range domain.Gaikoku {
+		loanwords[k.Katakana] = struct{}{}
+	}
+	tests := []struct {
+		name string
+		mode domain.Mode
+		set  domain.KanaSet
+		want bool
+	}{
+		{"hiragana all", domain.ModeHiragana, domain.SetAll, false},
+		{"hiragana loanword set", domain.ModeHiragana, domain.SetGaikoku, true},
+		{"katakana all", domain.ModeKatakana, domain.SetAll, true},
+	}
+	quiz := NewQuiz(domain.All)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			found := false
+			for range 500 {
+				q := quiz.Generate(tt.mode, domain.DirectionForward, tt.set)
+				for _, option := range q.Options {
+					if _, ok := loanwords[option]; ok {
+						found = true
+					}
+				}
+			}
+			if found != tt.want {
+				t.Errorf("loanword option seen = %v, want %v", found, tt.want)
+			}
+		})
+	}
+}
+
 func TestGenerateInvalidModeFallsBack(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	q := quiz.Generate(domain.Mode("garbage"), domain.DirectionForward, seionPool)
