@@ -1,0 +1,60 @@
+# Contributing
+
+Thanks for helping with nihon-go-fsrs. This page covers what a pull request
+needs. [AGENTS.md](AGENTS.md) has the full conventions and the architecture
+rules, and they apply to people as much as to coding agents.
+
+## Setup
+
+- Go 1.27 (see `go.mod`), Node.js 22 or newer with npm, and
+  [go-task](https://taskfile.dev/).
+- `task frontend` installs the frontend toolchain and builds it.
+- `task run-web` starts a dev server on <http://localhost:7003/ui/> and prints a
+  sign-in code in the terminal. No Telegram bot is needed.
+
+## Before you open a pull request
+
+Run all of these and make sure each one passes:
+
+```sh
+task fmt              # format Go code and tidy go.mod
+task                  # go vet + the full Go test suite
+task lint             # golangci-lint
+task frontend         # svelte-check, frontend tests and the static build
+task frontend-verify  # the committed build output matches the sources
+```
+
+- The built frontend in `internal/app/webapp/frontend/` and the sqlc code in
+  `internal/repository/sqlite/sqlitedb/` are generated. Edit `frontend/` or the
+  SQL files and regenerate with `task frontend` or `task sqlc`, and commit the
+  whole output.
+- Database changes go in a new migration file. Never edit an existing one.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
+  for example `feat(webapp): …` or `fix(practice): …`. Write commits, pull
+  requests and code comments in English.
+- Please open an issue before adding a Go module or an npm package. The
+  dependency list is kept small on purpose.
+
+## Tests
+
+Go tests use the standard `testing` package, table-driven with `t.Run`, and
+synthetic fixtures from `internal/testutil` or the package itself. Frontend
+tests are plain Node tests under `frontend/tests/`.
+
+## Content and copyright
+
+Only original or openly licensed content belongs in this repository. Do not
+commit textbook text, exercises, question banks, commercial decks or audio
+whose licence does not allow redistribution, including in tests or fixtures.
+Personal study material belongs in a runtime data pack (`--data-dir`) and an
+audio folder (`--audio-dir`) outside the repository.
+
+Open data used by a pack, such as JMdict, KANJIDIC2 or Tatoeba, must be
+credited in the pack's `ATTRIBUTION.md`. The app shows that file on its
+About page.
+
+## Translations
+
+Interface strings live in `frontend/src/lib/locales/en.json` and `zh-TW.json`.
+Add every new key to both files and keep the keys sorted. The i18n test checks
+both.

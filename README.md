@@ -6,6 +6,45 @@ single SQLite database, and ships as a static Go binary with an embedded
 SvelteKit frontend. Audio clips and third-party datasets live outside the
 binary so you can run immediately out of the box or plug in your own data pack.
 
+## Quick start
+
+Run the published image with one local account, no Telegram needed:
+
+```sh
+docker run --rm -p 127.0.0.1:7003:7003 \
+  -e LOCAL_USER_ID=1 \
+  -e DB_PATH=/data/nihon-go.db \
+  -e TZ=Asia/Tokyo \
+  -v nihon-go-data:/data \
+  ghcr.io/omegaatt36/nihon-go-fsrs:latest
+```
+
+Open <http://localhost:7003/ui/> and tap **Start learning**. Progress is kept
+in the `nihon-go-data` volume. The app starts with the built-in kana, ~200
+beginner words, ~100 N5 kanji and the graded readings; see
+[External Data Packs](#out-of-the-box-vs-external-data-packs) to add more.
+
+- `LOCAL_USER_ID` signs **anyone who can reach the port** into that account,
+  so keep the port bound to `127.0.0.1` or put your own sign-in in front.
+- Use `localhost` rather than a LAN address: the session cookie is marked
+  `Secure`, which browsers accept only over HTTPS or on localhost.
+- `TZ` is the fallback day boundary for learners whose browser has not reported
+  a timezone yet; each learner's own zone is picked up at sign-in.
+
+### Sign-in options
+
+| Setting | Who can sign in |
+|---|---|
+| `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account (a personal server) |
+| `BOT_TOKEN` + `WEB_APP_URL` | Telegram users, through the Mini App or a `/otp` code from the bot; `ALLOWED_TELEGRAM_IDS` limits who |
+| empty `ALLOWED_TELEGRAM_IDS` | Anyone, as a temporary guest (guest progress is purged and cannot be moved to an account) |
+| `cmd/web --dev-mode` | The dev user, with a login code printed in the terminal |
+
+Without `BOT_TOKEN` the image runs the web app alone. Set `BOT_LOCALE=zh-TW`
+to make Traditional Chinese the bot's default for learners who never picked a
+language (default `en`). The bot refreshes its Telegram command menu every
+time it starts.
+
 ## Drills
 
 | Drill | Question → answer | Data source |
@@ -243,6 +282,12 @@ For production Telegram Mini App deployments, run `cmd/bot` behind HTTPS with
 For learners whose device has not reported a time zone, the daily plan uses
 `TZ` or the named zone linked from `/etc/localtime`. The fallback is UTC if
 the host zone has no recognized name.
+
+The in-app **About and data sources** page (linked from the home page) lists
+the loaded data pack files, the pack's `ATTRIBUTION.md` and the bundled
+credits, so keep `ATTRIBUTION.md` next to any pack you serve.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
