@@ -9,6 +9,7 @@ import {
   localizedAdjClass,
   localizedCounterMeaning,
   localizedKanjiMeaning,
+  kanjiPromptMeaning,
   localizedFeedWarning,
   localizedLabels,
   localizedReadingSource,
@@ -104,6 +105,13 @@ test('localized helper functions adapt tracks, weekdays, review labels, adjectiv
   assert.equal(localizedKanjiMeaning({ Meaning: '山', MeaningEN: 'mountain' }, 'zh-TW'), '山');
   assert.equal(localizedKanjiMeaning({ Meaning: '', MeaningEN: 'gloom' }, 'zh-TW'), 'gloom');
   assert.equal(localizedKanjiMeaning(undefined, 'en'), '');
+
+  assert.equal(kanjiPromptMeaning({ Char: '山', Meaning: '山', MeaningEN: 'mountain' }, 'zh-TW'), 'mountain');
+  assert.equal(kanjiPromptMeaning({ Char: '日', Meaning: '日；太陽', MeaningEN: 'day; sun' }, 'zh-TW'), '太陽');
+  assert.equal(kanjiPromptMeaning({ Char: '木', Meaning: '樹；木頭', MeaningEN: 'tree; wood' }, 'zh-TW'), '樹');
+  assert.equal(kanjiPromptMeaning({ Char: '日', Meaning: '日；太陽', MeaningEN: 'day; sun' }, 'en'), 'day; sun');
+  assert.equal(kanjiPromptMeaning({ Char: '日', Meaning: '日；太陽', MeaningEN: '日, sun' }, 'en'), 'sun');
+  assert.equal(kanjiPromptMeaning(undefined, 'en'), '');
 
   const n5EN = localizedReadingSource({ ID: 'n5', Name: 'N5 分級短文', URL: '', License: 'orig', Notice: 'zh', AutoRuby: false, Graded: true }, 'en');
   assert.equal(n5EN.name, 'N5 Graded Passages');

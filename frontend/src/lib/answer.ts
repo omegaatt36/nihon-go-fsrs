@@ -8,6 +8,7 @@ import { canType, type Settings } from './settings.ts';
 export function answerBody(kind: Kind, q: Question, picked: string, typed: boolean, retry = false, requestID = ''): URLSearchParams {
   const body = new URLSearchParams({ kind, key: missOf(kind, q).key, picked, set: q.Set ?? '', input: typed ? 'type' : 'choice' });
   if (q.Direction) body.set('direction', q.Direction);
+  if (kind === 'kanji' && q.Direction === 'read' && q.Answer) body.set('expected', q.Answer);
   if (q.Mode) body.set('mode', q.Mode);
   if (q.Form) body.set('form', q.Form);
   if (q.StemOnly) body.set('stem', '1');

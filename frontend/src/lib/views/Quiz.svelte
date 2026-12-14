@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
-  import { localizedCounterMeaning, localizedKanjiMeaning } from '../i18n';
+  import { htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
   import NextButton from '../components/NextButton.svelte';
@@ -37,7 +37,7 @@
   const counterMeaning = $derived(localizedCounterMeaning(q.Counter, q.Meaning, app.locale));
   // Picking or writing a kanji starts from its readings, with the meaning as the clue.
   const kanjiFromReadings = $derived(kind === 'kanji' && direction !== 'read');
-  const kanjiMeaning = $derived(localizedKanjiMeaning(q.Kanji, app.locale));
+  const kanjiMeaning = $derived(kanjiPromptMeaning(q.Kanji, app.locale));
 
   // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
   const writing = $derived((kind === 'kana' && direction === 'writing') || (kind === 'kanji' && direction === 'write'));
@@ -55,29 +55,29 @@
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
     {#if q.PromptAudio && direction === 'listening'}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={q.Word?.Kana ?? q.Glyph ?? ''} big />
-      <p class="hint">{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
         {sentence.Prefix}<span class="blank" class:filled={result}>{result ? sentence.Answer : '　'}</span>{sentence.Suffix}
       </p>
       <!-- The grammar drill's translation is its clue, so it shows before the answer. -->
-      {#if result || kind === 'grammar'}<p class="translation">{sentence.Translation}</p>{/if}
+      {#if result || kind === 'grammar'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
     {:else if q.StemOnly && q.Affixes}
       <p>
         <span class="dim">{q.Affixes.Prefix}</span><u>{q.Affixes.Stem || q.Prompt}</u><span class="dim">{q.Affixes.Suffix}</span>
       </p>
-      <p class="hint">{app.t('quiz.stemHint')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.stemHint')}</p>
     {:else if kind === 'counter'}
       <p>{q.Prompt}</p>
-      {#if counterMeaning}<p class="hint">{app.t('quiz.counterHint', { meaning: counterMeaning })}</p>{/if}
+      {#if counterMeaning}<p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.counterHint', { meaning: counterMeaning })}</p>{/if}
     {:else if kanjiFromReadings}
       <p>{q.Prompt}</p>
-      {#if kanjiMeaning}<p class="hint">{app.t('quiz.kanjiMeaningHint', { meaning: kanjiMeaning })}</p>{/if}
+      {#if kanjiMeaning}<p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.kanjiMeaningHint', { meaning: kanjiMeaning })}</p>{/if}
     {:else if glossPrompt}
       <Gloss text={q.Prompt} />
     {:else if translationPrompt}
       <p>{q.Prompt}</p>
-      <p class="hint">{kind === 'order' ? app.t('quiz.orderHint') : app.t('quiz.sentenceHint')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'order' ? app.t('quiz.orderHint') : app.t('quiz.sentenceHint')}</p>
     {:else}
       {q.Prompt}
     {/if}

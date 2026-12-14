@@ -36,7 +36,7 @@ import { Session } from './session.ts';
 import { type Prefs, type Settings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, setBackButton } from './telegram.ts';
 
-type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable';
+type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
 type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'reading_words' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
 
 export type Screen =
@@ -44,12 +44,12 @@ export type Screen =
   | Plain
   | { view: 'question'; kind: Kind; typed: boolean; data: Question }
   | { view: 'result'; kind: Kind; typed: boolean; question: Question; data: Result }
-  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'plan' };
+  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'plan' | 'kanji' };
 
 type History = 'push' | 'replace' | 'none';
 
 const HOME = '/ui/home';
-const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', plan_unavailable: 'plan' } as const;
+const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', plan_unavailable: 'plan', kanji_unavailable: 'kanji' } as const;
 
 class App {
   screen = $state.raw<Screen>({ view: 'loading' });
@@ -354,7 +354,7 @@ class App {
     } else if (isResultView(view)) {
       if (previous.view !== 'question') throw new Error('result without a question');
       this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };
-    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'plan_unavailable') {
+    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'plan_unavailable' || view === 'kanji_unavailable') {
       this.screen = { view: 'unavailable', reason: UNAVAILABLE[view] };
     } else if (view === 'bootstrap') {
       throw new Error('unexpected bootstrap view');
@@ -600,7 +600,7 @@ class App {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || this.pending) return;
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, a')) return;
     const s = this.screen;
-    if (s.view === 'question' && !s.typed && s.kind !== 'order' && s.data.Direction !== 'writing' && /^[1-4]$/.test(event.key)) {
+    if (s.view === 'question' && !s.typed && s.kind !== 'order' && s.data.Direction !== 'writing' && !(s.kind === 'kanji' && s.data.Direction === 'write') && /^[1-4]$/.test(event.key)) {
       const option = s.data.Options[Number(event.key) - 1];
       if (option !== undefined) void this.answer(option);
     } else if (s.view === 'result' && event.key === 'Enter') {
