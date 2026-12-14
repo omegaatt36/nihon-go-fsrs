@@ -561,6 +561,15 @@ class App {
     await this.request('/ui/browse/item/mark', new URLSearchParams({ key: `${item.Word.Kanji}\t${item.Word.Kana}`, mark }));
   }
 
+  /** Hands in a mock test; choices keep the exam's question order, blank when unanswered. */
+  async submitMock(token: string, choices: string[], seconds: number): Promise<void> {
+    const unanswered = choices.filter((c) => c === '').length;
+    if (unanswered > 0 && !(await confirmDialog(this.tg, this.t('mock.confirmUnanswered', { count: unanswered })))) return;
+    const body = new URLSearchParams({ token, seconds: String(Math.round(seconds)) });
+    for (const choice of choices) body.append('choice', choice);
+    await this.request('/ui/mock', body);
+  }
+
   post(path: string, params: Record<string, string> = {}): Promise<boolean> {
     return this.request(path, new URLSearchParams(params));
   }
