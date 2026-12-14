@@ -69,6 +69,8 @@ func TestAudioHandlerMissingFile404AndLogOnce(t *testing.T) {
 	logs := captureLogs(t, func() {
 		if rec := req(); rec.Code != http.StatusNotFound {
 			t.Errorf("first miss: got %d", rec.Code)
+		} else if cc := rec.Header().Get("Cache-Control"); strings.Contains(cc, "immutable") {
+			t.Errorf("404 response carried immutable cache-control = %q", cc)
 		}
 		if rec := req(); rec.Code != http.StatusNotFound {
 			t.Errorf("second miss: got %d", rec.Code)
@@ -87,6 +89,9 @@ func TestAudioHandlerUnconfiguredDir404AndLogOnceOverall(t *testing.T) {
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/x.mp3", nil))
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("unconfigured: got %d", rec.Code)
+		}
+		if cc := rec.Header().Get("Cache-Control"); strings.Contains(cc, "immutable") {
+			t.Errorf("unconfigured 404 response carried immutable cache-control = %q", cc)
 		}
 	}
 	logs := captureLogs(t, func() {

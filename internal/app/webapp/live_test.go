@@ -240,6 +240,34 @@ func TestLiveDisabledWithoutAPIKey(t *testing.T) {
 	}
 }
 
+func TestLiveEmptyModelUsesDefault(t *testing.T) {
+	gemini := newFakeGemini(t, http.StatusOK, `{"name":"auth_tokens/default"}`)
+	h, err := newHandler(Params{
+		Allowlist:    NewAllowlist(""),
+		DevMode:      true,
+		Sessions:     NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		GeminiAPIKey: "secret-key",
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(h.sessions.Close)
+	h.live.tokenURL = "https://gemini.invalid/auth_tokens"
+	h.live.client = gemini.client
+
+	rec := postLiveToken(h, 0)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
+	}
+	var got liveTokenResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got.Model != "models/"+defaultGeminiLiveModel {
+		t.Errorf("Model = %q, want models/%s", got.Model, defaultGeminiLiveModel)
+	}
+}
+
 func TestLiveSystemInstruction(t *testing.T) {
 	t.Run("lists items with flags and the omitted note", func(t *testing.T) {
 		got := liveSystemInstruction(practice.Digest{
