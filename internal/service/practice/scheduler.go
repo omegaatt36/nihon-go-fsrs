@@ -531,7 +531,8 @@ func (s *Scheduler) PurgeGuestProgress(ctx context.Context, before time.Time) er
 }
 
 // KanaPicker returns a CorrectPickFunc asking the scheduler which kana to
-// quiz next, for Quiz.Generate's optional picker argument.
+// quiz next, for Quiz.Generate's optional picker argument. The pool's order is
+// the teaching order new kana are introduced in (see NewQuiz).
 func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction domain.Direction, now time.Time, modes ...domain.Mode) CorrectPickFunc {
 	mode := domain.ModeHiragana
 	if len(modes) > 0 {

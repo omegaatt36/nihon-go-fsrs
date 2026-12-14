@@ -256,3 +256,33 @@ func assertNoDupRomaji(t *testing.T, label string, kanas []Kana) {
 		seen[k.Romaji] = struct{}{}
 	}
 }
+
+func TestPracticeModeKeepsLoanwordSoundsInKatakana(t *testing.T) {
+	tests := []struct {
+		name string
+		got  Mode
+		want Mode
+	}{
+		{"seion set keeps hiragana", SetSeion.PracticeMode(ModeHiragana), ModeHiragana},
+		{"all set keeps hiragana", SetAll.PracticeMode(ModeHiragana), ModeHiragana},
+		{"loanword set uses katakana", SetGaikoku.PracticeMode(ModeHiragana), ModeKatakana},
+		{"seion kana keeps hiragana", Gojuon[0].PracticeMode(ModeHiragana), ModeHiragana},
+		{"loanword kana uses katakana", Gaikoku[0].PracticeMode(ModeHiragana), ModeKatakana},
+		{"katakana stays katakana", Gojuon[0].PracticeMode(ModeKatakana), ModeKatakana},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.got != tt.want {
+				t.Errorf("PracticeMode = %q, want %q", tt.got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsLoanwordKey(t *testing.T) {
+	for _, k := range All {
+		if got, want := IsLoanwordKey(k.ItemKey()), k.Kind == KindGaikoku; got != want {
+			t.Errorf("IsLoanwordKey(%s) = %v, want %v", k.ItemKey(), got, want)
+		}
+	}
+}

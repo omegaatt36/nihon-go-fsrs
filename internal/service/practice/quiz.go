@@ -49,11 +49,12 @@ func FocusPicker(key string) CorrectPickFunc {
 }
 
 // NewQuiz builds a Quiz over the given kana set and optional hiragana-to-clip
-// audio map. It panics below four entries, since distractor selection needs
-// four glyphs.
+// audio map. The slice order is the teaching order: the scheduler introduces new
+// kana from its front. It panics below four kana that hiragana questions can
+// ask (loanword sounds are katakana only), since every question needs four choices.
 func NewQuiz(kanas []domain.Kana, kanaAudio ...map[string]string) *Quiz {
-	if len(kanas) < 4 {
-		panic("quiz: need at least four kana to build choices")
+	if len(filterForMode(kanas, domain.ModeHiragana)) < 4 {
+		panic("quiz: need at least four kana with a hiragana spelling to build choices")
 	}
 	var audio map[string]string
 	if len(kanaAudio) > 0 && len(kanaAudio[0]) > 0 {
@@ -100,10 +101,8 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 		set = domain.SetAll
 	}
 
-	pool := filterForMode(q.filterBySet(set), mode, set)
-	if len(pool) < 4 {
-		pool = filterForMode(q.kanas, mode, set)
-	}
+	mode = set.PracticeMode(mode)
+	pool := q.eligible(mode, set)
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
@@ -192,10 +191,21 @@ func (q *Quiz) filterBySet(set domain.KanaSet) []domain.Kana {
 	return out
 }
 
-// filterForMode drops loanword sounds from hiragana questions outside the loanword
-// set: they exist only in katakana, so as options they give the answer away.
-func filterForMode(pool []domain.Kana, mode domain.Mode, set domain.KanaSet) []domain.Kana {
-	if mode == domain.ModeKatakana || set == domain.SetGaikoku {
+// eligible returns the kana a question in mode may ask or offer: the set's pool,
+// widened to the whole table below four entries. NewQuiz guarantees the widened
+// pool holds four, so choices never need a kana the mode cannot ask.
+func (q *Quiz) eligible(mode domain.Mode, set domain.KanaSet) []domain.Kana {
+	pool := filterForMode(q.filterBySet(set), mode)
+	if len(pool) < 4 {
+		pool = filterForMode(q.kanas, mode)
+	}
+	return pool
+}
+
+// filterForMode drops loanword sounds from hiragana questions: they exist only in
+// katakana, so as options they give the answer away.
+func filterForMode(pool []domain.Kana, mode domain.Mode) []domain.Kana {
+	if mode == domain.ModeKatakana {
 		return pool
 	}
 	out := make([]domain.Kana, 0, len(pool))
@@ -207,8 +217,9 @@ func filterForMode(pool []domain.Kana, mode domain.Mode, set domain.KanaSet) []d
 	return out
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered pool, so callers needing
-// pool size or membership reuse the one filtering rule instead of reimplementing it.
+// PoolKeys returns the ItemKeys of the set's curriculum: every sound in it across
+// both syllabaries, which progress bars count against. It is not the pool one mode
+// can ask; hiragana questions skip loanword sounds (see eligible).
 func (q *Quiz) PoolKeys(set domain.KanaSet) []string {
 	pool := q.filterBySet(set)
 	keys := make([]string, len(pool))
