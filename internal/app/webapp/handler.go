@@ -47,8 +47,11 @@ type Handler struct {
 	courses      domain.CourseStore
 	catalog      *domain.Catalog
 	reading      *reading.Reader
-	readingIdx   *readingCatalogIndex
-	readingTutor *readingTutor
+	// packFiles and packAttribution feed the about page.
+	packFiles       []string
+	packAttribution string
+	readingIdx      *readingCatalogIndex
+	readingTutor    *readingTutor
 
 	guestLimit        *rateLimiter
 	trustForwardedFor bool
@@ -120,6 +123,10 @@ type Params struct {
 	Catalog *domain.Catalog
 	// ReadingSources appends optional RSS reading sources to the built-in ones.
 	ReadingSources []reading.Source
+	// DataPackFiles and DataPackAttribution describe the loaded data pack for
+	// the about page; both are empty when the app runs on built-in content.
+	DataPackFiles       []string
+	DataPackAttribution string
 	// GeminiAPIKey enables Live chat and reading questions; empty keeps both off.
 	GeminiAPIKey string
 	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
@@ -224,6 +231,8 @@ func newHandler(p Params) (*Handler, error) {
 		courses:           p.Courses,
 		catalog:           cat,
 		reading:           reading.New(p.ReadingSources...),
+		packFiles:         p.DataPackFiles,
+		packAttribution:   p.DataPackAttribution,
 		readingIdx:        newReadingCatalogIndex(cat.Words),
 		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiReadingModel),
 		guestLimit:        newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -92,6 +93,47 @@ func TestLoadFullPackMergesStarterWordsAndLoadsAllFiles(t *testing.T) {
 	wantAll := append(reading.DefaultSources(), wantExtra...)
 	if !slices.Equal(allSources, wantAll) {
 		t.Errorf("reading.New(extra).Sources() = %+v, want %+v", allSources, wantAll)
+	}
+	wantFiles := []string{"cloze.json", "grammar/sample.json", "kana-audio.json", "particles.json", "reading-sources.json", "words.json"}
+	if !slices.Equal(loaded.Files, wantFiles) {
+		t.Errorf("Files = %v, want %v", loaded.Files, wantFiles)
+	}
+	if loaded.Attribution != "" {
+		t.Errorf("Attribution = %q, want empty without ATTRIBUTION.md", loaded.Attribution)
+	}
+}
+
+func TestLoadReadsAttribution(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"trimmed", "\n# Credits\n\n- Sample source\n\n", "# Credits\n\n- Sample source"},
+		{"blank file counts as none", "  \n", ""},
+		{"capped", strings.Repeat("a", 70<<10), strings.Repeat("a", 64<<10)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "ATTRIBUTION.md"), []byte(tt.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := datapack.Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if loaded.Attribution != tt.want {
+				t.Errorf("Attribution = %d bytes, want %d", len(loaded.Attribution), len(tt.want))
+			}
+			wantFiles := []string{"ATTRIBUTION.md"}
+			if tt.want == "" {
+				wantFiles = nil
+			}
+			if !slices.Equal(loaded.Files, wantFiles) {
+				t.Errorf("Files = %v, want %v", loaded.Files, wantFiles)
+			}
+		})
 	}
 }
 

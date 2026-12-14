@@ -479,6 +479,22 @@ export interface CourseData {
   } | null;
 }
 
+export interface AboutCredit {
+  Name: string;
+  URL: string;
+  License: string;
+}
+
+export interface AboutData {
+  Credits: AboutCredit[];
+  Reading: AboutCredit[];
+  Words: number;
+  Kanji: number;
+  PackFiles: string[];
+  PackAttribution: string;
+  Audio: boolean;
+}
+
 export interface AdminData {
   RemindersConfigured: boolean;
   StatusError: string;
@@ -513,6 +529,7 @@ export type Envelope =
   | { view: 'browse'; data: BrowseData }
   | { view: 'browse_item'; data: BrowseItemData }
   | { view: 'exam_plan'; data: ExamPlanData }
+  | { view: 'about'; data: AboutData }
   | { view: 'mock'; data: MockExamData }
   | { view: 'mock_result'; data: MockResultData }
   | { view: 'reminder'; data: ReminderData }
