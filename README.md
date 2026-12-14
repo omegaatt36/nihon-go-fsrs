@@ -240,6 +240,10 @@ Dev mode prints a one-time OTP login code in the terminal (`otp` issues another)
 For production Telegram Mini App deployments, run `cmd/bot` behind HTTPS with
 `--bot-token`, `--web-app-url`, and `--allowed-telegram-ids`.
 
+For learners whose device has not reported a time zone, the daily plan uses
+`TZ` or the named zone linked from `/etc/localtime`. The fallback is UTC if
+the host zone has no recognized name.
+
 ## License
 
 MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

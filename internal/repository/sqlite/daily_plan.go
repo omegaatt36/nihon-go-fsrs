@@ -10,6 +10,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
+const defaultDailyNewLimit = 5
+
 // queryer is the read surface shared by *sql.DB and *sql.Tx, so the plan
 // arithmetic runs identically inside and outside a reservation transaction.
 type queryer interface {
@@ -44,7 +46,7 @@ func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (dom
 }
 
 func defaultDailyPlan() domain.DailyPlan {
-	return domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}
+	return domain.DailyPlan{NewLimit: defaultDailyNewLimit, Timezone: domain.DefaultTimezone()}
 }
 
 func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p domain.DailyPlan) error {
@@ -55,6 +57,14 @@ func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p domain.DailyP
 		return fmt.Errorf("invalid daily plan: %w", err)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET new_limit=excluded.new_limit,timezone=excluded.timezone`, userID, p.NewLimit, p.Timezone)
+	return err
+}
+
+func (s *Store) InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error {
+	if _, err := domain.ParseTimezone(timezone); err != nil {
+		return fmt.Errorf("invalid daily plan: %w", err)
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING`, userID, defaultDailyNewLimit, timezone)
 	return err
 }
 

@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -44,6 +45,14 @@ func (a *Allowlist) IsAuthorized(userID int64) bool {
 	}
 	_, ok := a.ids[userID]
 	return ok
+}
+
+// ValidateLocalUserID checks whether the configured local account can sign in.
+func (a *Allowlist) ValidateLocalUserID(userID int64) error {
+	if userID < 0 || (userID > 0 && !a.IsAuthorized(userID)) {
+		return fmt.Errorf("local user ID must be positive and allowed")
+	}
+	return nil
 }
 
 func (a *Allowlist) Unrestricted() bool {

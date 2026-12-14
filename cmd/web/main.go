@@ -39,6 +39,11 @@ var (
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
+	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	if err := allowlist.ValidateLocalUserID(localUserID); err != nil {
+		return err
+	}
+
 	loaded, err := datapack.Load(dataDir)
 	if err != nil {
 		return fmt.Errorf("load data pack: %w", err)
@@ -53,7 +58,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	defer store.Close()
 	scheduler := practice.NewScheduler(store)
 
-	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
 	otpStore := otp.New()
 	if devMode {
 		if devUserID < 0 || !allowlist.IsAuthorized(devUserID) {
