@@ -20,10 +20,15 @@ binary so you can run immediately out of the box or plug in your own data pack.
 | Textbook grammar | a textbook sentence with a grammar point blanked → form that fills it | active when `grammar/*.json` rules match the imported course's book title |
 | Word order | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
 | Numbers and counters | written number → reading (`3本 → さんぼん`, `4時 → よじ`, `300 → さんびゃく`) | built-in rules in `internal/domain/counter.go` |
+| Kanji | kanji → reading · meaning and readings → pick the kanji · write the kanji by hand (self-graded) | built-in `StarterKanji` (~100 N5 kanji) merged with optional `kanji.json` |
 
 Kana, vocabulary, and sentence cloze accept typed answers as well as multiple
 choice. Interface text supports **English (`en`)** and **Traditional Chinese
 (`zh-TW`)** with automatic Telegram/browser detection and an in-app switcher.
+
+The kanji result card shows on and kun readings, stroke count, the meaning and
+up to three loaded words spelled with the kanji. Handwritten kanji reuse the kana
+writing pad: write from the readings and meaning, then compare with the glyph.
 
 Handwriting kana plays the prompt's audio (or browser speech synthesis if no
 audio file is configured), provides a stroke guide box for finger or mouse
@@ -35,6 +40,7 @@ Without any external files, `nihon-go-fsrs` boots cleanly with:
 - Built-in kana tables (`Hiragana`, `Katakana`, `Dakuon`, `Handakuon`, `Yoon`, `Gaikoku`)
 - Built-in `StarterWords` (~200 beginner words tagged for verb & adjective drills)
 - Built-in number & counter drills
+- Built-in `StarterKanji` (~100 N5 kanji written for this project) for the kanji drill
 - Built-in N5 分級短文 (12 original graded passages) + Global Voices 日本語 RSS (CC BY 3.0)
 - User-imported textbook courses (`我的課本`) and sentence / word-order drills
 
@@ -50,6 +56,7 @@ of these optional UTF-8 JSON files:
 | File | Schema | Purpose |
 |---|---|---|
 | `words.json` | `[]domain.Word` (`Kanji`, `Kana`, `Romaji`, `Simple`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch`) | Extended vocabulary merged with `StarterWords` (pack wins on duplicate `Kanji\tKana` key) |
+| `kanji.json` | `[]domain.Kanji` (`Char`, `On`, `Kun`, `Meaning`, `MeaningEN`, `Strokes`, `Level`) | Kanji drill pool, placed before `StarterKanji` (a pack entry lacking a gloss or level keeps the built-in one). Kun readings use KANJIDIC2 notation: `た.べる` shows as `た（べる）` |
 | `particles.json` | `[]domain.ParticleSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation`) | Particle fill-in-the-blank drill items |
 | `cloze.json` | `[]domain.ClozeSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation`) | Sentence headword cloze drill items |
 | `kana-audio.json` | `map[string]string` (`{"あ": "abc123.mp3", ...}`) | Maps each hiragana key to its `.mp3` filename under `NIHONGO_AUDIO_DIR/kana/` |
@@ -67,7 +74,7 @@ No copyrighted `.apkg` decks, textbook extracts, or generated audio binaries are
 committed to this repository. Build an external data pack into `./tmp/`
 (gitignored) using either open-licensed datasets or your own Anki decks:
 
-### Option 1: Open-Data Pack (`JMdict` + `Tatoeba` + Open JLPT CSVs)
+### Option 1: Open-Data Pack (`JMdict` + `KANJIDIC2` + `Tatoeba` + Open JLPT CSVs)
 
 Generate a complete N5–N1 vocabulary, verb, adjective, particle, and sentence
 cloze pack from openly licensed sources (`CC BY-SA 4.0` / `CC BY 2.0 FR` /
@@ -75,8 +82,8 @@ cloze pack from openly licensed sources (`CC BY-SA 4.0` / `CC BY 2.0 FR` /
 application source):
 
 ```sh
-# 1. Download JMdict, open-anki-jlpt-decks CSVs, and Tatoeba archives, then
-#    build words.json, particles.json, cloze.json, and ATTRIBUTION.md
+# 1. Download JMdict, KANJIDIC2, open-anki-jlpt-decks CSVs, and Tatoeba archives,
+#    then build words.json, kanji.json, particles.json, cloze.json, and ATTRIBUTION.md
 task pack-open
 # Optional Traditional Chinese preference (OpenCC s2twp + Tatoeba cmn when linked):
 # task pack-open -- --lang=zh-TW
@@ -88,6 +95,11 @@ task run-web -- --data-dir=./tmp/open-pack
 `cmd/pack-jmdict` supports `--lang=en` (default, emitting English POS tags such
 as `[v5・vt]`, `[v1・vi]`, `[i-adj]`, `[na-adj]`) and `--lang=zh-TW`, caching
 upstream archives under `--cache-dir` (default `./tmp/jmdict-cache`).
+`kanji.json` keeps the KANJIDIC2 characters that carry a JLPT level, with their
+Japanese readings, English meanings and stroke counts (`--no-kanji` skips it).
+KANJIDIC2 still uses the pre-2010 four-level JLPT lists, so old level 2 maps to
+N2 and no kanji is tagged N3. The EDRDG licence asks apps to credit KANJIDIC2;
+the generated `ATTRIBUTION.md` does so for the pack.
 
 ### Option 2: Personal Anki Decks & Local VOICEVOX Audio
 
