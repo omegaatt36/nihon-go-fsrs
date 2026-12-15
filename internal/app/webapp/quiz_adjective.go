@@ -125,7 +125,7 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
-	if err := h.render(w, r, "adjective_result", adjectiveAnswerView{
+	if err := h.renderAnswer(w, r, userID, "adjective_result", isCorrect, adjectiveAnswerView{
 		Form:       q.Form,
 		Set:        set,
 		Correct:    isCorrect,

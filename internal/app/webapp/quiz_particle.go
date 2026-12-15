@@ -95,7 +95,7 @@ func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, u
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "particle_result", particleAnswerView{
+	if err := h.renderAnswer(w, r, userID, "particle_result", isCorrect, particleAnswerView{
 		Set:      set,
 		Correct:  isCorrect,
 		Picked:   picked,

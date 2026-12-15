@@ -41,6 +41,7 @@ var (
 	dailyReading       int
 	dailyPronounce     int
 	dailyLive          int
+	dailyExplain       int
 	coursesDir         string
 	coursesUserID      int64
 	localUserID        int64
@@ -104,6 +105,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AIReading:   dailyReading,
 		domain.AIPronounce: dailyPronounce,
 		domain.AILive:      dailyLive,
+		domain.AIExplain:   dailyExplain,
 	}
 	params := webapp.Params{
 		Quiz:                quizzes.Kana,
@@ -237,7 +239,7 @@ func main() {
 				Sources:     cli.EnvVars("GEMINI_TEXT_MODEL", "GEMINI_READING_MODEL"),
 				Destination: &geminiTextModel,
 				Value:       "gemini-4-hydrogen",
-				Usage:       "Gemini text model id used for reading questions and pronunciation scoring",
+				Usage:       "Gemini text model id used for reading questions, pronunciation scoring and answer explanations",
 			},
 			&cli.IntFlag{
 				Name:        "gemini-daily-reading",
@@ -259,6 +261,13 @@ func main() {
 				Destination: &dailyLive,
 				Value:       domain.DefaultAIDailyLimit(domain.AILive),
 				Usage:       "voice chat sessions each learner may start per local day; the admin is exempt (0 = off for everyone)",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-explain",
+				Sources:     cli.EnvVars("GEMINI_DAILY_EXPLAIN"),
+				Destination: &dailyExplain,
+				Value:       domain.DefaultAIDailyLimit(domain.AIExplain),
+				Usage:       "wrong-answer explanations each learner may request per local day (0 = off)",
 			},
 			&cli.StringFlag{
 				Name:        "bot-locale",

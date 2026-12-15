@@ -9,6 +9,7 @@ const (
 	AIReading   AIFeature = "reading"
 	AIPronounce AIFeature = "pronounce"
 	AILive      AIFeature = "live"
+	AIExplain   AIFeature = "explain"
 )
 
 // DefaultAIDailyLimit is how many calls of feature one learner may make per
@@ -21,6 +22,8 @@ func DefaultAIDailyLimit(feature AIFeature) int {
 		return 60
 	case AILive:
 		return 6
+	case AIExplain:
+		return 50
 	default:
 		return 0
 	}

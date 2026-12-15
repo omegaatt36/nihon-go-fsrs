@@ -126,7 +126,7 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "verb_result", verbAnswerView{
+	if err := h.renderAnswer(w, r, userID, "verb_result", isCorrect, verbAnswerView{
 		Form:     q.Form,
 		Set:      set,
 		Correct:  isCorrect,

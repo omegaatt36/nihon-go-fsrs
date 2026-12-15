@@ -258,6 +258,8 @@ export interface Result {
   /** The kanji drill's character, and loaded words spelled with it, easiest first. */
   Kanji?: KanjiInfo;
   Examples?: Word[] | null;
+  /** Present after a miss when AI explanations are on: the server-sealed ticket that asks why. */
+  Explain?: string;
   NextHref: string;
 }
 
@@ -518,6 +520,7 @@ export type Envelope =
   | { view: 'home'; data: HomeData }
   | { view: 'reading'; data: ReadingData }
   | { view: 'reading_answer'; data: { Answer: string } }
+  | { view: 'explain_answer'; data: { Answer: string } }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }
