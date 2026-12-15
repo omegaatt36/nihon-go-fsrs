@@ -95,7 +95,11 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.courses != nil {
 		sections = append(sections, h.statsSection(r, userID, domain.ItemSentence, kindTitle(domain.ItemSentence), now))
+	}
+	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
 		sections = append(sections, h.statsSection(r, userID, domain.ItemGrammar, kindTitle(domain.ItemGrammar), now))
+	}
+	if h.courses != nil {
 		sections = append(sections, h.statsSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), now))
 	}
 	sections = append(sections, h.statsSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), now))
@@ -282,7 +286,11 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.courses != nil {
 		sections = append(sections, h.reviewSection(r, userID, domain.ItemSentence, kindTitle(domain.ItemSentence), inputs))
+	}
+	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
 		sections = append(sections, h.reviewSection(r, userID, domain.ItemGrammar, kindTitle(domain.ItemGrammar), inputs))
+	}
+	if h.courses != nil {
 		sections = append(sections, h.reviewSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), inputs))
 	}
 	sections = append(sections, h.reviewSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), inputs))
@@ -321,6 +329,9 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 		if h != nil && h.catalog != nil {
 			if p, ok := h.catalog.Grammar.PointByKey(itemKey); ok {
 				return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
+			}
+			if title, ok := h.catalog.OpenGrammar.Title(itemKey, ""); ok {
+				return title
 			}
 		}
 		return itemKey
