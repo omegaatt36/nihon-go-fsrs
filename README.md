@@ -243,6 +243,11 @@ all answered by
 practice browser voice chat (`--gemini-live-model`, default `gemini-4-live`).
 Everything stays completely off when `--gemini-api-key` is empty.
 
+In Live, select a **Speaking mission** before starting voice chat. Say こんにちは
+to begin one of seven N5 scenes. The partner can draw on relevant vocabulary
+from today’s practice. Hide the transcript for listening practice. Stop the
+chat to review eligible answers through the same confirmation flow.
+
 When a voice chat ends, the text model reads its transcript once and lists the
 vocabulary from that session's study digest that the learner answered
 (`POST /ui/api/live-review`). Only items the learner confirms are written to

@@ -14,7 +14,7 @@
   let now = $state(Date.now());
   let lines = $state<{ role: Role; text: string }[]>([]);
   let ended = $state<{ sessionId: number; turns: LiveTurn[] } | null>(null);
-  let transcript: HTMLDivElement;
+  let transcript = $state<HTMLDivElement>();
   let follow = true;
   const connected = $derived(running && status === 'msgListening');
   const failed = $derived(status !== null && !['msgConnecting', 'msgListening', 'msgEnded', 'msgExpired'].includes(status));
@@ -28,7 +28,13 @@
   const remainingParts = $derived(splitClock(app.t('live.remaining')));
   const retryParts = $derived(splitClock(app.t('live.retryAfter')));
 
+  const missions = ['cafe', 'convenience_store', 'directions', 'self_intro', 'shopping', 'train', 'weekend_plans'];
+  let mission = $state('');
+  let hide = $state(false);
+  const sceneText = (id: string, field: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${field}` as MessageKey);
+
   const ui: LiveUI = {
+    get mission() { return mission; },
     status(key) {
       if (key === 'msgListening' && status !== key) {
         lines = [];
@@ -67,6 +73,17 @@
 <p class="muted center">{app.t('live.subtitle')}</p>
 
 <section class="card voice-panel" aria-label={app.t('live.panelAria')}>
+  <label class="field">{app.t('live.mission')}
+    <select bind:value={mission} disabled={running} onchange={() => { status = null; }}>
+      <option value="">{app.t('live.free')}</option>
+      {#each missions as id}<option value={id}>{sceneText(id, 'title')}</option>{/each}
+    </select>
+  </label>
+  {#if mission}
+    <p>{sceneText(mission, 'goal')}</p>
+    <p class="hint">{app.t('live.opening')}</p>
+    <p class="hint">{app.t('live.startersPrivacy')}</p>
+  {/if}
   <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
   <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
   {#if running && expires}<p class="hint">{remainingParts[0]}<strong>{clock(remaining)}</strong>{remainingParts[1]}</p>{/if}
@@ -84,7 +101,7 @@
   {#key ended.sessionId}<LiveReviewCard sessionId={ended.sessionId} turns={ended.turns} />{/key}
 {/if}
 
-{#if !running && !lines.length}
+{#if !mission && !running && !lines.length}
   <section class="card starters">
     <h3>{app.t('live.startersTitle')}</h3>
     <p lang="ja">「こんにちは。日本語を練習したいです。」</p>
@@ -95,13 +112,16 @@
 
 <section aria-label={app.t('live.transcriptAria')}>
   <div class="transcript-head"><h3>{app.t('live.transcriptTitle')}</h3><span class="hint">{app.t('live.transcriptNote')}</span></div>
-  <div class="transcript live-transcript" bind:this={transcript} role="log" aria-label={app.t('live.transcriptLogAria')} aria-live="polite" onscroll={() => { follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64; }}>
+  <button class="btn" onclick={() => hide = !hide}>{app.t(hide ? 'live.show' : 'live.hide')}</button>
+  {#if !hide}
+  <div class="transcript live-transcript" bind:this={transcript} role="log" aria-label={app.t('live.transcriptLogAria')} aria-live="polite" onscroll={() => { if (!transcript) return; follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 64; }}>
     {#each lines as line}
       <p class={line.role}><small>{line.role === 'user' ? app.t('live.roleUser') : app.t('live.roleAi')}</small>{line.text}</p>
     {:else}
       <p class="muted empty">{connected ? app.t('live.emptyConnected') : app.t('live.emptyIdle')}</p>
     {/each}
   </div>
+  {/if}
 </section>
 
 <style>

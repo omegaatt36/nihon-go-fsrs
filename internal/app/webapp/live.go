@@ -186,6 +186,13 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	mission := r.URL.Query().Get("mission")
+	scene, found := domain.FindRolePlayScenario(mission)
+	if mission != "" && !found {
+		renderError(w, r, http.StatusBadRequest, "unknown speaking mission")
+		return
+	}
+
 	now := time.Now()
 	minted := false
 	// The admin pays the bill and is the one tuning the prompt, so the
@@ -223,7 +230,12 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 	minted = true
 
-	instruction := liveSystemInstructionForLocale(digest, requestLocale(r))
+	var instruction string
+	if found {
+		instruction = missionInstruction(scene, digest, requestLocale(r))
+	} else {
+		instruction = liveSystemInstructionForLocale(digest, requestLocale(r))
+	}
 	var sessionID int64
 	if h.liveSessions != nil {
 		// A failed record costs only the transcript, not the conversation.

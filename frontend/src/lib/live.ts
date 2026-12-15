@@ -55,6 +55,7 @@ export type StatusKey =
   | "msgError";
 
 export interface LiveUI {
+  readonly mission?: string;
   status(key: StatusKey): void;
   running(on: boolean): void;
   expires(at: number): void;
@@ -142,7 +143,8 @@ class LiveSession {
     const loc = getAPILocale();
     const init: RequestInit = { method: "POST", signal: this.request.signal };
     if (loc) init.headers = { "X-Nihongo-Locale": loc };
-    const res = await fetch("/ui/api/live-token", init);
+    const query = this.ui.mission ? '?' + new URLSearchParams({ mission: this.ui.mission }) : '';
+    const res = await fetch("/ui/api/live-token" + query, init);
     if (res.status === 403) throw new Error("msgForbidden");
     if (res.status === 429) {
       const delay = res.headers.get("Retry-After") ?? "";
