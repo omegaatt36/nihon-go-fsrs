@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Mission } from '../models';
+  import { onBackground } from '../telegram';
   import { app } from '../controller.svelte';
   import type { MessageKey } from '../i18n';
   import LiveReviewCard from '../components/LiveReviewCard.svelte';
@@ -70,6 +71,7 @@
     const timer = setInterval(() => { now = Date.now(); }, 1000);
     return () => clearInterval(timer);
   });
+  onMount(() => onBackground(stopLive));
   onDestroy(stopLive);
 </script>
 
@@ -159,6 +161,6 @@
   .starters { margin-top: 1rem; }
   .starters p { margin-top: .75rem; }
   .transcript-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-top: 1.5rem; }
-  .live-transcript { max-height: 50vh; overflow-y: auto; overflow-wrap: anywhere; scroll-behavior: auto; padding: .25rem; }
+  .live-transcript { max-height: min(50dvh, var(--tg-viewport-height, 100dvh) * .5); overflow-y: auto; overflow-wrap: anywhere; scroll-behavior: auto; padding: .25rem; }
   .live-transcript .empty { max-width: 100%; text-align: center; }
 </style>

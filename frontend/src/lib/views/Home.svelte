@@ -42,11 +42,15 @@
 {/if}
 
 {#if data.DueAvailable}
-  <section class="hero card">
-    <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
-    <p class="hint">{app.t('home.due.hint')}</p>
-    <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
-    {#if dueByKind.length > 1}
+  <section class="card" class:hero={!data.Day} class:compact-due={!!data.Day}>
+    {#if data.Day}
+      <button class="btn block" disabled={app.pending || !reviewDue} onclick={() => app.startReview()}>{app.t('home.due.start')} · {reviewDue} {app.t('home.due.countLabel')}</button>
+    {:else}
+      <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
+      <p class="hint">{app.t('home.due.hint')}</p>
+      <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
+    {/if}
+    {#if dueByKind.length > 1 || !reviewDue}
       <details class="review-scope">
         <summary>{app.t('home.due.scopeSummary')}</summary>
         <div class="review-filter" role="group" aria-label={app.t('home.due.filterAria')}>
@@ -94,7 +98,7 @@
             <span style:width="{percent(w.Learned, w.Total)}%"></span>
           </div>
           <p class="hint">{app.t('home.track.wordsHint', { learning: w.Learning, unseen: w.Unseen })}{#if w.DaysLeft > 0}{app.t('home.track.wordsHintDays', { days: w.DaysLeft })}{/if}</p>
-          <button class="btn primary block" disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>{app.t('home.track.continueWords', { level: w.Label })}</button>
+          <button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>{app.t('home.track.continueWords', { level: w.Label })}</button>
         {/if}
       {:else if track.Course}
         {@const c = track.Course}
@@ -109,7 +113,7 @@
           </div>
           <p class="hint">{app.t('home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
           <div class="actions">
-            <button class="btn primary block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>
+            <button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>
             {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
           </div>
         {:else}
@@ -128,7 +132,7 @@
   </section>
 {/if}
 
-{#if data.LearningState === 'new'}
+{#if data.LearningState === 'new' && !data.Day}
   <section class="card kana-start">
     <p class="hero-count">{app.t('home.kanaStart.title')}</p>
     <p class="hint">{app.t('home.kanaStart.hint')}</p>

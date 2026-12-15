@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { app } from '../controller.svelte';
   import { SLOW_RATE } from '../audio';
+  import { onBackground } from '../telegram';
   import { Take } from '../shadowing';
 
   import Ruby from './Ruby.svelte';
@@ -35,8 +36,8 @@
     app.stopAudio();
     error = '';
     phase = 'asking';
-    take = new Take();
-    await take.start(clip => {
+    const current = take = new Take();
+    await current.start(clip => {
       clearInterval(timer);
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(clip);
@@ -46,13 +47,23 @@
       phase = 'idle';
       error = app.t('shadowing.failed');
     });
-    if (phase !== 'asking') return;
+    if (current !== take || phase !== 'asking') return;
     phase = 'recording';
     seconds = 0;
     timer = setInterval(() => {
       if (++seconds >= 30) stop();
     }, 1000);
   }
+
+  onMount(() => onBackground(() => {
+    replay?.pause();
+    if (phase === 'recording') stop();
+    if (phase === 'asking') {
+      take?.dispose();
+      take = undefined;
+      phase = 'idle';
+    }
+  }));
 
   onDestroy(() => {
     phase = 'idle';
@@ -64,7 +75,6 @@
   });
 </script>
 
-<svelte:window onpagehide={() => { if (phase === 'recording') stop(); }} />
 <section class="card shadow">
   <h3>{app.t('shadowing.title')}</h3>
   <p lang="ja">{#if segments}<Ruby {segments} />{:else}{text}{/if}</p>

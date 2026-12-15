@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
   import type { PronounceResult } from '../models';
+  import { onBackground } from '../telegram';
   import { Recorder, canRecord } from '../recorder';
 
   // Reads `text` aloud and scores it; `kana` is its reading when the caller knows it.
@@ -10,13 +11,19 @@
   let phase = $state<'idle' | 'recording' | 'scoring'>('idle');
   let result = $state<PronounceResult | null>(null);
   let error = $state('');
-  let recorder: Recorder | null = null;
+  let recorder = $state.raw<Recorder | null>(null);
   let disposed = false;
   const promptParts = $derived.by(() => {
     const tpl = app.t('speak.recordingPrompt');
     const i = tpl.indexOf('{text}');
     return i < 0 ? [tpl, ''] : [tpl.slice(0, i), tpl.slice(i + '{text}'.length)];
   });
+  onMount(() => onBackground(() => {
+    if (!recorder) return;
+    recorder.cancel();
+    recorder = null;
+    phase = 'idle';
+  }));
   onDestroy(() => { disposed = true; recorder?.cancel(); });
 
   async function record(): Promise<void> {
@@ -27,14 +34,16 @@
     recorder = take;
     try { await take.start(); }
     catch (err) {
+      if (recorder !== take) return;
       recorder = null;
       const name = err instanceof DOMException ? err.name : '';
       error = name === 'NotAllowedError' || name === 'NotFoundError' ? app.t('speak.micPermission') : app.t('speak.micError');
       return;
     }
-    if (disposed) { take.cancel(); return; }
+    if (disposed || recorder !== take) { take.cancel(); return; }
     phase = 'recording';
     const wav = await take.result;
+    if (recorder !== take || !wav) return;
     recorder = null;
     if (disposed) return;
     phase = 'scoring';
@@ -58,7 +67,7 @@
       <button type="button" class="btn danger block" onclick={() => recorder?.stop()}>{app.t('speak.recordingStop')}</button>
       <p class="hint">{promptParts[0]}<span lang="ja">{text}</span>{promptParts[1]}</p>
     {:else}
-      <button type="button" class="btn block" disabled={phase === 'scoring'} onclick={record}>{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
+      <button type="button" class="btn block" disabled={!!recorder || phase === 'scoring'} onclick={record}>{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
     {/if}
     {#if result}
       {#if result.Scored}

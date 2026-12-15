@@ -1,11 +1,12 @@
-// Telegram Mini App integration. Outside Telegram (plain browser, dev mode)
-// `window.Telegram.WebApp` is absent and every helper here is a no-op.
+// Loading the Telegram SDK in a regular browser also creates WebApp.
+// Only use native navigation when there is a Mini App launch context.
 
-const COLORS = { light: '#faf8f4', dark: '#14151a' };
+const COLORS = { light: '#f7f4ee', dark: '#14151a' };
 
 export interface TelegramContext {
   tg: TelegramWebApp | null;
   initData: string;
+  dispose?: () => void;
 }
 
 /**
@@ -16,22 +17,29 @@ export interface TelegramContext {
  */
 export function initTelegram(devMode: boolean, onBack: () => void): TelegramContext {
   const tg = window.Telegram?.WebApp;
-  if (devMode || !tg) return { tg: null, initData: '' };
+  if (devMode || !tg || (!tg.initData && !tg.initDataUnsafe?.user)) return { tg: null, initData: '' };
   tg.ready();
   tg.expand();
   // Swiping down inside a drill would otherwise minimize the whole Mini App.
-  tg.disableVerticalSwipes?.();
+  if (tg.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();
 
   const applyScheme = () => {
     const dark = tg.colorScheme === 'dark';
     document.documentElement.classList.toggle('dark', dark);
-    tg.setHeaderColor?.(COLORS[dark ? 'dark' : 'light']);
-    tg.setBackgroundColor?.(COLORS[dark ? 'dark' : 'light']);
+    const color = COLORS[dark ? 'dark' : 'light'];
+    if (tg.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.(color);
+    if (tg.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.(color);
   };
   applyScheme();
   tg.onEvent?.('themeChanged', applyScheme);
-  tg.BackButton.onClick?.(onBack);
-  return { tg, initData: tg.initData || '' };
+  if (tg.isVersionAtLeast?.('6.1')) tg.BackButton?.onClick?.(onBack);
+  return {
+    tg, initData: tg.initData || '',
+    dispose() {
+      tg.offEvent?.('themeChanged', applyScheme);
+      tg.BackButton?.offClick?.(onBack);
+    },
+  };
 }
 
 /** Haptics are cosmetic: some clients throw when the same notification fires too quickly. */
@@ -43,13 +51,29 @@ export function haptic(tg: TelegramWebApp | null, correct: boolean): void {
   }
 }
 
-export function setBackButton(tg: TelegramWebApp | null, visible: boolean): void {
+export function setBackButton(tg: TelegramWebApp | null, visible: boolean): boolean {
+  if (!tg?.isVersionAtLeast?.('6.1') || !tg.BackButton?.onClick) return false;
   try {
-    if (visible) tg?.BackButton.show();
-    else tg?.BackButton.hide();
+    if (visible) tg.BackButton.show();
+    else tg.BackButton.hide();
+    return visible;
   } catch {
-    // Older clients lack BackButton.
+    return false;
   }
+}
+
+/** Telegram can minimize a WebView without navigating away from the page. */
+export function onBackground(stop: () => void): () => void {
+  const tg = window.Telegram?.WebApp;
+  const visibility = () => { if (document.hidden) stop(); };
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', stop);
+  tg?.onEvent?.('deactivated', stop);
+  return () => {
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('pagehide', stop);
+    tg?.offEvent?.('deactivated', stop);
+  };
 }
 
 /** Telegram's native dialog inside the WebView; `window.confirm` is unreliable there. */
@@ -59,9 +83,10 @@ export function confirmDialog(tg: TelegramWebApp | null, message: string): Promi
 }
 
 /** Follows the OS colour scheme when not inside Telegram. */
-export function followSystemScheme(): void {
+export function followSystemScheme(): () => void {
   const media = matchMedia('(prefers-color-scheme: dark)');
   const apply = () => document.documentElement.classList.toggle('dark', media.matches);
   apply();
   media.addEventListener('change', apply);
+  return () => media.removeEventListener('change', apply);
 }

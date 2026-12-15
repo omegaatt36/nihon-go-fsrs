@@ -34,7 +34,7 @@ import { navigationState, withNavigationState } from './navigation.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { Session } from './session.ts';
 import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
-import { confirmDialog, followSystemScheme, haptic, initTelegram, setBackButton } from './telegram.ts';
+import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
 type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
@@ -74,8 +74,11 @@ class App {
   /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
   composing = false;
 
+  nativeBack = $state(false);
+  private disposeShell?: () => void;
   private tg: TelegramWebApp | null = null;
   private session = new Session();
+  private dailyLimit = $state<number | undefined>();
   private sessionHref = '';
   private dueSkipped = new Set<string>();
   private answerRequestID = '';
@@ -123,7 +126,7 @@ class App {
   }
 
   get roundLimit(): number {
-    return this.prefs.sessionLength;
+    return this.dailyLimit ?? this.prefs.sessionLength;
   }
 
   get roundDone(): boolean {
@@ -143,6 +146,17 @@ class App {
 
   /** Wires global listeners; returns the cleanup. */
   mount(): () => void {
+    const stopWatching = onBackground(this.stopAudio);
+    const viewport = window.visualViewport;
+    const revealInput = () => {
+      const field = document.activeElement;
+      if (!viewport || viewport.scale !== 1 || !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+      const rect = field.getBoundingClientRect();
+      if (rect.bottom > viewport.offsetTop + viewport.height || rect.top < viewport.offsetTop) {
+        field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    };
+    viewport?.addEventListener('resize', revealInput);
     const onPop = () => this.queueLocation();
     const onKey = (event: KeyboardEvent) => this.handleKey(event);
     const unlock = () => this.player.unlock();
@@ -155,6 +169,9 @@ class App {
     window.addEventListener('pointerdown', unlock, { once: true });
     void this.boot();
     return () => {
+      viewport?.removeEventListener('resize', revealInput);
+      stopWatching();
+      this.disposeShell?.();
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', unlock);
@@ -175,11 +192,12 @@ class App {
       if (generation !== this.accountGeneration) return;
       if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
       this.config = envelope.data;
+      this.disposeShell?.();
       const context = initTelegram(envelope.data.DevMode, () => void this.back());
       this.tg = context.tg;
       this.telegramLang = context.tg?.initDataUnsafe?.user?.language_code ?? '';
       setAPILocale(this.locale);
-      if (!context.tg) followSystemScheme();
+      this.disposeShell = context.dispose ?? followSystemScheme();
       this.loggedIn = envelope.data.HasSession;
       if (this.loggedIn) this.adoptPreferences(envelope.data);
       else {
@@ -298,7 +316,7 @@ class App {
 
   private showLogin(): void {
     this.screen = { view: 'login' };
-    setBackButton(this.tg, false);
+    this.nativeBack = setBackButton(this.tg, false);
     window.scrollTo(0, 0);
   }
 
@@ -382,7 +400,7 @@ class App {
     } else {
       this.screen = envelope as Plain;
     }
-    setBackButton(this.tg, this.screen.view !== 'home');
+    this.nativeBack = setBackButton(this.tg, this.screen.view !== 'home');
     // Marking a word re-renders the same page; every other change starts at the top.
     if (!(previous.view === 'browse_item' && this.screen.view === 'browse_item')) window.scrollTo(0, 0);
     await tick();
@@ -452,8 +470,9 @@ class App {
     this.draining = false;
   }
 
-  async start(href: string, history: History = 'push'): Promise<void> {
+  async start(href: string, history: History = 'push', dailyLimit?: number): Promise<void> {
     if (this.pending) return;
+    this.dailyLimit = dailyLimit;
     this.resetSession(href);
     href = this.sessionHref;
     if (!(await this.request(href, undefined, history))) return;

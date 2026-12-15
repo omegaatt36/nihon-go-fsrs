@@ -215,3 +215,13 @@ test('a round ends after 100 technical due skips without exceeding the exclusion
   assert.equal(answers, 0);
   assert.match(app.error, /100/);
 });
+
+test('a short daily round never changes the length of the next regular round', async t => {
+  const app = await controller(t, () => ({ payload: { view: 'quiz', data: question } }));
+  app.prefs.sessionLength = 10;
+  await app.start('/ui/quiz?kind=kana', 'push', 2);
+  assert.equal(app.roundLimit, 2);
+  assert.equal(app.prefs.sessionLength, 10);
+  await app.startHiragana();
+  assert.equal(app.roundLimit, 10);
+});
