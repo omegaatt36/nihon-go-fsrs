@@ -105,10 +105,12 @@
       </details>
     {/if}
     <p class="hint">{app.t('live.opening')}</p>
-    <p class="hint">{app.t('live.startersPrivacy')}</p>
   {/if}
-  <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
-  <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
+  {#if !running}<p class="hint privacy">{app.t('live.startersPrivacy')}</p>{/if}
+  <div class="voice-state">
+    <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
+    <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
+  </div>
   {#if running && expires}<p class="hint">{remainingParts[0]}<strong>{clock(remaining)}</strong>{remainingParts[1]}</p>{/if}
   {#if retryRemaining > 0}<p class="hint">{retryParts[0]}<strong>{clock(retryRemaining)}</strong>{retryParts[1]}</p>{/if}
   <div class="controls">
@@ -133,7 +135,6 @@
     <h3>{app.t('live.startersTitle')}</h3>
     <p lang="ja">「こんにちは。日本語を練習したいです。」</p>
     <p>{app.t('live.startersHint')}</p>
-    <p class="hint">{app.t('live.startersPrivacy')}</p>
   </section>
 {/if}
 
@@ -153,11 +154,15 @@
 
 <style>
   .voice-panel { text-align: center; margin-top: 1rem; }
-  .voice-icon { display: grid; place-items: center; margin: .25rem auto 1rem; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: 2rem; }
+  .voice-panel .field { text-align: start; margin: 0 0 .6rem; }
+  .voice-panel summary { min-height: 2.75rem; padding-block: .65rem; }
+  .privacy { text-align: start; margin-top: .75rem; }
+  .voice-state { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: 1rem; }
+  .voice-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: 1.35rem; }
   .voice-icon.active { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .4rem var(--surface-2); }
-  .voice-status { min-height: 3em; overflow-wrap: anywhere; }
+  .voice-status { text-align: start; overflow-wrap: anywhere; }
   .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 1rem 0; }
-  .controls .btn { flex: 1; }
+  .controls .btn { flex: 1 1 0; padding-inline: .45rem; overflow-wrap: anywhere; }
   .starters { margin-top: 1rem; }
   .starters p { margin-top: .75rem; }
   .transcript-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-top: 1.5rem; }

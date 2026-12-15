@@ -82,9 +82,9 @@
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}>{app.t('shadowing.listen')}</button>
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(SLOW_RATE)}>{app.t('audio.slowButton')}</button>
     {#if phase === 'recording'}
-      <button class="btn primary" onclick={stop}>■ {app.t('shadowing.stop')} {seconds}s</button>
+      <button class="btn danger" onclick={stop}>■ {app.t('shadowing.stop')} {seconds}s</button>
     {:else if supported}
-      <button class="btn primary" disabled={phase !== 'idle'} onclick={record}>{phase === 'asking' ? app.t('shadowing.allow') : url ? app.t('shadowing.retry') : app.t('shadowing.record')}</button>
+      <button class="btn" class:primary={!url} disabled={phase !== 'idle'} onclick={record}>{phase === 'asking' ? app.t('shadowing.allow') : url ? app.t('shadowing.retry') : app.t('shadowing.record')}</button>
     {/if}
   </div>
   {#if sample === 'playing' || sample === 'loading'}
@@ -97,7 +97,8 @@
       <audio aria-label={app.t('shadowing.mine')} controls src={url} bind:this={replay} onplay={app.stopAudio}></audio>
     </div>
     {#if rate}
-      <div class="controls">
+      <div class="ratings" role="group" aria-label={app.t('shadowing.rate')}>
+        <strong>{app.t('shadowing.rate')}</strong>
         {#each ['again', 'hard', 'good'] as rating}
           <button class="btn" onclick={() => rate?.(rating as Rating)}>{app.t(`shadowing.${rating as Rating}`)}</button>
         {/each}
@@ -109,9 +110,13 @@
 </section>
 
 <style>
-  .shadow { display: grid; gap: .75rem; margin-block: 1rem; }
+  .shadow { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-block: 1rem; }
   h3, p { margin: 0; }
-  p { font-size: 1.2rem; line-height: 1.7; }
-  .controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+  p { font-size: 1.3rem; line-height: 1.85; }
+  .controls, .ratings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .controls .btn:nth-child(3), .ratings strong { grid-column: 1 / -1; }
+  .controls .btn, .ratings .btn { padding-inline: .25rem; overflow-wrap: anywhere; }
+  .ratings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ratings .btn { font-size: .9rem; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
   audio { display: block; width: 100%; margin-top: .4rem; }
 </style>
