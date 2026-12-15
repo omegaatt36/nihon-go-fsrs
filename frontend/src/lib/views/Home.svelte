@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
   import { localizedTrackShort } from '../i18n';
@@ -36,6 +37,10 @@
   {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}>{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
+{#if data.Day}
+  <LearningDay day={data.Day} {track} due={reviewDue} beginner={data.LearningState === 'new'} />
+{/if}
+
 {#if data.DueAvailable}
   <section class="hero card">
     <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
@@ -53,7 +58,7 @@
       </details>
     {/if}
   </section>
-{:else if data.LearningState === 'completed'}
+{:else if !data.Day && data.LearningState === 'completed'}
   <p class="day-note">{app.t('home.completedToday', { count: data.TodayAnswers })}</p>
 {:else if data.LearningState === 'unavailable'}
   <section class="hero card calm">

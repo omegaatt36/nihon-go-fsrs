@@ -1,0 +1,108 @@
+package webapp
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
+)
+
+const shadowGoal = 3
+
+type learningDay struct {
+	Drills    int
+	Shadowed  int
+	Article   string
+	Title     string
+	Sentences []int
+	Mission   string
+	Spoke     bool
+}
+
+// Count participation, not mastery. Repeating a recording does not fill the day.
+func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *learningDay {
+	ctx := r.Context()
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	answers, err := h.scheduler.AnswersSince(ctx, userID, start)
+	if err != nil {
+		return nil
+	}
+	day := &learningDay{}
+	done := map[string]bool{}
+	for _, answer := range answers {
+		if answer.ItemKind == domain.ItemShadow {
+			done[answer.ItemKey] = true
+		} else if answer.InputMode != domain.InputSpoken {
+			day.Drills++
+		}
+	}
+	day.Shadowed = len(done)
+	if day.Shadowed < shadowGoal {
+		feed, err := h.reading.Load(ctx, "n5")
+		if err == nil {
+			due, dueErr := h.shadowDue(r, userID, feed, now)
+			seen, seenErr := h.scheduler.IntroducedKeys(ctx, userID, domain.ItemShadow)
+			if dueErr == nil && seenErr == nil {
+				day.chooseArticle(feed.Articles, due, seen, done)
+			}
+		}
+	}
+	if h.aiAvailable(userID, domain.AILive) && h.liveSessions != nil {
+		if history, ok := h.liveSessions.(interface {
+			PracticedMission(context.Context, int64, time.Time) (bool, error)
+		}); ok {
+			spoke, err := history.PracticedMission(ctx, userID, start)
+			if err == nil {
+				if plans := h.live.digester.Missions(ctx, userID, now); len(plans) > 0 {
+					day.Mission = plans[0].ID
+					day.Spoke = spoke
+				}
+			}
+		}
+	}
+	return day
+}
+
+// Keep a short round in one article. Due sentences precede unseen ones.
+// When the catalog is exhausted, an early repetition is still useful practice.
+func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][]int, seen map[string]struct{}, done map[string]bool) {
+	best := -1
+	for _, a := range articles {
+		var scheduled, fresh, extra []int
+		isDue := map[int]bool{}
+		for _, i := range due[a.ID] {
+			isDue[i] = true
+		}
+		for i := range a.Sentences {
+			key := shadowKey(a, i)
+			if done[key] {
+				continue
+			}
+			_, introduced := seen[key]
+			switch {
+			case isDue[i]:
+				scheduled = append(scheduled, i)
+			case !introduced:
+				fresh = append(fresh, i)
+			default:
+				extra = append(extra, i)
+			}
+		}
+		left := shadowGoal - d.Shadowed
+		score := min(left, len(scheduled))*(shadowGoal+1) + min(left, len(fresh))
+		if score <= best {
+			continue
+		}
+		queue := append(scheduled, fresh...)
+		queue = append(queue, extra...)
+		if len(queue) == 0 {
+			continue
+		}
+		best = score
+		d.Article = a.ID
+		d.Title = a.Title
+		d.Sentences = queue[:min(left, len(queue))]
+	}
+}

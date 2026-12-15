@@ -10,7 +10,7 @@
   import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, source, aiAllowed, scheduled, due, review }: { scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, source, aiAllowed, scheduled, due, review, daily }: { daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let round = $state<Round | null>(null);
@@ -95,7 +95,10 @@
       completed = progress.completed;
     } catch { saved = false; }
     mounted = true;
-    if (review && remaining.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia) reviewDue();
+    if (typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia) {
+      if (daily?.length) void advance({ queue: [...daily], ratings: Array(sentences.length).fill(null) });
+      else if (review && remaining.length) reviewDue();
+    }
   });
   onDestroy(() => { disposed = true; });
 
@@ -198,6 +201,9 @@
     {@const retry = difficult(round)}
     <section class="card">
       <h3>{app.t('shadowing.done')}</h3>
+      {#if daily?.length}
+        <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('home.day.title')}</button>
+      {/if}
       {#each ['good', 'hard', 'again'] as grade}
         <p>{app.t(`shadowing.${grade as Rating}`)} · {round.ratings.filter(r => r === grade).length}</p>
       {/each}

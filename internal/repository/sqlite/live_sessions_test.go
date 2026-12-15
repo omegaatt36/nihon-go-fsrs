@@ -62,3 +62,31 @@ func TestLiveSessionTranscript(t *testing.T) {
 		t.Fatalf("newest session = %+v, err %v; want id %d first", got, err, other)
 	}
 }
+
+func TestPracticedMission(t *testing.T) {
+	s := openTestStore(t)
+	ctx := t.Context()
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	check := func(user int64, since time.Time, want bool) {
+		t.Helper()
+		got, err := s.PracticedMission(ctx, user, since)
+		if err != nil || got != want {
+			t.Fatalf("got %t, %v, want %t", got, err, want)
+		}
+	}
+	turns := []domain.LiveTurn{{Role: "model", Text: "こんにちは"}, {Role: "user", Text: "はい"}}
+	for _, prompt := range []string{"free", domain.MissionPrefix + "cafe"} {
+		id, err := s.StartLiveSession(ctx, 7, start, "test", prompt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range turns {
+			if _, err := s.SaveLiveTranscript(ctx, 7, id, turns[:i+1]); err != nil {
+				t.Fatal(err)
+			}
+			check(7, start, prompt != "free" && i == 1)
+		}
+	}
+	check(8, start, false)
+	check(7, start.Add(time.Second), false)
+}

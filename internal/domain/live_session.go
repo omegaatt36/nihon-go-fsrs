@@ -34,3 +34,6 @@ type LiveSessionStore interface {
 	// RecentLiveSessions returns up to limit sessions, newest first.
 	RecentLiveSessions(ctx context.Context, limit int) ([]LiveSession, error)
 }
+
+// MissionPrefix identifies scenario sessions in the stored system instruction.
+const MissionPrefix = "Speaking mission: "

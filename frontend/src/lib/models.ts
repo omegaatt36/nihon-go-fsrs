@@ -69,6 +69,7 @@ export interface ReadingWord {
 }
 
 export interface ReadingData {
+  DailyShadow: number[] | null;
   ShadowEnabled: boolean;
   ShadowDue: Record<string, number[]> | null;
   ReviewShadow: boolean;
@@ -161,6 +162,7 @@ export interface Mission {
 }
 
 export interface HomeData {
+  Day: { Drills: number; Shadowed: number; Article: string; Title: string; Mission: string; Spoke: boolean } | null;
 	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
 	TodayAnswers: number;
   Plan?: { NewLimit: number; Timezone: string; Introduced: number };
