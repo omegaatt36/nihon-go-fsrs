@@ -4,16 +4,20 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
 type readingView struct {
-	Sources   []reading.Source
-	Feed      reading.Feed
-	Article   *reading.Article
-	AIAllowed bool
+	Sources       []reading.Source
+	Feed          reading.Feed
+	Article       *reading.Article
+	AIAllowed     bool
+	ShadowEnabled bool
+	ShadowDue     map[string][]int
+	ReviewShadow  bool
 }
 
 func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +38,11 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
 	view := readingView{Sources: h.reading.Sources(), Feed: feed, AIAllowed: h.aiAvailable(userID, domain.AIReading)}
+	if source == "n5" && h.scheduler != nil {
+		view.ShadowDue, err = h.shadowDue(r, userID, feed, time.Now())
+		view.ShadowEnabled = err == nil
+		view.ReviewShadow = r.URL.Query().Get("shadow") == "due"
+	}
 	if id := r.URL.Query().Get("id"); id != "" {
 		for _, article := range feed.Articles {
 			if article.ID == id {

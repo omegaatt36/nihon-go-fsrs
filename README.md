@@ -221,7 +221,10 @@ MediaRecorder support. The app never uploads recordings. Changing sentences
 or leaving the article discards the take. No AI key is needed.
 Continuous practice starts at the selected sentence and wraps once. Rate each
 take to play the next example, then repeat hesitant or missed sentences.
-Ratings last for this round only and do not affect FSRS.
+With a progress database, N5 rounds schedule each sentence separately with
+FSRS (Again, Hard or Good). Reopen Reading on any signed-in device to review
+due sentences. Only ratings and sentence identifiers leave the device.
+Other sources use round-only ratings. Changed article revisions start fresh.
 
 日文閱讀 opens on **N5 分級短文** (twelve original beginner passages built into
 the binary in [graded.go](internal/service/reading/graded.go)) and **Global

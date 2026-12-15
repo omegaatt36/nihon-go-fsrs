@@ -10,7 +10,7 @@
   import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, source, aiAllowed }: { article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, source, aiAllowed, scheduled, due, review }: { scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let round = $state<Round | null>(null);
@@ -27,8 +27,37 @@
     if (!disposed && round?.queue[0] === index) app.play('', sentences[index].map(s => s.Text).join(''));
   }
 
-  function rate(rating: Rating) {
-    if (round) void advance(rateSentence(round, rating));
+  let saving = $state(false);
+  let failed = $state('');
+  let pendingGrade = $state<{ rating: Rating; id: string } | null>(null);
+  let reviewed = $state<number[]>([]);
+  const remaining = $derived(due.filter(i => !reviewed.includes(i)));
+
+  function reviewDue() {
+    void advance({ queue: [...remaining], ratings: Array(sentences.length).fill(null) });
+  }
+
+  async function rate(rating: Rating) {
+    if (!round || saving) return;
+    if (scheduled) {
+      pendingGrade ??= { rating, id: crypto.randomUUID() };
+      saving = true;
+      failed = '';
+      try {
+        const result = await api('/ui/reading/shadow', new URLSearchParams({
+          article: article.ID, revision: article.Revision, sentence: String(selected),
+          rating: pendingGrade.rating, attempt: pendingGrade.id,
+        }));
+        if (result.view !== 'shadow_saved') throw new Error('unexpected shadow response');
+      } catch (err) {
+        failed = userMessage(err, app.locale);
+        return;
+      } finally { saving = false; }
+      if (disposed) return;
+      reviewed.push(selected);
+      pendingGrade = null;
+    }
+    await advance(rateSentence(round, rating));
   }
 
   let selected = $state(0);
@@ -66,6 +95,7 @@
       completed = progress.completed;
     } catch { saved = false; }
     mounted = true;
+    if (review && remaining.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia) reviewDue();
   });
   onDestroy(() => { disposed = true; });
 
@@ -159,9 +189,9 @@
 {/if}
 {#if round}
   <div class="reading-actions">
-    <button class="btn" onclick={() => { round = null; turn++; }}>{app.t('shadowing.exit')}</button>
+    <button class="btn" disabled={saving} onclick={() => { round = null; pendingGrade = null; failed = ''; turn++; }}>{app.t('shadowing.exit')}</button>
   </div>
-  <p class="hint">{app.t('shadowing.note')}</p>
+  <p class="hint">{app.t(scheduled ? 'shadowing.schedule' : 'shadowing.note')}</p>
   {#if round.queue.length}
     <p role="status">{app.t('shadowing.progress', { n: round.queue.length })}</p>
   {:else}
@@ -180,12 +210,18 @@
     </section>
   {/if}
 {:else if sentences.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia}
+  {#if remaining.length}<button class="btn primary" onclick={reviewDue}>{app.t('shadowing.due', { n: remaining.length })}</button>{/if}
   <button class="btn" onclick={() => advance(startRound(sentences.length, selected))}>{app.t('shadowing.start')}</button>
 {/if}
 {#if sentences[selected] && (!round || round.queue.length)}
   {#key `${turn}:${selected}`}
-    <Shadowing segments={round && ruby ? sentences[selected] : undefined} rate={round ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
+    <Shadowing segments={round && ruby ? sentences[selected] : undefined} rate={round && !pendingGrade ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
   {/key}
+  {#if saving}<p role="status">{app.t('shadowing.saving')}</p>{/if}
+  {#if failed && pendingGrade}
+    <p role="alert">{failed}</p>
+    <button class="btn" onclick={() => pendingGrade && rate(pendingGrade.rating)}>{app.t('shadowing.retryGrade')}</button>
+  {/if}
   {#if round && showTranslation && translations[selected]}<p class="hint">{translations[selected]}</p>{/if}
 {/if}
 

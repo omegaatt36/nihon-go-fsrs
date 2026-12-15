@@ -13,6 +13,8 @@ type ItemKind string
 const (
 	// ItemKana tracks a kana glyph, keyed by Kana.ItemKey.
 	ItemKana ItemKind = "kana"
+	// ItemShadow is reviewed in the reader, outside the mixed quiz pool.
+	ItemShadow ItemKind = "shadow"
 	// ItemVocab tracks a vocabulary word, keyed by Word.ItemKey.
 	ItemVocab ItemKind = "vocab"
 	// ItemVerb tracks a verb-conjugation drill item, keyed by Word.ItemKey
@@ -185,7 +187,24 @@ func grade(correct bool) fsrs.Rating {
 
 // Advance returns the next Progress state after an answer, given p as it stood before.
 func Advance(p Progress, correct bool, now time.Time) (Progress, error) {
-	info, err := memory.Next(p.card(now), now, grade(correct))
+	return advanceRated(p, grade(correct), now)
+}
+
+func AdvanceShadow(p Progress, rating string, now time.Time) (Progress, error) {
+	switch rating {
+	case "again":
+		return advanceRated(p, fsrs.Again, now)
+	case "hard":
+		return advanceRated(p, fsrs.Hard, now)
+	case "good":
+		return advanceRated(p, fsrs.Good, now)
+	default:
+		return Progress{}, fmt.Errorf("invalid shadow rating %q", rating)
+	}
+}
+
+func advanceRated(p Progress, rating fsrs.Rating, now time.Time) (Progress, error) {
+	info, err := memory.Next(p.card(now), now, rating)
 	if err != nil {
 		return Progress{}, fmt.Errorf("domain: advance %s %q: %w", p.ItemKind, p.ItemKey, err)
 	}
@@ -196,7 +215,7 @@ func Advance(p Progress, correct bool, now time.Time) (Progress, error) {
 	next.RemainingSteps = info.Card.RemainingSteps
 	next.DueAt = info.Card.Due
 	next.LastSeen = now
-	if correct {
+	if rating != fsrs.Again {
 		next.Correct++
 	} else {
 		next.Wrong++

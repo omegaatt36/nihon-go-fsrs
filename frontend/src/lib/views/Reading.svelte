@@ -16,7 +16,7 @@
 {#if data.Feed.Warning}<p class="notice" role="status">{localizedFeedWarning(data.Feed.Warning, app.locale)} {data.Feed.Stale ? app.t('reading.staleNote') : ''}</p>{/if}
 {#if data.Article}
   {#key `${data.Feed.Source.ID}:${data.Article.ID}:${data.Article.Revision}`}
-    <ReadingArticle article={data.Article} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
+    <ReadingArticle scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
   {/key}
 {:else}
   <h2>{app.t('reading.title')}</h2>
@@ -33,12 +33,16 @@
     </label>
   {/if}
   {#each articles as article}
+    {@const due = data.ShadowDue?.[article.ID]?.length ?? 0}
     {@const categories = app.locale === 'en' && article.CategoriesEN?.length ? article.CategoriesEN : (article.Categories ?? [])}
     <button class="card article-link" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}`)}>
       <span class="hint">{article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : date(article.Published)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</span>
       <strong lang="ja">{article.Title}</strong>
       <span class="hint">{categories.slice(0, 3).join(' · ')}</span>
     </button>
+    {#if due}
+      <button class="btn" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=n5&id=${article.ID}&shadow=due`)}>{app.t('shadowing.due', { n: due })}</button>
+    {/if}
   {:else}
     <p class="muted center empty">{category === 'science' ? app.t('reading.emptyScience') : app.t('reading.emptyAll')}</p>
   {/each}
