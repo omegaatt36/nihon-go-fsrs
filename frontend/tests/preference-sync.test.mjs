@@ -97,3 +97,20 @@ test('offline rejection remains retryable without another settings edit', async 
   assert.equal(status, 'saved');
   sync.detach();
 });
+
+test('default transport calls fetch with the browser global as receiver', async t => {
+  storage();
+  const statuses = [];
+  const request = t.mock.method(globalThis, 'fetch', async function (url) {
+    if (this !== globalThis) throw new TypeError('Illegal invocation');
+    return { ok: url === '/ui/api/preferences' };
+  });
+  const sync = new PreferenceSync(status => statuses.push(status));
+  sync.attach('42');
+  sync.save(value());
+  await sync.retry();
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(statuses.at(-1), 'saved');
+  assert.equal(sync.attach('42'), undefined);
+  sync.detach();
+});
