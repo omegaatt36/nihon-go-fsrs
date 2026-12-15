@@ -4,7 +4,11 @@
   import { SLOW_RATE } from '../audio';
   import { Take } from '../shadowing';
 
-  let { text }: { text: string } = $props();
+  import Ruby from './Ruby.svelte';
+  import type { Segment } from '../models';
+  import type { Rating } from '../shadow-round';
+
+  let { text, rate, segments }: { text: string; segments?: Segment[]; rate?: (rating: Rating) => void } = $props();
   const supported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   let phase = $state<'idle' | 'asking' | 'recording' | 'saving'>('idle');
   let take: Take | undefined;
@@ -63,7 +67,7 @@
 <svelte:window onpagehide={() => { if (phase === 'recording') stop(); }} />
 <section class="card shadow">
   <h3>{app.t('shadowing.title')}</h3>
-  <p lang="ja">{text}</p>
+  <p lang="ja">{#if segments}<Ruby {segments} />{:else}{text}{/if}</p>
   <div class="controls">
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}>{app.t('shadowing.listen')}</button>
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(SLOW_RATE)}>{app.t('audio.slowButton')}</button>
@@ -82,6 +86,13 @@
     <div>{app.t('shadowing.mine')}
       <audio aria-label={app.t('shadowing.mine')} controls src={url} bind:this={replay} onplay={app.stopAudio}></audio>
     </div>
+    {#if rate}
+      <div class="controls">
+        {#each ['again', 'hard', 'good'] as rating}
+          <button class="btn" onclick={() => rate?.(rating as Rating)}>{app.t(`shadowing.${rating as Rating}`)}</button>
+        {/each}
+      </div>
+    {/if}
   {/if}
   {#if error}<span class="bad-text" role="alert">{error}</span>{/if}
   <small class="hint">{supported ? app.t('shadowing.privacy') : app.t('shadowing.unsupported')}</small>

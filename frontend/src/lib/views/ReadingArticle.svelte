@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { APIError, api, userMessage } from '../api';
   import { app } from '../controller.svelte';
   import { htmlLang, localizedReadingSource } from '../i18n';
+  import { difficult, rateSentence, startRound, type Rating, type Round } from '../shadow-round';
   import Shadowing from '../components/Shadowing.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
@@ -12,6 +13,24 @@
   let { article, source, aiAllowed }: { article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
+  let round = $state<Round | null>(null);
+  let turn = $state(0);
+
+  async function advance(next: Round) {
+    round = next;
+    turn++;
+    const index = next.queue[0];
+    if (index === undefined) return;
+    select(index);
+    // Release the previous take before playing, even for identical adjacent lines.
+    await tick();
+    if (!disposed && round?.queue[0] === index) app.play('', sentences[index].map(s => s.Text).join(''));
+  }
+
+  function rate(rating: Rating) {
+    if (round) void advance(rateSentence(round, rating));
+  }
+
   let selected = $state(0);
   let ruby = $state(true);
   let showTranslation = $state(false);
@@ -119,6 +138,7 @@
 <p class="hint">{sourceInfo.notice}</p>
 <label class="toggle ruby-toggle"><span>{app.t('reading.article.showFurigana')}</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>
 {#if translations.length}<label class="toggle ruby-toggle"><span>{app.t('reading.article.showTranslation')}</span><input type="checkbox" bind:checked={showTranslation} /></label>{/if}
+{#if !round}
 <p class="hint">{app.t('reading.article.contextHint')}</p>
 <div class="reading-text" lang="ja" aria-label={app.t('reading.article.textAria')}>
   {#each sentences as segments, index}
@@ -136,10 +156,37 @@
 </div>
 {#if !saved}<p class="notice" role="status">{app.t('reading.article.progressSaveError')}</p>{/if}
 
-{#if sentences[selected]}
-  {#key sentences[selected]}
-    <Shadowing text={sentences[selected].map(s => s.Text).join('')} />
+{/if}
+{#if round}
+  <div class="reading-actions">
+    <button class="btn" onclick={() => { round = null; turn++; }}>{app.t('shadowing.exit')}</button>
+  </div>
+  <p class="hint">{app.t('shadowing.note')}</p>
+  {#if round.queue.length}
+    <p role="status">{app.t('shadowing.progress', { n: round.queue.length })}</p>
+  {:else}
+    {@const retry = difficult(round)}
+    <section class="card">
+      <h3>{app.t('shadowing.done')}</h3>
+      {#each ['good', 'hard', 'again'] as grade}
+        <p>{app.t(`shadowing.${grade as Rating}`)} · {round.ratings.filter(r => r === grade).length}</p>
+      {/each}
+      {#each retry as i}
+        <p lang="ja">{sentences[i].map(s => s.Text).join('')}</p>
+      {/each}
+      {#if retry.length}
+        <button class="btn primary" onclick={() => round && advance({ ...round, queue: retry })}>{app.t('shadowing.repeat', { n: retry.length })}</button>
+      {/if}
+    </section>
+  {/if}
+{:else if sentences.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia}
+  <button class="btn" onclick={() => advance(startRound(sentences.length, selected))}>{app.t('shadowing.start')}</button>
+{/if}
+{#if sentences[selected] && (!round || round.queue.length)}
+  {#key `${turn}:${selected}`}
+    <Shadowing segments={round && ruby ? sentences[selected] : undefined} rate={round ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
   {/key}
+  {#if round && showTranslation && translations[selected]}<p class="hint">{translations[selected]}</p>{/if}
 {/if}
 
 <section class="card lookup">
