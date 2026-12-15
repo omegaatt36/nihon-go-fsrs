@@ -24,6 +24,7 @@ type streakView struct {
 }
 
 type homeView struct {
+	Day           *learningDay
 	Plan          domain.DailyPlan
 	PlanAvailable bool
 	TotalDue      dueCountView
@@ -151,7 +152,15 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	path := h.wordPath(progress, progressOK, newLimit)
 	tracks, defaultTrack := h.homeTracks(r.Context(), userID, progress, progressOK, path, newLimit)
 
+	var day *learningDay
+	if hasDueRepo && planAvailable && learningState != "unavailable" {
+		if zone, err := domain.ParseTimezone(plan.Timezone); err == nil {
+			now = now.In(zone)
+		}
+		day = h.learningDay(r, userID, now)
+	}
 	if err := h.render(w, r, "home", homeView{
+		Day:                day,
 		Plan:               plan,
 		PlanAvailable:      planAvailable,
 		TotalDue:           dueCountView{Show: hasDueRepo, Count: total},

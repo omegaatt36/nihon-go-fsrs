@@ -1,0 +1,84 @@
+package webapp
+
+import (
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+func TestLearningDay(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	ctx := t.Context()
+	now := time.Date(2026, 1, 1, 0, 5, 0, 0, time.FixedZone("local", 8*3600))
+	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
+	feed, err := h.reading.Load(ctx, "n5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := feed.Articles[1]
+	record := func(i int, at time.Time) {
+		t.Helper()
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemShadow, "repeat", shadowKey(a, i), false, domain.InputSpoken, at, domain.AnswerAttempt{Picked: "again"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record(2, now.Add(-time.Hour))
+	record(1, now.Add(-time.Minute))
+	record(1, now)
+	day := h.learningDay(req, 0, now)
+	if day.Shadowed != 1 || day.Drills != 0 || day.Mission != "" || day.Article != a.ID || len(day.Sentences) != 2 || day.Sentences[0] != 2 || day.Sentences[1] == 1 {
+		t.Fatalf("day: %+v", day)
+	}
+	record(0, now)
+	record(2, now)
+	if day := h.learningDay(req, 0, now); day.Shadowed != 3 || day.Article != "" {
+		t.Fatalf("finished: %+v", day)
+	}
+}
+
+func TestHomeOffersDailyReading(t *testing.T) {
+	h := newTestHandlerWithDB(t)
+	day := getHome(t, h).Day
+	if day == nil || day.Article == "" {
+		t.Fatalf("missing plan: %+v", day)
+	}
+	data := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5&shadow=daily", nil)).Data
+	if data.Article == nil || data.Article.ID != day.Article || len(data.DailyShadow) != 3 {
+		t.Fatalf("unexpected daily queue: %v", data.DailyShadow)
+	}
+}
+
+func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	h.live = newLiveEndpoint("test", "test", practice.NewDigester(h.scheduler, nil, nil))
+	h.liveSessions = store
+	ctx := t.Context()
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "forward", "あ", true, domain.InputChoice, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, "listening", "test", true, domain.InputSpoken, now); err != nil {
+		t.Fatal(err)
+	}
+	id, err := store.StartLiveSession(ctx, 0, now, "test", domain.MissionPrefix+"train")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if day := h.learningDay(req, 0, now); day.Drills != 1 || day.Mission == "" || day.Spoke {
+		t.Fatalf("before exchange: %+v", day)
+	}
+	turns := []domain.LiveTurn{{Role: "user", Text: "こんにちは"}, {Role: "model", Text: "こんにちは"}}
+	if _, err := store.SaveLiveTranscript(ctx, 0, id, turns); err != nil {
+		t.Fatal(err)
+	}
+	if day := h.learningDay(req, 0, now); !day.Spoke {
+		t.Fatalf("missing exchange: %+v", day)
+	}
+	if day := h.learningDay(req, 0, now.AddDate(0, 0, 1)); day.Spoke || day.Drills != 0 {
+		t.Fatalf("stale goals: %+v", day)
+	}
+}

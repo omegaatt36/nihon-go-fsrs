@@ -18,6 +18,7 @@ type readingView struct {
 	ShadowEnabled bool
 	ShadowDue     map[string][]int
 	ReviewShadow  bool
+	DailyShadow   []int
 }
 
 func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +44,14 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		view.ShadowEnabled = err == nil
 		view.ReviewShadow = r.URL.Query().Get("shadow") == "due"
 	}
-	if id := r.URL.Query().Get("id"); id != "" {
+	id := r.URL.Query().Get("id")
+	if view.ShadowEnabled && r.URL.Query().Get("shadow") == "daily" {
+		if day := h.learningDay(r, userID, h.learnerNow(r, userID, time.Now())); day != nil {
+			id = day.Article
+			view.DailyShadow = day.Sentences
+		}
+	}
+	if id != "" {
 		for _, article := range feed.Articles {
 			if article.ID == id {
 				view.Article = &article

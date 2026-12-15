@@ -122,6 +122,10 @@
   {#key ended.sessionId}<LiveReviewCard sessionId={ended.sessionId} turns={ended.turns} />{/key}
 {/if}
 
+{#if data.Selected && !running && lines.length}
+  <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('home.day.title')}</button>
+{/if}
+
 {#if !mission && !running && !lines.length}
   <section class="card starters">
     <h3>{app.t('live.startersTitle')}</h3>

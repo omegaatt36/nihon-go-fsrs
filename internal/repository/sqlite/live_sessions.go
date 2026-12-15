@@ -79,3 +79,16 @@ func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]domain.Liv
 	}
 	return out, nil
 }
+
+// PracticedMission requires a real exchange. Token creation or a model greeting
+// alone does not count. No transcript text leaves SQLite.
+func (s *Store) PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error) {
+	var found bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(
+ SELECT 1 FROM live_sessions
+ WHERE user_id=? AND started_at>=? AND system_instruction LIKE ?
+ AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='user' AND trim(value->>'text')!='')
+ AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='model' AND trim(value->>'text')!='')
+ )`, userID, formatTime(since), domain.MissionPrefix+"%").Scan(&found)
+	return found, err
+}
