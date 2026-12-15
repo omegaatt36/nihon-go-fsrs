@@ -1,5 +1,5 @@
 // Package datapack loads optional external Japanese vocabulary, kanji, cloze,
-// audio, grammar, and reading-source files from a directory at startup.
+// audio, grammar, grammar example and reading-source files from a directory at startup.
 package datapack
 
 import (
@@ -31,6 +31,10 @@ type Loaded struct {
 
 // attributionFile is the credits file cmd/pack-jmdict writes next to the data.
 const attributionFile = "ATTRIBUTION.md"
+
+// grammarExamplesFile holds the example sentences of the built-in open grammar
+// points (domain.StarterGrammar), written by cmd/pack-jmdict.
+const grammarExamplesFile = "grammar-examples.json"
 
 // maxAttributionBytes bounds the credits text kept in memory and served.
 const maxAttributionBytes = 64 << 10
@@ -106,6 +110,17 @@ func Load(dir string) (*Loaded, error) {
 		return nil, err
 	} else if ok {
 		catalog = catalog.WithKanji(domain.MergeKanji(extKanji, domain.StarterKanji))
+	}
+
+	var grammarExamples []domain.GrammarExampleSet
+	if ok, err := read(grammarExamplesFile, &grammarExamples); err != nil {
+		return nil, err
+	} else if ok {
+		og, err := domain.NewOpenGrammar(domain.StarterGrammar, grammarExamples)
+		if err != nil {
+			return nil, fmt.Errorf("datapack: %s: %w", grammarExamplesFile, err)
+		}
+		catalog = catalog.WithOpenGrammar(og)
 	}
 
 	attribution, err := readAttribution(filepath.Join(dir, attributionFile))

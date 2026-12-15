@@ -66,7 +66,9 @@ Pragmatic clean layering; dependency direction points inward only:
 - `internal/service/datapack` — loads optional external Data Pack JSON files into
   `*domain.Catalog` and extra `reading.Source` definitions.
 - `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
-  rules, `Catalog`, `GrammarCatalog`, FSRS scheduling, `ProgressRepository`.
+  rules, `Catalog`, `GrammarCatalog`, `OpenGrammar` (textbook-free N5 points in
+  `StarterGrammar`, sentences from a pack's `grammar-examples.json`), FSRS
+  scheduling, `ProgressRepository`.
 - `internal/repository/sqlite` — modernc.org/sqlite store; `sqlitedb/` is
   sqlc-generated.
 

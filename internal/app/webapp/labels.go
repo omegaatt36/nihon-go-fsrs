@@ -22,7 +22,7 @@ func kindTitle(kind domain.ItemKind) string {
 	case domain.ItemSentence:
 		return "課本句子"
 	case domain.ItemGrammar:
-		return "課本文法"
+		return "文法"
 	case domain.ItemOrder:
 		return "排語序"
 	case domain.ItemCounter:

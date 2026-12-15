@@ -139,7 +139,7 @@ func TestGrammarDueQueueAndHomeCard(t *testing.T) {
 		t.Fatalf("due question = %+v (view %q), want the due point, skipping the unknown one", got.Data, got.View)
 	}
 	home := decodeEnvelope[homeView](t, serve(t, h.handleHome, "/ui/api/home", nil)).Data
-	if !slices.ContainsFunc(home.Cards, func(c homeCardView) bool { return c.Kind == domain.ItemGrammar && c.Title == "課本文法" }) {
+	if !slices.ContainsFunc(home.Cards, func(c homeCardView) bool { return c.Kind == domain.ItemGrammar && c.Title == "文法" }) {
 		t.Errorf("home cards %+v, want the grammar drill", home.Cards)
 	}
 }

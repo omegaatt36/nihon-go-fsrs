@@ -1,6 +1,7 @@
 // Command pack-jmdict builds an openly licensed external data pack (words.json,
-// kanji.json and ATTRIBUTION.md) from EDRDG JMdict and KANJIDIC2,
-// open-anki-jlpt-decks JLPT N5-N1 CSVs, and Tatoeba example sentence archives.
+// kanji.json, grammar-examples.json and ATTRIBUTION.md) from EDRDG JMdict and
+// KANJIDIC2, open-anki-jlpt-decks JLPT N5-N1 CSVs, and Tatoeba example sentence
+// archives.
 package main
 
 import (
@@ -36,6 +37,7 @@ type config struct {
 	noExamples bool
 	kanjidic   string
 	noKanji    bool
+	noGrammar  bool
 	lang       string
 	maxWords   int
 	logW       io.Writer
@@ -53,6 +55,7 @@ type packSummary struct {
 	WithExample int
 	Kanji       int
 	KanjiLevels map[domain.JLPTLevel]int
+	Grammar     []domain.GrammarExampleSet
 }
 
 func main() {
@@ -66,6 +69,7 @@ func main() {
 	flag.BoolVar(&cfg.noExamples, "no-examples", false, "skip Tatoeba example sentence matching")
 	flag.StringVar(&cfg.kanjidic, "kanjidic", "", "path to kanjidic2.xml.gz or kanjidic2.xml (default <cache-dir>/kanjidic2.xml.gz)")
 	flag.BoolVar(&cfg.noKanji, "no-kanji", false, "skip KANJIDIC2 and emit no kanji.json")
+	flag.BoolVar(&cfg.noGrammar, "no-grammar", false, "skip Tatoeba example sentences for the built-in N5 grammar points and emit no grammar-examples.json")
 	flag.StringVar(&cfg.lang, "lang", "en", "gloss and example preference: en or zh-TW")
 	flag.IntVar(&cfg.maxWords, "max-words", 0, "optional cap on emitted words (0 = unlimited)")
 	flag.Parse()
@@ -152,7 +156,18 @@ func run(cfg config) error {
 		fmt.Fprintf(cfg.logW, "kanjidic not found at %s; emitting no kanji.json (pass --download to fetch)\n", cfg.kanjidic)
 	}
 
+	var grammar []domain.GrammarExampleSet
+	if !cfg.noGrammar && hasGrammarTatoebaFiles(cfg.tatoebaDir) {
+		grammar, err = buildGrammarExamples(cfg.tatoebaDir)
+		if err != nil {
+			return err
+		}
+	} else if !cfg.noGrammar {
+		fmt.Fprintf(cfg.logW, "tatoeba files not found in %s; emitting no grammar-examples.json (pass --download to fetch)\n", cfg.tatoebaDir)
+	}
+
 	summary := summarizePack(words, stats, usedJLPT, cfg.lang)
+	summary.Grammar = grammar
 	summary.Kanji = len(kanji)
 	summary.KanjiLevels = kanjiLevelCounts(kanji)
 	if err := writeWordsJSON(filepath.Join(cfg.dataDir, "words.json"), words); err != nil {
@@ -166,6 +181,17 @@ func run(cfg config) error {
 			filepath.Join(cfg.dataDir, "kanji.json"), len(kanji),
 			summary.KanjiLevels[domain.LevelN5], summary.KanjiLevels[domain.LevelN4],
 			summary.KanjiLevels[domain.LevelN2], summary.KanjiLevels[domain.LevelN1])
+	}
+	if len(grammar) > 0 {
+		path := filepath.Join(cfg.dataDir, grammarExamplesName)
+		if err := writeGrammarExamplesJSON(path, grammar); err != nil {
+			return err
+		}
+		sentences := 0
+		for _, s := range grammar {
+			sentences += len(s.Examples)
+		}
+		fmt.Fprintf(cfg.logW, "wrote %s: %d sentences for %d of %d grammar points\n", path, sentences, len(grammar), len(domain.StarterGrammar))
 	}
 	if err := writeAttribution(filepath.Join(cfg.dataDir, "ATTRIBUTION.md"), summary); err != nil {
 		return err
@@ -250,7 +276,7 @@ func writeAttribution(path string, s packSummary) error {
 			s.Kanji, s.KanjiLevels[domain.LevelN5], s.KanjiLevels[domain.LevelN4], s.KanjiLevels[domain.LevelN2], s.KanjiLevels[domain.LevelN1])
 	}
 	b.WriteString("\n## Data Sources & Licenses\n\n")
-	b.WriteString("This generated data pack (`words.json`, `kanji.json` and any `particles.json` / `cloze.json` derived from it) is separate from the MIT-licensed source code of `nihon-go-fsrs` and incorporates third-party open-licensed datasets:\n\n")
+	b.WriteString("This generated data pack (`words.json`, `kanji.json`, `grammar-examples.json` and any `particles.json` / `cloze.json` derived from it) is separate from the MIT-licensed source code of `nihon-go-fsrs` and incorporates third-party open-licensed datasets:\n\n")
 	n := 1
 	b.WriteString("1. **JMdict / EDRDG** (`JMdict_e.gz`)\n")
 	b.WriteString("   - Source: Electronic Dictionary Research and Development Group (https://www.edrdg.org/jmdict/j_jmdict.html)\n")
@@ -262,7 +288,7 @@ func writeAttribution(path string, s packSummary) error {
 		b.WriteString("   - License: **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/, EDRDG Licence: https://www.edrdg.org/edrdg/licence.html)\n")
 		b.WriteString("   - Fields used: character, Japanese on/kun readings, English meanings, stroke count and JLPT level. Fields from other contributors (such as SKIP codes) are not used.\n")
 	}
-	if s.WithExample > 0 {
+	if s.WithExample > 0 || len(s.Grammar) > 0 {
 		n++
 		fmt.Fprintf(&b, "\n%d. **Tatoeba Sentence Corpus & Translation Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `links.tar.bz2`)\n", n)
 		b.WriteString("   - Source: Tatoeba contributors (https://tatoeba.org/en/downloads)\n")
@@ -272,6 +298,9 @@ func writeAttribution(path string, s packSummary) error {
 		n++
 		fmt.Fprintf(&b, "\n%d. **JLPT N5–N1 Level Mappings** (`n5.csv`..`n1.csv`)\n", n)
 		b.WriteString("   - Source: `jamsinclair/open-anki-jlpt-decks` (https://github.com/jamsinclair/open-anki-jlpt-decks, MIT License) compiled from Jonathan Waller's JLPT lists (https://www.tanos.co.uk/jlpt/, CC-BY)\n")
+	}
+	if len(s.Grammar) > 0 {
+		writeGrammarCredits(&b, s.Grammar)
 	}
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
@@ -304,6 +333,17 @@ func ensureDownloads(cfg config) error {
 				url: tatoebaPerLangBase + "cmn/cmn_sentences.tsv.bz2",
 				dst: filepath.Join(cfg.tatoebaDir, "cmn_sentences.tsv.bz2"),
 			})
+		}
+	}
+	if !cfg.noGrammar {
+		// The detailed exports name each sentence's contributor, which the
+		// grammar examples credit one by one.
+		for _, lang := range []string{"jpn", "eng", "cmn"} {
+			name := lang + "_sentences_detailed.tsv.bz2"
+			downloads = append(downloads, item{url: tatoebaPerLangBase + lang + "/" + name, dst: filepath.Join(cfg.tatoebaDir, name)})
+		}
+		if cfg.noExamples {
+			downloads = append(downloads, item{url: tatoebaExportsBase + "links.tar.bz2", dst: filepath.Join(cfg.tatoebaDir, "links.tar.bz2")})
 		}
 	}
 

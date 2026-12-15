@@ -111,12 +111,9 @@ func (h *Handler) orderProgress(ctx context.Context, userID int64) (progressView
 }
 
 // grammarProgress counts the learned grammar points of every course up to the
-// lesson it has reached. ok is false when no course has a point reached, so
-// the home screen leaves the drill out.
+// lesson it has reached, plus the textbook-free points. ok is false when there
+// is no point to ask, so the home screen leaves the drill out.
 func (h *Handler) grammarProgress(ctx context.Context, userID int64) (progressView, bool) {
-	if h.courses == nil {
-		return progressView{}, false
-	}
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load course grammar for home", "error", err)

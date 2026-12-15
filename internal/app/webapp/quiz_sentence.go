@@ -38,6 +38,9 @@ type sentenceAnswerView struct {
 type learnerSentences struct {
 	courses []domain.Course
 	catalog *domain.Catalog
+	// locale picks the language of the textbook-free grammar points; it only
+	// matters to handlers that show or score a question.
+	locale string
 }
 
 func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learnerSentences, error) {

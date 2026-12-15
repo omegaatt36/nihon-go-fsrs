@@ -85,7 +85,7 @@ func kindTitleEN(kind domain.ItemKind) string {
 	case domain.ItemSentence:
 		return "Textbook Sentences"
 	case domain.ItemGrammar:
-		return "Textbook Grammar"
+		return "Grammar"
 	case domain.ItemOrder:
 		return "Word Order"
 	case domain.ItemCounter:
