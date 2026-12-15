@@ -138,6 +138,7 @@ class App {
     return this.retrying;
   }
 
+  stopAudio = (): void => this.player.stop();
   play = (audio: string, text = '', rate = 1): void => this.player.play(audio, text, rate);
 
   /** Wires global listeners; returns the cleanup. */
