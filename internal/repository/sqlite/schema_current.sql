@@ -107,7 +107,10 @@ CREATE TABLE IF NOT EXISTS live_sessions (
     started_at         TEXT    NOT NULL, -- RFC3339 UTC
     model              TEXT    NOT NULL,
     system_instruction TEXT    NOT NULL,
-    transcript         TEXT    NOT NULL DEFAULT '[]' -- JSON array of {role, text}
+    transcript         TEXT    NOT NULL DEFAULT '[]', -- JSON array of {role, text}
+    items              TEXT    NOT NULL DEFAULT '[]', -- JSON array of the coach's vocabulary items
+    review             TEXT, -- JSON review, set once
+    applied_at         TEXT -- RFC3339 UTC, set once the review is written to progress
 );
 CREATE INDEX IF NOT EXISTS idx_live_sessions_started ON live_sessions(started_at);
 

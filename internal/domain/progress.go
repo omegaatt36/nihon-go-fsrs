@@ -66,6 +66,8 @@ type RecallReport struct {
 const (
 	InputChoice InputMode = iota
 	InputType
+	// InputSpoken is an answer given aloud to the Live coach.
+	InputSpoken
 )
 
 // Progress is one learner's FSRS memory state for one item and direction, keyed by

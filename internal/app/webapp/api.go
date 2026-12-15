@@ -77,6 +77,10 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 		if h.liveSessions != nil {
 			mux.HandleFunc("POST /ui/api/live-transcript", h.handleLiveTranscript)
 			mux.HandleFunc("GET /ui/api/admin/live-sessions", h.handleAdminLiveSessions)
+			if h.liveReviews != nil {
+				mux.HandleFunc("POST /ui/api/live-review", h.handleLiveReview)
+				mux.HandleFunc("POST /ui/api/live-review/apply", h.handleLiveReviewApply)
+			}
 		}
 	}
 	if h.adminID != 0 {

@@ -17,6 +17,8 @@ const maxDigestItems = 40
 // directions.
 type DigestItem struct {
 	Kind domain.ItemKind
+	// Key is the item's progress key.
+	Key string
 	// Text is the item as the learner sees it: "食べる（たべる）" for words, "あ・ア" for kana.
 	Text string
 	// Meaning is the English gloss; empty for kana.
@@ -119,6 +121,7 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Dige
 		if !seen {
 			item = &DigestItem{
 				Kind:    p.ItemKind,
+				Key:     p.ItemKey,
 				Text:    text,
 				Meaning: meaning,
 				Weak:    marks[p.ItemKey] == domain.MarkWeak,

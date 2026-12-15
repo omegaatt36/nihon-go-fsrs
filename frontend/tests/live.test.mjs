@@ -8,7 +8,7 @@ registerHooks({ resolve(specifier, context, next) {
 const { toggleLive, stopLive, muteLive } = await import('../src/lib/live.ts');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function setup(t) {
+function setup(t, grant = {}) {
   t.after(() => stopLive());
   const states = [], retryTimes = [], sockets = [], timers = [], contexts = [];
   const track = { enabled: true, stopped: false, stop() { this.stopped = true; } };
@@ -40,10 +40,11 @@ function setup(t) {
   global('fetch', async (url, options) => {
     if (url === '/ui/api/live-transcript') { uploads.push({ options, body: JSON.parse(options.body) }); return { ok: true }; }
     signal = options.signal;
-    return { ok: true, json: async () => ({ session_id: 7, token: 'test', model: 'test', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString() }) };
+    return { ok: true, json: async () => ({ session_id: 7, token: 'test', model: 'test', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString(), ...grant }) };
   });
-  const ui = { status: key => states.push(key), retryAfter: at => retryTimes.push(at), running() {}, expires() {}, transcript() {} };
-  return { ui, states, retryTimes, sockets, timers, track, mic, contexts, uploads, signal: () => signal };
+  const finished = [];
+  const ui = { status: key => states.push(key), retryAfter: at => retryTimes.push(at), running() {}, expires() {}, transcript() {}, finished: (id, turns) => finished.push({ id, turns }) };
+  return { ui, finished, states, retryTimes, sockets, timers, track, mic, contexts, uploads, signal: () => signal };
 }
 
 test('Live mute disables microphone tracks; stopping aborts and closes all resources', async t => {
@@ -172,4 +173,34 @@ test('a session without spoken turns uploads nothing', async t => {
   await flush();
   stopLive();
   assert.equal(f.uploads.length, 0);
+});
+
+async function talk(f, turns) {
+  toggleLive(f.ui);
+  await flush();
+  f.sockets[0].onmessage({ data: JSON.stringify({ setupComplete: {} }) });
+  await flush();
+  for (const [role, text] of turns) {
+    const key = role === 'user' ? 'inputTranscription' : 'outputTranscription';
+    f.sockets[0].onmessage({ data: JSON.stringify({ serverContent: { [key]: { text }, turnComplete: true } }) });
+    await flush();
+  }
+  stopLive();
+  stopLive();
+}
+
+test('a finished conversation with a learner answer is offered for review once', async t => {
+  const f = setup(t, { review: true });
+  await talk(f, [['model', '「水」は？'], ['user', 'みず']]);
+  assert.deepEqual(f.finished, [{ id: 7, turns: [{ role: 'model', text: '「水」は？' }, { role: 'user', text: 'みず' }] }]);
+});
+
+test('no review is offered when the server cannot grade or the learner never spoke', async t => {
+  const off = setup(t);
+  await talk(off, [['model', '「水」は？'], ['user', 'みず']]);
+  assert.deepEqual(off.finished, []);
+
+  const silent = setup(t, { review: true });
+  await talk(silent, [['model', '「水」は？']]);
+  assert.deepEqual(silent.finished, []);
 });
