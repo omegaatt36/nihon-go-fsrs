@@ -48,6 +48,7 @@ func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fake
 		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
 		GeminiAPIKey:    "secret-key",
 		GeminiLiveModel: "live-model",
+		AIUsage:         newFakeAIUsage(),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -247,6 +248,7 @@ func TestLiveEmptyModelUsesDefault(t *testing.T) {
 		DevMode:      true,
 		Sessions:     NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
 		GeminiAPIKey: "secret-key",
+		AIUsage:      newFakeAIUsage(),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

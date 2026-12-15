@@ -161,7 +161,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		DueAvailable:       hasDueRepo && total > 0,
 		IsAdmin:            h.isAdmin(userID),
 		ReminderConfigured: h.reminderSettings != nil,
-		LiveAvailable:      h.live != nil && h.liveAllowed(userID),
+		LiveAvailable:      h.aiAvailable(userID, domain.AILive),
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,

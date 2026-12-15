@@ -208,9 +208,23 @@ and lets learners inspect sentence words against the loaded catalog
 (`GET /ui/api/reading/words`).
 
 With `--gemini-api-key`, allowlisted or admin accounts can ask sentence
-questions (`--gemini-reading-model`) and practice browser voice chat
-(`--gemini-live-model`) plus pronunciation feedback (`POST /ui/api/pronounce`).
-Both stay completely off when `--gemini-api-key` is empty.
+questions and get pronunciation feedback (`POST /ui/api/pronounce`), both
+answered by `--gemini-text-model` (default `gemini-4-hydrogen`; the old
+`--gemini-reading-model` / `GEMINI_READING_MODEL` names still work), and
+practice browser voice chat (`--gemini-live-model`, default `gemini-4-live`).
+Everything stays completely off when `--gemini-api-key` is empty.
+
+Each learner has a daily quota per AI feature, counted in SQLite per local day
+of their daily-plan time zone, so a restart does not reset it. A failed model
+call does not use up the quota, and `0` turns a feature off and hides it:
+
+| Flag / env | Default | Counts |
+|---|---|---|
+| `--gemini-daily-reading` / `GEMINI_DAILY_READING` | 30 | reading questions |
+| `--gemini-daily-pronounce` / `GEMINI_DAILY_PRONOUNCE` | 60 | pronunciation scorings |
+| `--gemini-daily-live` / `GEMINI_DAILY_LIVE` | 6 | voice chat sessions (up to 15 minutes each; the admin is exempt) |
+
+The hourly per-process limits still apply on top of these.
 
 ## Textbook Courses
 

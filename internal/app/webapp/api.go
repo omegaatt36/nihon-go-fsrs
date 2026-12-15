@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type apiView struct {
@@ -114,7 +116,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Labels       map[string]any
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.live != nil && h.liveAllowed(userID), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}

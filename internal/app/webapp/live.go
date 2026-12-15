@@ -164,7 +164,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.liveAllowed(userID) {
+	if !h.aiAvailable(userID, domain.AILive) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}
@@ -179,7 +179,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.liveAllowed(userID) {
+	if !h.aiAvailable(userID, domain.AILive) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}
@@ -187,7 +187,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	minted := false
 	// The admin pays the bill and is the one tuning the prompt, so the
-	// per-user reservation and the shared caps would only get in the way.
+	// per-user reservation and the shared and daily caps would only get in the way.
 	if !h.isAdmin(userID) {
 		if retry := h.live.reserve(userID, now); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(int64((retry+time.Second-1)/time.Second), 10))
@@ -195,6 +195,15 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer func() { h.live.finishReservation(userID, minted, time.Now()) }()
+		release, ok := h.reserveAIUse(w, r, userID, domain.AILive)
+		if !ok {
+			return
+		}
+		defer func() {
+			if !minted {
+				release()
+			}
+		}()
 	}
 	digest, err := h.live.digester.Today(r.Context(), userID, now)
 	if err != nil {
