@@ -164,6 +164,7 @@ export interface HomeData {
   IsAdmin: boolean;
   ReminderConfigured: boolean;
   LiveAvailable: boolean;
+  RolePlayAvailable: boolean;
   CoursesAvailable: boolean;
   MockAvailable: boolean;
   Tracks?: Track[] | null;
@@ -392,6 +393,31 @@ export interface LiveReview {
   Items: LiveReviewItem[];
 }
 
+export interface RolePlayData {
+  Scenarios: string[];
+  /** How many lines the learner may say in one scene. */
+  MaxTurns: number;
+}
+
+export interface RolePlayHint {
+  Japanese: string;
+  Reading: string;
+  Meaning: string;
+}
+
+/** The role-play partner's next line, with notes on the learner's last one. */
+export interface RolePlayTurn {
+  Reply: string;
+  Reading: string;
+  Translation: string;
+  Corrected: string;
+  Feedback: string;
+  Hints: RolePlayHint[] | null;
+  GoalMet: boolean;
+  TurnsLeft: number;
+  Ended: boolean;
+}
+
 export type MockSection = 'kanji_reading' | 'orthography' | 'context' | 'grammar';
 
 export interface MockExamData {
@@ -559,6 +585,8 @@ export type Envelope =
   | { view: 'explain_answer'; data: { Answer: string } }
   | { view: 'word_mnemonic'; data: WordMnemonic }
   | { view: 'live_review'; data: LiveReview }
+  | { view: 'role_play'; data: RolePlayData }
+  | { view: 'role_play_turn'; data: RolePlayTurn }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

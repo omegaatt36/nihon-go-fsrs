@@ -74,6 +74,8 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	if h.live != nil {
 		mux.HandleFunc("GET /ui/api/live", h.handleLivePage)
 		mux.HandleFunc("POST /ui/api/live-token", h.handleLiveToken)
+		mux.HandleFunc("GET /ui/api/role-play", h.handleRolePlayPage)
+		mux.HandleFunc("POST /ui/api/role-play/turn", h.handleRolePlayTurn)
 		if h.liveSessions != nil {
 			mux.HandleFunc("POST /ui/api/live-transcript", h.handleLiveTranscript)
 			mux.HandleFunc("GET /ui/api/admin/live-sessions", h.handleAdminLiveSessions)

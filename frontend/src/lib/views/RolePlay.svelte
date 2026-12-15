@@ -1,0 +1,183 @@
+<script lang="ts">
+  import { onDestroy, tick } from 'svelte';
+  import { api, userMessage } from '../api';
+  import AudioButton from '../components/AudioButton.svelte';
+  import { app } from '../controller.svelte';
+  import type { MessageKey } from '../i18n';
+  import type { RolePlayData, RolePlayHint, RolePlayTurn } from '../models';
+
+  interface Line {
+    role: 'partner' | 'learner';
+    text: string;
+    reading?: string;
+    translation?: string;
+    corrected?: string;
+    feedback?: string;
+  }
+
+  let { data }: { data: RolePlayData } = $props();
+  let scene = $state<string | null>(null);
+  let lines = $state<Line[]>([]);
+  let hints = $state<RolePlayHint[]>([]);
+  let message = $state('');
+  let turnsLeft = $state(0);
+  let ended = $state(false);
+  let goalMet = $state(false);
+  let loading = $state(false);
+  let error = $state('');
+  let showTranslation = $state(true);
+  let log: HTMLDivElement | undefined = $state();
+  let disposed = false;
+  onDestroy(() => { disposed = true; });
+
+  const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
+
+  async function request(text: string): Promise<RolePlayTurn | null> {
+    const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text };
+    loading = true;
+    error = '';
+    try {
+      const response = await api('/ui/api/role-play/turn', new Blob([JSON.stringify(body)], { type: 'application/json' }));
+      if (response.view !== 'role_play_turn') throw new Error('unexpected role-play turn');
+      return disposed ? null : response.data;
+    } catch (err) {
+      if (!disposed) error = userMessage(err, app.locale);
+      return null;
+    } finally {
+      if (!disposed) loading = false;
+    }
+  }
+
+  function show(turn: RolePlayTurn): void {
+    lines.push({ role: 'partner', text: turn.Reply, reading: turn.Reading, translation: turn.Translation });
+    hints = turn.Hints ?? [];
+    turnsLeft = turn.TurnsLeft;
+    ended = turn.Ended;
+    goalMet = turn.GoalMet;
+    void tick().then(() => log?.scrollTo({ top: log.scrollHeight }));
+  }
+
+  async function start(id: string): Promise<void> {
+    scene = id;
+    lines = [];
+    hints = [];
+    message = '';
+    ended = false;
+    goalMet = false;
+    turnsLeft = data.MaxTurns;
+    const turn = await request('');
+    if (turn) show(turn);
+  }
+
+  async function send(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const text = message.trim();
+    if (!text || loading || ended) return;
+    const turn = await request(text);
+    if (!turn) return;
+    lines.push({ role: 'learner', text, corrected: turn.Corrected, feedback: turn.Feedback });
+    message = '';
+    show(turn);
+  }
+
+  function leave(): void {
+    scene = null;
+    lines = [];
+    error = '';
+  }
+</script>
+
+<h2>{app.t('rolePlay.title')}</h2>
+
+{#if !scene}
+  <p class="muted center">{app.t('rolePlay.subtitle')}</p>
+  <div class="role-play-scenes">
+    {#each data.Scenarios as id (id)}
+      <button type="button" class="card role-play-scene" onclick={() => start(id)}>
+        <strong>{sceneText(id, 'title')}</strong>
+        <span class="hint">{sceneText(id, 'goal')}</span>
+      </button>
+    {/each}
+  </div>
+  <p class="hint">{app.t('rolePlay.privacy')}</p>
+{:else}
+  <section class="card role-play-head">
+    <strong>{sceneText(scene, 'title')}</strong>
+    <p class="hint">{app.t('rolePlay.goal', { goal: sceneText(scene, 'goal') })}</p>
+    <label class="role-play-toggle"><input type="checkbox" bind:checked={showTranslation} /> {app.t('rolePlay.showTranslation')}</label>
+  </section>
+
+  <div class="transcript role-play-log" bind:this={log} role="log" aria-label={app.t('rolePlay.logAria')} aria-live="polite">
+    {#each lines as line}
+      {#if line.role === 'partner'}
+        <div class="model">
+          <small>{app.t('rolePlay.partner')}</small>
+          <p lang="ja">{line.text} <AudioButton text={line.text} /></p>
+          {#if line.reading && line.reading !== line.text}<p class="hint" lang="ja">{line.reading}</p>{/if}
+          {#if showTranslation && line.translation}<p class="hint">{line.translation}</p>{/if}
+        </div>
+      {:else}
+        <div class="user">
+          <small>{app.t('rolePlay.you')}</small>
+          <p lang="ja">{line.text}</p>
+          {#if line.corrected}<p class="role-play-fix"><span lang="ja">{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>{/if}
+        </div>
+      {/if}
+    {:else}
+      <p class="muted empty">{loading ? app.t('rolePlay.starting') : ''}</p>
+    {/each}
+  </div>
+
+  {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
+
+  {#if ended}
+    <p class="notice" class:good={goalMet}>{goalMet ? app.t('rolePlay.goalMet') : app.t('rolePlay.outOfTurns')}</p>
+    <div class="role-play-actions">
+      <button type="button" class="btn primary" onclick={() => scene && start(scene)}>{app.t('rolePlay.again')}</button>
+      <button type="button" class="btn" onclick={leave}>{app.t('rolePlay.otherScene')}</button>
+    </div>
+  {:else if lines.length}
+    {#if hints.length}
+      <div class="role-play-hints" aria-label={app.t('rolePlay.hintsAria')}>
+        <span class="hint">{app.t('rolePlay.hints')}</span>
+        {#each hints as hint}
+          <button type="button" class="btn role-play-hint" disabled={loading} title={hint.Meaning} onclick={() => { message = hint.Japanese; }}>
+            <span lang="ja">{hint.Japanese}</span>{#if showTranslation && hint.Meaning}<small>{hint.Meaning}</small>{/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    <form class="role-play-form" onsubmit={send}>
+      <label class="field">{app.t('rolePlay.inputLabel')}
+        <textarea lang="ja" rows="2" maxlength="200" bind:value={message} placeholder={app.t('rolePlay.placeholder')} disabled={loading}></textarea>
+      </label>
+      <p class="hint">{app.t('rolePlay.turnsLeft', { count: turnsLeft })}</p>
+      <div class="role-play-actions">
+        <button type="submit" class="btn primary" disabled={loading || !message.trim()}>{loading ? app.t('rolePlay.sending') : app.t('rolePlay.send')}</button>
+        <button type="button" class="btn" disabled={loading} onclick={leave}>{app.t('rolePlay.otherScene')}</button>
+      </div>
+    </form>
+  {:else if error}
+    <div class="role-play-actions">
+      <button type="button" class="btn primary" onclick={() => scene && start(scene)}>{app.t('rolePlay.retry')}</button>
+      <button type="button" class="btn" onclick={leave}>{app.t('rolePlay.otherScene')}</button>
+    </div>
+  {/if}
+{/if}
+
+<style>
+  .role-play-scenes { display: grid; gap: .6rem; margin-top: 1rem; }
+  .role-play-scene { display: grid; gap: .25rem; text-align: left; font: inherit; color: inherit; cursor: pointer; margin: 0; }
+  .role-play-head { display: grid; gap: .35rem; }
+  .role-play-toggle { display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
+  .role-play-log { max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; padding: .25rem; }
+  .role-play-log > div { padding: .6rem .8rem; border-radius: var(--radius); max-width: 88%; }
+  .role-play-log > div p { margin: .15rem 0; padding: 0; max-width: none; background: none; border: 0; }
+  .role-play-log .empty { text-align: center; max-width: 100%; }
+  .role-play-fix { font-size: .9rem; color: var(--ink-2); }
+  .role-play-hints { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .75rem 0; }
+  .role-play-hint { display: grid; gap: .1rem; text-align: left; }
+  .role-play-hint small { color: var(--ink-2); }
+  .role-play-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; }
+  .role-play-actions .btn { flex: 1; }
+</style>

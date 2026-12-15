@@ -19,6 +19,7 @@
   import Quiz from './views/Quiz.svelte';
   import Reminder from './views/Reminder.svelte';
   import Review from './views/Review.svelte';
+  import RolePlay from './views/RolePlay.svelte';
   import Reading from './views/Reading.svelte';
   import Stats from './views/Stats.svelte';
   import Summary from './views/Summary.svelte';
@@ -115,6 +116,7 @@
     {:else if screen.view === 'admin'}<Admin data={screen.data} />
     {:else if screen.view === 'about'}<About data={screen.data} />
     {:else if screen.view === 'live'}<Live />
+    {:else if screen.view === 'role_play'}<RolePlay data={screen.data} />
     {:else}
       <section class="center">
         <h2>{app.t('app.notFound')}</h2>

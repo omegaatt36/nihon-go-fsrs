@@ -18,7 +18,7 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-	case "/ui/live":
+	case "/ui/live", "/ui/role-play":
 		if h.live == nil {
 			http.NotFound(w, r)
 			return

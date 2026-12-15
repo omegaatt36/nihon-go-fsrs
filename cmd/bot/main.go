@@ -43,6 +43,7 @@ var (
 	dailyLive          int
 	dailyExplain       int
 	dailyMnemonic      int
+	dailyRolePlay      int
 	coursesDir         string
 	coursesUserID      int64
 	localUserID        int64
@@ -108,6 +109,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AILive:      dailyLive,
 		domain.AIExplain:   dailyExplain,
 		domain.AIMnemonic:  dailyMnemonic,
+		domain.AIRolePlay:  dailyRolePlay,
 	}
 	params := webapp.Params{
 		Quiz:                quizzes.Kana,
@@ -279,6 +281,13 @@ func main() {
 				Destination: &dailyMnemonic,
 				Value:       domain.DefaultAIDailyLimit(domain.AIMnemonic),
 				Usage:       "weak-word memory aids each learner may request per local day (0 = off)",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-role-play",
+				Sources:     cli.EnvVars("GEMINI_DAILY_ROLE_PLAY"),
+				Destination: &dailyRolePlay,
+				Value:       domain.DefaultAIDailyLimit(domain.AIRolePlay),
+				Usage:       "role-play partner replies each learner may get per local day (0 = off)",
 			},
 			&cli.StringFlag{
 				Name:        "bot-locale",
