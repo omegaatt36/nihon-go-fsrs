@@ -1,0 +1,189 @@
+package webapp
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
+)
+
+const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうもんは？","reading":"いらっしゃいませ。ごちゅうもんは？","translation":"歡迎光臨。請問要點什麼？",
+	"corrected":"コーヒーをください。","feedback":"「を」比「が」自然。",
+	"hints":[{"japanese":"コーヒーをください。","reading":"こーひーをください。","meaning":"請給我咖啡。"},{"japanese":"","reading":"","meaning":""},
+	{"japanese":"おちゃをください。","reading":"おちゃをください。","meaning":"請給我茶。"},{"japanese":"みずをください。","reading":"みずをください。","meaning":"請給我水。"},
+	{"japanese":"ジュースをください。","reading":"じゅーすをください。","meaning":"請給我果汁。"}],
+	"goal_met":false}`
+
+func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
+	t.Helper()
+	usage := newFakeAIUsage()
+	h, err := newHandler(Params{
+		Catalog:       testutil.Catalog(),
+		Allowlist:     NewAllowlist(""),
+		DevMode:       true,
+		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		GeminiAPIKey:  "secret-key",
+		AIUsage:       usage,
+		AIDailyLimits: map[domain.AIFeature]int{domain.AIRolePlay: limit},
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(h.sessions.Close)
+	putSession(t, h.sessions, "test-session", 0)
+	gemini := newFakeGemini(t, status, geminiTextReply(t, reply))
+	h.readingTutor.client = gemini.client
+	h.readingTutor.endpoint = "https://gemini.invalid/generate"
+	return h, gemini, usage
+}
+
+func postRolePlay(h *Handler, req rolePlayRequest) *httptest.ResponseRecorder {
+	raw, _ := json.Marshal(req)
+	r := authenticatedTestRequest(http.MethodPost, "/ui/api/role-play/turn", bytes.NewReader(raw))
+	r.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.handleRolePlayTurn(rec, r)
+	return rec
+}
+
+// rolePlayLines is a scene in which the learner has spoken n times.
+func rolePlayLines(n int) []domain.RolePlayLine {
+	lines := []domain.RolePlayLine{{Role: domain.RolePlayPartner, Text: "いらっしゃいませ。"}}
+	for range n {
+		lines = append(lines, domain.RolePlayLine{Role: domain.RolePlayLearner, Text: "コーヒーがください。"}, domain.RolePlayLine{Role: domain.RolePlayPartner, Text: "はい。"})
+	}
+	return lines
+}
+
+func TestRolePlayTurnReturnsThePartnersLine(t *testing.T) {
+	h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(0), Message: "コーヒーがください。"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
+	}
+	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
+	if got.Reply != "いらっしゃいませ。ごちゅうもんは？" || got.Corrected != "コーヒーをください。" || got.Feedback == "" {
+		t.Errorf("view = %+v", got)
+	}
+	if len(got.Hints) != maxRolePlayHints || got.Hints[1].Japanese != "おちゃをください。" {
+		t.Errorf("hints = %+v, want the first %d non-empty ones", got.Hints, maxRolePlayHints)
+	}
+	if got.TurnsLeft != domain.RolePlayMaxLearnerTurns-1 || got.Ended {
+		t.Errorf("turns left %d, ended %v", got.TurnsLeft, got.Ended)
+	}
+	if gemini.gotKey != "secret-key" || strings.Contains(rec.Body.String(), "secret-key") {
+		t.Error("the API key must reach Gemini and stay out of the response")
+	}
+	prompt := modelPrompt(t, gemini)
+	for _, want := range []string{"a friendly café clerk", "コーヒーがください。", `"LastTurn":false`} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt %s lacks %q", prompt, want)
+		}
+	}
+	if usage.total(domain.AIRolePlay) != 1 {
+		t.Errorf("quota used %d times, want 1", usage.total(domain.AIRolePlay))
+	}
+}
+
+func TestRolePlayOpeningHasNoFeedback(t *testing.T) {
+	h, gemini, _ := newRolePlayTestHandler(t, http.StatusOK, strings.Replace(rolePlayModelReply, `"goal_met":false`, `"goal_met":true`, 1), 120)
+	rec := postRolePlay(h, rolePlayRequest{Scenario: "train"})
+	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
+	if rec.Code != http.StatusOK || got.Corrected != "" || got.Feedback != "" || got.GoalMet || got.Ended {
+		t.Errorf("status %d, view %+v: an opening corrects nothing and finishes nothing", rec.Code, got)
+	}
+	if prompt := modelPrompt(t, gemini); !strings.Contains(prompt, `"Lines":[]`) || !strings.Contains(prompt, "station attendant") {
+		t.Errorf("opening prompt = %s", prompt)
+	}
+}
+
+func TestRolePlayLastTurnEndsTheScene(t *testing.T) {
+	h, gemini, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(domain.RolePlayMaxLearnerTurns - 1), Message: "ありがとう。"})
+	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
+	if rec.Code != http.StatusOK || !got.Ended || got.TurnsLeft != 0 || len(got.Hints) != 0 {
+		t.Errorf("status %d, view %+v, want an ended scene without hints", rec.Code, got)
+	}
+	if !strings.Contains(modelPrompt(t, gemini), `"LastTurn":true`) {
+		t.Error("the model was not told this is the last turn")
+	}
+}
+
+func TestRolePlayRejectsBadScenes(t *testing.T) {
+	tests := []struct {
+		name string
+		req  rolePlayRequest
+	}{
+		{"unknown scenario", rolePlayRequest{Scenario: "space"}},
+		{"history without a message", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(1)}},
+		{"message without history", rolePlayRequest{Scenario: "cafe", Message: "こんにちは"}},
+		{"too many turns", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(domain.RolePlayMaxLearnerTurns), Message: "はい"}},
+		{"long message", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(0), Message: strings.Repeat("あ", domain.RolePlayMaxLineRunes+1)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+			if rec := postRolePlay(h, tt.req); rec.Code != http.StatusBadRequest {
+				t.Errorf("status %d, want 400", rec.Code)
+			}
+			if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+				t.Error("a rejected scene reached the model or used quota")
+			}
+		})
+	}
+}
+
+func TestRolePlayModelFailureReturnsTheQuota(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		reply  string
+	}{
+		{"upstream error", http.StatusInternalServerError, ""},
+		{"empty reply", http.StatusOK, `{"reply":" "}`},
+		{"not json", http.StatusOK, "いらっしゃいませ"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _, usage := newRolePlayTestHandler(t, tt.status, tt.reply, 120)
+			if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe"}); rec.Code != http.StatusBadGateway {
+				t.Errorf("status %d, want 502", rec.Code)
+			}
+			if got := usage.total(domain.AIRolePlay); got != 0 {
+				t.Errorf("quota used %d times after a failure", got)
+			}
+		})
+	}
+}
+
+func TestRolePlayDailyLimit(t *testing.T) {
+	h, _, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 1)
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe"}); rec.Code != http.StatusOK {
+		t.Fatalf("first: status %d", rec.Code)
+	}
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe"}); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("second: status %d, want 429", rec.Code)
+	}
+}
+
+func TestRolePlayPageListsScenes(t *testing.T) {
+	h, _, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	rec := httptest.NewRecorder()
+	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play", nil))
+	got := decodeEnvelope[rolePlayPageView](t, rec).Data
+	if rec.Code != http.StatusOK || len(got.Scenarios) != len(domain.RolePlayScenarios()) || got.MaxTurns != domain.RolePlayMaxLearnerTurns {
+		t.Errorf("status %d, view %+v", rec.Code, got)
+	}
+
+	off, _, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 0)
+	rec = httptest.NewRecorder()
+	off.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play", nil))
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("with a zero limit: status %d, want 403", rec.Code)
+	}
+}

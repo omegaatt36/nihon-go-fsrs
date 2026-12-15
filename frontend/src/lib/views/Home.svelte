@@ -169,6 +169,7 @@
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/reading')}>{app.t('home.tools.reading')}</button>
     {#if data.CoursesAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('home.tools.courses')}</button>{/if}
     {#if data.LiveAvailable}<button class="btn block" onclick={() => app.go('/ui/live')}>{app.t('home.tools.live')}</button>{/if}
+    {#if data.RolePlayAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/role-play')}>{app.t('home.tools.rolePlay')}</button>{/if}
   </div>
 
   {#if data.PlanAvailable && data.Plan}

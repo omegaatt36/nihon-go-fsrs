@@ -228,6 +228,9 @@ questions, get pronunciation feedback (`POST /ui/api/pronounce`), ask why a
 missed drill answer was wrong (`POST /ui/api/explain`) and get a memory aid
 with example sentences for a weak word (`POST /ui/api/mnemonic`; a word they
 marked weak or missed at least twice, saved so reopening it costs nothing),
+practice short N5 role-play scenes with a character the model plays
+(`/ui/role-play`; seven built-in everyday scenes, up to 12 learner lines each,
+with corrections and suggested replies),
 all answered by
 `--gemini-text-model` (default `gemini-4-hydrogen`; the old
 `--gemini-reading-model` / `GEMINI_READING_MODEL` names still work), and
@@ -261,6 +264,7 @@ call does not use up the quota, and `0` turns a feature off and hides it:
 | `--gemini-daily-live` / `GEMINI_DAILY_LIVE` | 6 | voice chat sessions (up to 15 minutes each; the admin is exempt) |
 | `--gemini-daily-explain` / `GEMINI_DAILY_EXPLAIN` | 50 | wrong-answer explanations |
 | `--gemini-daily-mnemonic` / `GEMINI_DAILY_MNEMONIC` | 20 | weak-word memory aids |
+| `--gemini-daily-role-play` / `GEMINI_DAILY_ROLE_PLAY` | 120 | role-play partner replies |
 
 The hourly per-process limits still apply on top of these.
 

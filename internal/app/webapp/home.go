@@ -43,6 +43,8 @@ type homeView struct {
 	// LiveAvailable gates the AI会話 entry: the voice chat must be configured
 	// and this learner allowed to spend on it.
 	LiveAvailable bool
+	// RolePlayAvailable gates the scene practice entry the same way.
+	RolePlayAvailable bool
 	// CoursesAvailable gates the 我的課本 entry.
 	CoursesAvailable bool
 	// MockAvailable gates the mock test entry.
@@ -162,6 +164,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		IsAdmin:            h.isAdmin(userID),
 		ReminderConfigured: h.reminderSettings != nil,
 		LiveAvailable:      h.aiAvailable(userID, domain.AILive),
+		RolePlayAvailable:  h.aiAvailable(userID, domain.AIRolePlay),
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,
