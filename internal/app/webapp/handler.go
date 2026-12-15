@@ -52,6 +52,10 @@ type Handler struct {
 	packAttribution string
 	readingIdx      *readingCatalogIndex
 	readingTutor    *readingTutor
+	aiUsage         domain.AIUsageStore
+	// aiLimits holds the deployment's daily quotas; a missing feature uses
+	// domain.DefaultAIDailyLimit.
+	aiLimits map[domain.AIFeature]int
 
 	guestLimit        *rateLimiter
 	trustForwardedFor bool
@@ -127,11 +131,18 @@ type Params struct {
 	// the about page; both are empty when the app runs on built-in content.
 	DataPackFiles       []string
 	DataPackAttribution string
-	// GeminiAPIKey enables Live chat and reading questions; empty keeps both off.
+	// GeminiAPIKey enables the AI features; empty keeps all of them off.
 	GeminiAPIKey string
 	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
-	GeminiLiveModel    string
-	GeminiReadingModel string
+	GeminiLiveModel string
+	// GeminiTextModel answers every text request: reading questions and
+	// pronunciation transcription.
+	GeminiTextModel string
+	// AIUsage counts each learner's daily AI calls; required with GeminiAPIKey.
+	AIUsage domain.AIUsageStore
+	// AIDailyLimits caps each learner's calls per feature and local day; 0
+	// turns a feature off, and a missing feature uses its default.
+	AIDailyLimits map[domain.AIFeature]int
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -140,6 +151,14 @@ func newHandler(p Params) (*Handler, error) {
 	}
 	if err := p.Allowlist.ValidateLocalUserID(p.LocalUserID); err != nil {
 		return nil, err
+	}
+	if p.GeminiAPIKey != "" && p.AIUsage == nil {
+		return nil, fmt.Errorf("newHandler: ai usage store must not be nil with a Gemini API key")
+	}
+	for feature, limit := range p.AIDailyLimits {
+		if limit < 0 {
+			return nil, fmt.Errorf("newHandler: daily limit for %s must not be negative", feature)
+		}
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
 	if p.Quiz != nil {
@@ -234,7 +253,9 @@ func newHandler(p Params) (*Handler, error) {
 		packFiles:         p.DataPackFiles,
 		packAttribution:   p.DataPackAttribution,
 		readingIdx:        newReadingCatalogIndex(cat.Words),
-		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiReadingModel),
+		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiTextModel),
+		aiUsage:           p.AIUsage,
+		aiLimits:          p.AIDailyLimits,
 		guestLimit:        newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		trustForwardedFor: p.TrustForwardedFor,
 		kanaPoolKeys:      kanaPoolKeys,

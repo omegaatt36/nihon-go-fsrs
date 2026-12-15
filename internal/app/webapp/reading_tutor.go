@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type readingTutor struct {
@@ -28,9 +30,12 @@ type readingTutor struct {
 	speaking    chan struct{}
 }
 
+// defaultGeminiTextModel answers text requests when no model is configured.
+const defaultGeminiTextModel = "gemini-4-hydrogen"
+
 func newReadingTutor(key, model string) *readingTutor {
 	if model == "" {
-		model = "gemini-3.8-flash"
+		model = defaultGeminiTextModel
 	}
 	return &readingTutor{
 		key: key, endpoint: "https://generativelanguage.googleapis.com/v1beta/models/" + url.PathEscape(model) + ":generateContent",
@@ -45,7 +50,7 @@ func (h *Handler) handleReadingAsk(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.live == nil || !h.liveAllowed(userID) {
+	if !h.aiAvailable(userID, domain.AIReading) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI reading tutor requires Gemini to be configured and an allowlisted account.", "AI 陪讀需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -123,8 +128,13 @@ func (h *Handler) handleReadingAsk(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "Hourly AI reading tutor limit reached. Please try again later.", "AI 陪讀已達每小時用量上限，請稍後再試。"))
 		return
 	}
+	release, ok := h.reserveAIUse(w, r, userID, domain.AIReading)
+	if !ok {
+		return
+	}
 	answer, err := tutor.ask(r.Context(), string(prompt), requestLocale(r))
 	if err != nil {
+		release()
 		slog.WarnContext(r.Context(), "reading tutor failed", "error", err)
 		renderUserError(w, r, http.StatusBadGateway, localeText(r, "AI could not answer right now. Please try again later.", "AI 暫時無法回答，請稍後重試。"))
 		return

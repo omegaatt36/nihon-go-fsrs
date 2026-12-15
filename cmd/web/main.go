@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/coordinator"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
@@ -30,7 +31,10 @@ var (
 	geminiAPIKey       string
 	trustForwardedFor  bool
 	geminiLiveModel    string
-	geminiReadingModel string
+	geminiTextModel    string
+	dailyReading       int
+	dailyPronounce     int
+	dailyLive          int
 	coursesDir         string
 	coursesUserID      int64
 	localUserID        int64
@@ -72,6 +76,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		courseOwner = devUserID
 	}
 	courseimport.AtStartup(ctx, store, loaded.Catalog, courseOwner, coursesDir)
+	aiLimits := map[domain.AIFeature]int{
+		domain.AIReading:   dailyReading,
+		domain.AIPronounce: dailyPronounce,
+		domain.AILive:      dailyLive,
+	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
 		Quiz:                quizzes.Kana,
@@ -93,7 +102,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AudioDir:            audioDir,
 		GeminiAPIKey:        geminiAPIKey,
 		GeminiLiveModel:     geminiLiveModel,
-		GeminiReadingModel:  geminiReadingModel,
+		GeminiTextModel:     geminiTextModel,
+		AIUsage:             store,
+		AIDailyLimits:       aiLimits,
 		LearnerPreferences:  store,
 		LiveSessions:        store,
 		Courses:             store,
@@ -167,11 +178,33 @@ func main() {
 				Usage:       "Gemini Live model id used for voice chat",
 			},
 			&cli.StringFlag{
-				Name:        "gemini-reading-model",
-				Sources:     cli.EnvVars("GEMINI_READING_MODEL"),
-				Destination: &geminiReadingModel,
-				Value:       "gemini-3.8-flash",
-				Usage:       "Gemini text model id used for reading questions",
+				Name:        "gemini-text-model",
+				Aliases:     []string{"gemini-reading-model"},
+				Sources:     cli.EnvVars("GEMINI_TEXT_MODEL", "GEMINI_READING_MODEL"),
+				Destination: &geminiTextModel,
+				Value:       "gemini-4-hydrogen",
+				Usage:       "Gemini text model id used for reading questions and pronunciation scoring",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-reading",
+				Sources:     cli.EnvVars("GEMINI_DAILY_READING"),
+				Destination: &dailyReading,
+				Value:       domain.DefaultAIDailyLimit(domain.AIReading),
+				Usage:       "reading questions each learner may ask per local day (0 = off)",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-pronounce",
+				Sources:     cli.EnvVars("GEMINI_DAILY_PRONOUNCE"),
+				Destination: &dailyPronounce,
+				Value:       domain.DefaultAIDailyLimit(domain.AIPronounce),
+				Usage:       "pronunciation scorings each learner may request per local day (0 = off)",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-live",
+				Sources:     cli.EnvVars("GEMINI_DAILY_LIVE"),
+				Destination: &dailyLive,
+				Value:       domain.DefaultAIDailyLimit(domain.AILive),
+				Usage:       "voice chat sessions each learner may start per local day; the admin is exempt (0 = off for everyone)",
 			},
 			&cli.BoolFlag{
 				Name:        "trust-forwarded-for",

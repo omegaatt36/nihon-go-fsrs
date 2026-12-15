@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -32,7 +33,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	view := readingView{Sources: h.reading.Sources(), Feed: feed, AIAllowed: h.live != nil && h.liveAllowed(userID)}
+	view := readingView{Sources: h.reading.Sources(), Feed: feed, AIAllowed: h.aiAvailable(userID, domain.AIReading)}
 	if id := r.URL.Query().Get("id"); id != "" {
 		for _, article := range feed.Articles {
 			if article.ID == id {

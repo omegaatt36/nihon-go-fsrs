@@ -47,7 +47,7 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.live == nil || !h.liveAllowed(userID) {
+	if !h.aiAvailable(userID, domain.AIPronounce) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -83,6 +83,10 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "Hourly pronunciation scoring limit reached. Please try again later.", "發音評分已達每小時用量上限，請稍後再試。"))
 		return
 	}
+	release, ok := h.reserveAIUse(w, r, userID, domain.AIPronounce)
+	if !ok {
+		return
+	}
 	body, _ := json.Marshal(map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": pronounceInstruction}}},
 		"contents": []map[string]any{{"role": "user", "parts": []map[string]any{
@@ -105,6 +109,7 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 		err = json.Unmarshal([]byte(answer), &parsed)
 	}
 	if err != nil {
+		release()
 		slog.WarnContext(r.Context(), "pronunciation model failed", "error", err)
 		renderUserError(w, r, http.StatusBadGateway, localeText(r, "Could not score pronunciation right now. Please try again later.", "暫時無法評分，請稍後重試。"))
 		return
