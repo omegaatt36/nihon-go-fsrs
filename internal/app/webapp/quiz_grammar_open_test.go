@@ -84,6 +84,17 @@ func TestOpenGrammarWithoutCourses(t *testing.T) {
 		t.Errorf("English question = %+v, want the English explanation and clue", en)
 	}
 
+	if rec := serveStatus(h.handleParams, "/ui/api/params?kind=grammar", nil); rec.Code != http.StatusOK {
+		t.Errorf("grammar params without a course store: status %d, want 200", rec.Code)
+	}
+	stats := decodeEnvelope[statsView](t, serve(t, h.handleStats, "/ui/api/stats", nil)).Data
+	if !slices.ContainsFunc(stats.Sections, func(s statsSectionView) bool { return s.Kind == domain.ItemGrammar }) {
+		t.Error("stats has no grammar section for the open points")
+	}
+	if got := h.reviewLabel(domain.ItemGrammar, "open-n5-masu"); got != "ます（禮貌現在式）" {
+		t.Errorf("review label = %q, want the point's title", got)
+	}
+
 	if rec := serveStatus(h.handleQuiz, "/ui/api/quiz?kind=grammar&course=1&lesson=1", nil); rec.Code != http.StatusNotImplemented {
 		t.Errorf("course-scoped grammar without a course store: status %d, want 501", rec.Code)
 	}

@@ -45,7 +45,12 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
 			return
 		}
-	case domain.ItemSentence, domain.ItemGrammar, domain.ItemOrder:
+	case domain.ItemGrammar:
+		// Textbook-free grammar needs no course store.
+		if len(h.catalog.OpenGrammarDrill("")) == 0 && !h.coursesEnabled(w, r) {
+			return
+		}
+	case domain.ItemSentence, domain.ItemOrder:
 		if !h.coursesEnabled(w, r) {
 			return
 		}

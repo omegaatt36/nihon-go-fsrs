@@ -155,6 +155,24 @@ func (og *OpenGrammar) Points() []OpenGrammarPoint {
 	return og.points
 }
 
+// Title returns the title of the point with key, in Traditional Chinese
+// unless locale is "en".
+func (og *OpenGrammar) Title(key, locale string) (string, bool) {
+	if og == nil {
+		return "", false
+	}
+	for _, op := range og.points {
+		if op.Def.Key != key {
+			continue
+		}
+		if locale == "en" {
+			return op.Def.EN.Title, true
+		}
+		return op.Def.ZH.Title, true
+	}
+	return "", false
+}
+
 // Blank finds the point in sentence ja like GrammarPoint.Blank.
 func (p OpenGrammarPoint) Blank(ja string) (before, blank, after string, ok bool) {
 	return p.point.Blank(ja)
