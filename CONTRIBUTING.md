@@ -4,6 +4,9 @@ Thanks for helping with nihon-go-fsrs. This page covers what a pull request
 needs. [AGENTS.md](AGENTS.md) has the full conventions and the architecture
 rules, and they apply to people as much as to coding agents.
 
+For a bug or a feature idea, open an issue with one of the issue forms first.
+Report security problems privately as [SECURITY.md](SECURITY.md) describes.
+
 ## Setup
 
 - Go 1.27 (see `go.mod`), Node.js 26 with npm as used in CI, and
