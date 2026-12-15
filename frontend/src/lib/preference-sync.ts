@@ -16,7 +16,7 @@ export class PreferenceSync {
   private status: (status: SyncStatus) => void;
   private send: typeof fetch;
 
-  constructor(status: (status: SyncStatus) => void, send: typeof fetch = fetch) {
+  constructor(status: (status: SyncStatus) => void, send: typeof fetch = globalThis.fetch.bind(globalThis)) {
     this.status = status;
     this.send = send;
   }
