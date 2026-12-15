@@ -2,6 +2,7 @@
   import { app, type Screen } from '../controller.svelte';
   import { htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
+  import ExplainWrong from '../components/ExplainWrong.svelte';
   import Gloss from '../components/Gloss.svelte';
   import NextButton from '../components/NextButton.svelte';
   import SpeakCheck from '../components/SpeakCheck.svelte';
@@ -137,6 +138,9 @@
       {#if !result.Correct}<span>{app.retryQueued ? app.t('quiz.verdict.wrongQueued') : app.t('quiz.verdict.wrongDone')}</span>{/if}
     </div>
     <ResultDetail {kind} {q} {result} />
+    {#if !result.Correct && result.Explain}
+      {#key result.Explain}<ExplainWrong ticket={result.Explain} />{/key}
+    {/if}
     <div class="dock">
       <NextButton label={app.roundDone ? app.t('quiz.next.done') : app.firstAttemptsDone ? app.t('quiz.next.retry') : app.t('quiz.next.next')} auto={result.Correct && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
     </div>

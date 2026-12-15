@@ -21,8 +21,10 @@ type Handler struct {
 	kanjiQuiz     *practice.KanjiQuiz
 	// mockExams is nil without a vocabulary quiz; mockKey signs exam tokens
 	// and is new at every start, so a restart voids exams in progress.
-	mockExams    *practice.MockExamBuilder
-	mockKey      []byte
+	mockExams *practice.MockExamBuilder
+	mockKey   []byte
+	// explainKey seals explain tickets; like mockKey it is new at every start.
+	explainKey   []byte
 	scheduler    *practice.Scheduler
 	botToken     string
 	allowlist    *Allowlist
@@ -231,6 +233,7 @@ func newHandler(p Params) (*Handler, error) {
 		kanjiQuiz:         p.KanjiQuiz,
 		mockExams:         mockExams,
 		mockKey:           newMockKey(),
+		explainKey:        newMockKey(),
 		scheduler:         p.Scheduler,
 		botToken:          p.BotToken,
 		allowlist:         p.Allowlist,

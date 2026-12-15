@@ -101,7 +101,7 @@ func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, user
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "cloze_result", clozeAnswerView{
+	if err := h.renderAnswer(w, r, userID, "cloze_result", isCorrect, clozeAnswerView{
 		Set:      set,
 		Correct:  isCorrect,
 		Picked:   picked,

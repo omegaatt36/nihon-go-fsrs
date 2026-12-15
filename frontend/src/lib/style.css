@@ -468,3 +468,6 @@ pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0.7re
 .speak-marks .wrong { color: var(--bad); }
 .speak-marks .missing { color: var(--bad); text-decoration: line-through; }
 .speak-marks .extra { color: var(--ink-2); }
+.explain { display: grid; gap: .5rem; margin-top: .75rem; }
+.explain-title { margin: 0; font-weight: 600; }
+.explain-answer { margin: 0; white-space: pre-wrap; line-height: 1.7; }

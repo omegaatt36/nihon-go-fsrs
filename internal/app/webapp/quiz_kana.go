@@ -223,7 +223,7 @@ func (h *Handler) handleKanaAnswer(w http.ResponseWriter, r *http.Request, userI
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "result", answerView{
+	if err := h.renderAnswer(w, r, userID, "result", isCorrect, answerView{
 		Mode:      mode,
 		Direction: direction,
 		Set:       set,

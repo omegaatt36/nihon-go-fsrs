@@ -224,8 +224,9 @@ and lets learners inspect sentence words against the loaded catalog
 (`GET /ui/api/reading/words`).
 
 With `--gemini-api-key`, allowlisted or admin accounts can ask sentence
-questions and get pronunciation feedback (`POST /ui/api/pronounce`), both
-answered by `--gemini-text-model` (default `gemini-4-hydrogen`; the old
+questions, get pronunciation feedback (`POST /ui/api/pronounce`) and ask why a
+missed drill answer was wrong (`POST /ui/api/explain`), all answered by
+`--gemini-text-model` (default `gemini-4-hydrogen`; the old
 `--gemini-reading-model` / `GEMINI_READING_MODEL` names still work), and
 practice browser voice chat (`--gemini-live-model`, default `gemini-4-live`).
 Everything stays completely off when `--gemini-api-key` is empty.
@@ -239,6 +240,7 @@ call does not use up the quota, and `0` turns a feature off and hides it:
 | `--gemini-daily-reading` / `GEMINI_DAILY_READING` | 30 | reading questions |
 | `--gemini-daily-pronounce` / `GEMINI_DAILY_PRONOUNCE` | 60 | pronunciation scorings |
 | `--gemini-daily-live` / `GEMINI_DAILY_LIVE` | 6 | voice chat sessions (up to 15 minutes each; the admin is exempt) |
+| `--gemini-daily-explain` / `GEMINI_DAILY_EXPLAIN` | 50 | wrong-answer explanations |
 
 The hourly per-process limits still apply on top of these.
 

@@ -162,7 +162,7 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "vocab_result", vocabAnswerView{
+	if err := h.renderAnswer(w, r, userID, "vocab_result", isCorrect, vocabAnswerView{
 		Direction: q.Direction,
 		Set:       set,
 		Input:     input,

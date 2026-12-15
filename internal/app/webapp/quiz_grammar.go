@@ -244,7 +244,7 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
-	if err := h.render(w, r, "grammar_result", grammarAnswerView{
+	if err := h.renderAnswer(w, r, userID, "grammar_result", isCorrect, grammarAnswerView{
 		Correct:  isCorrect,
 		Picked:   picked,
 		Answer:   example.Blank,

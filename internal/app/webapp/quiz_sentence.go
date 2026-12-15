@@ -233,7 +233,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
-	if err := h.render(w, r, "sentence_result", sentenceAnswerView{
+	if err := h.renderAnswer(w, r, userID, "sentence_result", isCorrect, sentenceAnswerView{
 		Correct:  isCorrect,
 		Picked:   picked,
 		Answer:   s.JA,

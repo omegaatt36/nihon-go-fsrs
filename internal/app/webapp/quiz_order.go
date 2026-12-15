@@ -187,7 +187,7 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
-	if err := h.render(w, r, "order_result", orderAnswerView{
+	if err := h.renderAnswer(w, r, userID, "order_result", isCorrect, orderAnswerView{
 		Correct:  isCorrect,
 		Picked:   picked,
 		Answer:   o.JA,

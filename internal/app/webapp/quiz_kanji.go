@@ -185,7 +185,7 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 	if direction == domain.KanjiRead {
 		speech = domain.KanjiReadingSound(answer)
 	}
-	if err := h.render(w, r, "kanji_result", kanjiAnswerView{
+	if err := h.renderAnswer(w, r, userID, "kanji_result", isCorrect, kanjiAnswerView{
 		Direction: direction,
 		Set:       set,
 		Correct:   isCorrect,

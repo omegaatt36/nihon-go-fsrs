@@ -106,7 +106,7 @@ func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, us
 		nextHref = dueNextHref()
 	}
 
-	if err := h.render(w, r, "counter_result", counterAnswerView{
+	if err := h.renderAnswer(w, r, userID, "counter_result", isCorrect, counterAnswerView{
 		Group:    group,
 		Correct:  isCorrect,
 		Picked:   picked,
