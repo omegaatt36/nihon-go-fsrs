@@ -150,15 +150,19 @@ the generated `ATTRIBUTION.md` does so for the pack.
 
 The `Open data pack` GitHub Actions workflow builds this pack (`en` and
 `zh-TW`) from the live upstream sources every Monday, and can be run by hand.
-It checks each pack with `scripts/smoke-data-pack.sh`, which starts the web app
-on the pack and confirms it serves words, kanji, particle and cloze questions.
-The pack is never committed or published as a release. To check a pack you
-built yourself:
+It checks each pack with `TestOpenDataPackSmoke`, which loads the pack the way
+the web app does and confirms it serves words, kanji, particle and cloze
+questions; the test skips unless `NIHONGO_SMOKE_DATA_DIR` is set. The pack is
+never committed or published as a release. To check a pack you built yourself
+(the path must be absolute, because `go test` runs in the package directory):
 
 ```sh
-go build -o build/web ./cmd/web
-scripts/smoke-data-pack.sh build/web ./tmp/open-pack
+NIHONGO_SMOKE_DATA_DIR="$PWD/tmp/open-pack" go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
 ```
+
+`NIHONGO_SMOKE_MIN_WORDS`, `_KANJI`, `_PARTICLES`, `_CLOZE` and `_GRAMMAR`
+lower the minimum counts, which fit a full `task pack-open` build, for a
+smaller pack.
 
 ### Option 2: Personal Anki Decks & Local VOICEVOX Audio
 
