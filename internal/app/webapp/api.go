@@ -60,6 +60,7 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/api/browse/item/mark", h.handleBrowseItemMark)
 	mux.HandleFunc("GET /ui/api/review", h.handleReview)
 	mux.HandleFunc("GET /ui/api/reading", h.handleReading)
+	mux.HandleFunc("POST /ui/api/reading/shadow", h.handleShadow)
 	mux.HandleFunc("POST /ui/api/reading/ask", h.handleReadingAsk)
 	mux.HandleFunc("GET /ui/api/reading/words", h.handleReadingWords)
 	mux.HandleFunc("POST /ui/api/pronounce", h.handlePronounce)

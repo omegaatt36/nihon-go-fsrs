@@ -69,6 +69,9 @@ export interface ReadingWord {
 }
 
 export interface ReadingData {
+  ShadowEnabled: boolean;
+  ShadowDue: Record<string, number[]> | null;
+  ReviewShadow: boolean;
   Sources: ReadingSource[];
   Feed: {
     Source: ReadingSource;
@@ -580,6 +583,7 @@ export type ResultView = (typeof RESULT_VIEWS)[number];
 export type Envelope =
   | { view: 'bootstrap'; data: Bootstrap }
   | { view: 'home'; data: HomeData }
+  | { view: 'shadow_saved'; data: null }
   | { view: 'reading'; data: ReadingData }
   | { view: 'reading_answer'; data: { Answer: string } }
   | { view: 'explain_answer'; data: { Answer: string } }

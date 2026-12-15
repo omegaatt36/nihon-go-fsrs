@@ -342,7 +342,12 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind domain.
 		return nil
 	}
 	isNew := !ok
-	next, err := domain.Advance(prev, correct, now)
+	var next domain.Progress
+	if kind == domain.ItemShadow {
+		next, err = domain.AdvanceShadow(prev, picked, now)
+	} else {
+		next, err = domain.Advance(prev, correct, now)
+	}
 	if err != nil {
 		return err
 	}
@@ -642,4 +647,12 @@ func (s *Scheduler) VocabFilter(ctx context.Context, userID int64) WordFilter {
 		}
 		return kept
 	}
+}
+
+// ShadowDue returns only reader cards. Ordinary quizzes cannot present recordings.
+func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) ([]domain.Progress, error) {
+	if s == nil || s.repo == nil {
+		return nil, fmt.Errorf("shadowing progress unavailable")
+	}
+	return s.repo.Due(ctx, userID, domain.ItemShadow, "repeat", now, dueScanLimit)
 }
