@@ -234,6 +234,22 @@ all answered by
 practice browser voice chat (`--gemini-live-model`, default `gemini-4-live`).
 Everything stays completely off when `--gemini-api-key` is empty.
 
+When a voice chat ends, the text model reads its transcript once and lists the
+vocabulary from that session's study digest that the learner answered
+(`POST /ui/api/live-review`). Only items the learner confirms are written to
+the review schedule (`POST /ui/api/live-review/apply`), and only within 6 hours
+of the chat, once per chat:
+
+- An item counts only if the coach asked it and the learner's quoted answer
+  appears in their own transcript lines; a right Japanese answer must also
+  contain the word or its stem.
+- A right answer is written as correct; a wrong answer, or one the coach had
+  to give away, as a miss. A right answer after a hint, or anything the
+  transcript can't confirm, is listed but never written. Items never asked are
+  not listed at all.
+- Writes go through the normal scheduler, so a right answer on a card that is
+  not due yet is only logged as practice.
+
 Each learner has a daily quota per AI feature, counted in SQLite per local day
 of their daily-plan time zone, so a restart does not reset it. A failed model
 call does not use up the quota, and `0` turns a feature off and hides it:

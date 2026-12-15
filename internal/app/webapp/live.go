@@ -140,9 +140,11 @@ func newLiveEndpoint(apiKey, model string, digester *practice.Digester) *liveEnd
 // is the learner's own study digest, so it needs no secrecy: the browser
 // sends it in its setup message instead of the token locking it in.
 // SessionID names the recorded conversation the browser uploads its transcript
-// to; it is zero when no store is configured.
+// to; it is zero when no store is configured. Review says the conversation's
+// vocabulary answers can be checked and written back afterwards.
 type liveTokenResponse struct {
 	SessionID         int64     `json:"session_id"`
+	Review            bool      `json:"review"`
 	Token             string    `json:"token"`
 	Model             string    `json:"model"`
 	SystemInstruction string    `json:"system_instruction"`
@@ -230,11 +232,17 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 			slog.WarnContext(r.Context(), "failed to record live session", "error", err)
 		}
 	}
+	if sessionID > 0 && h.liveReviews != nil {
+		if err := h.liveReviews.SaveLiveItems(r.Context(), userID, sessionID, liveItems(digest)); err != nil {
+			slog.WarnContext(r.Context(), "failed to record live items", "error", err)
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if err := json.NewEncoder(w).Encode(liveTokenResponse{
 		SessionID:         sessionID,
+		Review:            sessionID > 0 && h.liveReviews != nil,
 		Token:             token,
 		Model:             "models/" + h.live.model,
 		SystemInstruction: instruction,
@@ -270,11 +278,9 @@ func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusBadRequest, "invalid transcript")
 		return
 	}
-	for _, turn := range body.Turns {
-		if turn.Role != "user" && turn.Role != "model" {
-			renderError(w, r, http.StatusBadRequest, "invalid transcript")
-			return
-		}
+	if !validLiveTurns(body.Turns) {
+		renderError(w, r, http.StatusBadRequest, "invalid transcript")
+		return
 	}
 	found, err := h.liveSessions.SaveLiveTranscript(r.Context(), userID, body.SessionID, body.Turns)
 	if err != nil {

@@ -46,6 +46,7 @@ type Handler struct {
 	// live is nil unless a Gemini API key is configured; the route then stays unregistered.
 	live         *liveEndpoint
 	liveSessions domain.LiveSessionStore
+	liveReviews  domain.LiveReviewStore
 	courses      domain.CourseStore
 	catalog      *domain.Catalog
 	reading      *reading.Reader
@@ -123,6 +124,9 @@ type Params struct {
 	LearnerPreferences domain.LearnerPreferencesStore
 	// LiveSessions records Live conversations for prompt tuning; nil records nothing.
 	LiveSessions domain.LiveSessionStore
+	// LiveReviews lets a Live conversation's vocabulary answers be written to
+	// the schedule after the learner confirms them; nil turns that off.
+	LiveReviews domain.LiveReviewStore
 	// Courses stores learner-imported textbooks; nil turns the feature off.
 	Courses domain.CourseStore
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
@@ -254,6 +258,7 @@ func newHandler(p Params) (*Handler, error) {
 		preferences:       p.LearnerPreferences,
 		live:              live,
 		liveSessions:      p.LiveSessions,
+		liveReviews:       p.LiveReviews,
 		courses:           p.Courses,
 		catalog:           cat,
 		reading:           reading.New(p.ReadingSources...),

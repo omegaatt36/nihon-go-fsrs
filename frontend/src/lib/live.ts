@@ -23,6 +23,8 @@ interface LiveGrant {
   model: string;
   system_instruction: string;
   expires_at: string;
+  /** The server can grade the learner's answers once the conversation ends. */
+  review?: boolean;
 }
 
 interface LiveServerMessage {
@@ -59,6 +61,13 @@ export interface LiveUI {
   retryAfter(at: number): void;
   /** `fresh` starts a new transcript line; otherwise `text` extends the last one. */
   transcript(role: Role, text: string, fresh: boolean): void;
+  /** The conversation ended and its answers can be reviewed against the schedule. */
+  finished(sessionId: number, turns: LiveTurn[]): void;
+}
+
+export interface LiveTurn {
+  role: Role;
+  text: string;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -83,7 +92,8 @@ class LiveSession {
   private expiryTimer: number | undefined;
   private lineRole: Role | null = null;
   private sessionId = 0;
-  private turns: { role: Role; text: string }[] = [];
+  private turns: LiveTurn[] = [];
+  private reviewable = false;
   private unsent = false;
 
   private ui: LiveUI;
@@ -117,6 +127,7 @@ class LiveSession {
     const grant = await this.fetchGrant();
     if (this.stopped) return;
     this.sessionId = grant.session_id;
+    this.reviewable = grant.review === true;
     const expires = Date.parse(grant.expires_at) - EXPIRY_MARGIN_MS;
     if (!Number.isFinite(expires) || expires <= Date.now()) throw new Error("msgTokenFailed");
     this.ui.expires(expires);
@@ -275,6 +286,9 @@ class LiveSession {
     if (session === this) session = null;
     this.ui.status(statusKey);
     this.ui.running(false);
+    if (this.reviewable && this.sessionId && this.turns.some((turn) => turn.role === "user")) {
+      this.ui.finished(this.sessionId, this.turns.map((turn) => ({ ...turn })));
+    }
   }
 }
 

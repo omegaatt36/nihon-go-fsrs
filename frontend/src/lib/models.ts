@@ -368,6 +368,30 @@ export interface WordMnemonic {
   Examples: { Japanese: string; Reading: string; Meaning: string }[] | null;
 }
 
+export type LiveOutcome = 'correct' | 'correct_after_hint' | 'wrong' | 'revealed' | 'unclear';
+
+/** How the learner did on one word the Live coach quizzed. */
+export interface LiveReviewItem {
+  Index: number;
+  Text: string;
+  Meaning: string;
+  Outcome: LiveOutcome;
+  ToMeaning: boolean;
+  LearnerSaid: string;
+  /** The outcome can be written to the schedule; `Correct` says as what. */
+  Writes: boolean;
+  Correct: boolean;
+  Applied: boolean;
+}
+
+export interface LiveReview {
+  SessionID: number;
+  Applied: boolean;
+  /** Too long after the conversation to write results. */
+  Expired: boolean;
+  Items: LiveReviewItem[];
+}
+
 export type MockSection = 'kanji_reading' | 'orthography' | 'context' | 'grammar';
 
 export interface MockExamData {
@@ -534,6 +558,7 @@ export type Envelope =
   | { view: 'reading_answer'; data: { Answer: string } }
   | { view: 'explain_answer'; data: { Answer: string } }
   | { view: 'word_mnemonic'; data: WordMnemonic }
+  | { view: 'live_review'; data: LiveReview }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

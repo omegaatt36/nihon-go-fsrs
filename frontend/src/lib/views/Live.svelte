@@ -2,7 +2,8 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { app } from '../controller.svelte';
   import type { MessageKey } from '../i18n';
-  import { type LiveUI, type Role, type StatusKey, muteLive, stopLive, toggleLive } from '../live';
+  import LiveReviewCard from '../components/LiveReviewCard.svelte';
+  import { type LiveTurn, type LiveUI, type Role, type StatusKey, muteLive, stopLive, toggleLive } from '../live';
 
   const statusMessage = (key: StatusKey): string => app.t(`live.${key}` as MessageKey);
   let status = $state<StatusKey | null>(null);
@@ -12,6 +13,7 @@
   let retryAt = $state(0);
   let now = $state(Date.now());
   let lines = $state<{ role: Role; text: string }[]>([]);
+  let ended = $state<{ sessionId: number; turns: LiveTurn[] } | null>(null);
   let transcript: HTMLDivElement;
   let follow = true;
   const connected = $derived(running && status === 'msgListening');
@@ -42,6 +44,7 @@
       else lines[lines.length - 1].text += text;
       if (follow) void tick().then(() => transcript?.scrollTo({ top: transcript.scrollHeight }));
     },
+    finished: (sessionId, turns) => { ended = { sessionId, turns }; },
   };
 
   function toggle(): void {
@@ -49,6 +52,7 @@
       if (retryAt > Date.now()) return;
       expires = 0;
       retryAt = 0;
+      ended = null;
     }
     toggleLive(ui);
   }
@@ -75,6 +79,10 @@
   </div>
   <p class="hint">{app.t('live.limitNote')}</p>
 </section>
+
+{#if ended && !running}
+  {#key ended.sessionId}<LiveReviewCard sessionId={ended.sessionId} turns={ended.turns} />{/key}
+{/if}
 
 {#if !running && !lines.length}
   <section class="card starters">

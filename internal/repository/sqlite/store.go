@@ -107,6 +107,9 @@ var migrationAIUsage string
 //go:embed migration_word_mnemonics.sql
 var migrationWordMnemonics string
 
+//go:embed migration_live_review.sql
+var migrationLiveReview string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -130,6 +133,7 @@ var migrations = []string{
 	migrationCourses,
 	migrationAIUsage,
 	migrationWordMnemonics,
+	migrationLiveReview,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.
