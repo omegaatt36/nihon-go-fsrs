@@ -1,9 +1,9 @@
 name: Build multi-platform container image
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Only a published GitHub Release builds the image; pushing a tag alone does
+  # not. Releases created with GITHUB_TOKEN from another workflow do not fire
+  # this event, so create releases by hand or with a personal token.
   release:
     types: [published]
   workflow_dispatch:
@@ -22,11 +22,16 @@ permissions:
 jobs:
   build-and-push-image:
     runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/omegaatt36/nihon-go-fsrs
+      IMAGE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+      # A prerelease gets its version tag but never moves latest.
+      PUSH_LATEST: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'push' && github.ref_name || github.event_name == 'release' && github.ref_name || github.event.inputs.branch }}
+          ref: ${{ github.event_name == 'release' && format('refs/tags/{0}', github.event.release.tag_name) || inputs.branch }}
 
       - name: Read Go version from go.mod
         id: goversion
@@ -76,5 +81,5 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/omegaatt36/nihon-go-fsrs:latest
-            ghcr.io/omegaatt36/nihon-go-fsrs:${{ (github.event_name == 'release' || github.event_name == 'push') && github.ref_name || github.event_name == 'workflow_dispatch' && github.event.inputs.tag }}
+            ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}
+            ${{ env.PUSH_LATEST == 'true' && format('{0}:latest', env.IMAGE) || '' }}
