@@ -1,0 +1,96 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { app } from '../controller.svelte';
+  import { SLOW_RATE } from '../audio';
+  import { Take } from '../shadowing';
+
+  let { text }: { text: string } = $props();
+  const supported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  let phase = $state<'idle' | 'asking' | 'recording' | 'saving'>('idle');
+  let take: Take | undefined;
+  let timer: ReturnType<typeof setInterval>;
+  let seconds = $state(0);
+  let url = $state('');
+  let replay = $state<HTMLAudioElement>();
+  let error = $state('');
+  const sample = $derived(app.audioState.text === text ? app.audioState.status : 'idle');
+
+  function listen(rate: number) {
+    replay?.pause();
+    app.play('', text, rate);
+  }
+
+  function stop() {
+    clearInterval(timer);
+    phase = 'saving';
+    take?.stop();
+  }
+
+  async function record() {
+    replay?.pause();
+    app.stopAudio();
+    error = '';
+    phase = 'asking';
+    take = new Take();
+    await take.start(clip => {
+      clearInterval(timer);
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(clip);
+      phase = 'idle';
+    }, () => {
+      clearInterval(timer);
+      phase = 'idle';
+      error = app.t('shadowing.failed');
+    });
+    if (phase !== 'asking') return;
+    phase = 'recording';
+    seconds = 0;
+    timer = setInterval(() => {
+      if (++seconds >= 30) stop();
+    }, 1000);
+  }
+
+  onDestroy(() => {
+    phase = 'idle';
+    clearInterval(timer);
+    take?.dispose();
+    replay?.pause();
+    if (url) URL.revokeObjectURL(url);
+    if (app.audioState.text === text) app.stopAudio();
+  });
+</script>
+
+<svelte:window onpagehide={() => { if (phase === 'recording') stop(); }} />
+<section class="card shadow">
+  <h3>{app.t('shadowing.title')}</h3>
+  <p lang="ja">{text}</p>
+  <div class="controls">
+    <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}>{app.t('shadowing.listen')}</button>
+    <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(SLOW_RATE)}>{app.t('audio.slowButton')}</button>
+    {#if phase === 'recording'}
+      <button class="btn primary" onclick={stop}>■ {app.t('shadowing.stop')} {seconds}s</button>
+    {:else if supported}
+      <button class="btn primary" disabled={phase !== 'idle'} onclick={record}>{phase === 'asking' ? app.t('shadowing.allow') : url ? app.t('shadowing.retry') : app.t('shadowing.record')}</button>
+    {/if}
+  </div>
+  {#if sample === 'playing' || sample === 'loading'}
+    <button class="btn" onclick={app.stopAudio}>{app.t('shadowing.stopSample')}</button>
+  {:else if sample === 'error'}
+    <span class="bad-text" role="alert">{app.t('audio.error')}</span>
+  {/if}
+  {#if url && phase === 'idle'}
+    <div>{app.t('shadowing.mine')}
+      <audio aria-label={app.t('shadowing.mine')} controls src={url} bind:this={replay} onplay={app.stopAudio}></audio>
+    </div>
+  {/if}
+  {#if error}<span class="bad-text" role="alert">{error}</span>{/if}
+  <small class="hint">{supported ? app.t('shadowing.privacy') : app.t('shadowing.unsupported')}</small>
+</section>
+
+<style>
+  .shadow { display: grid; gap: .75rem; margin-block: 1rem; }
+  h3, p { margin: 0; }
+  p { font-size: 1.2rem; line-height: 1.7; }
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+  audio { display: block; width: 100%; margin-top: .4rem; }
+</style>

@@ -3,6 +3,7 @@
   import { APIError, api, userMessage } from '../api';
   import { app } from '../controller.svelte';
   import { htmlLang, localizedReadingSource } from '../i18n';
+  import Shadowing from '../components/Shadowing.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
   import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
@@ -134,6 +135,12 @@
   <button class="btn" aria-pressed={completed} onclick={() => { completed = !completed; save(); }}>{completed ? app.t('reading.article.markedDone') : app.t('reading.article.markDone')}</button>
 </div>
 {#if !saved}<p class="notice" role="status">{app.t('reading.article.progressSaveError')}</p>{/if}
+
+{#if sentences[selected]}
+  {#key sentences[selected]}
+    <Shadowing text={sentences[selected].map(s => s.Text).join('')} />
+  {/key}
+{/if}
 
 <section class="card lookup">
   <h3>{app.t('reading.lookup.title')}</h3>
