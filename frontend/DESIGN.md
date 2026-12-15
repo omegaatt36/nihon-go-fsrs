@@ -1,0 +1,46 @@
+# Mini App design system
+
+The shared styles live in [style.css](src/lib/style.css). Start with the existing
+classes when adding a screen. Keep page-specific layout in the Svelte component.
+
+## Visual language
+
+Use paper and ink for reading, indigo for the next action, matcha for success
+and vermilion for errors. Pair status colors with text or a symbol. Both
+`:root` and `:root.dark` define the palette. Telegram decides which one to use
+inside the Mini App.
+
+| Purpose | CSS |
+| --- | --- |
+| Page, card and inset backgrounds | `--bg`, `--surface`, `--surface-2` |
+| Main and supporting text | `--ink`, `--ink-2` |
+| Action and selection | `--accent` with `--accent-ink`, or `--accent-soft` with `--accent` |
+| Caption, label and section heading | `--text-caption`, `--text-label`, `--text-heading` |
+| Inline gap through section gap | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-6` (multiples of 0.25rem) |
+| Button and card corners | `--radius-control`, `--radius` |
+| Minimum touch dimension | `--target` (at least 44 CSS pixels) |
+
+Keep form text at 1rem or larger to avoid focus zoom on iOS. Mark Japanese
+content with `lang="ja"` and leave space above kanji for ruby.
+
+## Components
+
+- Use `.btn.primary` for the next action, `.btn` for alternatives and
+  `.btn.ghost` for low-emphasis navigation. Use `.btn.danger` for ending a call
+  or stopping a recording. Keep a visible keyboard focus ring.
+- Use `.card` for one task and `.grouped-list` for related rows. Its direct
+  children get separators. Label each group with a `.section-title` heading.
+- Use [Icon.svelte](src/lib/components/Icon.svelte) for decorative line icons.
+  Draw on a 24-unit grid using the shared stroke. Place text beside the icon
+  or supply a translated accessible name on the parent button. Keep Japanese
+  drill badges as text.
+- On Home, show today's plan and due reviews first. Keep shortcuts and the
+  current track close to the plan. Reading is always available. Render each
+  conversation entry only when the server enables it. Keep setup and account
+  tools separate from practice.
+
+## Verification
+
+Run `task frontend` and `task frontend-acceptance`. Check both locales, both
+themes and the 320px layout. Verify focus, wrapping, native audio controls and
+safe areas on Telegram before release. The automated checks simulate Telegram.

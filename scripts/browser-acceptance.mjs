@@ -69,7 +69,20 @@ try {
     await until(() => evaluate(`!document.querySelector('main[aria-busy="true"]')`), 'UI remained busy');
     assert.ok(await evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
   };
-  const openMoreTools = () => evaluate(`(() => { const d = document.querySelector('details.card.more'); if (d) d.open = true; })()`);
+  const checkHomeNavigation = async () => {
+    assert.ok(await evaluate(`(() => {
+      const tiles = [...document.querySelectorAll('.tiles button')];
+      const actions = [...document.querySelectorAll('.activity, .drill-main, .drill-gear')];
+      return tiles.length === 4 && tiles.every(b => b.querySelector('svg[aria-hidden=true]')) &&
+        actions.length > 1 && [...tiles, ...actions].every(b => {
+          const rect = b.getBoundingClientRect();
+          return rect.width >= 44 && rect.height >= 44 && b.scrollWidth <= b.clientWidth;
+        });
+    })()`), 'home actions must fit and have 44px touch targets');
+    assert.ok(await evaluate(`!document.querySelector('.more').open &&
+      document.querySelector('.activity').getBoundingClientRect().bottom <= document.querySelector('.drills').getBoundingClientRect().top`),
+      'reading should be directly accessible before drills');
+  };
   const goto = async path => { await send('Page.navigate', { url: origin + path }); await until(() => evaluate('document.readyState === "complete"'), 'page did not load'); };
   await send('Page.enable');
   await send('Runtime.enable');
@@ -102,6 +115,12 @@ try {
       }
     };
     window.fetch = async (...args) => {
+      if (sessionStorage.noConversation && String(args[0]).endsWith('/api/home')) {
+        const home = await (await originalFetch(...args)).json();
+        home.data.LiveAvailable = home.data.RolePlayAvailable = false;
+        home.data.Day = null;
+        return new Response(JSON.stringify(home));
+      }
       if (sessionStorage.testTelegram && String(args[0]).endsWith('/api/bootstrap')) {
         const payload = await (await originalFetch(...args)).json();
         payload.data.DevMode = false;
@@ -188,6 +207,7 @@ try {
   await waitText('今日學習計畫');
   for (const width of [320, 375, 430, 390]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 680, deviceScaleFactor: 1, mobile: true });
+    await checkHomeNavigation();
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'home overflow at ' + width);
     assert.ok(await evaluate('document.querySelector(".day .primary").getBoundingClientRect().bottom < innerHeight'), 'daily action below fold at ' + width);
   }
@@ -200,7 +220,6 @@ try {
   await waitText('今日學習計畫');
   console.log('PASS mobile home widths and five-question daily entry');
 
-  await openMoreTools();
   await clickText('日文閱讀');
   await waitText('N5 分級短文');
   await clickText('日本の秋');
@@ -358,13 +377,13 @@ try {
   const listURL = await evaluate('location.pathname + location.search');
   const scroll = await evaluate('window.scrollY');
   await click('.word-row');
-  await waitText('← 詞庫');
-  await clickText('← 詞庫');
+  await until(() => evaluate('document.querySelector("button.back")?.textContent.trim() === "詞庫"'), 'missing dictionary back action');
+  await click('button.back');
   await waitText('下一頁');
   assert.equal(await evaluate('location.pathname + location.search'), listURL);
   assert.ok(Math.abs(await evaluate('window.scrollY') - scroll) < 5, 'on-screen return lost scroll');
   await click('.word-row');
-  await waitText('← 詞庫');
+  await until(() => evaluate('document.querySelector("button.back")?.textContent.trim() === "詞庫"'), 'missing dictionary back action');
   await evaluate('history.back()');
   await waitText('下一頁');
   assert.equal(await evaluate('location.pathname + location.search'), listURL);
@@ -373,7 +392,9 @@ try {
 
   await goto('/ui/home');
   await waitText('訓練主題');
-  await openMoreTools();
+  await click('.more > summary');
+  await waitText('關於與資料來源');
+  await click('.more > summary');
   await clickText('五十音');
   await waitText('我不知道');
   assert.equal(await evaluate('document.querySelector(".round-auto input").checked'), false, 'new account must default to manual advancement');
@@ -430,7 +451,15 @@ try {
   await goto('/ui/home');
   await waitText('Today’s plan');
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  await checkHomeNavigation();
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English home overflow at 320');
+  await evaluate('sessionStorage.noConversation = "1"');
+  await reload();
+  await waitText('Japanese Reading');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".activity")].map(b => b.innerText.trim())'), ['Japanese Reading']);
+  assert.equal(await evaluate('document.querySelector(".day") === null'), true, 'unexpected daily plan');
+  await checkHomeNavigation();
+  await evaluate('sessionStorage.removeItem("noConversation")');
   await goto('/ui/preferences');
   await waitText('Auto-play audio');
   await click('input[type="radio"][value="zh-TW"]');
