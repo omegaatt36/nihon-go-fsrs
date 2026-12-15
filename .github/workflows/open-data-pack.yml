@@ -2,7 +2,7 @@ name: Open data pack
 
 # Builds the open-licensed Data Pack from the live upstream sources (EDRDG
 # JMdict and KANJIDIC2, open-anki-jlpt-decks, Tatoeba) once a week and checks
-# that the app starts on it and serves its content, so an upstream format
+# that the app loads it and serves its content, so an upstream format
 # change shows up here before anyone builds a pack by hand.
 on:
   schedule:
@@ -77,14 +77,16 @@ jobs:
       - name: Build en pack
         run: task pack-open DATA_DIR=tmp/open-pack-en -- --lang=en --cache-dir="$CACHE_DIR"
 
-      - name: Build web binary
-        run: go build -o build/web ./cmd/web
-
+      # go test runs in the package directory, so the pack path is absolute.
       - name: Smoke-test zh-TW pack
-        run: scripts/smoke-data-pack.sh build/web tmp/open-pack-zh-TW
+        run: go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+        env:
+          NIHONGO_SMOKE_DATA_DIR: ${{ github.workspace }}/tmp/open-pack-zh-TW
 
       - name: Smoke-test en pack
-        run: scripts/smoke-data-pack.sh build/web tmp/open-pack-en
+        run: go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+        env:
+          NIHONGO_SMOKE_DATA_DIR: ${{ github.workspace }}/tmp/open-pack-en
 
       # Only the generated packs, which hold open data and their ATTRIBUTION.md;
       # the raw upstream archives stay in the cache.
