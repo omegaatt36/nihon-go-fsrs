@@ -56,7 +56,7 @@ time it starts.
 | Particle cloze | example sentence with one particle blanked | active when `particles.json` is provided in `--data-dir` |
 | Sentence cloze | example sentence with its headword blanked | active when `cloze.json` is provided in `--data-dir` |
 | Textbook sentences | an imported textbook sentence's translation → Japanese sentence | learner-imported course JSON or `NIHONGO_COURSES_DIR` |
-| Textbook grammar | a textbook sentence with a grammar point blanked → form that fills it | active when `grammar/*.json` rules match the imported course's book title |
+| Grammar | a sentence with a grammar point blanked → form that fills it, with a short explanation after the answer | built-in `StarterGrammar` (34 N5 points with original en / zh-TW explanations) filled with Tatoeba sentences from `grammar-examples.json`; plus `grammar/*.json` rules that match an imported course's book title |
 | Word order | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
 | Numbers and counters | written number → reading (`3本 → さんぼん`, `4時 → よじ`, `300 → さんびゃく`) | built-in rules in `internal/domain/counter.go` |
 | Kanji | kanji → reading · meaning and readings → pick the kanji · write the kanji by hand (self-graded) | built-in `StarterKanji` (~100 N5 kanji) merged with optional `kanji.json` |
@@ -84,8 +84,8 @@ Without any external files, `nihon-go-fsrs` boots cleanly with:
 - Built-in N5 分級短文 (12 original graded passages) + Global Voices 日本語 RSS (CC BY 3.0)
 - User-imported textbook courses (`我的課本`) and sentence / word-order drills
 
-When `particles.json`, `cloze.json`, or matching `grammar/*.json` rules are
-absent, those optional drills are omitted cleanly from the home cards, queues,
+When `particles.json`, `cloze.json`, `grammar-examples.json`, or matching
+`grammar/*.json` rules are absent, those optional drills are omitted cleanly from the home cards, queues,
 and settings without affecting other drills.
 
 ### Data Pack Layout (`--data-dir` / `NIHONGO_DATA_DIR`)
@@ -100,6 +100,7 @@ of these optional UTF-8 JSON files:
 | `particles.json` | `[]domain.ParticleSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation`) | Particle fill-in-the-blank drill items |
 | `cloze.json` | `[]domain.ClozeSentence` (`Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation`) | Sentence headword cloze drill items |
 | `kana-audio.json` | `map[string]string` (`{"あ": "abc123.mp3", ...}`) | Maps each hiragana key to its `.mp3` filename under `NIHONGO_AUDIO_DIR/kana/` |
+| `grammar-examples.json` | `[]domain.GrammarExampleSet` (`key` of a `StarterGrammar` point, `examples[]` with `ja`, `en`, `zh`, `source`, `license`, `id`, `author`, `en_id`, `en_author`, `zh_id`, `zh_author`) | Example sentences for the built-in N5 grammar points; each sentence keeps its source, licence and Tatoeba IDs so it can be credited or removed. Written by `task pack-open` |
 | `grammar/*.json` | `domain.GrammarBookFile` (`book`, `points[]` with `key`, `lesson`, `title`, `pattern`, `note`, `blanks[]` regex strings, `options[]`, `alike[][]`) | Regex-based blanking rules matched to imported courses by `book` title |
 | `reading-sources.json` | `[]reading.Source` (`ID`, `Name`, `URL`, `FeedURL`, `License`, `Notice`, `AutoRuby`) | Appends extra `https://` RSS reading sources after built-in `n5` and `globalvoices` (`n5` and `globalvoices` cannot be overridden) |
 
@@ -123,7 +124,8 @@ application source):
 
 ```sh
 # 1. Download JMdict, KANJIDIC2, open-anki-jlpt-decks CSVs, and Tatoeba archives,
-#    then build words.json, kanji.json, particles.json, cloze.json, and ATTRIBUTION.md
+#    then build words.json, kanji.json, particles.json, cloze.json,
+#    grammar-examples.json, and ATTRIBUTION.md
 task pack-open
 # Optional Traditional Chinese preference (OpenCC s2twp + Tatoeba cmn when linked):
 # task pack-open -- --lang=zh-TW
