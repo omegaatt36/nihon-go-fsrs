@@ -154,6 +154,12 @@ export interface Track {
   Course?: CourseTrack;
 }
 
+export interface Mission {
+  ID: string;
+  Pattern: string;
+  Targets: { Text: string; Weak: boolean; Due: boolean; Wrong: number }[];
+}
+
 export interface HomeData {
 	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
 	TodayAnswers: number;
@@ -594,7 +600,8 @@ export type Envelope =
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }
-  | { view: 'preferences' | 'live'; data: null }
+  | { view: 'preferences'; data: null }
+  | { view: 'live'; data: { Missions: Mission[]; Selected: string } }
   | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable'; data: null }
   | { view: QuestionView; data: Question }
   | { view: ResultView; data: Result }

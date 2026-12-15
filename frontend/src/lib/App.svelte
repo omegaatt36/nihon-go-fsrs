@@ -115,7 +115,7 @@
     {:else if screen.view === 'reminder'}<Reminder data={screen.data} />
     {:else if screen.view === 'admin'}<Admin data={screen.data} />
     {:else if screen.view === 'about'}<About data={screen.data} />
-    {:else if screen.view === 'live'}<Live />
+    {:else if screen.view === 'live'}<Live data={screen.data} />
     {:else if screen.view === 'role_play'}<RolePlay data={screen.data} />
     {:else}
       <section class="center">
