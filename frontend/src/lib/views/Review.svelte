@@ -17,6 +17,9 @@
         <span lang="ja">{localizedReviewLabel(entry.Label, app.locale)}</span>
         <small class="muted"><b class="bad-text">{app.t('review.wrongCount', { count: entry.Wrong })}</b> · {app.t('review.correctCount', { count: entry.Correct })} →</small>
       </button>
+      {#if entry.DetailHref}
+        <button class="btn ghost review-detail" disabled={app.pending} onclick={() => app.go(entry.DetailHref ?? '')}>{data.MnemonicAvailable ? app.t('review.detailMnemonic') : app.t('review.detail')}</button>
+      {/if}
     {:else}
       <p class="muted small">{app.t('review.empty')}</p>
     {/each}
