@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import type { Mission } from '../models';
   import { app } from '../controller.svelte';
   import type { MessageKey } from '../i18n';
   import LiveReviewCard from '../components/LiveReviewCard.svelte';
@@ -28,8 +29,11 @@
   const remainingParts = $derived(splitClock(app.t('live.remaining')));
   const retryParts = $derived(splitClock(app.t('live.retryAfter')));
 
-  const missions = ['cafe', 'convenience_store', 'directions', 'self_intro', 'shopping', 'train', 'weekend_plans'];
+  let { data }: { data: { Missions: Mission[]; Selected: string } } = $props();
   let mission = $state('');
+  onMount(() => { mission = data.Selected; });
+  const recommended = $derived(data.Missions[0]);
+  const plan = $derived(data.Missions.find(p => p.ID === mission));
   let hide = $state(false);
   const sceneText = (id: string, field: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${field}` as MessageKey);
 
@@ -73,14 +77,31 @@
 <p class="muted center">{app.t('live.subtitle')}</p>
 
 <section class="card voice-panel" aria-label={app.t('live.panelAria')}>
+  {#if recommended && !running && mission !== recommended.ID}
+    <button class="btn block" onclick={() => { mission = recommended.ID; status = null; }}>
+      {app.t('live.suggested')} · {sceneText(recommended.ID, 'title')}
+    </button>
+  {/if}
   <label class="field">{app.t('live.mission')}
     <select bind:value={mission} disabled={running} onchange={() => { status = null; }}>
       <option value="">{app.t('live.free')}</option>
-      {#each missions as id}<option value={id}>{sceneText(id, 'title')}</option>{/each}
+      {#each data.Missions as item}<option value={item.ID}>{sceneText(item.ID, 'title')}</option>{/each}
     </select>
   </label>
   {#if mission}
     <p>{sceneText(mission, 'goal')}</p>
+    {#if plan}
+      <details>
+        <summary>{app.t('live.targets')} · {plan.Targets.length} · <span lang="ja">{plan.Pattern}</span></summary>
+        {#each plan.Targets as target}
+          <p><strong lang="ja">{target.Text}</strong>
+            {#if target.Weak}<span class="chip">{app.t('live.weak')}</span>{/if}
+            {#if target.Due}<span class="chip">{app.t('live.due')}</span>{/if}
+            {#if target.Wrong}<small>{app.t('live.misses', { n: target.Wrong })}</small>{/if}
+          </p>
+        {/each}
+      </details>
+    {/if}
     <p class="hint">{app.t('live.opening')}</p>
     <p class="hint">{app.t('live.startersPrivacy')}</p>
   {/if}
