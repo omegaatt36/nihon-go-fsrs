@@ -1,0 +1,100 @@
+name: Open data pack
+
+# Builds the open-licensed Data Pack from the live upstream sources (EDRDG
+# JMdict and KANJIDIC2, open-anki-jlpt-decks, Tatoeba) once a week and checks
+# that the app starts on it and serves its content, so an upstream format
+# change shows up here before anyone builds a pack by hand.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      upload_pack:
+        description: "Keep the generated packs as a workflow artifact for 7 days"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-data-pack
+  cancel-in-progress: false
+
+jobs:
+  build-and-smoke-test:
+    # Forks would download the same archives again; only the upstream repo runs
+    # the schedule.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'omegaatt36/nihon-go-fsrs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CACHE_DIR: tmp/jmdict-cache
+      TASK_VERSION: v3.55.0
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Read Go version from go.mod
+        id: goversion
+        run: echo "version=$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ steps.goversion.outputs.version }}
+
+      - name: Install go-task
+        run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
+
+      # One cache entry per ISO week: the scheduled run downloads each upstream
+      # archive once, and manual reruns in the same week reuse it instead of
+      # fetching from EDRDG and Tatoeba again.
+      - name: Name this week's source cache
+        id: week
+        run: echo "key=open-sources-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore upstream archives
+        id: restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: ${{ steps.week.outputs.key }}
+
+      # zh-TW needs every archive the English pack needs plus Tatoeba's Mandarin
+      # sentences, so building it first downloads everything once; the English
+      # pack then builds from the same cache with no further downloads.
+      - name: Build zh-TW pack
+        run: task pack-open DATA_DIR=tmp/open-pack-zh-TW -- --lang=zh-TW --cache-dir="$CACHE_DIR"
+
+      - name: Save upstream archives
+        if: always() && steps.restore.outputs.cache-hit != 'true' && hashFiles('tmp/jmdict-cache/**') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: ${{ steps.week.outputs.key }}
+
+      - name: Build en pack
+        run: task pack-open DATA_DIR=tmp/open-pack-en -- --lang=en --cache-dir="$CACHE_DIR"
+
+      - name: Build web binary
+        run: go build -o build/web ./cmd/web
+
+      - name: Smoke-test zh-TW pack
+        run: scripts/smoke-data-pack.sh build/web tmp/open-pack-zh-TW
+
+      - name: Smoke-test en pack
+        run: scripts/smoke-data-pack.sh build/web tmp/open-pack-en
+
+      # Only the generated packs, which hold open data and their ATTRIBUTION.md;
+      # the raw upstream archives stay in the cache.
+      - name: Upload packs
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_pack
+        uses: actions/upload-artifact@v6
+        with:
+          name: open-data-pack
+          path: |
+            tmp/open-pack-zh-TW
+            tmp/open-pack-en
+          retention-days: 7
+          if-no-files-found: error

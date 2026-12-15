@@ -148,6 +148,18 @@ KANJIDIC2 still uses the pre-2010 four-level JLPT lists, so old level 2 maps to
 N2 and no kanji is tagged N3. The EDRDG licence asks apps to credit KANJIDIC2;
 the generated `ATTRIBUTION.md` does so for the pack.
 
+The `Open data pack` GitHub Actions workflow builds this pack (`en` and
+`zh-TW`) from the live upstream sources every Monday, and can be run by hand.
+It checks each pack with `scripts/smoke-data-pack.sh`, which starts the web app
+on the pack and confirms it serves words, kanji, particle and cloze questions.
+The pack is never committed or published as a release. To check a pack you
+built yourself:
+
+```sh
+go build -o build/web ./cmd/web
+scripts/smoke-data-pack.sh build/web ./tmp/open-pack
+```
+
 ### Option 2: Personal Anki Decks & Local VOICEVOX Audio
 
 ```sh
