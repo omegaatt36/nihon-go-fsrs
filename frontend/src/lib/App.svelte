@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { app } from './controller.svelte';
   import { htmlLang } from './i18n';
+  import Icon from './components/Icon.svelte';
   import About from './views/About.svelte';
   import Admin from './views/Admin.svelte';
   import Browse from './views/Browse.svelte';
@@ -53,17 +54,17 @@
 <main aria-busy={app.pending}>
   {#if app.inDrill}
     <div class="roundbar">
-      <button class="icon" aria-label={app.t('app.round.endAria')} onclick={() => app.back()}>✕</button>
+      <button class="icon" aria-label={app.t('app.round.endAria')} onclick={() => app.back()}><Icon name="close" /></button>
       {#if limit}
         <div class="bar" role="progressbar" aria-label={app.t('app.round.progressAria')} aria-valuemin="0" aria-valuemax={limit} aria-valuenow={app.tally.total}>
           <span style:width="{Math.min(100, (app.tally.total / limit) * 100)}%"></span>
         </div>
       {:else}<span class="spacer"></span>{/if}
       <span class="count">{app.tally.total}{limit ? ` / ${limit}` : ''}</span>
-      {#if app.tally.streak > 1}<span class="chip streak" title={app.t('app.round.streakTitle')}>🔥 {app.tally.streak}</span>{/if}
+      {#if app.tally.streak > 1}<span class="chip streak" title={app.t('app.round.streakTitle')}><Icon name="streak" /> {app.tally.streak}</span>{/if}
     </div>
   {:else if hasBack && !app.nativeBack}
-      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}>← {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
+      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}><Icon name="back" /> {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
   {/if}
 
   {#if app.loggedIn && (['params', 'preferences'].includes(screen.view) || (screen.view === 'home' && app.preferenceStatus === 'failed'))}
@@ -78,7 +79,7 @@
   {#if app.error}
     <div class="toast" role="alert">
       <span>{app.error}</span>
-      <button class="icon" aria-label={app.t('app.close')} onclick={() => (app.error = '')}>×</button>
+      <button class="icon" aria-label={app.t('app.close')} onclick={() => (app.error = '')}><Icon name="close" /></button>
     </div>
   {/if}
 

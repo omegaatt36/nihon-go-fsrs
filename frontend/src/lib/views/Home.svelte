@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
@@ -34,7 +35,7 @@
 
 <header class="home-head">
   <h1 class="brand">nihon<span>-go-fsrs</span></h1>
-  {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}>{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
+  {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}><Icon name="streak" />{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
 {#if data.Day}
@@ -71,6 +72,13 @@
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('home.progress.reload')}</button>
   </section>
 {/if}
+
+<nav class="tiles" aria-label={app.t('home.shortcuts')}>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><Icon name="target" />{app.t('home.tiles.review')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><Icon name="stats" />{app.t('home.tiles.stats')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><Icon name="book" />{app.t('home.tiles.browse')}</button>
+  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><Icon name="settings" />{app.t('home.tiles.preferences')}</button>
+</nav>
 
 {#if track}
   <section class="focus" aria-labelledby="focus-title">
@@ -140,16 +148,28 @@
   </section>
 {/if}
 
-<nav class="tiles">
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><span aria-hidden="true">🎯</span>{app.t('home.tiles.review')}</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><span aria-hidden="true">📊</span>{app.t('home.tiles.stats')}</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><span aria-hidden="true">📚</span>{app.t('home.tiles.browse')}</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><span aria-hidden="true">⚙</span>{app.t('home.tiles.preferences')}</button>
-</nav>
+<section aria-labelledby="activities-title">
+  <h2 class="section-title" id="activities-title">{app.t('home.activities')}</h2>
+  <div class="grouped-list">
+    <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/reading')}>
+      <Icon name="reading" />{app.t('home.tools.reading')}<Icon name="next" />
+    </button>
+    {#if data.LiveAvailable}
+      <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/live')}>
+        <Icon name="mic" />{app.t('home.tools.live')}<Icon name="next" />
+      </button>
+    {/if}
+    {#if data.RolePlayAvailable}
+      <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/role-play')}>
+        <Icon name="chat" />{app.t('home.tools.rolePlay')}<Icon name="next" />
+      </button>
+    {/if}
+  </div>
+</section>
 
 <section aria-labelledby="drills-title">
   <h2 class="section-title" id="drills-title">{app.t('home.drills.title')}</h2>
-  <div class="drills">
+  <div class="drills grouped-list">
     {#each data.Cards as card}
       {@const title = app.kindTitle(card.Kind)}
       <article class="drill">
@@ -164,7 +184,7 @@
           </span>
           {#if card.Due.Show && card.Due.Count > 0}<span class="chip due">{app.t('home.drills.dueChip', { count: card.Due.Count })}</span>{/if}
         </button>
-        <button class="drill-gear" aria-label={app.t('home.drills.settingsAria', { title })} disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}>⚙</button>
+        <button class="drill-gear" aria-label={app.t('home.drills.settingsAria', { title })} disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}><Icon name="settings" /></button>
       </article>
     {/each}
   </div>
@@ -173,13 +193,12 @@
 <details class="card more">
   <summary>{app.t('home.moreTools')}</summary>
 
-  <div class="more-tools">
-    {#if data.MockAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/mock?set=n5')}>{app.t('home.tools.mock')}</button>{/if}
-    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/reading')}>{app.t('home.tools.reading')}</button>
-    {#if data.CoursesAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('home.tools.courses')}</button>{/if}
-    {#if data.LiveAvailable}<button class="btn block" onclick={() => app.go('/ui/live')}>{app.t('home.tools.live')}</button>{/if}
-    {#if data.RolePlayAvailable}<button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/role-play')}>{app.t('home.tools.rolePlay')}</button>{/if}
-  </div>
+  {#if data.MockAvailable || data.CoursesAvailable}
+    <div class="more-tools">
+      {#if data.MockAvailable}<button class="btn" disabled={app.pending} onclick={() => app.go('/ui/mock?set=n5')}>{app.t('home.tools.mock')}</button>{/if}
+      {#if data.CoursesAvailable}<button class="btn" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('home.tools.courses')}</button>{/if}
+    </div>
+  {/if}
 
   {#if data.PlanAvailable && data.Plan}
     {@const plan = data.Plan}

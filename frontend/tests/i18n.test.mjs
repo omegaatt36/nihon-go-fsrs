@@ -67,8 +67,8 @@ test('detectLocale respects explicit pref, Telegram language_code, and browser l
 });
 
 test('formatMessage interpolates placeholders and leaves unknown placeholders intact', () => {
-  assert.equal(formatMessage('en', 'home.streak', { count: 7 }), '🔥 7 d');
-  assert.equal(formatMessage('zh-TW', 'home.streak', { count: 7 }), '🔥 7 天');
+  assert.equal(formatMessage('en', 'home.streak', { count: 7 }), '7 d');
+  assert.equal(formatMessage('zh-TW', 'home.streak', { count: 7 }), '7 天');
   assert.equal(formatMessage('en', 'browse.summary', { total: 100, page: 2, totalPages: 5 }), '100 words · Page 2 / 5');
 });
 

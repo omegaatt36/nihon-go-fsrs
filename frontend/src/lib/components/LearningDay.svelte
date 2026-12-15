@@ -68,9 +68,9 @@
   .day { display: grid; gap: .5rem; margin: 0 0 1rem; }
   .day .btn { margin: .25rem 0 0; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-  h2 { margin: 0; font-size: 1.12rem; }
+  h2 { margin: 0; font-size: var(--text-heading); }
   small { color: var(--ink-2); }
-  .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; align-items: center; gap: .25rem .6rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: .45rem .55rem; border-radius: .65rem; cursor: pointer; }
+  .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; align-items: center; gap: .25rem .6rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: .45rem .55rem; border-radius: var(--radius-control); cursor: pointer; }
   .step:disabled { cursor: default; opacity: 1; }
   .label { display: grid; overflow-wrap: anywhere; gap: .15rem; }
   .marker { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: .85rem; font-weight: 700; }
@@ -78,6 +78,6 @@
   .step[aria-current] .marker { background: var(--accent); color: var(--accent-ink); }
   .step[aria-current] .bar { background: var(--surface); }
   .complete { background: var(--good-soft); color: var(--good); }
-  .count { font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .count { font-size: var(--text-label); font-variant-numeric: tabular-nums; }
   .bar { grid-column: 2 / -1; }
 </style>
