@@ -40,6 +40,11 @@ beginner words, ~100 N5 kanji and the graded readings; see
 | empty `ALLOWED_TELEGRAM_IDS` | Anyone, as a temporary guest (guest progress is purged and cannot be moved to an account) |
 | `cmd/web --dev-mode` | The dev user, with a login code printed in the terminal |
 
+When `ALLOWED_TELEGRAM_IDS` is set, audio clips under `/ui/static/audio/` are
+served only to a signed-in session as well, so the files in `NIHONGO_AUDIO_DIR`
+are not open to anyone who guesses a path. With the list empty they stay
+public, as before.
+
 Without `BOT_TOKEN` the app runs in web-only mode. Set `BOT_LOCALE=zh-TW`
 to make Traditional Chinese the bot's default for learners who never picked a
 language (default `en`). The bot refreshes its Telegram command menu every
