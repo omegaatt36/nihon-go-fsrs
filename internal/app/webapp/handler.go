@@ -221,7 +221,7 @@ func newHandler(p Params) (*Handler, error) {
 		otp:               p.OTP,
 		codeSignIn:        p.CodeSignIn,
 		localUserID:       p.LocalUserID,
-		audio:             newAudioHandler(p.AudioDir),
+		audio:             newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
 		adminStatus:       p.AdminReminderStatus,
 		adminTrigger:      p.AdminReminderTrigger,
 		reminderSettings:  p.ReminderSettings,
@@ -320,8 +320,25 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/", h.serveFrontend)
 	h.registerAPIRoutes(mux)
 	mux.HandleFunc("GET /ui/health", h.handleHealth)
-	mux.Handle("GET /ui/static/audio/", h.audio)
+	mux.HandleFunc("GET /ui/static/audio/", h.serveAudio)
 	serveFrontendAssets(mux)
+}
+
+// serveAudio serves clips from NIHONGO_AUDIO_DIR. When ALLOWED_TELEGRAM_IDS
+// restricts who may sign in, the clips need a signed-in session too, so a
+// deployment's audio is not open to anyone who guesses a path. An open
+// deployment keeps serving them without one.
+func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {
+	if h.allowlist.Unrestricted() {
+		h.audio.ServeHTTP(w, r)
+		return
+	}
+	if _, ok := h.sessionUserID(r); !ok {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		return
+	}
+	h.audio.ServeHTTP(w, r)
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {

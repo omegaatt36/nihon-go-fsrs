@@ -181,7 +181,7 @@ func main() {
 				Name:        "allowed-telegram-ids",
 				Sources:     cli.EnvVars("ALLOWED_TELEGRAM_IDS"),
 				Destination: &allowedTelegramIDs,
-				Usage:       "comma-separated Telegram user IDs permitted to use the Mini App (empty = unrestricted, no limit)",
+				Usage:       "comma-separated Telegram user IDs permitted to use the Mini App; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
 			},
 			&cli.StringFlag{
 				Name:        "admin-telegram-id",

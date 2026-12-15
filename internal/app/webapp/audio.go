@@ -18,6 +18,9 @@ type audioHandler struct {
 	// root is nil when no usable directory is configured; every request then
 	// 404s with a single log line for the whole server, not per path.
 	root fs.FS
+	// private marks clips as per-user so shared caches such as a CDN or an
+	// ingress cache do not hand them to visitors who are not signed in.
+	private bool
 
 	mu     sync.Mutex
 	logged map[[sha256.Size]byte]bool
@@ -42,6 +45,14 @@ func newAudioHandler(dir string) *audioHandler {
 	return h
 }
 
+// newPrivateAudioHandler is newAudioHandler with the clips cached per user
+// when private is true.
+func newPrivateAudioHandler(dir string, private bool) *audioHandler {
+	h := newAudioHandler(dir)
+	h.private = private
+	return h
+}
+
 func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasSuffix(r.URL.Path, ".mp3") && !strings.HasSuffix(r.URL.Path, ".json") {
 		http.NotFound(w, r)
@@ -60,7 +71,11 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, ".mp3") {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		visibility := "public"
+		if h.private {
+			visibility = "private"
+		}
+		w.Header().Set("Cache-Control", visibility+", max-age=31536000, immutable")
 	}
 	http.StripPrefix(audioURLPrefix, http.FileServerFS(h.root)).ServeHTTP(w, r)
 }
