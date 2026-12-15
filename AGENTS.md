@@ -22,7 +22,7 @@ work is done:
 |---|---|
 | `task` | vet + test — the default verification for any Go change |
 | `task fmt` | format (golangci-lint fmt: gofumpt + goimports + gci) and `go mod tidy` |
-| `task lint` | golangci-lint run |
+| `task lint` | golangci-lint run (CI pins v2.16.0 built with the go.mod toolchain; match it with `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0`) |
 | `task build` | build SvelteKit, then both static binaries into `build/` |
 | `task frontend` | npm ci, Svelte/TS check, tests, static build |
 | `task frontend-verify` | rebuild and compare all committed frontend output |
