@@ -170,7 +170,7 @@
   .role-play-scene { display: grid; gap: .25rem; text-align: left; font: inherit; color: inherit; cursor: pointer; margin: 0; }
   .role-play-head { display: grid; gap: .35rem; }
   .role-play-toggle { display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
-  .role-play-log { max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; padding: .25rem; }
+  .role-play-log { max-height: min(55dvh, var(--tg-viewport-height, 100dvh) * .55); overflow-y: auto; overflow-wrap: anywhere; padding: .25rem; }
   .role-play-log > div { padding: .6rem .8rem; border-radius: var(--radius); max-width: 88%; }
   .role-play-log > div p { margin: .15rem 0; padding: 0; max-width: none; background: none; border: 0; }
   .role-play-log .empty { text-align: center; max-width: 100%; }

@@ -212,11 +212,20 @@ To add a language via PR or connect [Hosted Weblate](https://hosted.weblate.org)
 - **Check flags**: `python-brace-format` (matches `{param}` placeholders)
 - **Verification**: `npm --prefix frontend run test` enforces sorted keys, 100% key parity, non-empty values, and matching `{placeholder}` variables across all catalogs.
 
+## Telegram Mini App
+
+The app follows Telegram theme changes and uses native Back where supported.
+Minimizing ends Live and releases the microphone. Start a new conversation
+to resume. A local shadowing take stops and remains available for replay on
+the current sentence. An unfinished pronunciation check is discarded.
+
 ## Daily learning plan
 
 Home suggests five drill answers, three distinct N5 shadowing sentences on
 recording-capable devices, and one spoken exchange when Live is available.
 The next action respects selected review kinds and the active study track.
+Starting drills from the plan limits the round to the remaining answers
+(or fewer available reviews). Regular drills keep your saved session length.
 The reading round favors due sentences, then unseen ones. A speaking goal
 counts when both sides have a saved turn in a mission started that local day.
 These are participation goals, independent of mastery and the new-card cap.

@@ -54,7 +54,13 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   };
-  const text = () => evaluate('document.body.innerText');
+  const reload = async () => {
+    // Do not let waitText match the old document while a reload is in flight.
+    const before = await evaluate('performance.timeOrigin');
+    await send('Page.reload');
+    await until(() => evaluate(`performance.timeOrigin !== ${before} && document.readyState === "complete"`).catch(() => false), 'reload did not complete');
+  };
+  const text = () => evaluate('document.body?.innerText ?? ""');
   const waitText = value => until(async () => (await text()).includes(value), `missing UI text: ${value}`);
   const click = async selector => {
     assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.click(); return true; })()`), `missing ${selector}`);
@@ -96,12 +102,30 @@ try {
       }
     };
     window.fetch = async (...args) => {
+      if (sessionStorage.testTelegram && String(args[0]).endsWith('/api/bootstrap')) {
+        const payload = await (await originalFetch(...args)).json();
+        payload.data.DevMode = false;
+        const events = new EventTarget();
+        window.Telegram = { WebApp: {
+          ready() {}, expand() {}, initData: 'fixture', colorScheme: 'dark', isVersionAtLeast: () => true,
+          onEvent: (name, fn) => events.addEventListener(name, fn),
+          offEvent: (name, fn) => events.removeEventListener(name, fn),
+          emit: name => events.dispatchEvent(new Event(name)),
+          BackButton: {
+            show() { this.visible = true; }, hide() { this.visible = false; },
+            onClick(fn) { this.press = fn; }, offClick() { delete this.press; }
+          }
+        } };
+        document.documentElement.style.setProperty('--tg-safe-area-inset-top', '24px');
+        document.documentElement.style.setProperty('--tg-content-safe-area-inset-top', '16px');
+        return new Response(JSON.stringify(payload));
+      }
       if (String(args[0]).includes('/api/live-token') && window.limitNextLive) {
         window.limitNextLive = false;
         return new Response('{}', {status: 429, headers: {'Retry-After': '2'}});
       }
       if (String(args[0]).includes('/api/live-token')) return new Response(JSON.stringify({token: 'fake', model: 'fake', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString()}));
-      if (String(args[0]).endsWith('/api/live')) return new Response(JSON.stringify({view: 'live', data: null}));
+      if (String(args[0]).endsWith('/api/live')) return new Response(JSON.stringify({view: 'live', data: { Selected: '', Missions: [{ ID: 'cafe', Pattern: '〜をください', Targets: [] }] }}));
       if (window.failPreferences && String(args[0]).includes('/api/preferences') && args[1]?.method === 'POST') return new Response('{}', {status: window.failPreferences});
       if (String(args[0]).includes('/api/reading/ask')) {
         window.lastReadingQuestion = Object.fromEntries(args[1].body);
@@ -161,7 +185,18 @@ try {
   await clickText('以訪客開始');
   await waitText('訓練主題');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'mobile horizontal overflow');
-  console.log('PASS fresh guest and mobile home');
+  await waitText('今日學習計畫');
+  for (const width of [320, 375, 430, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 680, deviceScaleFactor: 1, mobile: true });
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'home overflow at ' + width);
+    assert.ok(await evaluate('document.querySelector(".day .primary").getBoundingClientRect().bottom < innerHeight'), 'daily action below fold at ' + width);
+  }
+  await click('.day .primary');
+  await waitText('我不知道');
+  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*5/);
+  await click('[aria-label="結束本回合"]');
+  await waitText('今日學習計畫');
+  console.log('PASS mobile home widths and five-question daily entry');
 
   await openMoreTools();
   await clickText('日文閱讀');
@@ -173,7 +208,7 @@ try {
   assert.equal(await evaluate('document.querySelectorAll(".reading-text ruby rt").length'), 0, 'ruby toggle failed');
   await clickText('下一句');
   await waitText('目前選擇第 2 / 2 句');
-  await send('Page.reload');
+  await reload();
   await waitText('目前選擇第 2 / 2 句');
   assert.equal(await evaluate('document.querySelectorAll(".reading-text ruby rt").length'), 0, 'ruby preference lost after reload');
   await clickText('上一句');
@@ -252,6 +287,9 @@ try {
   await clickText('重新嘗試');
   await waitText('新しい会話を始めましょう。');
   assert.ok(!(await text()).includes('こんにちは。一緒に練習しましょう。'), 'a successful restart kept the previous transcript');
+  await evaluate('window.liveTrack.stopped = false; window.dispatchEvent(new Event("pagehide"))');
+  await waitText('對話已結束');
+  assert.equal(await evaluate('window.liveTrack.stopped'), true, 'background left the microphone active');
   await clickText('首頁');
   console.log('PASS Live countdown, mute, rejected restart, transcript replacement and microphone cleanup (fake upstream)');
 
@@ -260,7 +298,7 @@ try {
   await evaluate('window.failPreferences = 500');
   await click('input[type=checkbox]');
   await waitText('尚未同步');
-  await send('Page.reload');
+  await reload();
   await waitText('設定已儲存至帳號');
   assert.equal(await evaluate('document.querySelector("input[type=checkbox]").checked'), false, 'pending settings lost on reload');
   await evaluate('window.failPreferences = 401');
@@ -331,7 +369,7 @@ try {
   await click('[aria-label="結束本回合"]');
   await waitText('本回合結算');
   await clickText('回首頁');
-  await waitText('今天已練習');
+  await waitText('今日學習計畫');
   console.log('PASS wrong answer, reduced-motion auto-next, summary, retry, home guidance');
 
   await goto('/ui/courses');
@@ -359,11 +397,40 @@ try {
   await waitText('介面語言');
   await click('input[type="radio"][value="en"]');
   await waitText('Auto-play audio');
-  await send('Page.reload');
+  await reload();
+  await waitText('Auto-play audio');
+  await goto('/ui/home');
+  await waitText('Today’s plan');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English home overflow at 320');
+  await goto('/ui/preferences');
   await waitText('Auto-play audio');
   await click('input[type="radio"][value="zh-TW"]');
   await waitText('自動播放語音');
+  await waitText('設定已儲存至帳號');
   console.log('PASS direct SPA routes, kanji leak check, mock keyboard flow, and i18n switch');
+
+  await evaluate('sessionStorage.testTelegram = "yes"');
+  await goto('/ui/live');
+  await waitText('AI 日語對話');
+  assert.ok(await evaluate('Telegram.WebApp.BackButton.visible && !document.querySelector("button.back")'), 'duplicated native navigation');
+  assert.ok(await evaluate('document.documentElement.classList.contains("dark")'), 'Telegram dark mode missing');
+  assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector("main")).paddingTop) >= 40'), 'Telegram top insets missing');
+  await evaluate('Telegram.WebApp.colorScheme = "light"; Telegram.WebApp.emit("themeChanged")');
+  assert.equal(await evaluate('document.documentElement.classList.contains("dark")'), false, 'Telegram theme did not change');
+  await evaluate('window.originalMic = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); }');
+  await clickText('開始語音對話');
+  await waitText('無法取得麥克風');
+  await evaluate('navigator.mediaDevices.getUserMedia = window.originalMic');
+  await clickText('重新嘗試');
+  await waitText('こんにちは。一緒に練習しましょう。');
+  await evaluate('Telegram.WebApp.emit("deactivated")');
+  await waitText('對話已結束');
+  assert.ok(await evaluate('window.liveTrack.stopped'), 'minimizing Telegram did not stop the mic');
+  await evaluate('Telegram.WebApp.BackButton.press()');
+  await waitText('今日學習計畫');
+  assert.equal(await evaluate('Telegram.WebApp.BackButton.visible'), false, 'native back still visible on home');
+  console.log('PASS simulated Telegram safe area, theme, back, microphone denial, retry and minimize');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {

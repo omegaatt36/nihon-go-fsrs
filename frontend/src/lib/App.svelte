@@ -62,11 +62,11 @@
       <span class="count">{app.tally.total}{limit ? ` / ${limit}` : ''}</span>
       {#if app.tally.streak > 1}<span class="chip streak" title={app.t('app.round.streakTitle')}>🔥 {app.tally.streak}</span>{/if}
     </div>
-  {:else if hasBack}
+  {:else if hasBack && !app.nativeBack}
       <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}>← {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
   {/if}
 
-  {#if app.loggedIn && ['home', 'params', 'preferences'].includes(screen.view)}
+  {#if app.loggedIn && (['params', 'preferences'].includes(screen.view) || (screen.view === 'home' && app.preferenceStatus === 'failed'))}
     <p class="hint" role="status" aria-live="polite">
       {#if app.preferenceStatus === 'saving'}{app.t('app.prefs.saving')}
       {:else if app.preferenceStatus === 'saved'}{app.t('app.prefs.saved')}

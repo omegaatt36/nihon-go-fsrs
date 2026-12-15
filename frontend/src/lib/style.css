@@ -3,6 +3,10 @@
    Dark mode is a class on <html>: Telegram's own scheme decides it inside the
    WebView, the OS setting everywhere else (see telegram.ts). */
 :root {
+  --inset-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --inset-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  --inset-left: calc(max(env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px)) + var(--tg-content-safe-area-inset-left, 0px));
+  --inset-right: calc(max(env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px)) + var(--tg-content-safe-area-inset-right, 0px));
   --font: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --font-ja: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', var(--font);
 
@@ -68,7 +72,7 @@ body {
   line-height: 1.6;
 }
 :lang(ja) { font-family: var(--font-ja); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }
 p { overflow-wrap: anywhere; }
 p + p { margin-top: 0.5rem; }
@@ -87,9 +91,9 @@ small, .small { font-size: 0.8rem; }
 
 main {
   max-width: 30rem;
-  min-height: 100dvh;
+  min-height: var(--tg-viewport-stable-height, 100dvh);
   margin: 0 auto;
-  padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+  padding: calc(1rem + var(--inset-top)) calc(1rem + var(--inset-right)) calc(2rem + var(--inset-bottom)) calc(1rem + var(--inset-left));
   display: flex;
   flex-direction: column;
 }
@@ -131,7 +135,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .chip { display: inline-flex; align-items: center; padding: 0.05rem 0.55rem; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent); }
 .review-filter { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.4rem 0; }
-.review-filter .chip { border: 1px solid transparent; font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.7rem; cursor: pointer; background: var(--accent-ink); color: var(--accent); }
+.review-filter .chip { min-height: 2.75rem; border: 1px solid transparent; font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.7rem; cursor: pointer; background: var(--accent-ink); color: var(--accent); }
 .review-filter .chip.off { background: transparent; border-color: currentColor; color: inherit; opacity: 0.6; text-decoration: line-through; }
 .chip.due { background: var(--bad-soft); color: var(--bad); }
 .chip.streak { background: var(--accent-soft); color: var(--accent); }
@@ -190,10 +194,10 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 /* ───────── Shell ───────── */
 .net-indicator { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); z-index: 50; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
-.toast { position: sticky; top: 0.5rem; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.8rem; padding: 0.6rem 0.4rem 0.6rem 0.9rem; border-radius: 0.8rem; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); font-size: 0.9rem; }
+.toast { position: sticky; top: calc(var(--inset-top) + 0.5rem); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.8rem; padding: 0.6rem 0.4rem 0.6rem 0.9rem; border-radius: 0.8rem; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); font-size: 0.9rem; }
 .toast .icon { color: inherit; min-width: 2rem; min-height: 2rem; }
 
-.roundbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 0.5rem; margin: 0 -0.25rem 0.5rem; padding: 0.25rem 0.25rem; background: var(--bg); }
+.roundbar { position: sticky; top: var(--inset-top); z-index: 10; display: flex; align-items: center; gap: 0.5rem; margin: 0 -0.25rem 0.5rem; padding: 0.25rem 0.25rem; background: var(--bg); }
 .roundbar .bar { flex: 1; }
 .roundbar .spacer { flex: 1; }
 .roundbar .count { font-size: 0.8rem; color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 2.5rem; text-align: right; }
@@ -207,7 +211,10 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .login-lang .chip { border: 0; font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.75rem; min-height: 2rem; cursor: pointer; }
 .login form { margin: 1.5rem 0 1rem; }
 
-.home-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+.home-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+.compact-due { padding: .6rem .9rem; margin-bottom: .8rem; }
+.compact-due .btn { margin: 0; }
+.compact-due summary { min-height: 2.75rem; line-height: 2.75rem; }
 .hero { background: var(--accent); border-color: transparent; color: var(--accent-ink); text-align: center; padding: 1.4rem 1rem 1rem; }
 .hero .hint { color: inherit; opacity: 0.8; }
 .hero .btn.primary { background: var(--accent-ink); color: var(--accent); }
@@ -222,10 +229,10 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .day-note { margin: 0 0 0.4rem; color: var(--ink-2); font-size: 0.9rem; }
 .focus .section-title { margin-top: 0.6rem; }
 .track-picker { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
-.track-picker button { min-height: 2.3rem; padding: 0.3rem 0.9rem; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.track-picker button { min-height: 2.75rem; padding: 0.3rem 0.9rem; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .track-picker button[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .track .hint { margin: 0.6rem 0 0.8rem; }
-.track .plan-head { align-items: baseline; gap: 0.6rem; font-size: 1rem; }
+.track .plan-head { flex-wrap: wrap; align-items: baseline; gap: 0.6rem; font-size: 1rem; }
 .track .plan-head span { flex: none; font-size: 0.85rem; color: var(--ink-2); }
 .track-book { margin: -0.3rem 0 0.6rem; font-size: 0.8rem; }
 .track .actions { display: grid; gap: 0.5rem; }
@@ -308,7 +315,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; min-height: 2
 .verdict.good { background: var(--good-soft); color: var(--good); }
 .verdict.bad { background: var(--bad-soft); color: var(--bad); }
 
-.dock { position: sticky; bottom: 0; margin-top: auto; padding: 1.2rem 0 calc(0.4rem + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 1.2rem); z-index: 5; }
+.dock { position: sticky; bottom: 0; margin-top: auto; padding: 1.2rem 0 calc(0.4rem + var(--inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 1.2rem); z-index: 5; }
 .dock.inline { position: static; background: none; padding-bottom: 0; }
 .next { position: relative; overflow: hidden; min-height: 3.4rem; font-size: 1.05rem; margin: 0; }
 .next .label { position: relative; }
@@ -476,3 +483,13 @@ pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0.7re
 .mnemonic-example { padding: .5rem .75rem; border-radius: .6rem; background: var(--surface-2); }
 .mnemonic-example p { margin: 0; }
 .review-detail { display: flex; margin: .1rem 0 0 auto; padding: .2rem .5rem; font-size: .8rem; }
+
+
+@media (max-width: 375px) {
+  main { padding-inline: calc(.75rem + var(--inset-left)) calc(.75rem + var(--inset-right)); }
+  .card { padding-inline: .8rem; }
+  .brand { font-size: 1.45rem; }
+  .btn { padding-inline: .7rem; }
+}
+
+input, textarea, select { scroll-margin-block: calc(4rem + var(--inset-top)) calc(6rem + var(--inset-bottom)); }

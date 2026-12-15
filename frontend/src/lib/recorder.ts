@@ -15,8 +15,8 @@ export class Recorder {
   private mic: MediaStream | null = null;
   private chunks: Int16Array[] = [];
   private timer = 0;
-  private done: ((wav: Uint8Array) => void) | null = null;
-  readonly result: Promise<Uint8Array>;
+  private done: ((wav: Uint8Array | null) => void) | null = null;
+  readonly result: Promise<Uint8Array | null>;
 
   constructor() {
     this.result = new Promise((resolve) => { this.done = resolve; });
@@ -26,11 +26,14 @@ export class Recorder {
     this.context = new AudioContext({ sampleRate: SPEAK_RATE });
     try {
       this.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (!this.done) { this.release(); return; }
       await this.context.audioWorklet.addModule(workletURL);
+      if (!this.done) return;
       const node = new AudioWorkletNode(this.context, 'pcm-capture');
       node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => { this.chunks.push(new Int16Array(e.data)); };
       this.context.createMediaStreamSource(this.mic).connect(node);
       await this.context.resume();
+      if (!this.done) return;
       this.timer = window.setTimeout(() => this.stop(), SPEAK_MAX_SECONDS * 1000);
     } catch (err) {
       this.release();
@@ -49,6 +52,7 @@ export class Recorder {
 
   /** Releases the microphone without producing a take. */
   cancel(): void {
+    this.done?.(null);
     this.done = null;
     this.release();
   }

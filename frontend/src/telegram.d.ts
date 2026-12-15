@@ -2,6 +2,7 @@ interface TelegramBackButton {
   show(): void;
   hide(): void;
   onClick?(handler: () => void): void;
+  offClick?(handler: () => void): void;
 }
 
 interface TelegramHapticFeedback {
@@ -27,7 +28,9 @@ interface TelegramWebApp {
   disableVerticalSwipes?(): void;
   showConfirm?(message: string, callback: (confirmed: boolean) => void): void;
   onEvent?(event: string, handler: () => void): void;
-  BackButton: TelegramBackButton;
+  offEvent?(event: string, handler: () => void): void;
+  isVersionAtLeast?(version: string): boolean;
+  BackButton?: TelegramBackButton;
   HapticFeedback?: TelegramHapticFeedback;
 }
 
