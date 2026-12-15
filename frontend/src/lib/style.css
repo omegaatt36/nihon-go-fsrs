@@ -471,3 +471,8 @@ pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0.7re
 .explain { display: grid; gap: .5rem; margin-top: .75rem; }
 .explain-title { margin: 0; font-weight: 600; }
 .explain-answer { margin: 0; white-space: pre-wrap; line-height: 1.7; }
+.mnemonic { display: grid; gap: .5rem; }
+.mnemonic-tip { margin: 0; white-space: pre-wrap; line-height: 1.7; }
+.mnemonic-example { padding: .5rem .75rem; border-radius: .6rem; background: var(--surface-2); }
+.mnemonic-example p { margin: 0; }
+.review-detail { display: flex; margin: .1rem 0 0 auto; padding: .2rem .5rem; font-size: .8rem; }

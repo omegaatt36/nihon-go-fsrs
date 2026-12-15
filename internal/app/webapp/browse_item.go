@@ -1,7 +1,6 @@
 package webapp
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -44,6 +43,12 @@ type browseItemView struct {
 	ExampleEN   string
 	Practiced   bool
 	Rows        []progressRowView
+	// MnemonicAllowed offers the AI memory aid: AI is open to the learner and
+	// this is one of their weak cards.
+	MnemonicAllowed bool
+	// Mnemonic is the aid the learner asked for earlier, shown even after the
+	// word stops being weak.
+	Mnemonic *mnemonicView
 }
 
 // browseItemDirectionOrder pins the progress table's row order to the practice
@@ -58,7 +63,8 @@ var browseItemDirectionOrder = []domain.WordDirection{
 
 // loadBrowseItemView assembles the detail page for one catalog word. Progress
 // and marks degrade to nil on load failure, showing 尚未練習; only the mark write path may not degrade.
-func (h *Handler) loadBrowseItemView(ctx context.Context, userID int64, key string) (browseItemView, bool) {
+func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) (browseItemView, bool) {
+	ctx := r.Context()
 	word, found := h.catalog.FindWord(key)
 	if !found {
 		return browseItemView{}, false
@@ -91,6 +97,8 @@ func (h *Handler) loadBrowseItemView(ctx context.Context, userID int64, key stri
 
 	marks := h.scheduler.MarksFor(ctx, userID)
 	view.Mark = marks[key]
+	view.MnemonicAllowed = h.mnemonicAllowed(ctx, userID, key, view.Mark)
+	view.Mnemonic = h.savedMnemonic(r, userID, key)
 	return view, true
 }
 
@@ -100,7 +108,7 @@ func (h *Handler) handleBrowseItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view, found := h.loadBrowseItemView(r.Context(), userID, r.URL.Query().Get("key"))
+	view, found := h.loadBrowseItemView(r, userID, r.URL.Query().Get("key"))
 	if !found {
 		renderError(w, r, http.StatusNotFound, "not found")
 		return

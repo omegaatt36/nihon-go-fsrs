@@ -250,6 +250,9 @@ type reviewEntryView struct {
 	Correct   int
 	Wrong     int
 	RetryHref string
+	// DetailHref opens a catalog word's detail page, where its memory aid
+	// lives; empty for every other kind of item.
+	DetailHref string
 }
 
 type reviewSectionView struct {
@@ -260,6 +263,8 @@ type reviewSectionView struct {
 
 type reviewView struct {
 	Sections []reviewSectionView
+	// MnemonicAvailable says the word detail pages can offer AI memory aids.
+	MnemonicAvailable bool
 }
 
 func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
@@ -298,7 +303,8 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		sections = append(sections, h.reviewSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), inputs))
 	}
 
-	if err := h.render(w, r, "review", reviewView{Sections: sections}); err != nil {
+	view := reviewView{Sections: sections, MnemonicAvailable: h.aiAvailable(userID, domain.AIMnemonic)}
+	if err := h.render(w, r, "review", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render review", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
@@ -314,13 +320,26 @@ func (h *Handler) reviewSection(r *http.Request, userID int64, kind domain.ItemK
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
 		entries = append(entries, reviewEntryView{
-			Label:     h.reviewLabel(kind, p.ItemKey),
-			Correct:   p.Correct,
-			Wrong:     p.Wrong,
-			RetryHref: reviewRetryHref(kind, p.ItemKey, p.Direction, inputs.typed(kind, p.Direction)),
+			Label:      h.reviewLabel(kind, p.ItemKey),
+			Correct:    p.Correct,
+			Wrong:      p.Wrong,
+			RetryHref:  reviewRetryHref(kind, p.ItemKey, p.Direction, inputs.typed(kind, p.Direction)),
+			DetailHref: h.wordDetailHref(kind, p.ItemKey),
 		})
 	}
 	return reviewSectionView{Kind: kind, Title: title, Entries: entries}
+}
+
+// wordDetailHref links the drills that practice catalog words to the word's
+// detail page.
+func (h *Handler) wordDetailHref(kind domain.ItemKind, itemKey string) string {
+	if kind != domain.ItemVocab && kind != domain.ItemVerb && kind != domain.ItemAdjective {
+		return ""
+	}
+	if _, ok := h.catalog.FindWord(itemKey); !ok {
+		return ""
+	}
+	return "/ui/browse/item?key=" + url.QueryEscape(itemKey)
 }
 
 // Renders a word drill's "Kanji\tKana" key as Kanji（Kana）for display; other keys pass through.

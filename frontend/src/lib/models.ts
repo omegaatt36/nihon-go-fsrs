@@ -318,7 +318,9 @@ export interface StatsData {
 }
 
 export interface ReviewData {
-  Sections: { Kind?: Kind; Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string }[] | null }[];
+  Sections: { Kind?: Kind; Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string; DetailHref?: string }[] | null }[];
+  /** Word detail pages can offer AI memory aids. */
+  MnemonicAvailable?: boolean;
 }
 
 export interface BrowseRow {
@@ -354,6 +356,16 @@ export interface BrowseItemData {
   ExampleRuby: Segment[] | null;
   Practiced: boolean;
   Rows: { DirectionKey?: string; Direction: string; Percent: number; Correct: number; Wrong: number; Due: string }[] | null;
+  /** The learner may ask the AI for a memory aid: this is one of their weak cards. */
+  MnemonicAllowed?: boolean;
+  /** The memory aid the learner asked for earlier, if any. */
+  Mnemonic?: WordMnemonic | null;
+}
+
+/** An AI-written memory aid for one word. */
+export interface WordMnemonic {
+  Tip: string;
+  Examples: { Japanese: string; Reading: string; Meaning: string }[] | null;
 }
 
 export type MockSection = 'kanji_reading' | 'orthography' | 'context' | 'grammar';
@@ -521,6 +533,7 @@ export type Envelope =
   | { view: 'reading'; data: ReadingData }
   | { view: 'reading_answer'; data: { Answer: string } }
   | { view: 'explain_answer'; data: { Answer: string } }
+  | { view: 'word_mnemonic'; data: WordMnemonic }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

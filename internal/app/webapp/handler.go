@@ -55,6 +55,7 @@ type Handler struct {
 	readingIdx      *readingCatalogIndex
 	readingTutor    *readingTutor
 	aiUsage         domain.AIUsageStore
+	mnemonics       domain.WordMnemonicStore
 	// aiLimits holds the deployment's daily quotas; a missing feature uses
 	// domain.DefaultAIDailyLimit.
 	aiLimits map[domain.AIFeature]int
@@ -137,14 +138,17 @@ type Params struct {
 	GeminiAPIKey string
 	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
 	GeminiLiveModel string
-	// GeminiTextModel answers every text request: reading questions and
-	// pronunciation transcription.
+	// GeminiTextModel answers every text request: reading questions, answer
+	// explanations, word memory aids and pronunciation transcription.
 	GeminiTextModel string
 	// AIUsage counts each learner's daily AI calls; required with GeminiAPIKey.
 	AIUsage domain.AIUsageStore
 	// AIDailyLimits caps each learner's calls per feature and local day; 0
 	// turns a feature off, and a missing feature uses its default.
 	AIDailyLimits map[domain.AIFeature]int
+	// WordMnemonics keeps the memory aids learners asked for; nil keeps none,
+	// so every visit has to ask again.
+	WordMnemonics domain.WordMnemonicStore
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -259,6 +263,7 @@ func newHandler(p Params) (*Handler, error) {
 		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiTextModel),
 		aiUsage:           p.AIUsage,
 		aiLimits:          p.AIDailyLimits,
+		mnemonics:         p.WordMnemonics,
 		guestLimit:        newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		trustForwardedFor: p.TrustForwardedFor,
 		kanaPoolKeys:      kanaPoolKeys,

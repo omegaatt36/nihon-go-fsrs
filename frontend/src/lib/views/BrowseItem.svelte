@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import MnemonicCard from '../components/MnemonicCard.svelte';
   import Ruby from '../components/Ruby.svelte';
   import WordDetail from '../components/WordDetail.svelte';
   import type { BrowseItemData } from '../models';
@@ -25,6 +26,10 @@
 </div>
 
 <WordDetail word={data.Word} example={data.ExampleRuby} />
+
+{#key `${data.Word.Kanji}\t${data.Word.Kana}`}
+  <MnemonicCard itemKey={`${data.Word.Kanji}\t${data.Word.Kana}`} allowed={data.MnemonicAllowed ?? false} saved={data.Mnemonic ?? null} />
+{/key}
 
 <h3 class="section-title">{app.t('browse.item.statusTitle')}</h3>
 {#if !data.Practiced}

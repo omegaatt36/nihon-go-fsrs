@@ -36,6 +36,7 @@ var (
 	dailyPronounce     int
 	dailyLive          int
 	dailyExplain       int
+	dailyMnemonic      int
 	coursesDir         string
 	coursesUserID      int64
 	localUserID        int64
@@ -82,6 +83,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AIPronounce: dailyPronounce,
 		domain.AILive:      dailyLive,
 		domain.AIExplain:   dailyExplain,
+		domain.AIMnemonic:  dailyMnemonic,
 	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
@@ -107,6 +109,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		GeminiTextModel:     geminiTextModel,
 		AIUsage:             store,
 		AIDailyLimits:       aiLimits,
+		WordMnemonics:       store,
 		LearnerPreferences:  store,
 		LiveSessions:        store,
 		Courses:             store,
@@ -185,7 +188,7 @@ func main() {
 				Sources:     cli.EnvVars("GEMINI_TEXT_MODEL", "GEMINI_READING_MODEL"),
 				Destination: &geminiTextModel,
 				Value:       "gemini-4-hydrogen",
-				Usage:       "Gemini text model id used for reading questions, pronunciation scoring and answer explanations",
+				Usage:       "Gemini text model id used for reading questions, pronunciation scoring, answer explanations and word memory aids",
 			},
 			&cli.IntFlag{
 				Name:        "gemini-daily-reading",
@@ -214,6 +217,13 @@ func main() {
 				Destination: &dailyExplain,
 				Value:       domain.DefaultAIDailyLimit(domain.AIExplain),
 				Usage:       "wrong-answer explanations each learner may request per local day (0 = off)",
+			},
+			&cli.IntFlag{
+				Name:        "gemini-daily-mnemonic",
+				Sources:     cli.EnvVars("GEMINI_DAILY_MNEMONIC"),
+				Destination: &dailyMnemonic,
+				Value:       domain.DefaultAIDailyLimit(domain.AIMnemonic),
+				Usage:       "weak-word memory aids each learner may request per local day (0 = off)",
 			},
 			&cli.BoolFlag{
 				Name:        "trust-forwarded-for",

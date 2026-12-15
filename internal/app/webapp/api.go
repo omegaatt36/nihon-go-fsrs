@@ -64,6 +64,7 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/api/reading/words", h.handleReadingWords)
 	mux.HandleFunc("POST /ui/api/pronounce", h.handlePronounce)
 	mux.HandleFunc("POST /ui/api/explain", h.handleExplain)
+	mux.HandleFunc("POST /ui/api/mnemonic", h.handleWordMnemonic)
 	mux.HandleFunc("POST /ui/api/summary", h.handleSummary)
 	mux.HandleFunc("GET /ui/api/courses", h.handleCourses)
 	mux.HandleFunc("POST /ui/api/courses/import", h.handleCourseImport)

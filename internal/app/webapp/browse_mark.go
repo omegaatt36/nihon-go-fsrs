@@ -27,7 +27,7 @@ func (h *Handler) handleBrowseItemMark(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := r.PostFormValue("key")
-	view, found := h.loadBrowseItemView(r.Context(), userID, key)
+	view, found := h.loadBrowseItemView(r, userID, key)
 	if !found {
 		renderError(w, r, http.StatusNotFound, "not found")
 		return
@@ -71,7 +71,7 @@ func (h *Handler) handleBrowseItemMark(w http.ResponseWriter, r *http.Request) {
 	// persisted, not the state we hoped for. If the word vanished between the
 	// writes and the re-read (deleted elsewhere), answer 404 rather than
 	// rendering a ghost view.
-	view, found = h.loadBrowseItemView(ctx, userID, key)
+	view, found = h.loadBrowseItemView(r, userID, key)
 	if !found {
 		renderError(w, r, http.StatusNotFound, "not found")
 		return
