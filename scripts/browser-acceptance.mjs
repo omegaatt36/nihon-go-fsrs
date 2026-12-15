@@ -191,6 +191,8 @@ try {
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'home overflow at ' + width);
     assert.ok(await evaluate('document.querySelector(".day .primary").getBoundingClientRect().bottom < innerHeight'), 'daily action below fold at ' + width);
   }
+  assert.equal(await evaluate('document.querySelectorAll(".day [aria-current=step]").length'), 1, 'expected one next step');
+  await waitText('開始基礎練習');
   await click('.day .primary');
   await waitText('我不知道');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*5/);
@@ -204,6 +206,32 @@ try {
   await clickText('日本の秋');
   await waitText('目前選擇第 1 / 2 句');
   assert.ok(await evaluate('document.querySelectorAll(".reading-text ruby rt").length > 0'), 'reading ruby missing');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  await evaluate(`window.MediaRecorder = class {
+    start() { this.state = 'recording'; }
+    stop() {
+      this.state = 'inactive';
+      this.ondataavailable({ data: new Blob(['test'], { type: 'audio/webm' }) });
+      this.onstop();
+    }
+  }`);
+  await clickText('開始連續跟讀');
+  await clickText('開始錄音');
+  await waitText('停止錄音');
+  assert.ok(await evaluate(`(() => {
+    const [listen, slow, stop] = [...document.querySelectorAll('.shadow .controls button')].map(b => b.getBoundingClientRect());
+    return listen.top === slow.top && stop.top >= listen.bottom && stop.left === listen.left && stop.right === slow.right;
+  })()`), 'recording control should span both playback controls');
+  await clickText('停止錄音');
+  await waitText('這次跟讀得如何');
+  assert.ok(await evaluate(`(() => {
+    const grades = [...document.querySelectorAll('.shadow .ratings button')].map(b => b.getBoundingClientRect());
+    return grades.length === 3 && grades.every(b => b.top === grades[0].top && b.height >= 44) &&
+      document.documentElement.scrollWidth <= innerWidth;
+  })()`), 'rating controls should fit in one row at 320');
+  await clickText('結束這輪');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
+  console.log('PASS narrow shadowing controls and self-rating layout');
   await click('.ruby-toggle input');
   assert.equal(await evaluate('document.querySelectorAll(".reading-text ruby rt").length'), 0, 'ruby toggle failed');
   await clickText('下一句');
@@ -416,6 +444,10 @@ try {
   assert.ok(await evaluate('Telegram.WebApp.BackButton.visible && !document.querySelector("button.back")'), 'duplicated native navigation');
   assert.ok(await evaluate('document.documentElement.classList.contains("dark")'), 'Telegram dark mode missing');
   assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector("main")).paddingTop) >= 40'), 'Telegram top insets missing');
+  assert.ok(await evaluate(`document.querySelector('.privacy').getBoundingClientRect().bottom <= document.querySelector('.voice-panel .primary').getBoundingClientRect().top`), 'free chat disclosure follows the start action');
+  await clickText('今日推薦');
+  await waitText('點一杯飲料');
+  assert.ok(await evaluate(`document.querySelector('.voice-panel .primary').getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth`), 'mission start must fit on a 320px Telegram screen');
   await evaluate('Telegram.WebApp.colorScheme = "light"; Telegram.WebApp.emit("themeChanged")');
   assert.equal(await evaluate('document.documentElement.classList.contains("dark")'), false, 'Telegram theme did not change');
   await evaluate('window.originalMic = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); }');
