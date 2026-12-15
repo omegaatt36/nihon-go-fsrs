@@ -437,3 +437,23 @@ func TestAdminLiveSessions(t *testing.T) {
 		t.Errorf("non-admin status = %d, want 403", rec.Code)
 	}
 }
+
+func TestLiveSpeakingMission(t *testing.T) {
+	gemini := newFakeGemini(t, http.StatusOK, `{"name":"auth_tokens/abc123"}`)
+	h := newLiveTestHandler(t, true, "", gemini)
+	post := func(scene string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/ui/api/live-token?mission="+scene, nil)
+		signIn(h, req, 0)
+		rec := httptest.NewRecorder()
+		h.handleLiveToken(rec, req)
+		return rec
+	}
+	if rec := post("unknown"); rec.Code != http.StatusBadRequest || gemini.gotBody != nil {
+		t.Fatal("unknown scene must fail before minting a token")
+	}
+	rec := post("cafe")
+	var got liveTokenResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || !strings.Contains(got.SystemInstruction, "order one drink") || strings.Contains(got.SystemInstruction, liveTutorPromptZH) {
+		t.Fatalf("unexpected mission grant: %s", rec.Body.String())
+	}
+}
