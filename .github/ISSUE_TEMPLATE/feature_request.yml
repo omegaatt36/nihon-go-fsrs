@@ -1,0 +1,45 @@
+name: Feature request
+description: Suggest a drill, a setting or another improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only original or openly licensed content can go into this repository.
+        If your idea needs study material, say where it would come from and
+        under which licence. Personal material belongs in a runtime data pack
+        (`--data-dir`) and stays out of the repository.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to learn or do
+      description: The situation or the gap, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How the app could help. Screens, sketches or examples are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: dependencies
+    attributes:
+      label: New dependencies
+      description: The Go module list and the frontend toolchain are kept small on purpose.
+      options:
+        - No new Go module or npm package needed
+        - Needs a new Go module or npm package (explain below)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: data-source
+    attributes:
+      label: Data source and licence
+      description: For new content, the dataset or source and its licence.

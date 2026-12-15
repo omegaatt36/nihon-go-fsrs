@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in the app, the bot or a pack tool does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste textbook pages, exercises,
+        question banks, commercial decks or audio here, even as an example.
+        Describe them in your own words or use a made-up sample instead.
+        Security problems go through [SECURITY.md](https://github.com/omegaatt36/nihon-go-fsrs/blob/main/SECURITY.md), not a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start the app with ...
+        2. Open the kana drill and ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web app (local or Mini App)
+        - Telegram bot
+        - Data pack tools (pack-jmdict, pack-anki, gen-*)
+        - Build, Docker or CI
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit, for example `v0.1.1` or the output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: dropdown
+    id: data
+    attributes:
+      label: Content loaded
+      options:
+        - Built-in content only
+        - Open-data pack from task pack-open
+        - My own data pack
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 160 on macOS, Telegram iOS, ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant server or browser console output. Remove tokens, cookies, sign-in codes and API keys first.
+      render: text

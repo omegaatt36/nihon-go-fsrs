@@ -287,7 +287,9 @@ The in-app **About and data sources** page (linked from the home page) lists
 the loaded data pack files, the pack's `ATTRIBUTION.md` and the bundled
 credits, so keep `ATTRIBUTION.md` next to any pack you serve.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Bugs and
+feature ideas go through the issue forms, and security problems are reported
+privately as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
