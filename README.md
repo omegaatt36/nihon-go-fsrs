@@ -219,6 +219,9 @@ or slow speed using browser Japanese speech synthesis, record up to 30 seconds,
 and replay your take. Recording requires HTTPS or localhost and a browser with
 MediaRecorder support. The app never uploads recordings. Changing sentences
 or leaving the article discards the take. No AI key is needed.
+Continuous practice starts at the selected sentence and wraps once. Rate each
+take to play the next example, then repeat hesitant or missed sentences.
+Ratings last for this round only and do not affect FSRS.
 
 日文閱讀 opens on **N5 分級短文** (twelve original beginner passages built into
 the binary in [graded.go](internal/service/reading/graded.go)) and **Global
