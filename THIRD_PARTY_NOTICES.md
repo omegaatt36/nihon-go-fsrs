@@ -3,7 +3,10 @@
 nihon-go-fsrs ships only original source code, built-in beginner vocabulary
 (`internal/domain/starter_words.go`), built-in beginner kanji
 (`internal/domain/starter_kanji.go`), graded N5 reading passages
-(`internal/service/reading/graded.go`), and open-source software dependencies.
+(`internal/service/reading/graded.go`), N5 grammar explanations written for
+this project without a textbook or website as reference
+(`internal/domain/starter_grammar.go`; their example sentences come only from a
+generated data pack), and open-source software dependencies.
 No third-party decks, copyrighted textbooks, or pre-generated audio clips are
 redistributed in this repository.
 
@@ -30,7 +33,7 @@ redistributed in this repository.
   upstream open-data licenses:
   - **EDRDG JMdict** (`JMdict_e.gz`) — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (Electronic Dictionary Research and Development Group)
   - **EDRDG KANJIDIC2** (`kanjidic2.xml.gz`, for `kanji.json`) — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([KANJIDIC Project](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project)); only the character, Japanese readings, English meanings, stroke count and JLPT level are used, not fields from other contributors such as SKIP codes
-  - **Tatoeba Corpus & Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `cmn_sentences.tsv.bz2`, `links.tar.bz2`) — [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)
+  - **Tatoeba Corpus & Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `cmn_sentences.tsv.bz2`, `links.tar.bz2`, and the `*_sentences_detailed.tsv.bz2` exports for the grammar examples) — [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). `grammar-examples.json` records each grammar example's Tatoeba sentence number, contributor and licence, and those of its English and Chinese translations, and `ATTRIBUTION.md` lists them, so any sentence can be credited or removed on its own
   - **open-anki-jlpt-decks** (`n5.csv`–`n1.csv`) — MIT repository packaging Jonathan Waller's [tanos.co.uk/jlpt](https://www.tanos.co.uk/jlpt/) lists (**CC-BY**)
 
 ## Core Go Dependencies (see `go.mod`)

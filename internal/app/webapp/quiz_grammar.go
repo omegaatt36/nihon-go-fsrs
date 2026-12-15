@@ -61,22 +61,24 @@ type grammarNoteView struct {
 	Examples []domain.CourseExample
 }
 
-// grammarReached returns the grammar points of every course up to the lesson it has reached.
+// grammarReached returns the grammar points of every course up to the lesson
+// it has reached, then the textbook-free points, which need no course.
 func (l learnerSentences) grammarReached() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseGrammar(c, c.CurrentLesson, false)...)
 	}
-	return out
+	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-// grammarAll returns every grammar point of every course, reached or not.
+// grammarAll returns every grammar point of every course, reached or not, and
+// the textbook-free points.
 func (l learnerSentences) grammarAll() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseGrammar(c, maxLesson(c), false)...)
 	}
-	return out
+	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
 // grammarFind returns the first course's grammar point with the given key.
@@ -87,6 +89,14 @@ func (l learnerSentences) grammarFind(key string) (domain.CourseGrammar, bool) {
 		}
 	}
 	return domain.CourseGrammar{}, false
+}
+
+// loadLearnerGrammar loads the learner's courses with the request's locale, so
+// textbook-free points are explained and translated in the learner's language.
+func (h *Handler) loadLearnerGrammar(r *http.Request, userID int64) (learnerSentences, error) {
+	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	sentences.locale = requestLocale(r)
+	return sentences, err
 }
 
 // grammarKeys returns the progress keys of every grammar point a learner can be asked.
@@ -121,12 +131,10 @@ func grammarNextHref(scope courseScope, scoped bool) string {
 }
 
 // handleGrammarQuiz serves a grammar cloze from one course's lessons when the
-// URL names a course, otherwise from every course up to its current lesson.
+// URL names a course, otherwise from every course up to its current lesson and
+// the textbook-free points.
 func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if !h.coursesEnabled(w, r) {
-		return
-	}
-	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	sentences, err := h.loadLearnerGrammar(r, userID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -136,6 +144,9 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 	scope, scoped := parseCourseScope(query)
 	var pool []domain.CourseGrammar
 	if scoped {
+		if !h.coursesEnabled(w, r) {
+			return
+		}
 		found := false
 		for _, c := range sentences.courses {
 			if c.ID == scope.Course {
@@ -206,10 +217,7 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 // handleGrammarAnswer scores the pick against the sentence the question showed,
 // found again by its text around the blank.
 func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if !h.coursesEnabled(w, r) {
-		return
-	}
-	sentences, err := h.loadLearnerSentences(r.Context(), userID)
+	sentences, err := h.loadLearnerGrammar(r, userID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

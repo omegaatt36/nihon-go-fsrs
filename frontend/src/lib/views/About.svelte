@@ -14,6 +14,7 @@
 <section class="card">
   <h3>{app.t('about.content.title')}</h3>
   <p>{app.t('about.content.counts', { words: data.Words, kanji: data.Kanji })}</p>
+  {#if data.Grammar}<p>{app.t('about.content.grammar', { points: data.Grammar })}</p>{/if}
   {#if data.PackFiles.length}
     <p>{app.t('about.pack.loaded')}</p>
     <ul>{#each data.PackFiles as file}<li><code>{file}</code></li>{/each}</ul>

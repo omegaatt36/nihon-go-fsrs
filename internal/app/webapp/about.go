@@ -22,6 +22,8 @@ type aboutView struct {
 	Reading []aboutCredit
 	Words   int
 	Kanji   int
+	// Grammar counts the built-in N5 grammar points that have pack sentences.
+	Grammar int
 	// PackFiles is empty when the app runs on built-in content only.
 	PackFiles       []string
 	PackAttribution string
@@ -44,6 +46,7 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Words = len(h.catalog.Words)
 	view.Kanji = len(h.catalog.Kanji)
+	view.Grammar = len(h.catalog.OpenGrammarDrill(""))
 	for _, s := range h.reading.Sources() {
 		if s.Graded {
 			continue

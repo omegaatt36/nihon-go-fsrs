@@ -10,6 +10,9 @@ type Catalog struct {
 	Cloze     []ClozeSentence
 	KanaAudio map[string]string
 	Grammar   *GrammarCatalog
+	// OpenGrammar holds the textbook-free grammar points; nil until a data pack
+	// supplies their sentences.
+	OpenGrammar *OpenGrammar
 	// Kanji defaults to StarterKanji; WithKanji replaces it.
 	Kanji []Kanji
 
@@ -45,6 +48,22 @@ func (c *Catalog) WithKanji(kanji []Kanji) *Catalog {
 	out := *c
 	out.Kanji = kanji
 	return &out
+}
+
+// WithOpenGrammar returns a copy of c whose textbook-free grammar is og.
+func (c *Catalog) WithOpenGrammar(og *OpenGrammar) *Catalog {
+	out := *c
+	out.OpenGrammar = og
+	return &out
+}
+
+// OpenGrammarDrill returns the textbook-free grammar points that have
+// sentences, explained in locale.
+func (c *Catalog) OpenGrammarDrill(locale string) []CourseGrammar {
+	if c == nil {
+		return nil
+	}
+	return c.OpenGrammar.Grammar(locale)
 }
 
 // KanjiExamples returns up to three catalog words spelled with char, easiest first.

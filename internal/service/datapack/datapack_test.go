@@ -251,3 +251,43 @@ func TestLoadKanjiPackKeepsStarterGlosses(t *testing.T) {
 		t.Errorf("no pack: %d kanji, want the starter set", len(empty.Catalog.Kanji))
 	}
 }
+
+func TestLoadGrammarExamplesEnablesOpenGrammar(t *testing.T) {
+	if got := defaultOpenGrammarCount(t); got != 0 {
+		t.Fatalf("built-in catalog has %d open grammar points with sentences, want 0", got)
+	}
+	dir := t.TempDir()
+	writePackJSON(t, filepath.Join(dir, "grammar-examples.json"), []domain.GrammarExampleSet{
+		{Key: "open-n5-desu", Examples: []domain.GrammarExample{
+			{JA: "これは本です。", EN: "This is a book.", Source: "Tatoeba", License: "CC BY 2.0 FR", ID: 1, Author: "a"},
+		}},
+	})
+	loaded, err := datapack.Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	drill := loaded.Catalog.OpenGrammarDrill("en")
+	if len(drill) != 1 || drill[0].ItemKey() != "open-n5-desu" || len(drill[0].Examples) != 1 {
+		t.Fatalf("OpenGrammarDrill = %+v, want open-n5-desu with one sentence", drill)
+	}
+	if !slices.Contains(loaded.Files, "grammar-examples.json") {
+		t.Errorf("Files = %v, want grammar-examples.json", loaded.Files)
+	}
+
+	bad := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bad, "grammar-examples.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := datapack.Load(bad); err == nil {
+		t.Error("malformed grammar-examples.json: want an error")
+	}
+}
+
+func defaultOpenGrammarCount(t *testing.T) int {
+	t.Helper()
+	loaded, err := datapack.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(loaded.Catalog.OpenGrammarDrill("en"))
+}

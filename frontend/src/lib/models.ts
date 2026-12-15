@@ -490,6 +490,8 @@ export interface AboutData {
   Reading: AboutCredit[];
   Words: number;
   Kanji: number;
+  /** Built-in N5 grammar points that have example sentences from the data pack. */
+  Grammar: number;
   PackFiles: string[];
   PackAttribution: string;
   Audio: boolean;

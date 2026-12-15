@@ -276,7 +276,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, true)
 
 	case domain.ItemGrammar:
-		sentences, err := h.loadLearnerSentences(r.Context(), userID)
+		sentences, err := h.loadLearnerGrammar(r, userID)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
