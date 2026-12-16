@@ -67,7 +67,8 @@ type CourseImport struct {
 var ErrCourseInvalid = errors.New("invalid course file")
 
 // ParseCourse decodes and validates an upload: a whole book ({book, lessons}),
-// one lesson ({book, lesson, ...}) or a JSON array of lessons of one book.
+// one lesson ({book, lesson, ...}), a JSON array of lessons of one book, or a
+// CSV or TSV table (see parseCourseTable).
 // Lessons come back sorted by number; text fields are trimmed.
 func ParseCourse(r io.Reader) (CourseImport, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, CourseMaxBytes+1))
@@ -78,8 +79,14 @@ func ParseCourse(r io.Reader) (CourseImport, error) {
 		return CourseImport{}, fmt.Errorf("%w: the file is larger than %d bytes", ErrCourseInvalid, CourseMaxBytes)
 	}
 	var in CourseImport
-	trimmed := strings.TrimSpace(string(raw))
+	trimmed := strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff"))
 	switch {
+	case !strings.HasPrefix(trimmed, "[") && !strings.HasPrefix(trimmed, "{"):
+		lessons, err := parseCourseTable(trimmed)
+		if err != nil {
+			return CourseImport{}, err
+		}
+		in = lessons
 	case strings.HasPrefix(trimmed, "["):
 		var lessons []CourseFileLesson
 		if err := decodeStrict(trimmed, &lessons); err != nil {
@@ -231,7 +238,8 @@ type CourseExample struct {
 
 // CourseEntry is one stored word. ItemKey names the matching vocabulary item,
 // so the word shares that item's progress, audio and examples; empty when the
-// word list has no entry for it.
+// word list has no entry for it, in which case the entry drills as its own word
+// (see OwnWord).
 type CourseEntry struct {
 	Word    string
 	Reading string
@@ -260,9 +268,9 @@ func (c Course) CourseKeys(through int, only bool) []string {
 			continue
 		}
 		for _, e := range l.Entries {
-			if e.ItemKey != "" && !seen[e.ItemKey] {
-				seen[e.ItemKey] = true
-				keys = append(keys, e.ItemKey)
+			if key := e.Key(); key != "" && !seen[key] {
+				seen[key] = true
+				keys = append(keys, key)
 			}
 		}
 	}

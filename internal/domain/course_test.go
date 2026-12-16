@@ -111,7 +111,7 @@ func TestBuildCourseAndKeys(t *testing.T) {
 	if c.Lessons[0].Entries[0].POS != "代名詞" || c.Lessons[0].Examples[0] != (CourseExample{JA: "私です。", ZH: "是我。"}) {
 		t.Errorf("lesson 1 = %+v, want pos and examples kept", c.Lessons[0])
 	}
-	if got, want := c.CourseKeys(2, false), []string{"私\tわたし", "学生\tがくせい"}; !slices.Equal(got, want) {
+	if got, want := c.CourseKeys(2, false), []string{"私\tわたし", "ぬえぽ\tぬえぽ", "学生\tがくせい"}; !slices.Equal(got, want) {
 		t.Errorf("CourseKeys(2) = %q, want %q", got, want)
 	}
 	if got, want := c.CourseKeys(2, true), []string{"学生\tがくせい", "私\tわたし"}; !slices.Equal(got, want) {

@@ -58,23 +58,28 @@ func TestImportFS(t *testing.T) {
 			{"lesson":2,"title":"第二課","words":[{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}]}]}`)},
 		"sample/lesson02.json": {Data: []byte(`{"book":"課本","lesson":2,"title":"第二課","words":[
 			{"ja":"教えます","kana":"おしえます","zh":"教","pos":"動詞II"},{"ja":"田中","kana":"たなか","zh":"人名","pos":"名詞"}]}`)},
-		"sample/broken.json": {Data: []byte(`{"book":`)},
-		"README.md":          {Data: []byte("not a course")},
+		"sample/lesson03.csv": {Data: []byte("book,lesson,title,ja,kana,zh\n課本,3,第三課,ぬえぽ,,測試\n")},
+		"sample/broken.json":  {Data: []byte(`{"book":`)},
+		"sample/notes.txt":    {Data: []byte("not a course")},
+		"README.md":           {Data: []byte("not a course")},
 	}
 	store := &memStore{courses: map[string]domain.Course{}, current: map[string]int{}}
 	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys)
 	if err != nil {
 		t.Fatalf("importFS: %v", err)
 	}
-	if res.Files != 2 || res.Lessons != 3 || res.Words != 4 || res.Matched != 3 || len(res.Failed) != 1 {
-		t.Errorf("result = %+v, want 2 files, 3 lessons, 4 words with 3 matched and broken.json failed", res)
+	if res.Files != 3 || res.Lessons != 4 || res.Words != 5 || res.Matched != 3 || res.Own != 2 || len(res.Failed) != 1 {
+		t.Errorf("result = %+v, want 3 files, 4 lessons, 5 words with 3 matched, 2 own and broken.json failed", res)
 	}
 	c := store.courses["課本"]
-	if len(c.Lessons) != 2 || len(c.Lessons[1].Entries) != 2 || c.Lessons[1].Entries[0].ItemKey != "教える\tおしえる" {
+	if len(c.Lessons) != 3 || c.Lessons[2].Entries[0].Key() != "ぬえぽ\tぬえぽ" {
+		t.Errorf("course = %+v, want lesson 3 from the table as an own word", c)
+	}
+	if len(c.Lessons[1].Entries) != 2 || c.Lessons[1].Entries[0].ItemKey != "教える\tおしえる" {
 		t.Errorf("course = %+v, want lesson 2 from its own file with 教えます matched", c)
 	}
-	if len(store.saves) != 2 || !store.saves[0] || store.saves[1] {
-		t.Errorf("saves = %v, want the whole book replaced and then lesson 2 merged", store.saves)
+	if len(store.saves) != 3 || !store.saves[0] || store.saves[1] || store.saves[2] {
+		t.Errorf("saves = %v, want the whole book replaced, then lessons 2 and 3 merged", store.saves)
 	}
 }
 

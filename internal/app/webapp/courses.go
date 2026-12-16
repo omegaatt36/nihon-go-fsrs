@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -30,13 +31,18 @@ type courseEntryView struct {
 	Meaning string
 	POS     string
 	Key     string
+	// Own is true for a word drilled from the textbook's own reading and
+	// meaning because the word list has no match for it.
+	Own     bool
 	Learned bool
 }
 
 type courseLessonView struct {
-	Number   int
-	Title    string
-	Words    int
+	Number int
+	Title  string
+	Words  int
+	// Matched counts the lesson's drillable words: those on the word list and
+	// those drilled as the textbook's own words.
 	Matched  int
 	Learned  int
 	Entries  []courseEntryView
@@ -48,14 +54,20 @@ type courseLessonView struct {
 }
 
 // courseImportView reports what an import matched, so the learner can see
-// which words the drills will not use. Lessons lists the lesson numbers the
-// file held; Partial is true when only those lessons were replaced.
+// which words drill from the textbook's own reading and meaning instead of the
+// word list. Lessons lists the lesson numbers the file held; Partial is true
+// when only those lessons were replaced.
 type courseImportView struct {
-	Lessons   []int
-	Partial   bool
-	Entries   int
-	Matched   int
+	Lessons []int
+	Partial bool
+	Entries int
+	Matched int
+	// Own counts the words drilled as the textbook's own words; Unmatched
+	// lists the first of them.
+	Own       int
 	Unmatched []string
+	// Skipped counts the words that cannot be drilled: no kana reading.
+	Skipped int
 }
 
 type courseView struct {
@@ -83,6 +95,26 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 		slog.ErrorContext(r.Context(), "failed to list courses", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
+	}
+	// The store counts words on the word list; own words drill too.
+	full, err := h.loadCourses(r.Context(), userID)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to count own course words", "error", err)
+	}
+	drillable := map[int64]int{}
+	for _, c := range full {
+		for _, l := range c.Lessons {
+			for _, e := range l.Entries {
+				if e.Key() != "" {
+					drillable[c.ID]++
+				}
+			}
+		}
+	}
+	for i, c := range courses {
+		if n, ok := drillable[c.ID]; ok {
+			courses[i].Matched = n
+		}
 	}
 	v.Courses = courses
 	v.Guest = userID < 0
@@ -141,10 +173,16 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 		imported.Lessons = append(imported.Lessons, l.Number)
 		for _, e := range l.Entries {
 			imported.Entries++
-			if e.ItemKey != "" {
+			switch _, own := e.OwnWord(); {
+			case e.ItemKey != "":
 				imported.Matched++
-			} else if len(imported.Unmatched) < 30 {
-				imported.Unmatched = append(imported.Unmatched, entryLabel(e))
+			case own:
+				imported.Own++
+				if len(imported.Unmatched) < 30 {
+					imported.Unmatched = append(imported.Unmatched, entryLabel(e))
+				}
+			default:
+				imported.Skipped++
 			}
 		}
 	}
@@ -197,10 +235,11 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	for _, l := range c.Lessons {
 		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Examples: l.Examples, Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true))}
 		for _, e := range l.Entries {
-			ev := courseEntryView{Word: e.Word, Reading: e.Reading, Meaning: e.Meaning, POS: e.POS, Key: e.ItemKey}
-			if e.ItemKey != "" {
+			key := e.Key()
+			ev := courseEntryView{Word: e.Word, Reading: e.Reading, Meaning: e.Meaning, POS: e.POS, Key: key, Own: e.ItemKey == "" && key != ""}
+			if key != "" {
 				lv.Matched++
-				if _, ok := learned[e.ItemKey]; ok || marks[e.ItemKey] == domain.MarkKnown {
+				if _, ok := learned[key]; ok || marks[key] == domain.MarkKnown {
 					ev.Learned = true
 					lv.Learned++
 				}
@@ -323,4 +362,59 @@ func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope,
 		}
 		return kept
 	}, true, nil
+}
+
+// loadCourses loads every course of userID in import order; none without a
+// course store.
+func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]domain.Course, error) {
+	if h.courses == nil {
+		return nil, nil
+	}
+	summaries, err := h.courses.Courses(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	courses := make([]domain.Course, 0, len(summaries))
+	for _, s := range summaries {
+		c, found, err := h.courses.Course(ctx, userID, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			courses = append(courses, c)
+		}
+	}
+	return courses, nil
+}
+
+// ownWords returns the learner's textbook words the word list lacks, which
+// drill as vocabulary from the textbook's own reading and meaning. A failed
+// read leaves them out rather than failing the page.
+func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
+	courses, err := h.loadCourses(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load courses for their own words", "error", err)
+		return nil
+	}
+	return domain.OwnWords(courses)
+}
+
+// learnerWordQuiz is the vocabulary quiz over the word list and the learner's
+// own textbook words.
+func (h *Handler) learnerWordQuiz(ctx context.Context, userID int64) *practice.WordQuiz {
+	return h.wordQuiz.With(h.ownWords(ctx, userID))
+}
+
+// findWord looks key up in the word list, then among the learner's own
+// textbook words.
+func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domain.Word, bool) {
+	if w, ok := h.catalog.FindWord(key); ok {
+		return w, true
+	}
+	for _, w := range h.ownWords(ctx, userID) {
+		if w.ItemKey() == key {
+			return w, true
+		}
+	}
+	return domain.Word{}, false
 }

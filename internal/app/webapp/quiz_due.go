@@ -59,7 +59,8 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		return
 	}
 	// Course sentences live in the learner's own rows, so they resolve per request.
-	var sentenceKeys, grammarKeys, orderKeys map[string]struct{}
+	// Textbook words the word list lacks are the learner's own vocabulary items.
+	var sentenceKeys, grammarKeys, orderKeys, ownKeys map[string]struct{}
 	resolves := func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
@@ -83,6 +84,16 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 				grammarKeys = h.grammarKeys(r.Context(), userID)
 			}
 			_, ok := grammarKeys[d.ItemKey]
+			return ok
+		}
+		if d.Kind == domain.ItemVocab && !h.dueResolves(d) {
+			if ownKeys == nil {
+				ownKeys = map[string]struct{}{}
+				for _, w := range h.ownWords(r.Context(), userID) {
+					ownKeys[w.ItemKey()] = struct{}{}
+				}
+			}
+			_, ok := ownKeys[d.ItemKey]
 			return ok
 		}
 		return h.dueResolves(d)
@@ -129,7 +140,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			return
 		}
 		direction := domain.WordDirection(due.Direction).Default()
-		wq, ok := h.wordQuiz.GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
+		wq, ok := h.learnerWordQuiz(r.Context(), userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
 		if !ok {
 			// The focused word is known-marked or the pool shrank below
 			// four — degrade to the queue's nothing-due state.

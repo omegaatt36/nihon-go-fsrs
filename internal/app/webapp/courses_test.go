@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const testCourseJSON = `{"book":"課本","lessons":[
@@ -52,11 +54,11 @@ func TestCourseImportReportsMatches(t *testing.T) {
 	if c.Title != "課本" || c.CurrentLesson != 1 || len(c.Lessons) != 2 {
 		t.Fatalf("course = %+v, want two lessons starting at lesson 1", c)
 	}
-	if c.Imported == nil || c.Imported.Entries != 9 || c.Imported.Matched != 8 || !slices.Equal(c.Imported.Unmatched, []string{"田中（たなか）"}) {
-		t.Errorf("Imported = %+v, want 8 of 9 matched with 田中 left out", c.Imported)
+	if c.Imported == nil || c.Imported.Entries != 9 || c.Imported.Matched != 8 || c.Imported.Own != 1 || c.Imported.Skipped != 0 || !slices.Equal(c.Imported.Unmatched, []string{"田中（たなか）"}) {
+		t.Errorf("Imported = %+v, want 8 of 9 matched and 田中 drilled as its own word", c.Imported)
 	}
-	if l := c.Lessons[0]; l.Words != 5 || l.Matched != 4 || l.Entries[4].Key != "" || l.Entries[0].Key != "私\tわたし" {
-		t.Errorf("lesson 1 = %+v, want 4 of 5 matched", l)
+	if l := c.Lessons[0]; l.Words != 5 || l.Matched != 5 || l.Entries[4].Key != "田中\tたなか" || !l.Entries[4].Own || l.Entries[0].Own || l.Entries[0].Key != "私\tわたし" {
+		t.Errorf("lesson 1 = %+v, want every word drillable and 田中 its own word", l)
 	}
 	if l := c.Lessons[0]; l.Entries[0].POS != "代名詞" || len(l.Examples) != 1 || l.Examples[0].ZH != "我是學生。" {
 		t.Errorf("lesson 1 = %+v, want pos and the example sentence", l)
@@ -66,8 +68,8 @@ func TestCourseImportReportsMatches(t *testing.T) {
 	}
 
 	list := decodeEnvelope[coursesView](t, serve(t, h.handleCourses, "/ui/api/courses", nil)).Data
-	if len(list.Courses) != 1 || list.Courses[0].Matched != 8 || list.Courses[0].Lessons != 2 {
-		t.Errorf("courses = %+v, want the imported course", list.Courses)
+	if len(list.Courses) != 1 || list.Courses[0].Matched != 9 || list.Courses[0].Lessons != 2 {
+		t.Errorf("courses = %+v, want the imported course with all 9 words drillable", list.Courses)
 	}
 }
 
@@ -99,7 +101,10 @@ func TestCourseQuizServesOnlyCourseWords(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	c := importTestCourse(t, h)
 	id := strconv.FormatInt(c.ID, 10)
-	lesson1 := []string{"私\tわたし", "学生\tがくせい", "先生\tせんせい", "テレビ\tテレビ"}
+	lesson1 := []string{"私\tわたし", "学生\tがくせい", "先生\tせんせい", "テレビ\tテレビ", "田中\tたなか"}
+	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, domain.DailyPlan{NewLimit: 10, Timezone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
 
 	for range 8 {
 		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=1", nil)).Data
@@ -167,5 +172,23 @@ func TestSummaryAgainKeepsCourseScope(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if got, want := summaryAgainHref(req), "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=all&course=3&lesson=2&scope=only"; got != want {
 		t.Errorf("summaryAgainHref = %q, want %q", got, want)
+	}
+}
+
+// A textbook word the word list lacks drills under its own key, so once
+// practised it comes back through the due queue and opens in browse.
+func TestCourseOwnWordReviews(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	importTestCourse(t, h)
+	key := "田中\tたなか"
+
+	seedDueProgress(t, store, domain.ItemVocab, string(domain.WordReadingMeaning), key)
+	if q := getDueVocab(t, h); q.Word.ItemKey() != key || q.Answer != "人名" {
+		t.Errorf("due quiz asked %q with answer %q, want the own word %q", q.Word.ItemKey(), q.Answer, key)
+	}
+
+	got := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/api/browse/item?key="+url.QueryEscape(key), nil))
+	if got.View != "browse_item" {
+		t.Errorf("browse view = %q, want browse_item for the own word", got.View)
 	}
 }

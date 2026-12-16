@@ -63,6 +63,15 @@ func NewWordQuiz(words []domain.Word) *WordQuiz {
 	return &WordQuiz{words: words}
 }
 
+// With returns a quiz over q's words followed by extra, such as one learner's
+// own textbook words, or q itself when extra is empty.
+func (q *WordQuiz) With(extra []domain.Word) *WordQuiz {
+	if len(extra) == 0 {
+		return q
+	}
+	return &WordQuiz{words: slices.Concat(q.words, extra)}
+}
+
 // Generate returns one randomized vocabulary question for the requested direction and set, falling back to
 // safe defaults on invalid values. Kanji-reading routes through generateKanjiReading. Listening filters to HasAudio.
 func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, pick ...WordPickFunc) WordQuestion {

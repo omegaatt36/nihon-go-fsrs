@@ -44,27 +44,11 @@ type learnerSentences struct {
 }
 
 func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learnerSentences, error) {
-	if h.courses == nil {
-		return learnerSentences{catalog: h.catalog}, nil
-	}
-	summaries, err := h.courses.Courses(ctx, userID)
+	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
 		return learnerSentences{}, err
 	}
-	out := learnerSentences{
-		courses: make([]domain.Course, 0, len(summaries)),
-		catalog: h.catalog,
-	}
-	for _, s := range summaries {
-		c, found, err := h.courses.Course(ctx, userID, s.ID)
-		if err != nil {
-			return learnerSentences{}, err
-		}
-		if found {
-			out.courses = append(out.courses, c)
-		}
-	}
-	return out, nil
+	return learnerSentences{courses: courses, catalog: h.catalog}, nil
 }
 
 // reached returns the sentences of every course up to the lesson it has reached.

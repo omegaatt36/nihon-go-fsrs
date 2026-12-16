@@ -20,6 +20,12 @@
   ]
 }`);
 
+  const TABLE_EXAMPLE = $derived([
+    'book,lesson,title,type,ja,kana,zh,pos',
+    `${app.t('courses.example.book')},1,${app.t('courses.example.lessonTitle')},word,私,わたし,${app.t('courses.example.meaning1')},${app.t('courses.example.pos1')}`,
+    `${app.t('courses.example.book')},1,,example,私は学生です。,,${app.t('courses.example.exMeaning')},`,
+  ].join('\n'));
+
   async function pick(event: Event): Promise<void> {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     if (file) text = await file.text();
@@ -48,7 +54,7 @@
 {:else}
   <form class="card" onsubmit={(event) => app.submitForm(event, '/ui/courses/import')}>
     <h3>{app.t('courses.importTitle')}</h3>
-    <label class="field">{app.t('courses.importPickFile')}<input type="file" accept=".json,application/json" onchange={pick} /></label>
+    <label class="field">{app.t('courses.importPickFile')}<input type="file" accept=".json,.csv,.tsv,application/json,text/csv,text/tab-separated-values" onchange={pick} /></label>
     <label class="field">{app.t('courses.importPaste')}<textarea name="data" rows="8" spellcheck="false" bind:value={text} required></textarea></label>
     <button class="btn primary block" disabled={app.pending || !text.trim()}>{app.t('courses.importSubmit')}</button>
     <p class="hint">{app.t('courses.importHint')}</p>
@@ -60,4 +66,6 @@
   <p class="hint">{app.t('courses.formatBody')}</p>
   <pre class="code">{EXAMPLE}</pre>
   <p class="hint">{app.t('courses.formatFooterBefore')}<code>{'{ "book": "…", "lessons": [ ... ] }'}</code>{app.t('courses.formatFooterAfter')}</p>
+  <p class="hint">{app.t('courses.formatTable')}</p>
+  <pre class="code">{TABLE_EXAMPLE}</pre>
 </details>

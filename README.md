@@ -328,9 +328,28 @@ A whole-book or single-lesson JSON looks like:
 }
 ```
 
+A spreadsheet export works too: a `.csv` or `.tsv` file with a header row and
+one word or example sentence per row. `book`, `lesson` and `ja` are required;
+`title`, `type` (`word`, the default, or `example`), `kana`, `zh` and `pos` are
+optional, in any order. Like a single-lesson JSON, a table replaces only the
+lessons it names. A self-written sample is in
+`internal/service/courseimport/testdata/sample-course.csv`.
+
+```csv
+book,lesson,title,type,ja,kana,zh,pos
+Sample Japanese 1,1,Lesson 1,word,私,わたし,我,代名詞
+Sample Japanese 1,1,,example,私は学生です。,,我是學生。,
+```
+
 - Course words match against the loaded catalog (handling okurigana variants,
   masu stems via `pos`, alternative notations, and gloss overlap disambiguation)
   and share FSRS progress with vocabulary drills.
+- A word the catalog lacks is still drilled, as the textbook's own word, from
+  its `ja`, `kana` and `zh`. It needs a kana reading (`kana`, or `ja` written in
+  kana); a word with neither is listed in its lesson but not asked.
+- Course files are yours and often copyrighted: keep them out of this
+  repository. `go test ./...` fails if a file that parses as a course is
+  committed outside a `testdata/` directory.
 - Course examples feed **課本句子** (translation → Japanese) and **排語序**
   (3–7-chunk arrangement). If `grammar/*.json` provides rules whose `book` title
   matches the imported book (spaces ignored), **課本文法** is also enabled for

@@ -515,6 +515,8 @@ export interface CourseEntry {
   Meaning: string;
   POS: string;
   Key: string;
+  /** Drilled from the textbook's own reading and meaning; the JLPT list lacks it. */
+  Own: boolean;
   Learned: boolean;
 }
 
@@ -550,7 +552,12 @@ export interface CourseData {
     Partial: boolean;
     Entries: number;
     Matched: number;
+    /** Words drilled from the textbook's own reading and meaning. */
+    Own: number;
+    /** The first of the Own words. */
     Unmatched: string[] | null;
+    /** Words without a kana reading, which are not drilled. */
+    Skipped: number;
   } | null;
 }
 
