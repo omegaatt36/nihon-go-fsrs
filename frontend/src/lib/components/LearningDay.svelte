@@ -20,6 +20,11 @@
     if (remaining > 0) return app.start(practiceHref(), 'push', due ? Math.min(remaining, due) : remaining);
   }
 
+  function shadowDetail() {
+    const lines = day.Title || app.t('home.day.lines');
+    return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
+  }
+
   const recording = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const steps = $derived.by(() => {
     const list = [{
@@ -28,7 +33,7 @@
       count: day.Drills, goal, run: practice,
     }];
     if (recording && (day.Article || day.Shadowed >= 3)) list.push({
-      name: app.t('home.day.shadow'), detail: day.Title || app.t('home.day.lines'),
+      name: app.t('home.day.shadow'), detail: shadowDetail(),
       count: day.Shadowed, goal: 3, run: () => app.go('/ui/reading?source=n5&shadow=daily').then(() => {}),
     });
     if (day.Mission) list.push({

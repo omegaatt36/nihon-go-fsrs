@@ -300,6 +300,23 @@ func TestLiveSystemInstruction(t *testing.T) {
 			t.Errorf("empty-day instruction wrong:\n%s", got)
 		}
 	})
+
+	t.Run("shadowing stays apart from reviews", func(t *testing.T) {
+		d := practice.Digest{Day: "2026-11-02", Due: 0, ShadowDue: 4}
+		zh := liveSystemInstruction(d)
+		en := liveSystemInstructionForLocale(d, "en")
+		for got, want := range map[string]string{
+			zh: "目前待複習 0 題。\n另有 4 句閱讀句子到期，可以跟讀複習。",
+			en: "0 items currently due for review.\n4 reading sentences are also due for shadowing.",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("instruction missing %q:\n%s", want, got)
+			}
+		}
+		if got := liveSystemInstruction(practice.Digest{Day: "2026-11-02"}); strings.Contains(got, "跟讀") {
+			t.Errorf("instruction mentions shadowing with none due:\n%s", got)
+		}
+	})
 }
 
 type fakeLiveSessions struct {

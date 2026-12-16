@@ -25,6 +25,17 @@ const (
 // ItemKinds lists every drill's kind, in the order the learner sees them.
 var ItemKinds = []ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
 
+// DrillDue totals the due counts of the kinds in ItemKinds. Shadow cards are
+// left out because only the reader presents them, so counting them as reviews
+// would promise a review the mixed queue cannot start.
+func DrillDue(counts map[ItemKind]int) int {
+	total := 0
+	for _, kind := range ItemKinds {
+		total += counts[kind]
+	}
+	return total
+}
+
 // RetentionBands is the number of buckets RetentionBand sorts a recall probability into.
 const RetentionBands = 6
 

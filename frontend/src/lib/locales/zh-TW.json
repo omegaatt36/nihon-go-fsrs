@@ -220,6 +220,7 @@
   "home.day.practice": "基礎練習",
   "home.day.review": "到期複習",
   "home.day.shadow": "逐句跟讀",
+  "home.day.shadowDue": "{count} 句到期",
   "home.day.start": "繼續{name}",
   "home.day.title": "今日學習計畫",
   "home.drills.dueChip": "{count} 待複習",

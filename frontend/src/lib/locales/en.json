@@ -220,6 +220,7 @@
   "home.day.practice": "Practice",
   "home.day.review": "Due reviews",
   "home.day.shadow": "Shadowing",
+  "home.day.shadowDue": "{count} due",
   "home.day.start": "Continue with {name}",
   "home.day.title": "Today’s plan",
   "home.drills.dueChip": "{count} due",

@@ -39,7 +39,7 @@ func TestBotTextsAreComplete(t *testing.T) {
 			"OpenButton": text.OpenButton, "Welcome": text.Welcome, "TapButton": text.TapButton,
 			"NotAllowed": text.NotAllowed, "OTPCooldown": text.OTPCooldown, "OTPFailed": text.OTPFailed,
 			"LoginCode": text.LoginCode, "LoginUsed": text.LoginUsed, "Reminder": text.Reminder,
-			"CmdStart": text.CmdStart, "CmdOTP": text.CmdOTP,
+			"ShadowReminder": text.ShadowReminder, "CmdStart": text.CmdStart, "CmdOTP": text.CmdOTP,
 		}
 		for name, value := range fields {
 			if strings.TrimSpace(value) == "" {
@@ -51,6 +51,9 @@ func TestBotTextsAreComplete(t *testing.T) {
 		}
 		if strings.Count(text.Reminder, "%d") != 1 {
 			t.Errorf("%s Reminder must hold one %%d verb: %q", locale, text.Reminder)
+		}
+		if strings.Count(text.ShadowReminder, "%d") != 1 {
+			t.Errorf("%s ShadowReminder must hold one %%d verb: %q", locale, text.ShadowReminder)
 		}
 	}
 }

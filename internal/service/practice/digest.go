@@ -41,8 +41,10 @@ type Digest struct {
 	// Day is the learner-local date, 'YYYY-MM-DD'.
 	Day    string
 	Streak int
-	// Due is the number of rows due at the digest's time, across every drill.
+	// Due is the number of drill rows due at the digest's time; see domain.DrillDue.
 	Due int
+	// ShadowDue is the number of shadowing sentences due at the digest's time.
+	ShadowDue int
 	// Items lists today's items, still-learning first and then most-missed, capped at maxDigestItems.
 	Items []DigestItem
 	// Omitted counts today's items cut by the cap.
@@ -95,9 +97,8 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Dige
 	if err != nil {
 		return Digest{}, fmt.Errorf("digest due counts: %w", err)
 	}
-	for _, n := range dueCounts {
-		digest.Due += n
-	}
+	digest.Due = domain.DrillDue(dueCounts)
+	digest.ShadowDue = dueCounts[domain.ItemShadow]
 
 	rows, err := d.scheduler.TouchedSince(ctx, userID, midnight)
 	if err != nil {

@@ -51,6 +51,25 @@ func TestHomeOffersDailyReading(t *testing.T) {
 	}
 }
 
+func TestHomeCountsShadowingApartFromReviews(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	feed, err := h.reading.Load(t.Context(), "n5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	yesterday := time.Now().Add(-24 * time.Hour)
+	if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemShadow, "repeat", shadowKey(feed.Articles[0], 0), false, domain.InputSpoken, yesterday, domain.AnswerAttempt{Picked: "again"}); err != nil {
+		t.Fatal(err)
+	}
+	home := getHome(t, h)
+	if home.TotalDue.Count != 0 || home.DueAvailable {
+		t.Errorf("home review due = %+v available %v, want 0 without a review entry", home.TotalDue, home.DueAvailable)
+	}
+	if home.Day == nil || home.Day.ShadowDue != 1 {
+		t.Fatalf("home day = %+v, want one due shadow sentence", home.Day)
+	}
+}
+
 func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	h.live = newLiveEndpoint("test", "test", practice.NewDigester(h.scheduler, nil, nil))

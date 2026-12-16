@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -769,5 +770,29 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	}
 	if res.SkippedErrored != 1 || res.Sent != 1 {
 		t.Errorf("result = %+v, want one errored and one sent", res)
+	}
+}
+
+func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
+	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
+	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+		1: {domain.ItemKana: 2, domain.ItemShadow: 5},
+		2: {domain.ItemShadow: 4},
+	}}
+	sender := &senderStub{}
+	deps := testDeps([]int64{1, 2}, counter, sender, newDedupFake(), now)
+
+	if err := runOnce(context.Background(), deps, now); err != nil {
+		t.Fatalf("runOnce: %v", err)
+	}
+	en := botTexts[localeEN]
+	want := map[int64]string{
+		1: fmt.Sprintf(en.Reminder, 2),
+		2: fmt.Sprintf(en.ShadowReminder, 4),
+	}
+	for id, text := range want {
+		if sender.sent[id] != text {
+			t.Errorf("user %d reminder = %q, want %q", id, sender.sent[id], text)
+		}
 	}
 }
