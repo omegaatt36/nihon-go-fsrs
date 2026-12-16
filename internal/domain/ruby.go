@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 // RubySegment is one piece of a parsed example sentence: plain text (Reading
 // empty) or a word paired with its furigana reading. See ParseRuby.
 type RubySegment struct {
@@ -62,4 +64,21 @@ func ParseRuby(s string) []RubySegment {
 		segs = append(segs, RubySegment{Text: string(runes[textStart:])})
 	}
 	return segs
+}
+
+// PlainSegments joins the surface text of parsed furigana segments.
+func PlainSegments(segs []RubySegment) string {
+	var b strings.Builder
+	for _, seg := range segs {
+		b.WriteString(seg.Text)
+	}
+	return b.String()
+}
+
+// PlainRuby strips word[reading] furigana annotations and delimiter spaces.
+func PlainRuby(s string) string {
+	if !strings.ContainsRune(s, '[') {
+		return s
+	}
+	return PlainSegments(ParseRuby(s))
 }

@@ -96,6 +96,34 @@ func TestAuditAudio(t *testing.T) {
 			t.Errorf("Invalid = %v", got.Invalid)
 		}
 	})
+
+	t.Run("strips query revision and checks manifest files", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, rel := range []string{"words/ok.mp3", "kana/a.mp3", "examples/ex.mp3"} {
+			full := filepath.Join(dir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cat := domain.NewCatalog(
+			[]domain.Word{{Kanji: "花", Kana: "はな", Audio: "words/ok.mp3?v=1234abcd", ExampleAudio: "examples/ex.mp3?v=5678ef01", Level: domain.LevelN5}},
+			nil, nil,
+			map[string]string{"あ": "kana/a.mp3?v=9999aaaa"},
+			nil,
+		).WithAudioManifest(&domain.AudioManifest{
+			Items: map[string]domain.AudioManifestItem{
+				"word:花\tはな":      {File: "words/ok.mp3"},
+				"example:missing": {File: "examples/missing.mp3"},
+			},
+		})
+		got := AuditAudio(cat, dir)
+		if got.Found != 3 || !slices.Equal(got.Missing, []string{"examples/missing.mp3"}) {
+			t.Fatalf("AuditAudio with ?v= and manifest = %+v", got)
+		}
+	})
 }
 
 func TestLogAudioAudit(t *testing.T) {

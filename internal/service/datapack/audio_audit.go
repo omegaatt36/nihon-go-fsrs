@@ -15,14 +15,15 @@ import (
 // AudioAudit summarizes how many audio clips referenced by a Catalog exist
 // inside an audio directory on disk.
 type AudioAudit struct {
-	AudioDir   string
-	Referenced int
-	WordRefs   int
-	KanaRefs   int
-	Found      int
-	Missing    []string
-	Invalid    []string
-	DirMissing bool
+	AudioDir     string
+	Referenced   int
+	WordRefs     int
+	KanaRefs     int
+	ManifestRefs int
+	Found        int
+	Missing      []string
+	Invalid      []string
+	DirMissing   bool
 }
 
 // AuditAudio checks whether clips referenced by cat's words and kana audio map
@@ -36,26 +37,39 @@ func AuditAudio(cat *domain.Catalog, audioDir string) AudioAudit {
 	wordRefs := make(map[string]struct{})
 	allRefs := make(map[string]struct{})
 	for _, w := range cat.Words {
-		ref := strings.TrimSpace(w.Audio)
-		if ref == "" {
-			continue
+		if ref := stripAudioQuery(w.Audio); ref != "" {
+			wordRefs[ref] = struct{}{}
+			allRefs[ref] = struct{}{}
 		}
-		wordRefs[ref] = struct{}{}
-		allRefs[ref] = struct{}{}
+		if ref := stripAudioQuery(w.ExampleAudio); ref != "" {
+			allRefs[ref] = struct{}{}
+		}
+		if ref := stripAudioQuery(w.PitchDemoAudio); ref != "" {
+			allRefs[ref] = struct{}{}
+		}
 	}
 
 	kanaRefs := make(map[string]struct{})
 	for k := range cat.KanaAudio {
-		ref := strings.TrimSpace(cat.KanaAudioFile(k))
-		if ref == "" {
-			continue
+		if ref := stripAudioQuery(cat.KanaAudioFile(k)); ref != "" {
+			kanaRefs[ref] = struct{}{}
+			allRefs[ref] = struct{}{}
 		}
-		kanaRefs[ref] = struct{}{}
-		allRefs[ref] = struct{}{}
+	}
+
+	manifestRefs := make(map[string]struct{})
+	if cat.AudioManifest != nil {
+		for _, item := range cat.AudioManifest.Items {
+			if ref := stripAudioQuery(item.File); ref != "" {
+				manifestRefs[ref] = struct{}{}
+				allRefs[ref] = struct{}{}
+			}
+		}
 	}
 
 	audit.WordRefs = len(wordRefs)
 	audit.KanaRefs = len(kanaRefs)
+	audit.ManifestRefs = len(manifestRefs)
 	audit.Referenced = len(allRefs)
 	if audit.Referenced == 0 {
 		return audit
@@ -96,7 +110,14 @@ func AuditAudio(cat *domain.Catalog, audioDir string) AudioAudit {
 	return audit
 }
 
+func stripAudioQuery(p string) string {
+	p = strings.TrimSpace(p)
+	p, _, _ = strings.Cut(p, "?")
+	return p
+}
+
 func cleanAudioRelPath(p string) (string, bool) {
+	p = stripAudioQuery(p)
 	if p == "" || strings.Contains(p, "\\") || strings.HasPrefix(p, "/") {
 		return "", false
 	}

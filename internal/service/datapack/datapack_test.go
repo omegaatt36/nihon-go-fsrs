@@ -291,3 +291,99 @@ func defaultOpenGrammarCount(t *testing.T) int {
 	}
 	return len(loaded.Catalog.OpenGrammarDrill("en"))
 }
+
+func TestLoadWithAudioManifestOverlayAndPrecedence(t *testing.T) {
+	dataDir := t.TempDir()
+	audioDir := t.TempDir()
+
+	writePackJSON(t, filepath.Join(dataDir, "words.json"), []domain.Word{
+		{Kanji: "花", Kana: "はな", Simple: "[名]花", Level: domain.LevelN5, Pitch: []int{2}, Audio: "missing-legacy.mp3", ExampleJP: "花[はな]が 咲[さ]きます。"},
+		{Kanji: "水", Kana: "みず", Simple: "[名]水", Level: domain.LevelN5, Audio: "legacy-mizu.mp3"},
+		{Kanji: "本", Kana: "ほん", Simple: "[名]書", Level: domain.LevelN5, Audio: "stale-unrendered.mp3"},
+	})
+	writePackJSON(t, filepath.Join(dataDir, "kana-audio.json"), map[string]string{
+		"あ": "legacy-a.mp3",
+		"い": "missing-i.mp3",
+	})
+
+	for _, rel := range []string{
+		"legacy-mizu.mp3",
+		"kana/legacy-a.mp3",
+		"kana/29b65c329ad721e9.mp3",
+		"words/hana.mp3",
+		"words/hana-demo.mp3",
+		"examples/hana-ex.mp3",
+	} {
+		full := filepath.Join(audioDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("mp3"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(audioDir, "ATTRIBUTION.audio.md"), []byte("# Audio Credits\n\nSynth\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := domain.AudioManifest{
+		SchemaVersion: "1.0.0",
+		PackID:        "test-audio",
+		PackVersion:   "0.1.0",
+		CreatedAt:     "2026-12-16T00:00:00Z",
+		Compat:        ">=0.2.0",
+		Profile:       domain.AudioProfile{Format: "mp3", Codec: "libmp3lame", SampleRateHz: 24000, Channels: 1, BitrateKbps: 48, TargetLUFS: -16, TruePeakMaxDBTP: -1, LeadSilenceMS: 50, TrailSilenceMS: 100},
+		Attributions:  []domain.AudioAttribution{{ID: "s", Component: "voice_model", Name: "S", License: "MIT", LicenseURL: "https://example.com/l", SourceURL: "https://example.com/s", CreditText: "S", Redistributable: true, CommercialOK: true}},
+		Items: map[string]domain.AudioManifestItem{
+			"kana:は":             {Kind: "kana", Text: "は", Reading: "は", File: "kana/29b65c329ad721e9.mp3", Rev: "aaaa1111", SHA256: domain.SHA256Hex("k"), Bytes: 256, DurationMS: 400, LUFS: -16, TruePeakDBTP: -1.5, TextSHA256: domain.SHA256Hex("は"), AttributionIDs: []string{"s"}, VoiceID: "v", ReviewStatus: "auto_qc"},
+			"word:花\tはな@p2":      {Kind: "word", Text: "花", Reading: "はな", Pitch: []int{2}, File: "words/hana.mp3", Rev: "bbbb2222", SHA256: domain.SHA256Hex("w"), Bytes: 256, DurationMS: 500, LUFS: -16, TruePeakDBTP: -1.5, TextSHA256: domain.SHA256Hex("花"), AttributionIDs: []string{"s"}, VoiceID: "v", ReviewStatus: "human_verified"},
+			"word:花\tはな@p2:demo": {Kind: "word", Text: "花が", Reading: "はなが", Pitch: []int{2}, PitchVariant: "2:ga", File: "words/hana-demo.mp3", Rev: "cccc3333", SHA256: domain.SHA256Hex("wd"), Bytes: 256, DurationMS: 600, LUFS: -16, TruePeakDBTP: -1.5, TextSHA256: domain.SHA256Hex("花が"), AttributionIDs: []string{"s"}, VoiceID: "v", ReviewStatus: "human_verified"},
+			domain.AudioExampleID("花が咲きます。"): {Kind: "example", Text: "花が咲きます。", Reading: "はながさきます。", File: "examples/hana-ex.mp3", Rev: "dddd4444", SHA256: domain.SHA256Hex("ex"), Bytes: 256, DurationMS: 900, LUFS: -16, TruePeakDBTP: -1.5, TextSHA256: domain.SHA256Hex("花が咲きます。"), AttributionIDs: []string{"s"}, VoiceID: "v", ReviewStatus: "auto_qc"},
+		},
+		Checksums: domain.AudioChecksums{Algorithm: "sha256", File: "SHA256SUMS", TotalClips: 4, TotalBytes: 1024},
+	}
+	writePackJSON(t, filepath.Join(audioDir, "audio-manifest.json"), manifest)
+
+	loaded, err := datapack.LoadWithAudio(dataDir, audioDir)
+	if err != nil {
+		t.Fatalf("LoadWithAudio: %v", err)
+	}
+
+	hana, ok := loaded.Catalog.FindWord("花\tはな")
+	if !ok || hana.Audio != "words/hana.mp3?v=bbbb2222" || hana.ExampleAudio != "examples/hana-ex.mp3?v=dddd4444" || hana.PitchDemoAudio != "words/hana-demo.mp3?v=cccc3333" || hana.PitchDemoText != "花が" {
+		t.Errorf("花 = %+v (ok=%v)", hana, ok)
+	}
+	mizu, ok := loaded.Catalog.FindWord("水\tみず")
+	if !ok || mizu.Audio != "legacy-mizu.mp3" {
+		t.Errorf("水 (Layer 1) = %+v (ok=%v)", mizu, ok)
+	}
+	hon, ok := loaded.Catalog.FindWord("本\tほん")
+	if !ok || hon.Audio != "" {
+		t.Errorf("本 (missing legacy ref should clear) = %+v (ok=%v)", hon, ok)
+	}
+	if got := loaded.Catalog.KanaAudioFile("あ"); got != "kana/legacy-a.mp3" {
+		t.Errorf("KanaAudioFile(あ) = %q", got)
+	}
+	if got := loaded.Catalog.KanaAudioFile("は"); got != "kana/29b65c329ad721e9.mp3?v=aaaa1111" {
+		t.Errorf("KanaAudioFile(は) = %q", got)
+	}
+	if got := loaded.Catalog.KanaAudioFile("い"); got != "" {
+		t.Errorf("KanaAudioFile(missing legacy い) = %q, want empty", got)
+	}
+	if loaded.AudioPackClips != 4 || loaded.AudioAttribution != "# Audio Credits\n\nSynth" {
+		t.Errorf("audio metadata = clips:%d attr:%q", loaded.AudioPackClips, loaded.AudioAttribution)
+	}
+	if !slices.Equal(loaded.AudioFiles, []string{"ATTRIBUTION.audio.md", "audio-manifest.json"}) {
+		t.Errorf("AudioFiles = %v", loaded.AudioFiles)
+	}
+
+	// Built-in StarterWords slice must stay unmutated even when overlay runs without dataDir.
+	if _, err := datapack.LoadWithAudio("", audioDir); err != nil {
+		t.Fatalf("LoadWithAudio audio-only: %v", err)
+	}
+	for _, sw := range domain.StarterWords {
+		if sw.Audio != "" || sw.ExampleAudio != "" || sw.PitchDemoAudio != "" {
+			t.Fatalf("StarterWords mutated: %+v", sw)
+		}
+	}
+}
