@@ -235,8 +235,7 @@ offline validation (`verify`):
   `rev == sha256[:8]`, `SHA256SUMS`, FFprobe/FFmpeg QC bounds, and optional
   corpus coverage.
 
-Remember to comply with VOICEVOX Nemo terms (mandatory attribution and strict
-prohibition on ML/AI training) when storing or serving synthesized clips.
+Remember that `gen-open-audio` is an open-source build tool, whereas VOICEVOX Nemo terms are not an open-source license (they require mandatory attribution and strictly prohibit ML/AI training). Packs rendered with Nemo or `--courses-dir` are marked non-redistributable in `audio-manifest.json` and `ATTRIBUTION.audio.md` for private local use only.
 
 ## Localization & Hosted Weblate
 

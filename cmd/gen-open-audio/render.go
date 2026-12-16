@@ -182,6 +182,13 @@ func executeRender(ctx context.Context, cfg renderConfig, stdout, stderr io.Writ
 	if err != nil {
 		return err
 	}
+	for i := range planRecords {
+		rel, ok := cleanRelPath(planRecords[i].TargetFile)
+		if !ok {
+			return fmt.Errorf("plan record %q has unsafe target_file %q", planRecords[i].ItemID, planRecords[i].TargetFile)
+		}
+		planRecords[i].TargetFile = rel
+	}
 
 	cachePath := filepath.Join(cfg.cacheDir, "build-cache.json")
 	cache, err := loadOptionalBuildCache(cachePath)
@@ -271,6 +278,11 @@ func executeRender(ctx context.Context, cfg renderConfig, stdout, stderr io.Writ
 	prunedItems := 0
 	if existingManifest != nil {
 		for id, item := range existingManifest.Items {
+			rel, ok := cleanRelPath(item.File)
+			if !ok {
+				return fmt.Errorf("existing manifest item %q has unsafe file path %q", id, item.File)
+			}
+			item.File = rel
 			if cfg.prune && !planIDSet[id] {
 				prunedItems++
 				continue
@@ -399,7 +411,13 @@ func executeRender(ctx context.Context, cfg renderConfig, stdout, stderr io.Writ
 	for range cfg.qcWorkers {
 		qcWG.Go(func() {
 			for job := range qcJobs {
-				dstMP3 := filepath.Join(cfg.audioDir, filepath.FromSlash(job.rec.TargetFile))
+				rel, ok := cleanRelPath(job.rec.TargetFile)
+				if !ok {
+					_ = os.Remove(job.rawWAVPath)
+					results <- renderOutcome{rec: job.rec, err: fmt.Errorf("invalid target_file %q", job.rec.TargetFile)}
+					continue
+				}
+				dstMP3 := filepath.Join(cfg.audioDir, filepath.FromSlash(rel))
 				metrics, err := normalizeAndQC(ctx, job.rawWAVPath, dstMP3)
 				_ = os.Remove(job.rawWAVPath)
 				results <- renderOutcome{rec: job.rec, metrics: metrics, err: err}
@@ -536,7 +554,11 @@ func cachedFileMatches(audioDir string, entry BuildCacheEntry) bool {
 	if entry.File == "" || entry.SHA256 == "" || entry.Bytes < minMP3Bytes {
 		return false
 	}
-	p := filepath.Join(audioDir, filepath.FromSlash(entry.File))
+	rel, ok := cleanRelPath(entry.File)
+	if !ok {
+		return false
+	}
+	p := filepath.Join(audioDir, filepath.FromSlash(rel))
 	info, err := os.Stat(p)
 	if err != nil || info.IsDir() || info.Size() != entry.Bytes {
 		return false
@@ -613,10 +635,23 @@ func buildAttributionCatalog(primaryID, attrFile string, existing *domain.AudioM
 			License:              "VOICEVOX Nemo Terms of Use",
 			LicenseURL:           "https://voicevox.hiroshiba.jp/nemo/term/",
 			SourceURL:            "https://voicevox.hiroshiba.jp/nemo/",
-			CreditText:           "VOICEVOX Nemo (self-generated local/Colab route; ML training prohibited)",
+			CreditText:           "VOICEVOX Nemo (self-generated audio; ML training prohibited; non-open-source terms)",
 			Redistributable:      false,
 			CommercialOK:         true,
 			AIDisclosureRequired: true,
+			MLTrainingProhibited: true,
+		},
+		"user_course": {
+			ID:                   "user_course",
+			Component:            "text_corpus",
+			Name:                 "User-Supplied Course Material",
+			License:              "Private / Non-Redistributable",
+			LicenseURL:           "https://github.com/omegaatt36/nihon-go-fsrs",
+			SourceURL:            "https://github.com/omegaatt36/nihon-go-fsrs",
+			CreditText:           "User-supplied course material for private local use only; do not redistribute.",
+			Redistributable:      false,
+			CommercialOK:         false,
+			AIDisclosureRequired: false,
 			MLTrainingProhibited: true,
 		},
 		"tatoeba_cc_by": {
@@ -707,7 +742,7 @@ func validateAttribution(a domain.AudioAttribution) error {
 
 func itemAttributionIDs(rec PlanRecord, primaryID string, catalog map[string]domain.AudioAttribution) []string {
 	ids := []string{primaryID}
-	if rec.LicenseSource == "tatoeba_cc_by" || rec.LicenseSource == "jmdict_cc_by_sa" {
+	if rec.LicenseSource == "tatoeba_cc_by" || rec.LicenseSource == "jmdict_cc_by_sa" || rec.LicenseSource == "user_course" {
 		if rec.LicenseSource != primaryID {
 			if _, ok := catalog[rec.LicenseSource]; ok {
 				ids = append(ids, rec.LicenseSource)
@@ -822,11 +857,23 @@ func writeAudioManifestBundle(cfg renderConfig, items map[string]domain.AudioMan
 
 func renderAttributionMarkdown(m domain.AudioManifest) string {
 	var b strings.Builder
-	b.WriteString("# Open Audio Pack Attribution\n\n")
+	b.WriteString("# Audio Pack Attribution\n\n")
 	fmt.Fprintf(&b, "- Pack: `%s` (`v%s`)\n", m.PackID, m.PackVersion)
 	fmt.Fprintf(&b, "- Clips: **%d** (`%d` bytes)\n", m.Checksums.TotalClips, m.Checksums.TotalBytes)
 	fmt.Fprintf(&b, "- Format: `MP3 (%s)`, `%d Hz`, Mono, `%d kbps`, target `%.1f LUFS`, max true peak `<= %.1f dBTP`\n",
 		m.Profile.Codec, m.Profile.SampleRateHz, m.Profile.BitrateKbps, m.Profile.TargetLUFS, m.Profile.TruePeakMaxDBTP)
+	allRedistributable := true
+	for _, a := range m.Attributions {
+		if !a.Redistributable {
+			allRedistributable = false
+			break
+		}
+	}
+	if allRedistributable {
+		b.WriteString("- Distribution: Redistributable per source licenses\n")
+	} else {
+		b.WriteString("- Distribution: **Private / Do not redistribute**\n")
+	}
 	b.WriteString("\n## Sources & Licenses\n\n")
 	for _, a := range m.Attributions {
 		fmt.Fprintf(&b, "### %s (`%s`)\n", a.Name, a.ID)
@@ -834,6 +881,9 @@ func renderAttributionMarkdown(m domain.AudioManifest) string {
 		fmt.Fprintf(&b, "- **License**: [%s](%s)\n", a.License, a.LicenseURL)
 		fmt.Fprintf(&b, "- **Source**: %s\n", a.SourceURL)
 		fmt.Fprintf(&b, "- **Credit**: %s\n", a.CreditText)
+		if !a.Redistributable {
+			b.WriteString("- **Redistribution**: Private / do not redistribute.\n")
+		}
 		if a.MLTrainingProhibited {
 			b.WriteString("- **Restriction**: ML/AI model training is strictly prohibited.\n")
 		}
