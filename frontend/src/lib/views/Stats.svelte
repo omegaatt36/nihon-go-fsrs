@@ -10,6 +10,9 @@
 </script>
 
 <h2>{app.t('stats.title')}</h2>
+{#if data.Sections.some(section => total(section.Bands) > 0)}
+  <p class="hint">{app.t('stats.metricsHint')}</p>
+{/if}
 
 {#each data.Sections as section}
   {@const sum = total(section.Bands)}
@@ -18,7 +21,8 @@
     {#if sum === 0}
       <p class="muted small">{app.t('stats.empty')}</p>
     {:else}
-      <div class="stack" role="img" aria-label={app.t('stats.bandAria')}>
+      <p class="hint">{app.t('stats.bandTitle')}</p>
+      <div class="stack" role="img" aria-label={app.t('stats.bandTitle')}>
         {#each section.Bands as band, index}
           {#if band.Count > 0}<span style:flex-grow={band.Count} style:background="var(--band-{index})" title="{band.Label}: {band.Count}"></span>{/if}
         {/each}

@@ -21,8 +21,12 @@
 
   $effect(() => {
     if (!startedAt) return;
+    const stopGuard = app.guardMockExit();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      stopGuard();
+    };
   });
 
   function start(): void {
@@ -48,6 +52,7 @@
     if (!startedAt || !current || app.pending || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
     if (/^[1-4]$/.test(event.key)) {
+      if (event.repeat) return;
       const option = current.Options[Number(event.key) - 1];
       if (option !== undefined) pick(option);
     } else if (event.key === 'ArrowLeft' && index > 0) {

@@ -343,21 +343,32 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .skip { margin-top: var(--space-3); }
 
 .typed { margin-top: var(--space-2); }
+.quiz:has(.typed.compact) .round-auto { margin-block: var(--space-1); }
+.quiz:has(.typed.compact) .prompt { min-height: 0; margin-block: var(--space-1); }
+.quiz:has(.typed.compact) .prompt.kana { font-size: var(--text-numeral); }
+.typed.compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.typed.compact .primary { grid-area: 1 / 2; margin: 0; }
+.typed.compact input { margin: 0; min-width: 0; }
+.typed.compact .preview, .typed.compact .ghost { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
 .typed input { font-size: var(--text-display); text-align: center; min-height: 3.4rem; }
 .preview { min-height: 2.2rem; margin: var(--space-1) 0; text-align: center; font-size: var(--text-display); color: var(--accent); }
 
+.quiz.answered .prompt { min-height: 0; margin: var(--space-2) 0 var(--space-3); }
 .compare { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .compare p { display: flex; flex-direction: column; align-items: center; margin: 0; font-size: var(--text-display); font-weight: 700; }
 .compare .label { font-size: var(--text-caption); font-weight: 400; color: var(--ink-2); }
 .compare .theirs { color: var(--bad); }
-.compare .theirs [lang] { text-decoration: line-through; text-decoration-thickness: 2px; }
+.compare .theirs .value { text-decoration: line-through; text-decoration-thickness: 2px; }
+.compare .skipped { color: var(--ink-2); }
+.compare .skip-tag { display: inline-block; margin-top: var(--space-1); padding: 0.1rem var(--space-3); border: 1px dashed var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink); font-size: var(--text-label); font-weight: 600; }
 .compare .ours { color: var(--good); }
 
-.verdict { display: flex; flex-direction: column; align-items: center; margin: var(--space-4) 0 var(--space-2); padding: var(--space-3); border-radius: var(--radius); }
+.verdict { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius); }
 .verdict strong { font-size: var(--text-title); }
-.verdict span { font-size: var(--text-caption); opacity: 0.85; }
-.verdict.good { background: var(--good-soft); color: var(--good); }
-.verdict.bad { background: var(--bad-soft); color: var(--bad); }
+.verdict span { font-size: var(--text-caption); opacity: 0.9; }
+.verdict.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+.verdict.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.verdict.skipped { background: var(--surface-2); border-color: var(--line-strong); border-style: dashed; color: var(--ink); }
 
 .dock { position: sticky; bottom: 0; margin-top: auto; padding: 1.2rem 0 calc(0.4rem + var(--inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 1.2rem); z-index: 5; }
 .dock.inline { position: static; background: none; padding-bottom: 0; }
@@ -379,7 +390,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .kanji-examples { list-style: none; padding: 0; margin: var(--space-1) 0 0; display: grid; gap: var(--space-2); }
 .kanji-examples li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 
-.audio { display: inline-grid; place-items: center; flex: none; width: 2.9rem; height: 2.9rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); cursor: pointer; padding: 0; }
+.audio { display: inline-grid; place-items: center; flex: none; min-width: var(--target); min-height: var(--target); width: 2.9rem; height: 2.9rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); cursor: pointer; padding: 0; }
 .audio svg { width: 1.4rem; height: 1.4rem; }
 .audio.big { width: 5.5rem; height: 5.5rem; background: var(--accent-soft); border-color: transparent; }
 .audio.big svg { width: 2.4rem; height: 2.4rem; }
@@ -483,8 +494,8 @@ th { font-weight: 600; color: var(--ink-2); }
 .chunk { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; font-size: var(--text-heading); cursor: pointer; }
 .chunk.placed { background: var(--accent-soft); border-color: transparent; }
 .order-card .chunks .sep { color: var(--ink-2); }
-.audio-buttons { display: inline-flex; align-items: center; gap: 0.4rem; }
-.audio.slow { min-width: 2.2rem; width: auto; height: 2.2rem; padding: 0 0.35rem; border-radius: 99px; font-family: var(--font); font-size: 0.78rem; font-weight: 600; letter-spacing: normal; }
+.audio-buttons { display: inline-flex; align-items: center; gap: var(--space-2); }
+.audio.slow { min-width: var(--target); min-height: var(--target); width: auto; height: auto; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font-family: var(--font); font-size: var(--text-caption); font-weight: 600; letter-spacing: normal; white-space: nowrap; }
 .audio.slow.active { background: var(--accent-soft); border-color: transparent; }
 
 textarea { font-family: ui-monospace, monospace; font-size: var(--text-caption); resize: vertical; }
@@ -528,6 +539,10 @@ pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(-
 .mnemonic-example { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); }
 .mnemonic-example p { margin: 0; }
 .review-detail { display: flex; margin: .1rem 0 0 auto; padding: var(--space-1) var(--space-2); font-size: var(--text-caption); }
+.review-none p { margin-bottom: var(--space-3); }
+.review-empty.card { padding-block: var(--space-1); }
+.review-empty[open] > summary { margin-bottom: var(--space-2); }
+.review-empty-list { margin: 0 0 var(--space-2); padding-left: 1.2rem; color: var(--ink-2); font-size: var(--text-label); display: grid; gap: var(--space-1); }
 
 
 @media (max-width: 375px) {
