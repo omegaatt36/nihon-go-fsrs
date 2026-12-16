@@ -43,6 +43,7 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 		KanjiQuiz:     quizzes.Kanji,
 		Scheduler:     scheduler,
 		Courses:       store,
+		Corrections:   store,
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,

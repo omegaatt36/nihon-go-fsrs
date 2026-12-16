@@ -14,7 +14,11 @@
     furigana?: Segment[] | null;
     translation?: string;
     corrected?: string;
+    correctedTranslation?: string;
     feedback?: string;
+    /** The saved correction's id, once the learner added it to the sentence drill. */
+    savedId?: number;
+    saving?: boolean;
   }
 
   let { data }: { data: RolePlayData } = $props();
@@ -81,9 +85,29 @@
     if (!text || loading || ended) return;
     const turn = await request(text);
     if (!turn) return;
-    lines.push({ role: 'learner', text, corrected: turn.Corrected, feedback: turn.Feedback });
+    lines.push({ role: 'learner', text, corrected: turn.Corrected, correctedTranslation: turn.CorrectedTranslation, feedback: turn.Feedback });
     message = '';
     show(turn);
+  }
+
+  async function toggleSaved(line: Line): Promise<void> {
+    if (line.saving || !line.corrected) return;
+    line.saving = true;
+    error = '';
+    try {
+      if (line.savedId) {
+        await api('/ui/api/corrections/delete', new URLSearchParams({ id: String(line.savedId) }));
+        line.savedId = undefined;
+      } else {
+        const response = await api('/ui/api/corrections', new URLSearchParams({ said: line.text, ja: line.corrected, zh: line.correctedTranslation ?? '', note: line.feedback ?? '' }));
+        if (response.view !== 'correction') throw new Error('unexpected correction reply');
+        line.savedId = response.data.ID;
+      }
+    } catch (err) {
+      if (!disposed) error = userMessage(err, app.locale);
+    } finally {
+      line.saving = false;
+    }
   }
 
   function leave(): void {
@@ -135,7 +159,12 @@
         <div class="user">
           <small>{app.t('rolePlay.you')}</small>
           <p lang="ja">{line.text}</p>
-          {#if line.corrected}<p class="role-play-fix"><span lang="ja">{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>{/if}
+          {#if line.corrected}
+            <p class="role-play-fix"><span lang="ja">{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if showTranslation && line.correctedTranslation}<br /><span class="hint">{line.correctedTranslation}</span>{/if}{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>
+            {#if data.SaveCorrections && line.correctedTranslation}
+              <button type="button" class="btn role-play-save" aria-pressed={Boolean(line.savedId)} disabled={line.saving} onclick={() => toggleSaved(line)}>{line.savedId ? app.t('rolePlay.savedCorrection') : app.t('rolePlay.saveCorrection')}</button>
+            {/if}
+          {/if}
         </div>
       {/if}
     {:else}
@@ -191,6 +220,7 @@
   .role-play-log .empty { text-align: center; max-width: 100%; }
   .role-play-fix { font-size: var(--text-label); color: var(--ink-2); }
   .role-play-hints { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; }
+  .role-play-save { margin-top: var(--space-1); }
   .role-play-hint { display: grid; gap: .1rem; text-align: left; }
   .role-play-hint small { color: var(--ink-2); }
   .role-play-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }

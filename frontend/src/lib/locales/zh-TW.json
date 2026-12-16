@@ -631,6 +631,8 @@
   "rolePlay.placeholder": "例如：コーヒーをください。",
   "rolePlay.privacy": "你輸入的內容會送交 Gemini 產生回應；AI 的修正與翻譯可能有誤。",
   "rolePlay.retry": "重新開始",
+  "rolePlay.saveCorrection": "加入複習",
+  "rolePlay.savedCorrection": "已加入複習（再按一下取消）",
   "rolePlay.scenario.cafe.goal": "點一杯飲料，說要內用或外帶，然後結帳",
   "rolePlay.scenario.cafe.title": "在咖啡店點飲料",
   "rolePlay.scenario.convenience_store.goal": "回答便當要不要加熱、要不要袋子，然後結帳",

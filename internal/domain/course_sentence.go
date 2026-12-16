@@ -11,12 +11,16 @@ const ItemSentence ItemKind = "sentence"
 const SentenceCompose = "zh_ja"
 
 // CourseSentence is one textbook example sentence with its translation, and
-// where it sits in the learner's course.
+// where it sits in the learner's course. A saved correction is one too, with
+// Course 0.
 type CourseSentence struct {
 	JA     string
 	ZH     string
 	Course int64
 	Lesson int
+	// Wrong is a version the learner once said instead, offered as a wrong
+	// option; empty for a textbook sentence.
+	Wrong string
 }
 
 // ItemKey returns the sentence's progress key.

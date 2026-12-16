@@ -410,6 +410,8 @@ export interface RolePlayData {
   MaxTurns: number;
   /** Textbooks a scene can keep to, at the lesson the learner reached; the first is the default. */
   Courses: RolePlayCourse[] | null;
+  /** Whether a correction can be added to the sentence drill. */
+  SaveCorrections: boolean;
 }
 
 export interface RolePlayCourse {
@@ -435,6 +437,8 @@ export interface RolePlayTurn {
   /** Reply with each kanji's reading; null when the reading does not fit. */
   Furigana: Segment[] | null;
   Corrected: string;
+  /** The meaning of Corrected, which a saved correction is drilled from. */
+  CorrectedTranslation: string;
   Feedback: string;
   Hints: RolePlayHint[] | null;
   GoalMet: boolean;
@@ -619,6 +623,7 @@ export type Envelope =
   | { view: 'live_review'; data: LiveReview }
   | { view: 'role_play'; data: RolePlayData }
   | { view: 'role_play_turn'; data: RolePlayTurn }
+  | { view: 'correction'; data: { ID: number } }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

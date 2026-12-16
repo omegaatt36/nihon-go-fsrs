@@ -88,3 +88,28 @@ func TestBigramSimilarity(t *testing.T) {
 		t.Errorf("one rune = %v, want 0", s)
 	}
 }
+
+func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
+	correction := domain.Correction{Said: "私が学生です。", JA: "私は学生です。", ZH: "我是學生喔。"}.Sentence()
+	tests := []struct {
+		name   string
+		answer domain.CourseSentence
+		pool   []domain.CourseSentence
+		ok     bool
+	}{
+		{"borrows from any course", correction, testCourseSentences(), true},
+		{"mistake alone is not enough", correction, testCourseSentences()[6:7], false},
+		{"mistake equal to the answer is dropped", domain.CourseSentence{JA: "はい。", ZH: "是。", Wrong: "はい"}, testCourseSentences()[6:8], false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			q, ok := GenerateSentence(tt.answer, tt.pool)
+			if ok != tt.ok {
+				t.Fatalf("question %v ok=%v, want ok=%v", q, ok, tt.ok)
+			}
+			if ok && (!slices.Contains(q.Options, tt.answer.Wrong) || !slices.Contains(q.Options, tt.answer.JA) || len(q.Options) != optionCount) {
+				t.Errorf("options %v, want the answer and the learner's mistake", q.Options)
+			}
+		})
+	}
+}

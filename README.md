@@ -60,7 +60,7 @@ time it starts.
 | Adjective conjugation | い/な adjective → negative / past / past negative / て / adverbial / conditional | rule-derived over loaded `[イ形]` / `[ナ形]` / `[i-adj]` / `[na-adj]` tags |
 | Particle cloze | example sentence with one particle blanked | active when `particles.json` is provided in `--data-dir` |
 | Sentence cloze | example sentence with its headword blanked | active when `cloze.json` is provided in `--data-dir` |
-| Textbook sentences | an imported textbook sentence's translation → Japanese sentence | learner-imported course JSON or `NIHONGO_COURSES_DIR` |
+| Textbook sentences | an imported textbook sentence's translation → Japanese sentence; a saved role-play correction offers the learner's own line as a wrong option | learner-imported course JSON or `NIHONGO_COURSES_DIR`, and corrections saved in role-play |
 | Grammar | a sentence with a grammar point blanked → form that fills it, with a short explanation after the answer | built-in `StarterGrammar` (34 N5 points with original en / zh-TW explanations) filled with Tatoeba sentences from `grammar-examples.json`; plus `grammar/*.json` rules that match an imported course's book title |
 | Word order | translated sentence + shuffled chunks → tap chunks back into order | imported course examples cut into 3–7 chunks by `domain.OrderChunks` |
 | Numbers and counters | written number → reading (`3本 → さんぼん`, `4時 → よじ`, `300 → さんびゃく`) | built-in rules in `internal/domain/counter.go` |
@@ -260,7 +260,8 @@ with example sentences for a weak word (`POST /ui/api/mnemonic`; a word they
 marked weak or missed at least twice, saved so reopening it costs nothing),
 practice short N5 role-play scenes with a character the model plays
 (`/ui/role-play`; seven built-in everyday scenes, up to 12 learner lines each,
-with corrections, suggested replies and furigana; with an imported textbook
+with corrections the learner can add to the sentence drill, suggested
+replies and furigana; with an imported textbook
 the partner keeps to the reached lesson's words and the words the learner
 already knows),
 all answered by

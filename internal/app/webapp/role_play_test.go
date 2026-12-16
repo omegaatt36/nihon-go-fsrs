@@ -14,7 +14,7 @@ import (
 )
 
 const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうもんは？","reading":"いらっしゃいませ。ごちゅうもんは？","translation":"歡迎光臨。請問要點什麼？",
-	"corrected":"コーヒーをください。","feedback":"「を」比「が」自然。",
+	"corrected":"コーヒーをください。","corrected_translation":"請給我咖啡。","feedback":"「を」比「が」自然。",
 	"hints":[{"japanese":"コーヒーをください。","reading":"こーひーをください。","meaning":"請給我咖啡。"},{"japanese":"","reading":"","meaning":""},
 	{"japanese":"おちゃをください。","reading":"おちゃをください。","meaning":"請給我茶。"},{"japanese":"みずをください。","reading":"みずをください。","meaning":"請給我水。"},
 	{"japanese":"ジュースをください。","reading":"じゅーすをください。","meaning":"請給我果汁。"}],
@@ -68,7 +68,7 @@ func TestRolePlayTurnReturnsThePartnersLine(t *testing.T) {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
 	}
 	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
-	if got.Reply != "いらっしゃいませ。ごちゅうもんは？" || got.Corrected != "コーヒーをください。" || got.Feedback == "" {
+	if got.Reply != "いらっしゃいませ。ごちゅうもんは？" || got.Corrected != "コーヒーをください。" || got.CorrectedTranslation != "請給我咖啡。" || got.Feedback == "" {
 		t.Errorf("view = %+v", got)
 	}
 	if len(got.Hints) != maxRolePlayHints || got.Hints[1].Japanese != "おちゃをください。" {
@@ -95,7 +95,7 @@ func TestRolePlayOpeningHasNoFeedback(t *testing.T) {
 	h, gemini, _ := newRolePlayTestHandler(t, http.StatusOK, strings.Replace(rolePlayModelReply, `"goal_met":false`, `"goal_met":true`, 1), 120)
 	rec := postRolePlay(h, rolePlayRequest{Scenario: "train"})
 	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
-	if rec.Code != http.StatusOK || got.Corrected != "" || got.Feedback != "" || got.GoalMet || got.Ended {
+	if rec.Code != http.StatusOK || got.Corrected != "" || got.CorrectedTranslation != "" || got.Feedback != "" || got.GoalMet || got.Ended {
 		t.Errorf("status %d, view %+v: an opening corrects nothing and finishes nothing", rec.Code, got)
 	}
 	if prompt := modelPrompt(t, gemini); !strings.Contains(prompt, `"Lines":[]`) || !strings.Contains(prompt, "station attendant") {
