@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 
 	"gopkg.in/telebot.v4"
@@ -57,7 +58,11 @@ func (s *TelebotSender) SendReminder(_ context.Context, userID int64, text, butt
 type ReminderDeps struct {
 	Users UserLister
 	Dues  DueCounter
-	Dedup ReminderDedup
+	// Disabled lists drills this server cannot serve, such as particles after
+	// their data pack was removed. Their due rows stay out of the reminder,
+	// matching the home page, which shows no card for them.
+	Disabled []domain.ItemKind
+	Dedup    ReminderDedup
 	// Settings must be non-nil: it decides whether each user receives
 	// reminders at all — a user without an enabled settings row is never
 	// messaged. A nil store is a programming error and runCycle
@@ -173,6 +178,10 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 	if err != nil {
 		slog.Warn("query due counts failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true}
+	}
+	counts = maps.Clone(counts)
+	for _, kind := range deps.Disabled {
+		delete(counts, kind)
 	}
 	total := 0
 	for _, n := range counts {

@@ -96,6 +96,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		reminders = &telegrambot.ReminderDeps{
 			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
+			Disabled:      quizzes.Disabled(),
 			Dedup:         telegrambot.SQLiteDedup{Store: store},
 			Settings:      settings,
 			Preferences:   store,
