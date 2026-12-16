@@ -717,7 +717,33 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Errorf("verify output missing expected summary: %s", stdout.String())
 	}
 
-	// Check manifest QC metrics are within [-18, -14] LUFS and <= -1.0 dBTP.
+	// Check manifest QC metrics, course non-redistributable tagging, and Attribution markdown.
+	attrRaw, err := os.ReadFile(filepath.Join(audioDir, "ATTRIBUTION.audio.md"))
+	if err != nil {
+		t.Fatalf("read ATTRIBUTION.audio.md: %v", err)
+	}
+	attrText := string(attrRaw)
+	if !strings.Contains(attrText, "# Audio Pack Attribution") || !strings.Contains(attrText, "Private / Do not redistribute") {
+		t.Errorf("ATTRIBUTION.audio.md missing expected non-redistributable header:\n%s", attrText)
+	}
+	if strings.Contains(attrText, "Colab") {
+		t.Errorf("ATTRIBUTION.audio.md should not mention Colab:\n%s", attrText)
+	}
+	var sawUserCourseAttr bool
+	for _, a := range loaded.Catalog.AudioManifest.Attributions {
+		if a.ID == "user_course" {
+			sawUserCourseAttr = true
+			if a.Redistributable || a.CommercialOK {
+				t.Errorf("user_course attribution should not be redistributable/commercial: %+v", a)
+			}
+		}
+	}
+	if !sawUserCourseAttr {
+		t.Errorf("expected user_course attribution in manifest attributions: %+v", loaded.Catalog.AudioManifest.Attributions)
+	}
+	if dokujiItem, ok := loaded.Catalog.AudioManifest.Items[domain.AudioWordID("独自語", "どくじご", nil)]; !ok || !slices.Contains(dokujiItem.AttributionIDs, "user_course") {
+		t.Errorf("独自語 manifest item attribution_ids = %+v, want user_course included", dokujiItem)
+	}
 	for id, it := range loaded.Catalog.AudioManifest.Items {
 		if it.LUFS < -18.0 || it.LUFS > -14.0 || it.LUFS <= -69.9 {
 			t.Errorf("%s LUFS = %.2f, want in [-18, -14]", id, it.LUFS)
@@ -1201,6 +1227,38 @@ func TestRenderFlagsAndVerifyIntegrityEdgeCases(t *testing.T) {
 		}
 		if repEmptySums.Valid {
 			t.Fatal("expected verify to fail when SHA256SUMS is empty")
+		}
+	})
+
+	t.Run("render rejects unsafe target_file paths", func(t *testing.T) {
+		for _, unsafeTarget := range []string{"../escape.mp3", "/tmp/escape.mp3"} {
+			badRoot := t.TempDir()
+			badAudio := filepath.Join(badRoot, "audio")
+			badCache := filepath.Join(badRoot, "cache")
+			badPlan := filepath.Join(badRoot, "bad-plan.jsonl")
+			badRec := PlanRecord{
+				SchemaVersion: schemaVersion,
+				ItemID:        domain.AudioKanaID("あ"),
+				Kind:          "kana",
+				TargetFile:    unsafeTarget,
+				TTSText:       "ア",
+				DisplayText:   "あ",
+				Reading:       "あ",
+				TextSHA256:    domain.SHA256Hex("あ"),
+				LicenseSource: "mit_builtin",
+			}
+			line, _ := marshalJSONCompact(badRec)
+			if err := os.WriteFile(badPlan, append(line, '\n'), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var bOut, bErr bytes.Buffer
+			err := runCLI(ctx, []string{
+				"render", "--plan", badPlan, "--audio-dir", badAudio, "--cache-dir", badCache,
+				"--endpoint", nemo.server.URL, "--dry-run",
+			}, &bOut, &bErr)
+			if err == nil || !strings.Contains(err.Error(), "unsafe target_file") {
+				t.Fatalf("unsafe %q expected unsafe target_file error, got %v", unsafeTarget, err)
+			}
 		}
 	})
 }
