@@ -23,7 +23,7 @@
   <p class="muted center">{graded ? app.t('reading.subtitleGraded') : app.t('reading.subtitleNews')}</p>
   <nav class="source-tabs" aria-label={app.t('reading.sourcesAria')}>
     {#each data.Sources as source}
-      <button class="btn" class:primary={source.ID === data.Feed.Source.ID} aria-pressed={source.ID === data.Feed.Source.ID} disabled={app.pending} onclick={() => { category = 'all'; void app.go(`/ui/reading?source=${source.ID}`); }}>{localizedReadingSource(source, app.locale).name}</button>
+      <button class="btn" class:on={source.ID === data.Feed.Source.ID} aria-pressed={source.ID === data.Feed.Source.ID} disabled={app.pending} onclick={() => { category = 'all'; void app.go(`/ui/reading?source=${source.ID}`); }}>{localizedReadingSource(source, app.locale).name}</button>
     {/each}
   </nav>
   <p class="hint">{currentSource.notice}</p>
