@@ -42,6 +42,9 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if source == "n5" && h.scheduler != nil {
 		view.ShadowDue, err = h.shadowDue(r, userID, feed, time.Now())
 		view.ShadowEnabled = err == nil
+		if err != nil {
+			slog.WarnContext(r.Context(), "failed to load due shadowing sentences; shadowing is off for this page", "error", err)
+		}
 		view.ReviewShadow = r.URL.Query().Get("shadow") == "due"
 	}
 	id := r.URL.Query().Get("id")
