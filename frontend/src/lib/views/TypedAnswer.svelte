@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { app } from '../controller.svelte';
   import type { Question } from '../models';
   import { answerScript, romajiToKana } from '../romaji';
@@ -7,6 +8,16 @@
 
   let picked = $state('');
   let input: HTMLInputElement;
+  let compact = $state(false);
+
+  onMount(() => {
+    const viewport = window.visualViewport;
+    const resize = () => { compact = (viewport?.height ?? window.innerHeight) < 520; };
+    resize();
+    const target = viewport ?? window;
+    target.addEventListener('resize', resize);
+    return () => target.removeEventListener('resize', resize);
+  });
 
   // Pure-kana answers are typed as romaji and previewed as kana; anything else is typed as is.
   const script = $derived(answerScript(q.Answer));
@@ -21,12 +32,13 @@
   }
 </script>
 
-<form class="typed" onsubmit={submit}>
+<form class="typed" class:compact onsubmit={submit}>
   <input
     bind:this={input}
     bind:value={picked}
     {placeholder}
     aria-label={app.t('typed.inputAria')}
+    enterkeyhint="done"
     autocomplete="off"
     autocapitalize="off"
     autocorrect="off"

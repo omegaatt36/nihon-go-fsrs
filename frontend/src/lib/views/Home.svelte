@@ -77,6 +77,10 @@
   </section>
 {/if}
 
+{#if data.CoursesAvailable}
+  <button class="text-link textbook-entry" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('courses.title')}</button>
+{/if}
+
 <nav class="tiles" aria-label={app.t('home.shortcuts')}>
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><Icon name="target" />{app.t('home.tiles.review')}</button>
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><Icon name="stats" />{app.t('home.tiles.stats')}</button>
@@ -212,10 +216,9 @@
 <details class="card more">
   <summary>{app.t('home.moreTools')}</summary>
 
-  {#if data.MockAvailable || data.CoursesAvailable}
+  {#if data.MockAvailable}
     <div class="more-tools">
-      {#if data.MockAvailable}<button class="btn" disabled={app.pending} onclick={() => app.go('/ui/mock?set=n5')}>{app.t('home.tools.mock')}</button>{/if}
-      {#if data.CoursesAvailable}<button class="btn" disabled={app.pending} onclick={() => app.go('/ui/courses')}>{app.t('home.tools.courses')}</button>{/if}
+      <button class="btn" disabled={app.pending} onclick={() => app.go('/ui/mock?set=n5')}>{app.t('home.tools.mock')}</button>
     </div>
   {/if}
 

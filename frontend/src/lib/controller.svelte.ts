@@ -42,6 +42,7 @@ type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain
 export type Screen =
   | { view: 'loading' | 'login' | 'boot_error' | 'not_found' }
   | Plain
+  | { view: 'restricted'; message: string }
   | { view: 'question'; kind: Kind; typed: boolean; data: Question }
   | { view: 'result'; kind: Kind; typed: boolean; question: Question; data: Result }
   | { view: 'unavailable'; reason: 'due' | 'vocab' | 'plan' | 'kanji' };
@@ -85,6 +86,7 @@ class App {
   /** The question on screen is an in-round retry of a miss. */
   private retrying = $state(false);
   private locationQueued = false;
+  private activeMock?: { url: string; state: unknown };
   private player = new Player((state) => {
     this.audioState = state;
     if (this.screen.view === 'question' && this.screen.data.Direction === 'listening') {
@@ -358,11 +360,20 @@ class App {
     } catch (err) {
       if (generation !== this.accountGeneration) return false;
       if (err instanceof APIError && !publicPage) {
+        if (err.status === 403 && !body && path.split('?', 1)[0] === '/ui/role-play') {
+          this.screen = { view: 'restricted', message: userMessage(err, this.locale) };
+          this.nativeBack = setBackButton(this.tg, true);
+          window.scrollTo(0, 0);
+          return false;
+        }
         const next = authResponse(err.status, { loggedIn: this.loggedIn, view: this.screen.view });
         this.loggedIn = next.loggedIn;
         if (!next.loggedIn) { this.preferenceSync.detach(); this.showLogin(); }
         // A rejected form comes back as its own screen with the validation message filled in.
-        else if (err.envelope && !this.inDrill) await this.show(err.envelope);
+        else if (err.envelope && !this.inDrill) {
+          await this.show(err.envelope);
+          if (err.envelope.view === 'courses' && err.envelope.data.Error) return false;
+        }
       }
       this.error = this.loggedIn || publicPage ? userMessage(err, this.locale) : this.t('error.auth.expired');
       if (this.screen.view === 'loading') this.screen = { view: 'boot_error' };
@@ -434,8 +445,12 @@ class App {
     else void this.loadLocation();
   }
 
-  /** Renders whatever URL the browser is at, without touching history. */
   private async loadLocation(): Promise<void> {
+    const exam = this.activeMock;
+    if (exam && !(await confirmDialog(this.tg, this.t('mock.confirmExit')))) {
+      history.pushState(exam.state, '', exam.url);
+      return;
+    }
     const home = location.pathname === '/ui' || location.pathname === '/ui/';
     const path = home ? HOME : location.pathname + location.search;
     if (this.loggedIn && path.startsWith('/ui/quiz')) await this.start(path, 'none');
@@ -445,6 +460,7 @@ class App {
   /** From the Telegram back button or an on-screen back control: one level up. */
   async back(): Promise<void> {
     const view = this.screen.view;
+    if (this.activeMock && !(await confirmDialog(this.tg, this.t('mock.confirmExit')))) return;
     if (view === 'about' && !this.loggedIn) {
       if (navigationState(globalThis.history.state).aboutFromLogin) {
         globalThis.history.back();
@@ -620,6 +636,16 @@ class App {
   async mark(item: BrowseItemData, mark: string): Promise<void> {
     if (mark === 'forgotten' && !(await confirmDialog(this.tg, this.t('confirm.markForgotten')))) return;
     await this.request('/ui/browse/item/mark', new URLSearchParams({ key: `${item.Word.Kanji}\t${item.Word.Kana}`, mark }));
+  }
+
+  guardMockExit(): () => void {
+    this.activeMock = { url: location.href, state: history.state };
+    const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      this.activeMock = undefined;
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
   }
 
   /** Hands in a mock test; choices keep the exam's question order, blank when unanswered. */

@@ -66,6 +66,15 @@ type CourseImport struct {
 // ErrCourseInvalid wraps every reason ParseCourse rejects a file.
 var ErrCourseInvalid = errors.New("invalid course file")
 
+type CourseFieldError struct {
+	Field             string
+	Row, Lesson, Item int
+	detail            string
+}
+
+func (e *CourseFieldError) Error() string { return ErrCourseInvalid.Error() + ": " + e.detail }
+func (e *CourseFieldError) Unwrap() error { return ErrCourseInvalid }
+
 // ParseCourse decodes and validates an upload: a whole book ({book, lessons}),
 // one lesson ({book, lesson, ...}), a JSON array of lessons of one book, or a
 // CSV or TSV table (see parseCourseTable).
@@ -133,7 +142,7 @@ func decodeStrict(text string, v any) error {
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return fmt.Errorf("%w: %v", ErrCourseInvalid, err)
+		return fmt.Errorf("%w: %w", ErrCourseInvalid, err)
 	}
 	if dec.More() {
 		return fmt.Errorf("%w: trailing data after the JSON value", ErrCourseInvalid)
@@ -155,7 +164,7 @@ func (in *CourseImport) validate() error {
 		l := &in.Lessons[i]
 		l.Book = ""
 		if l.Lesson < 1 || l.Lesson > 9999 || seen[l.Lesson] {
-			return fmt.Errorf("%w: lesson numbers must be unique and between 1 and 9999 (got %d)", ErrCourseInvalid, l.Lesson)
+			return &CourseFieldError{Field: "lesson", Lesson: l.Lesson, detail: fmt.Sprintf("lesson numbers must be unique and between 1 and 9999 (got %d)", l.Lesson)}
 		}
 		seen[l.Lesson] = true
 		l.Title = strings.TrimSpace(l.Title)
@@ -172,7 +181,7 @@ func (in *CourseImport) validate() error {
 			w := &l.Words[j]
 			w.JA, w.Kana, w.ZH, w.POS = strings.TrimSpace(w.JA), strings.TrimSpace(w.Kana), strings.TrimSpace(w.ZH), strings.TrimSpace(w.POS)
 			if w.JA == "" && w.Kana == "" {
-				return fmt.Errorf("%w: lesson %d word %d has neither ja nor kana", ErrCourseInvalid, l.Lesson, j+1)
+				return &CourseFieldError{Field: "words", Lesson: l.Lesson, Item: j + 1, detail: fmt.Sprintf("lesson %d word %d has neither ja nor kana", l.Lesson, j+1)}
 			}
 			if !fieldsFit(w.JA, w.Kana, w.ZH, w.POS) {
 				return fmt.Errorf("%w: lesson %d word %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)
@@ -182,7 +191,7 @@ func (in *CourseImport) validate() error {
 			e := &l.Examples[j]
 			e.JA, e.ZH = strings.TrimSpace(e.JA), strings.TrimSpace(e.ZH)
 			if e.JA == "" {
-				return fmt.Errorf("%w: lesson %d example %d has no ja", ErrCourseInvalid, l.Lesson, j+1)
+				return &CourseFieldError{Field: "examples", Lesson: l.Lesson, Item: j + 1, detail: fmt.Sprintf("lesson %d example %d has no ja", l.Lesson, j+1)}
 			}
 			if !fieldsFit(e.JA, e.ZH) {
 				return fmt.Errorf("%w: lesson %d example %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)

@@ -278,3 +278,55 @@ test('autoplay maps kana homographs and keeps particle/cloze results paired with
   await app.answer('ろっぽん');
   assert.deepEqual(app.audioState, { status: 'loading', audio: 'counters/6hon.mp3?v=c1', text: 'ろっぽん', rate: 1 });
 });
+
+test('a rejected course keeps the pasted text and only shows the inline error', async t => {
+  const data = { Error: 'Check line 1.', Data: '{bad', Courses: [], Guest: false };
+  const app = await controller(t, () => ({ status: 422, payload: { view: 'courses', data } }));
+  app.screen = { view: 'courses', data: { ...data, Error: '', Data: '' } };
+  assert.equal(await app.post('/ui/courses/import', { data: data.Data }), false);
+  assert.deepEqual(app.screen, { view: 'courses', data });
+  assert.equal(app.error, '');
+});
+
+test('an unfinished mock exam guards both browser and header navigation until cleanup', async t => {
+  const app = await controller(t, () => ({ payload: { view: 'home', data: {} } }));
+  app.screen = { view: 'mock', data: {} };
+  const events = new EventTarget();
+  window.addEventListener = events.addEventListener.bind(events);
+  window.removeEventListener = events.removeEventListener.bind(events);
+  window.confirm = () => false;
+  location.href = 'https://test/ui/mock?set=n5';
+  history.state = { nihongo: { scroll: 42 } };
+  const restore = [];
+  history.pushState = (state, _, url) => restore.push({ state, url });
+  const stopGuard = app.guardMockExit();
+  const reloadAllowed = () => events.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  assert.equal(reloadAllowed(), false);
+  await app.back();
+  assert.equal(app.screen.view, 'mock');
+  const examState = history.state;
+  history.state = {};
+  await app.loadLocation();
+  assert.deepEqual(restore, [{ state: examState, url: location.href }]);
+  assert.equal(app.screen.view, 'mock');
+  stopGuard();
+  assert.equal(reloadAllowed(), true);
+  await app.back();
+  assert.equal(app.screen.view, 'home');
+});
+
+test('a restricted role-play link offers Home while a temporary failure can retry', async t => {
+  let status = 403;
+  const app = await controller(t, url => url === '/ui/api/home'
+    ? { payload: { view: 'home', data: {} } }
+    : { status, payload: { error: 'Role-play requires Gemini.', user_facing: true } });
+  await app.go('/ui/role-play?course=1');
+  assert.deepEqual(app.screen, { view: 'restricted', message: 'Role-play requires Gemini.' });
+  assert.equal(app.error, '');
+  await app.back();
+  assert.equal(app.screen.view, 'home');
+  app.screen = { view: 'loading' };
+  status = 503;
+  await app.go('/ui/role-play');
+  assert.equal(app.screen.view, 'boot_error');
+});

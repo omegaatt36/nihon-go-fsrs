@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -343,6 +344,39 @@ func TestCourseViewAudioResolution(t *testing.T) {
 			ex := got.Lessons[0].Examples[tc.idx]
 			if ex.Audio != tc.wantAudio {
 				t.Errorf("example[%d].Audio = %q, want %q", tc.idx, ex.Audio, tc.wantAudio)
+			}
+		})
+	}
+}
+
+func TestCourseImportLocalizedError(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	for _, tc := range []struct {
+		name, locale, data, want string
+	}{
+		{"json", "en", "{bad", "line 1"},
+		{"leading whitespace", "zh-TW", "\n  {\n bad", "第 3 行"},
+		{"table", "en", "book,lesson,ja\nBook,1,\"bad", "line 2"},
+		{"invalid book", "zh-TW", `{"lesson":1}`, "book"},
+		{"file size", "en", strings.Repeat("x", domain.CourseMaxBytes+1), "2 MiB"},
+		{"missing word", "zh-TW", `{"book":"A","lesson":3,"words":[{}]}`, "第 3 課第 1 個單字"},
+		{"missing example", "en", `{"book":"A","lesson":2,"examples":[{}]}`, "example 1"},
+		{"duplicate lesson", "en", `{"book":"A","lessons":[{"lesson":3},{"lesson":3}]}`, "unique"},
+		{"wrong field type", "zh-TW", `{"book":"A","lesson":"first"}`, "lesson 欄位"},
+		{"wrong row type", "en", "book,lesson,ja,type\nA,1,水,bogus", "row 2"},
+		{"wrong row number", "zh-TW", "book,lesson,ja\nA,錯,水", "第 2 列"},
+		{"incomplete json", "en", `{"book":`, "incomplete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			form := url.Values{"data": {tc.data}}
+			req := authenticatedTestRequest(http.MethodPost, "/ui/api/courses/import", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("X-Nihongo-Locale", tc.locale)
+			rec := httptest.NewRecorder()
+			h.handleCourseImport(rec, req)
+			got := decodeEnvelope[coursesView](t, rec).Data
+			if rec.Code != http.StatusUnprocessableEntity || got.Data != tc.data || !strings.Contains(got.Error, tc.want) || strings.Contains(got.Error, "invalid character") {
+				t.Errorf("status %d, error %q, want original data and a localized error containing %q", rec.Code, got.Error, tc.want)
 			}
 		})
 	}

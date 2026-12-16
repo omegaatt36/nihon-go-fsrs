@@ -29,6 +29,7 @@
 
   let saving = $state(false);
   let failed = $state('');
+  let staleGrade = $state(false);
   let pendingGrade = $state<{ rating: Rating; id: string } | null>(null);
   let reviewed = $state<number[]>([]);
   const remaining = $derived(due.filter(i => !reviewed.includes(i)));
@@ -38,7 +39,7 @@
   }
 
   async function rate(rating: Rating) {
-    if (!round || saving) return;
+    if (!round || saving || staleGrade) return;
     if (scheduled) {
       pendingGrade ??= { rating, id: crypto.randomUUID() };
       saving = true;
@@ -50,7 +51,9 @@
         }));
         if (result.view !== 'shadow_saved') throw new Error('unexpected shadow response');
       } catch (err) {
-        failed = userMessage(err, app.locale);
+        if (disposed) return;
+        if (err instanceof APIError && err.status === 409) staleGrade = true;
+        else failed = userMessage(err, app.locale);
         return;
       } finally { saving = false; }
       if (disposed) return;
@@ -158,7 +161,12 @@
 
   async function reloadArticle(): Promise<void> {
     const query = new URLSearchParams({ source: source.ID, id: article.ID });
-    if (await app.go(`/ui/reading?${query}`) && !disposed) revisionError = '';
+    if (await app.go(`/ui/reading?${query}`) && !disposed) {
+      revisionError = '';
+      staleGrade = false;
+      pendingGrade = null;
+      failed = '';
+    }
   }
 </script>
 
@@ -215,7 +223,7 @@
       {/if}
     </section>
   {/if}
-{:else if sentences.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia}
+{:else if !staleGrade && sentences.length && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia}
   {#if remaining.length}<button class="btn primary" onclick={reviewDue}>{app.t('shadowing.due', { n: remaining.length })}</button>{/if}
   <button class="btn" onclick={() => advance(startRound(sentences.length, selected))}>{app.t('shadowing.start')}</button>
 {/if}
@@ -224,7 +232,10 @@
     <Shadowing audio={sentenceAudio[selected] ?? ''} segments={round && ruby ? sentences[selected] : undefined} rate={round && !pendingGrade ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
   {/key}
   {#if saving}<p role="status">{app.t('shadowing.saving')}</p>{/if}
-  {#if failed && pendingGrade}
+  {#if staleGrade}
+    <p class="notice bad" role="alert">{app.t('shadowing.staleGrade')}</p>
+    <button class="btn" disabled={app.pending} onclick={reloadArticle}>{app.t('reading.tutor.reloadArticle')}</button>
+  {:else if failed && pendingGrade}
     <p role="alert">{failed}</p>
     <button class="btn" onclick={() => pendingGrade && rate(pendingGrade.rating)}>{app.t('shadowing.retryGrade')}</button>
   {/if}

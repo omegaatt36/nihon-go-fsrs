@@ -11,6 +11,11 @@
     shadowKey = '';
   });
 
+  function useCourse(): void {
+    app.setPrefs({ focus: `course:${data.ID}` });
+    void app.go('/ui/home');
+  }
+
   const lessons = $derived(data.Lessons ?? []);
   const current = $derived(lessons.find((l) => l.Number === data.CurrentLesson));
   const reached = $derived(lessons.filter((l) => l.Number <= data.CurrentLesson));
@@ -34,6 +39,8 @@
       <p>{app.t('course.importedUnmatched')} <span lang="ja">{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Own > imported.Unmatched.length}…{/if}</p>
     {/if}
     {#if imported.Skipped > 0}<p>{app.t('course.importedSkipped', { count: imported.Skipped })}</p>{/if}
+    <button class="btn block use-course" disabled={app.pending} onclick={useCourse}>{app.t('course.useForPlan')}</button>
+    <button class="btn ghost block keep-track" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('course.keepPlan')}</button>
   </section>
 {/if}
 

@@ -43,11 +43,25 @@
 
   // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
   const writing = $derived((kind === 'kana' && direction === 'writing') || (kind === 'kanji' && direction === 'write'));
+  const outcome = $derived<'correct' | 'skipped' | 'wrong' | null>(
+    !result ? null : result.Correct ? 'correct' : result.Picked === '' ? 'skipped' : 'wrong',
+  );
   const listeningBlocked = $derived(!result && direction === 'listening' && !app.listeningReady);
   const autoDelay = $derived(kind === 'kana' ? 900 : 2600);
 </script>
 
-<div class="quiz">
+{#snippet verdictBlock()}
+  {#if result && outcome}
+    <div class="verdict" class:good={outcome === 'correct'} class:bad={outcome === 'wrong'} class:skipped={outcome === 'skipped'} role="status">
+      <strong>
+        {#if outcome === 'correct'}<span aria-hidden="true">✓ </span>{:else if outcome === 'wrong'}<span aria-hidden="true">× </span>{/if}{outcome === 'correct' ? app.t('quiz.verdict.correct') : outcome === 'skipped' ? app.t('quiz.verdict.revealed') : app.t('quiz.verdict.wrong')}
+      </strong>
+      {#if outcome !== 'correct'}<span>{app.retryQueued ? app.t('quiz.verdict.wrongQueued') : app.t('quiz.verdict.wrongDone')}</span>{/if}
+    </div>
+  {/if}
+{/snippet}
+
+<div class="quiz" class:answered={!!result && !writing}>
   <p class="kicker">{kicker}</p>
   <label class="round-auto toggle">
     <span>{app.t('quiz.autoNext')} <small class="muted">{app.prefs.autoNext ? app.t('quiz.autoNextOn') : app.t('quiz.autoNextOff')}</small></span>
@@ -88,10 +102,15 @@
 
   {#if result && !writing}
     <section class="compare" role="status">
-        <p class:theirs={!result.Correct}><span class="label">{app.t('quiz.compare.yours')}</span>{#if glossOptions && result.Picked}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked || app.t('quiz.compare.unanswered')}</span>{/if}</p>
-        <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span>{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}{#if kind === 'sentence' || kind === 'order'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
-        {#if kind === 'sentence' || kind === 'order'}{#key q.Answer}<SpeakCheck text={q.Answer} />{/key}{/if}
+      {#if outcome === 'skipped'}
+        <p class="skipped"><span class="label">{app.t('quiz.compare.yours')}</span><span class="skip-tag">{app.t('quiz.compare.unanswered')}</span></p>
+      {:else}
+        <p class:theirs={outcome === 'wrong'}><span class="label">{app.t('quiz.compare.yours')}</span><span class="value">{#if glossOptions}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked}</span>{/if}</span></p>
+      {/if}
+      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}</span>{#if kind === 'sentence' || kind === 'order'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
     </section>
+    {@render verdictBlock()}
+    {#if kind === 'sentence' || kind === 'order'}{#key q.Answer}<SpeakCheck text={q.Answer} />{/key}{/if}
   {/if}
 
   {#if screen.typed}
@@ -134,10 +153,7 @@
   {/if}
 
   {#if result}
-    <div class="verdict" class:good={result.Correct} class:bad={!result.Correct} role="status">
-      <strong>{result.Correct ? app.t('quiz.verdict.correct') : result.Picked === '' ? app.t('quiz.verdict.revealed') : app.t('quiz.verdict.wrong')}</strong>
-      {#if !result.Correct}<span>{app.retryQueued ? app.t('quiz.verdict.wrongQueued') : app.t('quiz.verdict.wrongDone')}</span>{/if}
-    </div>
+    {#if writing}{@render verdictBlock()}{/if}
     <ResultDetail {kind} {q} {result} />
     {#if !result.Correct && result.Explain}
       {#key result.Explain}<ExplainWrong ticket={result.Explain} />{/key}

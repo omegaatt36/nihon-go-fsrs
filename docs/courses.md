@@ -12,8 +12,10 @@ Every example on this page is written for this documentation.
 
 ## Importing
 
-- **In the app:** open My Textbooks, then pick a file or paste JSON. The
-  course belongs to the signed-in account.
+- On **Home**, select **My Textbooks**. Choose a file or paste JSON, CSV or TSV.
+  The course belongs to the signed-in account. If validation fails, correct the
+  text in the editor and import it again. After import, you can use the book
+  for your daily plan or keep your current plan.
 - **At start-up:** put files in a folder and set `NIHONGO_COURSES_DIR`. Every
   `.json`, `.csv` and `.tsv` file under it, in sub-folders too, is imported in
   path order for the account in `NIHONGO_COURSES_USER_ID`. A bad file is
@@ -23,6 +25,10 @@ Importing again is safe. A whole-book file replaces that book's lessons; a
 single-lesson file, a lesson array or a table replaces only the lessons it
 names. The lesson the learner has reached is kept, and progress lives on the
 drilled items, so nothing already learned is lost.
+
+A word drill needs at least four usable words. Each example in **File formats
+and examples** in the app meets this minimum. Include a kana reading for each
+word that the built-in vocabulary does not cover.
 
 ## File formats
 
@@ -41,6 +47,7 @@ key is an error. The JSON shapes are described by
   "words": [
     { "ja": "駅", "kana": "えき", "zh": "車站", "pos": "名詞" },
     { "ja": "切符", "kana": "きっぷ", "zh": "車票", "pos": "名詞" },
+    { "ja": "電車", "kana": "でんしゃ", "zh": "電車", "pos": "名詞" },
     { "ja": "どこ", "zh": "哪裡", "pos": "代名詞" }
   ],
   "examples": [
@@ -100,6 +107,8 @@ from its first row that has one. Empty rows are skipped.
 book,lesson,title,type,ja,kana,zh,pos
 My Japanese Notes,1,At the station,word,駅,えき,車站,名詞
 My Japanese Notes,1,,word,切符,きっぷ,車票,名詞
+My Japanese Notes,1,,word,電車,でんしゃ,電車,名詞
+My Japanese Notes,1,,word,どこ,どこ,哪裡,代名詞
 My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
 ```
 

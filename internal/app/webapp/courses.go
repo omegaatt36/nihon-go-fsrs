@@ -2,7 +2,11 @@ package webapp
 
 import (
 	"context"
+	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -145,6 +149,51 @@ func (h *Handler) coursesEnabled(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+func courseSizeError(r *http.Request) string {
+	return fmt.Sprintf(localeText(r, "Use a file of %d MiB or less.", "請使用不超過 %d MiB 的檔案。"), domain.CourseMaxBytes>>20)
+}
+
+func courseImportError(r *http.Request, data string, err error) string {
+	if len(data) > domain.CourseMaxBytes {
+		return courseSizeError(r)
+	}
+	if field, ok := errors.AsType[*domain.CourseFieldError](err); ok {
+		switch field.Field {
+		case "type":
+			return fmt.Sprintf(localeText(r, "Use word or example for type in row %d.", "請將第 %d 列的 type 設為 word 或 example。"), field.Row)
+		case "book":
+			return fmt.Sprintf(localeText(r, "Use the same book title in row %d as in the first row.", "第 %d 列的 book 必須和第一筆資料相同。"), field.Row)
+		case "lesson":
+			if field.Row > 0 {
+				return fmt.Sprintf(localeText(r, "Enter a lesson number in row %d.", "請在第 %d 列填入數字課號。"), field.Row)
+			}
+			return fmt.Sprintf(localeText(r, "Check lesson %d. Each lesson needs a unique number from 1 to 9999.", "請檢查課號 %d。課號必須是 1 到 9999 之間的整數，且不可重複。"), field.Lesson)
+		case "words":
+			return fmt.Sprintf(localeText(r, "In lesson %d, enter ja or kana for word %d.", "請填寫第 %d 課第 %d 個單字的 ja 或 kana。"), field.Lesson, field.Item)
+		case "examples":
+			return fmt.Sprintf(localeText(r, "In lesson %d, enter ja for example %d.", "請填寫第 %d 課第 %d 個例句的 ja。"), field.Lesson, field.Item)
+		}
+	}
+	if mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && mismatch.Field != "" {
+		return fmt.Sprintf(localeText(r, "Check the value type for %s against the JSON example.", "請對照 JSON 範例，檢查 %s 欄位的資料型別。"), mismatch.Field)
+	}
+	text := strings.TrimSpace(strings.TrimPrefix(data, "\ufeff"))
+	idx := max(strings.Index(data, text), 0)
+	start := strings.Count(data[:idx], "\n") + 1
+	if syntax, ok := errors.AsType[*json.SyntaxError](err); ok {
+		offset := min(max(int(syntax.Offset)-1, 0), len(text))
+		line := start + strings.Count(text[:offset], "\n")
+		return fmt.Sprintf(localeText(r, "Check the JSON syntax on line %d. Use double quotes around field names and text.", "請檢查第 %d 行的 JSON 格式，欄位名稱和文字都要加雙引號。"), line)
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return localeText(r, "The JSON is incomplete. Check the closing quotes and brackets.", "JSON 不完整，請檢查結尾的引號和括號。")
+	}
+	if row, ok := errors.AsType[*csv.ParseError](err); ok {
+		return fmt.Sprintf(localeText(r, "Check the quotation marks on line %d of the table.", "請檢查表格第 %d 行的引號。"), start+row.Line-1)
+	}
+	return localeText(r, "Check the book title (book), lesson numbers (lesson) and field names against the examples below.", "請對照下方範例，檢查書名（book）、課號（lesson）和欄位名稱。")
+}
+
 // handleCourseImport stores a pasted course file for the learner. Guests are
 // refused because their data is purged and nothing would clean the course up.
 func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +206,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 3*domain.CourseMaxBytes)
 	if err := r.ParseForm(); err != nil {
-		renderError(w, r, http.StatusRequestEntityTooLarge, "course file too large")
+		renderUserError(w, r, http.StatusRequestEntityTooLarge, courseSizeError(r))
 		return
 	}
 	data := r.PostFormValue("data")
@@ -167,11 +216,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	}
 	parsed, err := domain.ParseCourse(strings.NewReader(data))
 	if err != nil {
-		msg := localeText(r, "Invalid file format; check the example below.", "檔案格式不對，請對照下方的範例。")
-		if errors.Is(err, domain.ErrCourseInvalid) {
-			detail := strings.TrimPrefix(err.Error(), domain.ErrCourseInvalid.Error()+": ")
-			msg += localeText(r, " ("+detail+")", "（"+detail+"）")
-		}
+		msg := courseImportError(r, data, err)
 		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
 		return
 	}

@@ -24,19 +24,26 @@ example kanji to reading, and reading to meaning).
 | Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
 
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
-choice. Handwriting shows a stroke guide and then the standard glyph for
+choice. On short screens, Submit appears beside the answer field.
+Handwriting shows a stroke guide and then the standard glyph for
 self-grading. A drill whose data is missing is left out of the home page,
 the queues and the settings.
 
 The **word list** lets a learner browse the loaded words and mark one as known
 or as a priority. The **stats** page shows the last seven days of answers, a
 30-day review forecast and how well items are recalled after a gap.
+The bars group items by the estimated chance of recall now. All-time accuracy
+shows the percentage of past answers that were correct.
 
 ### Mock test
 
 A JLPT-style N5 mock test is built from what is loaded: kanji reading and
 writing from the words, and the context and grammar sections when the pack
 has `cloze.json` and `particles.json`.
+
+Press a number key once for each answer. Holding it down selects only one answer.
+If you go back during a test, the app asks before it discards your answers.
+Cancel to keep your answers and the running timer.
 
 ### Audio
 
@@ -80,12 +87,15 @@ Recording needs HTTPS or localhost and a browser with `MediaRecorder`.
 Recordings stay on the device. For the N5 graded passages, each sentence's
 self-rating is scheduled with FSRS, so due sentences come back on any device;
 only the rating and the sentence identifier are sent to the server.
+If the passage changes before you save a rating, reload it and check the
+sentence before you rate it again. For a temporary network error, retry the save.
 
 ## AI features
 
 All of these need `GEMINI_API_KEY`, are offered only to the accounts that
 [Self-hosting](self-hosting.md#ai-features) describes, and have a per-learner
 daily quota ([Configuration](configuration.md#ai-features)).
+If your account cannot open a role-play link, select **Back to Home** to continue with other drills.
 
 | Feature | What it does |
 |---|---|

@@ -30,7 +30,7 @@ func parseCourseTable(text string) (CourseImport, error) {
 	r.FieldsPerRecord = -1
 	rows, err := r.ReadAll()
 	if err != nil {
-		return CourseImport{}, fmt.Errorf("%w: %v", ErrCourseInvalid, err)
+		return CourseImport{}, fmt.Errorf("%w: %w", ErrCourseInvalid, err)
 	}
 	if len(rows) < 2 {
 		return CourseImport{}, fmt.Errorf("%w: a table needs a header row and at least one row", ErrCourseInvalid)
@@ -67,11 +67,11 @@ func parseCourseTable(text string) (CourseImport, error) {
 		case in.Book == "":
 			in.Book = book
 		case book != in.Book:
-			return CourseImport{}, fmt.Errorf("%w: row %d names another book; one file holds one book", ErrCourseInvalid, line)
+			return CourseImport{}, &CourseFieldError{Field: "book", Row: line, detail: fmt.Sprintf("row %d names another book; one file holds one book", line)}
 		}
 		number, err := strconv.Atoi(field(row, "lesson"))
 		if err != nil {
-			return CourseImport{}, fmt.Errorf("%w: row %d has no lesson number", ErrCourseInvalid, line)
+			return CourseImport{}, &CourseFieldError{Field: "lesson", Row: line, detail: fmt.Sprintf("row %d has no lesson number", line)}
 		}
 		i, ok := index[number]
 		if !ok {
@@ -89,7 +89,7 @@ func parseCourseTable(text string) (CourseImport, error) {
 		case "example":
 			l.Examples = append(l.Examples, CourseFileExample{JA: field(row, "ja"), ZH: field(row, "zh")})
 		default:
-			return CourseImport{}, fmt.Errorf("%w: row %d has type %q; use word or example", ErrCourseInvalid, line, kind)
+			return CourseImport{}, &CourseFieldError{Field: "type", Row: line, detail: fmt.Sprintf("row %d has type %q; use word or example", line, kind)}
 		}
 	}
 	return in, nil

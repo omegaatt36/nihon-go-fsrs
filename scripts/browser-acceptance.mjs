@@ -25,7 +25,7 @@ const origin = `http://127.0.0.1:${port}`;
 let server, browser, ws;
 const errors = [];
 try {
-  server = spawn(resolve('build/web'), ['--dev-mode', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
+  server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
   browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Keep Chrome's last words so a CI failure says why it never came up.
@@ -126,8 +126,10 @@ try {
         home.data.Day = null;
         return new Response(JSON.stringify(home));
       }
-      if (sessionStorage.testTelegram && String(args[0]).endsWith('/api/bootstrap')) {
+      if (String(args[0]).endsWith('/api/bootstrap')) {
         const payload = await (await originalFetch(...args)).json();
+        payload.data.LocalSignIn = !!sessionStorage.localAccount;
+        if (!sessionStorage.testTelegram) return new Response(JSON.stringify(payload));
         payload.data.DevMode = false;
         const events = new EventTarget();
         window.Telegram = { WebApp: {
@@ -151,6 +153,10 @@ try {
       if (String(args[0]).includes('/api/live-token')) return new Response(JSON.stringify({token: 'fake', model: 'fake', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString()}));
       if (String(args[0]).endsWith('/api/live')) return new Response(JSON.stringify({view: 'live', data: { Selected: '', Missions: [{ ID: 'cafe', Pattern: '〜をください', Targets: [] }] }}));
       if (window.failPreferences && String(args[0]).includes('/api/preferences') && args[1]?.method === 'POST') return new Response('{}', {status: window.failPreferences});
+      if (String(args[0]).includes('/api/reading/shadow')) {
+        (window.shadowAttempts ??= []).push(Object.fromEntries(args[1].body));
+        return new Response('{}', {status: window.shadowAttempts.length === 1 ? 503 : 409});
+      }
       if (String(args[0]).includes('/api/reading/ask')) {
         window.lastReadingQuestion = Object.fromEntries(args[1].body);
         if (window.readingRevision === 'second' && window.lastReadingQuestion.revision !== 'second') {
@@ -168,7 +174,7 @@ try {
         const revision = source.ID === 'n5' ? window.readingRevision ?? 'first' : 'first';
         const article = {ID: 'reading-fixture', Revision: revision, Title: revision === 'second' ? '日本の秋（更新版）' : '日本の秋', URL: source.URL + 'test', Published: '2026-11-17T00:00:00Z', Authors: ['作者與譯者'], Categories: ['生活'], Minutes: 1,
           Sentences: [[{Text: '日本', Reading: 'にほん'}, {Text: 'は秋です。', Reading: ''}], [{Text: '紅葉', Reading: 'こうよう'}, {Text: 'がきれいです。', Reading: ''}]]};
-        return new Response(JSON.stringify({view: 'reading', data: {Sources: sources, Feed: {Source: source, Articles: [{...article, Sentences: null}], FetchedAt: '2026-11-17T00:00:00Z', Stale: false, Warning: ''}, Article: params.has('id') ? article : null, AIAllowed: true}}));
+        return new Response(JSON.stringify({view: 'reading', data: {ShadowEnabled: true, Sources: sources, Feed: {Source: source, Articles: [{...article, Sentences: null}], FetchedAt: '2026-11-17T00:00:00Z', Stale: false, Warning: ''}, Article: params.has('id') ? article : null, AIAllowed: true}}));
       }
       const response = await originalFetch(...args);
       if (String(args[0]).includes('/api/quiz')) response.clone().json().then(e => { window.lastQuestion = e.data; }).catch(() => {});
@@ -253,7 +259,23 @@ try {
     return grades.length === 3 && grades.every(b => b.top === grades[0].top && b.height >= 44) &&
       document.documentElement.scrollWidth <= innerWidth;
   })()`), 'rating controls should fit in one row at 320');
+  await click('.shadow .ratings button');
+  await waitText('重試儲存');
+  await clickText('重試儲存');
+  await waitText('文章已更新，這次自評未儲存');
+  const attempts = await evaluate('window.shadowAttempts');
+  assert.equal(attempts.length, 2);
+  assert.ok(attempts[0].attempt);
+  assert.deepEqual(attempts[0], attempts[1]);
+  assert.ok(!(await text()).includes('重試儲存'));
+  await evaluate('window.readingRevision = "second"');
+  await clickText('重新載入文章');
+  await waitText('日本の秋（更新版）');
+  await clickText('開始連續跟讀');
+  await waitText('開始錄音');
   await clickText('結束這輪');
+  await reload();
+  await waitText('目前選擇第 1 / 2 句');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
   console.log('PASS narrow shadowing controls and self-rating layout');
   await click('.ruby-toggle input');
@@ -400,17 +422,68 @@ try {
   await click('.more > summary');
   await waitText('關於與資料來源');
   await click('.more > summary');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  await goto('/ui/review');
+  await waitText('去練習');
+  assert.equal(await evaluate('document.querySelectorAll("section.card").length'), 1, 'expected one compact empty review card');
+  assert.equal(await evaluate('!!document.querySelector(".review-none") && !document.querySelector(".review-empty")'), true);
+  await click('.review-none .primary');
+  await waitText('訓練主題');
   await clickText('五十音');
   await waitText('我不知道');
   assert.equal(await evaluate('document.querySelector(".round-auto input").checked'), false, 'new account must default to manual advancement');
   await clickText('我不知道');
   await waitText('先記起來');
+  assert.ok(await evaluate(`(() => {
+    const skip = document.querySelector('.compare .skipped .skip-tag');
+    const ours = document.querySelector('.compare .ours');
+    const verdict = document.querySelector('.verdict.skipped');
+    const dock = document.querySelector('.dock .next');
+    if (!skip || !ours || !verdict || !dock || document.querySelector('.verdict.bad')) return false;
+    const oursBox = ours.getBoundingClientRect();
+    const verdictBox = verdict.getBoundingClientRect();
+    const dockBox = dock.getBoundingClientRect();
+    return skip.textContent.trim() === '未作答' &&
+      getComputedStyle(skip).textDecorationLine === 'none' &&
+      getComputedStyle(verdict).borderTopStyle === 'dashed' &&
+      verdict.textContent.includes('已加入錯題重試') &&
+      oursBox.top >= 0 && verdictBox.bottom <= dockBox.top && dockBox.bottom <= innerHeight;
+  })()`), 'skipped state should be neutral and visible with retry info above the fold');
+  await evaluate('document.documentElement.classList.add("dark")');
+  assert.ok(await evaluate(`(() => {
+    const style = getComputedStyle(document.querySelector('.verdict.skipped'));
+    return style.borderTopStyle === 'dashed' && style.color !== style.backgroundColor && style.borderTopColor !== style.backgroundColor;
+  })()`), 'dark theme skipped verdict lost distinction');
+  await evaluate('document.documentElement.classList.remove("dark")');
+  await evaluate('document.querySelector(".kana-card .audio-buttons").scrollIntoView({ block: "center" })');
+  assert.ok(await evaluate(`(() => {
+    const play = document.querySelector('.kana-card .audio:not(.slow)').getBoundingClientRect();
+    const slowBtn = document.querySelector('.kana-card .audio.slow');
+    const slow = slowBtn.getBoundingClientRect();
+    return slowBtn.textContent.trim() === '慢' &&
+      play.width >= 44 && play.height >= 44 && slow.width >= 44 && slow.height >= 44 &&
+      slow.left - play.right >= 6 && document.documentElement.scrollWidth <= innerWidth;
+  })()`), 'zh-TW audio touch targets must reach 44x44 without overflow');
+  await clickText('下一題');
+  await waitText('我不知道');
+  await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => !e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('wrong option missing'); option.click(); })()`);
+  await waitText('答錯了');
+  assert.ok(await evaluate(`(() => {
+    const theirs = document.querySelector('.compare .theirs .value');
+    const verdict = document.querySelector('.verdict.bad');
+    return !!theirs && !!verdict && getComputedStyle(theirs).textDecorationLine === 'line-through' &&
+      getComputedStyle(verdict).borderTopStyle === 'solid' && verdict.textContent.includes('×');
+  })()`), 'wrong state should show strikethrough and solid bad verdict');
   await clickText('下一題');
   await waitText('我不知道');
   await click('.round-auto input');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
   await waitText('答對了');
+  assert.ok(await evaluate(`(() => {
+    const verdict = document.querySelector('.verdict.good');
+    return !!verdict && getComputedStyle(verdict).borderTopStyle === 'solid' && verdict.textContent.includes('✓');
+  })()`), 'correct state should show solid good verdict');
   await waitText('正確答案');
   await until(async () => (await text()).includes('我不知道'), 'reduced-motion auto-next stalled');
   await click('[aria-label="結束本回合"]');
@@ -424,7 +497,40 @@ try {
   await waitText('本回合結算');
   await clickText('回首頁');
   await waitText('今日學習計畫');
-  console.log('PASS wrong answer, reduced-motion auto-next, summary, retry, home guidance');
+  await goto('/ui/review');
+  await waitText('弱點練習');
+  await until(() => evaluate('!!document.querySelector(".row-btn")'), 'expected missed kana entry in review');
+  assert.equal(await evaluate('document.querySelectorAll("section.card").length'), 1, 'expected only one active review category');
+  assert.ok(await evaluate('document.querySelector("section.card h3").textContent.includes("五十音")'), 'expected missed kana category first');
+  assert.equal(await evaluate('!!document.querySelector("details.review-empty") && !document.querySelector("details.review-empty").open'), true, 'empty categories should start collapsed');
+  assert.ok(await evaluate('document.documentElement.scrollHeight < 750'), 'review page with one miss should stay compact');
+  await click('details.review-empty summary');
+  assert.ok(await evaluate('document.querySelector("details.review-empty").open && document.querySelectorAll(".review-empty-list li").length >= 5'), 'collapsed disclosure did not list empty categories');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
+  await goto('/ui/home');
+  await waitText('今日學習計畫');
+  console.log('PASS wrong answer, skipped comparison, compact weak spots, reduced-motion auto-next, summary, retry, home guidance');
+
+  await goto('/ui/stats');
+  await waitText('目前預估記憶率');
+  await waitText('累計正確率');
+  await goto('/ui/role-play');
+  await waitText('情境對話需要');
+  assert.ok(!(await text()).includes('無法載入應用程式'));
+  await clickText('回首頁');
+  await waitText('今日學習計畫');
+  await goto('/ui/quiz?mode=hiragana&direction=forward&set=seion&input=type');
+  await until(() => evaluate('document.activeElement.matches(".typed input")'), 'typing input lacks focus');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 360, deviceScaleFactor: 1, mobile: true });
+  await send('Input.insertText', { text: 'a' });
+  await until(() => evaluate(`['.prompt', '.typed input', '.preview', '.typed .primary'].every(selector => {
+    const box = document.querySelector(selector).getBoundingClientRect();
+    return box.top >= document.querySelector('.roundbar').getBoundingClientRect().bottom && box.bottom <= visualViewport.height;
+  })`), 'short viewport hides prompt or answer controls');
+  await click('.typed .primary');
+  await waitText('正確答案');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
+  console.log('PASS stats labels, restricted role-play recovery and short typing viewport');
 
   await goto('/ui/courses');
   await waitText('我的課本');
@@ -434,15 +540,29 @@ try {
   await until(() => evaluate('!!document.querySelector(".opt") && !!window.lastQuestion?.Kanji?.Char && window.lastQuestion?.Direction === "pick"'), 'kanji quiz did not load');
   assert.equal(await evaluate('(() => { const h = document.querySelector(".prompt .hint")?.textContent ?? ""; return h.includes(window.lastQuestion.Kanji.Char); })()'), false, 'kanji meaning hint leaked the answer char');
 
-  await goto('/ui/mock?set=n5');
+  await goto('/ui/home');
+  await waitText('今日學習計畫');
+  await click('.more > summary');
+  await clickText('JLPT 模擬考');
   await waitText('JLPT N5 模擬考');
   await clickText('開始作答');
   await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("1/")'), 'mock Q1 missing');
   await click('.opt');
   await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("2/")'), 'mock Q2 missing');
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '2', text: '2' });
+  for (let i = 0; i < 3; i++) {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '2', text: '2', autoRepeat: true });
+  }
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: '2', text: '2' });
   await until(() => evaluate('document.querySelector(".roundbar .count")?.textContent?.trim().startsWith("3/")'), 'mock Q3 missing');
+  await evaluate('window.exits = []; window.confirm = message => { exits.push(message); return false; }');
+  await click('button.back');
+  await until(() => evaluate('exits.length === 1'), 'header Back discarded an active test');
+  await evaluate('history.back()');
+  await until(() => evaluate('exits.length === 2 && location.pathname === "/ui/mock"'), 'browser Back did not restore the exam URL');
+  assert.ok(await evaluate('document.querySelector(".roundbar .count").textContent.trim().startsWith("3/")'), 'cancel lost the current question');
+  await clickText('上一題');
+  assert.ok(await evaluate('document.querySelectorAll(".opt")[1].getAttribute("aria-pressed") === "true"'), 'cancel lost a prior choice');
   await evaluate('window.confirm = () => true');
   await clickText('交卷');
   await waitText('模擬考成績');
@@ -465,6 +585,19 @@ try {
   assert.equal(await evaluate('document.querySelector(".day") === null'), true, 'unexpected daily plan');
   await checkHomeNavigation();
   await evaluate('sessionStorage.removeItem("noConversation")');
+  await goto('/ui/quiz?mode=hiragana&direction=forward&set=seion');
+  await waitText("I don't know");
+  await clickText("I don't know");
+  await waitText('Save to remember');
+  await evaluate('document.querySelector(".kana-card .audio-buttons").scrollIntoView({ block: "center" })');
+  assert.ok(await evaluate(`(() => {
+    const play = document.querySelector('.kana-card .audio:not(.slow)').getBoundingClientRect();
+    const slowBtn = document.querySelector('.kana-card .audio.slow');
+    const slow = slowBtn.getBoundingClientRect();
+    return slowBtn.textContent.trim() === '0.7×' &&
+      play.width >= 44 && play.height >= 44 && slow.width >= 44 && slow.height >= 44 &&
+      slow.left - play.right >= 6 && document.documentElement.scrollWidth <= innerWidth;
+  })()`), 'English audio touch targets must reach 44x44 without overflow');
   await goto('/ui/preferences');
   await waitText('Auto-play audio');
   await click('input[type="radio"][value="zh-TW"]');
@@ -497,6 +630,71 @@ try {
   await waitText('今日學習計畫');
   assert.equal(await evaluate('Telegram.WebApp.BackButton.visible'), false, 'native back still visible on home');
   console.log('PASS simulated Telegram safe area, theme, back, microphone denial, retry and minimize');
+
+  await click('.more > summary');
+  await clickText('JLPT 模擬考');
+  await waitText('開始作答');
+  await clickText('開始作答');
+  await click('.opt');
+  await evaluate('Telegram.WebApp.showConfirm = (message, done) => { window.exitMessage = message; done(false); }; Telegram.WebApp.BackButton.press()');
+  assert.ok(await evaluate('!!window.exitMessage && document.querySelector(".roundbar .count").textContent.trim().startsWith("2/")'), 'Telegram cancel lost the test');
+  await evaluate('Telegram.WebApp.showConfirm = (_, done) => done(true); Telegram.WebApp.BackButton.press()');
+  await waitText('今日學習計畫');
+  console.log('PASS simulated Telegram exam exit and cancellation');
+
+  await evaluate('sessionStorage.removeItem("testTelegram"); sessionStorage.localAccount = "1"');
+  await send('Network.clearBrowserCookies');
+  await goto('/ui/');
+  await waitText('開始學習');
+  await click('.login .primary');
+  await waitText('今日學習計畫');
+  assert.ok(await evaluate('document.querySelector(".textbook-entry").getBoundingClientRect().bottom <= innerHeight'), 'textbook entry below fold');
+  const selectedTrack = () => evaluate('document.querySelector(".track-picker [aria-pressed=true]")?.textContent.trim()');
+  const previousTrack = await selectedTrack();
+  const pasteCourse = async expression => {
+    await evaluate(`(() => {
+      const field = document.querySelector('textarea[name=data]');
+      field.value = ${expression};
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await click('form .primary');
+  };
+  await click('.textbook-entry');
+  await waitText('匯入課本');
+  await pasteCourse('"{bad"');
+  await waitText('第 1 行');
+  assert.equal(await evaluate('document.querySelectorAll("[role=alert]").length'), 1);
+  assert.equal(await evaluate('document.querySelector("textarea").value'), '{bad');
+  assert.ok(!(await text()).includes('invalid character'));
+  for (const i of [0, 1, 2]) {
+    if (i) {
+      await click('.textbook-entry');
+      await waitText('匯入課本');
+    }
+    await click('details summary');
+    await pasteCourse(`document.querySelectorAll("pre.code")[${i}].textContent`);
+    await until(() => evaluate('!!document.querySelector(".current + p + button:enabled")'), 'example cannot start a drill');
+    if (i === 0) {
+      assert.ok(await evaluate(`(() => {
+        const play = document.querySelector('.entry-audio .audio:not(.slow)').getBoundingClientRect();
+        const slow = document.querySelector('.entry-audio .audio.slow').getBoundingClientRect();
+        return play.width >= 44 && play.height >= 44 && slow.width >= 44 && slow.height >= 44 &&
+          slow.left - play.right >= 6 && document.documentElement.scrollWidth <= innerWidth;
+      })()`), 'course table audio touch targets must reach 44x44 without overflow');
+      await click('.current + p + button');
+      await waitText('我不知道');
+      await click('[aria-label="結束本回合"]');
+    } else {
+      await click(i === 1 ? '.keep-track' : '.use-course');
+    }
+    await until(() => evaluate('!!document.querySelector(".track-picker")'), 'home track missing');
+    if (i < 2) assert.equal(await selectedTrack(), previousTrack);
+  }
+  await waitText('開始本課單字');
+  await reload();
+  await waitText('開始本課單字');
+  assert.notEqual(await selectedTrack(), previousTrack);
+  console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {

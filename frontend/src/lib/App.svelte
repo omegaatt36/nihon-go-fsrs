@@ -29,7 +29,7 @@
   const screen = $derived(app.screen);
   const limit = $derived(app.roundLimit);
   // Pages that own their navigation (home, login, a round, the summary) show no back link.
-  const hasBack = $derived(!['home', 'login', 'loading', 'boot_error', 'question', 'result', 'summary'].includes(screen.view));
+  const hasBack = $derived(!['home', 'login', 'loading', 'boot_error', 'restricted', 'question', 'result', 'summary'].includes(screen.view));
 
   let target: HTMLElement;
 
@@ -86,6 +86,11 @@
   <div class="screen" tabindex="-1" bind:this={target}>
     {#if screen.view === 'loading'}
       <p class="center muted loading">{app.t('app.loading')}</p>
+    {:else if screen.view === 'restricted'}
+      <section class="center">
+        <p class="notice" role="status">{screen.message}</p>
+        <button class="btn primary" onclick={() => app.back()}>{app.t('app.goHome')}</button>
+      </section>
     {:else if screen.view === 'boot_error'}
       <section class="center">
         <p>{app.t('app.bootError')}</p>
