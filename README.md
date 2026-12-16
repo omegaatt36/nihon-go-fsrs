@@ -361,6 +361,7 @@ task lint               # golangci-lint run
 task build              # build frontend + static web and bot binaries into build/
 task frontend           # npm ci + svelte-check + JS tests + static build
 task frontend-verify    # verify committed embedded frontend matches build output
+task frontend-acceptance # headless Chrome checks against a dev server (CI runs these too)
 task run-web            # dev server on :7003 (auto-creates ./tmp/nihon-go.db)
 task run-web-clean      # reset ./tmp/nihon-go.db and run-web
 task reading-check      # verify configured reading feeds (pass `-- --data-dir=...`)

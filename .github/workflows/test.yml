@@ -45,6 +45,40 @@ jobs:
       - name: Test
         run: go test ./...
 
+  # Drives the committed frontend in headless Chrome against a dev-mode server.
+  # The binary embeds internal/app/webapp/frontend, which the test job checks
+  # against the sources, so no npm install is needed here. The script talks to
+  # Chrome over the DevTools protocol with Node's built-in WebSocket, and the
+  # runner image ships google-chrome, so no packages are added either.
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Read Go version from go.mod
+        id: goversion
+        run: echo "version=$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ steps.goversion.outputs.version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Build web binary
+        run: CGO_ENABLED=0 go build -o build/web ./cmd/web
+
+      - name: Browser acceptance
+        run: node scripts/browser-acceptance.mjs
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+
   lint:
     runs-on: ubuntu-24.04
     env:
