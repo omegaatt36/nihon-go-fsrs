@@ -109,10 +109,14 @@ of these optional UTF-8 JSON files:
 | `grammar/*.json` | `domain.GrammarBookFile` (`book`, `points[]` with `key`, `lesson`, `title`, `pattern`, `note`, `blanks[]` regex strings, `options[]`, `alike[][]`) | Regex-based blanking rules matched to imported courses by `book` title |
 | `reading-sources.json` | `[]reading.Source` (`ID`, `Name`, `URL`, `FeedURL`, `License`, `Notice`, `AutoRuby`) | Appends extra `https://` RSS reading sources after built-in `n5` and `globalvoices` (`n5` and `globalvoices` cannot be overridden) |
 
-Point `--audio-dir` (or `NIHONGO_AUDIO_DIR`) at the directory containing word
-`.mp3` files and (if using `kana-audio.json`) a `kana/` subdirectory. When no
-clip is found or `--audio-dir` is unset, audio requests return 404 and the
-frontend falls back to browser speech synthesis where applicable.
+Point `--audio-dir` (or `NIHONGO_AUDIO_DIR`) at an external audio directory.
+The server loads `audio-manifest.json` (plus optional `ATTRIBUTION.audio.md`)
+when present, resolving deterministic clips (`kana/`, `words/`, `examples/`,
+`reading/`, `counters/`, `grammar/`) with `?v=<rev>` cache-busting, while
+preserving compatibility with `words.json` `Audio` references and
+`kana-audio.json`. When no clip is found or `--audio-dir` is unset, audio
+requests return 404 and the frontend falls back to browser speech synthesis
+where applicable.
 
 ## Data Pipeline
 
@@ -174,7 +178,7 @@ task pack-anki -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio /path/to/de
 task gen-particles -- --data-dir=./tmp/data-pack
 task gen-cloze -- --data-dir=./tmp/data-pack
 
-# 3. Synthesize 124 五十音 clips locally via VOICEVOX ENGINE + ffmpeg
+# 3. Synthesize 127 五十音 clips locally via VOICEVOX ENGINE + ffmpeg
 task voicevox
 # Wait until http://127.0.0.1:50021/version responds 200
 task gen-kana-audio -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio
@@ -191,6 +195,48 @@ updated `kana/*.mp3` files using katakana spelling prompts to avoid particle
 misreadings. Remember to comply with VOICEVOX attribution rules (see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) if you redistribute clips
 generated with `gen-kana-audio`.
+
+### Option 3: Manifest-Backed Audio Pack (`gen-open-audio` + VOICEVOX Nemo)
+
+Build a deterministic, manifest-backed audio pack (`--audio-dir/audio-manifest.json`,
+`SHA256SUMS`, `ATTRIBUTION.audio.md`, and deterministic `.mp3` subdirectories)
+covering kana, vocabulary, examples, N5 graded reading, counters, open grammar,
+and optional course vocabulary/examples:
+
+```sh
+# 1. Plan items deterministically (supports --data-dir, --courses-dir/--course-file,
+#    --books, --lessons, --levels/--scope, --kinds, --overrides, and --dry-run)
+task audio-plan -- --data-dir=./tmp/open-pack --scope=n5
+
+# 2. Synthesize & FFmpeg QC-normalize (-16.0 LUFS, <= -1.0 dBTP, 24kHz mono 48k MP3)
+#    using a running VOICEVOX Nemo engine and an external incremental --cache-dir
+task audio-render-nemo -- --audio-dir=./tmp/open-audio --cache-dir=./tmp/audio-cache
+
+# 3. Verify manifest, SHA256SUMS, MP3 format, loudness/peak QC, and coverage offline
+task audio-verify -- --audio-dir=./tmp/open-audio --data-dir=./tmp/open-pack
+
+# 4. Run the web app with the generated data and audio packs
+task run-web -- --data-dir=./tmp/open-pack --audio-dir=./tmp/open-audio
+```
+
+`cmd/gen-open-audio` separates planning (`plan`), synthesis/QC (`render`), and
+offline validation (`verify`):
+
+- **`plan`**: deduplicates course lessons by `(book, lesson)`, shares catalog
+  clips when course words match the same spoken kana, applies per-item
+  pronunciation overrides (`kana_input`, `accent`, mora `adjustments`, and
+  separate `:demo` pitch-contrast clips), and writes deterministic
+  `audio-plan.jsonl`.
+- **`render`**: keeps `build-cache.json` and `failed-items.json` in an external
+  `--cache-dir` (rejecting paths inside `--audio-dir`), skips unchanged items,
+  runs short-clip-safe padded EBU R128 normalization, checkpoints progress, and
+  supports `--merge-manifest`, `--prune`, `--force-ids`, and `--retry-failed`.
+- **`verify`**: checks `audio-manifest.json`, byte sizes, SHA-256 digests,
+  `rev == sha256[:8]`, `SHA256SUMS`, FFprobe/FFmpeg QC bounds, and optional
+  corpus coverage.
+
+Remember to comply with VOICEVOX Nemo terms (mandatory attribution and strict
+prohibition on ML/AI training) when storing or serving synthesized clips.
 
 ## Localization & Hosted Weblate
 
@@ -403,6 +449,9 @@ task frontend-acceptance # headless Chrome checks against a dev server (CI runs 
 task run-web            # dev server on :7003 (auto-creates ./tmp/nihon-go.db)
 task run-web-clean      # reset ./tmp/nihon-go.db and run-web
 task reading-check      # verify configured reading feeds (pass `-- --data-dir=...`)
+task audio-plan         # build deterministic audio-plan.jsonl for gen-open-audio
+task audio-render-nemo  # synthesize and QC-normalize clips via VOICEVOX Nemo
+task audio-verify       # verify audio-manifest.json, SHA256SUMS, and MP3 QC
 task db-dump            # inspect FSRS state distribution in ./tmp/nihon-go.db
 task sqlc               # regenerate internal/repository/sqlite/sqlitedb
 ```

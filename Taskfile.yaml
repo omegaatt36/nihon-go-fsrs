@@ -162,3 +162,32 @@ tasks:
   voicevox-down:
     cmds:
       - docker rm -f voicevox-engine
+
+  # Build a deterministic audio render plan (audio-plan.jsonl) from built-in
+  # content plus optional --data-dir and course JSON files.
+  audio-plan:
+    vars:
+      OUT: '{{.OUT | default "tmp/audio-cache/audio-plan.jsonl"}}'
+    cmds:
+      - go run ./cmd/gen-open-audio plan --out={{.OUT}} {{.CLI_ARGS}}
+
+  # Synthesize and QC-normalize clips from an audio plan using VOICEVOX Nemo,
+  # writing audio-manifest.json, SHA256SUMS, and ATTRIBUTION.audio.md into
+  # --audio-dir while keeping incremental build state in an external --cache-dir.
+  audio-render-nemo:
+    vars:
+      PLAN: '{{.PLAN | default "tmp/audio-cache/audio-plan.jsonl"}}'
+      AUDIO_DIR: '{{.AUDIO_DIR | default "tmp/open-audio"}}'
+      CACHE_DIR: '{{.CACHE_DIR | default "tmp/audio-cache"}}'
+      ENDPOINT: '{{.ENDPOINT | default "http://127.0.0.1:50121"}}'
+      SPEAKER: '{{.SPEAKER | default "10005"}}'
+    cmds:
+      - go run ./cmd/gen-open-audio render --plan={{.PLAN}} --audio-dir={{.AUDIO_DIR}} --cache-dir={{.CACHE_DIR}} --endpoint={{.ENDPOINT}} --speaker={{.SPEAKER}} {{.CLI_ARGS}}
+
+  # Verify an external audio pack directory offline (audio-manifest.json,
+  # SHA256SUMS, MP3 format, and short-clip-safe -16 LUFS / <= -1.0 dBTP QC).
+  audio-verify:
+    vars:
+      AUDIO_DIR: '{{.AUDIO_DIR | default "tmp/open-audio"}}'
+    cmds:
+      - go run ./cmd/gen-open-audio verify --audio-dir={{.AUDIO_DIR}} {{.CLI_ARGS}}
