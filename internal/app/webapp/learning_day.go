@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -31,6 +32,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	answers, err := h.scheduler.AnswersSince(ctx, userID, start)
 	if err != nil {
+		slog.WarnContext(ctx, "failed to load today's answers", "error", err)
 		return nil
 	}
 	day := &learningDay{}
@@ -44,13 +46,8 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 	}
 	day.Shadowed = len(done)
 	if day.Shadowed < shadowGoal {
-		feed, err := h.reading.Load(ctx, "n5")
-		if err == nil {
-			due, dueErr := h.shadowDue(r, userID, feed, now)
-			seen, seenErr := h.scheduler.IntroducedKeys(ctx, userID, domain.ItemShadow)
-			if dueErr == nil && seenErr == nil {
-				day.chooseArticle(feed.Articles, due, seen, done)
-			}
+		if err := h.pickShadowRound(r, userID, now, day, done); err != nil {
+			slog.WarnContext(ctx, "failed to pick today's shadowing sentences", "error", err)
 		}
 	}
 	if h.aiAvailable(userID, domain.AILive) && h.missions != nil {
@@ -63,6 +60,25 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		}
 	}
 	return day
+}
+
+// pickShadowRound fills day.Article with today's shadowing sentences. An error
+// leaves the step out of the day rather than failing the page.
+func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, day *learningDay, done map[string]bool) error {
+	feed, err := h.reading.Load(r.Context(), "n5")
+	if err != nil {
+		return fmt.Errorf("load n5 reading feed: %w", err)
+	}
+	due, err := h.shadowDue(r, userID, feed, now)
+	if err != nil {
+		return fmt.Errorf("load due shadowing sentences: %w", err)
+	}
+	seen, err := h.scheduler.IntroducedKeys(r.Context(), userID, domain.ItemShadow)
+	if err != nil {
+		return fmt.Errorf("load introduced shadowing sentences: %w", err)
+	}
+	day.chooseArticle(feed.Articles, due, seen, done)
+	return nil
 }
 
 // Keep a short round in one article. Due sentences precede unseen ones.

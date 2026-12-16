@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,5 +101,20 @@ func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	}
 	if day := h.learningDay(req, 0, now.AddDate(0, 0, 1)); day.Spoke || day.Drills != 0 {
 		t.Fatalf("stale goals: %+v", day)
+	}
+}
+
+func TestLearningDayLogsUnreadableHistory(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	logs := captureLogsWebapp(t)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
+	if day := h.learningDay(req, 0, time.Now()); day != nil {
+		t.Fatalf("day = %+v, want nil without answer history", day)
+	}
+	if !strings.Contains(logs.String(), "failed to load today's answers") {
+		t.Fatalf("logs = %q, want the read error", logs.String())
 	}
 }
