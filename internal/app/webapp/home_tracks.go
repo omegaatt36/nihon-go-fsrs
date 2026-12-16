@@ -26,7 +26,7 @@ type trackView struct {
 }
 
 // courseTrackView is a textbook's progress at the lesson the learner reached.
-// Only words matched to the vocabulary list count, since only they are drilled.
+// Words the word list lacks count too, since they drill as the textbook's own words.
 type courseTrackView struct {
 	ID            int64
 	Lessons       int

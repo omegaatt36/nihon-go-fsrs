@@ -22,10 +22,11 @@
 {#if data.Imported}
   {@const imported = data.Imported}
   <section class="notice good">
-    <p>{#if imported.Partial}{app.t('course.importedUpdatedPrefix', { lessons: (imported.Lessons ?? []).map((n) => app.t('course.lessonTitle', { number: n })).join(app.t('common.listSep')) })}{/if}{app.t('course.importedSummary', { entries: imported.Entries, matched: imported.Matched })}</p>
+    <p>{#if imported.Partial}{app.t('course.importedUpdatedPrefix', { lessons: (imported.Lessons ?? []).map((n) => app.t('course.lessonTitle', { number: n })).join(app.t('common.listSep')) })}{/if}{app.t('course.importedSummary', { entries: imported.Entries, drilled: imported.Matched + imported.Own })}</p>
     {#if imported.Unmatched?.length}
-      <p>{app.t('course.importedUnmatched')} <span lang="ja">{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Entries - imported.Matched > imported.Unmatched.length}…{/if}</p>
+      <p>{app.t('course.importedUnmatched')} <span lang="ja">{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Own > imported.Unmatched.length}…{/if}</p>
     {/if}
+    {#if imported.Skipped > 0}<p>{app.t('course.importedSkipped', { count: imported.Skipped })}</p>{/if}
   </section>
 {/if}
 
@@ -65,7 +66,7 @@
           <tr class:unmatched={!entry.Key}>
             <td lang="ja">{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
             <td lang="ja" class="muted">{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
-            <td>{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{/if}</td>
+            <td>{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{:else if entry.Own} <small class="muted">{app.t('course.ownWord')}</small>{/if}</td>
           </tr>
         {/each}
       </tbody>

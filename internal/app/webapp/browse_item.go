@@ -65,7 +65,7 @@ var browseItemDirectionOrder = []domain.WordDirection{
 // and marks degrade to nil on load failure, showing 尚未練習; only the mark write path may not degrade.
 func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) (browseItemView, bool) {
 	ctx := r.Context()
-	word, found := h.catalog.FindWord(key)
+	word, found := h.findWord(r.Context(), userID, key)
 	if !found {
 		return browseItemView{}, false
 	}

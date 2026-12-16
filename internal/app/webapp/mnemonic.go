@@ -149,7 +149,7 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.PostForm.Get("key")
-	word, found := h.catalog.FindWord(key)
+	word, found := h.findWord(r.Context(), userID, key)
 	if !found {
 		renderUserError(w, r, http.StatusNotFound, localeText(r, "This word is not in the loaded word list.", "目前載入的單字表裡沒有這個單字。"))
 		return

@@ -22,14 +22,17 @@ type Result struct {
 	Lessons int
 	Words   int
 	Matched int
-	Failed  []string
+	// Own counts the words drilled from the textbook's own reading and meaning.
+	Own    int
+	Failed []string
 }
 
-// ImportDir imports every .json file under dir for userID, in lexical path
-// order. Each file goes through the same parser and matching as an upload: a
-// whole-book file replaces that book's lessons, a lesson file replaces only
-// its lessons. The lesson the learner reached is kept, and progress lives on
-// the matched vocabulary items, so running it at every start is safe.
+// ImportDir imports every .json, .csv and .tsv file under dir for userID, in
+// lexical path order. Each file goes through the same parser and matching as
+// an upload: a whole-book file replaces that book's lessons, a lesson file or
+// table replaces only its lessons. The lesson the learner reached is kept, and
+// progress lives on the drilled words' keys, so running it at every start is
+// safe.
 // A bad file is skipped and reported; only an unreadable dir is an error.
 func ImportDir(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
 	return importFS(ctx, store, catalog, userID, os.DirFS(dir))
@@ -45,7 +48,7 @@ func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Cat
 			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", p, err))
 			return nil
 		}
-		if d.IsDir() || !strings.EqualFold(path.Ext(p), ".json") {
+		if d.IsDir() || !courseFile(p) {
 			return nil
 		}
 		if err := ctx.Err(); err != nil {
@@ -83,6 +86,8 @@ func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.C
 			res.Words++
 			if e.ItemKey != "" {
 				res.Matched++
+			} else if _, ok := e.OwnWord(); ok {
+				res.Own++
 			}
 		}
 	}
@@ -108,5 +113,13 @@ func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Ca
 		slog.WarnContext(ctx, "course file skipped", "reason", f)
 	}
 	slog.InfoContext(ctx, "imported courses", "dir", dir, "user_id", userID,
-		"files", res.Files, "lessons", res.Lessons, "words", res.Words, "matched", res.Matched, "failed", len(res.Failed))
+		"files", res.Files, "lessons", res.Lessons, "words", res.Words, "matched", res.Matched, "own", res.Own, "failed", len(res.Failed))
+}
+
+func courseFile(p string) bool {
+	switch strings.ToLower(path.Ext(p)) {
+	case ".json", ".csv", ".tsv":
+		return true
+	}
+	return false
 }

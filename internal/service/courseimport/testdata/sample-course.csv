@@ -1,0 +1,7 @@
+book,lesson,title,type,ja,kana,zh,pos
+Sample Japanese 1,1,Lesson 1,word,私,わたし,我,代名詞
+Sample Japanese 1,1,,word,学生,がくせい,學生,名詞
+Sample Japanese 1,1,,word,ピアノ,,鋼琴,名詞
+Sample Japanese 1,1,,example,私は学生です。,,我是學生。,
+Sample Japanese 1,2,Lesson 2,word,食べます,たべます,吃,動詞II
+Sample Japanese 1,2,,example,パンを食べます。,,吃麵包。,
