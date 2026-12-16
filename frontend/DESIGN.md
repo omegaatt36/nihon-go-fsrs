@@ -17,13 +17,17 @@ inside the Mini App.
 | Card and divider lines | `--line` |
 | Field, answer option and drop-zone borders (3:1 against surfaces) | `--line-strong` |
 | Action and selection | `--accent` with `--accent-ink`, or `--accent-soft` with `--accent` |
-| Caption, label and section heading | `--text-caption`, `--text-label`, `--text-heading` |
+| Caption, label, body and section heading | `--text-caption` (13px), `--text-label` (15px), `--text-body` (16px), `--text-heading` (18px) |
+| Page title, prompt and large word | `--text-title` (20px), `--text-display` (24px), `--text-jumbo` (28px) |
+| Big counts and single glyphs | `--text-numeral` (40px), `--text-glyph` (64px) |
 | Inline gap through section gap | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-6` (multiples of 0.25rem) |
 | Button and card corners | `--radius-control`, `--radius` |
 | Minimum touch dimension | `--target` (at least 44 CSS pixels) |
 
 Keep form text at 1rem or larger to avoid focus zoom on iOS. Keep all
-other text at `--text-caption` or larger. Mark Japanese
+other text at `--text-caption` or larger, and pick a size from the scale
+rather than a new rem value. Prompts may scale with `clamp()`, and ruby and
+part-of-speech tags stay relative to their text in `em`. Mark Japanese
 content with `lang="ja"` and leave space above kanji for ruby.
 
 ## Components
