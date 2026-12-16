@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -13,6 +14,10 @@ type homeCardView struct {
 	Title    string
 	Due      dueCountView
 	Coverage progressView
+	// Started is true once the learner has answered this drill, or when
+	// their history is unavailable, so the home screen can tuck away the
+	// drills they have not begun.
+	Started bool
 }
 
 // streakView carries the learner's current consecutive active-day count.
@@ -146,6 +151,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	for _, card := range cards {
 		total += card.Due.Count
 	}
+	h.markStarted(r.Context(), userID, now, cards, hasDueRepo)
 	learningState, todayAnswers := h.homeLearningState(r, userID, now, plan, cards, hasDueRepo && planErr == nil, total)
 	newLimit := wordPathLimit(plan, planAvailable)
 	var day *learningDay
@@ -183,6 +189,25 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render home", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// markStarted sets Started on each card. A card with mastered or due items is
+// started without asking; without a history every card counts as started.
+func (h *Handler) markStarted(ctx context.Context, userID int64, now time.Time, cards []homeCardView, hasHistory bool) {
+	for i := range cards {
+		c := &cards[i]
+		if !hasHistory || c.Coverage.Have > 0 || c.Due.Count > 0 {
+			c.Started = true
+			continue
+		}
+		stats, err := h.scheduler.Stats(ctx, userID, c.Kind, now)
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load drill history", "error", err, "kind", c.Kind)
+			c.Started = true
+			continue
+		}
+		c.Started = stats.TotalCorrect+stats.TotalWrong > 0
 	}
 }
 

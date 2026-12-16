@@ -236,6 +236,12 @@ instead: the lesson's new words, grammar, example sentences and word order
 kept to the lesson when Gemini is configured, and then due reviews. A drill
 the lesson has too few items for is left out.
 
+Home keeps one main button: the plan's next step. While the plan shows, the
+review is one of its steps rather than a second button, and a textbook's
+current-lesson button moves into the plan. Drills you have not answered yet,
+other than kana and vocabulary, wait under a "more drills" toggle until you
+start them.
+
 ## Reading
 
 Select a sentence in any article to practice **Shadowing**. Listen at normal

@@ -243,7 +243,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .home-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 .compact-due { padding: var(--space-3); margin: 0 0 var(--space-4); }
 .compact-due .btn { margin: 0; }
-.compact-due .review-scope { margin: var(--space-1) 0 0; }
+.compact-due .review-scope { margin: 0; }
 .hero { background: var(--accent); border-color: transparent; color: var(--accent-ink); text-align: center; padding: var(--space-6) var(--space-4) var(--space-4); }
 .hero .hint { color: inherit; opacity: 0.8; }
 .hero .btn.primary { background: var(--accent-ink); color: var(--accent); }
@@ -270,6 +270,9 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .more.card { padding-block: var(--space-1); margin-top: var(--space-6); }
 .more > summary { font-weight: 600; color: var(--ink); }
 .more[open] > summary { margin-bottom: var(--space-3); }
+.later-drills { margin-top: var(--space-2); }
+.later-drills > summary { min-height: var(--target); display: flex; align-items: center; color: var(--ink-2); cursor: pointer; }
+.later-drills[open] > summary { margin-bottom: var(--space-2); }
 .more-tools { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
 
 .activity, .drill-main, .drill-gear, .tile {

@@ -118,6 +118,8 @@ export interface DrillCard {
   Title: string;
   Due: Counter;
   Coverage: { Show: boolean; Have: number; Total: number };
+  /** The learner has answered this drill, or their history is unavailable. */
+  Started: boolean;
 }
 
 /** The easiest JLPT level whose words are not all learned yet. */
