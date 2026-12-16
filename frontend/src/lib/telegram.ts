@@ -1,8 +1,6 @@
 // Loading the Telegram SDK in a regular browser also creates WebApp.
 // Only use native navigation when there is a Mini App launch context.
 
-const COLORS = { light: '#f7f4ee', dark: '#14151a' };
-
 export interface TelegramContext {
   tg: TelegramWebApp | null;
   initData: string;
@@ -26,7 +24,9 @@ export function initTelegram(devMode: boolean, onBack: () => void): TelegramCont
   const applyScheme = () => {
     const dark = tg.colorScheme === 'dark';
     document.documentElement.classList.toggle('dark', dark);
-    const color = COLORS[dark ? 'dark' : 'light'];
+    // Read after the toggle so Telegram's chrome matches the page's own --bg.
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (!color) return;
     if (tg.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.(color);
     if (tg.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.(color);
   };

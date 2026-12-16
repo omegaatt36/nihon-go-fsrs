@@ -13,7 +13,8 @@ function shell(t) {
   };
   globalThis.window = Object.assign(new EventTarget(), { Telegram: { WebApp: tg } });
   globalThis.document = Object.assign(new EventTarget(), { hidden: false, documentElement: { classList: { toggle: t.mock.fn() } } });
-  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  globalThis.getComputedStyle = () => ({ getPropertyValue: name => (name === '--bg' ? (tg.colorScheme === 'dark' ? ' #111 ' : ' #eee ') : '') });
+  t.after(() => { delete globalThis.window; delete globalThis.document; delete globalThis.getComputedStyle; });
   return { tg, events };
 }
 
@@ -35,6 +36,17 @@ test('only a functioning Telegram back button replaces in-page navigation', t =>
   assert.equal(setBackButton(tg, true), false);
   tg.initData = '';
   assert.equal(initTelegram(false, back).tg, null);
+});
+
+test('Telegram chrome takes the page background for each colour scheme', t => {
+  const { tg, events } = shell(t);
+  tg.setHeaderColor = t.mock.fn();
+  tg.setBackgroundColor = t.mock.fn();
+  initTelegram(false, () => {});
+  tg.colorScheme = 'light';
+  events.get('themeChanged')();
+  assert.deepEqual(tg.setHeaderColor.mock.calls.map(c => c.arguments[0]), ['#111', '#eee']);
+  assert.deepEqual(tg.setBackgroundColor.mock.calls.map(c => c.arguments[0]), ['#111', '#eee']);
 });
 
 test('background signals release media and foregrounding never restarts it', t => {
