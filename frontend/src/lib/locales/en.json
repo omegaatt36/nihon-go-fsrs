@@ -245,6 +245,7 @@
   "home.day.start": "Continue with {name}",
   "home.day.title": "Today’s plan",
   "home.drills.dueChip": "{count} due",
+  "home.drills.later": "{count} more drills to try later",
   "home.drills.mastered": "Mastered {have} / {total}",
   "home.drills.settingsAria": "{title} settings",
   "home.drills.title": "Drills by topic",

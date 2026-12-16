@@ -4,7 +4,7 @@
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
   import { localizedTrackShort } from '../i18n';
-  import type { HomeData, Kind } from '../models';
+  import type { DrillCard, HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
   import { lessonRange, pickTrack } from '../tracks';
 
@@ -19,6 +19,11 @@
   const reviewDue = $derived(dueByKind.filter((card) => reviewKinds.has(card.Kind)).reduce((sum, card) => sum + card.Due.Count, 0));
   const tracks = $derived(data.Tracks ?? []);
   const track = $derived(pickTrack(tracks, app.prefs.focus, data.DefaultTrack));
+  const reviewScope = $derived(dueByKind.length > 1 || !reviewDue);
+  // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
+  const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
+  const shownCards = $derived(data.Cards.filter((card) => card.Started || STARTER.has(card.Kind)));
+  const laterCards = $derived(data.Cards.filter((card) => !card.Started && !STARTER.has(card.Kind)));
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
 
   function toggleReview(kind: Kind): void {
@@ -42,16 +47,15 @@
   <LearningDay day={data.Day} {track} due={reviewDue} beginner={data.LearningState === 'new'} />
 {/if}
 
-{#if data.DueAvailable}
+{#if data.DueAvailable && (!data.Day || reviewScope)}
   <section class="card" class:hero={!data.Day} class:compact-due={!!data.Day}>
-    {#if data.Day}
-      <button class="btn block" disabled={app.pending || !reviewDue} onclick={() => app.startReview()}>{app.t('home.due.start')} · {reviewDue} {app.t('home.due.countLabel')}</button>
-    {:else}
+    <!-- Today's plan already ends with the review, so it keeps the one main button. -->
+    {#if !data.Day}
       <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
       <p class="hint">{app.t('home.due.hint')}</p>
       <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
     {/if}
-    {#if dueByKind.length > 1 || !reviewDue}
+    {#if reviewScope}
       <details class="review-scope">
         <summary>{app.t('home.due.scopeSummary')}</summary>
         <div class="review-filter" role="group" aria-label={app.t('home.due.filterAria')}>
@@ -126,7 +130,7 @@
             <p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>
           {/if}
           <div class="actions">
-            <button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>
+            {#if !(data.Day && c.Today?.length)}<button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>{/if}
             {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
           </div>
         {:else}
@@ -172,27 +176,37 @@
   </div>
 </section>
 
+{#snippet drill(card: DrillCard)}
+  {@const title = app.kindTitle(card.Kind)}
+  <article class="drill">
+    <button class="drill-main" disabled={app.pending} onclick={() => app.startDrill(card.Kind)}>
+      <span class="badge" lang="ja" aria-hidden="true">{BADGE[card.Kind]}</span>
+      <span class="drill-body">
+        <strong>{title}</strong>
+        {#if card.Coverage.Show}
+          <span class="bar thin" aria-hidden="true"><span style:width="{percent(card.Coverage.Have, card.Coverage.Total)}%"></span></span>
+          <small class="muted">{app.t('home.drills.mastered', { have: card.Coverage.Have, total: card.Coverage.Total })}</small>
+        {/if}
+      </span>
+      {#if card.Due.Show && card.Due.Count > 0}<span class="chip due">{app.t('home.drills.dueChip', { count: card.Due.Count })}</span>{/if}
+    </button>
+    <button class="drill-gear" aria-label={app.t('home.drills.settingsAria', { title })} disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}><Icon name="settings" /></button>
+  </article>
+{/snippet}
+
 <section aria-labelledby="drills-title">
   <h2 class="section-title" id="drills-title">{app.t('home.drills.title')}</h2>
   <div class="drills grouped-list">
-    {#each data.Cards as card}
-      {@const title = app.kindTitle(card.Kind)}
-      <article class="drill">
-        <button class="drill-main" disabled={app.pending} onclick={() => app.startDrill(card.Kind)}>
-          <span class="badge" lang="ja" aria-hidden="true">{BADGE[card.Kind]}</span>
-          <span class="drill-body">
-            <strong>{title}</strong>
-            {#if card.Coverage.Show}
-              <span class="bar thin" aria-hidden="true"><span style:width="{percent(card.Coverage.Have, card.Coverage.Total)}%"></span></span>
-              <small class="muted">{app.t('home.drills.mastered', { have: card.Coverage.Have, total: card.Coverage.Total })}</small>
-            {/if}
-          </span>
-          {#if card.Due.Show && card.Due.Count > 0}<span class="chip due">{app.t('home.drills.dueChip', { count: card.Due.Count })}</span>{/if}
-        </button>
-        <button class="drill-gear" aria-label={app.t('home.drills.settingsAria', { title })} disabled={app.pending} onclick={() => app.go(`/ui/params?kind=${card.Kind}`)}><Icon name="settings" /></button>
-      </article>
-    {/each}
+    {#each shownCards as card}{@render drill(card)}{/each}
   </div>
+  {#if laterCards.length}
+    <details class="later-drills">
+      <summary>{app.t('home.drills.later', { count: laterCards.length })}</summary>
+      <div class="drills grouped-list">
+        {#each laterCards as card}{@render drill(card)}{/each}
+      </div>
+    </details>
+  {/if}
 </section>
 
 <details class="card more">

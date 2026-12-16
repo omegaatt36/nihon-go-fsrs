@@ -245,6 +245,7 @@
   "home.day.start": "繼續{name}",
   "home.day.title": "今日學習計畫",
   "home.drills.dueChip": "{count} 待複習",
+  "home.drills.later": "還有 {count} 種練習，之後再試",
   "home.drills.mastered": "熟練 {have} / {total}",
   "home.drills.settingsAria": "{title}設定",
   "home.drills.title": "分項練習",

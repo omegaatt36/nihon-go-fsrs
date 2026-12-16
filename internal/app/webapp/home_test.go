@@ -3,6 +3,7 @@ package webapp
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -155,4 +156,36 @@ func TestHomeKanjiProgressIncludesAllLevels(t *testing.T) {
 	if card.Coverage.Total != len(kanji) || card.Coverage.Have != 1 {
 		t.Errorf("kanji coverage = %+v, want Have=1 Total=%d", card.Coverage, len(kanji))
 	}
+}
+
+func TestHomeMarksStartedDrills(t *testing.T) {
+	started := func(cards []homeCardView) map[domain.ItemKind]bool {
+		out := map[domain.ItemKind]bool{}
+		for _, c := range cards {
+			if c.Started {
+				out[c.Kind] = true
+			}
+		}
+		return out
+	}
+	t.Run("only drills with answers count as started", func(t *testing.T) {
+		h, store := newTestHandlerWithStore(t)
+		if got := started(getHome(t, h).Cards); len(got) != 0 {
+			t.Fatalf("started = %v, want none for a new learner", got)
+		}
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemCounter, "reading", "本\t3", false, domain.InputChoice, time.Now(), domain.AnswerAttempt{}); err != nil {
+			t.Fatal(err)
+		}
+		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), h.vocabPoolKeys[domain.SetN5][0])
+		got := started(getHome(t, h).Cards)
+		if !got[domain.ItemCounter] || !got[domain.ItemVocab] || len(got) != 2 {
+			t.Errorf("started = %v, want the counter drill and vocabulary", got)
+		}
+	})
+	t.Run("every drill counts as started without a history", func(t *testing.T) {
+		home := getHome(t, newTestHandler(t))
+		if got := started(home.Cards); len(got) != len(home.Cards) {
+			t.Errorf("started = %v, want all %d drills", got, len(home.Cards))
+		}
+	})
 }
