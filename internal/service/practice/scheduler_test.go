@@ -993,3 +993,39 @@ func TestVocabFilterFetchesMarksOnce(t *testing.T) {
 		t.Errorf("MarksFor called %d times, want exactly 1 per VocabFilter call", repo.marksCalls)
 	}
 }
+
+// The shadow rating travels in the attempt's Picked field; a correct flag
+// alone cannot tell "hard" from "good".
+func TestRecordAnswerShadowUsesSelfRating(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	due := map[string]time.Time{}
+	for _, rating := range []string{"hard", "good"} {
+		repo := &stubProgressRepository{getOK: false}
+		attempt := domain.AnswerAttempt{Picked: rating}
+		if err := NewScheduler(repo).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, domain.InputSpoken, now, attempt); err != nil {
+			t.Fatalf("RecordAnswer(%q): %v", rating, err)
+		}
+		if len(repo.upserted) != 1 {
+			t.Fatalf("%q upserts = %d, want 1", rating, len(repo.upserted))
+		}
+		want, err := domain.AdvanceShadow(domain.Progress{UserID: 7, ItemKind: domain.ItemShadow, ItemKey: "n5:a:0", Direction: "repeat"}, rating, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := repo.upserted[0]; got != want {
+			t.Errorf("%q upserted %+v, want %+v", rating, got, want)
+		}
+		due[rating] = repo.upserted[0].DueAt
+	}
+	if !due["hard"].Before(due["good"]) {
+		t.Errorf("hard due %v, good due %v, want hard sooner", due["hard"], due["good"])
+	}
+}
+
+func TestRecordAnswerShadowRejectsMissingRating(t *testing.T) {
+	repo := &stubProgressRepository{getOK: false}
+	err := NewScheduler(repo).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, domain.InputSpoken, time.Now())
+	if err == nil || len(repo.upserted) != 0 {
+		t.Errorf("RecordAnswer without a rating = %v with %d upserts, want an error and no write", err, len(repo.upserted))
+	}
+}

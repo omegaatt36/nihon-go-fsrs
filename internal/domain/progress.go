@@ -201,6 +201,9 @@ func Advance(p Progress, correct bool, now time.Time) (Progress, error) {
 	return advanceRated(p, grade(correct), now)
 }
 
+// AdvanceShadow is Advance for a shadowing self-rating. A learner judging
+// their own repetition can say "hard", which a right/wrong drill answer
+// cannot; "again", "hard" and "good" are the only accepted ratings.
 func AdvanceShadow(p Progress, rating string, now time.Time) (Progress, error) {
 	switch rating {
 	case "again":
