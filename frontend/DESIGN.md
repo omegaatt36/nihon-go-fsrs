@@ -14,6 +14,8 @@ inside the Mini App.
 | --- | --- |
 | Page, card and inset backgrounds | `--bg`, `--surface`, `--surface-2` |
 | Main and supporting text | `--ink`, `--ink-2` |
+| Card and divider lines | `--line` |
+| Field, answer option and drop-zone borders (3:1 against surfaces) | `--line-strong` |
 | Action and selection | `--accent` with `--accent-ink`, or `--accent-soft` with `--accent` |
 | Caption, label and section heading | `--text-caption`, `--text-label`, `--text-heading` |
 | Inline gap through section gap | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-6` (multiples of 0.25rem) |
