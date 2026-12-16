@@ -144,6 +144,15 @@ export interface CourseTrack {
   LessonLearning: number;
   Total: number;
   Learned: number;
+  /** The day's path through the current lesson; absent when the day is not counted. */
+  Today?: LessonStep[];
+}
+
+/** One step of the day's lesson path: today's answers on the lesson's items of that kind, or role-play lines sent. */
+export interface LessonStep {
+  Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
+  Count: number;
+  Goal: number;
 }
 
 /** One training focus on the home screen: a JLPT level's words or a textbook. */

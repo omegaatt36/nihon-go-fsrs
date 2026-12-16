@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -211,6 +212,9 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := rolePlayPageView{MaxTurns: domain.RolePlayMaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID), SaveCorrections: h.corrections != nil}
+	if id, err := strconv.ParseInt(r.URL.Query().Get("course"), 10, 64); err == nil {
+		view.Courses = courseFirst(view.Courses, id)
+	}
 	for _, s := range domain.RolePlayScenarios() {
 		view.Scenarios = append(view.Scenarios, s.ID)
 	}
@@ -314,4 +318,16 @@ func furigana(text, reading string) []domain.RubySegment {
 		return nil
 	}
 	return segs
+}
+
+// courseFirst moves the course with id to the front, where the page takes it
+// as the default; the order is unchanged when no course has id.
+func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
+	for i, c := range courses {
+		if c.ID == id {
+			out := append([]rolePlayCourseView{c}, courses[:i]...)
+			return append(out, courses[i+1:]...)
+		}
+	}
+	return courses
 }

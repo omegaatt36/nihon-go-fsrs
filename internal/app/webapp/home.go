@@ -148,10 +148,6 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	learningState, todayAnswers := h.homeLearningState(r, userID, now, plan, cards, hasDueRepo && planErr == nil, total)
 	newLimit := wordPathLimit(plan, planAvailable)
-	progress, progressOK := h.loadWordProgress(r.Context(), userID)
-	path := h.wordPath(progress, progressOK, newLimit)
-	tracks, defaultTrack := h.homeTracks(r.Context(), userID, progress, progressOK, path, newLimit)
-
 	var day *learningDay
 	if hasDueRepo && planAvailable && learningState != "unavailable" {
 		if zone, err := domain.ParseTimezone(plan.Timezone); err == nil {
@@ -162,6 +158,9 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 			day.ShadowDue = dueCounts[domain.ItemShadow]
 		}
 	}
+	progress, progressOK := h.loadWordProgress(r.Context(), userID)
+	path := h.wordPath(progress, progressOK, newLimit)
+	tracks, defaultTrack := h.homeTracks(r.Context(), userID, progress, progressOK, path, newLimit, day)
 	if err := h.render(w, r, "home", homeView{
 		Day:                day,
 		Plan:               plan,
