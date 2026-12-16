@@ -220,3 +220,80 @@ func TestWordItemKey(t *testing.T) {
 		t.Errorf("Word.ItemKey() = %q, want %q", got, "水\tみず")
 	}
 }
+
+func mustAdvanceShadow(t *testing.T, p Progress, rating string, now time.Time) Progress {
+	t.Helper()
+	got, err := AdvanceShadow(p, rating, now)
+	if err != nil {
+		t.Fatalf("AdvanceShadow(%q): %v", rating, err)
+	}
+	return got
+}
+
+// A new sentence's self-rating picks its first learning step; only "again"
+// counts as a miss.
+func TestAdvanceShadowNewSentence(t *testing.T) {
+	again := mustAdvanceShadow(t, Progress{}, "again", testNow)
+	hard := mustAdvanceShadow(t, Progress{}, "hard", testNow)
+	good := mustAdvanceShadow(t, Progress{}, "good", testNow)
+
+	if !again.DueAt.Equal(testNow.Add(time.Minute)) || !good.DueAt.Equal(testNow.Add(10*time.Minute)) {
+		t.Errorf("again due %v, good due %v, want the 1- and 10-minute steps", again.DueAt.Sub(testNow), good.DueAt.Sub(testNow))
+	}
+	if !again.DueAt.Before(hard.DueAt) || !hard.DueAt.Before(good.DueAt) {
+		t.Errorf("due = again %v, hard %v, good %v, want hard strictly between", again.DueAt.Sub(testNow), hard.DueAt.Sub(testNow), good.DueAt.Sub(testNow))
+	}
+	for name, p := range map[string]Progress{"again": again, "hard": hard, "good": good} {
+		if p.State != fsrs.Learning {
+			t.Errorf("%s State = %v, want Learning", name, p.State)
+		}
+	}
+	if again.Correct != 0 || again.Wrong != 1 || hard.Correct != 1 || hard.Wrong != 0 || good.Correct != 1 || good.Wrong != 0 {
+		t.Errorf("counts again %d/%d hard %d/%d good %d/%d, want 0/1 1/0 1/0",
+			again.Correct, again.Wrong, hard.Correct, hard.Wrong, good.Correct, good.Wrong)
+	}
+}
+
+// On a sentence in review, "hard" still passes but grows the interval less
+// than "good" and raises difficulty; "again" lapses it.
+func TestAdvanceShadowReviewedSentence(t *testing.T) {
+	p := reviewed(t, testNow)
+	now := p.DueAt
+	again := mustAdvanceShadow(t, p, "again", now)
+	hard := mustAdvanceShadow(t, p, "hard", now)
+	good := mustAdvanceShadow(t, p, "good", now)
+
+	if again.State != fsrs.Relearning || hard.State != fsrs.Review || good.State != fsrs.Review {
+		t.Errorf("states = again %v, hard %v, good %v, want Relearning, Review, Review", again.State, hard.State, good.State)
+	}
+	if !hard.DueAt.Before(good.DueAt) || !hard.DueAt.After(now.Add(24*time.Hour)) {
+		t.Errorf("hard interval %v, good interval %v, want hard at least a day and shorter than good", hard.DueAt.Sub(now), good.DueAt.Sub(now))
+	}
+	if hard.Difficulty <= good.Difficulty {
+		t.Errorf("Difficulty hard %.2f, good %.2f, want hard higher", hard.Difficulty, good.Difficulty)
+	}
+}
+
+// Shadow "good" and "again" must schedule exactly like a drill's right and
+// wrong answers, so the two paths cannot drift apart.
+func TestAdvanceShadowMatchesDrillGrades(t *testing.T) {
+	for _, start := range []Progress{{}, reviewed(t, testNow)} {
+		now := start.DueAt
+		if now.IsZero() {
+			now = testNow
+		}
+		for rating, correct := range map[string]bool{"good": true, "again": false} {
+			if got, want := mustAdvanceShadow(t, start, rating, now), mustAdvance(t, start, correct, now); got != want {
+				t.Errorf("state %v %q = %+v, want %+v", start.State, rating, got, want)
+			}
+		}
+	}
+}
+
+func TestAdvanceShadowRejectsUnknownRating(t *testing.T) {
+	for _, rating := range []string{"", "easy", "Good"} {
+		if _, err := AdvanceShadow(Progress{}, rating, testNow); err == nil {
+			t.Errorf("AdvanceShadow(%q) = nil error, want rejection", rating)
+		}
+	}
+}
