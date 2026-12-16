@@ -49,3 +49,24 @@ func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	q.Kanji = NewKanjiQuiz(cat.Kanji)
 	return q
 }
+
+// Disabled lists the drill kinds q cannot serve because their engine is nil.
+// Course drills are not listed: whether a learner reached them is decided
+// per learner, not per catalog.
+func (q Quizzes) Disabled() []domain.ItemKind {
+	off := map[domain.ItemKind]bool{
+		domain.ItemVocab:     q.Word == nil,
+		domain.ItemVerb:      q.Verb == nil,
+		domain.ItemAdjective: q.Adjective == nil,
+		domain.ItemParticle:  q.Particle == nil,
+		domain.ItemCloze:     q.Cloze == nil,
+		domain.ItemKanji:     q.Kanji == nil,
+	}
+	var kinds []domain.ItemKind
+	for _, kind := range domain.ItemKinds {
+		if off[kind] {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
+}
