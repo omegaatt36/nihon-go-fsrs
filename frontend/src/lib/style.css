@@ -164,6 +164,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .review-filter .chip { min-height: var(--target); border: 1px solid transparent; font: inherit; font-size: var(--text-caption); font-weight: 600; padding: var(--space-1) var(--space-3); cursor: pointer; }
 .review-filter .chip.off { background: transparent; border-color: currentColor; color: inherit; opacity: 0.6; text-decoration: line-through; }
 .chip.due { background: var(--bad-soft); color: var(--bad); }
+.chip.good { background: var(--good-soft); color: var(--good); }
 .chip.streak { --icon-size: 1rem; gap: var(--space-1); background: var(--accent-soft); color: var(--accent); }
 
 .field { display: block; margin: var(--space-3) 0; font-size: var(--text-label); color: var(--ink-2); }

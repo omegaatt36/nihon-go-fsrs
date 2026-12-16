@@ -58,7 +58,8 @@
   <details class="card lesson" open={lesson.Number === data.CurrentLesson}>
     <summary>
       <strong>{lessonName(lesson.Number, lesson.Title)}</strong>
-      <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
+      <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.CanDo.Sentences}{app.t('course.lessonUnderstood', { understood: lesson.CanDo.Understood, sentences: lesson.CanDo.Sentences })}{/if}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
+      {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{/if}
     </summary>
     <table>
       <tbody>
@@ -91,7 +92,7 @@
     {#if lesson.Examples?.length}
       <ul class="examples">
         {#each lesson.Examples as example}
-          <li><span lang="ja">{example.JA}</span>{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}</li>
+          <li><span lang="ja">{example.JA}</span>{#if example.Understood} <span title={app.t('course.exampleUnderstood')} aria-label={app.t('course.exampleUnderstood')}>✓</span>{/if}{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}</li>
         {/each}
       </ul>
     {/if}

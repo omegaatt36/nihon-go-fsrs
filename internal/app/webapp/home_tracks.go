@@ -39,6 +39,8 @@ type courseTrackView struct {
 	// Total and Learned count the whole book's distinct words.
 	Total   int
 	Learned int
+	// CanDo measures the current lesson's sentences and words in hand.
+	CanDo domain.LessonCanDo
 	// Today is the day's path through the current lesson; nil when the day
 	// is not counted, as on a day the plan cannot load.
 	Today []lessonStepView `json:",omitempty"`
@@ -103,6 +105,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 	}
 	shorts := courseShortLabels(titles)
 	rolePlay := h.aiAvailable(userID, domain.AIRolePlay)
+	knowsSentence := h.learnedSentences(ctx, userID)
 	var tracks []trackView
 	for i, s := range summaries {
 		c, found, err := h.courses.Course(ctx, userID, s.ID)
@@ -114,6 +117,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 			continue
 		}
 		v := courseTrack(c, p)
+		v.CanDo = c.CanDo(v.CurrentLesson, p.isLearned, knowsSentence)
 		if day != nil {
 			v.Today = h.lessonPath(c, v.CurrentLesson, day, rolePlay)
 		}

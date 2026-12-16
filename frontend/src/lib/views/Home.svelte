@@ -120,6 +120,11 @@
             <span style:width="{percent(c.LessonLearned, c.LessonTotal)}%"></span>
           </div>
           <p class="hint">{app.t('home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
+          {#if c.CanDo.Done}
+            <p class="hint">✓ {app.t('home.course.canDoDone', { lesson: c.CurrentLesson })}</p>
+          {:else if c.CanDo.Sentences}
+            <p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>
+          {/if}
           <div class="actions">
             <button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>
             {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
