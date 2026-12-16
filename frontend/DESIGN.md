@@ -20,7 +20,8 @@ inside the Mini App.
 | Button and card corners | `--radius-control`, `--radius` |
 | Minimum touch dimension | `--target` (at least 44 CSS pixels) |
 
-Keep form text at 1rem or larger to avoid focus zoom on iOS. Mark Japanese
+Keep form text at 1rem or larger to avoid focus zoom on iOS. Keep all
+other text at `--text-caption` or larger. Mark Japanese
 content with `lang="ja"` and leave space above kanji for ruby.
 
 ## Components
