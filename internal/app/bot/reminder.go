@@ -178,11 +178,19 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 	for _, n := range counts {
 		total += n
 	}
-	if total == 0 {
+	text := textFor(storedLocale(ctx, deps.Preferences, id), deps.DefaultLocale)
+	// The review count must match the home page's, which leaves shadow cards
+	// to the reader; a shadow-only day gets its own message.
+	var message string
+	switch drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]; {
+	case drills > 0:
+		message = fmt.Sprintf(text.Reminder, drills)
+	case shadow > 0:
+		message = fmt.Sprintf(text.ShadowReminder, shadow)
+	default:
 		return userOutcome{Skipped: "nothing_due"} // nothing due today stays silent
 	}
-	text := textFor(storedLocale(ctx, deps.Preferences, id), deps.DefaultLocale)
-	if err := deps.Sender.SendReminder(ctx, id, fmt.Sprintf(text.Reminder, total), text.OpenButton); err != nil {
+	if err := deps.Sender.SendReminder(ctx, id, message, text.OpenButton); err != nil {
 		slog.Warn("send reminder failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true, TotalDue: total}
 	}

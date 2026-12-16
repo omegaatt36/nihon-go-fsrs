@@ -201,15 +201,15 @@ func TestDigestTodayCapsItems(t *testing.T) {
 }
 
 func TestDigestTodayTotalsDue(t *testing.T) {
-	repo := &stubProgressRepository{dueCounts: map[domain.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}}
+	repo := &stubProgressRepository{dueCounts: map[domain.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}}
 	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
 
 	got, err := d.Today(context.Background(), 1, time.Now())
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}
-	if got.Due != 7 {
-		t.Errorf("Due = %d, want 7", got.Due)
+	if got.Due != 7 || got.ShadowDue != 3 {
+		t.Errorf("Due = %d, ShadowDue = %d, want 7 and 3", got.Due, got.ShadowDue)
 	}
 }
 

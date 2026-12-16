@@ -158,6 +158,9 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 			now = now.In(zone)
 		}
 		day = h.learningDay(r, userID, now)
+		if day != nil {
+			day.ShadowDue = dueCounts[domain.ItemShadow]
+		}
 	}
 	if err := h.render(w, r, "home", homeView{
 		Day:                day,

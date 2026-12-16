@@ -108,6 +108,9 @@ func liveSystemInstructionForLocale(d practice.Digest, locale string) string {
 		var b strings.Builder
 		b.WriteString(liveTutorPromptEN)
 		fmt.Fprintf(&b, "Today (%s) study log: %d-day streak, %d items currently due for review.\n", d.Day, d.Streak, d.Due)
+		if d.ShadowDue > 0 {
+			fmt.Fprintf(&b, "%d reading sentences are also due for shadowing.\n", d.ShadowDue)
+		}
 		if len(d.Items) == 0 {
 			b.WriteString("No items practiced yet today; start with casual everyday conversation.\n")
 			return b.String()
@@ -135,6 +138,9 @@ func liveSystemInstructionForLocale(d practice.Digest, locale string) string {
 	var b strings.Builder
 	b.WriteString(liveTutorPromptZH)
 	fmt.Fprintf(&b, "今天（%s）的學習紀錄：連續學習 %d 天，目前待複習 %d 題。\n", d.Day, d.Streak, d.Due)
+	if d.ShadowDue > 0 {
+		fmt.Fprintf(&b, "另有 %d 句閱讀句子到期，可以跟讀複習。\n", d.ShadowDue)
+	}
 	if len(d.Items) == 0 {
 		b.WriteString("今天還沒練習任何項目，就從日常話題開始。\n")
 		return b.String()

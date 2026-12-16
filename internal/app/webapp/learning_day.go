@@ -12,8 +12,11 @@ import (
 const shadowGoal = 3
 
 type learningDay struct {
-	Drills    int
-	Shadowed  int
+	Drills   int
+	Shadowed int
+	// ShadowDue counts every due shadow card, matching the bot reminder, even
+	// past the day's goal; TotalDue leaves these to the reader.
+	ShadowDue int
 	Article   string
 	Title     string
 	Sentences []int

@@ -21,11 +21,13 @@ type botText struct {
 	// LoginCode takes the code as its only %s verb.
 	LoginCode string
 	LoginUsed string
-	// Reminder takes the number of due items as its only %d verb.
-	Reminder    string
-	CmdStart    string
-	CmdOTP      string
-	commandLang string
+	// Reminder takes the number of due drill reviews as its only %d verb.
+	Reminder string
+	// ShadowReminder takes the number of due shadowing sentences as its only %d verb.
+	ShadowReminder string
+	CmdStart       string
+	CmdOTP         string
+	commandLang    string
 }
 
 const (
@@ -36,31 +38,33 @@ const (
 // botTexts mirrors the Mini App's locales; English is the fallback.
 var botTexts = map[string]botText{
 	localeEN: {
-		OpenButton:  "Start practice 🎌",
-		Welcome:     "Hi! Practice Japanese kana, vocabulary and grammar here. Tap the button below to start.",
-		TapButton:   "Tap the button below to start practicing.",
-		NotAllowed:  "You are not allowed to sign in.",
-		OTPCooldown: "Please wait a few seconds before requesting a new sign-in code.",
-		OTPFailed:   "Could not create a sign-in code. Please try again.",
-		LoginCode:   "Browser sign-in code (valid for 5 minutes, single use):\n\n%s\n\nDo not share this code with anyone.",
-		LoginUsed:   "✅ Signed in on the browser. This code no longer works.",
-		Reminder:    "You have %d items to review today! Tap the button below to start.",
-		CmdStart:    "Open the practice app",
-		CmdOTP:      "Get a browser sign-in code",
+		OpenButton:     "Start practice 🎌",
+		Welcome:        "Hi! Practice Japanese kana, vocabulary and grammar here. Tap the button below to start.",
+		TapButton:      "Tap the button below to start practicing.",
+		NotAllowed:     "You are not allowed to sign in.",
+		OTPCooldown:    "Please wait a few seconds before requesting a new sign-in code.",
+		OTPFailed:      "Could not create a sign-in code. Please try again.",
+		LoginCode:      "Browser sign-in code (valid for 5 minutes, single use):\n\n%s\n\nDo not share this code with anyone.",
+		LoginUsed:      "✅ Signed in on the browser. This code no longer works.",
+		Reminder:       "You have %d items to review today! Tap the button below to start.",
+		ShadowReminder: "%d sentences are ready to shadow today. Tap the button below to start.",
+		CmdStart:       "Open the practice app",
+		CmdOTP:         "Get a browser sign-in code",
 	},
 	localeZhTW: {
-		OpenButton:  "開始練習 🎌",
-		Welcome:     "你好！這裡可以練習日語五十音、單字與文法，按下方按鈕開始吧。",
-		TapButton:   "按下方按鈕開始練習。",
-		NotAllowed:  "你沒有登入權限。",
-		OTPCooldown: "請稍候幾秒再索取新的登入碼。",
-		OTPFailed:   "無法產生登入碼，請再試一次。",
-		LoginCode:   "瀏覽器登入碼（5 分鐘內有效，僅能使用一次）：\n\n%s\n\n請勿與他人分享此代碼。",
-		LoginUsed:   "✅ 已在瀏覽器登入，此登入碼已失效。",
-		Reminder:    "今天有 %d 題待複習！按下方按鈕開始吧。",
-		CmdStart:    "開啟練習",
-		CmdOTP:      "取得瀏覽器登入碼",
-		commandLang: "zh",
+		OpenButton:     "開始練習 🎌",
+		Welcome:        "你好！這裡可以練習日語五十音、單字與文法，按下方按鈕開始吧。",
+		TapButton:      "按下方按鈕開始練習。",
+		NotAllowed:     "你沒有登入權限。",
+		OTPCooldown:    "請稍候幾秒再索取新的登入碼。",
+		OTPFailed:      "無法產生登入碼，請再試一次。",
+		LoginCode:      "瀏覽器登入碼（5 分鐘內有效，僅能使用一次）：\n\n%s\n\n請勿與他人分享此代碼。",
+		LoginUsed:      "✅ 已在瀏覽器登入，此登入碼已失效。",
+		Reminder:       "今天有 %d 題待複習！按下方按鈕開始吧。",
+		ShadowReminder: "今天有 %d 句可以跟讀複習，按下方按鈕開始吧。",
+		CmdStart:       "開啟練習",
+		CmdOTP:         "取得瀏覽器登入碼",
+		commandLang:    "zh",
 	},
 }
 
