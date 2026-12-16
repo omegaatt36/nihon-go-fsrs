@@ -1,8 +1,15 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import AudioButton from '../components/AudioButton.svelte';
+  import Shadowing from '../components/Shadowing.svelte';
   import type { CourseData, CourseLesson } from '../models';
 
   let { data }: { data: CourseData } = $props();
+  let shadowKey = $state('');
+  $effect(() => {
+    void data.ID;
+    shadowKey = '';
+  });
 
   const lessons = $derived(data.Lessons ?? []);
   const current = $derived(lessons.find((l) => l.Number === data.CurrentLesson));
@@ -61,13 +68,24 @@
       <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.CanDo.Sentences}{app.t('course.lessonUnderstood', { understood: lesson.CanDo.Understood, sentences: lesson.CanDo.Sentences })}{/if}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
       {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{/if}
     </summary>
-    <table>
+    <table class="entry-table">
       <tbody>
         {#each lesson.Entries ?? [] as entry}
           <tr class:unmatched={!entry.Key}>
-            <td lang="ja">{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
-            <td lang="ja" class="muted">{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
-            <td>{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{:else if entry.Own} <small class="muted">{app.t('course.ownWord')}</small>{/if}</td>
+            <td class="entry-word" lang="ja">{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
+            <td class="entry-reading muted" lang="ja">{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
+            <td class="entry-meaning">{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{:else if entry.Own} <small class="muted">{app.t('course.ownWord')}</small>{/if}</td>
+            <td class="entry-audio">
+              <div class="entry-audio-stack">
+                <AudioButton audio={entry.Audio ?? ''} text={entry.Reading || entry.Word} />
+                {#if entry.PitchDemoAudio}
+                  <div class="entry-pitch-demo">
+                    {#if entry.PitchDemoText}<span class="chip" lang="ja">{entry.PitchDemoText}</span>{:else}<span class="chip">{app.t('word.pitchDemo')}</span>{/if}
+                    <AudioButton audio={entry.PitchDemoAudio} text={entry.PitchDemoText ?? ''} />
+                  </div>
+                {/if}
+              </div>
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -82,7 +100,10 @@
             <p>{point.Note}</p>
             {#if point.Examples?.length}
               {@const example = point.Examples[0]}
-              <p class="muted"><span lang="ja">{example.JA}</span> <small>{example.ZH}</small></p>
+              <div class="grammar-example">
+                <p class="muted"><span lang="ja">{example.JA}</span> <small>{example.ZH}</small></p>
+                <AudioButton audio={example.Audio ?? ''} text={example.JA} />
+              </div>
             {/if}
           </div>
         {/each}
@@ -91,8 +112,25 @@
     {/if}
     {#if lesson.Examples?.length}
       <ul class="examples">
-        {#each lesson.Examples as example}
-          <li><span lang="ja">{example.JA}</span>{#if example.Understood} <span title={app.t('course.exampleUnderstood')} aria-label={app.t('course.exampleUnderstood')}>✓</span>{/if}{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}</li>
+        {#each lesson.Examples as example, idx}
+          {@const key = `${lesson.Number}:${idx}`}
+          {@const shadowing = shadowKey === key}
+          <li>
+            <div class="example-item">
+              <div class="example-text">
+                <span lang="ja">{example.JA}</span>{#if example.Understood} <span title={app.t('course.exampleUnderstood')} aria-label={app.t('course.exampleUnderstood')}>✓</span>{/if}{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}
+              </div>
+              <div class="example-actions">
+                <AudioButton audio={example.Audio ?? ''} text={example.JA} />
+                <button type="button" class="btn ghost small" aria-expanded={shadowing} onclick={() => { shadowKey = shadowing ? '' : key; }}>{app.t(shadowing ? 'course.shadowClose' : 'course.shadowExample')}</button>
+              </div>
+            </div>
+            {#if shadowing}
+              {#key key}
+                <Shadowing text={example.JA} audio={example.Audio ?? ''} />
+              {/key}
+            {/if}
+          </li>
         {/each}
       </ul>
     {/if}
@@ -107,3 +145,31 @@
 {/each}
 
 <button class="btn block danger" disabled={app.pending} onclick={() => app.deleteCourse(data.ID, data.Title)}>{app.t('course.delete')}</button>
+
+<style>
+  .entry-audio { text-align: right; vertical-align: top; }
+  .entry-audio-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+  .entry-pitch-demo { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem; }
+  .grammar-example { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .2rem; }
+  .grammar-example p { min-width: 0; flex: 1 1 11rem; margin: 0; }
+  .example-item { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .4rem; }
+  .example-text { min-width: 0; flex: 1 1 11rem; }
+  .example-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+
+  @media (max-width: 420px) {
+    .entry-table, .entry-table tbody { display: block; width: 100%; }
+    .entry-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: .15rem .5rem;
+      padding: .45rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .entry-table td { border-bottom: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+    .entry-word { grid-column: 1; font-weight: 600; }
+    .entry-reading { grid-column: 1; font-size: .82rem; }
+    .entry-reading:empty { display: none; }
+    .entry-meaning { grid-column: 1; }
+    .entry-audio { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+  }
+</style>

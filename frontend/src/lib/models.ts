@@ -12,6 +12,9 @@ export interface Word {
   ExampleJP: string;
   ExampleEN: string;
   Audio: string;
+  ExampleAudio?: string;
+  PitchDemoAudio?: string;
+  PitchDemoText?: string;
   Level: string;
   Pitch: number[] | null;
 }
@@ -82,6 +85,7 @@ export interface ReadingData {
     Warning: string;
   };
   Article: ReadingArticle | null;
+  SentenceAudio?: string[] | null;
   AIAllowed: boolean;
 }
 
@@ -557,6 +561,9 @@ export interface CourseEntry {
   /** Drilled from the textbook's own reading and meaning; the JLPT list lacks it. */
   Own: boolean;
   Learned: boolean;
+  Audio?: string;
+  PitchDemoAudio?: string;
+  PitchDemoText?: string;
 }
 
 export interface CourseLesson {
@@ -567,7 +574,7 @@ export interface CourseLesson {
   Learned: number;
   Entries: CourseEntry[] | null;
   /** Understood is true once the sentence drill counts the sentence learned. */
-  Examples: { JA: string; ZH: string; Understood: boolean }[] | null;
+  Examples: { JA: string; ZH: string; Understood: boolean; Audio?: string }[] | null;
   CanDo: LessonCanDo;
   /** The lesson's grammar points, for textbooks the app has notes for. */
   Grammar?: GrammarNote[] | null;
@@ -580,7 +587,7 @@ export interface GrammarNote {
   Title: string;
   Pattern: string;
   Note: string;
-  Examples: { JA: string; ZH: string }[] | null;
+  Examples: { JA: string; ZH: string; Audio?: string }[] | null;
 }
 
 export interface CourseData {
@@ -618,6 +625,9 @@ export interface AboutData {
   PackFiles: string[];
   PackAttribution: string;
   Audio: boolean;
+  AudioPackFiles?: string[];
+  AudioPackAttribution?: string;
+  AudioPackClips?: number;
 }
 
 export interface AdminData {

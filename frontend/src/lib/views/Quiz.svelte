@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
+  import { kanaSpeech } from '../audio';
   import { htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import ExplainWrong from '../components/ExplainWrong.svelte';
@@ -55,11 +56,11 @@
 
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
     {#if q.PromptAudio && direction === 'listening'}
-      <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={q.Word?.Kana ?? q.Glyph ?? ''} big />
+      <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} big />
       <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
-        {sentence.Prefix}<span class="blank" class:filled={result}>{result ? sentence.Answer : '　'}</span>{sentence.Suffix}
+        {sentence.Prefix}<span class="blank" class:filled={result}>{result ? sentence.Answer : '　'}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
       </p>
       <!-- The grammar drill's translation is its clue, so it shows before the answer. -->
       {#if result || kind === 'grammar'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
@@ -82,13 +83,13 @@
     {:else}
       {q.Prompt}
     {/if}
-    {#if q.PromptAudio && direction !== 'listening'}<AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={q.Word?.Kana ?? q.Glyph ?? ''} />{/if}
+    {#if q.PromptAudio && direction !== 'listening'}<AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} />{/if}
   </section>
 
   {#if result && !writing}
     <section class="compare" role="status">
         <p class:theirs={!result.Correct}><span class="label">{app.t('quiz.compare.yours')}</span>{#if glossOptions && result.Picked}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked || app.t('quiz.compare.unanswered')}</span>{/if}</p>
-        <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span>{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}{#if kind === 'sentence' || kind === 'order'} <AudioButton text={q.Answer} />{/if}</p>
+        <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span>{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}{#if kind === 'sentence' || kind === 'order'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
         {#if kind === 'sentence' || kind === 'order'}{#key q.Answer}<SpeakCheck text={q.Answer} />{/key}{/if}
     </section>
   {/if}

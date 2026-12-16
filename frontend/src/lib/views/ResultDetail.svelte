@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { kanaSpeech } from '../audio';
   import { localizedAdjClass, localizedKanjiMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
@@ -22,21 +23,21 @@
   <section class="card kana-card">
     <p class="kana-glyph" lang="ja">{result.Glyph}</p>
     <p class="kana-romaji">{result.Romaji}</p>
-    <AudioButton audio={result.Audio ?? ''} text={result.Glyph ?? ''} />
+    <AudioButton audio={result.Audio ?? ''} text={kanaSpeech(result.Glyph ?? '')} />
   </section>
 {:else if kind === 'grammar'}
   <section class="card grammar-card">
-    <p><strong>{result.Title}</strong> <AudioButton text={result.Speech ?? ''} /></p>
+    <p><strong>{result.Title}</strong> <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>
     {#if result.Pattern}<p class="pattern" lang="ja">{result.Pattern}</p>{/if}
     {#if result.Note}<p>{result.Note}</p>{/if}
   </section>
 {:else if kind === 'order'}
   <section class="card order-card">
-    <p class="chunks" lang="ja">{#each result.Chunks ?? [] as chunk, index}{#if index > 0}<span class="sep" aria-hidden="true"> / </span>{/if}<span>{chunk}</span>{/each} <AudioButton text={result.Speech ?? ''} /></p>
+    <p class="chunks" lang="ja">{#each result.Chunks ?? [] as chunk, index}{#if index > 0}<span class="sep" aria-hidden="true"> / </span>{/if}<span>{chunk}</span>{/each} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>
   </section>
 {:else if kind === 'counter'}
   <section class="card counter-card">
-    <p lang="ja">{q.Prompt}：{q.Answer} <AudioButton text={q.Answer} /></p>
+    <p lang="ja">{q.Prompt}：{q.Answer} <AudioButton audio={result.Audio ?? ''} text={q.Answer} /></p>
     {#if result.Accepted && result.Accepted.length > 1}<p class="hint">{app.t('result.alsoAccepted')} <span lang="ja">{result.Accepted.slice(1).join(app.t('common.listSep'))}</span></p>{/if}
   </section>
 {:else if kind === 'kanji' && kanji}

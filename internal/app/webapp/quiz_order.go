@@ -33,7 +33,8 @@ type orderAnswerView struct {
 	Prompt  string
 	// Chunks is the sentence cut in its own order, shown after every answer.
 	Chunks []string
-	// Speech is the sentence to synthesize: course sentences have no recorded clip.
+	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
+	Audio    string
 	Speech   string
 	NextHref string
 }
@@ -193,6 +194,7 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 		Answer:   o.JA,
 		Prompt:   o.ZH,
 		Chunks:   o.Chunks,
+		Audio:    h.catalog.ExampleAudio(o.JA),
 		Speech:   o.JA,
 		NextHref: nextHref,
 	}); err != nil {

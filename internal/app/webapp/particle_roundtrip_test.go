@@ -4,6 +4,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestParticleQuizRoundTrip(t *testing.T) {
@@ -27,5 +30,40 @@ func TestParticleQuizRoundTrip(t *testing.T) {
 			}
 			break
 		}
+	}
+}
+
+func TestParticleAnswerAudioAndSpeech(t *testing.T) {
+	ps := testutil.Particles()
+	if len(ps) < 2 {
+		t.Fatalf("need at least 2 particle fixtures")
+	}
+	withClip, withoutClip := ps[0], ps[1]
+
+	h := newTestHandler(t)
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioExampleID(withClip.Full()): {
+			Kind: "example", Text: withClip.Full(),
+			File: "examples/particle.mp3", Rev: "p001",
+			TextSHA256: domain.SHA256Hex(withClip.Full()),
+		},
+	})
+
+	tests := []struct {
+		name      string
+		sentence  domain.ParticleSentence
+		wantAudio string
+	}{
+		{name: "particle sentence with manifest clip", sentence: withClip, wantAudio: "examples/particle.mp3?v=p001"},
+		{name: "particle sentence without manifest clip", sentence: withoutClip, wantAudio: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			form := url.Values{"kind": {"particle"}, "set": {"all"}, "key": {tc.sentence.Key}, "prefix": {tc.sentence.Prefix}, "picked": {tc.sentence.Answer}}
+			res := decodeEnvelope[particleAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+			if res.Audio != tc.wantAudio || res.Speech != tc.sentence.Full() {
+				t.Errorf("got (Audio=%q, Speech=%q), want (%q, %q)", res.Audio, res.Speech, tc.wantAudio, tc.sentence.Full())
+			}
+		})
 	}
 }

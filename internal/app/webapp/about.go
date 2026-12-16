@@ -28,21 +28,30 @@ type aboutView struct {
 	PackFiles       []string
 	PackAttribution string
 	// Audio says whether pronunciation clips are served from an audio folder.
-	Audio bool
+	Audio                bool
+	AudioPackFiles       []string
+	AudioPackAttribution string
+	AudioPackClips       int
 }
 
 // handleAbout shows what content this server runs on and whom it credits.
 // It needs no session: attribution belongs to anyone who can open the app.
 func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	view := aboutView{
-		Credits:         builtinCredits,
-		Reading:         []aboutCredit{},
-		PackFiles:       h.packFiles,
-		PackAttribution: h.packAttribution,
-		Audio:           h.audio != nil && h.audio.root != nil,
+		Credits:              builtinCredits,
+		Reading:              []aboutCredit{},
+		PackFiles:            h.packFiles,
+		PackAttribution:      h.packAttribution,
+		Audio:                h.audio != nil && h.audio.root != nil,
+		AudioPackFiles:       h.audioPackFiles,
+		AudioPackAttribution: h.audioPackAttribution,
+		AudioPackClips:       h.audioPackClips,
 	}
 	if view.PackFiles == nil {
 		view.PackFiles = []string{}
+	}
+	if view.AudioPackFiles == nil {
+		view.AudioPackFiles = []string{}
 	}
 	view.Words = len(h.catalog.Words)
 	view.Kanji = len(h.catalog.Kanji)

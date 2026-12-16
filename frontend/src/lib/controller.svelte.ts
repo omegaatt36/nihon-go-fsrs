@@ -5,7 +5,7 @@
 import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
 import { APIError, api, setAPILocale, userMessage } from './api.ts';
-import { Player, type AudioState } from './audio.ts';
+import { Player, kanaSpeech, type AudioState } from './audio.ts';
 import { authResponse, signInHeaders } from './auth.ts';
 import {
   type Locale,
@@ -411,8 +411,17 @@ class App {
   private autoplay(): void {
     if (!this.prefs.autoAudio) return;
     const s = this.screen;
-    if (s.view === 'result') this.play(s.data.Audio || s.data.Word?.Audio || '', s.data.Glyph || s.data.Word?.Kana || s.data.Speech || (s.kind === 'counter' ? s.question.Answer : ''));
-    else if (s.view === 'question' && s.data.PromptAudio) this.play(s.data.Word?.Audio || s.data.Audio || '', s.data.Word?.Kana || s.data.Glyph || '');
+    if (s.view === 'result') {
+      if (s.kind === 'particle' || s.kind === 'cloze') {
+        this.play(s.data.Audio || '', s.data.Speech || '');
+      } else {
+        const text = s.data.Glyph || s.data.Word?.Kana || s.data.Speech || (s.kind === 'counter' ? s.question.Answer : '');
+        this.play(s.data.Audio || s.data.Word?.Audio || '', s.kind === 'kana' ? kanaSpeech(text) : text);
+      }
+    } else if (s.view === 'question' && s.data.PromptAudio) {
+      const text = s.data.Word?.Kana || s.data.Glyph || '';
+      this.play(s.data.Word?.Audio || s.data.Audio || '', s.kind === 'kana' ? kanaSpeech(text) : text);
+    }
   }
 
   /** Opens a page. Leaving a practice round replaces its history entry instead of stacking one. */

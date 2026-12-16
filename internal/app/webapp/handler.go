@@ -53,12 +53,15 @@ type Handler struct {
 	catalog      *domain.Catalog
 	reading      *reading.Reader
 	// packFiles and packAttribution feed the about page.
-	packFiles       []string
-	packAttribution string
-	readingIdx      *readingCatalogIndex
-	readingTutor    *readingTutor
-	aiUsage         domain.AIUsageStore
-	mnemonics       domain.WordMnemonicStore
+	packFiles            []string
+	packAttribution      string
+	audioPackFiles       []string
+	audioPackAttribution string
+	audioPackClips       int
+	readingIdx           *readingCatalogIndex
+	readingTutor         *readingTutor
+	aiUsage              domain.AIUsageStore
+	mnemonics            domain.WordMnemonicStore
 	// aiLimits holds the deployment's daily quotas; a missing feature uses
 	// domain.DefaultAIDailyLimit.
 	aiLimits map[domain.AIFeature]int
@@ -146,6 +149,11 @@ type Params struct {
 	// the about page; both are empty when the app runs on built-in content.
 	DataPackFiles       []string
 	DataPackAttribution string
+	// AudioPackFiles, AudioPackAttribution, and AudioPackClips describe the
+	// loaded audio-manifest pack for the about page.
+	AudioPackFiles       []string
+	AudioPackAttribution string
+	AudioPackClips       int
 	// GeminiAPIKey enables the AI features; empty keeps all of them off.
 	GeminiAPIKey string
 	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
@@ -240,55 +248,58 @@ func newHandler(p Params) (*Handler, error) {
 	}
 
 	return &Handler{
-		quiz:              p.Quiz,
-		wordQuiz:          p.WordQuiz,
-		verbQuiz:          p.VerbQuiz,
-		adjectiveQuiz:     p.AdjectiveQuiz,
-		particleQuiz:      p.ParticleQuiz,
-		clozeQuiz:         p.ClozeQuiz,
-		kanjiQuiz:         p.KanjiQuiz,
-		mockExams:         mockExams,
-		mockKey:           newMockKey(),
-		explainKey:        newMockKey(),
-		scheduler:         p.Scheduler,
-		botToken:          p.BotToken,
-		allowlist:         p.Allowlist,
-		adminID:           p.AdminTelegramID,
-		devMode:           p.DevMode,
-		sessions:          p.Sessions,
-		otp:               p.OTP,
-		codeSignIn:        p.CodeSignIn,
-		localUserID:       p.LocalUserID,
-		audio:             newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
-		adminStatus:       p.AdminReminderStatus,
-		adminTrigger:      p.AdminReminderTrigger,
-		reminderSettings:  p.ReminderSettings,
-		preferences:       p.LearnerPreferences,
-		live:              live,
-		liveSessions:      p.LiveSessions,
-		missions:          p.MissionHistory,
-		liveReviews:       p.LiveReviews,
-		courses:           p.Courses,
-		corrections:       p.Corrections,
-		catalog:           cat,
-		reading:           reading.New(p.ReadingSources...),
-		packFiles:         p.DataPackFiles,
-		packAttribution:   p.DataPackAttribution,
-		readingIdx:        newReadingCatalogIndex(cat.Words),
-		readingTutor:      newReadingTutor(p.GeminiAPIKey, p.GeminiTextModel),
-		aiUsage:           p.AIUsage,
-		aiLimits:          p.AIDailyLimits,
-		mnemonics:         p.WordMnemonics,
-		guestLimit:        newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
-		trustForwardedFor: p.TrustForwardedFor,
-		kanaPoolKeys:      kanaPoolKeys,
-		vocabPoolKeys:     vocabPoolKeys,
-		verbPoolKeys:      verbPoolKeys,
-		adjectivePoolKeys: adjectivePoolKeys,
-		particlePoolKeys:  particlePoolKeys,
-		clozePoolKeys:     clozePoolKeys,
-		kanjiPoolKeys:     kanjiPoolKeys,
-		dueResolves:       buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
+		quiz:                 p.Quiz,
+		wordQuiz:             p.WordQuiz,
+		verbQuiz:             p.VerbQuiz,
+		adjectiveQuiz:        p.AdjectiveQuiz,
+		particleQuiz:         p.ParticleQuiz,
+		clozeQuiz:            p.ClozeQuiz,
+		kanjiQuiz:            p.KanjiQuiz,
+		mockExams:            mockExams,
+		mockKey:              newMockKey(),
+		explainKey:           newMockKey(),
+		scheduler:            p.Scheduler,
+		botToken:             p.BotToken,
+		allowlist:            p.Allowlist,
+		adminID:              p.AdminTelegramID,
+		devMode:              p.DevMode,
+		sessions:             p.Sessions,
+		otp:                  p.OTP,
+		codeSignIn:           p.CodeSignIn,
+		localUserID:          p.LocalUserID,
+		audio:                newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
+		adminStatus:          p.AdminReminderStatus,
+		adminTrigger:         p.AdminReminderTrigger,
+		reminderSettings:     p.ReminderSettings,
+		preferences:          p.LearnerPreferences,
+		live:                 live,
+		liveSessions:         p.LiveSessions,
+		missions:             p.MissionHistory,
+		liveReviews:          p.LiveReviews,
+		courses:              p.Courses,
+		corrections:          p.Corrections,
+		catalog:              cat,
+		reading:              reading.New(p.ReadingSources...),
+		packFiles:            p.DataPackFiles,
+		packAttribution:      p.DataPackAttribution,
+		audioPackFiles:       p.AudioPackFiles,
+		audioPackAttribution: p.AudioPackAttribution,
+		audioPackClips:       p.AudioPackClips,
+		readingIdx:           newReadingCatalogIndex(cat.Words),
+		readingTutor:         newReadingTutor(p.GeminiAPIKey, p.GeminiTextModel),
+		aiUsage:              p.AIUsage,
+		aiLimits:             p.AIDailyLimits,
+		mnemonics:            p.WordMnemonics,
+		guestLimit:           newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
+		trustForwardedFor:    p.TrustForwardedFor,
+		kanaPoolKeys:         kanaPoolKeys,
+		vocabPoolKeys:        vocabPoolKeys,
+		verbPoolKeys:         verbPoolKeys,
+		adjectivePoolKeys:    adjectivePoolKeys,
+		particlePoolKeys:     particlePoolKeys,
+		clozePoolKeys:        clozePoolKeys,
+		kanjiPoolKeys:        kanjiPoolKeys,
+		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}, nil
 }
 

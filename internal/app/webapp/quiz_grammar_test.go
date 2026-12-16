@@ -152,3 +152,62 @@ func TestGrammarHomeCardNeedsAKnownTextbook(t *testing.T) {
 		t.Error("grammar card shown for a textbook without notes")
 	}
 }
+
+func TestGrammarAudioOnCourseNotesAndQuizResults(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioExampleID("私は学生です。"): {
+			Kind: "example", Text: "私は学生です。",
+			File: "examples/watashi.mp3", Rev: "ex01",
+			TextSHA256: domain.SHA256Hex("私は学生です。"),
+		},
+		domain.AudioGrammarID("sample-02-kore", 0): {
+			Kind: "grammar", Text: "それは何ですか。",
+			File: "grammar/kore0.mp3", Rev: "gr01",
+			TextSHA256: domain.SHA256Hex("それは何ですか。"),
+		},
+		domain.AudioGrammarID("sample-01-dewa", 0): {
+			Kind: "grammar", Text: "古いテキスト",
+			File: "grammar/stale.mp3", Rev: "gr99",
+			TextSHA256: domain.SHA256Hex("古いテキスト"),
+		},
+	})
+
+	id := importSampleCourse(t, h)
+	course := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
+	waNote := course.Lessons[0].Grammar[0]
+	if waNote.Examples[0].Audio != "examples/watashi.mp3?v=ex01" || waNote.Examples[1].Audio != "" {
+		t.Errorf("grammar note examples audio = (%q, %q)", waNote.Examples[0].Audio, waNote.Examples[1].Audio)
+	}
+
+	tests := []struct {
+		name      string
+		form      url.Values
+		wantAudio string
+	}{
+		{
+			name:      "direct grammar clip match",
+			form:      url.Values{"kind": {"grammar"}, "key": {"sample-02-kore"}, "prefix": {""}, "suffix": {"は何ですか。"}, "zh": {"那是什麼？"}, "picked": {"それ"}},
+			wantAudio: "grammar/kore0.mp3?v=gr01",
+		},
+		{
+			name:      "example clip fallback when point has no direct grammar clip",
+			form:      url.Values{"kind": {"grammar"}, "key": {"sample-01-wa"}, "prefix": {"私"}, "suffix": {"学生です。"}, "zh": {"我是學生。"}, "picked": {"は"}},
+			wantAudio: "examples/watashi.mp3?v=ex01",
+		},
+		{
+			name:      "stale text_sha256 on grammar clip is rejected",
+			form:      url.Values{"kind": {"grammar"}, "key": {"sample-01-dewa"}, "prefix": {"私は会社員"}, "suffix": {"。"}, "zh": {"我不是公司職員。"}, "picked": {"ではありません"}},
+			wantAudio: "",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res := decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", tc.form)).Data
+			if res.Audio != tc.wantAudio {
+				t.Errorf("Audio = %q, want %q", res.Audio, tc.wantAudio)
+			}
+		})
+	}
+}

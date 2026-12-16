@@ -14,6 +14,7 @@ type readingView struct {
 	Sources       []reading.Source
 	Feed          reading.Feed
 	Article       *reading.Article
+	SentenceAudio []string
 	AIAllowed     bool
 	ShadowEnabled bool
 	ShadowDue     map[string][]int
@@ -64,6 +65,12 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		if view.Article == nil {
 			renderUserError(w, r, http.StatusNotFound, localeText(r, "This article is no longer in the current source list. Please return to the list and pick another article.", "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。"))
 			return
+		}
+	}
+	if view.Article != nil {
+		view.SentenceAudio = make([]string, len(view.Article.Sentences))
+		for i, sent := range view.Article.Sentences {
+			view.SentenceAudio[i] = h.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
 		}
 	}
 	// Article bodies are only needed for the reader, not the list payload.

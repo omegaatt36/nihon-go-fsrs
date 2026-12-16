@@ -16,7 +16,7 @@
 {#if data.Feed.Warning}<p class="notice" role="status">{localizedFeedWarning(data.Feed.Warning, app.locale)} {data.Feed.Stale ? app.t('reading.staleNote') : ''}</p>{/if}
 {#if data.Article}
   {#key `${data.Feed.Source.ID}:${data.Article.ID}:${data.Article.Revision}`}
-    <ReadingArticle daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
+    <ReadingArticle daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
   {/key}
 {:else}
   <h2>{app.t('reading.title')}</h2>
