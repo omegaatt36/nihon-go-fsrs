@@ -47,6 +47,7 @@ type Handler struct {
 	live         *liveEndpoint
 	liveSessions domain.LiveSessionStore
 	liveReviews  domain.LiveReviewStore
+	missions     MissionHistory
 	courses      domain.CourseStore
 	catalog      *domain.Catalog
 	reading      *reading.Reader
@@ -124,6 +125,9 @@ type Params struct {
 	LearnerPreferences domain.LearnerPreferencesStore
 	// LiveSessions records Live conversations for prompt tuning; nil records nothing.
 	LiveSessions domain.LiveSessionStore
+	// MissionHistory tells today's plan whether a speaking mission was
+	// practiced; nil leaves the mission step off the plan.
+	MissionHistory MissionHistory
 	// LiveReviews lets a Live conversation's vocabulary answers be written to
 	// the schedule after the learner confirms them; nil turns that off.
 	LiveReviews domain.LiveReviewStore
@@ -258,6 +262,7 @@ func newHandler(p Params) (*Handler, error) {
 		preferences:       p.LearnerPreferences,
 		live:              live,
 		liveSessions:      p.LiveSessions,
+		missions:          p.MissionHistory,
 		liveReviews:       p.LiveReviews,
 		courses:           p.Courses,
 		catalog:           cat,

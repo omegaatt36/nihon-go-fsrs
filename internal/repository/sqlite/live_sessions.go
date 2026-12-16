@@ -90,5 +90,8 @@ func (s *Store) PracticedMission(ctx context.Context, userID int64, since time.T
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='user' AND trim(value->>'text')!='')
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='model' AND trim(value->>'text')!='')
  )`, userID, formatTime(since), domain.MissionPrefix+"%").Scan(&found)
-	return found, err
+	if err != nil {
+		return false, fmt.Errorf("sqlite: practiced mission: %w", err)
+	}
+	return found, nil
 }
