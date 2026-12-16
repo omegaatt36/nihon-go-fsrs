@@ -65,14 +65,14 @@
 </section>
 
 <style>
-  .day { display: grid; gap: .5rem; margin: 0 0 1rem; }
-  .day .btn { margin: .25rem 0 0; }
-  .heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+  .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+  .day .btn { margin: var(--space-1) 0 0; }
+  .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }
   small { color: var(--ink-2); }
-  .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; align-items: center; gap: .25rem .6rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: .45rem .55rem; border-radius: var(--radius-control); cursor: pointer; }
+  .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; align-items: center; gap: var(--space-1) var(--space-2); text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: var(--space-2) var(--space-2); border-radius: var(--radius-control); cursor: pointer; }
   .step:disabled { cursor: default; opacity: 1; }
-  .label { display: grid; overflow-wrap: anywhere; gap: .15rem; }
+  .label { display: grid; overflow-wrap: anywhere; gap: var(--space-1); }
   .marker { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: var(--text-caption); font-weight: 700; }
   .step[aria-current] { background: var(--accent-soft); }
   .step[aria-current] .marker { background: var(--accent); color: var(--accent-ink); }

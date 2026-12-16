@@ -100,13 +100,13 @@
 </section>
 
 <style>
-  .live-review { margin-top: 1rem; }
-  .live-review-items { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .6rem; }
-  .live-review-items li { border-top: 1px solid var(--line); padding-top: .6rem; }
+  .live-review { margin-top: var(--space-4); }
+  .live-review-items { list-style: none; padding: 0; margin: var(--space-3) 0; display: grid; gap: var(--space-2); }
+  .live-review-items li { border-top: 1px solid var(--line); padding-top: var(--space-2); }
   .live-review-items li:first-child { border-top: 0; padding-top: 0; }
-  .live-review-items label { display: flex; align-items: flex-start; gap: .6rem; }
-  .live-review-items input { margin-top: .3rem; }
-  .live-review-word { flex: 1; display: grid; gap: .15rem; overflow-wrap: anywhere; }
+  .live-review-items label { display: flex; align-items: flex-start; gap: var(--space-2); }
+  .live-review-items input { margin-top: var(--space-1); }
+  .live-review-word { flex: 1; display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
   .live-review-outcome { white-space: nowrap; font-size: .9em; }
   .live-review-outcome.good { color: var(--good); }
   .live-review-outcome.bad { color: var(--bad); }

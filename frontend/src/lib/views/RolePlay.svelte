@@ -166,18 +166,18 @@
 {/if}
 
 <style>
-  .role-play-scenes { display: grid; gap: .6rem; margin-top: 1rem; }
-  .role-play-scene { display: grid; gap: .25rem; text-align: left; font: inherit; color: inherit; cursor: pointer; margin: 0; }
-  .role-play-head { display: grid; gap: .35rem; }
-  .role-play-toggle { display: flex; align-items: center; gap: .4rem; font-size: var(--text-label); }
-  .role-play-log { max-height: min(55dvh, var(--tg-viewport-height, 100dvh) * .55); overflow-y: auto; overflow-wrap: anywhere; padding: .25rem; }
-  .role-play-log > div { padding: .6rem .8rem; border-radius: var(--radius); max-width: 88%; }
-  .role-play-log > div p { margin: .15rem 0; padding: 0; max-width: none; background: none; border: 0; }
+  .role-play-scenes { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+  .role-play-scene { display: grid; gap: var(--space-1); text-align: left; font: inherit; color: inherit; cursor: pointer; margin: 0; }
+  .role-play-head { display: grid; gap: var(--space-1); }
+  .role-play-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+  .role-play-log { max-height: min(55dvh, var(--tg-viewport-height, 100dvh) * .55); overflow-y: auto; overflow-wrap: anywhere; padding: var(--space-1); }
+  .role-play-log > div { padding: var(--space-2) var(--space-3); border-radius: var(--radius); max-width: 88%; }
+  .role-play-log > div p { margin: var(--space-1) 0; padding: 0; max-width: none; background: none; border: 0; }
   .role-play-log .empty { text-align: center; max-width: 100%; }
   .role-play-fix { font-size: var(--text-label); color: var(--ink-2); }
-  .role-play-hints { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .75rem 0; }
+  .role-play-hints { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; }
   .role-play-hint { display: grid; gap: .1rem; text-align: left; }
   .role-play-hint small { color: var(--ink-2); }
-  .role-play-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; }
+  .role-play-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
   .role-play-actions .btn { flex: 1; }
 </style>

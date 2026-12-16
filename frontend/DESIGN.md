@@ -20,8 +20,8 @@ inside the Mini App.
 | Caption, label, body and section heading | `--text-caption` (13px), `--text-label` (15px), `--text-body` (16px), `--text-heading` (18px) |
 | Page title, prompt and large word | `--text-title` (20px), `--text-display` (24px), `--text-jumbo` (28px) |
 | Big counts and single glyphs | `--text-numeral` (40px), `--text-glyph` (64px) |
-| Inline gap through section gap | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-6` (multiples of 0.25rem) |
-| Button and card corners | `--radius-control`, `--radius` |
+| Inline gap through section gap | `--space-1` (4px), `--space-2` (8px), `--space-3` (12px), `--space-4` (16px), `--space-5` (20px), `--space-6` (24px), `--space-8` (32px) |
+| Small, control, card and pill corners | `--radius-sm`, `--radius-control`, `--radius`, `--radius-pill` |
 | Minimum touch dimension | `--target` (at least 44 CSS pixels) |
 
 Keep form text at 1rem or larger to avoid focus zoom on iOS. Keep all
