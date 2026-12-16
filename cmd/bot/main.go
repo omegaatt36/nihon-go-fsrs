@@ -130,6 +130,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AudioDir:            audioDir,
 		LearnerPreferences:  store,
 		LiveSessions:        store,
+		MissionHistory:      store,
 		LiveReviews:         store,
 		Courses:             store,
 		Catalog:             loaded.Catalog,

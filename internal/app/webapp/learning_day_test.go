@@ -74,6 +74,7 @@ func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	h.live = newLiveEndpoint("test", "test", practice.NewDigester(h.scheduler, nil, nil))
 	h.liveSessions = store
+	h.missions = store
 	ctx := t.Context()
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)

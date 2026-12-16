@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -52,17 +53,13 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 			}
 		}
 	}
-	if h.aiAvailable(userID, domain.AILive) && h.liveSessions != nil {
-		if history, ok := h.liveSessions.(interface {
-			PracticedMission(context.Context, int64, time.Time) (bool, error)
-		}); ok {
-			spoke, err := history.PracticedMission(ctx, userID, start)
-			if err == nil {
-				if plans := h.live.digester.Missions(ctx, userID, now); len(plans) > 0 {
-					day.Mission = plans[0].ID
-					day.Spoke = spoke
-				}
-			}
+	if h.aiAvailable(userID, domain.AILive) && h.missions != nil {
+		spoke, err := h.missions.PracticedMission(ctx, userID, start)
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load speaking mission history", "error", err)
+		} else if plans := h.live.digester.Missions(ctx, userID, now); len(plans) > 0 {
+			day.Mission = plans[0].ID
+			day.Spoke = spoke
 		}
 	}
 	return day
@@ -108,4 +105,10 @@ func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][
 		d.Title = a.Title
 		d.Sentences = queue[:min(left, len(queue))]
 	}
+}
+
+// MissionHistory reports whether userID had a real speaking-mission exchange
+// at or after since.
+type MissionHistory interface {
+	PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error)
 }

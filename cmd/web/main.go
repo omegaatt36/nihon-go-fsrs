@@ -114,6 +114,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		WordMnemonics:       store,
 		LearnerPreferences:  store,
 		LiveSessions:        store,
+		MissionHistory:      store,
 		LiveReviews:         store,
 		Courses:             store,
 		Catalog:             loaded.Catalog,
