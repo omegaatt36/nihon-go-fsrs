@@ -55,9 +55,9 @@
 {/if}
 
 <style>
-  .source-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+  .source-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0; }
   .source-tabs .btn { flex: 1; }
-  .article-link { display: grid; gap: .5rem; width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
+  .article-link { display: grid; gap: var(--space-2); width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
   .article-link strong { font-size: var(--text-heading); line-height: 1.8; overflow-wrap: anywhere; }
-  .empty { padding: 1.5rem 0; }
+  .empty { padding: var(--space-6) 0; }
 </style>

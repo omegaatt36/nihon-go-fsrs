@@ -153,19 +153,19 @@
 </section>
 
 <style>
-  .voice-panel { text-align: center; margin-top: 1rem; }
-  .voice-panel .field { text-align: start; margin: 0 0 .6rem; }
-  .voice-panel summary { min-height: 2.75rem; padding-block: .65rem; }
-  .privacy { text-align: start; margin-top: .75rem; }
-  .voice-state { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: 1rem; }
+  .voice-panel { text-align: center; margin-top: var(--space-4); }
+  .voice-panel .field { text-align: start; margin: 0 0 var(--space-2); }
+  .voice-panel summary { min-height: 2.75rem; padding-block: var(--space-2); }
+  .privacy { text-align: start; margin-top: var(--space-3); }
+  .voice-state { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin-top: var(--space-4); }
   .voice-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: 1.35rem; }
   .voice-icon.active { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .4rem var(--surface-2); }
   .voice-status { text-align: start; overflow-wrap: anywhere; }
-  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 1rem 0; }
-  .controls .btn { flex: 1 1 0; padding-inline: .45rem; overflow-wrap: anywhere; }
-  .starters { margin-top: 1rem; }
-  .starters p { margin-top: .75rem; }
-  .transcript-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-top: 1.5rem; }
-  .live-transcript { max-height: min(50dvh, var(--tg-viewport-height, 100dvh) * .5); overflow-y: auto; overflow-wrap: anywhere; scroll-behavior: auto; padding: .25rem; }
+  .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin: var(--space-4) 0; }
+  .controls .btn { flex: 1 1 0; padding-inline: var(--space-2); overflow-wrap: anywhere; }
+  .starters { margin-top: var(--space-4); }
+  .starters p { margin-top: var(--space-3); }
+  .transcript-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-6); }
+  .live-transcript { max-height: min(50dvh, var(--tg-viewport-height, 100dvh) * .5); overflow-y: auto; overflow-wrap: anywhere; scroll-behavior: auto; padding: var(--space-1); }
   .live-transcript .empty { max-width: 100%; text-align: center; }
 </style>
