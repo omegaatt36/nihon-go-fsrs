@@ -2,14 +2,16 @@
   import { onDestroy, tick } from 'svelte';
   import { api, userMessage } from '../api';
   import AudioButton from '../components/AudioButton.svelte';
+  import Ruby from '../components/Ruby.svelte';
   import { app } from '../controller.svelte';
   import type { MessageKey } from '../i18n';
-  import type { RolePlayData, RolePlayHint, RolePlayTurn } from '../models';
+  import type { RolePlayCourse, RolePlayData, RolePlayHint, RolePlayTurn, Segment } from '../models';
 
   interface Line {
     role: 'partner' | 'learner';
     text: string;
     reading?: string;
+    furigana?: Segment[] | null;
     translation?: string;
     corrected?: string;
     feedback?: string;
@@ -26,6 +28,10 @@
   let loading = $state(false);
   let error = $state('');
   let showTranslation = $state(true);
+  let course = $state(0);
+  $effect.pre(() => { course = data.Courses?.[0]?.ID ?? 0; });
+  const scope = $derived<RolePlayCourse | undefined>(data.Courses?.find((c) => c.ID === course));
+  const lessonName = (c: RolePlayCourse) => c.LessonTitle || app.t('course.lessonTitle', { number: c.Lesson });
   let log: HTMLDivElement | undefined = $state();
   let disposed = false;
   onDestroy(() => { disposed = true; });
@@ -33,7 +39,7 @@
   const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
 
   async function request(text: string): Promise<RolePlayTurn | null> {
-    const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text };
+    const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text, course };
     loading = true;
     error = '';
     try {
@@ -49,7 +55,7 @@
   }
 
   function show(turn: RolePlayTurn): void {
-    lines.push({ role: 'partner', text: turn.Reply, reading: turn.Reading, translation: turn.Translation });
+    lines.push({ role: 'partner', text: turn.Reply, reading: turn.Reading, furigana: turn.Furigana, translation: turn.Translation });
     hints = turn.Hints ?? [];
     turnsLeft = turn.TurnsLeft;
     ended = turn.Ended;
@@ -91,6 +97,14 @@
 
 {#if !scene}
   <p class="muted center">{app.t('rolePlay.subtitle')}</p>
+  {#if data.Courses?.length}
+    <label class="field">{app.t('rolePlay.scopeLabel')}
+      <select bind:value={course}>
+        {#each data.Courses as c (c.ID)}<option value={c.ID}>{app.t('rolePlay.scopeCourse', { book: c.Title, lesson: lessonName(c) })}</option>{/each}
+        <option value={0}>{app.t('rolePlay.scopeNone')}</option>
+      </select>
+    </label>
+  {/if}
   <div class="role-play-scenes">
     {#each data.Scenarios as id (id)}
       <button type="button" class="card role-play-scene" onclick={() => start(id)}>
@@ -104,6 +118,7 @@
   <section class="card role-play-head">
     <strong>{sceneText(scene, 'title')}</strong>
     <p class="hint">{app.t('rolePlay.goal', { goal: sceneText(scene, 'goal') })}</p>
+    {#if scope}<p class="hint">{app.t('rolePlay.scopeNote', { lesson: lessonName(scope) })}</p>{/if}
     <label class="role-play-toggle"><input type="checkbox" bind:checked={showTranslation} /> {app.t('rolePlay.showTranslation')}</label>
   </section>
 
@@ -112,8 +127,8 @@
       {#if line.role === 'partner'}
         <div class="model">
           <small>{app.t('rolePlay.partner')}</small>
-          <p lang="ja">{line.text} <AudioButton text={line.text} /></p>
-          {#if line.reading && line.reading !== line.text}<p class="hint" lang="ja">{line.reading}</p>{/if}
+          <p lang="ja">{#if line.furigana}<Ruby segments={line.furigana} />{:else}{line.text}{/if} <AudioButton text={line.text} /></p>
+          {#if !line.furigana && line.reading && line.reading !== line.text}<p class="hint" lang="ja">{line.reading}</p>{/if}
           {#if showTranslation && line.translation}<p class="hint">{line.translation}</p>{/if}
         </div>
       {:else}
@@ -142,7 +157,7 @@
         <span class="hint">{app.t('rolePlay.hints')}</span>
         {#each hints as hint}
           <button type="button" class="btn role-play-hint" disabled={loading} title={hint.Meaning} onclick={() => { message = hint.Japanese; }}>
-            <span lang="ja">{hint.Japanese}</span>{#if showTranslation && hint.Meaning}<small>{hint.Meaning}</small>{/if}
+            <span lang="ja">{#if hint.Furigana}<Ruby segments={hint.Furigana} />{:else}{hint.Japanese}{/if}</span>{#if !hint.Furigana && hint.Reading && hint.Reading !== hint.Japanese}<small lang="ja">{hint.Reading}</small>{/if}{#if showTranslation && hint.Meaning}<small>{hint.Meaning}</small>{/if}
           </button>
         {/each}
       </div>

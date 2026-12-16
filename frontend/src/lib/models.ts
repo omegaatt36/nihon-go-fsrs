@@ -408,12 +408,23 @@ export interface RolePlayData {
   Scenarios: string[];
   /** How many lines the learner may say in one scene. */
   MaxTurns: number;
+  /** Textbooks a scene can keep to, at the lesson the learner reached; the first is the default. */
+  Courses: RolePlayCourse[] | null;
+}
+
+export interface RolePlayCourse {
+  ID: number;
+  Title: string;
+  Lesson: number;
+  LessonTitle: string;
 }
 
 export interface RolePlayHint {
   Japanese: string;
   Reading: string;
   Meaning: string;
+  /** Japanese with each kanji's reading; null when the reading does not fit. */
+  Furigana: Segment[] | null;
 }
 
 /** The role-play partner's next line, with notes on the learner's last one. */
@@ -421,6 +432,8 @@ export interface RolePlayTurn {
   Reply: string;
   Reading: string;
   Translation: string;
+  /** Reply with each kanji's reading; null when the reading does not fit. */
+  Furigana: Segment[] | null;
   Corrected: string;
   Feedback: string;
   Hints: RolePlayHint[] | null;

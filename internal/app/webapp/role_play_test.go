@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -185,5 +186,86 @@ func TestRolePlayPageListsScenes(t *testing.T) {
 	off.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play", nil))
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("with a zero limit: status %d, want 403", rec.Code)
+	}
+}
+
+func TestRolePlayFurigana(t *testing.T) {
+	reply := `{"reply":"私は田中です。","reading":"わたしはたなかです。","translation":"我是田中。","corrected":"","feedback":"",
+		"hints":[{"japanese":"学生です。","reading":"がくせいです。","meaning":"我是學生。"},{"japanese":"先生です。","reading":"せんせい","meaning":"我是老師。"}],"goal_met":false}`
+	h, _, _ := newRolePlayTestHandler(t, http.StatusOK, reply, 120)
+	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: "cafe"})).Data
+	want := []domain.RubySegment{{Text: "私", Reading: "わたし"}, {Text: "は"}, {Text: "田中", Reading: "たなか"}, {Text: "です。"}}
+	if !reflect.DeepEqual(got.Furigana, want) {
+		t.Errorf("furigana = %+v, want %+v", got.Furigana, want)
+	}
+	if len(got.Hints) != 2 || got.Hints[0].Furigana == nil || got.Hints[1].Furigana != nil {
+		t.Errorf("hints = %+v, want furigana on the first and none on the reading that does not fit", got.Hints)
+	}
+}
+
+func TestRolePlayPromptCarriesTheLessonVocabulary(t *testing.T) {
+	scene, _ := domain.FindRolePlayScenario("cafe")
+	vocabulary := &rolePlayVocabulary{LessonWords: []string{"学生(がくせい)"}, LessonExamples: []string{"私は学生です。"}, KnownWords: []string{"私(わたし)"}}
+	tests := []struct {
+		name       string
+		vocabulary *rolePlayVocabulary
+		want       []string
+		absent     []string
+	}{
+		{"with a textbook", vocabulary, []string{`"LessonWords":["学生(がくせい)"]`, `"LessonExamples":["私は学生です。"]`, `"KnownWords":["私(わたし)"]`}, nil},
+		{"without one", nil, nil, []string{"Vocabulary"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			prompt, err := rolePlayPrompt(scene, rolePlayRequest{Scenario: "cafe"}, tt.vocabulary)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(prompt, want) {
+					t.Errorf("prompt %s lacks %s", prompt, want)
+				}
+			}
+			for _, absent := range tt.absent {
+				if strings.Contains(prompt, absent) {
+					t.Errorf("prompt %s has %s", prompt, absent)
+				}
+			}
+		})
+	}
+}
+
+func TestRolePlayUnknownCourse(t *testing.T) {
+	h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Course: 9}); rec.Code != http.StatusNotFound {
+		t.Errorf("status %d, want 404", rec.Code)
+	}
+	if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+		t.Error("a missing textbook must not reach Gemini or use the quota")
+	}
+}
+
+func TestCourseVocabulary(t *testing.T) {
+	c := domain.Course{CurrentLesson: 2, Lessons: []domain.CourseLesson{
+		{Number: 1, Entries: []domain.CourseEntry{{Word: "私", Reading: "わたし", ItemKey: "私\tわたし"}}},
+		{
+			Number: 2, Entries: []domain.CourseEntry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}, {Word: "ピアノ", Meaning: "鋼琴"}},
+			Examples: []domain.CourseExample{{JA: "私は学生です。"}},
+		},
+		{Number: 3, Entries: []domain.CourseEntry{{Word: "先生", Reading: "せんせい", ItemKey: "先生\tせんせい"}}},
+	}}
+	p := wordProgress{
+		introduced: map[string]struct{}{"本\tほん": {}, "学生\tがくせい": {}},
+		learned:    map[string]struct{}{"水\tみず": {}},
+		marks:      map[string]string{"猫\tねこ": domain.MarkKnown, "犬\tいぬ": domain.MarkWeak},
+	}
+	got := courseVocabulary(c, p)
+	want := rolePlayVocabulary{
+		LessonWords:    []string{"学生(がくせい)", "ピアノ"},
+		LessonExamples: []string{"私は学生です。"},
+		KnownWords:     []string{"私(わたし)", "本(ほん)", "水(みず)", "猫(ねこ)"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("vocabulary = %+v, want %+v", got, want)
 	}
 }
