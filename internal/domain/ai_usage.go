@@ -44,4 +44,6 @@ type AIUsageStore interface {
 	// ReleaseAIUse returns a call reserved for day whose upstream request failed,
 	// so an outage does not use up the learner's quota.
 	ReleaseAIUse(ctx context.Context, userID int64, feature AIFeature, day string) error
+	// AIUses counts the calls the learner made of feature on day.
+	AIUses(ctx context.Context, userID int64, feature AIFeature, day string) (int, error)
 }

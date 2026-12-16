@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
-  import { courseHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
-  import type { HomeData, Track } from '../models';
+  import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
+  import type { CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
 
   let { day, track, due, beginner }: { day: NonNullable<HomeData['Day']>; track: Track | undefined | null; due: number; beginner: boolean } = $props();
@@ -25,15 +25,45 @@
     return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
   }
 
-  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; run: () => unknown };
+  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; countText?: string; run: () => unknown };
+
+  // A textbook focus turns the day into the current lesson's path.
+  const course = $derived(track?.Course?.Today?.length ? track.Course : undefined);
+
+  function lessonStep(c: CourseTrack, step: LessonStep): Step {
+    const left = Math.max(step.Goal - step.Count, 1);
+    const drill = (href: string) => () => app.start(href, 'push', left);
+    const runs: Record<LessonStep['Kind'], () => unknown> = {
+      words: drill(courseHref(app.settings, c.ID, c.CurrentLesson, true)),
+      grammar: drill(courseGrammarHref(c.ID, c.CurrentLesson, true)),
+      sentences: drill(courseSentenceHref(c.ID, c.CurrentLesson, true)),
+      order: drill(courseOrderHref(c.ID, c.CurrentLesson, true)),
+      rolePlay: () => app.go(`/ui/role-play?course=${c.ID}`).then(() => {}),
+    };
+    const detail = step.Kind === 'words'
+      ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
+      : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);
+    return { name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal, run: runs[step.Kind] };
+  }
+
+  // Review closes a lesson day; cards that came due during it are counted too.
+  function reviewStep(): Step {
+    return {
+      name: app.t('home.day.review'), detail: due ? app.t('home.day.reviewLeft', { count: due }) : app.t('home.day.reviewClear'),
+      count: due ? 0 : 1, goal: 1, countText: due ? String(due) : '✓',
+      run: () => app.start(reviewHref(app.prefs.reviewKinds)),
+    };
+  }
 
   const recording = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const steps = $derived.by(() => {
-    const list: Step[] = [{
-      name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
-      detail: beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
-      count: day.Drills, goal, run: practice,
-    }];
+    const list: Step[] = course
+      ? [...(course.Today ?? []).map((step) => lessonStep(course, step)), reviewStep()]
+      : [{
+        name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
+        detail: beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
+        count: day.Drills, goal, run: practice,
+      }];
     // Past the day's goal, due sentences still wait in the reading list, so the
     // finished step stays open while any are due.
     if (recording && (day.Article || day.Shadowed >= 3)) list.push({
@@ -54,14 +84,14 @@
 
 <section class="card day" aria-labelledby="learning-day">
   <div class="heading">
-    <h2 id="learning-day">{app.t('home.day.title')}</h2>
+    <h2 id="learning-day">{course ? app.t('home.day.lessonTitle', { lesson: course.CurrentLesson }) : app.t('home.day.title')}</h2>
     <small>{app.t('home.day.count', { done, total: steps.length })}</small>
   </div>
   {#each steps as step, index}
     <button class="step" aria-current={step === next ? "step" : undefined} disabled={app.pending || (step.count >= step.goal && !step.more)} onclick={step.run}>
       <span class="marker" class:complete={step.count >= step.goal} aria-hidden="true">{step.count >= step.goal ? '✓' : index + 1}</span>
       <span class="label"><strong>{step.name}</strong><small>{step.detail}</small></span>
-      <span class="count">{Math.min(step.count, step.goal)} / {step.goal}</span>
+      <span class="count">{step.countText ?? `${Math.min(step.count, step.goal)} / ${step.goal}`}</span>
       {#if step.goal > 1}
         <span class="bar thin" aria-hidden="true"><span style:width={Math.min(step.count / step.goal, 1) * 100 + '%'}></span></span>
       {/if}

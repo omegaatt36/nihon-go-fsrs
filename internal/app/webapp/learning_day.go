@@ -24,6 +24,11 @@ type learningDay struct {
 	Sentences []int
 	Mission   string
 	Spoke     bool
+
+	// answered holds the item keys answered today by kind, and rolePlayLines
+	// the role-play lines sent today, for a textbook lesson's path.
+	answered      map[domain.ItemKind]map[string]bool
+	rolePlayLines int
 }
 
 // Count participation, not mastery. Repeating a recording does not fill the day.
@@ -35,9 +40,13 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		slog.WarnContext(ctx, "failed to load today's answers", "error", err)
 		return nil
 	}
-	day := &learningDay{}
+	day := &learningDay{answered: map[domain.ItemKind]map[string]bool{}}
 	done := map[string]bool{}
 	for _, answer := range answers {
+		if day.answered[answer.ItemKind] == nil {
+			day.answered[answer.ItemKind] = map[string]bool{}
+		}
+		day.answered[answer.ItemKind][answer.ItemKey] = true
 		if answer.ItemKind == domain.ItemShadow {
 			done[answer.ItemKey] = true
 		} else if answer.InputMode != domain.InputSpoken {
@@ -58,6 +67,13 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 			day.Mission = plans[0].ID
 			day.Spoke = spoke
 		}
+	}
+	if h.aiAvailable(userID, domain.AIRolePlay) && h.aiUsage != nil {
+		lines, err := h.aiUsage.AIUses(ctx, userID, domain.AIRolePlay, now.Format(time.DateOnly))
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load today's role-play use", "error", err)
+		}
+		day.rolePlayLines = lines
 	}
 	return day
 }

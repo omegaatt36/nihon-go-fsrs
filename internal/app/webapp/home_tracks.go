@@ -39,6 +39,9 @@ type courseTrackView struct {
 	// Total and Learned count the whole book's distinct words.
 	Total   int
 	Learned int
+	// Today is the day's path through the current lesson; nil when the day
+	// is not counted, as on a day the plan cannot load.
+	Today []lessonStepView `json:",omitempty"`
 }
 
 // trackLevels are always offered; a later level joins once the word path reaches it.
@@ -46,7 +49,8 @@ var trackLevels = []domain.WordSet{domain.SetN5, domain.SetN4}
 
 // homeTracks lists the focuses offered on the home screen and the one to show
 // when the learner has not picked any: the word path's level, else the first.
-func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, ok bool, path wordPathView, newLimit int) ([]trackView, string) {
+// A textbook's track carries the day's lesson path when day is set.
+func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
 	var tracks []trackView
 	if ok {
 		levels := trackLevels
@@ -61,7 +65,7 @@ func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, 
 			tracks = append(tracks, trackView{ID: string(set), Short: set.Label(), Title: set.Label() + " 單字", Words: &v})
 		}
 	}
-	tracks = append(tracks, h.courseTracks(ctx, userID, p)...)
+	tracks = append(tracks, h.courseTracks(ctx, userID, p, day)...)
 	if len(tracks) == 0 {
 		return nil, ""
 	}
@@ -84,7 +88,7 @@ func isTrackLevel(set string) bool {
 	return false
 }
 
-func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress) []trackView {
+func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress, day *learningDay) []trackView {
 	if h.courses == nil {
 		return nil
 	}
@@ -98,6 +102,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 		titles[i] = s.Title
 	}
 	shorts := courseShortLabels(titles)
+	rolePlay := h.aiAvailable(userID, domain.AIRolePlay)
 	var tracks []trackView
 	for i, s := range summaries {
 		c, found, err := h.courses.Course(ctx, userID, s.ID)
@@ -109,6 +114,9 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 			continue
 		}
 		v := courseTrack(c, p)
+		if day != nil {
+			v.Today = h.lessonPath(c, v.CurrentLesson, day, rolePlay)
+		}
 		tracks = append(tracks, trackView{ID: "course:" + strconv.FormatInt(c.ID, 10), Short: shorts[i], Title: c.Title, Course: &v})
 	}
 	return tracks

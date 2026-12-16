@@ -230,6 +230,12 @@ The reading round favors due sentences, then unseen ones. A speaking goal
 counts when both sides have a saved turn in a mission started that local day.
 These are participation goals, independent of mastery and the new-card cap.
 
+When a textbook is the home focus, the plan follows its current lesson
+instead: the lesson's new words, grammar, example sentences and word order
+(each counted by today's answers on that lesson's items), a role-play scene
+kept to the lesson when Gemini is configured, and then due reviews. A drill
+the lesson has too few items for is left out.
+
 ## Reading
 
 Select a sentence in any article to practice **Shadowing**. Listen at normal

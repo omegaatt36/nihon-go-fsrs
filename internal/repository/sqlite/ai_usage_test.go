@@ -61,3 +61,34 @@ func TestAIUsageDailyQuota(t *testing.T) {
 		t.Error("extra releases pushed the count below zero")
 	}
 }
+
+func TestAIUses(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	for range 2 {
+		if ok, err := s.ReserveAIUse(ctx, 7, domain.AIRolePlay, "2026-12-16", 5); err != nil || !ok {
+			t.Fatalf("ReserveAIUse = %v, %v", ok, err)
+		}
+	}
+	tests := []struct {
+		name    string
+		feature domain.AIFeature
+		day     string
+		want    int
+	}{
+		{"counts the day's calls", domain.AIRolePlay, "2026-12-16", 2},
+		{"another day has none", domain.AIRolePlay, "2026-12-17", 0},
+		{"another feature has none", domain.AIReading, "2026-12-16", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.AIUses(ctx, 7, tt.feature, tt.day)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("AIUses = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}

@@ -2,6 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -36,4 +38,18 @@ func (s *Store) ReleaseAIUse(ctx context.Context, userID int64, feature domain.A
 		return fmt.Errorf("sqlite: release ai use: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) AIUses(ctx context.Context, userID int64, feature domain.AIFeature, day string) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT count FROM ai_usage WHERE user_id=? AND feature=? AND day=?`,
+		userID, string(feature), day).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("sqlite: count ai use: %w", err)
+	}
+	return n, nil
 }

@@ -52,6 +52,12 @@ func (f *fakeAIUsage) ReleaseAIUse(_ context.Context, userID int64, feature doma
 	return nil
 }
 
+func (f *fakeAIUsage) AIUses(_ context.Context, userID int64, feature domain.AIFeature, day string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.counts[aiUsageKey{userID, feature, day}], nil
+}
+
 func (f *fakeAIUsage) total(feature domain.AIFeature) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
