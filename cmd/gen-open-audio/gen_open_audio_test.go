@@ -21,6 +21,18 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 )
 
+func requireFFmpeg(t *testing.T) {
+	t.Helper()
+	for _, bin := range []string{"ffmpeg", "ffprobe"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			if os.Getenv("CI") != "" {
+				t.Fatalf("%s not installed in CI: %v", bin, err)
+			}
+			t.Skipf("%s not installed: %v", bin, err)
+		}
+	}
+}
+
 type mockNemo struct {
 	server *httptest.Server
 
@@ -599,6 +611,7 @@ func TestPlanDeterminismFilteringDeduplicationAndOverrides(t *testing.T) {
 }
 
 func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
+	requireFFmpeg(t)
 	ctx := context.Background()
 	nemo := newMockNemo(t)
 	dataDir, coursesDir := buildSyntheticWorkspace(t)
@@ -963,6 +976,7 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 }
 
 func TestShortClipQCEdgeCases(t *testing.T) {
+	requireFFmpeg(t)
 	ctx := context.Background()
 	cases := []struct {
 		name     string
@@ -1075,6 +1089,7 @@ func TestParseLessonsAndLevelsValidation(t *testing.T) {
 }
 
 func TestRenderFlagsAndVerifyIntegrityEdgeCases(t *testing.T) {
+	requireFFmpeg(t)
 	ctx := context.Background()
 	nemo := newMockNemo(t)
 	tmp := t.TempDir()
