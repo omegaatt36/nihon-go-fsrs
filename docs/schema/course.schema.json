@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/omegaatt36/nihon-go-fsrs/blob/main/docs/schema/course.schema.json",
+  "title": "nihon-go-fsrs textbook course",
+  "description": "A textbook course file in JSON: one lesson, a whole book, or an array of lessons of one book. The importer also enforces that lesson numbers are unique, that every lesson of an array names the same book, and a total of at most 10000 words and 2 MiB per file. See docs/courses.md.",
+  "oneOf": [
+    {
+      "title": "Whole book",
+      "type": "object",
+      "required": ["book", "lessons"],
+      "additionalProperties": false,
+      "properties": {
+        "book": { "$ref": "#/$defs/book" },
+        "lessons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 300,
+          "items": { "$ref": "#/$defs/lesson" }
+        }
+      }
+    },
+    {
+      "title": "One lesson",
+      "allOf": [{ "$ref": "#/$defs/lesson" }],
+      "required": ["book"],
+      "not": { "required": ["lessons"] }
+    },
+    {
+      "title": "Several lessons of one book",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 300,
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/lesson" }],
+        "required": ["book"]
+      }
+    }
+  ],
+  "$defs": {
+    "book": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "lesson": {
+      "type": "object",
+      "required": ["lesson"],
+      "additionalProperties": false,
+      "properties": {
+        "book": { "$ref": "#/$defs/book" },
+        "lesson": { "type": "integer", "minimum": 1, "maximum": 9999 },
+        "title": { "type": "string", "maxLength": 100 },
+        "words": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "#/$defs/word" }
+        },
+        "examples": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/example" }
+        }
+      }
+    },
+    "word": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        { "required": ["ja"], "properties": { "ja": { "pattern": "\\S" } } },
+        { "required": ["kana"], "properties": { "kana": { "pattern": "\\S" } } }
+      ],
+      "properties": {
+        "ja": { "$ref": "#/$defs/text", "description": "Written form." },
+        "kana": { "$ref": "#/$defs/text", "description": "Reading in kana." },
+        "zh": { "$ref": "#/$defs/text", "description": "The book's gloss, in any language." },
+        "pos": { "$ref": "#/$defs/text", "description": "Part of speech as the book writes it." }
+      }
+    },
+    "example": {
+      "type": "object",
+      "required": ["ja"],
+      "additionalProperties": false,
+      "properties": {
+        "ja": { "$ref": "#/$defs/text", "pattern": "\\S" },
+        "zh": { "$ref": "#/$defs/text", "description": "Translation, in any language." }
+      }
+    }
+  }
+}

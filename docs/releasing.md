@@ -1,0 +1,37 @@
+# Releasing
+
+Versions are tagged `vMAJOR.MINOR.PATCH`. Only a maintainer publishes a
+release.
+
+## What a release builds
+
+Publishing a GitHub Release runs the **Build multi-platform container image**
+workflow (`.github/workflows/release.yml`). It:
+
+1. checks out the release tag and reads the Go version from `go.mod`;
+2. checks, tests and builds the frontend, and verifies the committed output;
+3. cross-compiles `cmd/bot` for `linux/amd64` and `linux/arm64`;
+4. pushes `ghcr.io/omegaatt36/nihon-go-fsrs:<tag>`, and moves `latest` unless
+   the release is marked as a pre-release.
+
+Pushing a tag on its own builds nothing. A release created by another workflow
+with `GITHUB_TOKEN` does not trigger the build either, so create releases by
+hand or with a personal token. The workflow can also be run by hand with a
+branch and a tag.
+
+No Data Pack, audio or textbook content is ever part of a release.
+
+## Checklist
+
+1. `main` is green: the **Test** workflow runs vet, tests, lint, the frontend
+   checks and the browser acceptance checks.
+2. The latest **Open data pack** run passed, or run it by hand when the
+   release touches pack loading or the pack builders.
+3. Publish a GitHub Release with a new tag on `main` and notes on what changed
+   for learners and for people who run a server, including new or renamed
+   settings.
+4. Check that the image for the tag appears in the package registry.
+
+Servers that pin a version upgrade by changing the image tag. Database
+migrations run when the new version starts, so back up the database first
+([Self-hosting](self-hosting.md#backups)).

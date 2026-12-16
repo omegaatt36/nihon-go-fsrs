@@ -1,0 +1,123 @@
+# Self-hosting
+
+nihon-go-fsrs is one process and one SQLite file. This page covers how people
+sign in, running it behind Telegram and HTTPS, where its data lives, and how
+to keep that data safe. Every setting named here is listed in
+[Configuration](configuration.md).
+
+## Which binary
+
+| Binary | Use it for |
+|---|---|
+| `cmd/bot` | Deployments. Runs the web app, and also the Telegram bot when `BOT_TOKEN` is set. This is the binary in the container image. |
+| `cmd/web` | Local development. Runs the web app alone and adds `--dev-mode` with a terminal sign-in code. |
+
+Both serve the app under `/ui/` on `UI_LISTEN` (default `:7003`), and
+`GET /ui/health` answers for health checks. The bot uses long polling, so it
+needs no inbound webhook.
+
+## Who can sign in
+
+`cmd/bot` refuses to start when nobody could sign in.
+
+| Setting | Who can sign in |
+|---|---|
+| `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. |
+| `BOT_TOKEN` and `WEB_APP_URL` | Telegram users, inside the Mini App, or in a browser with a code from the bot's `/otp` command. |
+| `ALLOWED_TELEGRAM_IDS` set | Only those Telegram IDs. Signing in to the bot or the web needs one of them. |
+| `ALLOWED_TELEGRAM_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
+
+Guest sessions last 7 days, and guest progress is purged after that. It cannot
+be moved to an account. New guest sessions are rate-limited per client.
+
+With `LOCAL_USER_ID` and a non-empty `ALLOWED_TELEGRAM_IDS`, the local ID must
+be on the list. When `ALLOWED_TELEGRAM_IDS` is set, audio clips under
+`/ui/static/audio/` are served only to signed-in sessions too.
+
+## Running with Telegram
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and keep its token.
+2. Serve the app over HTTPS at a public address. Telegram opens Mini Apps only
+   over HTTPS. Point your reverse proxy at `UI_LISTEN`.
+3. Set `BOT_TOKEN`, and `WEB_APP_URL` to the public URL of the app, including
+   the `/ui/` path, for example `https://nihongo.example.com/ui/`.
+4. Set `ALLOWED_TELEGRAM_IDS` to the Telegram user IDs that may use it,
+   comma-separated. Leave it empty only if you mean to offer guest access.
+5. Optionally set `ADMIN_TELEGRAM_ID` to your own ID.
+
+The bot answers `/start` with a button that opens the Mini App, and `/otp`
+with a one-time code for signing in from a browser. It refreshes its command
+menu every time it starts. `BOT_LOCALE` (`en` or `zh-TW`) is its language for
+users whose Telegram language is neither.
+
+Behind a reverse proxy, set `TRUST_FORWARDED_FOR=true` so rate limits use the
+client address from `X-Forwarded-For`. Enable it only when the proxy sets that
+header, because a client could otherwise choose its own address.
+
+### Admin
+
+`ADMIN_TELEGRAM_ID` turns on the admin endpoints for that one account:
+reading recent Live voice-chat logs, and the reminder status and manual
+trigger. The admin may also use the AI features without an allowlist and has
+no daily cap on Live sessions. An empty or malformed value leaves the admin
+features off and is only logged.
+
+### Reminders
+
+`REMINDER_ENABLED=true` starts the daily reminder loop. A learner gets a
+reminder only after turning reminders on in the app's settings, and only if
+the allowlist admits them.
+
+## AI features
+
+Set `GEMINI_API_KEY` to turn them on. They are offered to the admin, and to
+signed-in learners when `ALLOWED_TELEGRAM_IDS` is set; guests never get them.
+`cmd/web --dev-mode` offers them to the dev user. On a personal server with
+`LOCAL_USER_ID`, put that same ID in `ALLOWED_TELEGRAM_IDS` (or
+`ADMIN_TELEGRAM_ID`) to get them. Each feature has a
+per-learner daily quota, and `0` turns a feature off. See
+[Features](features.md#ai-features) and [Privacy and data flow](privacy.md).
+
+## Storage
+
+| What | Where | Notes |
+|---|---|---|
+| Progress database | `DB_PATH` (default `./tmp/nihon-go.db`) | SQLite in WAL mode. Migrations run at start; keep the file on a persistent volume. |
+| Data Pack | `NIHONGO_DATA_DIR` | Read-only JSON files, read once at start. See [Data Packs](data-pack.md). |
+| Audio clips | `NIHONGO_AUDIO_DIR` | Read from disk on each request; never embedded. |
+| Textbook files | `NIHONGO_COURSES_DIR` | Imported for one owner at every start. See [Textbook courses](courses.md). |
+
+The database holds learners' FSRS progress, answers, preferences, imported
+courses, saved corrections, AI usage counters and Live voice-chat transcripts.
+Treat it as personal data.
+
+### Backups
+
+Because the database runs in WAL mode, copying the `.db` file alone while the
+app runs can miss recent writes. Either stop the app and copy the `.db`,
+`-wal` and `-shm` files together, or take an online copy with the `sqlite3`
+CLI:
+
+```sh
+sqlite3 /data/nihon-go.db ".backup '/backup/nihon-go-$(date +%F).db'"
+```
+
+## Container example
+
+```sh
+docker run -d --name nihon-go \
+  -p 127.0.0.1:7003:7003 \
+  -e BOT_TOKEN=... \
+  -e WEB_APP_URL=https://nihongo.example.com/ui/ \
+  -e ALLOWED_TELEGRAM_IDS=123456789 \
+  -e ADMIN_TELEGRAM_ID=123456789 \
+  -e TRUST_FORWARDED_FOR=true \
+  -e DB_PATH=/data/nihon-go.db \
+  -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \
+  -e TZ=Asia/Tokyo \
+  -v nihon-go-data:/data -v /srv/open-pack:/pack:ro -v /srv/audio:/audio:ro \
+  ghcr.io/omegaatt36/nihon-go-fsrs:v0.1.3
+```
+
+Pin a release tag rather than `latest` on a server, so an upgrade is a choice.
+Put a TLS-terminating reverse proxy in front of port 7003.

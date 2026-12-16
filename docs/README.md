@@ -1,0 +1,38 @@
+# nihon-go-fsrs documentation
+
+## Using and running it
+
+- [Getting started](getting-started.md): run it locally from the container
+  image or from source.
+- [Self-hosting](self-hosting.md): sign-in modes, Telegram, HTTPS, the admin
+  account, reminders, storage and backups.
+- [Configuration](configuration.md): every flag and environment variable.
+- [Features](features.md): the drills, the daily plan, reading and shadowing,
+  and the AI features.
+- [Privacy and data flow](privacy.md): what the server stores and what leaves it.
+
+## Content
+
+- [Textbook courses](courses.md): import your own textbook. The format has a
+  [JSON Schema](schema/course.schema.json).
+- [Data Packs](data-pack.md): pack files, building a pack from open data or
+  your own decks, and audio.
+
+## Contributing
+
+- [CONTRIBUTING.md](../CONTRIBUTING.md): setup and the checks a pull request
+  must pass.
+- [Architecture](architecture.md): packages, scheduling, storage, and the line
+  between the reusable core and the Japanese parts.
+- [Translation](translation.md): Weblate and interface strings.
+- [Releasing](releasing.md): how versions and container images are published.
+- [Frontend design system](../frontend/DESIGN.md).
+
+## Keeping these pages true
+
+Two tests hold parts of these pages to the code: `go test ./cmd/...` checks
+that [Configuration](configuration.md) lists every flag with its environment
+variables, aliases and default, and `go test ./internal/service/courseimport`
+imports every JSON and CSV example in [Textbook courses](courses.md). When you
+change behaviour that a page describes, update the page in the same pull
+request.
