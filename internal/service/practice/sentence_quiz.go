@@ -54,11 +54,13 @@ func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.T
 // same three rivals.
 const sentenceShortlist = 6
 
-// GenerateSentence builds a question for answer. Distractors come from course,
-// the sentences of the answer's own textbook: those from its lesson or earlier
-// first, most similar to the answer first, so the choice turns on grammar
-// rather than on which nouns appear. ok is false when course has fewer than
-// three usable distractors.
+// GenerateSentence builds a question for answer. A saved correction's Wrong,
+// what the learner once said, is always an option. The other distractors come
+// from course, the sentences of the answer's own textbook (any sentence for a
+// correction, whose Course is 0): those from its lesson or earlier first, most
+// similar to the answer first, so the choice turns on grammar rather than on
+// which nouns appear. ok is false when there are fewer than three usable
+// distractors.
 func GenerateSentence(answer domain.CourseSentence, course []domain.CourseSentence) (SentenceQuestion, bool) {
 	distractors := sentenceDistractors(answer, course)
 	if len(distractors) < distractorCount {
@@ -77,11 +79,16 @@ type scoredSentence struct {
 func sentenceDistractors(answer domain.CourseSentence, course []domain.CourseSentence) []string {
 	target := sentenceCore(answer.JA)
 	seen := map[string]bool{target: true}
+	var out []string
+	if wrong := sentenceCore(answer.Wrong); wrong != "" && !seen[wrong] {
+		seen[wrong] = true
+		out = append(out, answer.Wrong)
+	}
 	var earlier, later []scoredSentence
 	for _, s := range course {
 		core := sentenceCore(s.JA)
 		// A sentence with the same translation could be a correct answer too.
-		if seen[core] || s.ZH == answer.ZH || s.Course != answer.Course {
+		if seen[core] || s.ZH == answer.ZH || (answer.Course != 0 && s.Course != answer.Course) {
 			continue
 		}
 		seen[core] = true
@@ -92,7 +99,7 @@ func sentenceDistractors(answer domain.CourseSentence, course []domain.CourseSen
 			later = append(later, c)
 		}
 	}
-	out := pickSimilar(earlier, distractorCount)
+	out = append(out, pickSimilar(earlier, distractorCount-len(out))...)
 	if len(out) < distractorCount {
 		out = append(out, pickSimilar(later, distractorCount-len(out))...)
 	}

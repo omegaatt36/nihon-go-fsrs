@@ -631,6 +631,8 @@
   "rolePlay.placeholder": "For example: コーヒーをください。",
   "rolePlay.privacy": "What you type is sent to Gemini to write the replies; the AI's corrections and translations can be wrong.",
   "rolePlay.retry": "Start again",
+  "rolePlay.saveCorrection": "Add to review",
+  "rolePlay.savedCorrection": "Added to review (tap to undo)",
   "rolePlay.scenario.cafe.goal": "Order a drink, say if it's for here or to go, and pay",
   "rolePlay.scenario.cafe.title": "Ordering at a café",
   "rolePlay.scenario.convenience_store.goal": "Say whether to warm your lunch and whether you need a bag, then pay",

@@ -49,6 +49,7 @@ type Handler struct {
 	liveReviews  domain.LiveReviewStore
 	missions     MissionHistory
 	courses      domain.CourseStore
+	corrections  domain.CorrectionStore
 	catalog      *domain.Catalog
 	reading      *reading.Reader
 	// packFiles and packAttribution feed the about page.
@@ -133,6 +134,9 @@ type Params struct {
 	LiveReviews domain.LiveReviewStore
 	// Courses stores learner-imported textbooks; nil turns the feature off.
 	Courses domain.CourseStore
+	// Corrections keeps the role-play corrections learners save for the
+	// sentence drill; nil keeps none.
+	Corrections domain.CorrectionStore
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -265,6 +269,7 @@ func newHandler(p Params) (*Handler, error) {
 		missions:          p.MissionHistory,
 		liveReviews:       p.LiveReviews,
 		courses:           p.Courses,
+		corrections:       p.Corrections,
 		catalog:           cat,
 		reading:           reading.New(p.ReadingSources...),
 		packFiles:         p.DataPackFiles,

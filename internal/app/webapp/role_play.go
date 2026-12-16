@@ -31,20 +31,21 @@ const rolePlayInstruction = "You play a character in a short Japanese conversati
 	"If the learner writes in another language or makes no sense, stay in character, answer simply, and steer back toward the goal. " +
 	"When LastTurn is true, or the goal is done, close the scene naturally. " +
 	"Give reading as the reply written fully in hiragana, and translation as its meaning. " +
-	"If LearnerSays is not empty and is unnatural or wrong Japanese, put a more natural version of it in corrected and one short reason in feedback; leave both empty when it was fine or the scene is starting. " +
+	"If LearnerSays is not empty and is unnatural or wrong Japanese, put a more natural version of it in corrected, its meaning in corrected_translation, and one short reason in feedback; leave all three empty when it was fine or the scene is starting. " +
 	"In hints, give 2 short Japanese lines the learner could say next, each with its hiragana reading and meaning; give none when the scene is over. " +
 	"Set goal_met to true only when the conversation shows the learner has done every part of the goal. Do not use Markdown."
 
 // rolePlaySchema makes the model answer in the shape parseRolePlayTurn reads.
 var rolePlaySchema = map[string]any{
 	"type":     "OBJECT",
-	"required": []string{"reply", "reading", "translation", "corrected", "feedback", "hints", "goal_met"},
+	"required": []string{"reply", "reading", "translation", "corrected", "corrected_translation", "feedback", "hints", "goal_met"},
 	"properties": map[string]any{
-		"reply":       map[string]string{"type": "STRING"},
-		"reading":     map[string]string{"type": "STRING"},
-		"translation": map[string]string{"type": "STRING"},
-		"corrected":   map[string]string{"type": "STRING"},
-		"feedback":    map[string]string{"type": "STRING"},
+		"reply":                 map[string]string{"type": "STRING"},
+		"reading":               map[string]string{"type": "STRING"},
+		"translation":           map[string]string{"type": "STRING"},
+		"corrected":             map[string]string{"type": "STRING"},
+		"corrected_translation": map[string]string{"type": "STRING"},
+		"feedback":              map[string]string{"type": "STRING"},
 		"hints": map[string]any{
 			"type": "ARRAY",
 			"items": map[string]any{
@@ -67,6 +68,8 @@ type rolePlayPageView struct {
 	Courses []rolePlayCourseView
 	// MaxTurns is how many lines the learner may say in one scene.
 	MaxTurns int
+	// SaveCorrections is true when a correction can be added to the sentence drill.
+	SaveCorrections bool
 }
 
 type rolePlayHint struct {
@@ -85,11 +88,13 @@ type rolePlayTurnView struct {
 	// Furigana is Reply split with each kanji's reading; nil when Reading
 	// does not fit it.
 	Furigana []domain.RubySegment
-	// Corrected and Feedback are about the learner's last line, when it needed fixing.
-	Corrected string
-	Feedback  string
-	Hints     []rolePlayHint
-	GoalMet   bool
+	// Corrected, CorrectedTranslation and Feedback are about the learner's
+	// last line, when it needed fixing.
+	Corrected            string
+	CorrectedTranslation string
+	Feedback             string
+	Hints                []rolePlayHint
+	GoalMet              bool
 	// TurnsLeft is how many more lines the learner may say in this scene.
 	TurnsLeft int
 	Ended     bool
@@ -107,9 +112,9 @@ type rolePlayRequest struct {
 // rolePlayLanguage is the language for everything the learner reads that is not Japanese.
 func rolePlayLanguage(r *http.Request) string {
 	if requestLocale(r) == "en" {
-		return "Write translation, feedback and each hint's meaning in clear, natural English."
+		return "Write translation, corrected_translation, feedback and each hint's meaning in clear, natural English."
 	}
-	return "Write translation, feedback and each hint's meaning in Traditional Chinese as used in Taiwan."
+	return "Write translation, corrected_translation, feedback and each hint's meaning in Traditional Chinese as used in Taiwan."
 }
 
 func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *rolePlayVocabulary) (string, error) {
@@ -144,12 +149,13 @@ func rolePlayTurnsLeft(req rolePlayRequest) int {
 
 func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, error) {
 	var got struct {
-		Reply       string `json:"reply"`
-		Reading     string `json:"reading"`
-		Translation string `json:"translation"`
-		Corrected   string `json:"corrected"`
-		Feedback    string `json:"feedback"`
-		Hints       []struct {
+		Reply                string `json:"reply"`
+		Reading              string `json:"reading"`
+		Translation          string `json:"translation"`
+		Corrected            string `json:"corrected"`
+		CorrectedTranslation string `json:"corrected_translation"`
+		Feedback             string `json:"feedback"`
+		Hints                []struct {
 			Japanese string `json:"japanese"`
 			Reading  string `json:"reading"`
 			Meaning  string `json:"meaning"`
@@ -174,6 +180,7 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 	view.Furigana = furigana(view.Reply, view.Reading)
 	if req.Message != "" {
 		view.Corrected = strings.TrimSpace(got.Corrected)
+		view.CorrectedTranslation = strings.TrimSpace(got.CorrectedTranslation)
 		view.Feedback = strings.TrimSpace(got.Feedback)
 	}
 	view.Ended = view.GoalMet || view.TurnsLeft == 0
@@ -203,7 +210,7 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
-	view := rolePlayPageView{MaxTurns: domain.RolePlayMaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID)}
+	view := rolePlayPageView{MaxTurns: domain.RolePlayMaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID), SaveCorrections: h.corrections != nil}
 	for _, s := range domain.RolePlayScenarios() {
 		view.Scenarios = append(view.Scenarios, s.ID)
 	}

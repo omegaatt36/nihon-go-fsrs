@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -34,10 +35,12 @@ type sentenceAnswerView struct {
 }
 
 // learnerSentences holds every translated example sentence of a learner's
-// courses, grouped by course, with the lesson each course has reached.
+// courses, grouped by course, with the lesson each course has reached, and
+// the corrections they saved.
 type learnerSentences struct {
-	courses []domain.Course
-	catalog *domain.Catalog
+	courses     []domain.Course
+	corrections []domain.CourseSentence
+	catalog     *domain.Catalog
 	// locale picks the language of the textbook-free grammar points; it only
 	// matters to handlers that show or score a question.
 	locale string
@@ -48,20 +51,36 @@ func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learn
 	if err != nil {
 		return learnerSentences{}, err
 	}
-	return learnerSentences{courses: courses, catalog: h.catalog}, nil
+	l := learnerSentences{courses: courses, catalog: h.catalog}
+	if h.corrections != nil {
+		saved, err := h.corrections.Corrections(ctx, userID)
+		if err != nil {
+			return learnerSentences{}, err
+		}
+		for _, c := range saved {
+			l.corrections = append(l.corrections, c.Sentence())
+		}
+	}
+	return l, nil
 }
 
-// reached returns the sentences of every course up to the lesson it has reached.
+// reached returns the sentences of every course up to the lesson it has
+// reached, then the saved corrections.
 func (l learnerSentences) reached() []domain.CourseSentence {
 	var out []domain.CourseSentence
 	for _, c := range l.courses {
 		out = append(out, c.Sentences(c.CurrentLesson, false)...)
 	}
-	return out
+	return append(out, l.corrections...)
 }
 
-// all returns every sentence of every course, reached or not.
+// all returns every sentence of every course, reached or not, then the saved
+// corrections.
 func (l learnerSentences) all() []domain.CourseSentence {
+	return append(l.textbook(), l.corrections...)
+}
+
+func (l learnerSentences) textbook() []domain.CourseSentence {
 	var out []domain.CourseSentence
 	for _, c := range l.courses {
 		out = append(out, c.Sentences(maxLesson(c), false)...)
@@ -69,8 +88,12 @@ func (l learnerSentences) all() []domain.CourseSentence {
 	return out
 }
 
-// course returns all sentences of the course with the given ID.
+// course returns all sentences of the course with the given ID. A correction
+// belongs to course 0 and may meet any sentence as a distractor.
 func (l learnerSentences) course(id int64) []domain.CourseSentence {
+	if id == 0 {
+		return append(slices.Clone(l.corrections), l.textbook()...)
+	}
 	for _, c := range l.courses {
 		if c.ID == id {
 			return c.Sentences(maxLesson(c), false)
