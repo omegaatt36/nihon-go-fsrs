@@ -77,4 +77,5 @@ The pack builders and checkers under `cmd/` have their own flags. Run them with
 | `cmd/gen-cloze` | `task gen-cloze` | `cloze.json` from a pack's `words.json` |
 | `cmd/pack-anki` | `task pack-anki` | `words.json` and audio from your own Anki decks |
 | `cmd/gen-kana-audio` | `task gen-kana-audio` | Kana clips from a local VOICEVOX ENGINE |
+| `cmd/gen-open-audio` | `task audio-plan`, `task audio-render-nemo`, `task audio-verify` | Audio pack with `audio-manifest.json` from a local VOICEVOX Nemo engine |
 | `cmd/check-reading` | `task reading-check` | Checks the configured reading feeds |

@@ -41,13 +41,14 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `cmd/bot` | Web app plus the Telegram bot; the container image runs this |
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
+| `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
 | `cmd/check-reading` | Check reading feeds without storing articles |
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `internal/coordinator` | Runs registered servers and shuts them down together |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated) |
 | `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |
 | `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the scheduler, the daily plan, the mock test and Live mission ranking |
-| `internal/service/datapack` | Reads pack files, merges them with the built-in data, audits audio |
+| `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, courses, corrections, FSRS cards and the store interfaces |
@@ -104,7 +105,7 @@ line falls today so changes can move toward it rather than away.
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
 | AI quotas, usage counting and the Gemini client | Role-play scenes, Live missions and every prompt |
 | Sign-in, sessions, guests, allowlist, the Telegram bot and reminders | Pronunciation scoring against kana readings |
-| SQLite store, migrations, Data Pack loading as a mechanism | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX) and the pack file formats |
+| SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 
 Places where the two are still tangled, and which a split would need to loosen:

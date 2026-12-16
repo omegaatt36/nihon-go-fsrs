@@ -28,8 +28,8 @@ It is also meant to be yours to run:
   Gemini API key, and each one has a per-learner daily cap.
 - **No analytics.** The app has no analytics or tracking code.
   [Privacy and data flow](docs/privacy.md) lists what does leave the server.
-- **Your content stays yours.** Textbook files and personal decks are loaded
-  at runtime from your own folders and never belong in this repository.
+- **Your content stays yours.** Textbook files, personal decks and audio are
+  loaded at runtime from your own folders and never belong in this repository.
 
 ## Features
 
@@ -47,6 +47,10 @@ It is also meant to be yours to run:
 - Optional Gemini features: reading questions, pronunciation feedback,
   wrong-answer explanations, memory aids for weak words, role-play, and Live
   voice chat whose answers can be written back to the schedule.
+- Recorded audio for kana, words, sentences, reading and your textbook from
+  an audio folder you supply, which you can generate locally with
+  [VOICEVOX Nemo](docs/data-pack.md#generating-an-audio-pack-with-voicevox-nemo);
+  otherwise the browser's own Japanese voice.
 - English and Traditional Chinese interface.
 
 Out of the box it has the kana tables, about 200 beginner words, about 100 N5

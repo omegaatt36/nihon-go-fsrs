@@ -92,11 +92,31 @@ files and out of this repository.
 
 ## Audio folder
 
-`--audio-dir` is served under `/ui/static/audio/`. Word clips are named by a
-word's `Audio` field, and kana clips sit in `kana/`. Only `.mp3` and `.json`
-files are served. Without the folder, or for a missing clip, the request
-returns 404 and the app uses browser speech synthesis where it can. At
-start-up the app checks the clips the pack names and logs any that are missing.
+`--audio-dir` is served under `/ui/static/audio/`. Only `.mp3` files are
+served; every other file in the folder, including `audio-manifest.json`,
+returns 404. Without the folder, or for a missing clip, the request returns 404
+and the app uses browser speech synthesis where it can. Browser speech reads a
+lone は or へ as the syllable (ha, he), not as the particle.
+
+The folder works in one of two ways, and both can be used together:
+
+- **Audio pack.** When the folder holds `audio-manifest.json`, the app looks up
+  clips for kana, words, example sentences, graded reading sentences, counters,
+  grammar examples and textbook words. Clips sit in `kana/`, `words/`,
+  `examples/`, `reading/`, `counters/` and `grammar/` under file names derived
+  from the text, and their URLs end in `?v=` and the first 8 hex digits of the
+  clip's SHA-256, so browsers fetch a clip again only when its bytes change. A
+  sentence clip whose recorded `text_sha256` no longer matches the sentence is
+  ignored rather than played. `gen-open-audio` (below) writes this layout.
+- **Named clips.** A word's `Audio` field in `words.json` and the file names in
+  `kana-audio.json` (read from `kana/`) still work. When a manifest is present,
+  a named clip that is missing from the folder falls back to the manifest.
+
+A textbook word uses a pack word's clip only when both have the same spoken
+kana, so a ます form never plays its dictionary form. When the folder holds
+`ATTRIBUTION.audio.md`, the About page shows it with the clip count; the app
+shows a notice there if a manifest has no attribution file. At start-up the app
+checks the clips the pack names and logs any that are missing.
 
 ## Building an open-data pack
 
@@ -145,9 +165,56 @@ task run-web -- --data-dir=./tmp/data-pack --audio-dir=./tmp/audio
 `cmd/pack-anki` converts glosses to Traditional Chinese with OpenCC and names
 clips by their content, so each clip is stored once.
 
+## Generating an audio pack with VOICEVOX Nemo
+
+`cmd/gen-open-audio` builds the manifest layout above from the built-in content,
+an optional Data Pack and, if you choose, your own textbook files. It runs in
+three steps and needs ffmpeg and ffprobe. `render` also needs a
+[VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/) engine that you start
+yourself; it expects one at `http://127.0.0.1:50121` and uses style 10005
+unless told otherwise.
+
+```sh
+# 1. List what to synthesize into audio-plan.jsonl
+task audio-plan -- --data-dir=./tmp/open-pack --scope=n5
+# 2. Synthesize, normalize to -16 LUFS with true peak at most -1 dBTP, and write
+#    audio-manifest.json, SHA256SUMS and ATTRIBUTION.audio.md
+task audio-render-nemo -- --audio-dir=./tmp/open-audio --cache-dir=./tmp/audio-cache
+# 3. Check the manifest, checksums, mp3 format and loudness offline
+task audio-verify -- --audio-dir=./tmp/open-audio --data-dir=./tmp/open-pack
+task run-web -- --data-dir=./tmp/open-pack --audio-dir=./tmp/open-audio
+```
+
+- `plan` filters by `--levels` (or `--scope`), `--kinds`, `--books` and
+  `--lessons`, shares one clip between a pack word and a textbook word with the
+  same spoken kana, and applies per-item pronunciation fixes from
+  `--overrides`. `--dry-run` prints counts only.
+- `render` keeps its build cache and failed items in `--cache-dir`, which must
+  be outside `--audio-dir`, skips clips that have not changed, and can resume
+  with `--retry-failed`. `--prune` removes clips no longer in the plan.
+- `verify` checks sizes, SHA-256 digests, `SHA256SUMS`, the mp3 format and
+  loudness, and coverage of a Data Pack or textbook files when given them.
+
+Run `go run ./cmd/gen-open-audio <step> -h` for every flag.
+
+`gen-open-audio` is MIT like the rest of the code, but VOICEVOX Nemo's
+[terms](https://voicevox.hiroshiba.jp/nemo/term/) are not an open licence:
+they allow commercial and non-commercial use of its audio as long as you credit
+**VOICEVOX Nemo**, and they forbid using the audio for machine learning.
+`ATTRIBUTION.audio.md` carries that credit and the app shows it on the About
+page, so keep the file next to the clips. `render` marks a Nemo pack
+"Private / Do not redistribute" in that file and in `audio-manifest.json`.
+
+Clips made from your textbook files (`--courses-dir`, `--course-file`, or the
+`course_word` and `course_example` kinds) contain that textbook's sentences,
+and `audio-manifest.json` records their text. `render` credits them to a
+separate `user_course` entry, also marked private. Keep such a pack private,
+like the textbook itself: never commit it, attach it to a release or publish
+it.
+
 ## Kana clips with VOICEVOX
 
-`cmd/gen-kana-audio` synthesizes 124 kana clips with a local VOICEVOX ENGINE
+`cmd/gen-kana-audio` synthesizes 127 kana clips with a local VOICEVOX ENGINE
 and ffmpeg, and writes `kana-audio.json`:
 
 ```sh
