@@ -1,10 +1,13 @@
 package practice
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -976,10 +979,17 @@ func TestVocabFilterNilSchedulerAndNilRepoReturnNil(t *testing.T) {
 func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
 	repo := &stubProgressRepository{marksErr: errors.New("boom")}
 	s := NewScheduler(repo)
+	logs := &bytes.Buffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	got := s.VocabFilter(context.Background(), 1)(wordPool)
 	if len(got) != len(wordPool) {
 		t.Errorf("filter kept %d of %d words on marks error, want all", len(got), len(wordPool))
+	}
+	if !strings.Contains(logs.String(), "failed to load word marks") || !strings.Contains(logs.String(), "boom") {
+		t.Errorf("logs = %q, want the marks error", logs.String())
 	}
 }
 

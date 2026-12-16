@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -53,6 +54,7 @@ func newSchedulerWithRand(repo domain.ProgressRepository, rng *rand.Rand) *Sched
 func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 	marks, err := s.repo.MarksFor(ctx, userID)
 	if err != nil {
+		slog.WarnContext(ctx, "failed to load word marks; picking without them", "error", err)
 		return nil
 	}
 	return marks
