@@ -13,8 +13,8 @@ const chrome = process.env.CHROME_BIN ?? [
 assert.ok(chrome, 'Set CHROME_BIN to a Chrome or Chromium executable');
 const dir = mkdtempSync(join(tmpdir(), 'nihongo-acceptance-'));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(fn, message) {
-  for (let i = 0; i < 100; i++) { if (await fn()) return; await sleep(80); }
+async function until(fn, message, tries = 100) {
+  for (let i = 0; i < tries; i++) { if (await fn()) return; await sleep(80); }
   throw new Error(message);
 }
 const socket = createServer();
@@ -27,9 +27,14 @@ const errors = [];
 try {
   server = spawn(resolve('build/web'), ['--dev-mode', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
-  browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Keep Chrome's last words so a CI failure says why it never came up.
+  let chromeLog = '';
+  browser.stderr.on('data', chunk => { chromeLog = (chromeLog + chunk).slice(-4000); });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
-  await until(() => existsSync(activePort), 'Chrome did not start');
+  // A cold CI runner can take well over the usual 8 seconds to start Chrome.
+  await until(() => browser.exitCode === null && existsSync(activePort), 'Chrome did not start', 400)
+    .catch(error => { throw new Error(`${error.message} (exit ${browser.exitCode}):\n${chromeLog}`); });
   const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
   const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
   ws = new WebSocket(tab.webSocketDebuggerUrl);
