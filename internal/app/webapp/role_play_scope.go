@@ -1,0 +1,120 @@
+package webapp
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+const (
+	// maxRolePlayKnownWords caps the known words sent with each turn.
+	maxRolePlayKnownWords = 300
+	// maxRolePlayExamples caps the lesson sentences that show its grammar.
+	maxRolePlayExamples = 6
+)
+
+// rolePlayCourseView is a textbook a scene can keep to, at the lesson the
+// learner reached.
+type rolePlayCourseView struct {
+	ID          int64
+	Title       string
+	Lesson      int
+	LessonTitle string
+}
+
+// rolePlayVocabulary is what a scene keeps to: the reached lesson's words and
+// sentences, and the words the learner already met, learned or marked known,
+// with the textbook's earlier lessons. Words read "漢字(かな)", or kana alone.
+type rolePlayVocabulary struct {
+	LessonWords    []string
+	LessonExamples []string
+	KnownWords     []string
+}
+
+// rolePlayCourses lists the learner's textbooks with a lesson to keep to.
+func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayCourseView {
+	courses, err := h.loadCourses(ctx, userID)
+	if err != nil {
+		return nil
+	}
+	var out []rolePlayCourseView
+	for _, c := range courses {
+		if len(c.Lessons) == 0 {
+			continue
+		}
+		l := reachedLesson(c)
+		out = append(out, rolePlayCourseView{ID: c.ID, Title: c.Title, Lesson: l.Number, LessonTitle: l.Title})
+	}
+	return out
+}
+
+// rolePlayScope builds the vocabulary for courseID; found is false when the
+// learner has no such course with lessons.
+func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, bool, error) {
+	if h.courses == nil {
+		return rolePlayVocabulary{}, false, nil
+	}
+	c, found, err := h.courses.Course(ctx, userID, courseID)
+	if err != nil || !found || len(c.Lessons) == 0 {
+		return rolePlayVocabulary{}, false, err
+	}
+	p, _ := h.loadWordProgress(ctx, userID)
+	return courseVocabulary(c, p), true, nil
+}
+
+func courseVocabulary(c domain.Course, p wordProgress) rolePlayVocabulary {
+	lesson := reachedLesson(c)
+	var v rolePlayVocabulary
+	inLesson := map[string]bool{}
+	for _, key := range c.CourseKeys(lesson.Number, true) {
+		inLesson[key] = true
+		v.LessonWords = append(v.LessonWords, keyLabel(key))
+	}
+	for _, e := range lesson.Examples {
+		if len(v.LessonExamples) == maxRolePlayExamples {
+			break
+		}
+		v.LessonExamples = append(v.LessonExamples, e.JA)
+	}
+
+	// Earlier lessons come first, then the rest of what the learner knows.
+	known := map[string]bool{}
+	add := func(key string) {
+		if inLesson[key] || known[key] || len(v.KnownWords) == maxRolePlayKnownWords {
+			return
+		}
+		known[key] = true
+		v.KnownWords = append(v.KnownWords, keyLabel(key))
+	}
+	for _, key := range c.CourseKeys(lesson.Number, false) {
+		add(key)
+	}
+	var practised []string
+	for key := range p.introduced {
+		practised = append(practised, key)
+	}
+	for key := range p.learned {
+		practised = append(practised, key)
+	}
+	for key, mark := range p.marks {
+		if mark == domain.MarkKnown {
+			practised = append(practised, key)
+		}
+	}
+	slices.Sort(practised)
+	for _, key := range practised {
+		add(key)
+	}
+	return v
+}
+
+// keyLabel writes a vocabulary key as 漢字(かな), or the kana alone.
+func keyLabel(key string) string {
+	spelling, reading, _ := strings.Cut(key, "\t")
+	if reading == "" || reading == spelling {
+		return spelling
+	}
+	return spelling + "(" + reading + ")"
+}

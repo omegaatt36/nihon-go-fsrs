@@ -260,7 +260,9 @@ with example sentences for a weak word (`POST /ui/api/mnemonic`; a word they
 marked weak or missed at least twice, saved so reopening it costs nothing),
 practice short N5 role-play scenes with a character the model plays
 (`/ui/role-play`; seven built-in everyday scenes, up to 12 learner lines each,
-with corrections and suggested replies),
+with corrections, suggested replies and furigana; with an imported textbook
+the partner keeps to the reached lesson's words and the words the learner
+already knows),
 all answered by
 `--gemini-text-model` (default `gemini-4-hydrogen`; the old
 `--gemini-reading-model` / `GEMINI_READING_MODEL` names still work), and

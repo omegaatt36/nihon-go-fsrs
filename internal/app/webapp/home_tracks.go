@@ -114,16 +114,9 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 	return tracks
 }
 
-// courseTrack counts a course's progress. The current lesson is the one the
-// learner set, or the next lesson after it when that number has no lesson.
+// courseTrack counts a course's progress at its reached lesson.
 func courseTrack(c domain.Course, p wordProgress) courseTrackView {
-	lesson := c.Lessons[len(c.Lessons)-1]
-	for _, l := range c.Lessons {
-		if l.Number >= c.CurrentLesson {
-			lesson = l
-			break
-		}
-	}
+	lesson := reachedLesson(c)
 	v := courseTrackView{ID: c.ID, Lessons: len(c.Lessons), CurrentLesson: lesson.Number, LessonTitle: lesson.Title}
 	lessonKeys := c.CourseKeys(lesson.Number, true)
 	v.LessonTotal = len(lessonKeys)
@@ -132,6 +125,17 @@ func courseTrack(c domain.Course, p wordProgress) courseTrackView {
 	v.Total = len(all)
 	v.Learned, _, _ = p.count(all)
 	return v
+}
+
+// reachedLesson is the lesson the learner set, or the next lesson after it
+// when that number has no lesson. c must have a lesson.
+func reachedLesson(c domain.Course) domain.CourseLesson {
+	for _, l := range c.Lessons {
+		if l.Number >= c.CurrentLesson {
+			return l
+		}
+	}
+	return c.Lessons[len(c.Lessons)-1]
 }
 
 // courseShortLabels turns course titles into selector labels. One course is
