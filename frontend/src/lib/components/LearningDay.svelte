@@ -25,16 +25,21 @@
     return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
   }
 
+  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; run: () => unknown };
+
   const recording = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const steps = $derived.by(() => {
-    const list = [{
+    const list: Step[] = [{
       name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
       detail: beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
       count: day.Drills, goal, run: practice,
     }];
+    // Past the day's goal, due sentences still wait in the reading list, so the
+    // finished step stays open while any are due.
     if (recording && (day.Article || day.Shadowed >= 3)) list.push({
       name: app.t('home.day.shadow'), detail: shadowDetail(),
-      count: day.Shadowed, goal: 3, run: () => app.go('/ui/reading?source=n5&shadow=daily').then(() => {}),
+      count: day.Shadowed, goal: 3, more: day.ShadowDue > 0,
+      run: () => app.go(day.Shadowed >= 3 ? '/ui/reading?source=n5' : '/ui/reading?source=n5&shadow=daily').then(() => {}),
     });
     if (day.Mission) list.push({
       name: app.t('home.day.mission'),
@@ -53,7 +58,7 @@
     <small>{app.t('home.day.count', { done, total: steps.length })}</small>
   </div>
   {#each steps as step, index}
-    <button class="step" aria-current={step === next ? "step" : undefined} disabled={app.pending || step.count >= step.goal} onclick={step.run}>
+    <button class="step" aria-current={step === next ? "step" : undefined} disabled={app.pending || (step.count >= step.goal && !step.more)} onclick={step.run}>
       <span class="marker" class:complete={step.count >= step.goal} aria-hidden="true">{step.count >= step.goal ? '✓' : index + 1}</span>
       <span class="label"><strong>{step.name}</strong><small>{step.detail}</small></span>
       <span class="count">{Math.min(step.count, step.goal)} / {step.goal}</span>
