@@ -1,0 +1,80 @@
+# Configuration
+
+Every setting of `cmd/bot` and `cmd/web` can be given as a flag or as an
+environment variable; a flag wins over the variable. Run a binary with
+`--help` for the same list. `go test ./cmd/...` fails when a flag is missing
+from this page or its row lacks the flag's variables, aliases or default.
+
+The **Binary** column says which binary has the flag. The container image runs
+`cmd/bot`.
+
+## Server and storage
+
+| Flag | Environment | Default | Binary | Description |
+|---|---|---|---|---|
+| `--ui-listen` | `UI_LISTEN` | `:7003` | both | Address the web server binds to. The app is served under `/ui/`. |
+| `--db-path` | `DB_PATH` | `./tmp/nihon-go.db` | both | SQLite progress database. `:memory:` gives a disposable run. |
+| `--data-dir` | `NIHONGO_DATA_DIR` | | both | Folder of optional [Data Pack](data-pack.md) files, read once at start. |
+| `--audio-dir` | `NIHONGO_AUDIO_DIR` | | both | Folder of mp3 clips served under `/ui/static/audio/`. Empty means audio requests return 404 and the app falls back to browser speech synthesis. |
+| `--courses-dir` | `NIHONGO_COURSES_DIR` | | both | Folder of [textbook course](courses.md) files imported at every start. Off when empty. |
+| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | both | Account that owns the imported courses. Defaults to `ADMIN_TELEGRAM_ID` in `cmd/bot` and `DEV_USER_ID` in `cmd/web --dev-mode`. |
+| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | both | Rate-limit clients by the last `X-Forwarded-For` entry. Enable only behind a reverse proxy that sets it. |
+
+`TZ` is read as an environment variable only. It is the day boundary for
+learners whose browser has not reported a time zone. When it is unset the host
+zone linked from `/etc/localtime` is used, and UTC if that has no known name.
+
+## Sign-in and Telegram
+
+| Flag | Environment | Default | Binary | Description |
+|---|---|---|---|---|
+| `--bot-token` | `BOT_TOKEN` | | both | Telegram bot token. In `cmd/bot` it also starts the bot; empty runs the web app alone. In `cmd/web` it only validates Mini App sign-ins. |
+| `--web-app-url` | `WEB_APP_URL` | | bot | Public HTTPS URL of the app, including `/ui/`. Required with `BOT_TOKEN`. |
+| `--allowed-telegram-ids` | `ALLOWED_TELEGRAM_IDS` | | both | Comma-separated Telegram IDs allowed to sign in. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
+| `--admin-telegram-id` | `ADMIN_TELEGRAM_ID` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
+| `--local-user-id` | `LOCAL_USER_ID` | | both | Signs every visitor into this account with one tap, no Telegram needed. `0` is off. Anyone who reaches the server gets in, so bind to localhost or put your own sign-in in front. Must be on `ALLOWED_TELEGRAM_IDS` when that is set. |
+| `--bot-locale` | `BOT_LOCALE` | `en` | bot | Bot language (`en` or `zh-TW`) for users whose Telegram language is neither, and for reminders to learners whose app language is automatic. |
+| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | Runs the reminder loop. Learners still opt in from the app's settings. |
+| `--verbose` | `VERBOSE` | `false` | bot | Verbose Telegram client logging. |
+| `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
+| `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |
+
+## AI features
+
+All AI features are off while `GEMINI_API_KEY` is empty. Who may use them is
+described in [Self-hosting](self-hosting.md#ai-features).
+
+| Flag | Environment | Default | Binary | Description |
+|---|---|---|---|---|
+| `--gemini-api-key` | `GEMINI_API_KEY` | | both | Gemini API key. Empty turns every AI feature off. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL`, `GEMINI_READING_MODEL`, alias `--gemini-reading-model` | `gemini-4-hydrogen` | both | Text model for reading questions, pronunciation scoring, explanations, memory aids, role-play and the Live review. |
+| `--gemini-live-model` | `GEMINI_LIVE_MODEL` | `gemini-4-live` | both | Model for Live voice chat. |
+
+Each learner has a daily quota per feature, counted per local day in SQLite,
+so a restart does not reset it. A failed model call gives the use back, and `0`
+turns that feature off and hides it. Hourly per-process rate limits apply on
+top.
+
+| Flag | Environment | Default | Binary | Description |
+|---|---|---|---|---|
+| `--gemini-daily-reading` | `GEMINI_DAILY_READING` | `30` | both | Reading questions per learner per day. |
+| `--gemini-daily-pronounce` | `GEMINI_DAILY_PRONOUNCE` | `60` | both | Pronunciation scorings per learner per day. |
+| `--gemini-daily-live` | `GEMINI_DAILY_LIVE` | `6` | both | Live voice-chat sessions per learner per day, up to 15 minutes each. The admin is exempt; `0` turns Live off for everyone. |
+| `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | both | Wrong-answer explanations per learner per day. |
+| `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | both | Weak-word memory aids per learner per day. |
+| `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | both | Role-play partner replies per learner per day. |
+
+## Offline tools
+
+The pack builders and checkers under `cmd/` have their own flags. Run them with
+`go run ./cmd/<tool> --help`, or through the `task` targets described in
+[Data Packs](data-pack.md):
+
+| Tool | Task | Purpose |
+|---|---|---|
+| `cmd/pack-jmdict` | `task pack-jmdict`, `task pack-open` | Open-data pack from JMdict, KANJIDIC2, Tatoeba and open JLPT lists |
+| `cmd/gen-particles` | `task gen-particles` | `particles.json` from a pack's `words.json` |
+| `cmd/gen-cloze` | `task gen-cloze` | `cloze.json` from a pack's `words.json` |
+| `cmd/pack-anki` | `task pack-anki` | `words.json` and audio from your own Anki decks |
+| `cmd/gen-kana-audio` | `task gen-kana-audio` | Kana clips from a local VOICEVOX ENGINE |
+| `cmd/check-reading` | `task reading-check` | Checks the configured reading feeds |

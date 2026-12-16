@@ -1,0 +1,111 @@
+# Features
+
+What a learner can do in the app, and which data each feature needs. Anything
+marked *Data Pack* needs files from a [Data Pack](data-pack.md); anything
+marked *Gemini* needs `GEMINI_API_KEY` ([Configuration](configuration.md#ai-features)).
+
+## Drills
+
+Every drill item is an FSRS card, kept separately per item and direction (for
+example kanji to reading, and reading to meaning).
+
+| Drill | Question and answer | Data |
+|---|---|---|
+| Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from `kana-audio.json` when present, otherwise browser speech synthesis. |
+| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening | About 200 built-in words, merged with a pack's `words.json` |
+| Verb conjugation | Dictionary form to ます, て, た, ない, potential, volitional, ば, passive and causative forms | Rule-derived from the loaded verbs |
+| Adjective conjugation | い and な adjectives to negative, past, past negative, て, adverbial and conditional | Rule-derived from the loaded adjectives |
+| Numbers and counters | A written number to its reading, such as `3本` to `さんぼん` | Built-in rules |
+| Kanji | Kanji to reading, meaning and readings to the kanji, or the kanji written by hand and self-graded | About 100 built-in N5 kanji, merged with a pack's `kanji.json` |
+| Particles | A sentence with one particle blanked | *Data Pack* `particles.json` |
+| Sentence cloze | A sentence with its headword blanked | *Data Pack* `cloze.json` |
+| Grammar | A sentence with a grammar point blanked, then a short explanation | 34 built-in N5 points with original English and Chinese explanations, filled with *Data Pack* sentences from `grammar-examples.json`. A pack's `grammar/*.json` adds rules for an imported textbook. |
+| Textbook sentences | A textbook sentence's translation to the Japanese sentence | Your [imported courses](courses.md), plus role-play corrections you saved |
+| Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
+
+Kana, vocabulary and sentence cloze accept typed answers as well as multiple
+choice. Handwriting shows a stroke guide and then the standard glyph for
+self-grading. A drill whose data is missing is left out of the home page,
+the queues and the settings.
+
+The **word list** lets a learner browse the loaded words and mark one as known
+or as a priority. The **stats** page shows the last seven days of answers, a
+30-day review forecast and how well items are recalled after a gap.
+
+### Mock test
+
+A JLPT-style N5 mock test is built from what is loaded: kanji reading and
+writing from the words, and the context and grammar sections when the pack
+has `cloze.json` and `particles.json`.
+
+## Daily plan
+
+The home page keeps one main button: the next step of today's plan.
+
+Without a textbook, the plan suggests five drill answers, three N5 shadowing
+sentences on devices that can record, and one spoken exchange when Live is
+available. These are participation goals, separate from mastery and from the
+daily limit on new cards.
+
+With a textbook as the home focus, the plan follows the current lesson: its
+new words, grammar, example sentences and word order, a role-play scene kept to
+that lesson when Gemini is set up, and then due reviews. A step the lesson has
+too few items for is left out. Each lesson also shows what the learner can
+already do with it: the example sentences learned and the words known.
+
+Drills the learner has not started yet, other than kana and vocabulary, stay
+under a "more drills" toggle until they are used.
+
+## Reading and shadowing
+
+The reader opens on 12 original N5 graded passages built into the binary and
+on the Global Voices 日本語 feed (CC BY 3.0), with furigana added by the
+Kagome tokenizer. A Data Pack's `reading-sources.json` can add more `https://`
+RSS feeds. Feeds are cached in memory for 30 minutes. A learner can look up a
+sentence's words against the loaded word list.
+
+**Shadowing** works on any sentence: listen at normal or slow speed through
+browser speech synthesis, record up to 30 seconds and replay the take.
+Recording needs HTTPS or localhost and a browser with `MediaRecorder`.
+Recordings stay on the device. For the N5 graded passages, each sentence's
+self-rating is scheduled with FSRS, so due sentences come back on any device;
+only the rating and the sentence identifier are sent to the server.
+
+## AI features
+
+All of these need `GEMINI_API_KEY`, are offered only to the accounts that
+[Self-hosting](self-hosting.md#ai-features) describes, and have a per-learner
+daily quota ([Configuration](configuration.md#ai-features)).
+
+| Feature | What it does |
+|---|---|
+| Reading questions | Ask about a sentence in the reader. |
+| Pronunciation feedback | A recorded sentence is transcribed by the model, and the server compares the transcription with the target. The model never sees the target sentence. |
+| Wrong-answer explanation | After a missed drill answer, ask why it was wrong. |
+| Memory aid | For a word marked weak or missed at least twice, a mnemonic and example sentences. Saved, so reopening costs nothing. |
+| Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows. A correction can be saved into the sentence drill. |
+| Live voice chat | Browser voice chat with a coach. A speaking mission picks a scene with a grammar pattern and up to five target words, ranked from the learner's weak, due and missed words. |
+| Live review | When a voice chat ends, the text model reads its transcript once and lists the target words the learner answered. Only the items the learner confirms are written to the schedule, within 6 hours of the chat. |
+
+The Live review writes an item only when the coach asked it and the learner's
+own transcript line holds the answer. A right answer after a hint, or anything
+the transcript cannot confirm, is listed but never written. Writes go through
+the normal scheduler, so a right answer on a card that is not due yet is
+logged as practice only.
+
+## Reminders
+
+With `REMINDER_ENABLED`, the Telegram bot sends a daily reminder with a button
+that opens the app, to learners who turned reminders on in the app's settings.
+
+## Interface languages
+
+The interface is in English and Traditional Chinese. The language comes from
+the learner's choice, then Telegram's language, then the browser, and is kept
+across sessions. See [Translation](translation.md).
+
+## Telegram Mini App
+
+Inside Telegram the app follows the Telegram theme and uses Telegram's Back
+button. Minimizing the Mini App ends a Live session and releases the
+microphone.

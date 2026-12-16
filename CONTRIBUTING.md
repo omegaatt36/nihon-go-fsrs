@@ -1,8 +1,9 @@
 # Contributing
 
 Thanks for helping with nihon-go-fsrs. This page covers what a pull request
-needs. [AGENTS.md](AGENTS.md) has the full conventions and the architecture
-rules, and they apply to people as much as to coding agents.
+needs. [AGENTS.md](AGENTS.md) has the full conventions, and they apply to
+people as much as to coding agents. [docs/architecture.md](docs/architecture.md)
+explains how the code is laid out.
 
 For a bug or a feature idea, open an issue with one of the issue forms first.
 Report security problems privately as [SECURITY.md](SECURITY.md) describes.
@@ -14,6 +15,9 @@ Report security problems privately as [SECURITY.md](SECURITY.md) describes.
 - `task frontend` installs the frontend toolchain and builds it.
 - `task run-web` starts a dev server on <http://localhost:7003/ui/> and prints a
   sign-in code in the terminal. No Telegram bot is needed.
+- `task pack-open` builds an open-data pack into `./tmp/open-pack`; run the dev
+  server on it with `task run-web -- --data-dir=./tmp/open-pack`.
+- `task frontend-acceptance` runs the headless Chrome checks that CI runs.
 
 ## Before you open a pull request
 
@@ -37,6 +41,10 @@ task frontend-verify  # the committed build output matches the sources
   requests and code comments in English.
 - Please open an issue before adding a Go module or an npm package. The
   dependency list is kept small on purpose.
+- When a change alters something the [documentation](docs/README.md)
+  describes, update the page in the same pull request. Tests check that
+  `docs/configuration.md` lists every flag and that the examples in
+  `docs/courses.md` import.
 
 ## Tests
 
@@ -60,4 +68,5 @@ About page.
 
 Interface strings live in `frontend/src/lib/locales/en.json` and `zh-TW.json`.
 Add every new key to both files and keep the keys sorted. The i18n test checks
-both.
+both. [docs/translation.md](docs/translation.md) covers Weblate and adding a
+language.

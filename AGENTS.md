@@ -1,8 +1,9 @@
 # AGENTS.md
 
-Guidance for AI agents working in this repository. The [README](README.md) is
-the authoritative product and architecture doc; this file only adds what an
-agent needs to work correctly here.
+Guidance for AI agents working in this repository. The [docs](docs/README.md)
+are the authoritative product, configuration and architecture reference
+([architecture](docs/architecture.md)); this file only adds what an agent needs
+to work correctly here.
 
 `nihon-go-fsrs` is a self-contained Japanese-learning drill app (Telegram Mini
 App or local web app): shared FSRS-6 scheduling over built-in kana, beginner
@@ -65,6 +66,11 @@ Pragmatic clean layering; dependency direction points inward only:
   + due/new/random FSRS scheduler.
 - `internal/service/datapack` — loads optional external Data Pack JSON files into
   `*domain.Catalog` and extra `reading.Source` definitions.
+- `internal/service/courseimport` — imports textbook course files from
+  `NIHONGO_COURSES_DIR`; its tests fail if a course file is committed outside
+  `testdata/`.
+- `internal/service/reading` — built-in graded passages and RSS feeds.
+- `internal/service/otp` — one-time sign-in codes.
 - `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
   rules, `Catalog`, `GrammarCatalog`, `OpenGrammar` (textbook-free N5 points in
   `StarterGrammar`, sentences from a pack's `grammar-examples.json`), FSRS
@@ -83,6 +89,10 @@ Rules:
   and append it to the ordered `migrations` slice in
   `internal/repository/sqlite/store.go`; keep `schema_current.sql` in sync.
   Existing migrations are immutable — never edit, reorder, or delete an entry.
+- Docs are part of the change: update `docs/` when behaviour it describes
+  changes. A new or changed flag goes in `docs/configuration.md` (checked by
+  `go test ./cmd/...`), and examples in `docs/courses.md` must import
+  (checked by `go test ./internal/service/courseimport`).
 - Embedding is enumerated in `internal/app/webapp/embed.go` (`all:frontend`).
   Audio clips are served from disk (`NIHONGO_AUDIO_DIR`), never embedded.
 - Adding a drill starts with a question engine in `internal/service/practice`

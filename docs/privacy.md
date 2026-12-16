@@ -1,0 +1,47 @@
+# Privacy and data flow
+
+nihon-go-fsrs has no analytics, telemetry or tracking code. This page lists
+what the server stores and every connection that leaves it or the learner's
+browser, so whoever runs a server can tell learners what happens to their
+data.
+
+## What the server stores
+
+Everything is in the one SQLite file at `DB_PATH`:
+
+- each learner's FSRS cards, answers and daily activity;
+- app settings and preferences, the daily new-card limit, time zone and reminder settings;
+- imported textbook courses and saved role-play corrections;
+- weak or known word marks and saved memory aids;
+- AI usage counters per day;
+- Live voice-chat sessions: the instruction the coach ran with and the text
+  transcript the browser reports. The admin account can read recent ones.
+
+Guest progress is deleted after 7 days. Sign-in codes and sessions are kept
+in memory or in the database only as long as they are valid.
+
+## What leaves the server or the browser
+
+| Connection | When | What is sent |
+|---|---|---|
+| `telegram.org` | Every page load | The browser loads Telegram's Mini App script, also outside Telegram. |
+| Telegram Bot API | `BOT_TOKEN` is set | Bot replies, sign-in codes and reminders to learners who use the bot. |
+| Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
+| Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines, or a Live transcript for review. A pronunciation check sends the recorded audio. |
+| Gemini Live (Google) | A learner starts Live voice chat | The browser streams microphone audio straight to Google with a short-lived token minted by the server; the API key never reaches the browser. |
+| Browser speech synthesis | A clip is missing | Handled by the browser and the operating system. Some browsers use an online voice service. |
+
+Shadowing recordings stay in the browser and are discarded when the learner
+leaves the sentence. Only the self-rating and the sentence identifier are sent
+to the server.
+
+Google's terms for the Gemini API apply to what is sent there, including
+whether it may be used to improve their models. That depends on the account
+and plan behind your API key, so check it before turning the AI features on
+for other people.
+
+## Content in this repository
+
+The repository holds only original content and code, and lists the open data a
+pack may use in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Textbook
+files, personal decks and audio are loaded at runtime from folders you own.
