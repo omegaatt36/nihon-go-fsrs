@@ -192,3 +192,27 @@ func TestCourseOwnWordReviews(t *testing.T) {
 		t.Errorf("browse view = %q, want browse_item for the own word", got.View)
 	}
 }
+
+func TestCourseShowsWhatEachLessonCanDo(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	course := importTestCourse(t, h)
+	seedLearnedProgress(t, store, domain.ItemSentence, domain.SentenceCompose, "私は学生です。")
+	seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), course.Lessons[0].Entries[0].Key)
+
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+strconv.FormatInt(course.ID, 10), nil)).Data
+	lesson1 := got.Lessons[0]
+	if want := (domain.LessonCanDo{Sentences: 1, Understood: 1, Words: 5, Known: 1}); lesson1.CanDo != want {
+		t.Errorf("lesson 1 CanDo = %+v, want %+v", lesson1.CanDo, want)
+	}
+	if len(lesson1.Examples) != 1 || !lesson1.Examples[0].Understood {
+		t.Errorf("lesson 1 examples = %+v, want the learned sentence understood", lesson1.Examples)
+	}
+	if want := (domain.LessonCanDo{Words: 4}); got.Lessons[1].CanDo != want {
+		t.Errorf("lesson 2 CanDo = %+v, want %+v", got.Lessons[1].CanDo, want)
+	}
+
+	home := getHome(t, h)
+	if c := home.Tracks[len(home.Tracks)-1].Course; c == nil || c.CanDo != lesson1.CanDo {
+		t.Errorf("home course track = %+v, want lesson 1's can-do", c)
+	}
+}

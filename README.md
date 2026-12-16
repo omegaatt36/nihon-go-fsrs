@@ -356,6 +356,10 @@ Sample Japanese 1,1,,example,私は学生です。,,我是學生。,
 - A word the catalog lacks is still drilled, as the textbook's own word, from
   its `ja`, `kana` and `zh`. It needs a kana reading (`kana`, or `ja` written in
   kana); a word with neither is listed in its lesson but not asked.
+- Each lesson shows what you can already do with it: the example sentences
+  learned in the sentence drill and the words you know. The home card counts
+  the current lesson's sentences and says when every word and sentence of it
+  is in hand.
 - Course files are yours and often copyrighted: keep them out of this
   repository. `go test ./...` fails if a file that parses as a course is
   committed outside a `testdata/` directory.

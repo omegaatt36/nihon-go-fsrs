@@ -144,8 +144,19 @@ export interface CourseTrack {
   LessonLearning: number;
   Total: number;
   Learned: number;
+  CanDo: LessonCanDo;
   /** The day's path through the current lesson; absent when the day is not counted. */
   Today?: LessonStep[];
+}
+
+/** How much of one lesson the learner has in hand: example sentences understood and words known. */
+export interface LessonCanDo {
+  Sentences: number;
+  Understood: number;
+  Words: number;
+  Known: number;
+  /** Every sentence and word is in hand; never for a lesson with nothing to drill. */
+  Done: boolean;
 }
 
 /** One step of the day's lesson path: today's answers on the lesson's items of that kind, or role-play lines sent. */
@@ -553,7 +564,9 @@ export interface CourseLesson {
   Matched: number;
   Learned: number;
   Entries: CourseEntry[] | null;
-  Examples: { JA: string; ZH: string }[] | null;
+  /** Understood is true once the sentence drill counts the sentence learned. */
+  Examples: { JA: string; ZH: string; Understood: boolean }[] | null;
+  CanDo: LessonCanDo;
   /** The lesson's grammar points, for textbooks the app has notes for. */
   Grammar?: GrammarNote[] | null;
   /** How many of the lesson's sentences the word-order drill can cut into chunks. */

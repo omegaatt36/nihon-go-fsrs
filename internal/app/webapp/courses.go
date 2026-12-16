@@ -37,6 +37,14 @@ type courseEntryView struct {
 	Learned bool
 }
 
+// courseExampleView is one example sentence; Understood is true once the
+// sentence drill counts it learned.
+type courseExampleView struct {
+	JA         string
+	ZH         string
+	Understood bool
+}
+
 type courseLessonView struct {
 	Number int
 	Title  string
@@ -46,7 +54,9 @@ type courseLessonView struct {
 	Matched  int
 	Learned  int
 	Entries  []courseEntryView
-	Examples []domain.CourseExample
+	Examples []courseExampleView
+	// CanDo measures how much of the lesson the learner already has in hand.
+	CanDo domain.LessonCanDo
 	// Grammar explains the lesson's grammar points, for textbooks the app has notes for.
 	Grammar []grammarNoteView
 	// Orders counts the lesson's sentences the word-order drill can cut into chunks.
@@ -231,15 +241,21 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		slog.WarnContext(r.Context(), "failed to load learned words for a course", "error", err)
 	}
 	marks := h.scheduler.MarksFor(r.Context(), userID)
+	knowsWord := wordProgress{learned: learned, marks: marks}.isLearned
+	knowsSentence := h.learnedSentences(r.Context(), userID)
 	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Examples: l.Examples, Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true))}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, knowsWord, knowsSentence)}
+		for _, e := range l.Examples {
+			ja := strings.TrimSpace(e.JA)
+			lv.Examples = append(lv.Examples, courseExampleView{JA: e.JA, ZH: e.ZH, Understood: strings.TrimSpace(e.ZH) != "" && knowsSentence(ja)})
+		}
 		for _, e := range l.Entries {
 			key := e.Key()
 			ev := courseEntryView{Word: e.Word, Reading: e.Reading, Meaning: e.Meaning, POS: e.POS, Key: key, Own: e.ItemKey == "" && key != ""}
 			if key != "" {
 				lv.Matched++
-				if _, ok := learned[key]; ok || marks[key] == domain.MarkKnown {
+				if knowsWord(key) {
 					ev.Learned = true
 					lv.Learned++
 				}
@@ -417,4 +433,18 @@ func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domai
 		}
 	}
 	return domain.Word{}, false
+}
+
+// learnedSentences reports whether the learner has learned a course example
+// sentence, by item key, in the sentence drill. A history that cannot load
+// counts none learned.
+func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key string) bool {
+	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemSentence)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load learned course sentences", "error", err)
+	}
+	return func(key string) bool {
+		_, ok := learned[key]
+		return ok
+	}
 }
