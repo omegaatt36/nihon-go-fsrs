@@ -7,6 +7,13 @@ export interface AudioState { status: AudioStatus; audio: string; text: string; 
 /** The slow-playback speed: slow enough to hear each mora, still natural with pitch kept. */
 export const SLOW_RATE = 0.7;
 
+/** Maps particle-homograph hiragana so browser speech reads them as syllables ("ha", "he"). */
+export function kanaSpeech(glyph: string): string {
+  if (glyph === 'は') return 'ハ';
+  if (glyph === 'へ') return 'ヘ';
+  return glyph;
+}
+
 export class Player {
   private unlocked = false;
   private generation = 0;

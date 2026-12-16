@@ -22,6 +22,11 @@
     <p>{app.t('about.pack.none')}</p>
   {/if}
   <p class="hint">{data.Audio ? app.t('about.audio.on') : app.t('about.audio.off')}</p>
+  {#if data.AudioPackClips}<p>{app.t('about.audio.clips', { clips: data.AudioPackClips })}</p>{/if}
+  {#if data.AudioPackFiles?.length}
+    <p>{app.t('about.audio.loaded')}</p>
+    <ul>{#each data.AudioPackFiles as file}<li><code>{file}</code></li>{/each}</ul>
+  {/if}
 </section>
 
 {#if data.PackAttribution}
@@ -31,6 +36,15 @@
   </section>
 {:else if data.PackFiles.length}
   <p class="notice" role="status">{app.t('about.pack.noAttribution')}</p>
+{/if}
+
+{#if data.AudioPackAttribution}
+  <section class="card">
+    <h3>{app.t('about.audio.attribution')}</h3>
+    <pre class="attribution">{data.AudioPackAttribution}</pre>
+  </section>
+{:else if data.AudioPackFiles?.length}
+  <p class="notice" role="status">{app.t('about.audio.noAttribution')}</p>
 {/if}
 
 <section class="card">

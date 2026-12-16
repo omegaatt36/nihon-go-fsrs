@@ -116,8 +116,22 @@ func explainPrompt(t explainTicket) (string, error) {
 	if err := json.Unmarshal(t.Result, &result); err != nil {
 		return "", fmt.Errorf("decode explain result: %w", err)
 	}
-	for _, field := range []string{"NextHref", "Set", "Input", "Audio", "Explain"} {
+	for _, field := range []string{"NextHref", "Set", "Input", "Audio", "ExampleAudio", "PitchDemoAudio", "PitchDemoText", "Explain"} {
 		delete(result, field)
+	}
+	if rawWord, ok := result["Word"]; ok {
+		result["Word"] = stripAudioFields(rawWord)
+	}
+	if rawExamples, ok := result["Examples"]; ok {
+		var items []json.RawMessage
+		if err := json.Unmarshal(rawExamples, &items); err == nil && len(items) > 0 {
+			for i, item := range items {
+				items[i] = stripAudioFields(item)
+			}
+			if cleaned, err := json.Marshal(items); err == nil {
+				result["Examples"] = cleaned
+			}
+		}
 	}
 	drill := strings.TrimSuffix(t.View, "_result")
 	if t.View == "result" {
@@ -131,6 +145,21 @@ func explainPrompt(t explainTicket) (string, error) {
 		return "", fmt.Errorf("encode explain prompt: %w", err)
 	}
 	return string(prompt), nil
+}
+
+func stripAudioFields(raw json.RawMessage) json.RawMessage {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		return raw
+	}
+	for _, field := range []string{"Audio", "ExampleAudio", "PitchDemoAudio", "PitchDemoText"} {
+		delete(obj, field)
+	}
+	cleaned, err := json.Marshal(obj)
+	if err != nil {
+		return raw
+	}
+	return cleaned
 }
 
 // handleExplain explains one missed answer from the ticket its result carried.

@@ -46,7 +46,8 @@ type grammarAnswerView struct {
 	Title   string
 	Pattern string
 	Note    string
-	// Speech is the whole sentence to synthesize: course sentences have no recorded clip.
+	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
+	Audio    string
 	Speech   string
 	NextHref string
 }
@@ -58,7 +59,7 @@ type grammarNoteView struct {
 	Title    string
 	Pattern  string
 	Note     string
-	Examples []domain.CourseExample
+	Examples []courseExampleView
 }
 
 // grammarReached returns the grammar points of every course up to the lesson
@@ -119,7 +120,7 @@ func (h *Handler) grammarNotes(c domain.Course, lesson int) []grammarNoteView {
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
 		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
 		for _, e := range g.Examples {
-			v.Examples = append(v.Examples, domain.CourseExample{JA: e.JA, ZH: e.ZH})
+			v.Examples = append(v.Examples, courseExampleView{JA: e.JA, ZH: e.ZH, Audio: h.catalog.GrammarAudio(g.Point.Key, e.JA)})
 		}
 		out = append(out, v)
 	}
@@ -252,6 +253,7 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 		Title:    g.Point.Title,
 		Pattern:  g.Point.Pattern,
 		Note:     g.Point.Note,
+		Audio:    h.catalog.GrammarAudio(g.Point.Key, example.JA),
 		Speech:   example.JA,
 		NextHref: nextHref,
 	}); err != nil {

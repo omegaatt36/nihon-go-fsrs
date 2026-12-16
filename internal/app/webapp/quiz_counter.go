@@ -37,6 +37,7 @@ type counterAnswerView struct {
 	Accepted []string
 	Counter  string
 	Meaning  string
+	Audio    string
 	NextHref string
 }
 
@@ -115,6 +116,7 @@ func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, us
 		Accepted: item.Readings,
 		Counter:  item.Counter,
 		Meaning:  item.Meaning,
+		Audio:    h.catalog.CounterAudio(item.Written),
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render counter result", "error", err)

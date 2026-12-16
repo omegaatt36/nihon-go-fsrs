@@ -33,8 +33,11 @@ type courseEntryView struct {
 	Key     string
 	// Own is true for a word drilled from the textbook's own reading and
 	// meaning because the word list has no match for it.
-	Own     bool
-	Learned bool
+	Own            bool
+	Learned        bool
+	Audio          string
+	PitchDemoAudio string
+	PitchDemoText  string
 }
 
 // courseExampleView is one example sentence; Understood is true once the
@@ -43,6 +46,7 @@ type courseExampleView struct {
 	JA         string
 	ZH         string
 	Understood bool
+	Audio      string
 }
 
 type courseLessonView struct {
@@ -246,13 +250,29 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
 	for _, l := range c.Lessons {
 		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, knowsWord, knowsSentence)}
-		for _, e := range l.Examples {
-			ja := strings.TrimSpace(e.JA)
-			lv.Examples = append(lv.Examples, courseExampleView{JA: e.JA, ZH: e.ZH, Understood: strings.TrimSpace(e.ZH) != "" && knowsSentence(ja)})
+		for _, ex := range l.Examples {
+			ja := strings.TrimSpace(ex.JA)
+			lv.Examples = append(lv.Examples, courseExampleView{
+				JA:         ex.JA,
+				ZH:         ex.ZH,
+				Understood: strings.TrimSpace(ex.ZH) != "" && knowsSentence(ja),
+				Audio:      h.catalog.ExampleAudio(ex.JA),
+			})
 		}
 		for _, e := range l.Entries {
 			key := e.Key()
-			ev := courseEntryView{Word: e.Word, Reading: e.Reading, Meaning: e.Meaning, POS: e.POS, Key: key, Own: e.ItemKey == "" && key != ""}
+			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(e)
+			ev := courseEntryView{
+				Word:           e.Word,
+				Reading:        e.Reading,
+				Meaning:        e.Meaning,
+				POS:            e.POS,
+				Key:            key,
+				Own:            e.ItemKey == "" && key != "",
+				Audio:          audio,
+				PitchDemoAudio: demoAudio,
+				PitchDemoText:  demoText,
+			}
 			if key != "" {
 				lv.Matched++
 				if knowsWord(key) {
@@ -412,7 +432,39 @@ func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
 		slog.WarnContext(ctx, "failed to load courses for their own words", "error", err)
 		return nil
 	}
-	return domain.OwnWords(courses)
+	entryByKey := make(map[string]domain.CourseEntry)
+	for _, c := range courses {
+		for _, l := range c.Lessons {
+			for _, e := range l.Entries {
+				if e.ItemKey != "" {
+					continue
+				}
+				key := e.Key()
+				if key == "" {
+					continue
+				}
+				if _, exists := entryByKey[key]; !exists {
+					entryByKey[key] = e
+				}
+			}
+		}
+	}
+	words := domain.OwnWords(courses)
+	for i := range words {
+		if entry, ok := entryByKey[words[i].ItemKey()]; ok {
+			words[i].Audio, words[i].PitchDemoAudio, words[i].PitchDemoText = h.catalog.CourseEntryAudio(entry)
+		}
+		if words[i].Audio == "" {
+			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(domain.CourseEntry{Word: words[i].Kanji, Reading: words[i].Kana})
+			if audio != "" {
+				words[i].Audio = audio
+			}
+			if words[i].PitchDemoAudio == "" && demoAudio != "" {
+				words[i].PitchDemoAudio, words[i].PitchDemoText = demoAudio, demoText
+			}
+		}
+	}
+	return words
 }
 
 // learnerWordQuiz is the vocabulary quiz over the word list and the learner's

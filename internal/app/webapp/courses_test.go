@@ -216,3 +216,134 @@ func TestCourseShowsWhatEachLessonCanDo(t *testing.T) {
 		t.Errorf("home course track = %+v, want lesson 1's can-do", c)
 	}
 }
+
+func attachTestAudioManifest(h *Handler, items map[string]domain.AudioManifestItem) {
+	m := &domain.AudioManifest{Items: items}
+	m.Index()
+	h.catalog = h.catalog.WithAudioManifest(m)
+}
+
+func TestCourseViewAudioResolution(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	coursePayload := `{"book":"音檔課本","lessons":[{"lesson":1,"title":"第一課","words":[
+		{"ja":"私","kana":"わたし","zh":"我","pos":"代名詞"},
+		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"},
+		{"ja":"書きます","kana":"かきます","zh":"寫","pos":"動詞"},
+		{"ja":"聞きます","kana":"ききます","zh":"聽","pos":"動詞"},
+		{"ja":"独自語","kana":"どくじご","zh":"自訂詞","pos":"名詞"}
+	],"examples":[
+		{"ja":"私は学生です。","zh":"我是學生。"},
+		{"ja":"これは本です。","zh":"這是書。"}
+	]}]}`
+
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioWordDemoID("学生", "がくせい", nil): {
+			Kind: "word", Text: "学生が", Reading: "がくせいが",
+			File: "words/gakusei-demo.mp3", Rev: "d111",
+			TextSHA256: domain.SHA256Hex("学生が"),
+		},
+		domain.AudioWordID("聞きます", "ききます", nil): {
+			Kind: "word", Text: "聞きます", Reading: "ききます",
+			File: "words/kikimasu.mp3", Rev: "k111",
+			TextSHA256: domain.SHA256Hex("聞きます"),
+		},
+		domain.AudioWordID("独自語", "どくじご", nil): {
+			Kind: "word", Text: "独自語", Reading: "どくじご",
+			File: "words/dokuji.mp3", Rev: "u111",
+			TextSHA256: domain.SHA256Hex("独自語"),
+		},
+		domain.AudioExampleID("私は学生です。"): {
+			Kind: "example", Text: "私は学生です。", Reading: "わたしはがくせいです。",
+			File: "examples/watashi.mp3", Rev: "e111",
+			TextSHA256: domain.SHA256Hex("私は学生です。"),
+		},
+	})
+
+	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {coursePayload}})).Data
+	id := strconv.FormatInt(imported.ID, 10)
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
+	if len(got.Lessons) != 1 || len(got.Lessons[0].Entries) != 5 {
+		t.Fatalf("unexpected course entries: %+v", got.Lessons)
+	}
+	entries := got.Lessons[0].Entries
+
+	entryTests := []struct {
+		name      string
+		idx       int
+		wantKey   string
+		wantOwn   bool
+		wantAudio string
+		wantDemo  string
+		wantText  string
+	}{
+		{
+			name:      "matched word inherits shared catalog audio",
+			idx:       0,
+			wantKey:   "私\tわたし",
+			wantAudio: "00000000000000000000000000000006.mp3",
+		},
+		{
+			name:      "matched word gets manifest pitch demo alongside catalog audio",
+			idx:       1,
+			wantKey:   "学生\tがくせい",
+			wantAudio: "00000000000000000000000000000004.mp3",
+			wantDemo:  "words/gakusei-demo.mp3?v=d111",
+			wantText:  "学生が",
+		},
+		{
+			name:      "masu form never falls back to dictionary audio",
+			idx:       2,
+			wantKey:   "書く\tかく",
+			wantAudio: "",
+		},
+		{
+			name:      "masu form uses its own manifest clip",
+			idx:       3,
+			wantKey:   "聞く\tきく",
+			wantAudio: "words/kikimasu.mp3?v=k111",
+		},
+		{
+			name:      "unmatched course-unique own word gets manifest audio",
+			idx:       4,
+			wantKey:   "独自語\tどくじご",
+			wantOwn:   true,
+			wantAudio: "words/dokuji.mp3?v=u111",
+		},
+	}
+
+	for _, tc := range entryTests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := entries[tc.idx]
+			if e.Key != tc.wantKey || e.Own != tc.wantOwn || e.Audio != tc.wantAudio || e.PitchDemoAudio != tc.wantDemo || e.PitchDemoText != tc.wantText {
+				t.Errorf("entry = %+v, want key=%q own=%v audio=%q demo=(%q, %q)", e, tc.wantKey, tc.wantOwn, tc.wantAudio, tc.wantDemo, tc.wantText)
+			}
+		})
+	}
+
+	ownKey := "独自語\tどくじご"
+	browseGot := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/api/browse/item?key="+url.QueryEscape(ownKey), nil)).Data
+	if browseGot.Word.Audio != "words/dokuji.mp3?v=u111" || !browseGot.HasAudio {
+		t.Errorf("browse own word audio = %q (hasAudio=%v), want manifest clip", browseGot.Word.Audio, browseGot.HasAudio)
+	}
+	seedDueProgress(t, store, domain.ItemVocab, string(domain.WordReadingMeaning), ownKey)
+	if dueGot := getDueVocab(t, h); dueGot.Word.ItemKey() != ownKey || dueGot.Word.Audio != "words/dokuji.mp3?v=u111" {
+		t.Errorf("due own word = %+v, want manifest audio", dueGot.Word)
+	}
+
+	exampleTests := []struct {
+		name      string
+		idx       int
+		wantAudio string
+	}{
+		{name: "lesson example with manifest clip", idx: 0, wantAudio: "examples/watashi.mp3?v=e111"},
+		{name: "lesson example without clip", idx: 1, wantAudio: ""},
+	}
+	for _, tc := range exampleTests {
+		t.Run(tc.name, func(t *testing.T) {
+			ex := got.Lessons[0].Examples[tc.idx]
+			if ex.Audio != tc.wantAudio {
+				t.Errorf("example[%d].Audio = %q, want %q", tc.idx, ex.Audio, tc.wantAudio)
+			}
+		})
+	}
+}

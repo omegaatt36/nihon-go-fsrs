@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Player, SLOW_RATE } from '../src/lib/audio.ts';
+import { Player, SLOW_RATE, kanaSpeech } from '../src/lib/audio.ts';
 
 function audio() {
   return { src: '', preload: '', pause() {}, play: async () => {} };
@@ -119,4 +119,19 @@ test('slow playback slows the speech fallback too', t => {
   assert.equal(utterance.rate, SLOW_RATE);
   player.play('', 'あ');
   assert.equal(utterance.rate, 1);
+});
+
+test('kanaSpeech maps particle homographs to katakana and preserves other kana', () => {
+  assert.equal(kanaSpeech('は'), 'ハ');
+  assert.equal(kanaSpeech('へ'), 'ヘ');
+  assert.equal(kanaSpeech('あ'), 'あ');
+  assert.equal(kanaSpeech('ハ'), 'ハ');
+  assert.equal(kanaSpeech(''), '');
+});
+
+test('versioned manifest refs keep cache-busting query params when setting Audio src', () => {
+  const el = audio();
+  const player = new Player(() => {}, el);
+  player.play('words/hana.mp3?v=bbbb2222', 'はな');
+  assert.equal(el.src, '/ui/static/audio/words/hana.mp3?v=bbbb2222');
 });

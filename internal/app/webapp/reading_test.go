@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -213,5 +214,66 @@ func TestReadingDefaultsToGradedPassages(t *testing.T) {
 		if a := view.Data.Article; a != nil && (a.Lesson != 4 || len(a.Translations) == 0 || len(a.Translations) != len(a.Sentences)) {
 			t.Fatalf("passage detail lacks translations: %+v", a)
 		}
+	}
+}
+
+func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
+	h := newTestHandler(t)
+	feed, err := h.reading.Load(t.Context(), "n5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	article := feed.Articles[0]
+	if len(article.Sentences) < 3 {
+		t.Fatalf("article %s has %d sentences, want >= 3", article.ID, len(article.Sentences))
+	}
+	plain0 := domain.PlainSegments(article.Sentences[0])
+	plain2 := domain.PlainSegments(article.Sentences[2])
+
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioReadingID("n5", article.ID, article.Revision, 0): {
+			Kind: "reading", Text: plain0,
+			File: "reading/s0.mp3", Rev: "r001",
+			TextSHA256: domain.SHA256Hex(plain0),
+		},
+		domain.AudioReadingID("n5", article.ID, article.Revision, 1): {
+			Kind: "reading", Text: "stale text",
+			File: "reading/s1.mp3", Rev: "r002",
+			TextSHA256: domain.SHA256Hex("stale text"),
+		},
+		domain.AudioExampleID(plain2): {
+			Kind: "example", Text: plain2,
+			File: "examples/fallback2.mp3", Rev: "e002",
+			TextSHA256: domain.SHA256Hex(plain2),
+		},
+	})
+
+	t.Run("list view omits SentenceAudio", func(t *testing.T) {
+		list := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5", nil)).Data
+		if list.SentenceAudio != nil {
+			t.Errorf("SentenceAudio = %v, want nil on list view", list.SentenceAudio)
+		}
+	})
+
+	detail := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5&id="+article.ID, nil)).Data
+	if len(detail.SentenceAudio) != len(article.Sentences) {
+		t.Fatalf("SentenceAudio len = %d, want %d", len(detail.SentenceAudio), len(article.Sentences))
+	}
+
+	tests := []struct {
+		name string
+		idx  int
+		want string
+	}{
+		{name: "matching text_sha256 returns versioned reading clip", idx: 0, want: "reading/s0.mp3?v=r001"},
+		{name: "mismatched text_sha256 is rejected", idx: 1, want: ""},
+		{name: "missing reading clip falls back to example clip", idx: 2, want: "examples/fallback2.mp3?v=e002"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := detail.SentenceAudio[tc.idx]; got != tc.want {
+				t.Errorf("SentenceAudio[%d] = %q, want %q", tc.idx, got, tc.want)
+			}
+		})
 	}
 }

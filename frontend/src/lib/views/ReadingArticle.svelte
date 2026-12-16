@@ -10,7 +10,7 @@
   import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, source, aiAllowed, scheduled, due, review, daily }: { daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily }: { daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let round = $state<Round | null>(null);
@@ -24,7 +24,7 @@
     select(index);
     // Release the previous take before playing, even for identical adjacent lines.
     await tick();
-    if (!disposed && round?.queue[0] === index) app.play('', sentences[index].map(s => s.Text).join(''));
+    if (!disposed && round?.queue[0] === index) app.play(sentenceAudio[index] ?? '', sentences[index].map(s => s.Text).join(''));
   }
 
   let saving = $state(false);
@@ -221,7 +221,7 @@
 {/if}
 {#if sentences[selected] && (!round || round.queue.length)}
   {#key `${turn}:${selected}`}
-    <Shadowing segments={round && ruby ? sentences[selected] : undefined} rate={round && !pendingGrade ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
+    <Shadowing audio={sentenceAudio[selected] ?? ''} segments={round && ruby ? sentences[selected] : undefined} rate={round && !pendingGrade ? rate : undefined} text={sentences[selected].map(s => s.Text).join('')} />
   {/key}
   {#if saving}<p role="status">{app.t('shadowing.saving')}</p>{/if}
   {#if failed && pendingGrade}

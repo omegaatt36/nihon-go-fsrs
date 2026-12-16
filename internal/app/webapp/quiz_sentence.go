@@ -29,7 +29,8 @@ type sentenceAnswerView struct {
 	Picked  string
 	Answer  string
 	Prompt  string
-	// Speech is the sentence to synthesize: course sentences have no recorded clip.
+	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
+	Audio    string
 	Speech   string
 	NextHref string
 }
@@ -245,6 +246,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		Picked:   picked,
 		Answer:   s.JA,
 		Prompt:   s.ZH,
+		Audio:    h.catalog.ExampleAudio(s.JA),
 		Speech:   s.JA,
 		NextHref: nextHref,
 	}); err != nil {

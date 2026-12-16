@@ -54,7 +54,7 @@ func newPrivateAudioHandler(dir string, private bool) *audioHandler {
 }
 
 func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !strings.HasSuffix(r.URL.Path, ".mp3") && !strings.HasSuffix(r.URL.Path, ".json") {
+	if !strings.HasSuffix(r.URL.Path, ".mp3") {
 		http.NotFound(w, r)
 		return
 	}
@@ -70,13 +70,11 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if strings.HasSuffix(r.URL.Path, ".mp3") {
-		visibility := "public"
-		if h.private {
-			visibility = "private"
-		}
-		w.Header().Set("Cache-Control", visibility+", max-age=31536000, immutable")
+	visibility := "public"
+	if h.private {
+		visibility = "private"
 	}
+	w.Header().Set("Cache-Control", visibility+", max-age=31536000, immutable")
 	http.StripPrefix(audioURLPrefix, http.FileServerFS(h.root)).ServeHTTP(w, r)
 }
 

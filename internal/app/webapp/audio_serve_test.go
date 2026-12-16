@@ -162,19 +162,35 @@ func TestAudioHandlerConcurrentMissingLogsOnce(t *testing.T) {
 	}
 }
 
-func TestAudioHandlerJSONNoImmutableCache(t *testing.T) {
+func TestAudioHandlerRejectsJSONAndServesVersionedMP3(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.json"), []byte("{}"), 0o644); err != nil {
+	for _, name := range []string{"audio-manifest.json", "build-cache.json", "index.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "words"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "words", "clip.mp3"), []byte("mp3bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	h := newAudioTestHandler(t, dir)
 
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/index.json", nil))
-	if rec.Code != http.StatusOK || rec.Body.String() != "{}" {
-		t.Fatalf("index: got %d %q", rec.Code, rec.Body.String())
+	for _, name := range []string{"audio-manifest.json", "build-cache.json", "index.json"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/"+name, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", name, rec.Code)
+		}
 	}
-	if cc := rec.Header().Get("Cache-Control"); strings.Contains(cc, "immutable") {
-		t.Errorf("json served with immutable cache-control = %q", cc)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/words/clip.mp3?v=1a2b3c4d", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "mp3bytes" {
+		t.Fatalf("versioned mp3: got %d %q", rec.Code, rec.Body.String())
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "public, max-age=31536000, immutable" {
+		t.Errorf("cache-control = %q", cc)
 	}
 }

@@ -79,3 +79,32 @@ func TestCounterDueQueueAndHomeCard(t *testing.T) {
 		t.Fatalf("home cards %+v, want the counters drill", home.Cards)
 	}
 }
+
+func TestCounterAnswerAudio(t *testing.T) {
+	h := newTestHandler(t)
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioCounterID("6本"): {
+			Kind: "counter", Text: "6本", Reading: "ろっぽん",
+			File: "counters/6hon.mp3", Rev: "c666",
+			TextSHA256: domain.SHA256Hex("6本"),
+		},
+	})
+
+	tests := []struct {
+		name      string
+		key       string
+		picked    string
+		wantAudio string
+	}{
+		{name: "counter with manifest clip", key: "6本", picked: "ろっぽん", wantAudio: "counters/6hon.mp3?v=c666"},
+		{name: "counter without manifest clip", key: "4時", picked: "よじ", wantAudio: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res := decodeEnvelope[counterAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{"kind": {"counter"}, "group": {"all"}, "key": {tc.key}, "picked": {tc.picked}})).Data
+			if res.Audio != tc.wantAudio {
+				t.Errorf("Audio = %q, want %q", res.Audio, tc.wantAudio)
+			}
+		})
+	}
+}

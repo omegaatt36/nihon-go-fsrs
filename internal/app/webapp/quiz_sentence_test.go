@@ -124,3 +124,32 @@ func TestSentenceHomeCardNeedsFourSentences(t *testing.T) {
 		t.Error("sentence card shown for a course with one sentence")
 	}
 }
+
+func TestSentenceAnswerAudio(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	importSentenceCourse(t, h)
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioExampleID("私は学生です。"): {
+			Kind: "example", Text: "私は学生です。",
+			File: "examples/sent1.mp3", Rev: "s001",
+			TextSHA256: domain.SHA256Hex("私は学生です。"),
+		},
+	})
+
+	tests := []struct {
+		name      string
+		key       string
+		wantAudio string
+	}{
+		{name: "sentence with manifest clip", key: "私は学生です。", wantAudio: "examples/sent1.mp3?v=s001"},
+		{name: "sentence without manifest clip", key: "これは本です。", wantAudio: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", url.Values{"kind": {"sentence"}, "key": {tc.key}, "picked": {tc.key}})).Data
+			if res.Audio != tc.wantAudio || res.Speech != tc.key {
+				t.Errorf("got (Audio=%q, Speech=%q), want (%q, %q)", res.Audio, res.Speech, tc.wantAudio, tc.key)
+			}
+		})
+	}
+}

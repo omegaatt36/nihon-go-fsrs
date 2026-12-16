@@ -225,3 +225,56 @@ test('a short daily round never changes the length of the next regular round', a
   await app.startHiragana();
   assert.equal(app.roundLimit, 10);
 });
+
+test('autoplay maps kana homographs and keeps particle/cloze results paired with sentence audio', async t => {
+  const spoken = [];
+  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
+  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
+  Object.defineProperty(globalThis, 'speechSynthesis', {
+    configurable: true,
+    value: { cancel() {}, speak(u) { spoken.push(u.text); } },
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    configurable: true,
+    value: class { constructor(text) { this.text = text; } },
+  });
+  t.after(() => {
+    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
+    else delete globalThis.speechSynthesis;
+    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
+    else delete globalThis.SpeechSynthesisUtterance;
+  });
+
+  let nextScreen;
+  const app = await controller(t, () => ({ payload: nextScreen }));
+  app.prefs.autoAudio = true;
+
+  nextScreen = { view: 'quiz', data: { ...question, Direction: 'listening', PromptAudio: true, Glyph: 'は', Hiragana: 'は', Audio: '' } };
+  await app.start('/ui/quiz?kind=kana&direction=listening');
+  assert.equal(spoken.at(-1), 'ハ');
+  assert.deepEqual(app.audioState, { status: 'loading', audio: '', text: 'ハ', rate: 1 });
+
+  nextScreen = { view: 'result', data: { Correct: true, Picked: 'へ', Glyph: 'へ', Audio: 'kana/he.mp3?v=1', NextHref: '/ui/quiz?kind=kana' } };
+  app.listeningReady = true;
+  await app.answer('は');
+  assert.deepEqual(app.audioState, { status: 'loading', audio: 'kana/he.mp3?v=1', text: 'ヘ', rate: 1 });
+
+  nextScreen = { view: 'particle_quiz', data: { Prompt: '水◯飲む', Answer: 'を', Options: ['を'], Sentence: { Key: '水\tみず', Prefix: '水', Answer: 'を', Suffix: '飲む' }, Word: { Kana: 'みず', Audio: 'word-mizu.mp3' }, NextHref: '/ui/quiz?kind=particle' } };
+  await app.start('/ui/quiz?kind=particle');
+  nextScreen = { view: 'particle_result', data: { Correct: true, Picked: 'を', Word: { Kana: 'みず', Audio: 'word-mizu.mp3' }, Audio: 'examples/mizu.mp3?v=p1', Speech: '水を飲む', NextHref: '/ui/quiz?kind=particle' } };
+  await app.answer('を');
+  assert.deepEqual(app.audioState, { status: 'loading', audio: 'examples/mizu.mp3?v=p1', text: '水を飲む', rate: 1 });
+
+  nextScreen = { view: 'cloze_quiz', data: { Prompt: '◯を読む', Answer: '本', Options: ['本'], Sentence: { Key: '本\tほん', Prefix: '', Answer: '本', Suffix: 'を読む' }, Word: { Kana: 'ほん', Audio: 'word-hon.mp3' }, NextHref: '/ui/quiz?kind=cloze' } };
+  await app.start('/ui/quiz?kind=cloze');
+  nextScreen = { view: 'cloze_result', data: { Correct: true, Picked: '本', Word: { Kana: 'ほん', Audio: 'word-hon.mp3' }, Audio: '', Speech: '本を読む', NextHref: '/ui/quiz?kind=cloze' } };
+  await app.answer('本');
+  assert.equal(spoken.at(-1), '本を読む');
+  assert.deepEqual(app.audioState, { status: 'loading', audio: '', text: '本を読む', rate: 1 });
+
+  nextScreen = { view: 'counter_quiz', data: { Prompt: '6本', Answer: 'ろっぽん', Options: ['ろっぽん'], ItemKey: '6本', NextHref: '/ui/quiz?kind=counter' } };
+  await app.start('/ui/quiz?kind=counter');
+  nextScreen = { view: 'counter_result', data: { Correct: true, Picked: 'ろっぽん', Audio: 'counters/6hon.mp3?v=c1', NextHref: '/ui/quiz?kind=counter' } };
+  await app.answer('ろっぽん');
+  assert.deepEqual(app.audioState, { status: 'loading', audio: 'counters/6hon.mp3?v=c1', text: 'ろっぽん', rate: 1 });
+});

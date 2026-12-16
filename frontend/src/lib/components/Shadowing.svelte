@@ -9,7 +9,7 @@
   import type { Segment } from '../models';
   import type { Rating } from '../shadow-round';
 
-  let { text, rate, segments }: { text: string; segments?: Segment[]; rate?: (rating: Rating) => void } = $props();
+  let { audio = '', text, rate, segments }: { audio?: string; text: string; segments?: Segment[]; rate?: (rating: Rating) => void } = $props();
   const supported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   let phase = $state<'idle' | 'asking' | 'recording' | 'saving'>('idle');
   let take: Take | undefined;
@@ -18,11 +18,18 @@
   let url = $state('');
   let replay = $state<HTMLAudioElement>();
   let error = $state('');
-  const sample = $derived(app.audioState.text === text ? app.audioState.status : 'idle');
+  let speechFallback = $state(false);
+  $effect(() => {
+    void audio;
+    void text;
+    speechFallback = false;
+  });
+  const activeAudio = $derived(speechFallback ? '' : (audio ?? ''));
+  const sample = $derived(app.audioState.audio === activeAudio && app.audioState.text === text ? app.audioState.status : 'idle');
 
   function listen(rate: number) {
     replay?.pause();
-    app.play('', text, rate);
+    app.play(activeAudio, text, rate);
   }
 
   function stop() {
@@ -71,7 +78,7 @@
     take?.dispose();
     replay?.pause();
     if (url) URL.revokeObjectURL(url);
-    if (app.audioState.text === text) app.stopAudio();
+    if (app.audioState.audio === activeAudio && app.audioState.text === text) app.stopAudio();
   });
 </script>
 
@@ -91,6 +98,9 @@
     <button class="btn" onclick={app.stopAudio}>{app.t('shadowing.stopSample')}</button>
   {:else if sample === 'error'}
     <span class="bad-text" role="alert">{app.t('audio.error')}</span>
+    {#if audio && text && !speechFallback && 'speechSynthesis' in globalThis}
+      <button type="button" class="btn ghost small" onclick={() => { speechFallback = true; app.play('', text); }}>{app.t('audio.fallbackSpeech')}</button>
+    {/if}
   {/if}
   {#if url && phase === 'idle'}
     <div>{app.t('shadowing.mine')}
