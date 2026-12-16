@@ -11,7 +11,7 @@ example kanji to reading, and reading to meaning).
 
 | Drill | Question and answer | Data |
 |---|---|---|
-| Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from `kana-audio.json` when present, otherwise browser speech synthesis. |
+| Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from an audio pack or `kana-audio.json` when present, otherwise browser speech synthesis. |
 | Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening | About 200 built-in words, merged with a pack's `words.json` |
 | Verb conjugation | Dictionary form to ます, て, た, ない, potential, volitional, ば, passive and causative forms | Rule-derived from the loaded verbs |
 | Adjective conjugation | い and な adjectives to negative, past, past negative, て, adverbial and conditional | Rule-derived from the loaded adjectives |
@@ -37,6 +37,16 @@ or as a priority. The **stats** page shows the last seven days of answers, a
 A JLPT-style N5 mock test is built from what is loaded: kanji reading and
 writing from the words, and the context and grammar sections when the pack
 has `cloze.json` and `particles.json`.
+
+### Audio
+
+With an [audio folder](data-pack.md#audio-folder), words, example sentences,
+sentence, word-order, counter, particle, cloze and grammar questions, graded
+reading and shadowing, textbook words and examples, and the word detail page
+play recorded clips. Some words also have a second clip that says them with a
+following particle, such as 花が, so their pitch accent can be heard. Anything
+without a clip falls back to browser speech synthesis where the browser has a
+Japanese voice.
 
 ## Daily plan
 
