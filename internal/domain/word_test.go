@@ -111,6 +111,8 @@ func TestMorae(t *testing.T) {
 		{"single yoon", "きょう", []string{"きょ", "う"}},
 		{"multiple yoon", "しゅくだい", []string{"しゅ", "く", "だ", "い"}},
 		{"katakana loanword yoon", "シャツ", []string{"シャ", "ツ"}},
+		{"katakana small vowel", "パーティー", []string{"パ", "ー", "ティ", "ー"}},
+		{"hiragana small vowel", "ふぁいる", []string{"ふぁ", "い", "る"}},
 		{"leading small kana (malformed) does not panic", "ゃあ", []string{"ゃ", "あ"}},
 	}
 	for _, tt := range tests {
@@ -137,6 +139,7 @@ func TestMoraCount(t *testing.T) {
 		{"ひこうき", 4},
 		{"むっつ", 3},
 		{"しゅくだい", 4},
+		{"パーティー", 4},
 	}
 	for _, tt := range tests {
 		if got := MoraCount(tt.kana); got != tt.want {

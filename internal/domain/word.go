@@ -142,15 +142,18 @@ func (d WordDirection) Default() WordDirection {
 // Word is a vocabulary entry: kanji spelling, kana reading, Hepburn romaji, short gloss, long definition,
 // example sentence pair, optional audio filename, and the JLPT level.
 type Word struct {
-	Kanji     string
-	Kana      string
-	Romaji    string
-	Simple    string
-	English   string
-	ExampleJP string
-	ExampleEN string
-	Audio     string
-	Level     JLPTLevel
+	Kanji          string
+	Kana           string
+	Romaji         string
+	Simple         string
+	English        string
+	ExampleJP      string
+	ExampleEN      string
+	Audio          string
+	ExampleAudio   string `json:",omitempty"`
+	PitchDemoAudio string `json:",omitempty"`
+	PitchDemoText  string `json:",omitempty"`
+	Level          JLPTLevel
 	// Alts holds equally acceptable alternate spellings of Kanji, extracted by cmd/pack-anki from deck
 	// headwords like "会う・逢う・遭う". Empty for a single accepted spelling, and never includes Kanji itself.
 	Alts []string
@@ -179,11 +182,13 @@ func (w Word) ItemKey() string {
 	return w.Kanji + "\t" + w.Kana
 }
 
-// yoonSmallKana are the contracted-sound (拗音) small kana in both syllabaries.
-// Loanword readings are katakana (シャツ), so a hiragana-only table would miscount those morae.
-var yoonSmallKana = map[rune]struct{}{
+// smallMoraKana are the contracted-sound (拗音) and small-vowel kana in both syllabaries
+// that fold into the preceding mora rather than starting a mora of their own.
+var smallMoraKana = map[rune]struct{}{
 	'ゃ': {}, 'ゅ': {}, 'ょ': {},
+	'ぁ': {}, 'ぃ': {}, 'ぅ': {}, 'ぇ': {}, 'ぉ': {},
 	'ャ': {}, 'ュ': {}, 'ョ': {},
+	'ァ': {}, 'ィ': {}, 'ゥ': {}, 'ェ': {}, 'ォ': {},
 }
 
 // Morae splits a kana reading into its morae, folding a trailing small kana
@@ -191,7 +196,7 @@ var yoonSmallKana = map[rune]struct{}{
 func Morae(kana string) []string {
 	out := make([]string, 0, utf8.RuneCountInString(kana))
 	for _, r := range kana {
-		if _, small := yoonSmallKana[r]; small && len(out) > 0 {
+		if _, small := smallMoraKana[r]; small && len(out) > 0 {
 			out[len(out)-1] += string(r)
 			continue
 		}

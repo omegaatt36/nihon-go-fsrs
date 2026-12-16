@@ -27,6 +27,12 @@ type Loaded struct {
 	Files []string
 	// Attribution is the pack's ATTRIBUTION.md, if it has one.
 	Attribution string
+	// AudioFiles names the manifest and attribution files found in audioDir.
+	AudioFiles []string
+	// AudioAttribution is the audio pack's ATTRIBUTION.audio.md, if present.
+	AudioAttribution string
+	// AudioPackClips counts clips indexed by audio-manifest.json.
+	AudioPackClips int
 }
 
 // attributionFile is the credits file cmd/pack-jmdict writes next to the data.
@@ -44,78 +50,130 @@ const maxAttributionBytes = 64 << 10
 // sources. Missing individual files inside an existing dir are ignored;
 // malformed files or an invalid dir path return an error.
 func Load(dir string) (*Loaded, error) {
-	dir = strings.TrimSpace(dir)
-	if dir == "" {
-		return &Loaded{Catalog: domain.DefaultCatalog()}, nil
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return nil, fmt.Errorf("datapack: stat %s: %w", dir, err)
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("datapack: %s is not a directory", dir)
-	}
+	return LoadWithAudio(dir, "")
+}
+
+// LoadWithAudio loads optional data pack JSON files from dataDir and overlays
+// optional audio-manifest.json and ATTRIBUTION.audio.md from audioDir before
+// building the immutable Catalog indices.
+func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
+	dir := strings.TrimSpace(dataDir)
+	audioDir = strings.TrimSpace(audioDir)
 
 	var files []string
-	read := func(name string, target any) (bool, error) {
-		ok, err := readOptionalJSON(filepath.Join(dir, name), target)
-		if ok {
-			files = append(files, name)
-		}
-		return ok, err
-	}
-
 	words := domain.StarterWords
-	var extWords []domain.Word
-	if ok, err := read("words.json", &extWords); err != nil {
-		return nil, err
-	} else if ok {
-		words = domain.MergeVocabulary(extWords, domain.StarterWords)
-	}
-
 	var particles []domain.ParticleSentence
-	if _, err := read("particles.json", &particles); err != nil {
-		return nil, err
-	}
-
 	var cloze []domain.ClozeSentence
-	if _, err := read("cloze.json", &cloze); err != nil {
-		return nil, err
-	}
-
 	var kanaAudio map[string]string
-	if _, err := read("kana-audio.json", &kanaAudio); err != nil {
-		return nil, err
-	}
-
-	grammar, grammarFiles, err := loadGrammarDir(filepath.Join(dir, "grammar"))
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range grammarFiles {
-		files = append(files, "grammar/"+name)
-	}
-
-	sources, ok, err := loadReadingSources(filepath.Join(dir, "reading-sources.json"))
-	if err != nil {
-		return nil, err
-	}
-	if ok {
-		files = append(files, "reading-sources.json")
-	}
-
-	catalog := domain.NewCatalog(words, particles, cloze, kanaAudio, grammar)
+	var grammar *domain.GrammarCatalog
+	var sources []reading.Source
 	var extKanji []domain.Kanji
-	if ok, err := read("kanji.json", &extKanji); err != nil {
-		return nil, err
-	} else if ok {
+	var hasKanji bool
+	var grammarExamples []domain.GrammarExampleSet
+	var hasGrammarExamples bool
+	var attribution string
+
+	if dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil {
+			return nil, fmt.Errorf("datapack: stat %s: %w", dir, err)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("datapack: %s is not a directory", dir)
+		}
+
+		read := func(name string, target any) (bool, error) {
+			ok, err := readOptionalJSON(filepath.Join(dir, name), target)
+			if ok {
+				files = append(files, name)
+			}
+			return ok, err
+		}
+
+		var extWords []domain.Word
+		if ok, err := read("words.json", &extWords); err != nil {
+			return nil, err
+		} else if ok {
+			words = domain.MergeVocabulary(extWords, domain.StarterWords)
+		}
+
+		if _, err := read("particles.json", &particles); err != nil {
+			return nil, err
+		}
+		if _, err := read("cloze.json", &cloze); err != nil {
+			return nil, err
+		}
+		if _, err := read("kana-audio.json", &kanaAudio); err != nil {
+			return nil, err
+		}
+
+		var grammarFiles []string
+		grammar, grammarFiles, err = loadGrammarDir(filepath.Join(dir, "grammar"))
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range grammarFiles {
+			files = append(files, "grammar/"+name)
+		}
+
+		var ok bool
+		sources, ok, err = loadReadingSources(filepath.Join(dir, "reading-sources.json"))
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			files = append(files, "reading-sources.json")
+		}
+
+		hasKanji, err = read("kanji.json", &extKanji)
+		if err != nil {
+			return nil, err
+		}
+		hasGrammarExamples, err = read(grammarExamplesFile, &grammarExamples)
+		if err != nil {
+			return nil, err
+		}
+
+		attribution, err = readAttribution(filepath.Join(dir, attributionFile))
+		if err != nil {
+			return nil, err
+		}
+		if attribution != "" {
+			files = append(files, attributionFile)
+		}
+		sort.Strings(files)
+	}
+
+	var manifest *domain.AudioManifest
+	var audioFiles []string
+	var audioAttribution string
+	var audioPackClips int
+	if audioDir != "" {
+		var err error
+		manifest, err = loadAudioManifest(audioDir)
+		if err != nil {
+			return nil, err
+		}
+		if manifest != nil {
+			audioFiles = append(audioFiles, audioManifestFile)
+			audioPackClips = len(manifest.Items)
+			words, kanaAudio = applyAudioManifest(words, kanaAudio, manifest, audioDir)
+		}
+		audioAttribution, err = readAttribution(filepath.Join(audioDir, audioAttributionFile))
+		if err != nil {
+			return nil, err
+		}
+		if audioAttribution != "" {
+			audioFiles = append(audioFiles, audioAttributionFile)
+		}
+		sort.Strings(audioFiles)
+	}
+
+	catalog := domain.NewCatalog(words, particles, cloze, kanaAudio, grammar).WithAudioManifest(manifest)
+	if hasKanji {
 		catalog = catalog.WithKanji(domain.MergeKanji(extKanji, domain.StarterKanji))
 	}
-
-	var grammarExamples []domain.GrammarExampleSet
-	if ok, err := read(grammarExamplesFile, &grammarExamples); err != nil {
-		return nil, err
-	} else if ok {
+	if hasGrammarExamples {
 		og, err := domain.NewOpenGrammar(domain.StarterGrammar, grammarExamples)
 		if err != nil {
 			return nil, fmt.Errorf("datapack: %s: %w", grammarExamplesFile, err)
@@ -123,20 +181,14 @@ func Load(dir string) (*Loaded, error) {
 		catalog = catalog.WithOpenGrammar(og)
 	}
 
-	attribution, err := readAttribution(filepath.Join(dir, attributionFile))
-	if err != nil {
-		return nil, err
-	}
-	if attribution != "" {
-		files = append(files, attributionFile)
-	}
-	sort.Strings(files)
-
 	return &Loaded{
-		Catalog:        catalog,
-		ReadingSources: sources,
-		Files:          files,
-		Attribution:    attribution,
+		Catalog:          catalog,
+		ReadingSources:   sources,
+		Files:            files,
+		Attribution:      attribution,
+		AudioFiles:       audioFiles,
+		AudioAttribution: audioAttribution,
+		AudioPackClips:   audioPackClips,
 	}, nil
 }
 
