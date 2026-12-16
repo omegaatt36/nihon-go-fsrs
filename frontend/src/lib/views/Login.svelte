@@ -20,7 +20,7 @@
   <h1 class="brand">nihon<span>-go-fsrs</span></h1>
   <div class="login-lang" role="group" aria-label={app.t('login.languageAria')}>
     {#each SUPPORTED_LOCALES as loc}
-      <button type="button" class="chip" class:accent={app.locale === loc} aria-pressed={app.locale === loc} onclick={() => app.setPrefs({ locale: loc })}>{LOCALE_NAMES[loc]}</button>
+      <button type="button" class="chip" aria-pressed={app.locale === loc} onclick={() => app.setPrefs({ locale: loc })}>{LOCALE_NAMES[loc]}</button>
     {/each}
   </div>
   <p class="muted center">{app.t('login.subtitle')}</p>

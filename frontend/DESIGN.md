@@ -29,6 +29,10 @@ content with `lang="ja"` and leave space above kanji for ruby.
 - Use `.btn.primary` for the next action, `.btn` for alternatives and
   `.btn.ghost` for low-emphasis navigation. Use `.btn.danger` for ending a call
   or stopping a recording. Keep a visible keyboard focus ring.
+- Show a selected toggle, segment, chip or option with `--accent-soft`, an
+  `--accent` border and `--accent` text: `.btn.on`, `.seg > label.on`,
+  `.opt.on` or `aria-pressed="true"` on a chip or track button. Keep solid
+  `--accent` for the next action.
 - Use `.card` for one task and `.grouped-list` for related rows. Its direct
   children get separators. Label each group with a `.section-title` heading.
 - Use [Icon.svelte](src/lib/components/Icon.svelte) for decorative line icons.
