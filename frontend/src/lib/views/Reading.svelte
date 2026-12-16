@@ -58,6 +58,6 @@
   .source-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
   .source-tabs .btn { flex: 1; }
   .article-link { display: grid; gap: .5rem; width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
-  .article-link strong { font-size: 1.1rem; line-height: 1.8; overflow-wrap: anywhere; }
+  .article-link strong { font-size: var(--text-heading); line-height: 1.8; overflow-wrap: anywhere; }
   .empty { padding: 1.5rem 0; }
 </style>

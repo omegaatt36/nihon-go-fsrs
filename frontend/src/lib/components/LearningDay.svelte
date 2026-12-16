@@ -73,7 +73,7 @@
   .step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; align-items: center; gap: .25rem .6rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: .45rem .55rem; border-radius: var(--radius-control); cursor: pointer; }
   .step:disabled { cursor: default; opacity: 1; }
   .label { display: grid; overflow-wrap: anywhere; gap: .15rem; }
-  .marker { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: .85rem; font-weight: 700; }
+  .marker { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font-size: var(--text-caption); font-weight: 700; }
   .step[aria-current] { background: var(--accent-soft); }
   .step[aria-current] .marker { background: var(--accent); color: var(--accent-ink); }
   .step[aria-current] .bar { background: var(--surface); }
