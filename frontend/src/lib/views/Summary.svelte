@@ -50,7 +50,9 @@
   {/if}
 
   {#if today?.Day && plan}
-    <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} bind:open={planOpen} />
+    <div class="today">
+      <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} bind:open={planOpen} />
+    </div>
   {/if}
 
   <div class="dock inline">
@@ -58,3 +60,8 @@
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 </section>
+
+<style>
+  /* The plan card sets no top margin because it opens Home; here it follows the missed items. */
+  .today { margin-top: var(--space-4); }
+</style>
