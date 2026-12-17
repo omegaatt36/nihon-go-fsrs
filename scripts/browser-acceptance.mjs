@@ -236,6 +236,14 @@ try {
   await clickText('回首頁');
   await waitText('今日學習計畫');
   console.log('PASS mobile home widths, five-question daily entry and plan round summary');
+  // Later steps open several new-item drills on this fresh account. Lift today's
+  // limit of five so they never reach it, whatever questions the rounds drew.
+  assert.equal(await evaluate(`(async () => {
+    const home = await (await fetch('/ui/api/home')).json();
+    const timezone = home.data.Plan.Timezone;
+    const response = await fetch('/ui/api/daily-plan', { method: 'POST', body: new URLSearchParams({ new_limit: '30', timezone }) });
+    return response.status;
+  })()`), 200, 'could not raise the daily new-item limit');
 
   await clickText('日文閱讀');
   await waitText('N5 分級短文');
