@@ -5,6 +5,7 @@
   import AudioButton from '../components/AudioButton.svelte';
   import ExplainWrong from '../components/ExplainWrong.svelte';
   import Gloss from '../components/Gloss.svelte';
+  import Ruby from '../components/Ruby.svelte';
   import NextButton from '../components/NextButton.svelte';
   import SpeakCheck from '../components/SpeakCheck.svelte';
   import ResultDetail from './ResultDetail.svelte';
@@ -74,7 +75,7 @@
       <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
-        {sentence.Prefix}<span class="blank" class:filled={result}>{result ? sentence.Answer : '　'}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
+        {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
       </p>
       <!-- The grammar drill's translation is its clue, so it shows before the answer. -->
       {#if result || kind === 'grammar'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
@@ -107,7 +108,7 @@
       {:else}
         <p class:theirs={outcome === 'wrong'}><span class="label">{app.t('quiz.compare.yours')}</span><span class="value">{#if glossOptions}<Gloss text={result.Picked} inline />{:else}<span lang="ja">{result.Picked}</span>{/if}</span></p>
       {/if}
-      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{q.Answer}</span>{/if}</span>{#if kind === 'sentence' || kind === 'order'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
+      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang="ja">{#if result.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{q.Answer}{/if}</span>{/if}</span>{#if kind === 'sentence' || kind === 'order'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
     </section>
     {@render verdictBlock()}
     {#if kind === 'sentence' || kind === 'order'}{#key q.Answer}<SpeakCheck text={q.Answer} />{/key}{/if}

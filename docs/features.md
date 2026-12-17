@@ -26,7 +26,10 @@ example kanji to reading, and reading to meaning).
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
 choice. On short screens, Submit appears beside the answer field.
 Handwriting shows a stroke guide and then the standard glyph for
-self-grading. A drill whose data is missing is left out of the home page,
+self-grading. After an answer, a correct answer written in kanji shows its
+reading as furigana: a word from its own reading, a textbook or word-order
+sentence from the built-in dictionary that also annotates graded reading.
+A drill whose data is missing is left out of the home page,
 the queues and the settings.
 
 The **word list** lets a learner browse the loaded words and mark one as known

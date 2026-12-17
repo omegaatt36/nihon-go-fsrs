@@ -283,6 +283,8 @@ export interface Result {
   /** The adjective drill's い/な pattern key & name, shown above the forms. */
   Class?: string;
   ClassLabel?: string;
+  /** The correct answer with readings over its kanji, when it has any. */
+  AnswerRuby?: Segment[] | null;
   /** Text to speak when there is no recorded clip, such as a textbook sentence. */
   Speech?: string;
   /** The grammar drill's point, its shape and explanation, shown after each answer. */

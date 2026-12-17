@@ -696,6 +696,29 @@ try {
   assert.notEqual(await selectedTrack(), previousTrack);
   console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
 
+  await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
+  for (let tries = 0; ; tries++) {
+    assert.ok(tries < 10, 'no kanji headword in ten meaning-to-word questions');
+    await waitText('我不知道');
+    const answer = await evaluate('window.lastQuestion?.Answer ?? ""');
+    const hasKanji = /\p{Script=Han}/u.test(answer);
+    await clickText('我不知道');
+    await waitText('先記起來');
+    if (hasKanji) {
+      assert.ok(await evaluate(`(() => {
+        const ours = document.querySelector('.compare .ours .value');
+        const rt = ours?.querySelector('ruby rt');
+        if (!rt || rt.getBoundingClientRect().height === 0) return false;
+        const base = ours.cloneNode(true);
+        base.querySelectorAll('rt').forEach(e => e.remove());
+        return base.textContent.trim() === window.lastQuestion.Answer;
+      })()`), 'kanji correction should carry furigana over the whole answer');
+      break;
+    }
+    await clickText('下一題');
+  }
+  console.log('PASS furigana on a kanji correction');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();

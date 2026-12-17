@@ -73,9 +73,12 @@ type clozeAnswerView struct {
 	Answer   string
 	Sentence domain.ClozeSentence
 	Word     domain.Word
-	Audio    string
-	Speech   string
-	NextHref string
+	// AnswerRuby is the blanked headword split with its reading when the
+	// blank was written in kanji.
+	AnswerRuby []domain.RubySegment
+	Audio      string
+	Speech     string
+	NextHref   string
 }
 
 // handleClozeAnswer scores the picked or typed answer against the catalog sentence the form names.
@@ -105,15 +108,16 @@ func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, user
 
 	full := q.Sentence.Full()
 	if err := h.renderAnswer(w, r, userID, "cloze_result", isCorrect, clozeAnswerView{
-		Set:      set,
-		Correct:  isCorrect,
-		Picked:   picked,
-		Answer:   q.Answer,
-		Sentence: q.Sentence,
-		Word:     q.Word,
-		Audio:    h.catalog.ExampleAudio(full),
-		Speech:   full,
-		NextHref: nextHref,
+		Set:        set,
+		Correct:    isCorrect,
+		Picked:     picked,
+		Answer:     q.Answer,
+		Sentence:   q.Sentence,
+		Word:       q.Word,
+		AnswerRuby: headwordRuby(q.Answer, q.Word),
+		Audio:      h.catalog.ExampleAudio(full),
+		Speech:     full,
+		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render cloze result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
