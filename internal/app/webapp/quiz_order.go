@@ -30,7 +30,9 @@ type orderAnswerView struct {
 	Correct bool
 	Picked  string
 	Answer  string
-	Prompt  string
+	// AnswerRuby is Answer with dictionary readings over its kanji words.
+	AnswerRuby []domain.RubySegment
+	Prompt     string
 	// Chunks is the sentence cut in its own order, shown after every answer.
 	Chunks []string
 	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
@@ -189,14 +191,15 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 		nextHref = dueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "order_result", isCorrect, orderAnswerView{
-		Correct:  isCorrect,
-		Picked:   picked,
-		Answer:   o.JA,
-		Prompt:   o.ZH,
-		Chunks:   o.Chunks,
-		Audio:    h.catalog.ExampleAudio(o.JA),
-		Speech:   o.JA,
-		NextHref: nextHref,
+		Correct:    isCorrect,
+		Picked:     picked,
+		Answer:     o.JA,
+		AnswerRuby: h.sentenceRuby(r.Context(), o.JA),
+		Prompt:     o.ZH,
+		Chunks:     o.Chunks,
+		Audio:      h.catalog.ExampleAudio(o.JA),
+		Speech:     o.JA,
+		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render word-order result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

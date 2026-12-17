@@ -134,7 +134,10 @@ type vocabAnswerView struct {
 	Correct   bool
 	Picked    string
 	Word      domain.Word
-	NextHref  string
+	// AnswerRuby is the correct answer split with its reading, set only when
+	// the answer is written in kanji, such as the meaning → word direction.
+	AnswerRuby []domain.RubySegment
+	NextHref   string
 }
 
 // handleVocabAnswer scores the picked answer against the catalog word the form names.
@@ -163,13 +166,14 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 
 	if err := h.renderAnswer(w, r, userID, "vocab_result", isCorrect, vocabAnswerView{
-		Direction: q.Direction,
-		Set:       set,
-		Input:     input,
-		Correct:   isCorrect,
-		Picked:    picked,
-		Word:      q.Word,
-		NextHref:  nextHref,
+		Direction:  q.Direction,
+		Set:        set,
+		Input:      input,
+		Correct:    isCorrect,
+		Picked:     picked,
+		Word:       q.Word,
+		AnswerRuby: headwordRuby(q.Answer, q.Word),
+		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

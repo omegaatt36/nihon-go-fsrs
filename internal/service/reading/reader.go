@@ -315,6 +315,12 @@ func (r *Reader) addReadings(segments []domain.RubySegment) ([]domain.RubySegmen
 	return out, nil
 }
 
+// Ruby splits text into ruby segments, giving each word written with kanji
+// its hiragana reading from the dictionary.
+func (r *Reader) Ruby(text string) ([]domain.RubySegment, error) {
+	return r.addReadings([]domain.RubySegment{{Text: text}})
+}
+
 func toHiragana(katakana string) string {
 	return strings.Map(func(c rune) rune {
 		if c >= 'ァ' && c <= 'ヶ' {

@@ -28,7 +28,9 @@ type sentenceAnswerView struct {
 	Correct bool
 	Picked  string
 	Answer  string
-	Prompt  string
+	// AnswerRuby is Answer with dictionary readings over its kanji words.
+	AnswerRuby []domain.RubySegment
+	Prompt     string
 	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
 	Audio    string
 	Speech   string
@@ -242,13 +244,14 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		nextHref = dueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "sentence_result", isCorrect, sentenceAnswerView{
-		Correct:  isCorrect,
-		Picked:   picked,
-		Answer:   s.JA,
-		Prompt:   s.ZH,
-		Audio:    h.catalog.ExampleAudio(s.JA),
-		Speech:   s.JA,
-		NextHref: nextHref,
+		Correct:    isCorrect,
+		Picked:     picked,
+		Answer:     s.JA,
+		AnswerRuby: h.sentenceRuby(r.Context(), s.JA),
+		Prompt:     s.ZH,
+		Audio:      h.catalog.ExampleAudio(s.JA),
+		Speech:     s.JA,
+		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
