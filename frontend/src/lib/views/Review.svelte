@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
   import type { ReviewData } from '../models';
@@ -25,8 +26,11 @@
       <h3>{sectionTitle(section)}</h3>
       {#each section.Entries ?? [] as entry}
         <button class="row-btn" disabled={app.pending} onclick={() => app.start(entry.RetryHref)}>
-          <span lang="ja">{localizedReviewLabel(entry.Label, app.locale)}</span>
-          <small class="muted"><b class="bad-text">{app.t('review.wrongCount', { count: entry.Wrong })}</b> · {app.t('review.correctCount', { count: entry.Correct })} →</small>
+          <span class="row-main">
+            <span lang="ja">{localizedReviewLabel(entry.Label, app.locale)}</span>
+            <small class="muted"><b class="bad-text">{app.t('review.wrongCount', { count: entry.Wrong })}</b> · {app.t('review.correctCount', { count: entry.Correct })}</small>
+          </span>
+          <Icon name="next" />
         </button>
         {#if entry.DetailHref}
           <button class="btn ghost review-detail" disabled={app.pending} onclick={() => app.go(entry.DetailHref ?? '')}>{data.MnemonicAvailable ? app.t('review.detailMnemonic') : app.t('review.detail')}</button>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import Icon from './Icon.svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
   import type { PronounceResult } from '../models';
@@ -64,10 +65,10 @@
 {#if app.config?.SpeakEnabled}
   <section class="speak" aria-live="polite">
     {#if phase === 'recording'}
-      <button type="button" class="btn danger block" onclick={() => recorder?.stop()}>{app.t('speak.recordingStop')}</button>
+      <button type="button" class="btn danger block" onclick={() => recorder?.stop()}><Icon name="stop" />{app.t('speak.recordingStop')}</button>
       <p class="hint">{promptParts[0]}<span lang="ja">{text}</span>{promptParts[1]}</p>
     {:else}
-      <button type="button" class="btn block" disabled={!!recorder || phase === 'scoring'} onclick={record}>{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
+      <button type="button" class="btn block" disabled={!!recorder || phase === 'scoring'} onclick={record}><Icon name="mic" />{phase === 'scoring' ? app.t('speak.buttonScoring') : result ? app.t('speak.buttonAgain') : app.t('speak.button')}</button>
     {/if}
     {#if result}
       {#if result.Scored}

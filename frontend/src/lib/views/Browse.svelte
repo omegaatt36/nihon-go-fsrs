@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import Gloss from '../components/Gloss.svelte';
   import type { BrowseData } from '../models';
@@ -58,6 +59,6 @@
 </div>
 
 <nav class="pager">
-  <button class="btn" disabled={!data.PrevHref || app.pending} onclick={() => app.go(data.PrevHref)}>{app.t('browse.prev')}</button>
-  <button class="btn" disabled={!data.NextHref || app.pending} onclick={() => app.go(data.NextHref)}>{app.t('browse.next')}</button>
+  <button class="btn" disabled={!data.PrevHref || app.pending} onclick={() => app.go(data.PrevHref)}><Icon name="prev" />{app.t('browse.prev')}</button>
+  <button class="btn" disabled={!data.NextHref || app.pending} onclick={() => app.go(data.NextHref)}>{app.t('browse.next')}<Icon name="next" /></button>
 </nav>

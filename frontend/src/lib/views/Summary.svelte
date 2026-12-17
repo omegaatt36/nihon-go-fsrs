@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
@@ -43,7 +44,7 @@
     <div class="list">
       {#each data.Missed as miss}
         <button class="row-btn" disabled={app.pending} onclick={() => app.start(miss.RetryHref)}>
-          <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><span aria-hidden="true">→</span>
+          <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><Icon name="next" />
         </button>
       {/each}
     </div>

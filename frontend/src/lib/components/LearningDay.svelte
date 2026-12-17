@@ -108,7 +108,7 @@
 </section>
 
 <style>
-  .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+  .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); container-type: inline-size; }
   .day .btn { margin: var(--space-1) 0 0; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }
@@ -123,4 +123,9 @@
   .complete { background: var(--good-soft); color: var(--good); }
   .count { font-size: var(--text-label); font-variant-numeric: tabular-nums; }
   .bar { grid-column: 2 / -1; }
+  /* With enlarged text the count column would squeeze step names to a few letters a line. */
+  @container (max-width: 15rem) {
+    .step { grid-template-columns: auto minmax(0, 1fr); }
+    .count { grid-column: 2; }
+  }
 </style>
