@@ -33,8 +33,15 @@ It is also meant to be yours to run:
 
 ## Features
 
-<!-- TODO: add English screenshots of the home page, a drill and role-play,
-     taken from a server with built-in or self-written data only. -->
+<p>
+  <img src="docs/screenshots/home.png" width="200" alt="Home page with today's plan: a five-question practice and shadowing">
+  <img src="docs/screenshots/drill.png" width="200" alt="Vocabulary drill showing the correct answer with furigana after a skipped question">
+  <img src="docs/screenshots/summary.png" width="200" alt="Round summary that leads to the next step of today's plan">
+  <img src="docs/screenshots/reading.png" width="200" alt="Graded reading passage with furigana">
+</p>
+
+These come from a fresh install with only the built-in content, taken by
+`task screenshots`.
 
 - Drills for kana, vocabulary, kanji, verb and adjective conjugation, numbers
   and counters, particles, sentence cloze, N5 grammar, and your textbook's

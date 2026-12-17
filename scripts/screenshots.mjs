@@ -106,6 +106,14 @@ try {
   await goto('/ui/');
   await waitFor('.login');
   assert.ok(await evaluate(`fetch('/ui/api/auth?local=true', { method: 'POST' }).then(r => r.ok)`), 'local sign-in failed');
+  // Headless Chrome has no Japanese voice, so automatic playback would only
+  // leave a playback error on the drill screenshot. Turn it off as Settings does.
+  assert.equal(await evaluate(`(async () => {
+    const { data } = await (await fetch('/ui/api/bootstrap')).json();
+    const body = JSON.stringify({ settings: data.Preferences?.Settings ?? {}, prefs: { ...(data.Preferences?.Prefs ?? {}), autoAudio: false } });
+    const headers = { 'Content-Type': 'application/json', 'X-Nihongo-Account': String(data.UserID) };
+    return (await fetch('/ui/api/preferences', { method: 'POST', headers, body })).ok;
+  })()`), true, 'could not turn off automatic audio');
   await goto('/ui/home');
   await waitFor('.day .primary');
   await shoot('home');
