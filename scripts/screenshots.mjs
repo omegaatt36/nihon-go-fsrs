@@ -125,6 +125,14 @@ try {
   await waitFor('.summary .day .primary');
   await shoot('summary');
 
+  // The plan round can use all five of today's new items, and the drill below
+  // needs new words, so lift today's limit the way the home plan form does.
+  assert.equal(await evaluate(`(async () => {
+    const home = await (await fetch('/ui/api/home')).json();
+    const body = new URLSearchParams({ new_limit: '30', timezone: home.data.Plan.Timezone });
+    return (await fetch('/ui/api/daily-plan', { method: 'POST', body })).status;
+  })()`), 200, 'could not raise the daily new-item limit');
+
   // A missed word whose answer is written in kanji shows its reading.
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
   for (let tries = 0; ; tries++) {
