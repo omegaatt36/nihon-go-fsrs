@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import Icon from './Icon.svelte';
   import { app } from '../controller.svelte';
   import { SLOW_RATE } from '../audio';
   import { onBackground } from '../telegram';
@@ -86,12 +87,12 @@
   <h3>{app.t('shadowing.title')}</h3>
   <p lang="ja">{#if segments}<Ruby {segments} />{:else}{text}{/if}</p>
   <div class="controls">
-    <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}>{app.t('shadowing.listen')}</button>
+    <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}><Icon name="play" />{app.t('shadowing.listen')}</button>
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(SLOW_RATE)}>{app.t('audio.slowButton')}</button>
     {#if phase === 'recording'}
-      <button class="btn danger" onclick={stop}>■ {app.t('shadowing.stop')} {seconds}s</button>
+      <button class="btn danger" onclick={stop}><Icon name="stop" />{app.t('shadowing.stop')} {seconds}s</button>
     {:else if supported}
-      <button class="btn" class:primary={!url} disabled={phase !== 'idle'} onclick={record}>{phase === 'asking' ? app.t('shadowing.allow') : url ? app.t('shadowing.retry') : app.t('shadowing.record')}</button>
+      <button class="btn" class:primary={!url} disabled={phase !== 'idle'} onclick={record}><Icon name="mic" />{phase === 'asking' ? app.t('shadowing.allow') : url ? app.t('shadowing.retry') : app.t('shadowing.record')}</button>
     {/if}
   </div>
   {#if sample === 'playing' || sample === 'loading'}
@@ -122,7 +123,7 @@
 <style>
   .shadow { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-block: 1rem; }
   h3, p { margin: 0; }
-  p { font-size: 1.3rem; line-height: 1.85; }
+  p { font-size: 1.3rem; line-height: 2; }
   .controls, .ratings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   .controls .btn:nth-child(3), .ratings strong { grid-column: 1 / -1; }
   .controls .btn, .ratings .btn { padding-inline: .25rem; overflow-wrap: anywhere; }

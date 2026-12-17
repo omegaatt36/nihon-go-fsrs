@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Icon from './Icon.svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
   import type { WordMnemonic } from '../models';
@@ -47,7 +48,7 @@
       <p class="hint">{app.t('mnemonic.intro')}</p>
     {/if}
     {#if allowed}
-      <button type="button" class="btn block" disabled={loading} onclick={ask}>{loading ? app.t('mnemonic.loading') : aid ? app.t('mnemonic.again') : app.t('mnemonic.button')}</button>
+      <button type="button" class="btn block" disabled={loading} onclick={ask}><Icon name="idea" />{loading ? app.t('mnemonic.loading') : aid ? app.t('mnemonic.again') : app.t('mnemonic.button')}</button>
     {/if}
     {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
   </section>

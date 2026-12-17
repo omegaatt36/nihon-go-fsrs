@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Icon from './Icon.svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
 
@@ -34,7 +35,7 @@
     <p class="explain-answer">{answer}</p>
     <p class="hint">{app.t('explain.disclaimer')}</p>
   {:else}
-    <button type="button" class="btn block" disabled={loading} onclick={explain}>{loading ? app.t('explain.loading') : app.t('explain.button')}</button>
+    <button type="button" class="btn block" disabled={loading} onclick={explain}><Icon name="help" />{loading ? app.t('explain.loading') : app.t('explain.button')}</button>
   {/if}
   {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
 </section>

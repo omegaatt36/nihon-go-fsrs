@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { autoNext } from '../auto-next.ts';
   import { app } from '../controller.svelte';
 
@@ -30,5 +31,5 @@
 
 <button bind:this={button} class="btn primary block next" disabled={app.pending} onclick={() => app.next()}>
   {#if auto && !paused}<span class="fill" style:animation-duration="{ms}ms"></span>{/if}
-  <span class="label">{label} →</span>
+  <span class="label">{label}<Icon name="next" /></span>
 </button>

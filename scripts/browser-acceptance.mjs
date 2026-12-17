@@ -756,6 +756,30 @@ try {
   assert.equal(await evaluate('document.querySelector(".resume")'), null, 'a finished round should not be offered again');
   console.log('PASS resume an interrupted round after a reload and from home');
 
+  // Text at twice the default size, as a browser or system text-size setting
+  // gives, must still fit a 320px screen without squeezing labels letter by letter.
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  await send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  await goto('/ui/home');
+  await until(() => evaluate('!!document.querySelector(".day .step strong")'), 'home did not show today\'s plan at 200% text');
+  // The count moves under the step name, which keeps at least half of the step's width.
+  assert.ok(await evaluate(`[...document.querySelectorAll('.day .step')].every(step => step.querySelector('.label').getBoundingClientRect().width >= step.getBoundingClientRect().width / 2) &&
+    document.documentElement.scrollWidth <= innerWidth`), 'plan step names must keep the width of the step at 200% text');
+  await goto('/ui/review');
+  await until(() => evaluate('!!document.querySelector(".row-btn")'), 'weak spots missing at 200% text');
+  // A label that needs more than one line takes the whole row, with the counts below it.
+  assert.ok(await evaluate(`[...document.querySelectorAll('.row-main')].every(main => {
+    const label = main.querySelector('span');
+    const lines = Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight));
+    return lines === 1 || label.getBoundingClientRect().width >= main.getBoundingClientRect().width - 1;
+  }) && document.documentElement.scrollWidth <= innerWidth`), 'weak-spot labels must not be squeezed beside their counts at 200% text');
+  await goto('/ui/reading?source=n5&id=n5-01');
+  await until(() => evaluate('!!document.querySelector(".reading-text ruby rt")'), 'reading ruby missing at 200% text');
+  assert.ok(await evaluate(`parseFloat(getComputedStyle(document.querySelector('.reading-text rt')).fontSize) >= 18 &&
+    document.documentElement.scrollWidth <= innerWidth`), 'furigana must grow with the text size without overflow');
+  await send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+  console.log('PASS 200% text on home, weak spots and furigana at 320px');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();

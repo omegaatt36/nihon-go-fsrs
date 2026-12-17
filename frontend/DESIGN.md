@@ -28,7 +28,14 @@ Keep form text at 1rem or larger to avoid focus zoom on iOS. Keep all
 other text at `--text-caption` or larger, and pick a size from the scale
 rather than a new rem value. Prompts may scale with `clamp()`, and ruby and
 part-of-speech tags stay relative to their text in `em`. Mark Japanese
-content with `lang="ja"` and leave space above kanji for ruby.
+content with `lang="ja"`. Japanese text that directly holds ruby gets at least
+`--text-title` and a 2.2 line height from the shared rule, so furigana stays at
+10px or more and lines stay evenly spaced; a view that sets its own size or
+line height, like the reading passage, must leave the same room above kanji.
+Use rem or em, not px, for text and for boxes that hold text, so a larger
+browser or system text size grows the layout with it. Check screens at 200%
+text: a row that puts a count or chevron beside a label lets the label take
+the full width and moves the rest below it.
 
 ## Components
 
@@ -44,7 +51,9 @@ content with `lang="ja"` and leave space above kanji for ruby.
 - Use [Icon.svelte](src/lib/components/Icon.svelte) for decorative line icons.
   Draw on a 24-unit grid using the shared stroke. Place text beside the icon
   or supply a translated accessible name on the parent button. Keep Japanese
-  drill badges as text.
+  drill badges as text. Keep emoji, arrows and other symbols out of
+  translation strings: put the icon in the component, so every language shows
+  the same one and translators only see words. `--icon-size` sets its size.
 - On Home, show today's plan and due reviews first. Keep shortcuts and the
   current track close to the plan. Reading is always available. Render each
   conversation entry only when the server enables it. Keep setup and account

@@ -100,7 +100,14 @@ p + p { margin-top: var(--space-2); }
 h2 { font-size: var(--text-title); text-align: center; margin: var(--space-2) 0 var(--space-4); }
 h3 { font-size: var(--text-body); margin-bottom: var(--space-2); }
 code { background: var(--surface-2); padding: 0.1em 0.4em; border-radius: 0.3em; }
-ruby rt { font-size: 0.5em; }
+/* Japanese text that carries furigana is at least --text-title, so its
+   half-size furigana stays at 10px or more and grows with enlarged text. A 2.2
+   line height leaves room above each line for that 1em-high annotation, so
+   lines with and without ruby stay evenly spaced. Rules that set their own
+   size or line height, such as the reading view's, keep them. */
+ruby rt { font-size: 0.5em; line-height: 1; }
+:where(:lang(ja):has(> ruby)) { font-size: max(1em, var(--text-title)); line-height: 2.2; }
+a.external { display: inline-flex; align-items: center; gap: var(--space-1); --icon-size: 1em; }
 u { text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 0.3em; }
 small, .small { font-size: var(--text-caption); }
 .muted { color: var(--ink-2); }
@@ -219,6 +226,9 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .list { display: grid; gap: var(--space-2); }
 .row-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: var(--space-3) var(--space-4); min-height: var(--target); text-align: left; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); cursor: pointer; }
 .card .row-btn { margin-top: var(--space-2); }
+.row-btn > :first-child { flex: 1; min-width: 0; }
+.row-main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); }
+.row-btn > svg:last-child { --icon-size: 1rem; color: var(--ink-2); }
 
 /* ───────── Shell ───────── */
 .net-indicator { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); z-index: 50; animation: pulse 1s infinite; }
@@ -376,7 +386,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .dock { position: sticky; bottom: 0; margin-top: auto; padding: 1.2rem 0 calc(0.4rem + var(--inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 1.2rem); z-index: 5; }
 .dock.inline { position: static; background: none; padding-bottom: 0; }
 .next { position: relative; overflow: hidden; min-height: 3.4rem; font-size: var(--text-body); margin: 0; }
-.next .label { position: relative; }
+.next .label { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
 .next .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor; opacity: 0.25; animation: fill linear forwards; }
 @keyframes fill { to { width: 100%; } }
 
@@ -393,10 +403,8 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .kanji-examples { list-style: none; padding: 0; margin: var(--space-1) 0 0; display: grid; gap: var(--space-2); }
 .kanji-examples li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 
-.audio { display: inline-grid; place-items: center; flex: none; min-width: var(--target); min-height: var(--target); width: 2.9rem; height: 2.9rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); cursor: pointer; padding: 0; }
-.audio svg { width: 1.4rem; height: 1.4rem; }
-.audio.big { width: 5.5rem; height: 5.5rem; background: var(--accent-soft); border-color: transparent; }
-.audio.big svg { width: 2.4rem; height: 2.4rem; }
+.audio { display: inline-grid; place-items: center; flex: none; min-width: var(--target); min-height: var(--target); width: 2.9rem; height: 2.9rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); cursor: pointer; padding: 0; --icon-size: 1.4rem; }
+.audio.big { width: 5.5rem; height: 5.5rem; background: var(--accent-soft); border-color: transparent; --icon-size: 2.4rem; }
 
 .forms { margin: var(--space-3) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: var(--text-body); }
 .forms th { width: 7.5rem; color: var(--ink-2); font-weight: 500; }
