@@ -12,38 +12,10 @@ import (
 )
 
 func TestDefaultCatalogDegradesGracefully(t *testing.T) {
-	store, err := sqlite.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
-	}
-	t.Cleanup(func() { store.Close() })
-
-	cat := domain.DefaultCatalog()
-	quizzes := practice.BuildQuizzes(cat)
+	h, quizzes := newDefaultCatalogHandler(t)
 	if quizzes.Particle != nil || quizzes.Cloze != nil {
 		t.Fatalf("expected nil Particle/Cloze quizzes for DefaultCatalog, got %+v", quizzes)
 	}
-
-	h, err := newHandler(Params{
-		Quiz:          quizzes.Kana,
-		WordQuiz:      quizzes.Word,
-		VerbQuiz:      quizzes.Verb,
-		AdjectiveQuiz: quizzes.Adjective,
-		ParticleQuiz:  quizzes.Particle,
-		ClozeQuiz:     quizzes.Cloze,
-		KanjiQuiz:     quizzes.Kanji,
-		Scheduler:     practice.NewScheduler(store),
-		Courses:       store,
-		Catalog:       cat,
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
-	})
-	if err != nil {
-		t.Fatalf("newHandler: %v", err)
-	}
-	t.Cleanup(func() { h.sessions.Close() })
-	putSession(t, h.sessions, "test-session", 0)
 
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
@@ -85,4 +57,39 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	if wp := emptyHandler.wordPath(wordProgress{}, true, 10); wp.Show {
 		t.Errorf("wordPath with empty catalog.Show = true, want false")
 	}
+}
+
+// newDefaultCatalogHandler serves the built-in catalog alone, as a fresh
+// install with no Data Pack does, over an in-memory store.
+func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
+	t.Helper()
+	store, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
+	}
+	t.Cleanup(func() { store.Close() })
+
+	cat := domain.DefaultCatalog()
+	quizzes := practice.BuildQuizzes(cat)
+	h, err := newHandler(Params{
+		Quiz:          quizzes.Kana,
+		WordQuiz:      quizzes.Word,
+		VerbQuiz:      quizzes.Verb,
+		AdjectiveQuiz: quizzes.Adjective,
+		ParticleQuiz:  quizzes.Particle,
+		ClozeQuiz:     quizzes.Cloze,
+		KanjiQuiz:     quizzes.Kanji,
+		Scheduler:     practice.NewScheduler(store),
+		Courses:       store,
+		Catalog:       cat,
+		Allowlist:     NewAllowlist(""),
+		DevMode:       true,
+		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+	})
+	if err != nil {
+		t.Fatalf("newHandler: %v", err)
+	}
+	t.Cleanup(func() { h.sessions.Close() })
+	putSession(t, h.sessions, "test-session", 0)
+	return h, quizzes
 }

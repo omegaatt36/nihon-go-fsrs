@@ -8,6 +8,8 @@ export interface Word {
   Kana: string;
   Romaji: string;
   Simple: string;
+  /** Simple in English, for words whose Simple is in another language. */
+  SimpleEN?: string;
   English: string;
   ExampleJP: string;
   ExampleEN: string;

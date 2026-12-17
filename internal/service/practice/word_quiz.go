@@ -30,6 +30,8 @@ type WordQuestion struct {
 // WordQuiz generates four-choice vocabulary questions from a fixed word table.
 type WordQuiz struct {
 	words []domain.Word
+	// english shows meanings in English where a word has an English gloss (domain.Word.Gloss).
+	english bool
 }
 
 // WordPickFunc selects, from Generate's filtered pool, the index that becomes
@@ -69,7 +71,16 @@ func (q *WordQuiz) With(extra []domain.Word) *WordQuiz {
 	if len(extra) == 0 {
 		return q
 	}
-	return &WordQuiz{words: slices.Concat(q.words, extra)}
+	return &WordQuiz{words: slices.Concat(q.words, extra), english: q.english}
+}
+
+// InEnglish returns a quiz over q's words whose meaning prompts and options are
+// English where a word has an English gloss, or q itself when english is false.
+func (q *WordQuiz) InEnglish(english bool) *WordQuiz {
+	if !english || q.english {
+		return q
+	}
+	return &WordQuiz{words: q.words, english: true}
 }
 
 // Generate returns one randomized vocabulary question for the requested direction and set, falling back to
@@ -157,16 +168,16 @@ func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction do
 		}
 	}
 
-	picked := pickDistinctWordOptions(pool, direction, forced)
+	picked := q.pickDistinctWordOptions(pool, direction, forced)
 	correct := pool[picked[0]]
 
 	options := make([]string, 0, len(picked))
 	for _, idx := range picked {
-		options = append(options, wordOptionText(pool[idx], direction))
+		options = append(options, q.optionText(pool[idx], direction))
 	}
 	shuffleStrings(options)
 
-	prompt, answer := wordPromptAnswer(correct, direction)
+	prompt, answer := q.promptAnswer(correct, direction)
 	accepted := wordAccepted(correct, direction, answer)
 
 	return WordQuestion{
@@ -321,36 +332,37 @@ func filterHasAudio(words []domain.Word) []domain.Word {
 
 // pickDistinctWordOptions returns four pool indices whose rendered options are pairwise distinct, correct
 // answer first (pinned to forced when valid). Distractors bias toward mora-similar words (see similarWordIndices).
-func pickDistinctWordOptions(pool []domain.Word, direction domain.WordDirection, forced int) []int {
+func (q *WordQuiz) pickDistinctWordOptions(pool []domain.Word, direction domain.WordDirection, forced int) []int {
 	const k = 4
 	for range 8 {
 		correct := resolveCorrect(len(pool), forced)
-		similar := distinctFrom(pool, direction, correct, similarWordIndices(pool, correct))
+		similar := q.distinctFrom(pool, direction, correct, similarWordIndices(pool, correct))
 		idxs := pickNBiased(len(pool), k, correct, similar, maxSimilarDistractors)
 		seen := make(map[string]struct{}, k)
 		ok := true
 		for _, idx := range idxs {
-			if _, dup := seen[wordOptionText(pool[idx], direction)]; dup {
+			text := q.optionText(pool[idx], direction)
+			if _, dup := seen[text]; dup {
 				ok = false
 				break
 			}
-			seen[wordOptionText(pool[idx], direction)] = struct{}{}
+			seen[text] = struct{}{}
 		}
 		if ok {
 			return idxs
 		}
 	}
-	return pickDistinctFallback(pool, direction, k, forced)
+	return q.pickDistinctFallback(pool, direction, k, forced)
 }
 
 // distinctFrom drops the candidates whose option reads the same as the correct
 // word's (後 and 御 are both ご), and all but the first of any that read alike,
 // so a homophone in the similar tier can never fill a slot with a duplicate.
-func distinctFrom(pool []domain.Word, direction domain.WordDirection, correct int, candidates []int) []int {
-	seen := map[string]struct{}{wordOptionText(pool[correct], direction): {}}
+func (q *WordQuiz) distinctFrom(pool []domain.Word, direction domain.WordDirection, correct int, candidates []int) []int {
+	seen := map[string]struct{}{q.optionText(pool[correct], direction): {}}
 	out := make([]int, 0, len(candidates))
 	for _, idx := range candidates {
-		text := wordOptionText(pool[idx], direction)
+		text := q.optionText(pool[idx], direction)
 		if _, dup := seen[text]; dup {
 			continue
 		}
@@ -363,7 +375,7 @@ func distinctFrom(pool []domain.Word, direction domain.WordDirection, correct in
 // pickDistinctFallback returns k indices, correct first, whose options are pairwise
 // distinct, walking the pool in random order. With too few distinct options it
 // tops up with repeats, as the plain pickN did, so it always returns k indices.
-func pickDistinctFallback(pool []domain.Word, direction domain.WordDirection, k, forced int) []int {
+func (q *WordQuiz) pickDistinctFallback(pool []domain.Word, direction domain.WordDirection, k, forced int) []int {
 	correct := resolveCorrect(len(pool), forced)
 	order := make([]int, 0, len(pool)-1)
 	for i := range pool {
@@ -372,7 +384,7 @@ func pickDistinctFallback(pool []domain.Word, direction domain.WordDirection, k,
 		}
 	}
 	rand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
-	out := append([]int{correct}, distinctFrom(pool, direction, correct, order)...)
+	out := append([]int{correct}, q.distinctFrom(pool, direction, correct, order)...)
 	if len(out) >= k {
 		return out[:k]
 	}
@@ -419,10 +431,10 @@ func sharesEdgeMora(a, b []string) bool {
 	return a[0] == b[0] || a[len(a)-1] == b[len(b)-1]
 }
 
-func wordOptionText(w domain.Word, direction domain.WordDirection) string {
+func (q *WordQuiz) optionText(w domain.Word, direction domain.WordDirection) string {
 	switch direction {
 	case domain.WordReadingMeaning, domain.WordListening:
-		return w.Simple
+		return w.Gloss(q.english)
 	case domain.WordMeaningReading:
 		return w.Kanji
 	default:
@@ -430,23 +442,34 @@ func wordOptionText(w domain.Word, direction domain.WordDirection) string {
 	}
 }
 
-// wordAccepted lists every text a typed answer scores correct against.
+// wordAccepted lists every text an answer scores correct against. A meaning
+// answer takes the gloss in either language, so a learner who switches the
+// interface language mid-question is not marked wrong.
 func wordAccepted(w domain.Word, direction domain.WordDirection, answer string) []string {
-	if direction == domain.WordMeaningReading {
+	switch direction {
+	case domain.WordMeaningReading:
 		return append([]string{answer}, w.Alts...)
+	case domain.WordReadingMeaning, domain.WordListening:
+		accepted := []string{answer}
+		for _, gloss := range []string{w.Simple, w.SimpleEN} {
+			if gloss != "" && !slices.Contains(accepted, gloss) {
+				accepted = append(accepted, gloss)
+			}
+		}
+		return accepted
 	}
 	return []string{answer}
 }
 
-func wordPromptAnswer(w domain.Word, direction domain.WordDirection) (string, string) {
+func (q *WordQuiz) promptAnswer(w domain.Word, direction domain.WordDirection) (string, string) {
 	switch direction {
 	case domain.WordReadingMeaning:
-		return w.Kana, w.Simple
+		return w.Kana, w.Gloss(q.english)
 	case domain.WordMeaningReading:
-		return w.Simple, w.Kanji
+		return w.Gloss(q.english), w.Kanji
 	case domain.WordListening:
 		// The prompt is the audio clip, not visible text.
-		return "", w.Simple
+		return "", w.Gloss(q.english)
 	default:
 		return w.Kanji, w.Kana
 	}

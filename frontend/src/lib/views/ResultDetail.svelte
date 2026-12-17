@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
   import { kanaSpeech } from '../audio';
-  import { localizedAdjClass, localizedKanjiMeaning } from '../i18n';
+  import { localizedAdjClass, localizedKanjiMeaning, localizedWordGloss } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
   import WordDetail from '../components/WordDetail.svelte';
@@ -56,7 +56,7 @@
       <p class="label">{app.t('result.kanji.examples')}</p>
       <ul class="kanji-examples">
         {#each result.Examples as example}
-          <li><span lang="ja">{example.Kanji}（{example.Kana}）</span> <AudioButton audio={example.Audio} text={example.Kana} /> <Gloss text={example.Simple} inline /></li>
+          <li><span lang="ja">{example.Kanji}（{example.Kana}）</span> <AudioButton audio={example.Audio} text={example.Kana} /> <Gloss text={localizedWordGloss(example, app.locale)} inline /></li>
         {/each}
       </ul>
     {/if}

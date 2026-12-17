@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import { localizedWordGloss } from '../i18n';
   import type { Segment, Word } from '../models';
   import { parseRuby } from '../ruby';
   import AudioButton from './AudioButton.svelte';
@@ -29,7 +30,7 @@
     </div>
   {/if}
   {#if word.Level}<span class="chip">{word.Level}</span>{/if}
-  <p class="word-gloss"><Gloss text={word.Simple} /></p>
+  <p class="word-gloss"><Gloss text={localizedWordGloss(word, app.locale)} /></p>
   {#key word.Kana}<SpeakCheck text={word.Kanji || word.Kana} kana={word.Kana} />{/key}
   {#if !compact}
     {#if word.English}<details><summary>{app.t('word.dictionary')}</summary><p>{word.English}</p></details>{/if}

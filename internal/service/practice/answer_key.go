@@ -43,7 +43,7 @@ func (q *WordQuiz) Answer(key string, direction domain.WordDirection, stemOnly b
 		if w.ItemKey() != key {
 			continue
 		}
-		prompt, answer := wordPromptAnswer(w, direction)
+		prompt, answer := q.promptAnswer(w, direction)
 		question := WordQuestion{Direction: direction, Prompt: prompt, Answer: answer, Word: w}
 		if direction == domain.WordKanjiReading {
 			if affixes, ok := domain.SplitAffixes(w.Kanji, w.Kana); ok {

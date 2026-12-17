@@ -16,6 +16,7 @@ import {
   localizedReviewLabel,
   localizedTrackShort,
   localizedWeekday,
+  localizedWordGloss,
   normalizeLocalePref,
 } from '../src/lib/i18n.ts';
 import { optionsOf } from '../src/lib/settings.ts';
@@ -119,4 +120,12 @@ test('localized helper functions adapt tracks, weekdays, review labels, adjectiv
   assert.equal(custom.name, 'My Feed');
 
   assert.equal(localizedFeedWarning('來源暫時無法更新，請稍後重試。', 'en'), 'Feed temporarily unavailable; please try again later.');
+});
+
+test('localizedWordGloss shows the English gloss in English and keeps Simple otherwise', () => {
+  const money = { Simple: '[名]錢', SimpleEN: '[n] money' };
+  assert.equal(localizedWordGloss(money, 'en'), '[n] money');
+  assert.equal(localizedWordGloss(money, 'zh-TW'), '[名]錢');
+  assert.equal(localizedWordGloss({ Simple: '[n] mountain' }, 'en'), '[n] mountain');
+  assert.equal(localizedWordGloss({ Simple: '[名]山', SimpleEN: '' }, 'en'), '[名]山');
 });

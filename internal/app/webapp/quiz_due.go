@@ -140,7 +140,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			return
 		}
 		direction := domain.WordDirection(due.Direction).Default()
-		wq, ok := h.learnerWordQuiz(r.Context(), userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
+		wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
 		if !ok {
 			// The focused word is known-marked or the pool shrank below
 			// four — degrade to the queue's nothing-due state.

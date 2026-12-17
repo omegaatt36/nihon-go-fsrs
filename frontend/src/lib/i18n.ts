@@ -121,6 +121,14 @@ export function localizedKanjiMeaning(kanji: { Meaning: string; MeaningEN: strin
 }
 
 /**
+ * Short gloss of a word in the interface language: the English gloss in English
+ * when the word has one, else the gloss it was written with.
+ */
+export function localizedWordGloss(word: { Simple: string; SimpleEN?: string }, locale: Locale): string {
+  return locale === 'en' && word.SimpleEN ? word.SimpleEN : word.Simple;
+}
+
+/**
  * Gloss shown on a kanji prompt before answering: strips any clause that
  * contains the answer character itself so Chinese meanings like "山" or "日；太陽"
  * never leak the kanji to pick or write.

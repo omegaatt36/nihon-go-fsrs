@@ -58,7 +58,7 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 				Surface:    lemma.Surface,
 				Kanji:      word.Kanji,
 				Kana:       word.Kana,
-				Summary:    browseSummary(word),
+				Summary:    browseSummary(word, requestLocale(r) == "en"),
 				Level:      word.Level,
 				DetailHref: "/ui/browse/item?key=" + url.QueryEscape(key),
 			})

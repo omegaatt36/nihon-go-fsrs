@@ -65,7 +65,7 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		}
 		filter, set = courseFilter, domain.SetAllWords
 	}
-	wq, ok := h.learnerWordQuiz(r.Context(), userID).GeneratePlanned(direction, set, filter, pick)
+	wq, ok := h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pick)
 	if !ok {
 		// Nothing eligible: either today's new-item slots are spent, or known
 		// marks emptied the pool. Never a random pick over excluded words.
@@ -148,7 +148,7 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
 	input := InputMode(r.PostFormValue("input"))
-	q, ok := h.learnerWordQuiz(r.Context(), userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
+	q, ok := h.learnerWordQuiz(r, userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return

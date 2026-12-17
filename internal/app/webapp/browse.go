@@ -16,7 +16,8 @@ import (
 const browsePageSize = 50
 
 // browseRowView holds one word entry for the browse list. The summary shows
-// Simple and falls back to English when a word lacks a Chinese gloss.
+// the short gloss in the interface language (domain.Word.Gloss) and falls back
+// to English when a word has no short gloss.
 type browseRowView struct {
 	Kanji     string
 	Kana      string
@@ -102,13 +103,14 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	start := (page - 1) * browsePageSize
 	end := min(start+browsePageSize, len(matched))
 
+	english := requestLocale(r) == "en"
 	rows := make([]browseRowView, 0, end-start)
 	for _, w := range matched[start:end] {
 		r, practiced := retention[w.ItemKey()]
 		rows = append(rows, browseRowView{
 			Kanji:      w.Kanji,
 			Kana:       w.Kana,
-			Summary:    browseSummary(w),
+			Summary:    browseSummary(w, english),
 			Level:      string(w.Level),
 			Practiced:  practiced,
 			Percent:    int(r * 100),
@@ -164,9 +166,9 @@ func browseMatches(w domain.Word, set domain.WordSet, query, band string, retent
 	return true
 }
 
-func browseSummary(w domain.Word) string {
-	if w.Simple != "" {
-		return w.Simple
+func browseSummary(w domain.Word, english bool) string {
+	if gloss := w.Gloss(english); gloss != "" {
+		return gloss
 	}
 	return w.English
 }

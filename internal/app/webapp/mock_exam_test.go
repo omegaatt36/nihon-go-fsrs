@@ -83,7 +83,7 @@ func TestMockExamSectionsFollowData(t *testing.T) {
 		t.Fatalf("sections %v missing %v, want %v with nothing missing", got, exam.Missing, want)
 	}
 
-	words, _ := mockExamViews(practice.MockExam{Questions: []practice.MockQuestion{{Section: practice.MockKanjiReading}}})
+	words, _ := mockExamViews(practice.MockExam{Questions: []practice.MockQuestion{{Section: practice.MockKanjiReading}}}, false)
 	if !slices.Equal(words.Missing, []string{string(practice.MockOrthography), string(practice.MockContext), string(practice.MockGrammar)}) {
 		t.Errorf("missing = %v", words.Missing)
 	}
