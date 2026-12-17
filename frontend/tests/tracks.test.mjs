@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lessonRange, pickTrack } from '../src/lib/tracks.ts';
+import { lessonRange, pickTrack, planInputs } from '../src/lib/tracks.ts';
 
 const tracks = [{ ID: 'n5' }, { ID: 'n4' }, { ID: 'course:3' }];
 
@@ -22,4 +22,18 @@ test('no tracks shows none', () => {
 test('lesson range names the lessons a cumulative review covers', () => {
   assert.equal(lessonRange(1), '1');
   assert.equal(lessonRange(4), '1–4');
+});
+
+test('the plan counts due cards only in the kinds the learner reviews', () => {
+  const home = {
+    Cards: [
+      { Kind: 'kana', Due: { Show: true, Count: 4 } },
+      { Kind: 'vocab', Due: { Show: true, Count: 3 } },
+      { Kind: 'kanji', Due: { Show: false, Count: 9 } },
+    ],
+    Tracks: tracks,
+    DefaultTrack: 'n4',
+    LearningState: 'new',
+  };
+  assert.deepEqual(planInputs(home, ['vocab', 'kanji'], ''), { track: { ID: 'n4' }, due: 3, beginner: true });
 });
