@@ -734,7 +734,7 @@ try {
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /^1\s*\/\s*10$/, 'reloading mid-round should continue the round');
   await goto('/ui/home');
   await waitText('接著上次的練習');
-  assert.equal(await evaluate('[...document.querySelectorAll("main .primary")].filter(e => e.getClientRects().length).length'), 1, 'an unfinished round should hold the only main button');
+  assert.equal(await evaluate('[...document.querySelectorAll("main .primary")].filter(e => e.checkVisibility()).length'), 1, 'an unfinished round should hold the only main button');
   assert.ok(await evaluate('document.querySelector(".resume .primary") !== null && document.querySelector(".day .primary") === null'), 'the plan should give way to the unfinished round');
   await click('.resume .primary');
   await waitText('我不知道');

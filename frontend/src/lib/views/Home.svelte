@@ -44,6 +44,7 @@
   {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}><Icon name="streak" />{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
+<!-- An unfinished round takes the one main button; everything else picks up after it. -->
 {#if app.unfinished}
   {@const round = app.unfinished.session}
   <section class="card resume" aria-labelledby="resume-title">
@@ -55,7 +56,6 @@
 {/if}
 
 {#if data.Day}
-  <!-- An unfinished round keeps the one main button; the plan picks up after it. -->
   <LearningDay day={data.Day} {track} due={reviewDue} beginner={plan.beginner} quiet={!!app.unfinished} />
 {/if}
 
@@ -65,7 +65,7 @@
     {#if !data.Day}
       <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
       <p class="hint">{app.t('home.due.hint')}</p>
-      <button class="btn primary block" disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
+      <button class="btn block" class:primary={!app.unfinished} disabled={app.pending || reviewDue === 0} onclick={() => app.startReview()}>{app.t('home.due.start')}</button>
     {/if}
     {#if reviewScope}
       <details class="review-scope">
@@ -126,7 +126,7 @@
             <span style:width="{percent(w.Learned, w.Total)}%"></span>
           </div>
           <p class="hint">{app.t('home.track.wordsHint', { learning: w.Learning, unseen: w.Unseen })}{#if w.DaysLeft > 0}{app.t('home.track.wordsHintDays', { days: w.DaysLeft })}{/if}</p>
-          <button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>{app.t('home.track.continueWords', { level: w.Label })}</button>
+          <button class="btn block" class:primary={!data.Day && !app.unfinished} disabled={app.pending} onclick={() => app.startWordPath(w.Set)}>{app.t('home.track.continueWords', { level: w.Label })}</button>
         {/if}
       {:else if track.Course}
         {@const c = track.Course}
@@ -146,7 +146,7 @@
             <p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>
           {/if}
           <div class="actions">
-            {#if !(data.Day && c.Today?.length)}<button class="btn block" class:primary={!data.Day} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>{/if}
+            {#if !(data.Day && c.Today?.length)}<button class="btn block" class:primary={!data.Day && !app.unfinished} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>{/if}
             {#if c.CurrentLesson > 1}<button class="btn block" disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson)}>{app.t('home.course.reviewRange', { range: lessonRange(c.CurrentLesson) })}</button>{/if}
           </div>
         {:else}
@@ -169,7 +169,7 @@
   <section class="card kana-start">
     <p class="hero-count">{app.t('home.kanaStart.title')}</p>
     <p class="hint">{app.t('home.kanaStart.hint')}</p>
-    <button class="btn block" class:primary={!track} disabled={app.pending} onclick={() => app.startHiragana()}>{app.t('home.kanaStart.button')}</button>
+    <button class="btn block" class:primary={!track && !app.unfinished} disabled={app.pending} onclick={() => app.startHiragana()}>{app.t('home.kanaStart.button')}</button>
   </section>
 {/if}
 
