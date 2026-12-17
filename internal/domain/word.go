@@ -142,10 +142,13 @@ func (d WordDirection) Default() WordDirection {
 // Word is a vocabulary entry: kanji spelling, kana reading, Hepburn romaji, short gloss, long definition,
 // example sentence pair, optional audio filename, and the JLPT level.
 type Word struct {
-	Kanji          string
-	Kana           string
-	Romaji         string
-	Simple         string
+	Kanji  string
+	Kana   string
+	Romaji string
+	Simple string
+	// SimpleEN is Simple in English, for words whose Simple is in another language: the English
+	// interface shows it in Simple's place. Simple alone drives the verb and adjective classification.
+	SimpleEN       string `json:",omitempty"`
 	English        string
 	ExampleJP      string
 	ExampleEN      string
@@ -161,6 +164,15 @@ type Word struct {
 	// high) and n falls after the n-th mora (1 is high first). Two numbers mean two accepted accents. Empty
 	// when the deck carries none. A number past the last mora is a deck error the renderer ignores.
 	Pitch []int
+}
+
+// Gloss returns the short gloss for the interface language: SimpleEN in English when the word has one,
+// else Simple, so a word without an English gloss keeps the meaning it has.
+func (w Word) Gloss(english bool) string {
+	if english && w.SimpleEN != "" {
+		return w.SimpleEN
+	}
+	return w.Simple
 }
 
 // HasKanji reports whether w supports a kanji→reading question (see

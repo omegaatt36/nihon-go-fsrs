@@ -23,7 +23,7 @@ to `N1`.
 
 | File | Shape | Purpose |
 |---|---|---|
-| `words.json` | Array of words: `Kanji`, `Kana`, `Romaji`, `Simple`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch` | Vocabulary, merged with the built-in words. On the same `Kanji` and `Kana`, the pack wins. |
+| `words.json` | Array of words: `Kanji`, `Kana`, `Romaji`, `Simple`, `SimpleEN`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch` | Vocabulary, merged with the built-in words. On the same `Kanji` and `Kana`, the pack wins. |
 | `kanji.json` | Array of kanji: `Char`, `On`, `Kun`, `Meaning`, `MeaningEN`, `Strokes`, `Level` | Kanji drill pool, ahead of the built-in kanji. An entry without a gloss or level keeps the built-in one. |
 | `particles.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation` | Particle drill. `Key` is the source word's `Kanji` and `Kana` joined by a tab. |
 | `cloze.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation` | Sentence cloze drill. `KanjiBlank` says whether `Answer` is the kanji spelling. |
@@ -51,6 +51,9 @@ to `N1`.
   `vk`, `vs-i`, `動1`, `動2`, `自動` or `他動`; い-adjectives with `i-adj` or
   `イ形`; な-adjectives with `na-adj` or `ナ形`. An `English` gloss starting
   with `to ` also marks a verb.
+- `SimpleEN` is optional: an English `Simple` for a pack whose `Simple` is in
+  another language. The English interface shows it in place of `Simple`, which
+  alone still decides the conjugation drills.
 - `ExampleJP` writes furigana as `漢字[かんじ]`, and `ExampleEN` is its
   translation, in whatever language the pack uses.
 - `Audio` is an mp3 file name in the audio folder.

@@ -10,6 +10,7 @@ Traditional Chinese (`zh-TW`).
 | Web interface | `frontend/src/lib/locales/en.json`, `zh-TW.json` | [Hosted Weblate](https://hosted.weblate.org/projects/nihon-go-fsrs/), component "Web UI" |
 | Telegram bot messages | `internal/app/bot/text.go` | Pull requests only |
 | Server error messages | Go handlers in `internal/app/webapp` | Pull requests only |
+| Built-in word meanings (`Simple` in Chinese, `SimpleEN` in English) | `internal/domain/starter_words.go` | Pull requests only |
 
 The web catalogs are flat JSON objects. Placeholders are written `{name}`.
 `npm --prefix frontend run test` checks that every catalog has the same keys,

@@ -158,7 +158,7 @@ func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
 		set = domain.SetN5
 	}
 	exam := h.mockExams.Build(set)
-	view, ticket := mockExamViews(exam)
+	view, ticket := mockExamViews(exam, requestLocale(r) == "en")
 	if len(ticket.Items) > 0 {
 		ticket.Issued = time.Now().Unix()
 		token, err := h.sealMockTicket(ticket)
@@ -174,7 +174,8 @@ func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
 }
 
 // mockExamViews splits an exam into what the page shows and what the token keeps.
-func mockExamViews(exam practice.MockExam) (mockExamView, mockTicket) {
+// The token keeps each word's gloss in English when english is set.
+func mockExamViews(exam practice.MockExam, english bool) (mockExamView, mockTicket) {
 	view := mockExamView{Set: string(exam.Set)}
 	ticket := mockTicket{Set: string(exam.Set)}
 	present := map[practice.MockSection]bool{}
@@ -189,7 +190,7 @@ func mockExamViews(exam practice.MockExam) (mockExamView, mockTicket) {
 		ticket.Items = append(ticket.Items, mockTicketItem{
 			Section: section, Prompt: q.Prompt, Answer: q.Answer,
 			Kind: string(q.Kind), Key: q.Key, Direction: q.Direction,
-			Spelling: q.Word.Kanji, Reading: q.Word.Kana, Gloss: q.Word.Simple,
+			Spelling: q.Word.Kanji, Reading: q.Word.Kana, Gloss: q.Word.Gloss(english),
 		})
 	}
 	for _, plan := range practice.MockPlan {

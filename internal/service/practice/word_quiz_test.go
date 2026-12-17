@@ -697,3 +697,62 @@ func TestWordQuizHomophoneNeverDuplicates(t *testing.T) {
 		}
 	}
 }
+
+func TestWordQuizInEnglish(t *testing.T) {
+	words := []domain.Word{
+		{Kanji: "お金", Kana: "おかね", Simple: "[名]錢", SimpleEN: "[n] money", Level: domain.LevelN5},
+		{Kanji: "花", Kana: "はな", Simple: "[名]花", SimpleEN: "[n] flower", Level: domain.LevelN5},
+		{Kanji: "箱", Kana: "はこ", Simple: "[名]箱子", SimpleEN: "[n] box", Level: domain.LevelN5},
+		{Kanji: "本", Kana: "ほん", Simple: "[名]書", Level: domain.LevelN5},
+	}
+	quiz := NewWordQuiz(words)
+	tests := []struct {
+		name    string
+		english bool
+		key     string
+		want    string
+	}{
+		{"english gloss in english", true, "お金\tおかね", "[n] money"},
+		{"chinese gloss in chinese", false, "お金\tおかね", "[名]錢"},
+		{"chinese gloss without an english one", true, "本\tほん", "[名]書"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			q := quiz.InEnglish(tt.english).Generate(domain.WordReadingMeaning, domain.SetN5, FocusWordPicker(tt.key))
+			if q.Answer != tt.want || !slices.Contains(q.Options, tt.want) {
+				t.Fatalf("answer %q options %v, want %q among them", q.Answer, q.Options, tt.want)
+			}
+			for _, option := range q.Options {
+				for _, w := range words {
+					if w.SimpleEN != "" && option == w.Gloss(!tt.english) {
+						t.Errorf("option %q is in the other language", option)
+					}
+				}
+			}
+			prompt := quiz.InEnglish(tt.english).Generate(domain.WordMeaningReading, domain.SetN5, FocusWordPicker(tt.key))
+			if prompt.Prompt != tt.want {
+				t.Errorf("meaning prompt = %q, want %q", prompt.Prompt, tt.want)
+			}
+		})
+	}
+}
+
+// A meaning answer scores in either language, so switching the interface
+// language between question and answer does not mark the learner wrong.
+func TestWordQuizAnswerAcceptsBothGlosses(t *testing.T) {
+	words := []domain.Word{
+		{Kanji: "お金", Kana: "おかね", Simple: "[名]錢", SimpleEN: "[n] money", Level: domain.LevelN5},
+		{Kanji: "花", Kana: "はな", Simple: "[名]花", Level: domain.LevelN5},
+		{Kanji: "箱", Kana: "はこ", Simple: "[名]箱子", Level: domain.LevelN5},
+		{Kanji: "本", Kana: "ほん", Simple: "[名]書", Level: domain.LevelN5},
+	}
+	for _, english := range []bool{false, true} {
+		q, ok := NewWordQuiz(words).InEnglish(english).Answer("お金\tおかね", domain.WordReadingMeaning, false)
+		if !ok {
+			t.Fatal("Answer did not find the word")
+		}
+		if want := []string{words[0].Gloss(english), words[0].Gloss(!english)}; !slices.Equal(q.Accepted, want) {
+			t.Errorf("english=%v: Accepted = %v, want %v", english, q.Accepted, want)
+		}
+	}
+}

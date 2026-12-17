@@ -41,6 +41,79 @@ func TestStarterWords(t *testing.T) {
 	}
 }
 
+// Every starter word reads in English in the English interface: a known POS
+// tag and an English gloss with no Chinese or Japanese in it.
+func TestStarterWordsEnglishGloss(t *testing.T) {
+	cjk := regexp.MustCompile(`[\p{Han}\p{Hiragana}\p{Katakana}]`)
+	for _, w := range StarterWords {
+		tags, text, ok := strings.Cut(strings.TrimPrefix(w.SimpleEN, "["), "] ")
+		if !ok || tags == "" || text != w.English {
+			t.Errorf("%s: SimpleEN %q does not hold a tag and English %q", w.Kanji, w.SimpleEN, w.English)
+		}
+		if w.English == "" || cjk.MatchString(w.English) {
+			t.Errorf("%s: English gloss %q is empty or not English", w.Kanji, w.English)
+		}
+	}
+}
+
+// Words a learner tells apart by meaning in Chinese stay apart in English, so
+// a meaning-to-kanji prompt never fits two of its options.
+func TestStarterWordsEnglishGlossesDistinct(t *testing.T) {
+	seen := map[string]Word{}
+	for _, w := range StarterWords {
+		if prev, dup := seen[w.SimpleEN]; dup && prev.Simple != w.Simple {
+			t.Errorf("%s and %s share the English gloss %q", prev.Kanji, w.Kanji, w.SimpleEN)
+		}
+		seen[w.SimpleEN] = w
+	}
+}
+
+func TestEnglishTags(t *testing.T) {
+	tests := []struct {
+		tag, kana, want string
+	}{
+		{"名", "おかね", "n"},
+		{"他動1", "のむ", "v5・vt"},
+		{"自動2", "はれる", "v1・vi"},
+		{"他動3", "もってくる", "vk・vt"},
+		{"自動3", "うんてんする", "vs-i・vi"},
+		{"名•他動3", "はいけん", "n・suru"},
+		{"副•自動3", "びっくり", "adv・suru"},
+		{"名•ナ形", "ひつよう", "n・na-adj"},
+		{"寒暄", "ありがとう", "exp"},
+		{"不明", "なに", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tag, func(t *testing.T) {
+			if got := englishTags(tt.tag, tt.kana); got != tt.want {
+				t.Errorf("englishTags(%q, %q) = %q, want %q", tt.tag, tt.kana, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWordGloss(t *testing.T) {
+	both := Word{Simple: "[名]錢", SimpleEN: "[n] money"}
+	chineseOnly := Word{Simple: "[名]書"}
+	tests := []struct {
+		name    string
+		word    Word
+		english bool
+		want    string
+	}{
+		{"english with an English gloss", both, true, "[n] money"},
+		{"chinese with an English gloss", both, false, "[名]錢"},
+		{"english without an English gloss", chineseOnly, true, "[名]書"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.word.Gloss(tt.english); got != tt.want {
+				t.Errorf("Gloss(%v) = %q, want %q", tt.english, got, tt.want)
+			}
+		})
+	}
+}
+
 // (Kanji, Kana) uniqueness backs a stable item key and must hold independent
 // of Romaji or Level.
 func TestStarterWordsKanjiKanaUnique(t *testing.T) {

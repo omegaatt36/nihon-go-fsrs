@@ -12,7 +12,7 @@ example kanji to reading, and reading to meaning).
 | Drill | Question and answer | Data |
 |---|---|---|
 | Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from an audio pack or `kana-audio.json` when present, otherwise browser speech synthesis. |
-| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening | About 200 built-in words, merged with a pack's `words.json` |
+| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening | About 200 built-in words with original English and Chinese meanings, merged with a pack's `words.json` |
 | Verb conjugation | Dictionary form to ます, て, た, ない, potential, volitional, ば, passive and causative forms | Rule-derived from the loaded verbs |
 | Adjective conjugation | い and な adjectives to negative, past, past negative, て, adverbial and conditional | Rule-derived from the loaded adjectives |
 | Numbers and counters | A written number to its reading, such as `3本` to `さんぼん` | Built-in rules |
@@ -135,7 +135,8 @@ that opens the app, to learners who turned reminders on in the app's settings.
 
 The interface is in English and Traditional Chinese. The language comes from
 the learner's choice, then Telegram's language, then the browser, and is kept
-across sessions. See [Translation](translation.md).
+across sessions. Built-in words show their English meaning in the English
+interface; a pack word shows the meaning the pack wrote. See [Translation](translation.md).
 
 ## Telegram Mini App
 
