@@ -257,6 +257,9 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .hero summary { color: inherit; opacity: 0.85; }
 .review-scope { margin: var(--space-2) 0 0; }
 .day-note { margin: 0 0 var(--space-2); color: var(--ink-2); font-size: var(--text-label); }
+.resume { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.resume h2 { margin: 0; font-size: var(--text-heading); }
+.resume .hint, .resume .text-link { margin: 0; }
 .focus .track { margin: 0; }
 .track-picker { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .track-picker button { min-height: var(--target); padding: var(--space-1) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-caption); font-weight: 600; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }

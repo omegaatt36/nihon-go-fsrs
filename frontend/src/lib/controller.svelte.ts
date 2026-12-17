@@ -19,6 +19,7 @@ import {
 import {
   type BrowseItemData,
   type Bootstrap,
+  type HomeData,
   type Envelope,
   type Kind,
   type Labels,
@@ -32,6 +33,7 @@ import {
 } from './models.ts';
 import { navigationState, withNavigationState } from './navigation.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
+import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { Session } from './session.ts';
 import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
@@ -70,6 +72,8 @@ class App {
   audioState = $state.raw<AudioState>({ status: 'idle', audio: '', text: '', rate: 1 });
   listeningReady = $state(false);
   answerToRetry = $state<string | null>(null);
+  /** Today's round that was left before its summary, offered on the home screen. */
+  unfinished = $state.raw<RoundSnapshot | undefined>();
   retryQueued = $state(false);
   private draining = $state(false);
   /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
@@ -80,6 +84,8 @@ class App {
   private tg: TelegramWebApp | null = null;
   private session = new Session();
   private dailyLimit = $state<number | undefined>();
+  /** The last round came from today's plan, so its summary leads back into the plan. */
+  private planRound = $state(false);
   private sessionHref = '';
   private dueSkipped = new Set<string>();
   private answerRequestID = '';
@@ -141,6 +147,14 @@ class App {
 
   get isRetry(): boolean {
     return this.retrying;
+  }
+
+  get fromPlan(): boolean {
+    return this.planRound;
+  }
+
+  private get account(): string {
+    return this.config?.UserID ?? '';
   }
 
   stopAudio = (): void => this.player.stop();
@@ -289,6 +303,7 @@ class App {
 
   private adoptPreferences(data: Bootstrap): void {
     const pending = this.preferenceSync.attach(data.UserID ?? '');
+    this.unfinished = loadRound(data.UserID ?? '');
     const preserved = this.applyPreferences(pending ? { Settings: pending.settings, Prefs: pending.prefs } : data.Preferences);
     this.preLoginLocale = null;
     if (pending) this.retryPreferences();
@@ -309,6 +324,7 @@ class App {
   switchAccount(): void {
     this.accountGeneration++;
     this.preferenceSync.detach();
+    this.unfinished = undefined;
     this.pending = false;
     this.locationQueued = false;
     this.loggedIn = false;
@@ -453,7 +469,10 @@ class App {
     }
     const home = location.pathname === '/ui' || location.pathname === '/ui/';
     const path = home ? HOME : location.pathname + location.search;
-    if (this.loggedIn && path.startsWith('/ui/quiz')) await this.start(path, 'none');
+    if (this.loggedIn && path.startsWith('/ui/quiz')) {
+      // Reloading mid-round lands on the question's page; that continues the round rather than restarting it.
+      if (this.unfinished?.url !== path || !(await this.resumeRound('none'))) await this.start(path, 'none');
+    }
     else if (await this.request(path)) window.scrollTo(0, navigationState(globalThis.history.state).scroll);
   }
 
@@ -501,6 +520,7 @@ class App {
     this.resetSession(href);
     href = this.sessionHref;
     if (!(await this.request(href, undefined, history))) return;
+    this.forgetRound();
     const s = this.screen;
     // The server names the URL that serves the next question; retries must not replace it.
     if (s.view === 'question') this.sessionHref = s.data.NextHref || href;
@@ -569,16 +589,67 @@ class App {
     this.session.record(now.data.Correct === true, missOf(s.kind, s.data), this.retrying);
     this.retryQueued = this.session.hasRetry(missOf(s.kind, s.data));
     this.tally = { total: this.session.total, correct: this.session.correct, streak: this.session.streak };
+    this.keepRound();
     haptic(this.tg, now.data.Correct === true);
   }
 
-  async next(): Promise<void> {
+  private keepRound(): void {
+    if (!this.loggedIn) return;
+    const round: RoundSnapshot = {
+      href: this.sessionHref,
+      url: location.pathname + location.search,
+      limit: this.dailyLimit,
+      session: this.session.snapshot(),
+      skipped: [...this.dueSkipped],
+      day: localDay(),
+    };
+    saveRound(this.account, round);
+    this.unfinished = round;
+  }
+
+  private forgetRound(): void {
+    clearRound(this.account);
+    this.unfinished = undefined;
+  }
+
+  /** Brings back today's unfinished round; returns false when there is none left to bring back. */
+  private restoreRound(): boolean {
+    const round = loadRound(this.account);
+    if (!round) {
+      this.forgetRound();
+      return false;
+    }
+    this.dailyLimit = round.limit;
+    this.session = Session.restore(round.session);
+    this.tally = { total: this.session.total, correct: this.session.correct, streak: this.session.streak };
+    this.dueSkipped = new Set(round.skipped);
+    this.sessionHref = round.href;
+    this.retrying = false;
+    this.draining = false;
+    return true;
+  }
+
+  /** Continues the round that was left before its summary; false when there was none to continue. */
+  async resumeRound(history: History = 'push'): Promise<boolean> {
+    if (this.pending || !this.restoreRound()) return false;
+    if (this.roundDone) await this.end();
+    else await this.next(history);
+    return true;
+  }
+
+  /** Ends the round that was left before its summary and shows that summary. */
+  async finishRound(): Promise<void> {
+    if (this.pending || !this.restoreRound()) return;
+    await this.end();
+  }
+
+  async next(history: History = 'replace'): Promise<void> {
     if (this.pending) return;
     if (this.roundDone) return this.end();
     // At the round limit, finish pending reinforcement without counting it as new work.
     const retry = this.session.nextRetry(this.firstAttemptsDone);
     const href = retry ? retryHref(retry, this.settings) : this.withDueExclusions(this.sessionHref || '/ui/quiz');
-    const ok = await this.request(href, undefined, 'replace');
+    const ok = await this.request(href, undefined, history);
     if (ok) this.retrying = !!retry;
     if (!ok && retry) this.session.restoreRetry(retry);
     // The due queue can run dry mid-round; the round still deserves its summary.
@@ -621,7 +692,18 @@ class App {
       body.append('miss_key', miss.key);
       body.append('miss_direction', miss.direction);
     }
-    await this.request('/ui/summary', body, 'replace', HOME);
+    this.planRound = this.dailyLimit !== undefined;
+    if (await this.request('/ui/summary', body, 'replace', HOME)) this.forgetRound();
+  }
+
+  /** Today's plan as it stands now, for the summary of a plan round; undefined when it cannot be read. */
+  async planToday(): Promise<HomeData | undefined> {
+    try {
+      const envelope = await api(HOME);
+      return envelope.view === 'home' ? envelope.data : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   // ---- forms and actions ----

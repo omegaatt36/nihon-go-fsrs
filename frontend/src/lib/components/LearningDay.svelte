@@ -4,7 +4,9 @@
   import type { CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
 
-  let { day, track, due, beginner }: { day: NonNullable<HomeData['Day']>; track: Track | undefined | null; due: number; beginner: boolean } = $props();
+  // quiet leaves the main button to another action on the screen, such as an unfinished round;
+  // open tells the screen whether a step is left, so it can take the main button back once none is.
+  let { day, track, due, beginner, quiet = false, open = $bindable(false) }: { day: NonNullable<HomeData['Day']>; track: Track | undefined | null; due: number; beginner: boolean; quiet?: boolean; open?: boolean } = $props();
 
   const goal = 5;
   function practiceHref() {
@@ -80,6 +82,7 @@
   });
   const done = $derived(steps.filter(s => s.count >= s.goal).length);
   const next = $derived(steps.find(s => s.count < s.goal));
+  $effect(() => { open = !!next; });
 </script>
 
 <section class="card day" aria-labelledby="learning-day">
@@ -98,7 +101,7 @@
     </button>
   {/each}
   {#if next}
-    <button class="btn primary block" disabled={app.pending} onclick={next.run}>{app.t(next.count ? 'home.day.start' : 'home.day.begin', { name: next.name })}</button>
+    <button class="btn block" class:primary={!quiet} disabled={app.pending} onclick={next.run}>{app.t(next.count ? 'home.day.start' : 'home.day.begin', { name: next.name })}</button>
   {:else}
     <strong role="status">✓ {app.t('home.day.complete')}</strong>
   {/if}

@@ -48,3 +48,23 @@ test('a retry request failure can restore the selected retry', () => {
   session.restoreRetry(retry);
   assert.deepEqual(session.nextRetry(true), item);
 });
+
+test('a restored session keeps its score, misses and pending retries', () => {
+  const session = new Session();
+  session.record(false, item);
+  session.record(true, other('い'));
+  session.record(false, other('う'));
+  session.record(true, other('え'));
+  assert.deepEqual(session.nextRetry(), item);
+
+  const restored = Session.restore(JSON.parse(JSON.stringify(session.snapshot())));
+  assert.equal(restored.total, 4);
+  assert.equal(restored.correct, 2);
+  assert.equal(restored.streak, 1);
+  assert.deepEqual([...restored.misses.values()], [item, other('う')]);
+  assert.equal(restored.pendingRetries, 1);
+  // A miss already retried before the reload is not queued a second time.
+  restored.record(false, item);
+  assert.equal(restored.hasRetry(item), false);
+  assert.deepEqual(restored.nextRetry(true), other('う'));
+});

@@ -227,9 +227,15 @@ try {
   await click('.day .primary');
   await waitText('我不知道');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*5/);
+  await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
+  await waitText('答對了');
   await click('[aria-label="結束本回合"]');
+  await waitText('本回合結算');
+  await until(() => evaluate('!!document.querySelector(".summary .day .primary")'), 'a plan round summary should lead to the plan\'s next step');
+  assert.equal(await evaluate('document.querySelectorAll(".summary .primary").length'), 1, 'summary should keep one main button');
+  await clickText('回首頁');
   await waitText('今日學習計畫');
-  console.log('PASS mobile home widths and five-question daily entry');
+  console.log('PASS mobile home widths, five-question daily entry and plan round summary');
 
   await clickText('日文閱讀');
   await waitText('N5 分級短文');
@@ -718,6 +724,28 @@ try {
     await clickText('下一題');
   }
   console.log('PASS furigana on a kanji correction');
+
+  await goto('/ui/quiz?kind=kana&mode=hiragana&direction=forward&set=seion&input=choice');
+  await waitText('我不知道');
+  await clickText('我不知道');
+  await waitText('先記起來');
+  await reload();
+  await waitText('我不知道');
+  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /^1\s*\/\s*10$/, 'reloading mid-round should continue the round');
+  await goto('/ui/home');
+  await waitText('接著上次的練習');
+  assert.equal(await evaluate('[...document.querySelectorAll("main .primary")].filter(e => e.getClientRects().length).length'), 1, 'an unfinished round should hold the only main button');
+  assert.ok(await evaluate('document.querySelector(".resume .primary") !== null && document.querySelector(".day .primary") === null'), 'the plan should give way to the unfinished round');
+  await click('.resume .primary');
+  await waitText('我不知道');
+  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /^1\s*\/\s*10$/, 'resumed round lost its tally');
+  await click('[aria-label="結束本回合"]');
+  await waitText('本回合結算');
+  assert.match(await evaluate('document.querySelector(".score-ring").textContent'), /0\s*\/\s*1/, 'summary of a resumed round lost its first answer');
+  await clickText('回首頁');
+  await waitText('今日學習計畫');
+  assert.equal(await evaluate('document.querySelector(".resume")'), null, 'a finished round should not be offered again');
+  console.log('PASS resume an interrupted round after a reload and from home');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {

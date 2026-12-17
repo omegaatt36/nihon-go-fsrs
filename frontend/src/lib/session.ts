@@ -4,6 +4,17 @@ function cardKey(miss: Miss): string {
   return JSON.stringify([miss.kind, miss.key, miss.direction]);
 }
 
+/** A round's progress in plain data, so an interrupted round can be picked up after a reload. */
+export interface SessionState {
+  total: number;
+  correct: number;
+  streak: number;
+  answers: number;
+  misses: Miss[];
+  queue: { miss: Miss; after: number }[];
+  retried: string[];
+}
+
 export class Session {
   total = 0;
   correct = 0;
@@ -48,5 +59,29 @@ export class Session {
   restoreRetry(miss: Miss): void {
     this.retried.delete(cardKey(miss));
     this.queue.unshift({ miss, after: this.answers });
+  }
+
+  snapshot(): SessionState {
+    return {
+      total: this.total,
+      correct: this.correct,
+      streak: this.streak,
+      answers: this.answers,
+      misses: [...this.misses.values()],
+      queue: this.queue.map((entry) => ({ ...entry })),
+      retried: [...this.retried],
+    };
+  }
+
+  static restore(state: SessionState): Session {
+    const session = new Session();
+    session.total = state.total;
+    session.correct = state.correct;
+    session.streak = state.streak;
+    session.answers = state.answers;
+    for (const miss of state.misses) session.misses.set(cardKey(miss), miss);
+    session.queue = state.queue.map((entry) => ({ ...entry }));
+    session.retried = new Set(state.retried);
+    return session;
   }
 }

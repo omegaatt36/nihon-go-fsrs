@@ -6,7 +6,7 @@
   import { localizedTrackShort } from '../i18n';
   import type { DrillCard, HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
-  import { lessonRange, pickTrack } from '../tracks';
+  import { lessonRange, planInputs } from '../tracks';
 
   let { data }: { data: HomeData } = $props();
 
@@ -16,9 +16,10 @@
 
   const reviewKinds = $derived(new Set<Kind>(app.prefs.reviewKinds));
   const dueByKind = $derived(data.Cards.filter((card) => card.Due.Show && card.Due.Count > 0));
-  const reviewDue = $derived(dueByKind.filter((card) => reviewKinds.has(card.Kind)).reduce((sum, card) => sum + card.Due.Count, 0));
+  const plan = $derived(planInputs(data, app.prefs.reviewKinds, app.prefs.focus));
+  const reviewDue = $derived(plan.due);
   const tracks = $derived(data.Tracks ?? []);
-  const track = $derived(pickTrack(tracks, app.prefs.focus, data.DefaultTrack));
+  const track = $derived(plan.track);
   const reviewScope = $derived(dueByKind.length > 1 || !reviewDue);
   // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
   const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
@@ -43,8 +44,19 @@
   {#if data.Streak.Show && data.Streak.Count > 0}<span class="chip streak" title={app.t('home.streakTitle')}><Icon name="streak" />{app.t('home.streak', { count: data.Streak.Count })}</span>{/if}
 </header>
 
+{#if app.unfinished}
+  {@const round = app.unfinished.session}
+  <section class="card resume" aria-labelledby="resume-title">
+    <h2 id="resume-title">{app.t('home.resume.title')}</h2>
+    <p class="hint">{app.t('home.resume.body', { answered: round.total, correct: round.correct })}</p>
+    <button class="btn primary block" disabled={app.pending} onclick={() => app.resumeRound()}>{app.t('home.resume.continue')}</button>
+    <button class="text-link" disabled={app.pending} onclick={() => app.finishRound()}>{app.t('home.resume.finish')}</button>
+  </section>
+{/if}
+
 {#if data.Day}
-  <LearningDay day={data.Day} {track} due={reviewDue} beginner={data.LearningState === 'new'} />
+  <!-- An unfinished round keeps the one main button; the plan picks up after it. -->
+  <LearningDay day={data.Day} {track} due={reviewDue} beginner={plan.beginner} quiet={!!app.unfinished} />
 {/if}
 
 {#if data.DueAvailable && (!data.Day || reviewScope)}

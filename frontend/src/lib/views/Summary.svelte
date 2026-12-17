@@ -1,9 +1,22 @@
 <script lang="ts">
+  import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
-  import type { SummaryData } from '../models';
+  import type { HomeData, SummaryData } from '../models';
+  import { planInputs } from '../tracks';
 
   let { data }: { data: SummaryData } = $props();
+
+  // A round from today's plan ends by pointing at the plan's next step rather than another round of the same.
+  let today = $state.raw<HomeData | undefined>();
+  $effect(() => {
+    if (!app.fromPlan) return;
+    let current = true;
+    void app.planToday().then((home) => { if (current) today = home; });
+    return () => { current = false; };
+  });
+  const plan = $derived(today ? planInputs(today, app.prefs.reviewKinds, app.prefs.focus) : undefined);
+  let planOpen = $state(false);
 
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
   const message = $derived(
@@ -36,8 +49,12 @@
     </div>
   {/if}
 
+  {#if today?.Day && plan}
+    <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} bind:open={planOpen} />
+  {/if}
+
   <div class="dock inline">
-    <button class="btn primary block" disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t('summary.again')}</button>
+    <button class="btn block" class:primary={!planOpen} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t('summary.again')}</button>
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 </section>

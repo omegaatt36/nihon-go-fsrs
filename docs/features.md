@@ -73,6 +73,16 @@ that lesson when Gemini is set up, and then due reviews. A step the lesson has
 too few items for is left out. Each lesson also shows what the learner can
 already do with it: the example sentences learned and the words known.
 
+The summary of a round started from the plan shows the plan again with its
+next step as the main button, so the learner can go straight on.
+
+A round left before its summary, because the app was closed or the page
+reloaded, is kept in the browser for the rest of that day. Reloading the
+question's page continues it, and the home page offers to continue it or to
+end it and see its summary. Answers are graded and scheduled as they are given,
+so nothing is lost either way; only the round's score, misses and pending
+retries come back.
+
 Drills the learner has not started yet, other than kana and vocabulary, stay
 under a "more drills" toggle until they are used.
 
