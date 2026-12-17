@@ -743,7 +743,8 @@ try {
   await waitText('本回合結算');
   assert.match(await evaluate('document.querySelector(".score-ring").textContent'), /0\s*\/\s*1/, 'summary of a resumed round lost its first answer');
   await clickText('回首頁');
-  await waitText('今日學習計畫');
+  // The textbook focus set above titles the plan with its lesson, so wait for the plan itself.
+  await until(() => evaluate('!!document.querySelector(".day")'), 'home did not show today\'s plan');
   assert.equal(await evaluate('document.querySelector(".resume")'), null, 'a finished round should not be offered again');
   console.log('PASS resume an interrupted round after a reload and from home');
 
