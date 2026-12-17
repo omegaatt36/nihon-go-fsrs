@@ -18,6 +18,10 @@ Report security problems privately as [SECURITY.md](SECURITY.md) describes.
 - `task pack-open` builds an open-data pack into `./tmp/open-pack`; run the dev
   server on it with `task run-web -- --data-dir=./tmp/open-pack`.
 - `task frontend-acceptance` runs the headless Chrome checks that CI runs.
+- `task screenshots` walks a fresh install's first session in English, with
+  built-in data only, and saves phone-sized screenshots to `tmp/screenshots`.
+  CI uploads the same pictures as the `screenshots` artifact of every run, so a
+  pull request that changes the interface can be looked at without running it.
 
 ## Before you open a pull request
 

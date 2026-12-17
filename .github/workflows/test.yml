@@ -82,6 +82,20 @@ jobs:
         env:
           CHROME_BIN: /usr/bin/google-chrome
 
+      - name: First-session screenshots
+        run: node scripts/screenshots.mjs tmp/screenshots
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screenshots
+          path: tmp/screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+
   lint:
     runs-on: ubuntu-24.04
     env:
