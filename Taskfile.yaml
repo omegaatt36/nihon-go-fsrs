@@ -51,6 +51,12 @@ tasks:
     cmds:
       - node scripts/browser-acceptance.mjs
 
+  screenshots:
+    desc: Walk a fresh install's first session in English and save screenshots to tmp/screenshots (requires Chrome or CHROME_BIN)
+    deps: [build]
+    cmds:
+      - node scripts/screenshots.mjs tmp/screenshots
+
   fmt:
     cmds:
       - golangci-lint fmt ./...
