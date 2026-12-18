@@ -113,6 +113,12 @@ var migrationLiveReview string
 //go:embed migration_corrections.sql
 var migrationCorrections string
 
+// migrationCourseSeries adds a course's series, volume and the order its
+// lesson was last set in.
+//
+//go:embed migration_course_series.sql
+var migrationCourseSeries string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -138,6 +144,7 @@ var migrations = []string{
 	migrationWordMnemonics,
 	migrationLiveReview,
 	migrationCorrections,
+	migrationCourseSeries,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

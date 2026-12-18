@@ -8,10 +8,12 @@ import (
 )
 
 // courseColumns are the headers a course table may use. Every row names its
-// book and lesson; type is "word" (the default) or "example".
+// book and lesson; type is "word" (the default) or "example". The book's
+// series and volume are taken from the first row that has them.
 var courseColumns = map[string]bool{
 	"book": true, "lesson": true, "title": true, "type": true,
 	"ja": true, "kana": true, "zh": true, "pos": true,
+	"series": true, "volume": true,
 }
 
 // parseCourseTable reads a spreadsheet export: a header row, then one word or
@@ -68,6 +70,19 @@ func parseCourseTable(text string) (CourseImport, error) {
 			in.Book = book
 		case book != in.Book:
 			return CourseImport{}, &CourseFieldError{Field: "book", Row: line, detail: fmt.Sprintf("row %d names another book; one file holds one book", line)}
+		}
+		if series := field(row, "series"); series != "" {
+			if in.Series != "" && series != in.Series {
+				return CourseImport{}, &CourseFieldError{Field: "series", Row: line, detail: fmt.Sprintf("row %d names another series; one file holds one book", line)}
+			}
+			in.Series = series
+		}
+		if raw := field(row, "volume"); raw != "" {
+			volume, err := strconv.Atoi(raw)
+			if err != nil || (in.Volume != 0 && volume != in.Volume) {
+				return CourseImport{}, &CourseFieldError{Field: "volume", Row: line, detail: fmt.Sprintf("row %d has another or an unreadable volume; one file holds one book", line)}
+			}
+			in.Volume = volume
 		}
 		number, err := strconv.Atoi(field(row, "lesson"))
 		if err != nil {

@@ -4,7 +4,7 @@
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
   import { localizedTrackShort } from '../i18n';
-  import type { DrillCard, HomeData, Kind } from '../models';
+  import type { CourseTrack, DrillCard, HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
   import { lessonRange, planInputs } from '../tracks';
 
@@ -34,6 +34,14 @@
     const next = new Set(reviewKinds);
     if (!next.delete(kind)) next.add(kind);
     app.setPrefs({ reviewKinds: KINDS.filter((k) => next.has(k)) });
+  }
+
+  /** Names the lesson a finished lesson leads to: the next one, or the next book's first. */
+  function nextLessonLabel(c: CourseTrack): string {
+    const next = c.Next;
+    if (!next) return '';
+    if (next.Course === c.ID) return app.t('home.course.nextLesson', { lesson: next.Lesson });
+    return next.Volume > 0 ? app.t('home.course.nextVolume', { volume: next.Volume }) : app.t('home.course.nextBook');
   }
 
   function deviceZone(event: MouseEvent): void {
@@ -134,17 +142,18 @@
       {:else if track.Course}
         {@const c = track.Course}
         <div class="plan-head">
-          <strong>{app.t('home.course.lessonHeading', { lesson: c.CurrentLesson })}{#if c.LessonTitle && c.LessonTitle !== `第 ${c.CurrentLesson} 課` && c.LessonTitle !== `Lesson ${c.CurrentLesson}`}　{c.LessonTitle}{/if}</strong>
+          <strong>{c.Volumes > 1 && c.Volume > 0 ? app.t('home.course.volumeLessonHeading', { volume: c.Volume, lesson: c.CurrentLesson }) : app.t('home.course.lessonHeading', { lesson: c.CurrentLesson })}{#if c.LessonTitle && c.LessonTitle !== `第 ${c.CurrentLesson} 課` && c.LessonTitle !== `Lesson ${c.CurrentLesson}`}　{c.LessonTitle}{/if}</strong>
           <span>{app.t('home.course.lessonCount', { count: c.Lessons })}</span>
         </div>
-        <p class="track-book muted">{track.Title}</p>
+        <p class="track-book muted">{c.VolumeTitle}</p>
         {#if c.LessonTotal > 0}
           <div class="bar" role="progressbar" aria-label={app.t('home.course.lessonAria', { lesson: c.CurrentLesson })} aria-valuemin="0" aria-valuemax={c.LessonTotal} aria-valuenow={c.LessonLearned}>
             <span style:width="{percent(c.LessonLearned, c.LessonTotal)}%"></span>
           </div>
-          <p class="hint">{app.t('home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
+          <p class="hint">{app.t(c.Volumes > 1 ? 'home.course.progressSeries' : 'home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
           {#if c.CanDo.Done}
             <p class="hint">✓ {app.t('home.course.canDoDone', { lesson: c.CurrentLesson })}</p>
+            {#if c.Next}<button class="btn block" disabled={app.pending} onclick={() => c.Next && app.advanceLesson(c.Next.Course, c.Next.Lesson)}>{nextLessonLabel(c)}</button>{/if}
           {:else if c.CanDo.Sentences}
             <p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>
           {/if}

@@ -66,7 +66,10 @@ The home page's focus is a textbook or a JLPT word list. Imported textbooks
 are listed first, and the first of them is the focus until the learner picks
 another; the N5 and N4 word lists follow as background lists. Importing a
 textbook keeps the focus the home page already showed, until the learner
-chooses to use the new book for the plan.
+chooses to use the new book for the plan. Volumes of one textbook series form
+one path, shown as volume and lesson, and a finished lesson offers the next
+one, crossing into the next volume after a volume's last lesson (see
+[courses.md](courses.md#volumes-of-one-series)).
 
 Without a textbook, the plan suggests five drill answers, three N5 shadowing
 sentences on devices that can record, and one spoken exchange when Live is

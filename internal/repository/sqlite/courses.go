@@ -23,7 +23,8 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 	err = tx.QueryRowContext(ctx, `SELECT id FROM courses WHERE user_id=? AND title=?`, userID, c.Title).Scan(&id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		res, err := tx.ExecContext(ctx, `INSERT INTO courses(user_id, title, current_lesson) VALUES(?,?,?)`, userID, c.Title, c.CurrentLesson)
+		res, err := tx.ExecContext(ctx, `INSERT INTO courses(user_id, title, current_lesson, series, volume) VALUES(?,?,?,?,?)`,
+			userID, c.Title, c.CurrentLesson, c.Series, c.Volume)
 		if err != nil {
 			return 0, fmt.Errorf("sqlite: insert course: %w", err)
 		}
@@ -42,6 +43,14 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 				return 0, err
 			}
 		}
+	}
+
+	// A lesson file usually leaves the series out, so a blank one keeps
+	// what an earlier import stored.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE courses SET series = CASE WHEN ?1 <> '' THEN ?1 ELSE series END, volume = CASE WHEN ?2 <> 0 THEN ?2 ELSE volume END WHERE id = ?3`,
+		c.Series, c.Volume, id); err != nil {
+		return 0, fmt.Errorf("sqlite: update course series: %w", err)
 	}
 
 	for _, l := range c.Lessons {
@@ -120,7 +129,8 @@ FROM courses c WHERE c.user_id = ? ORDER BY c.id`, userID)
 // Course loads one of userID's courses with every lesson and word.
 func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bool, error) {
 	c := domain.Course{ID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT title, current_lesson FROM courses WHERE id=? AND user_id=?`, id, userID).Scan(&c.Title, &c.CurrentLesson)
+	err := s.db.QueryRowContext(ctx, `SELECT title, current_lesson, series, volume, lesson_set_order FROM courses WHERE id=? AND user_id=?`, id, userID).
+		Scan(&c.Title, &c.CurrentLesson, &c.Series, &c.Volume, &c.LessonSetOrder)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Course{}, false, nil
 	}
@@ -193,9 +203,13 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bo
 	return c, true, nil
 }
 
-// SetCurrentLesson records the lesson the learner has reached in one of their courses.
+// SetCurrentLesson records the lesson the learner has reached in one of their
+// courses and makes it the course they set most recently.
 func (s *Store) SetCurrentLesson(ctx context.Context, userID, id int64, lesson int) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE courses SET current_lesson=? WHERE id=? AND user_id=?`, lesson, id, userID)
+	res, err := s.db.ExecContext(ctx, `
+UPDATE courses SET current_lesson = ?1,
+       lesson_set_order = (SELECT COALESCE(MAX(lesson_set_order), 0) + 1 FROM courses WHERE user_id = ?3)
+WHERE id = ?2 AND user_id = ?3`, lesson, id, userID)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: set current lesson: %w", err)
 	}

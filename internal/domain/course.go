@@ -17,6 +17,7 @@ const (
 	CourseMaxBytes      = 2 << 20
 	CourseMaxLessons    = 300
 	CourseMaxEntries    = 10000
+	CourseMaxVolume     = 999
 	courseMaxTitle      = 100
 	courseMaxLessonWord = 1000
 	courseMaxExamples   = 200
@@ -28,6 +29,8 @@ const (
 // lesson at a time.
 type CourseFileLesson struct {
 	Book     string              `json:"book,omitempty"`
+	Series   string              `json:"series,omitempty"`
+	Volume   int                 `json:"volume,omitempty"`
 	Lesson   int                 `json:"lesson"`
 	Title    string              `json:"title"`
 	Words    []CourseFileWord    `json:"words"`
@@ -37,6 +40,8 @@ type CourseFileLesson struct {
 // CourseFile is a whole textbook in one file.
 type CourseFile struct {
 	Book    string             `json:"book"`
+	Series  string             `json:"series,omitempty"`
+	Volume  int                `json:"volume,omitempty"`
 	Lessons []CourseFileLesson `json:"lessons"`
 }
 
@@ -56,9 +61,13 @@ type CourseFileExample struct {
 }
 
 // CourseImport is a parsed, validated upload. Partial is true for a file that
-// holds some lessons of a book, which replace only those lessons.
+// holds some lessons of a book, which replace only those lessons. Series and
+// Volume place the book in a multi-volume series; empty and zero leave that to
+// the book's title (see SeriesOf).
 type CourseImport struct {
 	Book    string
+	Series  string
+	Volume  int
 	Lessons []CourseFileLesson
 	Partial bool
 }
@@ -102,11 +111,16 @@ func ParseCourse(r io.Reader) (CourseImport, error) {
 			return CourseImport{}, err
 		}
 		in = CourseImport{Lessons: lessons, Partial: true}
-		for _, l := range lessons {
-			if in.Book == "" {
-				in.Book = strings.TrimSpace(l.Book)
-			} else if strings.TrimSpace(l.Book) != in.Book {
+		for i, l := range lessons {
+			if i == 0 {
+				in.Book, in.Series, in.Volume = strings.TrimSpace(l.Book), strings.TrimSpace(l.Series), l.Volume
+				continue
+			}
+			if strings.TrimSpace(l.Book) != in.Book {
 				return CourseImport{}, fmt.Errorf("%w: every lesson in one file must name the same book", ErrCourseInvalid)
+			}
+			if strings.TrimSpace(l.Series) != in.Series || l.Volume != in.Volume {
+				return CourseImport{}, fmt.Errorf("%w: every lesson in one file must name the same series and volume", ErrCourseInvalid)
 			}
 		}
 	case hasKey(trimmed, "lessons"):
@@ -114,13 +128,18 @@ func ParseCourse(r io.Reader) (CourseImport, error) {
 		if err := decodeStrict(trimmed, &f); err != nil {
 			return CourseImport{}, err
 		}
-		in = CourseImport{Book: f.Book, Lessons: f.Lessons}
+		for _, l := range f.Lessons {
+			if l.Series != "" || l.Volume != 0 {
+				return CourseImport{}, fmt.Errorf("%w: a whole book names its series and volume once, next to book", ErrCourseInvalid)
+			}
+		}
+		in = CourseImport{Book: f.Book, Series: f.Series, Volume: f.Volume, Lessons: f.Lessons}
 	default:
 		var l CourseFileLesson
 		if err := decodeStrict(trimmed, &l); err != nil {
 			return CourseImport{}, err
 		}
-		in = CourseImport{Book: l.Book, Lessons: []CourseFileLesson{l}, Partial: true}
+		in = CourseImport{Book: l.Book, Series: l.Series, Volume: l.Volume, Lessons: []CourseFileLesson{l}, Partial: true}
 	}
 	if err := in.validate(); err != nil {
 		return CourseImport{}, err
@@ -155,6 +174,13 @@ func (in *CourseImport) validate() error {
 	if in.Book == "" || utf8.RuneCountInString(in.Book) > courseMaxTitle {
 		return fmt.Errorf("%w: book must be 1–%d characters", ErrCourseInvalid, courseMaxTitle)
 	}
+	in.Series = strings.TrimSpace(in.Series)
+	if utf8.RuneCountInString(in.Series) > courseMaxTitle {
+		return fmt.Errorf("%w: series must be at most %d characters", ErrCourseInvalid, courseMaxTitle)
+	}
+	if in.Volume < 0 || in.Volume > CourseMaxVolume {
+		return &CourseFieldError{Field: "volume", detail: fmt.Sprintf("volume must be between 1 and %d (got %d)", CourseMaxVolume, in.Volume)}
+	}
 	if len(in.Lessons) == 0 || len(in.Lessons) > CourseMaxLessons {
 		return fmt.Errorf("%w: a file needs 1–%d lessons", ErrCourseInvalid, CourseMaxLessons)
 	}
@@ -162,7 +188,7 @@ func (in *CourseImport) validate() error {
 	entries := 0
 	for i := range in.Lessons {
 		l := &in.Lessons[i]
-		l.Book = ""
+		l.Book, l.Series, l.Volume = "", "", 0
 		if l.Lesson < 1 || l.Lesson > 9999 || seen[l.Lesson] {
 			return &CourseFieldError{Field: "lesson", Lesson: l.Lesson, detail: fmt.Sprintf("lesson numbers must be unique and between 1 and 9999 (got %d)", l.Lesson)}
 		}
@@ -228,7 +254,14 @@ type Course struct {
 	ID            int64
 	Title         string
 	CurrentLesson int
-	Lessons       []CourseLesson
+	// Series and Volume are what the course file named, empty and zero when
+	// it named none; SeriesOf falls back to the title.
+	Series string
+	Volume int
+	// LessonSetOrder grows each time the learner sets a lesson in any of
+	// their courses, so the highest one is the book they are in; 0 is never.
+	LessonSetOrder int64
+	Lessons        []CourseLesson
 }
 
 // CourseLesson is one stored lesson.
@@ -290,13 +323,15 @@ func (c Course) CourseKeys(through int, only bool) []string {
 type CourseStore interface {
 	// SaveCourse stores a course for userID. A course with the same title keeps
 	// its ID and current lesson: replace swaps all its lessons, otherwise only
-	// the lessons c holds are replaced. It returns the course ID.
+	// the lessons c holds are replaced. A series or volume c names replaces the
+	// stored one; empty and zero keep it. It returns the course ID.
 	SaveCourse(ctx context.Context, userID int64, c Course, replace bool) (int64, error)
 	// Courses lists userID's courses in import order.
 	Courses(ctx context.Context, userID int64) ([]CourseSummary, error)
 	// Course loads one of userID's courses; ok is false when it is not theirs.
 	Course(ctx context.Context, userID, id int64) (c Course, ok bool, err error)
-	// SetCurrentLesson records the lesson the learner has reached.
+	// SetCurrentLesson records the lesson the learner has reached and makes
+	// the course the most recently set one (see Course.LessonSetOrder).
 	SetCurrentLesson(ctx context.Context, userID, id int64, lesson int) (ok bool, err error)
 	// DeleteCourse removes one of userID's courses; progress on its words stays.
 	DeleteCourse(ctx context.Context, userID, id int64) (ok bool, err error)
@@ -305,7 +340,7 @@ type CourseStore interface {
 // BuildCourse turns a parsed file into a Course, matching every word against idx
 // when idx is non-nil.
 func (idx *VocabIndex) BuildCourse(in CourseImport) Course {
-	c := Course{Title: in.Book, CurrentLesson: in.Lessons[0].Lesson}
+	c := Course{Title: in.Book, Series: in.Series, Volume: in.Volume, CurrentLesson: in.Lessons[0].Lesson}
 	for _, l := range in.Lessons {
 		lesson := CourseLesson{Number: l.Lesson, Title: l.Title}
 		for _, w := range l.Words {

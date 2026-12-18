@@ -3,7 +3,6 @@ package webapp
 import (
 	"context"
 	"log/slog"
-	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -15,9 +14,11 @@ import (
 // JLPT level's words or one of their textbooks. Exactly one of Words and Course
 // is set.
 type trackView struct {
-	// ID names the track in the learner's saved focus: the word set ("n5") or
-	// "course:" and the course id.
+	// ID names the track in the learner's saved focus: the word set ("n5"),
+	// "course:" and the course id, or "series:" and a textbook series' name.
 	ID string
+	// Aliases are older IDs that name this track too: a series' volumes.
+	Aliases []string `json:",omitempty"`
 	// Short is the selector's label; Title heads the track's card.
 	Short  string
 	Title  string
@@ -25,18 +26,28 @@ type trackView struct {
 	Course *courseTrackView `json:",omitempty"`
 }
 
-// courseTrackView is a textbook's progress at the lesson the learner reached.
-// Words the word list lacks count too, since they drill as the textbook's own words.
+// courseTrackView is a textbook series' progress at the lesson the learner
+// reached in its current volume. Words the word list lacks count too, since
+// they drill as the textbook's own words.
 type courseTrackView struct {
+	// ID, Lessons, CurrentLesson and LessonTitle describe the current volume.
 	ID            int64
 	Lessons       int
 	CurrentLesson int
 	LessonTitle   string
+	// Volume is the current volume's number, 0 when it has none; Volumes
+	// counts the series' volumes and VolumeTitle names the current one.
+	Volume      int
+	Volumes     int
+	VolumeTitle string
+	// Next is the lesson after the current one, in this volume or the next;
+	// nil at the series' last lesson.
+	Next *nextLessonView `json:",omitempty"`
 	// LessonTotal, LessonLearned and LessonLearning count the current lesson's words.
 	LessonTotal    int
 	LessonLearned  int
 	LessonLearning int
-	// Total and Learned count the whole book's distinct words.
+	// Total and Learned count the whole series' distinct words.
 	Total   int
 	Learned int
 	// CanDo measures the current lesson's sentences and words in hand.
@@ -44,6 +55,14 @@ type courseTrackView struct {
 	// Today is the day's path through the current lesson; nil when the day
 	// is not counted, as on a day the plan cannot load.
 	Today []lessonStepView `json:",omitempty"`
+}
+
+// nextLessonView is the lesson a learner moves on to.
+type nextLessonView struct {
+	Course int64
+	Lesson int
+	Title  string
+	Volume int
 }
 
 // trackLevels are always offered; a later level joins once the word path reaches it.
@@ -96,69 +115,76 @@ func isTrackLevel(set string) bool {
 	return false
 }
 
+// courseTracks lists one track per textbook series. A series of one volume
+// keeps the course's own id; a longer one is named by its series, with each
+// volume's course id as an alias so an older saved focus still finds it.
 func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress, day *learningDay) []trackView {
-	if h.courses == nil {
-		return nil
-	}
-	summaries, err := h.courses.Courses(ctx, userID)
+	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
-		slog.WarnContext(ctx, "failed to list courses for home", "error", err)
+		slog.WarnContext(ctx, "failed to load courses for home", "error", err)
 		return nil
 	}
-	titles := make([]string, len(summaries))
-	for i, s := range summaries {
-		titles[i] = s.Title
+	series := domain.GroupSeries(courses)
+	if len(series) == 0 {
+		return nil
 	}
-	shorts := courseShortLabels(titles)
+	names := make([]string, len(series))
+	for i, s := range series {
+		names[i] = s.Name
+	}
+	shorts := courseShortLabels(names)
 	rolePlay := h.aiAvailable(userID, domain.AIRolePlay)
 	knowsSentence := h.learnedSentences(ctx, userID)
-	var tracks []trackView
-	for i, s := range summaries {
-		c, found, err := h.courses.Course(ctx, userID, s.ID)
-		if err != nil {
-			slog.WarnContext(ctx, "failed to load a course for home", "error", err, "course", s.ID)
-			continue
-		}
-		if !found || len(c.Lessons) == 0 {
-			continue
-		}
-		v := courseTrack(c, p)
+	tracks := make([]trackView, 0, len(series))
+	for i, s := range series {
+		c := s.Current()
+		v := courseTrack(s, p)
 		v.CanDo = c.CanDo(v.CurrentLesson, p.isLearned, knowsSentence)
 		if day != nil {
 			v.Today = h.lessonPath(c, v.CurrentLesson, day, rolePlay)
 		}
-		tracks = append(tracks, trackView{ID: "course:" + strconv.FormatInt(c.ID, 10), Short: shorts[i], Title: c.Title, Course: &v})
+		t := trackView{ID: courseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
+		if len(s.Volumes) > 1 {
+			t.ID, t.Title = "series:"+s.Name, s.Name
+			for _, vol := range s.Volumes {
+				t.Aliases = append(t.Aliases, courseTrackID(vol.ID))
+			}
+		}
+		tracks = append(tracks, t)
 	}
 	return tracks
 }
 
-// courseTrack counts a course's progress at its reached lesson.
-func courseTrack(c domain.Course, p wordProgress) courseTrackView {
-	lesson := reachedLesson(c)
-	v := courseTrackView{ID: c.ID, Lessons: len(c.Lessons), CurrentLesson: lesson.Number, LessonTitle: lesson.Title}
+func courseTrackID(id int64) string {
+	return "course:" + strconv.FormatInt(id, 10)
+}
+
+// courseTrack counts a series' progress at the lesson reached in its current volume.
+func courseTrack(s domain.CourseSeries, p wordProgress) courseTrackView {
+	c := s.Current()
+	lesson := c.Reached()
+	_, volume := domain.SeriesOf(c)
+	v := courseTrackView{
+		ID: c.ID, Lessons: len(c.Lessons), CurrentLesson: lesson.Number, LessonTitle: lesson.Title,
+		Volume: volume, Volumes: len(s.Volumes), VolumeTitle: c.Title,
+	}
 	lessonKeys := c.CourseKeys(lesson.Number, true)
 	v.LessonTotal = len(lessonKeys)
 	v.LessonLearned, v.LessonLearning, _ = p.count(lessonKeys)
-	all := c.CourseKeys(math.MaxInt, false)
+	all := s.AllKeys()
 	v.Total = len(all)
 	v.Learned, _, _ = p.count(all)
+	if next, l, ok := s.Next(); ok {
+		_, nextVolume := domain.SeriesOf(next)
+		v.Next = &nextLessonView{Course: next.ID, Lesson: l.Number, Title: l.Title, Volume: nextVolume}
+	}
 	return v
 }
 
-// reachedLesson is the lesson the learner set, or the next lesson after it
-// when that number has no lesson. c must have a lesson.
-func reachedLesson(c domain.Course) domain.CourseLesson {
-	for _, l := range c.Lessons {
-		if l.Number >= c.CurrentLesson {
-			return l
-		}
-	}
-	return c.Lessons[len(c.Lessons)-1]
-}
-
-// courseShortLabels turns course titles into selector labels. One course is
-// just 我的課本; volumes of one series lose their shared name, so
-// "初級日語 1" and "初級日語 2" become 第 1 冊 and 第 2 冊.
+// courseShortLabels turns series names into selector labels. One series is
+// just 我的課本; names that share a prefix lose it, so "初級日語 1" and
+// "初級日語 2", two books the title reading could not join, become 第 1 冊
+// and 第 2 冊.
 func courseShortLabels(titles []string) []string {
 	out := make([]string, len(titles))
 	if len(titles) == 1 {

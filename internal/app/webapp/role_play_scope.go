@@ -44,7 +44,7 @@ func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayC
 		if len(c.Lessons) == 0 {
 			continue
 		}
-		l := reachedLesson(c)
+		l := c.Reached()
 		out = append(out, rolePlayCourseView{ID: c.ID, Title: c.Title, Lesson: l.Number, LessonTitle: l.Title})
 	}
 	return out
@@ -65,7 +65,7 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 }
 
 func courseVocabulary(c domain.Course, p wordProgress) rolePlayVocabulary {
-	lesson := reachedLesson(c)
+	lesson := c.Reached()
 	var v rolePlayVocabulary
 	inLesson := map[string]bool{}
 	for _, key := range c.CourseKeys(lesson.Number, true) {
