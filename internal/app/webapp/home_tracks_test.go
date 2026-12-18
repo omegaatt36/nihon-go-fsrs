@@ -77,10 +77,13 @@ func TestHomeTracksShowCourseAtCurrentLesson(t *testing.T) {
 
 	home := getHome(t, h)
 	want := "course:" + strconv.FormatInt(course.ID, 10)
-	if got := trackIDs(home.Tracks); !slices.Equal(got, []string{"n5", "n4", want}) {
-		t.Fatalf("tracks = %v, want the course after the levels", got)
+	if got := trackIDs(home.Tracks); !slices.Equal(got, []string{want, "n5", "n4"}) {
+		t.Fatalf("tracks = %v, want the course before the levels", got)
 	}
-	tr := home.Tracks[2]
+	if home.DefaultTrack != want {
+		t.Errorf("DefaultTrack = %q, want the course %q", home.DefaultTrack, want)
+	}
+	tr := home.Tracks[0]
 	c := tr.Course
 	if tr.Short != "我的課本" || tr.Title != "課本" || c == nil {
 		t.Fatalf("course track = %+v", tr)
