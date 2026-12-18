@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -21,12 +22,27 @@ const liveReviewInstruction = "You check a recorded Japanese speaking practice b
 	"For every item, judge only the first time the coach quizzed it. outcome is not_asked when the coach never quizzed it; correct when the learner gave the right answer without a hint about its sound (rephrasing the question is not a hint); " +
 	"correct_after_hint when they got it right only after a hint such as its first sound or length; wrong when they answered wrongly; revealed when they said they did not know or the coach gave the answer before they tried; unclear when you cannot tell. " +
 	"direction is to_japanese when the learner had to say the Japanese word, to_meaning when they had to give its meaning. " +
-	"learner_said copies the learner's answer exactly as it appears in one user turn. Never treat the coach saying the word, or the learner repeating it after the coach, as the learner's answer. When unsure, choose unclear."
+	"learner_said copies the learner's answer exactly as it appears in one user turn. Never treat the coach saying the word, or the learner repeating it after the coach, as the learner's answer. When unsure, choose unclear. " +
+	"Separately, list in corrections at most 5 of the learner's own Japanese sentences that were wrong or unnatural, the most useful first: said copies the sentence exactly as it appears in one user turn, ja is a more natural version, zh is its meaning, and note is one short reason. " +
+	"Leave out sentences that were fine, single-word quiz answers, and anything that looks like a speech recognition error rather than the learner's mistake."
 
 var liveReviewSchema = map[string]any{
 	"type":     "OBJECT",
-	"required": []string{"items"},
+	"required": []string{"items", "corrections"},
 	"properties": map[string]any{
+		"corrections": map[string]any{
+			"type": "ARRAY",
+			"items": map[string]any{
+				"type":     "OBJECT",
+				"required": []string{"said", "ja", "zh", "note"},
+				"properties": map[string]any{
+					"said": map[string]string{"type": "STRING"},
+					"ja":   map[string]string{"type": "STRING"},
+					"zh":   map[string]string{"type": "STRING"},
+					"note": map[string]string{"type": "STRING"},
+				},
+			},
+		},
 		"items": map[string]any{
 			"type": "ARRAY",
 			"items": map[string]any{
@@ -71,16 +87,34 @@ type liveReviewItemView struct {
 	Applied bool
 }
 
+// liveCorrectionView is a learner line the review suggests practising.
+type liveCorrectionView struct {
+	Said string
+	JA   string
+	ZH   string
+	Note string
+}
+
 type liveReviewView struct {
 	SessionID int64
 	Applied   bool
 	// Expired means the window for writing results has passed.
 	Expired bool
 	Items   []liveReviewItemView
+	// Corrections may be added to the mistakes notebook when SaveCorrections
+	// is set, at any time: they write nothing to the schedule by themselves.
+	Corrections     []liveCorrectionView
+	SaveCorrections bool
 }
 
-func newLiveReviewView(id int64, s domain.LiveReviewSession, review domain.LiveReview, now time.Time) liveReviewView {
-	view := liveReviewView{SessionID: id, Applied: s.Applied, Expired: now.Sub(s.StartedAt) > domain.LiveReviewWindow, Items: []liveReviewItemView{}}
+func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review domain.LiveReview, now time.Time) liveReviewView {
+	view := liveReviewView{
+		SessionID: id, Applied: s.Applied, Expired: now.Sub(s.StartedAt) > domain.LiveReviewWindow,
+		Items: []liveReviewItemView{}, Corrections: []liveCorrectionView{}, SaveCorrections: h.corrections != nil,
+	}
+	for _, c := range review.Corrections {
+		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note})
+	}
 	for i, it := range review.Items {
 		if it.Outcome == domain.LiveNotAsked {
 			continue
@@ -139,11 +173,13 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	if session.Review != nil {
-		h.renderLiveReview(w, r, newLiveReviewView(body.SessionID, session, *session.Review, now))
+		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, *session.Review, now))
 		return
 	}
-	if now.Sub(session.StartedAt) > domain.LiveReviewWindow || len(session.Items) == 0 || !hasLearnerTurn(session.Turns) {
-		h.renderLiveReview(w, r, liveReviewView{SessionID: body.SessionID, Expired: now.Sub(session.StartedAt) > domain.LiveReviewWindow, Items: []liveReviewItemView{}})
+	// With no words to grade, a conversation is still worth judging for the
+	// lines the learner could practise, where the notebook keeps them.
+	if now.Sub(session.StartedAt) > domain.LiveReviewWindow || (len(session.Items) == 0 && h.corrections == nil) || !hasLearnerTurn(session.Turns) {
+		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, domain.LiveReview{}, now))
 		return
 	}
 
@@ -174,7 +210,7 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 			review = *session.Review
 		}
 	}
-	h.renderLiveReview(w, r, newLiveReviewView(body.SessionID, session, review, now))
+	h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, review, now))
 }
 
 func (h *Handler) judgeLiveSession(r *http.Request, s domain.LiveReviewSession) (domain.LiveReview, error) {
@@ -183,7 +219,7 @@ func (h *Handler) judgeLiveSession(r *http.Request, s domain.LiveReviewSession) 
 		return domain.LiveReview{}, err
 	}
 	body, err := json.Marshal(map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": liveReviewInstruction}}},
+		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": liveReviewInstruction + " " + liveCorrectionLanguage(r)}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{
 			"maxOutputTokens":  4096,
@@ -199,6 +235,14 @@ func (h *Handler) judgeLiveSession(r *http.Request, s domain.LiveReviewSession) 
 		return domain.LiveReview{}, err
 	}
 	return h.parseLiveReview(answer, s)
+}
+
+// liveCorrectionLanguage is the language of a correction's meaning and note.
+func liveCorrectionLanguage(r *http.Request) string {
+	if requestLocale(r) == "en" {
+		return "Write zh and note in clear, natural English."
+	}
+	return "Write zh and note in Traditional Chinese as used in Taiwan."
 }
 
 func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {
@@ -237,6 +281,7 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 			Direction   string `json:"direction"`
 			LearnerSaid string `json:"learner_said"`
 		} `json:"items"`
+		Corrections []domain.LiveCorrection `json:"corrections"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
 		return domain.LiveReview{}, fmt.Errorf("decode live review: %w", err)
@@ -267,6 +312,10 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 		}
 		*it = domain.CheckLiveAttempt(*it, s.Turns, word)
 	}
+	for i, c := range raw.Corrections {
+		raw.Corrections[i] = domain.LiveCorrection{Said: strings.TrimSpace(c.Said), JA: strings.TrimSpace(c.JA), ZH: strings.TrimSpace(c.ZH), Note: strings.TrimSpace(c.Note)}
+	}
+	review.Corrections = domain.CheckLiveCorrections(raw.Corrections, s.Turns)
 	return review, nil
 }
 
@@ -308,7 +357,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 	}
 	now := time.Now()
 	if session.Applied {
-		h.renderLiveReview(w, r, newLiveReviewView(body.SessionID, session, *session.Review, now))
+		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, *session.Review, now))
 		return
 	}
 	if now.Sub(session.StartedAt) > domain.LiveReviewWindow {
@@ -318,7 +367,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	review := domain.LiveReview{Items: append([]domain.LiveReviewItem(nil), session.Review.Items...)}
+	review := domain.LiveReview{Items: append([]domain.LiveReviewItem(nil), session.Review.Items...), Corrections: session.Review.Corrections}
 	for _, i := range body.Items {
 		if i < 0 || i >= len(review.Items) || review.Items[i].Applied {
 			continue
@@ -344,7 +393,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		slog.ErrorContext(ctx, "failed to mark live review applied", "error", err)
 	}
 	session.Applied = true
-	h.renderLiveReview(w, r, newLiveReviewView(body.SessionID, session, review, now))
+	h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, review, now))
 }
 
 func (h *Handler) renderLiveReview(w http.ResponseWriter, r *http.Request, view liveReviewView) {

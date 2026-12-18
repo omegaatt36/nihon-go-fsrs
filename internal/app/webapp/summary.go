@@ -142,6 +142,8 @@ func summaryAgainHref(r *http.Request) string {
 		course, _ := strconv.ParseInt(r.PostFormValue("course"), 10, 64)
 		lesson, _ := strconv.Atoi(r.PostFormValue("lesson"))
 		return lessonCheckHref(course, lesson, time.Time{})
+	case "mistakes":
+		return mistakesHref(time.Time{})
 	default:
 		mode := domain.Mode(r.PostFormValue("mode"))
 		if !mode.Valid() {

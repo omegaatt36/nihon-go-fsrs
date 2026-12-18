@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -58,30 +59,43 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		renderError(w, r, http.StatusBadRequest, "unknown drill")
 		return
 	}
-	// Course sentences live in the learner's own rows, so they resolve per request.
-	// Textbook words the word list lacks are the learner's own vocabulary items.
+	resolves := h.itemResolver(r.Context(), userID, only)
+	due, ok := h.scheduler.NextDueWhere(r.Context(), userID, time.Now(), resolves, excluded...)
+	if !ok {
+		h.renderDueUnavailable(w, r)
+		return
+	}
+
+	h.renderItemQuestion(w, r, userID, due, dueNextHref(only...), true)
+}
+
+// itemResolver reports whether an item can be asked now, from the drills in
+// only when it names any. Course sentences live in the learner's own rows, so
+// they resolve per request, and textbook words the word list lacks are the
+// learner's own vocabulary items.
+func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.ItemKind) func(practice.DueItem) bool {
 	var sentenceKeys, grammarKeys, orderKeys, ownKeys map[string]struct{}
-	resolves := func(d practice.DueItem) bool {
+	return func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
 		}
 		if d.Kind == domain.ItemSentence {
 			if sentenceKeys == nil {
-				sentenceKeys = h.sentenceKeys(r.Context(), userID)
+				sentenceKeys = h.sentenceKeys(ctx, userID)
 			}
 			_, ok := sentenceKeys[d.ItemKey]
 			return ok
 		}
 		if d.Kind == domain.ItemOrder {
 			if orderKeys == nil {
-				orderKeys = h.orderKeys(r.Context(), userID)
+				orderKeys = h.orderKeys(ctx, userID)
 			}
 			_, ok := orderKeys[d.ItemKey]
 			return ok
 		}
 		if d.Kind == domain.ItemGrammar {
 			if grammarKeys == nil {
-				grammarKeys = h.grammarKeys(r.Context(), userID)
+				grammarKeys = h.grammarKeys(ctx, userID)
 			}
 			_, ok := grammarKeys[d.ItemKey]
 			return ok
@@ -89,7 +103,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		if d.Kind == domain.ItemVocab && !h.dueResolves(d) {
 			if ownKeys == nil {
 				ownKeys = map[string]struct{}{}
-				for _, w := range h.ownWords(r.Context(), userID) {
+				for _, w := range h.ownWords(ctx, userID) {
 					ownKeys[w.ItemKey()] = struct{}{}
 				}
 			}
@@ -98,13 +112,6 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		}
 		return h.dueResolves(d)
 	}
-	due, ok := h.scheduler.NextDueWhere(r.Context(), userID, time.Now(), resolves, excluded...)
-	if !ok {
-		h.renderDueUnavailable(w, r)
-		return
-	}
-
-	h.renderItemQuestion(w, r, userID, due, dueNextHref(only...), true)
 }
 
 // renderItemQuestion asks the one item due names through its drill's own

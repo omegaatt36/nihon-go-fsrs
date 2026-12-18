@@ -36,7 +36,7 @@ import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { Session } from './session.ts';
-import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isLessonCheckHref, lessonCheckHref, courseOrderHref, courseSentenceHref, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -137,7 +137,7 @@ class App {
   }
 
   get roundLimit(): number {
-    if (isLessonCheckHref(this.sessionHref || '/')) return 0;
+    if (isFixedRoundHref(this.sessionHref || '/')) return 0;
     return this.dailyLimit ?? this.prefs.sessionLength;
   }
 
@@ -557,6 +557,11 @@ class App {
   /** Asks a set of a lesson's own questions; passing it offers the next lesson. */
   startLessonCheck(course: number, lesson: number): Promise<void> {
     return this.start(lessonCheckHref(course, lesson));
+  }
+
+  /** Practises the mistakes notebook: saved corrections and most-missed items, each once. */
+  startMistakes(): Promise<void> {
+    return this.start(mistakesHref());
   }
 
   /** Practises a textbook's words without changing the saved vocabulary set. */

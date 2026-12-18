@@ -254,6 +254,32 @@ test('a lesson check runs past the session length until its questions run out', 
   assert.equal(app.fromPlan, false);
 });
 
+test('a mistakes notebook round also runs past the session length', async t => {
+  const roundHref = '/ui/quiz?kind=mistakes&since=1797580000';
+  let asked = 0;
+  let posted;
+  const app = await controller(t, (url, body) => {
+    if (url === '/ui/api/answer') return { payload: result(true, body.get('picked')) };
+    if (url === '/ui/api/summary') {
+      posted = Object.fromEntries(body);
+      return { payload: summary };
+    }
+    if (asked === 2) return { payload: { view: 'due_unavailable', data: null } };
+    asked++;
+    return { payload: { view: 'quiz', data: { ...question, Hiragana: String(asked), NextHref: roundHref } } };
+  });
+  app.prefs.sessionLength = 1;
+  await app.startMistakes();
+  assert.equal(app.roundLimit, 0);
+  for (let i = 0; i < 2; i++) {
+    await app.answer(app.screen.data.Answer);
+    await app.next();
+  }
+  assert.equal(app.screen.view, 'summary');
+  assert.equal(app.tally.total, 2);
+  assert.equal(posted.kind, 'mistakes');
+});
+
 test('autoplay maps kana homographs and keeps particle/cloze results paired with sentence audio', async t => {
   const spoken = [];
   const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');

@@ -167,9 +167,15 @@ export function lessonCheckHref(course: number, lesson: number): string {
   return `/ui/quiz?${new URLSearchParams({ kind: 'checkpoint', course: String(course), lesson: String(lesson) })}`;
 }
 
-/** A check runs until its own questions run out, whatever the session length. */
-export function isLessonCheckHref(href: string): boolean {
-  return new URL(href, 'http://nihongo.local').searchParams.get('kind') === 'checkpoint';
+/** Starts a round over the mistakes notebook; the server stamps the start as for a check. */
+export function mistakesHref(): string {
+  return '/ui/quiz?kind=mistakes';
+}
+
+/** A lesson check or a notebook round sets its own length, whatever the session length. */
+export function isFixedRoundHref(href: string): boolean {
+  const kind = new URL(href, 'http://nihongo.local').searchParams.get('kind');
+  return kind === 'checkpoint' || kind === 'mistakes';
 }
 
 /** The vocabulary drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */

@@ -80,8 +80,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   gradually (listening to the written word), where only ten such items start
   each learner-local day, counted from the answer history.
 - Answers go through `practice.Scheduler.RecordAnswer`, which is also how the
-  Live review writes to the schedule. Saved role-play corrections are stored
-  on their own and drilled by the sentence drill.
+  Live review writes to the schedule. Saved role-play and Live corrections
+  are stored on their own and drilled by the sentence drill.
 
 ## Storage
 

@@ -14,11 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// lessonCheckMaxAge bounds how far back a check's start may lie. An older or
-// future start begins a new check, so a stale link never scores answers
-// given for something else.
-const lessonCheckMaxAge = 24 * time.Hour
-
 // lessonCheckView is a lesson's end-of-lesson check on the home and course
 // pages: Ready when the lesson has enough to ask, and the learner's best
 // finished check, if any.
@@ -45,9 +40,7 @@ type lessonCheckResultView struct {
 // started, which the rest of the round keeps.
 func lessonCheckHref(course int64, lesson int, since time.Time) string {
 	params := url.Values{"kind": {"checkpoint"}, "course": {strconv.FormatInt(course, 10)}, "lesson": {strconv.Itoa(lesson)}}
-	if !since.IsZero() {
-		params.Set("since", strconv.FormatInt(since.Unix(), 10))
-	}
+	setRoundStart(params, since)
 	return "/ui/quiz?" + params.Encode()
 }
 
@@ -58,8 +51,8 @@ type lessonCheckRequest struct {
 	since  time.Time
 }
 
-// parseLessonCheck reads a check's course, lesson and start. A start that is
-// missing, older than lessonCheckMaxAge or in the future becomes now.
+// parseLessonCheck reads a check's course, lesson and start, as
+// parseRoundStart reads it.
 func parseLessonCheck(v url.Values, now time.Time) (lessonCheckRequest, bool) {
 	course, err := strconv.ParseInt(v.Get("course"), 10, 64)
 	if err != nil || course <= 0 {
@@ -69,13 +62,7 @@ func parseLessonCheck(v url.Values, now time.Time) (lessonCheckRequest, bool) {
 	if err != nil || lesson < 1 {
 		return lessonCheckRequest{}, false
 	}
-	since := now
-	if sec, err := strconv.ParseInt(v.Get("since"), 10, 64); err == nil {
-		if t := time.Unix(sec, 0); !t.After(now) && now.Sub(t) <= lessonCheckMaxAge {
-			since = t
-		}
-	}
-	return lessonCheckRequest{course: course, lesson: lesson, since: since.Truncate(time.Second)}, true
+	return lessonCheckRequest{course: course, lesson: lesson, since: parseRoundStart(v, now)}, true
 }
 
 // seed fixes one check's questions for one learner.
@@ -164,31 +151,18 @@ func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, 
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
-	items := h.lessonCheckPool(c, check.lesson, h.checkableWords(r.Context(), userID)).Pick(check.seed(userID))
-	answers, err := h.scheduler.AnswersSince(r.Context(), userID, check.since)
-	if err != nil {
-		slog.ErrorContext(r.Context(), "failed to load answers for a lesson check", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		return
+	picked := h.lessonCheckPool(c, check.lesson, h.checkableWords(r.Context(), userID)).Pick(check.seed(userID))
+	items := make([]practice.DueItem, len(picked))
+	for i, it := range picked {
+		items[i] = practice.DueItem{Kind: it.Kind, ItemKey: it.ItemKey}
 	}
-	answered := make(map[domain.LessonCheckItem]bool, len(answers))
-	for _, a := range answers {
-		answered[domain.LessonCheckItem{Kind: a.ItemKind, ItemKey: a.ItemKey}] = true
-	}
-	for _, it := range items {
-		if answered[it] {
-			continue
+	// A lesson with too little to ask picks nothing, which ends the round at once.
+	h.askNextUnanswered(w, r, userID, items, check.since, len(items), lessonCheckHref(check.course, check.lesson, check.since), func(item practice.DueItem) practice.DueItem {
+		if item.Kind == domain.ItemVocab {
+			item.Direction = string(h.checkWordDirection(r.Context(), userID, item.ItemKey))
 		}
-		item := practice.DueItem{Kind: it.Kind, ItemKey: it.ItemKey}
-		if it.Kind == domain.ItemVocab {
-			item.Direction = string(h.checkWordDirection(r.Context(), userID, it.ItemKey))
-		}
-		h.renderItemQuestion(w, r, userID, item, lessonCheckHref(check.course, check.lesson, check.since), false)
-		return
-	}
-	// Every question is answered, or the lesson has too little to ask: the
-	// client ends the round on this state.
-	h.renderDueUnavailable(w, r)
+		return item
+	})
 }
 
 // lessonCheckResult scores the check a summary POST names and keeps a
