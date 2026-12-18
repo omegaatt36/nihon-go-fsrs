@@ -101,6 +101,11 @@ const (
 	// WordListening plays the native audio clip and asks for the English
 	// meaning. Entries without an Audio clip are excluded (see Word.HasAudio).
 	WordListening WordDirection = "listening"
+	// WordByShape is a drill mode, never a stored direction: each word is
+	// asked the way its written shape calls for, kanji → reading for a word
+	// with kanji and reading → meaning for a kana-only word. It suits a
+	// learner who already reads Chinese characters.
+	WordByShape WordDirection = "by_shape"
 )
 
 // Valid reports whether d is a supported WordDirection.
@@ -125,6 +130,8 @@ func (d WordDirection) Label() string {
 		return "意思 → 漢字"
 	case WordListening:
 		return "聽力"
+	case WordByShape:
+		return "先學讀音"
 	default:
 		return ""
 	}

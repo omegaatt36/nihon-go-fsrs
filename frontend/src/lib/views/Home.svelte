@@ -26,8 +26,10 @@
   const reviewScope = $derived(dueByKind.length > 1 || !reviewDue);
   // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
   const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
-  const shownCards = $derived(data.Cards.filter((card) => card.Started || STARTER.has(card.Kind)));
-  const laterCards = $derived(data.Cards.filter((card) => !card.Started && !STARTER.has(card.Kind)));
+  // A learner who reads kanji learns readings through words, so the kanji drill waits with the later ones.
+  const shown = (card: DrillCard) => (card.Started || STARTER.has(card.Kind)) && !(card.Kind === 'kanji' && app.settings.vocab.direction === 'by_shape');
+  const shownCards = $derived(data.Cards.filter(shown));
+  const laterCards = $derived(data.Cards.filter((card) => !shown(card)));
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
 
   function toggleReview(kind: Kind): void {

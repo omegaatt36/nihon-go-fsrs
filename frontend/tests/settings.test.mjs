@@ -25,6 +25,8 @@ test('typing is only requested where the server grades it', () => {
   assert.equal(canType('vocab', 'kanji_to_reading'), true);
   assert.equal(canType('vocab', 'reading_to_meaning'), false);
   assert.equal(canType('vocab', 'listening'), false);
+  assert.equal(canType('vocab', 'by_shape'), true);
+  assert.match(quizHref({ ...defaultSettings, vocab: { direction: 'by_shape', set: 'n5', input: 'type' } }, 'vocab'), /direction=by_shape.*input=type/);
   const settings = structuredClone(defaultSettings);
   settings.vocab.direction = 'listening';
   settings.vocab.input = 'type';
