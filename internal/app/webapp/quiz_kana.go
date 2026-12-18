@@ -69,6 +69,9 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 	case "due":
 		h.handleDueQuiz(w, r, userID)
 		return
+	case "checkpoint":
+		h.handleLessonCheckQuiz(w, r, userID)
+		return
 	}
 	mode := domain.Mode(r.URL.Query().Get("mode"))
 	direction := domain.Direction(r.URL.Query().Get("direction"))

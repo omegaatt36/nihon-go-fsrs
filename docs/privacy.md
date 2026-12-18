@@ -11,7 +11,7 @@ Everything is in the one SQLite file at `DB_PATH`:
 
 - each learner's FSRS cards, answers and daily activity;
 - app settings and preferences, the daily new-card limit, time zone and reminder settings;
-- imported textbook courses and saved role-play corrections;
+- imported textbook courses, end-of-lesson check results and saved role-play corrections;
 - weak or known word marks and saved memory aids;
 - AI usage counters per day;
 - hashes of the tokens AI assistants use, with their names, the app's host

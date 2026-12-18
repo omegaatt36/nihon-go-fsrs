@@ -162,6 +162,16 @@ export function wordPathHref(settings: Settings, set: string): string {
   return quizHref({ ...settings, vocab: { ...settings.vocab, set } }, 'vocab');
 }
 
+/** Starts an end-of-lesson check; the server stamps the start on the first question's NextHref. */
+export function lessonCheckHref(course: number, lesson: number): string {
+  return `/ui/quiz?${new URLSearchParams({ kind: 'checkpoint', course: String(course), lesson: String(lesson) })}`;
+}
+
+/** A check runs until its own questions run out, whatever the session length. */
+export function isLessonCheckHref(href: string): boolean {
+  return new URL(href, 'http://nihongo.local').searchParams.get('kind') === 'checkpoint';
+}
+
 /** The vocabulary drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseHref(settings: Settings, course: number, lesson: number, only = false): string {
   const params = new URLSearchParams(quizHref(settings, 'vocab').split('?')[1]);

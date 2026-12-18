@@ -153,11 +153,15 @@
             <span style:width="{percent(c.LessonLearned, c.LessonTotal)}%"></span>
           </div>
           <p class="hint">{app.t(c.Volumes > 1 ? 'home.course.progressSeries' : 'home.course.progress', { total: c.LessonTotal, learned: c.LessonLearned, learning: c.LessonLearning, bookLearned: c.Learned, bookTotal: c.Total })}</p>
-          {#if c.CanDo.Done}
-            <p class="hint">✓ {app.t('home.course.canDoDone', { lesson: c.CurrentLesson })}</p>
+          {#if c.CanDo.Done || c.Check?.Passed}
+            <p class="hint">✓ {c.CanDo.Done ? app.t('home.course.canDoDone', { lesson: c.CurrentLesson }) : app.t('home.course.checkPassed', { lesson: c.CurrentLesson })}</p>
             {#if c.Next}<button class="btn block" disabled={app.pending} onclick={() => c.Next && app.advanceLesson(c.Next.Course, c.Next.Lesson)}>{nextLessonLabel(c)}</button>{/if}
-          {:else if c.CanDo.Sentences}
-            <p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>
+          {:else}
+            {#if c.CanDo.Sentences}<p class="hint">{app.t('home.course.canDo', { understood: c.CanDo.Understood, sentences: c.CanDo.Sentences })}</p>{/if}
+            {#if c.Check?.Ready}
+              <p class="hint">{c.Check.Total ? app.t('home.course.checkBest', { correct: c.Check.Correct, total: c.Check.Total }) : app.t('home.course.checkHint')}</p>
+              <button class="btn block" disabled={app.pending} onclick={() => app.startLessonCheck(c.ID, c.CurrentLesson)}>{app.t('home.course.check', { lesson: c.CurrentLesson })}</button>
+            {/if}
           {/if}
           <div class="actions">
             {#if !(data.Day && c.Today?.length)}<button class="btn block" class:primary={!data.Day && !app.unfinished} disabled={app.pending} onclick={() => app.startCourse(c.ID, c.CurrentLesson, true)}>{app.t('home.course.practiceCurrent', { lesson: c.CurrentLesson })}</button>{/if}

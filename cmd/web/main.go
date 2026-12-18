@@ -134,6 +134,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		LiveReviews:          store,
 		Courses:              store,
 		Corrections:          store,
+		LessonChecks:         store,
 		Catalog:              loaded.Catalog,
 		ReadingSources:       loaded.ReadingSources,
 		DataPackFiles:        loaded.Files,

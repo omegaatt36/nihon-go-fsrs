@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canType, isListening, courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
+import { canType, isListening, courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, isLessonCheckHref, lessonCheckHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
 
 function withStorage(entries, run) {
   const original = globalThis.localStorage;
@@ -147,4 +147,10 @@ test('locale preference defaults to auto and ignores unknown tags', () => {
   withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'en' }) }, () => assert.equal(loadPrefs().locale, 'en'));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'zh-TW' }) }, () => assert.equal(loadPrefs().locale, 'zh-TW'));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ locale: 'fr' }) }, () => assert.equal(loadPrefs().locale, ''));
+});
+
+test('a lesson check is its own round, recognised by its kind', () => {
+  assert.equal(lessonCheckHref(3, 2), '/ui/quiz?kind=checkpoint&course=3&lesson=2');
+  assert.equal(isLessonCheckHref(lessonCheckHref(3, 2)), true);
+  assert.equal(isLessonCheckHref('/ui/quiz?kind=vocab&course=3&lesson=2'), false);
 });

@@ -245,6 +245,9 @@ func (s *Store) DeleteCourse(ctx context.Context, userID, id int64) (bool, error
 	if err := deleteCourseContent(ctx, tx, id); err != nil {
 		return false, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM lesson_checks WHERE course_id=? AND user_id=?`, id, userID); err != nil {
+		return false, fmt.Errorf("sqlite: delete course lesson checks: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("sqlite: commit delete course: %w", err)
 	}

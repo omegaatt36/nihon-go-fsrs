@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -19,10 +20,14 @@ type summaryView struct {
 	Total     int
 	Missed    []summaryEntryView
 	AgainHref string
+	// Check is the end-of-lesson check this round was, scored from the
+	// answers on record.
+	Check *lessonCheckResultView `json:",omitempty"`
 }
 
 // handleSummary renders the end-of-session report from one POST. Sessions hold no
-// server-side state; the client posts the finished tally and nothing is stored.
+// server-side state; the client posts the finished tally, and only a finished
+// end-of-lesson check is stored, scored from the answers on record.
 func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -36,12 +41,17 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	correct, _ := strconv.Atoi(r.PostFormValue("correct"))
 	total, _ := strconv.Atoi(r.PostFormValue("total"))
 
-	if err := h.render(w, r, "summary", summaryView{
+	v := summaryView{
 		Correct:   correct,
 		Total:     total,
 		Missed:    h.summaryMissedEntries(r, h.loadDrillInputs(r, userID)),
 		AgainHref: summaryAgainHref(r),
-	}); err != nil {
+	}
+	if check, ok := h.lessonCheckResult(r, userID); ok {
+		v.Check = check
+		v.Correct, v.Total = check.Correct, check.Total
+	}
+	if err := h.render(w, r, "summary", v); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render summary", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
@@ -127,6 +137,11 @@ func summaryAgainHref(r *http.Request) string {
 	case "due":
 		only, _ := parseOnly(r.PostForm["only"])
 		return dueNextHref(only...)
+	case "checkpoint":
+		// A new start draws a new set of questions.
+		course, _ := strconv.ParseInt(r.PostFormValue("course"), 10, 64)
+		lesson, _ := strconv.Atoi(r.PostFormValue("lesson"))
+		return lessonCheckHref(course, lesson, time.Time{})
 	default:
 		mode := domain.Mode(r.PostFormValue("mode"))
 		if !mode.Valid() {

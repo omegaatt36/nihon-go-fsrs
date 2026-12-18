@@ -104,9 +104,15 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		return
 	}
 
-	nextHref := dueNextHref(only...)
-	inputs := h.loadDrillInputs(r, userID)
+	h.renderItemQuestion(w, r, userID, due, dueNextHref(only...), true)
+}
 
+// renderItemQuestion asks the one item due names through its drill's own
+// question view, linking on to nextHref. queue marks a review-queue question,
+// whose answer goes back to the queue; an item that cannot be asked renders
+// the queue's "nothing due" state.
+func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+	inputs := h.loadDrillInputs(r, userID)
 	switch due.Kind {
 	case domain.ItemKana:
 		mode, direction := domain.ParseKanaProgressDirection(due.Direction)
@@ -128,7 +134,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			Audio:        q.Audio,
 			PromptAudio:  kanaPromptAudio(q.Direction),
 			NextHref:     nextHref,
-			FromDueQueue: true,
+			FromDueQueue: queue,
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (kana)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -163,7 +169,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			Affixes:      wq.Affixes,
 			StemOnly:     wq.StemOnly,
 			PromptAudio:  promptAudioAllowed(wq.Direction),
-			FromDueQueue: true,
+			FromDueQueue: queue,
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (vocab)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -186,7 +192,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			Class:        vq.Class,
 			Accepted:     []string{vq.Answer},
 			NextHref:     nextHref,
-			FromDueQueue: true,
+			FromDueQueue: queue,
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (verb)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -199,7 +205,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		}
 		form := domain.AdjForm(due.Direction).Default()
 		aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
-		if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, true)); err != nil {
+		if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		}
@@ -219,7 +225,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			Word:         pq.Word,
 			Accepted:     []string{pq.Answer},
 			NextHref:     nextHref,
-			FromDueQueue: true,
+			FromDueQueue: queue,
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (particle)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -231,7 +237,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		if err := h.render(w, r, "counter_quiz", counterQuestionView(cq, domain.CounterAllGroups, nextHref, true)); err != nil {
+		if err := h.render(w, r, "counter_quiz", counterQuestionView(cq, domain.CounterAllGroups, nextHref, queue)); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (counter)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		}
@@ -246,7 +252,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, true)); err != nil {
+		if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, queue)); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		}
@@ -271,7 +277,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			Word:         cq.Word,
 			Accepted:     cq.Accepted,
 			NextHref:     nextHref,
-			FromDueQueue: true,
+			FromDueQueue: queue,
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "failed to render due quiz (cloze)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -284,7 +290,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, true)
+		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
 
 	case domain.ItemGrammar:
 		sentences, err := h.loadLearnerGrammar(r, userID)
@@ -293,7 +299,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderGrammarQuestion(w, r, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, true)
+		h.renderGrammarQuestion(w, r, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
 
 	case domain.ItemOrder:
 		sentences, err := h.loadLearnerSentences(r.Context(), userID)
@@ -302,7 +308,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderOrderQuestion(w, r, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, true)
+		h.renderOrderQuestion(w, r, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
 
 	default:
 		// NextDue only returns kinds RecordAnswer wrote, so this branch is unreachable today.

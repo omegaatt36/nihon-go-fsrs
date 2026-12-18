@@ -44,6 +44,7 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 		Scheduler:     scheduler,
 		Courses:       store,
 		Corrections:   store,
+		LessonChecks:  store,
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,

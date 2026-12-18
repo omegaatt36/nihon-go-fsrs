@@ -52,6 +52,7 @@ type Handler struct {
 	missions     MissionHistory
 	courses      domain.CourseStore
 	corrections  domain.CorrectionStore
+	lessonChecks domain.LessonCheckStore
 	// accessTokens is nil unless AI assistants may read progress; the agents
 	// page stays unregistered then.
 	accessTokens *accesstoken.Service
@@ -150,6 +151,9 @@ type Params struct {
 	// Corrections keeps the role-play corrections learners save for the
 	// sentence drill; nil keeps none.
 	Corrections domain.CorrectionStore
+	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
+	// the check off.
+	LessonChecks domain.LessonCheckStore
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -301,6 +305,7 @@ func newHandler(p Params) (*Handler, error) {
 		liveReviews:          p.LiveReviews,
 		courses:              p.Courses,
 		corrections:          p.Corrections,
+		lessonChecks:         p.LessonChecks,
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		reading:              reading.New(p.ReadingSources...),
