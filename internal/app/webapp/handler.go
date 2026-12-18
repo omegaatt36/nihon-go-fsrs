@@ -54,8 +54,10 @@ type Handler struct {
 	// accessTokens is nil unless AI assistants may read progress; the agents
 	// page stays unregistered then.
 	accessTokens *accesstoken.Service
-	catalog      *domain.Catalog
-	reading      *reading.Reader
+	// mcp serves progress to AI assistants at /mcp; nil while accessTokens is.
+	mcp     http.Handler
+	catalog *domain.Catalog
+	reading *reading.Reader
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
 	packAttribution      string
@@ -254,7 +256,7 @@ func newHandler(p Params) (*Handler, error) {
 		live = newLiveEndpoint(p.GeminiAPIKey, p.GeminiLiveModel, practice.NewDigester(p.Scheduler, cat.Words, domain.All))
 	}
 
-	return &Handler{
+	h := &Handler{
 		quiz:                 p.Quiz,
 		wordQuiz:             p.WordQuiz,
 		verbQuiz:             p.VerbQuiz,
@@ -308,7 +310,15 @@ func newHandler(p Params) (*Handler, error) {
 		clozePoolKeys:        clozePoolKeys,
 		kanjiPoolKeys:        kanjiPoolKeys,
 		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
-	}, nil
+	}
+	if h.accessTokens != nil {
+		server, err := newProgressMCP(h)
+		if err != nil {
+			return nil, err
+		}
+		h.mcp = server
+	}
+	return h, nil
 }
 
 // buildDueResolves skips due rows whose item key no pool contains anymore, so stale
@@ -382,6 +392,9 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/", h.serveFrontend)
 	h.registerAPIRoutes(mux)
+	if h.mcp != nil {
+		mux.Handle(mcpPath, h.mcp)
+	}
 	mux.HandleFunc("GET /ui/health", h.handleHealth)
 	mux.HandleFunc("GET /ui/static/audio/", h.serveAudio)
 	serveFrontendAssets(mux)

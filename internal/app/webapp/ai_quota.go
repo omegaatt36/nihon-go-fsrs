@@ -27,9 +27,15 @@ func (h *Handler) aiAvailable(userID int64, feature domain.AIFeature) bool {
 // learnerNow is now in the learner's daily-plan zone, so "today" for a quota
 // matches the day the home page counts answers for.
 func (h *Handler) learnerNow(r *http.Request, userID int64, now time.Time) time.Time {
-	plan, ok, err := h.scheduler.DailyPlan(r.Context(), userID, now)
+	return h.learnerLocalTime(r.Context(), userID, now)
+}
+
+// learnerLocalTime is now in the time zone of the learner's daily plan, or
+// unchanged when they have none.
+func (h *Handler) learnerLocalTime(ctx context.Context, userID int64, now time.Time) time.Time {
+	plan, ok, err := h.scheduler.DailyPlan(ctx, userID, now)
 	if err != nil {
-		slog.WarnContext(r.Context(), "failed to load daily plan zone for ai quota", "error", err)
+		slog.WarnContext(ctx, "failed to load daily plan zone", "error", err)
 	}
 	if ok && err == nil {
 		if zone, err := domain.ParseTimezone(plan.Timezone); err == nil {
