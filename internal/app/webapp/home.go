@@ -46,6 +46,8 @@ type homeView struct {
 	// ReminderConfigured gates the リマインダー設定 entry: without a settings
 	// store the /ui/reminder page is a dead end, so home omits the link.
 	ReminderConfigured bool
+	// AgentsConfigured gates the AI assistants entry.
+	AgentsConfigured bool
 	// LiveAvailable gates the AI会話 entry: the voice chat must be configured
 	// and this learner allowed to spend on it.
 	LiveAvailable bool
@@ -180,6 +182,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		DueAvailable:       hasDueRepo && total > 0,
 		IsAdmin:            h.isAdmin(userID),
 		ReminderConfigured: h.reminderSettings != nil,
+		AgentsConfigured:   h.accessTokens != nil,
 		LiveAvailable:      h.aiAvailable(userID, domain.AILive),
 		RolePlayAvailable:  h.aiAvailable(userID, domain.AIRolePlay),
 		CoursesAvailable:   h.courses != nil,

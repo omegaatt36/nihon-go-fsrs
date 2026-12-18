@@ -22,7 +22,10 @@ type Server struct {
 func NewServer(listen string, params Params) *Server {
 	if params.Sessions == nil && params.SessionRepo != nil {
 		// The server owns its session store unless a caller supplies one; only tests do.
-		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()))
+		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, janitorTasks(
+			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
+			buildAccessTokenPurgeCallback(params.AccessTokens),
+		))
 	}
 	return &Server{
 		listen: listen,

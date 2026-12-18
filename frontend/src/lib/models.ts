@@ -235,6 +235,7 @@ export interface HomeData {
   DueAvailable: boolean;
   IsAdmin: boolean;
   ReminderConfigured: boolean;
+  AgentsConfigured: boolean;
   LiveAvailable: boolean;
   RolePlayAvailable: boolean;
   CoursesAvailable: boolean;
@@ -561,6 +562,21 @@ export interface ExamPlanData {
   Fits: boolean;
 }
 
+export interface AgentTokenData {
+  ID: string;
+  Name: string;
+  CreatedAt: string;
+  ExpiresAt?: string;
+  LastUsedAt?: string;
+}
+
+export interface AgentsData {
+  Tokens: AgentTokenData[] | null;
+  NewToken: string;
+  Error: string;
+  Guest: boolean;
+}
+
 export interface ReminderData {
   Enabled: boolean;
   Time: string;
@@ -721,6 +737,7 @@ export type Envelope =
   | { view: 'mock'; data: MockExamData }
   | { view: 'mock_result'; data: MockResultData }
   | { view: 'reminder'; data: ReminderData }
+  | { view: 'agents'; data: AgentsData }
   | { view: 'admin'; data: AdminData }
   | { view: 'courses'; data: CoursesData }
   | { view: 'course'; data: CourseData };

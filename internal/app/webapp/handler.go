@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -50,6 +51,9 @@ type Handler struct {
 	missions     MissionHistory
 	courses      domain.CourseStore
 	corrections  domain.CorrectionStore
+	// accessTokens is nil unless AI assistants may read progress; the agents
+	// page stays unregistered then.
+	accessTokens *accesstoken.Service
 	catalog      *domain.Catalog
 	reading      *reading.Reader
 	// packFiles and packAttribution feed the about page.
@@ -169,6 +173,9 @@ type Params struct {
 	// WordMnemonics keeps the memory aids learners asked for; nil keeps none,
 	// so every visit has to ask again.
 	WordMnemonics domain.WordMnemonicStore
+	// AccessTokens lets learners issue tokens that AI assistants read their
+	// progress with; nil turns that off.
+	AccessTokens *accesstoken.Service
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -278,6 +285,7 @@ func newHandler(p Params) (*Handler, error) {
 		liveReviews:          p.LiveReviews,
 		courses:              p.Courses,
 		corrections:          p.Corrections,
+		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		reading:              reading.New(p.ReadingSources...),
 		packFiles:            p.DataPackFiles,
