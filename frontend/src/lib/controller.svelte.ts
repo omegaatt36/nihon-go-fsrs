@@ -71,6 +71,8 @@ class App {
   tally = $state({ total: 0, correct: 0, streak: 0 });
   audioState = $state.raw<AudioState>({ status: 'idle', audio: '', text: '', rate: 1 });
   listeningReady = $state(false);
+  /** The focus the home screen showed last, so importing a textbook can keep it. */
+  homeTrack = '';
   answerToRetry = $state<string | null>(null);
   /** Today's round that was left before its summary, offered on the home screen. */
   unfinished = $state.raw<RoundSnapshot | undefined>();
