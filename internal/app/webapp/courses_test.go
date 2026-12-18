@@ -381,3 +381,17 @@ func TestCourseImportLocalizedError(t *testing.T) {
 		})
 	}
 }
+
+func TestCourseShowsTheLessonDialogue(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	lesson := `{"book":"練習帳","lesson":1,"title":"","words":[{"ja":"学生","kana":"がくせい","zh":"學生"}],
+		"dialogue":[{"speaker":"A","ja":"学生ですか。","zh":"是學生嗎？"},{"speaker":"B","ja":"はい、学生です。"}]}`
+	got := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {lesson}})).Data
+	want := []courseLineView{{Speaker: "A", JA: "学生ですか。", ZH: "是學生嗎？"}, {Speaker: "B", JA: "はい、学生です。"}}
+	if len(got.Lessons) != 1 || !slices.Equal(got.Lessons[0].Dialogue, want) {
+		t.Errorf("lessons = %+v, want the dialogue %+v", got.Lessons, want)
+	}
+	if got.RolePlay {
+		t.Error("RolePlay is true without Gemini")
+	}
+}

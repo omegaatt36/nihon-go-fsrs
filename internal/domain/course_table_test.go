@@ -47,6 +47,19 @@ func TestParseCourseTable(t *testing.T) {
 	}
 }
 
+func TestParseCourseTableDialogue(t *testing.T) {
+	c, err := ParseCourse(strings.NewReader("book,lesson,type,speaker,ja,zh\n" +
+		"課本,1,dialogue,A,こんにちは。,午安。\n" +
+		"課本,1,dialogue,B,こんにちは。,\n"))
+	if err != nil {
+		t.Fatalf("ParseCourse: %v", err)
+	}
+	want := []CourseFileLine{{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}, {Speaker: "B", JA: "こんにちは。"}}
+	if got := c.Lessons[0].Dialogue; len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("dialogue = %+v, want %+v", got, want)
+	}
+}
+
 func TestParseCourseTableRejects(t *testing.T) {
 	tests := []struct {
 		name string
@@ -59,6 +72,7 @@ func TestParseCourseTableRejects(t *testing.T) {
 		{"two books", "book,lesson,ja\n課本,1,私\n別本,2,学生\n"},
 		{"unknown type", "book,lesson,type,ja\n課本,1,grammar,は\n"},
 		{"empty word", "book,lesson,ja,zh\n課本,1,,我\n"},
+		{"empty dialogue line", "book,lesson,type,ja,zh\n課本,1,dialogue,,我\n"},
 		{"bad quoting", "book,lesson,ja\n課本,1,\"私\n"},
 	}
 	for _, tt := range tests {

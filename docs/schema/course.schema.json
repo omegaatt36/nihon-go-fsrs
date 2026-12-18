@@ -80,6 +80,12 @@
           "maxItems": 200,
           "items": { "$ref": "#/$defs/example" }
         },
+        "dialogue": {
+          "type": "array",
+          "description": "The lesson's conversation, one line per item in the book's order.",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/line" }
+        },
         "verb_forms": {
           "type": "array",
           "description": "Verb forms this lesson teaches.",
@@ -110,6 +116,16 @@
         "kana": { "$ref": "#/$defs/text", "description": "Reading in kana." },
         "zh": { "$ref": "#/$defs/text", "description": "The book's gloss, in any language." },
         "pos": { "$ref": "#/$defs/text", "description": "Part of speech as the book writes it." }
+      }
+    },
+    "line": {
+      "type": "object",
+      "required": ["ja"],
+      "additionalProperties": false,
+      "properties": {
+        "speaker": { "type": "string", "maxLength": 30, "description": "Who says the line, as the book names them." },
+        "ja": { "$ref": "#/$defs/text", "pattern": "\\S" },
+        "zh": { "$ref": "#/$defs/text", "description": "The line's translation, in any language." }
       }
     },
     "example": {

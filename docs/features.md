@@ -119,7 +119,10 @@ too few items for is left out. Each lesson also shows what the learner can
 already do with it: the example sentences learned and the words known. A short
 end-of-lesson check of up to ten of the lesson's own items lets a learner who
 gets eight in ten right move on before every word is learned (see
-[courses.md](courses.md#end-of-lesson-check)).
+[courses.md](courses.md#end-of-lesson-check)). A lesson whose course file has a
+dialogue can be shadowed line by line, drilled by hearing a line and picking
+the one that comes next, and replayed with the role-play partner (see
+[courses.md](courses.md#lesson-dialogue)).
 
 Once every word of the current lesson has been met, the words step goes back
 to the earliest lesson the learner has reached that still has a word they have
@@ -184,7 +187,7 @@ If your account cannot open a role-play link, select **Back to Home** to continu
 | Pronunciation feedback | A recorded sentence is transcribed by the model, and the server compares the transcription with the target. The model never sees the target sentence. |
 | Wrong-answer explanation | After a missed drill answer, ask why it was wrong. |
 | Memory aid | For a word marked weak or missed at least twice, a mnemonic and example sentences. Saved, so reopening costs nothing. |
-| Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows. A correction can be saved to the mistakes notebook, which puts it into the sentence drill. |
+| Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows, and a lesson with a dialogue adds a scene that replays it. A correction can be saved to the mistakes notebook, which puts it into the sentence drill. |
 | Live voice chat | Browser voice chat with a coach. A speaking mission picks a scene with a grammar pattern and up to five target words, ranked from the learner's weak, due and missed words, and with a textbook as the home focus, the words of the lessons reached first. |
 | Live review | When a voice chat ends, the text model reads its transcript once and lists the target words the learner answered. Only the items the learner confirms are written to the schedule, within 6 hours of the chat. It also suggests up to five of the learner's own sentences with a more natural version, which the learner can save to the mistakes notebook. |
 

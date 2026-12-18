@@ -21,6 +21,19 @@ func TestRolePlayScenariosAreComplete(t *testing.T) {
 	}
 }
 
+func TestDialogueScenario(t *testing.T) {
+	if _, ok := DialogueScenario([]CourseLine{{JA: "こんにちは。"}}); ok {
+		t.Error("a one-line dialogue made a scene")
+	}
+	s, ok := DialogueScenario([]CourseLine{{Speaker: "A", JA: "こんにちは。"}, {Speaker: "B", JA: "こんにちは。"}})
+	if !ok || s.ID != LessonDialogueScene || s.Partner == "" || s.Setting == "" || s.Goal == "" {
+		t.Errorf("DialogueScenario = %+v, %v, want a complete scene", s, ok)
+	}
+	if _, ok := FindRolePlayScenario(LessonDialogueScene); ok {
+		t.Error("the dialogue scene is in the fixed list, so it could start without a dialogue")
+	}
+}
+
 func TestValidRolePlayHistory(t *testing.T) {
 	partner := RolePlayLine{Role: RolePlayPartner, Text: "いらっしゃいませ。"}
 	learner := RolePlayLine{Role: RolePlayLearner, Text: "コーヒーをください。"}

@@ -53,6 +53,11 @@ key is an error. The JSON shapes are described by
   "examples": [
     { "ja": "駅はどこですか。", "zh": "車站在哪裡？" },
     { "ja": "切符を買います。", "zh": "我要買車票。" }
+  ],
+  "dialogue": [
+    { "speaker": "A", "ja": "すみません、駅はどこですか。", "zh": "不好意思，車站在哪裡？" },
+    { "speaker": "B", "ja": "あそこです。", "zh": "在那裡。" },
+    { "speaker": "A", "ja": "ありがとうございます。", "zh": "謝謝。" }
   ]
 }
 ```
@@ -97,19 +102,23 @@ A JSON array of lesson objects. Every lesson names the same `book`.
 
 ### CSV or TSV
 
-A spreadsheet export with a header row and one word or example sentence per
-row. A tab in the header line makes it TSV. `book`, `lesson` and `ja` are
-required columns; `title`, `type`, `kana`, `zh`, `pos`, `series`, `volume`, `verb_forms` and
-`adjective_forms` are optional, in any order. `type` is `word` (the default) or `example`. A lesson's title is taken
-from its first row that has one. Empty rows are skipped.
+A spreadsheet export with a header row and one word, example sentence or
+dialogue line per row. A tab in the header line makes it TSV. `book`, `lesson`
+and `ja` are required columns; `title`, `type`, `kana`, `zh`, `pos`, `speaker`,
+`series`, `volume`, `verb_forms` and `adjective_forms` are optional, in any
+order. `type` is `word` (the default), `example` or `dialogue`; dialogue rows
+keep their order and may name their `speaker`. A lesson's title is taken from
+its first row that has one. Empty rows are skipped.
 
 ```csv
-book,lesson,title,type,ja,kana,zh,pos
-My Japanese Notes,1,At the station,word,駅,えき,車站,名詞
-My Japanese Notes,1,,word,切符,きっぷ,車票,名詞
-My Japanese Notes,1,,word,電車,でんしゃ,電車,名詞
-My Japanese Notes,1,,word,どこ,どこ,哪裡,代名詞
-My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
+book,lesson,title,type,ja,kana,zh,pos,speaker
+My Japanese Notes,1,At the station,word,駅,えき,車站,名詞,
+My Japanese Notes,1,,word,切符,きっぷ,車票,名詞,
+My Japanese Notes,1,,word,電車,でんしゃ,電車,名詞,
+My Japanese Notes,1,,word,どこ,どこ,哪裡,代名詞,
+My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,,
+My Japanese Notes,1,,dialogue,すみません、駅はどこですか。,,不好意思，車站在哪裡？,,A
+My Japanese Notes,1,,dialogue,あそこです。,,在那裡。,,B
 ```
 
 ## Fields
@@ -123,11 +132,15 @@ My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
 | `title` | lesson | Optional, up to 100 characters |
 | `words` | lesson | Up to 1000 per lesson |
 | `examples` | lesson | Up to 200 per lesson |
+| `dialogue` | lesson | Optional conversation, up to 100 lines per lesson, in the book's order |
 | `ja` | word | Written form. A word needs `ja` or `kana`. |
 | `kana` | word | Reading in kana |
 | `zh` | word, example | Your book's gloss or translation. The name is historical; any language works. |
 | `pos` | word | Part of speech as your book writes it, used to tell masu stems and homographs apart |
 | `ja` | example | Required sentence |
+| `speaker` | dialogue line | Optional name of who says the line, up to 30 characters |
+| `ja` | dialogue line | Required line |
+| `zh` | dialogue line | Optional translation |
 | `verb_forms` | lesson | Optional verb forms the lesson teaches: `masu`, `te`, `ta`, `nai`, `potential`, `volitional`, `conditional`, `passive`, `causative` |
 | `adjective_forms` | lesson | Optional adjective forms the lesson teaches: `negative`, `past`, `past_negative`, `te`, `adverb`, `conditional` |
 
@@ -160,6 +173,27 @@ that fills them sets them for the book.
 The volume you are in is the one whose lesson you set most recently. Each
 volume keeps its own current lesson, so switching between volumes in
 **My Textbooks** loses nothing.
+
+## Lesson dialogue
+
+A lesson with a `dialogue` shows it on its page in **My Textbooks**, each line
+with its speaker, a play button and its translation. Three ways to practise it
+sit under the lines:
+
+- **Shadow line by line** steps through the dialogue with the shadowing
+  recorder: listen, repeat, compare, then go on to the next line.
+- **What comes next?** plays one line and asks which line follows it, picked
+  from the other lines of the same dialogue. It needs at least three different
+  lines, and its score is not saved.
+- **Role-play this dialogue**, on the lesson you are at when Gemini is set up,
+  opens a role-play scene where the AI partner takes the speaker of the first
+  line and you take the other part, in your own words. The scene sends the
+  dialogue to Gemini with the lesson's words.
+
+A line plays the Data Pack's clip when the audio manifest has one for exactly
+that text, and the browser's speech otherwise. Dialogues are your own data:
+like every course file they stay on your server, so keep a textbook's dialogue
+out of any public repository.
 
 ## End-of-lesson check
 

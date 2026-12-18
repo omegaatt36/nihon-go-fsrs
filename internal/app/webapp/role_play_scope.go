@@ -23,6 +23,8 @@ type rolePlayCourseView struct {
 	Title       string
 	Lesson      int
 	LessonTitle string
+	// Dialogue is true when the reached lesson has a dialogue to replay.
+	Dialogue bool
 }
 
 // rolePlayVocabulary is what a scene keeps to: the reached lesson's words and
@@ -32,6 +34,9 @@ type rolePlayVocabulary struct {
 	LessonWords    []string
 	LessonExamples []string
 	KnownWords     []string
+	// LessonDialogue is the reached lesson's dialogue, one "speaker: line"
+	// each, sent only for the scene that replays it.
+	LessonDialogue []string `json:",omitempty"`
 }
 
 // rolePlayCourses lists the learner's textbooks with a lesson to keep to.
@@ -46,23 +51,38 @@ func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayC
 			continue
 		}
 		l := c.Reached()
-		out = append(out, rolePlayCourseView{ID: c.ID, Title: c.Title, Lesson: l.Number, LessonTitle: l.Title})
+		_, dialogue := domain.DialogueScenario(l.Dialogue)
+		out = append(out, rolePlayCourseView{ID: c.ID, Title: c.Title, Lesson: l.Number, LessonTitle: l.Title, Dialogue: dialogue})
 	}
 	return out
 }
 
-// rolePlayScope builds the vocabulary for courseID; found is false when the
-// learner has no such course with lessons.
-func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, bool, error) {
+// rolePlayScope builds the vocabulary for courseID and returns the reached
+// lesson's dialogue; found is false when the learner has no such course with
+// lessons.
+func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, []domain.CourseLine, bool, error) {
 	if h.courses == nil {
-		return rolePlayVocabulary{}, false, nil
+		return rolePlayVocabulary{}, nil, false, nil
 	}
 	c, found, err := h.courses.Course(ctx, userID, courseID)
 	if err != nil || !found || len(c.Lessons) == 0 {
-		return rolePlayVocabulary{}, false, err
+		return rolePlayVocabulary{}, nil, false, err
 	}
 	p, _ := h.loadWordProgress(ctx, userID)
-	return courseVocabulary(c, p), true, nil
+	return courseVocabulary(c, p), c.Reached().Dialogue, true, nil
+}
+
+// dialogueLines writes a dialogue for the model, one "speaker: line" each,
+// or the line alone when the book names no speaker.
+func dialogueLines(lines []domain.CourseLine) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.JA
+		if l.Speaker != "" {
+			out[i] = l.Speaker + ": " + l.JA
+		}
+	}
+	return out
 }
 
 func courseVocabulary(c domain.Course, p progress.Words) rolePlayVocabulary {

@@ -54,6 +54,14 @@ type courseExampleView struct {
 	Audio      string
 }
 
+// courseLineView is one line of a lesson's dialogue.
+type courseLineView struct {
+	Speaker string
+	JA      string
+	ZH      string
+	Audio   string
+}
+
 type courseLessonView struct {
 	Number int
 	Title  string
@@ -64,6 +72,8 @@ type courseLessonView struct {
 	Learned  int
 	Entries  []courseEntryView
 	Examples []courseExampleView
+	// Dialogue is the lesson's conversation in the book's order.
+	Dialogue []courseLineView
 	// CanDo measures how much of the lesson the learner already has in hand.
 	CanDo domain.LessonCanDo
 	// Grammar explains the lesson's grammar points, for textbooks the app has notes for.
@@ -97,6 +107,9 @@ type courseView struct {
 	CurrentLesson int
 	Lessons       []courseLessonView
 	Imported      *courseImportView
+	// RolePlay is true when the learner can replay the current lesson's
+	// dialogue with the AI partner.
+	RolePlay bool
 }
 
 func (h *Handler) handleCourses(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +176,7 @@ func courseImportError(r *http.Request, data string, err error) string {
 	if field, ok := errors.AsType[*domain.CourseFieldError](err); ok {
 		switch field.Field {
 		case "type":
-			return fmt.Sprintf(localeText(r, "Use word or example for type in row %d.", "請將第 %d 列的 type 設為 word 或 example。"), field.Row)
+			return fmt.Sprintf(localeText(r, "Use word, example or dialogue for type in row %d.", "請將第 %d 列的 type 設為 word、example 或 dialogue。"), field.Row)
 		case "book":
 			return fmt.Sprintf(localeText(r, "Use the same book title in row %d as in the first row.", "第 %d 列的 book 必須和第一筆資料相同。"), field.Row)
 		case "lesson":
@@ -175,6 +188,8 @@ func courseImportError(r *http.Request, data string, err error) string {
 			return fmt.Sprintf(localeText(r, "In lesson %d, enter ja or kana for word %d.", "請填寫第 %d 課第 %d 個單字的 ja 或 kana。"), field.Lesson, field.Item)
 		case "examples":
 			return fmt.Sprintf(localeText(r, "In lesson %d, enter ja for example %d.", "請填寫第 %d 課第 %d 個例句的 ja。"), field.Lesson, field.Item)
+		case "dialogue":
+			return fmt.Sprintf(localeText(r, "In lesson %d, enter ja for dialogue line %d.", "請填寫第 %d 課會話第 %d 句的 ja。"), field.Lesson, field.Item)
 		}
 	}
 	if mismatch, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && mismatch.Field != "" {
@@ -295,7 +310,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	marks := h.scheduler.MarksFor(r.Context(), userID)
 	knowsWord := progress.Words{Learned: learned, Marks: marks}.IsLearned
 	knowsSentence := h.learnedSentences(r.Context(), userID)
-	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
+	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported, RolePlay: h.aiAvailable(userID, domain.AIRolePlay)}
 	var askable func(string) bool
 	checks := h.lessonChecksFor(r.Context(), userID, c.ID)
 	if h.lessonChecks != nil {
@@ -314,6 +329,9 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 				Understood: strings.TrimSpace(ex.ZH) != "" && knowsSentence(ja),
 				Audio:      h.catalog.ExampleAudio(ex.JA),
 			})
+		}
+		for _, d := range l.Dialogue {
+			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.JA, ZH: d.ZH, Audio: h.catalog.ExampleAudio(d.JA)})
 		}
 		for _, e := range l.Entries {
 			key := e.Key()

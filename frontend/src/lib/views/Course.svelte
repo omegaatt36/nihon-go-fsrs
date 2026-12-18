@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
   import AudioButton from '../components/AudioButton.svelte';
+  import LessonDialogue from '../components/LessonDialogue.svelte';
   import Shadowing from '../components/Shadowing.svelte';
   import type { CourseData, CourseLesson } from '../models';
 
@@ -34,6 +35,11 @@
   const reachedSentences = $derived(sentenceCount(reached));
   const reachedGrammar = $derived(reached.reduce((sum, l) => sum + (l.Grammar?.length ?? 0), 0));
   const reachedOrders = $derived(reached.reduce((sum, l) => sum + (l.Orders ?? 0), 0));
+  // The AI partner replays the current lesson's dialogue, keeping to the words reached so far.
+  const dialogueRolePlay = (lesson: CourseLesson) =>
+    data.RolePlay && lesson.Number === data.CurrentLesson && (lesson.Dialogue?.length ?? 0) >= 2
+      ? () => void app.go(`/ui/role-play?course=${data.ID}&scene=lesson_dialogue`)
+      : undefined;
 </script>
 
 <h2>{data.Title}</h2>
@@ -123,6 +129,11 @@
         {/each}
         <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, lesson.Number, true)}>{app.t('course.lessonGrammarOnly')}</button>
       </section>
+    {/if}
+    {#if lesson.Dialogue?.length}
+      {#key lesson.Number}
+        <LessonDialogue lines={lesson.Dialogue} rolePlay={dialogueRolePlay(lesson)} />
+      {/key}
     {/if}
     {#if lesson.Examples?.length}
       <ul class="examples">

@@ -21,6 +21,8 @@
     saving?: boolean;
   }
 
+  const DIALOGUE_SCENE = 'lesson_dialogue';
+
   let { data }: { data: RolePlayData } = $props();
   let scene = $state<string | null>(null);
   let lines = $state<Line[]>([]);
@@ -41,6 +43,13 @@
   onDestroy(() => { disposed = true; });
 
   const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
+  // A link from a lesson's dialogue opens the scene that replays it.
+  let started = false;
+  $effect(() => {
+    if (started || data.Start !== DIALOGUE_SCENE || !scope?.Dialogue) return;
+    started = true;
+    void start(DIALOGUE_SCENE);
+  });
 
   async function request(text: string): Promise<RolePlayTurn | null> {
     const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text, course };
@@ -130,6 +139,12 @@
     </label>
   {/if}
   <div class="role-play-scenes">
+    {#if scope?.Dialogue}
+      <button type="button" class="card role-play-scene" onclick={() => start(DIALOGUE_SCENE)}>
+        <strong>{sceneText(DIALOGUE_SCENE, 'title')}</strong>
+        <span class="hint">{sceneText(DIALOGUE_SCENE, 'goal')}</span>
+      </button>
+    {/if}
     {#each data.Scenarios as id (id)}
       <button type="button" class="card role-play-scene" onclick={() => start(id)}>
         <strong>{sceneText(id, 'title')}</strong>

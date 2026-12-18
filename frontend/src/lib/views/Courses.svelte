@@ -23,14 +23,19 @@
       { ja: '水', kana: 'みず', zh: app.t('courses.example.meaning4'), pos: app.t('courses.example.pos2') },
     ],
     examples: [{ ja: '私は学生です。', zh: app.t('courses.example.exMeaning') }],
+    dialogue: [
+      { speaker: 'A', ja: '学生ですか。', zh: app.t('courses.example.dialogue1') },
+      { speaker: 'B', ja: 'はい、学生です。', zh: app.t('courses.example.dialogue2') },
+    ],
   });
 
   function tableExample(separator: string): string {
-    const { book, lesson, title, words, examples } = sample;
+    const { book, lesson, title, words, examples, dialogue } = sample;
     return [
-      ['book', 'lesson', 'title', 'type', 'ja', 'kana', 'zh', 'pos'],
-      ...words.map(w => [book, lesson, title, 'word', w.ja, w.kana, w.zh, w.pos]),
-      ...examples.map(e => [book, lesson, title, 'example', e.ja, '', e.zh, '']),
+      ['book', 'lesson', 'title', 'type', 'ja', 'kana', 'zh', 'pos', 'speaker'],
+      ...words.map(w => [book, lesson, title, 'word', w.ja, w.kana, w.zh, w.pos, '']),
+      ...examples.map(e => [book, lesson, title, 'example', e.ja, '', e.zh, '', '']),
+      ...dialogue.map(d => [book, lesson, title, 'dialogue', d.ja, '', d.zh, '', d.speaker]),
     ].map(row => row.join(separator)).join('\n');
   }
 
