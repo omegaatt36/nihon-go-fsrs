@@ -51,7 +51,8 @@ Cursor, can use a personal token instead.
 
 1. On the **AI assistants** page, name the token, pick when it expires and
    press **Create token**.
-2. Copy the token. It starts with `ngf_` and is shown only once.
+2. The page scrolls to the new token. Select **Copy token** before you leave the page.
+   The token starts with `ngf_` and appears only once.
 3. Add the server to the tool with the header
    `Authorization: Bearer ngf_…`.
 
