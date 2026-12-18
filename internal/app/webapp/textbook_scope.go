@@ -25,27 +25,14 @@ type textbookScope struct {
 
 // textbookScope returns the scope of the learner's focused textbook series;
 // ok is false when the focus is a word list or the learner has no textbook.
-// An empty focus means the first series, as on the home page.
 func (h *Handler) textbookScope(ctx context.Context, userID int64) (textbookScope, bool) {
-	courses, err := h.loadCourses(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "failed to load courses for a drill's scope", "error", err)
+	series, ok := h.focusedSeries(ctx, userID)
+	if !ok {
 		return textbookScope{}, false
-	}
-	series := domain.GroupSeries(courses)
-	if len(series) == 0 {
-		return textbookScope{}, false
-	}
-	focus := h.loadFocus(ctx, userID)
-	i := 0
-	if focus != "" {
-		i = slices.IndexFunc(series, func(s domain.CourseSeries) bool { return seriesNamed(s, focus) })
-		if i < 0 {
-			return textbookScope{}, false
-		}
 	}
 	scope := textbookScope{words: map[string]bool{}, kanji: map[string]bool{}}
-	for _, l := range series[i].ReachedLessons() {
+	for _, r := range series.ReachedLessons() {
+		l := r.Lesson
 		for _, e := range l.Entries {
 			if e.ItemKey != "" {
 				scope.words[e.ItemKey] = true
@@ -60,6 +47,30 @@ func (h *Handler) textbookScope(ctx context.Context, userID int64) (textbookScop
 		scope.adjForms = appendNew(scope.adjForms, l.AdjForms...)
 	}
 	return scope, true
+}
+
+// focusedSeries returns the textbook series that is the learner's home
+// focus; ok is false when the focus is a word list or the learner has no
+// textbook. An empty focus means the first series, as on the home page.
+func (h *Handler) focusedSeries(ctx context.Context, userID int64) (domain.CourseSeries, bool) {
+	courses, err := h.loadCourses(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load courses for the focused textbook", "error", err)
+		return domain.CourseSeries{}, false
+	}
+	series := domain.GroupSeries(courses)
+	if len(series) == 0 {
+		return domain.CourseSeries{}, false
+	}
+	focus := h.loadFocus(ctx, userID)
+	if focus == "" {
+		return series[0], true
+	}
+	i := slices.IndexFunc(series, func(s domain.CourseSeries) bool { return seriesNamed(s, focus) })
+	if i < 0 {
+		return domain.CourseSeries{}, false
+	}
+	return series[i], true
 }
 
 // seriesNamed reports whether a home track ID names s: its series track, or

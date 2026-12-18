@@ -81,7 +81,7 @@
     if (recording && (day.Article || day.Shadowed >= 3)) list.push({
       name: app.t('home.day.shadow'), detail: shadowDetail(),
       count: day.Shadowed, goal: 3, more: day.ShadowDue > 0,
-      run: () => app.go(day.Shadowed >= 3 ? '/ui/reading?source=n5' : '/ui/reading?source=n5&shadow=daily').then(() => {}),
+      run: () => app.go(`/ui/reading?source=${day.ShadowSource || 'n5'}${day.Shadowed >= 3 ? '' : '&shadow=daily'}`).then(() => {}),
     });
     if (day.Mission) list.push({
       name: app.t('home.day.mission'),

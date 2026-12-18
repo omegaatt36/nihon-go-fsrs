@@ -41,7 +41,7 @@
       <span class="hint">{categories.slice(0, 3).join(' · ')}</span>
     </button>
     {#if due}
-      <button class="btn" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=n5&id=${article.ID}&shadow=due`)}>{app.t('shadowing.due', { n: due })}</button>
+      <button class="btn" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}&shadow=due`)}>{app.t('shadowing.due', { n: due })}</button>
     {/if}
   {:else}
     <p class="muted center empty">{category === 'science' ? app.t('reading.emptyScience') : app.t('reading.emptyAll')}</p>

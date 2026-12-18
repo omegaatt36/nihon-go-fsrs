@@ -172,10 +172,15 @@ func TestReachedLessonsStopAtTheCurrentLesson(t *testing.T) {
 	one, two := seriesCourse(1, "Primer 1", 1, 2), seriesCourse(2, "Primer 2", 3, 4)
 	two.LessonSetOrder, two.CurrentLesson = 1, 3
 	var got []int
-	for _, l := range GroupSeries([]Course{one, two})[0].ReachedLessons() {
-		got = append(got, l.Number)
+	var volumes []int64
+	for _, r := range GroupSeries([]Course{one, two})[0].ReachedLessons() {
+		got = append(got, r.Lesson.Number)
+		volumes = append(volumes, r.Course.ID)
 	}
 	if len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 3 {
 		t.Errorf("reached = %v, want 1, 2 and 3", got)
+	}
+	if len(volumes) != 3 || volumes[1] != 1 || volumes[2] != 2 {
+		t.Errorf("volumes = %v, want 1, 1 and 2", volumes)
 	}
 }

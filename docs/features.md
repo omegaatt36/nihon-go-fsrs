@@ -90,7 +90,9 @@ day's new-card slots.
 
 While a textbook is the home focus, the kanji, verb and adjective drills ask
 only about the words of the lessons reached so far, and the conjugation drills
-offer only the forms those lessons name, when the book names any (see
+offer only the forms those lessons name, when the book names any. Shadowing
+uses the book's example sentences that have clips, and Live speaking missions
+rank scenes with the book's words first (see
 [courses.md](courses.md#drills-that-follow-the-textbook)).
 
 The summary of a round started from the plan shows the plan again with its
@@ -123,6 +125,13 @@ only the rating and the sentence identifier are sent to the server.
 If the passage changes before you save a rating, reload it and check the
 sentence before you rate it again. For a temporary network error, retry the save.
 
+While a textbook is the home focus, its example sentences that have a clip in
+the Data Pack's audio manifest become a reading source of their own, one
+article per reached lesson, and the day's shadowing step uses them first.
+Their ratings are scheduled like the graded passages'. The built-in passages
+fill in when the book has no such sentences. The reading tutor stays with the
+shared feeds.
+
 ## AI features
 
 All of these need `GEMINI_API_KEY`, are offered only to the accounts that
@@ -137,7 +146,7 @@ If your account cannot open a role-play link, select **Back to Home** to continu
 | Wrong-answer explanation | After a missed drill answer, ask why it was wrong. |
 | Memory aid | For a word marked weak or missed at least twice, a mnemonic and example sentences. Saved, so reopening costs nothing. |
 | Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows. A correction can be saved into the sentence drill. |
-| Live voice chat | Browser voice chat with a coach. A speaking mission picks a scene with a grammar pattern and up to five target words, ranked from the learner's weak, due and missed words. |
+| Live voice chat | Browser voice chat with a coach. A speaking mission picks a scene with a grammar pattern and up to five target words, ranked from the learner's weak, due and missed words, and with a textbook as the home focus, the words of the lessons reached first. |
 | Live review | When a voice chat ends, the text model reads its transcript once and lists the target words the learner answered. Only the items the learner confirms are written to the schedule, within 6 hours of the chat. |
 
 The Live review writes an item only when the coach asked it and the learner's
