@@ -19,7 +19,8 @@ func TestVocabByShapeAsksEachWordItsOwnWay(t *testing.T) {
 				t.Fatalf("kana-only %q asked for its reading", q.Word.Kana)
 			}
 		case domain.WordReadingMeaning:
-			if q.Word.HasKanji() {
+			// A false friend is asked its meaning as well as its reading.
+			if q.Word.HasKanji() && !q.Word.IsFalseFriend() {
 				t.Fatalf("%q asked for its meaning, want its reading", q.Word.Kanji)
 			}
 		default:
