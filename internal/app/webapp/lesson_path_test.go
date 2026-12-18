@@ -96,7 +96,7 @@ func TestHomeCourseTrackCarriesTodaysLesson(t *testing.T) {
 		}
 	}
 	home := getHome(t, h)
-	c := home.Tracks[len(home.Tracks)-1].Course
+	c := home.Tracks[0].Course
 	if c == nil || len(c.Today) == 0 || c.Today[0] != (lessonStepView{Kind: "words", Count: 2, Goal: min(lessonWordGoal, len(keys))}) {
 		t.Fatalf("course track = %+v, want today's word step with 2 answered", c)
 	}

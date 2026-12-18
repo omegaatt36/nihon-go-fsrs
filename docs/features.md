@@ -62,6 +62,10 @@ Japanese voice.
 
 The home page keeps one main button: the next step of today's plan.
 
+The home page's focus is a textbook or a JLPT word list. Imported textbooks
+are listed first, and the first of them is the focus until the learner picks
+another; the N5 and N4 word lists follow as background lists.
+
 Without a textbook, the plan suggests five drill answers, three N5 shadowing
 sentences on devices that can record, and one spoken exchange when Live is
 available. These are participation goals, separate from mastery and from the

@@ -213,7 +213,7 @@ func TestCourseShowsWhatEachLessonCanDo(t *testing.T) {
 	}
 
 	home := getHome(t, h)
-	if c := home.Tracks[len(home.Tracks)-1].Course; c == nil || c.CanDo != lesson1.CanDo {
+	if c := home.Tracks[0].Course; c == nil || c.CanDo != lesson1.CanDo {
 		t.Errorf("home course track = %+v, want lesson 1's can-do", c)
 	}
 }

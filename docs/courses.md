@@ -1,7 +1,7 @@
 # Textbook courses
 
 A course is your own textbook's word lists and example sentences, lesson by
-lesson. Once imported, the home page can follow your current lesson, the
+lesson. Once imported, the home page follows your current lesson, the
 lesson's words join the vocabulary drill, and its sentences feed the sentence
 and word-order drills.
 

@@ -50,10 +50,14 @@ type courseTrackView struct {
 var trackLevels = []domain.WordSet{domain.SetN5, domain.SetN4}
 
 // homeTracks lists the focuses offered on the home screen and the one to show
-// when the learner has not picked any: the word path's level, else the first.
+// when the learner has not picked any. Textbooks come first and the first of
+// them is the default, since a learner who imported their own book studies
+// from it; the JLPT levels follow as background word lists. Without a
+// textbook the default is the word path's level, else the first track.
 // A textbook's track carries the day's lesson path when day is set.
 func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
-	var tracks []trackView
+	tracks := h.courseTracks(ctx, userID, p, day)
+	courses := len(tracks)
 	if ok {
 		levels := trackLevels
 		if path.Show && !path.Done && !isTrackLevel(path.Set) {
@@ -67,9 +71,11 @@ func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, 
 			tracks = append(tracks, trackView{ID: string(set), Short: set.Label(), Title: set.Label() + " 單字", Words: &v})
 		}
 	}
-	tracks = append(tracks, h.courseTracks(ctx, userID, p, day)...)
 	if len(tracks) == 0 {
 		return nil, ""
+	}
+	if courses > 0 {
+		return tracks, tracks[0].ID
 	}
 	if path.Show && !path.Done {
 		for _, t := range tracks {
