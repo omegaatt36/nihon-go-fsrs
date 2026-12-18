@@ -62,7 +62,7 @@ func OwnWords(courses []Course) []Word {
 			}
 		}
 	}
-	return out
+	return MarkFalseFriends(out)
 }
 
 func trimTilde(s string) string {

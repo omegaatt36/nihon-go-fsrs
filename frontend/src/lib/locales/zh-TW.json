@@ -554,6 +554,7 @@
   "quiz.compare.yours": "你的答案",
   "quiz.counterHint": "{meaning}・選出正確念法",
   "quiz.dontKnow": "我不知道",
+  "quiz.falseFriend": "中日同形異義",
   "quiz.kanjiMeaningHint": "意思：{meaning}",
   "quiz.kicker.due": "今日複習",
   "quiz.kicker.lesson": "第 {lesson} 課",

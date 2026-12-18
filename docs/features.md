@@ -31,6 +31,13 @@ new-word slot. Cards a word already has in other directions keep their
 schedule. With this direction chosen, the kanji drill waits with the drills to
 try later.
 
+**False friends** are words whose kanji mean something else in Chinese, such
+as 手紙 (a letter, not toilet paper) or 勉強 (to study). The vocabulary drill
+marks them before the answer and explains the difference after it, in English
+or Chinese. About twenty common N5 and N4 ones are built in, and a pack's
+`words.json` can mark more. In the reading-first direction a false friend is
+asked for its meaning as well as its reading.
+
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
 choice. On short screens, Submit appears beside the answer field.
 Handwriting shows a stroke guide and then the standard glyph for

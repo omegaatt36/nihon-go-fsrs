@@ -116,7 +116,8 @@ func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.W
 }
 
 // GenerateByShape asks a word the way its written shape calls for: a word
-// with kanji asks its reading, and a kana-only word asks its meaning. pickFor
+// with kanji asks its reading, and a kana-only word asks its meaning. A false
+// friend, whose kanji mislead a Chinese reader, is asked both. pickFor
 // returns the picker for a direction. Each word is only ever picked in the
 // direction of its shape, so the mode adds no second card per word and no
 // second new-item slot. Which shape goes first is drawn by the shapes' share
@@ -132,7 +133,7 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 		pool = filter(pool)
 	}
 	kanji := filterHasKanji(pool)
-	kana := slices.DeleteFunc(slices.Clone(pool), domain.Word.HasKanji)
+	meaning := slices.DeleteFunc(slices.Clone(pool), func(w domain.Word) bool { return w.HasKanji() && !w.IsFalseFriend() })
 	type shape struct {
 		direction domain.WordDirection
 		words     []domain.Word
@@ -141,9 +142,9 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 	}
 	shapes := []shape{
 		{domain.WordKanjiReading, kanji, [][]domain.Word{filterHasKanji(q.words)}},
-		{domain.WordReadingMeaning, kana, [][]domain.Word{pool, q.words}},
+		{domain.WordReadingMeaning, meaning, [][]domain.Word{pool, q.words}},
 	}
-	if len(pool) > 0 && rand.IntN(len(pool)) < len(kana) {
+	if total := len(kanji) + len(meaning); total > 0 && rand.IntN(total) < len(meaning) {
 		shapes[0], shapes[1] = shapes[1], shapes[0]
 	}
 	for _, sh := range shapes {

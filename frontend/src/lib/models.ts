@@ -19,6 +19,10 @@ export interface Word {
   PitchDemoText?: string;
   Level: string;
   Pitch: number[] | null;
+  /** A note that the kanji mean something else in Chinese, in the pack's language. */
+  FalseFriend?: string;
+  /** FalseFriend in English. */
+  FalseFriendEN?: string;
 }
 
 export interface Sentence {

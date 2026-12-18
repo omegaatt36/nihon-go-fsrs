@@ -181,3 +181,9 @@ export function localizedFeedWarning(warning: string, locale: Locale): string {
   if (warning === '來源暫時無法更新，請稍後重試。') return formatMessage(locale, 'reading.warning.fetchFailed');
   return warning;
 }
+
+/** A word's false-friend note in the interface language, falling back to the other one; empty for an ordinary word. */
+export function falseFriendNote(word: { FalseFriend?: string; FalseFriendEN?: string } | undefined, locale: Locale): string {
+  if (!word) return '';
+  return (locale === 'en' ? word.FalseFriendEN || word.FalseFriend : word.FalseFriend || word.FalseFriendEN) ?? '';
+}
