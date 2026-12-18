@@ -226,6 +226,34 @@ test('a short daily round never changes the length of the next regular round', a
   assert.equal(app.roundLimit, 10);
 });
 
+test('a lesson check runs past the session length until its questions run out', async t => {
+  const checkHref = '/ui/quiz?kind=checkpoint&course=3&lesson=2&since=1797580000';
+  let asked = 0;
+  let posted;
+  const app = await controller(t, (url, body) => {
+    if (url === '/ui/api/answer') return { payload: result(true, body.get('picked')) };
+    if (url === '/ui/api/summary') {
+      posted = Object.fromEntries(body);
+      return { payload: summary };
+    }
+    if (asked === 3) return { payload: { view: 'due_unavailable', data: null } };
+    asked++;
+    return { payload: { view: 'quiz', data: { ...question, Hiragana: String(asked), NextHref: checkHref } } };
+  });
+  app.prefs.sessionLength = 1;
+  await app.startLessonCheck(3, 2);
+  assert.equal(app.roundLimit, 0);
+  for (let i = 0; i < 3; i++) {
+    await app.answer(app.screen.data.Answer);
+    await app.next();
+  }
+  assert.equal(app.screen.view, 'summary');
+  assert.equal(app.tally.total, 3);
+  assert.equal(posted.kind, 'checkpoint');
+  assert.equal(posted.since, '1797580000');
+  assert.equal(app.fromPlan, false);
+});
+
 test('autoplay maps kana homographs and keeps particle/cloze results paired with sentence audio', async t => {
   const spoken = [];
   const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');

@@ -164,8 +164,29 @@ export interface CourseTrack {
   Total: number;
   Learned: number;
   CanDo: LessonCanDo;
+  /** The current lesson's end-of-lesson check; absent when checks are off. */
+  Check?: LessonCheck;
   /** The day's path through the current lesson; absent when the day is not counted. */
   Today?: LessonStep[];
+}
+
+/** A lesson's end-of-lesson check: Ready when the lesson has enough to ask, and the best finished result. */
+export interface LessonCheck {
+  Ready: boolean;
+  Correct: number;
+  Total: number;
+  Passed: boolean;
+}
+
+/** A finished round of an end-of-lesson check; Next is offered once a check of the lesson the learner is at passes. */
+export interface LessonCheckResult {
+  Course: number;
+  Lesson: number;
+  Correct: number;
+  Total: number;
+  Passed: boolean;
+  Finished: boolean;
+  Next?: NextLesson;
 }
 
 /** The lesson a learner moves on to. */
@@ -352,6 +373,8 @@ export interface SummaryData {
   Total: number;
   Missed: { Label: string; RetryHref: string }[];
   AgainHref: string;
+  /** Set when the round was an end-of-lesson check, scored from the answers on record. */
+  Check?: LessonCheckResult;
 }
 
 export interface Band {
@@ -652,6 +675,8 @@ export interface CourseLesson {
   Grammar?: GrammarNote[] | null;
   /** How many of the lesson's sentences the word-order drill can cut into chunks. */
   Orders?: number;
+  /** The lesson's end-of-lesson check; absent when checks are off. */
+  Check?: LessonCheck;
 }
 
 export interface GrammarNote {

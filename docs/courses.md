@@ -138,8 +138,9 @@ is at most 300 characters. Text is trimmed.
 
 A textbook that comes in several volumes becomes one path on the home page.
 Its position reads as volume and lesson, and once you know every word and
-example sentence of a lesson the home page offers the next one. After a
-volume's last lesson it offers the next volume's first lesson.
+example sentence of a lesson, or pass its [check](#end-of-lesson-check), the
+home page offers the next one. After a volume's last lesson it offers the next
+volume's first lesson.
 
 Books join a series in one of two ways:
 
@@ -159,6 +160,21 @@ that fills them sets them for the book.
 The volume you are in is the one whose lesson you set most recently. Each
 volume keeps its own current lesson, so switching between volumes in
 **My Textbooks** loses nothing.
+
+## End-of-lesson check
+
+A lesson with at least four things to ask has a short check, on the home page
+for the lesson you are at and on each lesson in **My Textbooks**. It asks up to
+ten of the lesson's own items once each: two example sentences when the lesson
+has four or more, one grammar point and one word-order question when it has
+them, and its words for the rest. Words you marked as known are left out.
+
+Only your first answer to each item counts, so a missed item you retry in the
+same round stays missed. Get eight in ten right and the check is passed: the
+home page then offers the next lesson, even while some of the lesson's words
+are still on their way through review. Each answer is also an ordinary review
+for that item. The best finished result is kept per lesson; leaving a check
+halfway keeps nothing, and taking it again asks a new set of items.
 
 ## Drills that follow the textbook
 

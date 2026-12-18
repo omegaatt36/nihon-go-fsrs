@@ -20,8 +20,22 @@
   let planOpen = $state(false);
 
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
+  const check = $derived(data.Check);
+  /** Names the lesson a passed check leads to, as Home does. */
+  const nextLabel = $derived.by(() => {
+    const next = check?.Next;
+    if (!check || !next) return '';
+    if (next.Course === check.Course) return app.t('home.course.nextLesson', { lesson: next.Lesson });
+    return next.Volume > 0 ? app.t('home.course.nextVolume', { volume: next.Volume }) : app.t('home.course.nextBook');
+  });
   const message = $derived(
-    percent === 100
+    check
+      ? check.Passed
+        ? app.t('summary.check.passed')
+        : check.Finished
+          ? app.t('summary.check.notYet', { need: Math.ceil((check.Total * 4) / 5), total: check.Total })
+          : app.t('summary.check.unfinished')
+      : percent === 100
       ? app.t('summary.msg100')
       : percent >= 80
         ? app.t('summary.msg80')
@@ -32,7 +46,7 @@
 </script>
 
 <section class="summary">
-  <h2>{app.t('summary.title')}</h2>
+  <h2>{check ? app.t('summary.check.title', { lesson: check.Lesson }) : app.t('summary.title')}</h2>
   <div class="score-ring" style:--p="{percent}">
     <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
   </div>
@@ -57,7 +71,11 @@
   {/if}
 
   <div class="dock inline">
-    <button class="btn block" class:primary={!planOpen} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t('summary.again')}</button>
+    {#if check?.Next}
+      {@const next = check.Next}
+      <button class="btn block primary" disabled={app.pending} onclick={() => app.advanceLesson(next.Course, next.Lesson)}>{nextLabel}</button>
+    {/if}
+    <button class="btn block" class:primary={!planOpen && !check?.Next} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t(check ? 'summary.check.again' : 'summary.again')}</button>
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 </section>

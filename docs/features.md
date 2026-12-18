@@ -110,7 +110,10 @@ With a textbook as the home focus, the plan follows the current lesson: its
 new words, grammar, example sentences and word order, a role-play scene kept to
 that lesson when Gemini is set up, and then due reviews. A step the lesson has
 too few items for is left out. Each lesson also shows what the learner can
-already do with it: the example sentences learned and the words known.
+already do with it: the example sentences learned and the words known. A short
+end-of-lesson check of up to ten of the lesson's own items lets a learner who
+gets eight in ten right move on before every word is learned (see
+[courses.md](courses.md#end-of-lesson-check)).
 
 Once every word of the current lesson has been met, the words step goes back
 to the earliest lesson the learner has reached that still has a word they have

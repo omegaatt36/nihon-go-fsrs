@@ -52,6 +52,8 @@ type courseTrackView struct {
 	Learned int
 	// CanDo measures the current lesson's sentences and words in hand.
 	CanDo domain.LessonCanDo
+	// Check is the current lesson's end-of-lesson check; nil when checks are off.
+	Check *lessonCheckView `json:",omitempty"`
 	// Today is the day's path through the current lesson; nil when the day
 	// is not counted, as on a day the plan cannot load.
 	Today []lessonStepView `json:",omitempty"`
@@ -135,11 +137,18 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 	shorts := courseShortLabels(names)
 	rolePlay := h.aiAvailable(userID, domain.AIRolePlay)
 	knowsSentence := h.learnedSentences(ctx, userID)
+	var askable func(string) bool
+	if h.lessonChecks != nil {
+		askable = h.checkableWords(ctx, userID)
+	}
 	tracks := make([]trackView, 0, len(series))
 	for i, s := range series {
 		c := s.Current()
 		v := courseTrack(s, p)
 		v.CanDo = c.CanDo(v.CurrentLesson, p.IsLearned, knowsSentence)
+		if askable != nil {
+			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
+		}
 		if day != nil {
 			v.Today = catchUpWords(h.lessonPath(c, v.CurrentLesson, day, rolePlay), s, p, day)
 		}

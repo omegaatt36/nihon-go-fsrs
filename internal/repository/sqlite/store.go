@@ -134,6 +134,11 @@ var migrationAccessTokens string
 //go:embed migration_oauth_grants.sql
 var migrationOAuthGrants string
 
+// migrationLessonChecks adds each learner's best end-of-lesson check.
+//
+//go:embed migration_lesson_checks.sql
+var migrationLessonChecks string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -163,6 +168,7 @@ var migrations = []string{
 	migrationCourseLessonForms,
 	migrationAccessTokens,
 	migrationOAuthGrants,
+	migrationLessonChecks,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

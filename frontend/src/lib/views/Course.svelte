@@ -80,7 +80,7 @@
     <summary>
       <strong>{lessonName(lesson.Number, lesson.Title)}</strong>
       <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.CanDo.Sentences}{app.t('course.lessonUnderstood', { understood: lesson.CanDo.Understood, sentences: lesson.CanDo.Sentences })}{/if}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
-      {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{/if}
+      {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{:else if lesson.Check?.Passed}<span class="chip good">✓ {app.t('course.lessonCheckPassed')}</span>{/if}
     </summary>
     <table class="entry-table">
       <tbody>
@@ -154,6 +154,9 @@
     {/if}
     {#if lesson.Orders}
       <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, lesson.Number, true)}>{app.t('course.lessonOrderOnly')}</button>
+    {/if}
+    {#if lesson.Check?.Ready}
+      <button class="btn block" disabled={app.pending} onclick={() => app.startLessonCheck(data.ID, lesson.Number)}>{lesson.Check.Total ? app.t('course.lessonCheckBest', { correct: lesson.Check.Correct, total: lesson.Check.Total }) : app.t('course.lessonCheck')}</button>
     {/if}
   </details>
 {/each}

@@ -70,6 +70,8 @@ type courseLessonView struct {
 	Grammar []grammarNoteView
 	// Orders counts the lesson's sentences the word-order drill can cut into chunks.
 	Orders int
+	// Check is the lesson's end-of-lesson check; nil when checks are off.
+	Check *lessonCheckView `json:",omitempty"`
 }
 
 // courseImportView reports what an import matched, so the learner can see
@@ -294,8 +296,16 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	knowsWord := progress.Words{Learned: learned, Marks: marks}.IsLearned
 	knowsSentence := h.learnedSentences(r.Context(), userID)
 	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
+	var askable func(string) bool
+	checks := h.lessonChecksFor(r.Context(), userID, c.ID)
+	if h.lessonChecks != nil {
+		askable = h.checkableWords(r.Context(), userID)
+	}
 	for _, l := range c.Lessons {
 		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, knowsWord, knowsSentence)}
+		if askable != nil {
+			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
+		}
 		for _, ex := range l.Examples {
 			ja := strings.TrimSpace(ex.JA)
 			lv.Examples = append(lv.Examples, courseExampleView{
