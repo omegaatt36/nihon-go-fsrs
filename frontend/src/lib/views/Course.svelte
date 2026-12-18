@@ -11,6 +11,13 @@
     shadowKey = '';
   });
 
+  // A first textbook becomes the home focus by default. Importing one is not a
+  // choice to switch, so the focus the home screen showed stays until the
+  // learner picks "use for my plan".
+  $effect(() => {
+    if (data.Imported && !app.prefs.focus && app.homeTrack) app.setPrefs({ focus: app.homeTrack });
+  });
+
   function useCourse(): void {
     app.setPrefs({ focus: `course:${data.ID}` });
     void app.go('/ui/home');

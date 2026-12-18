@@ -20,6 +20,9 @@
   const reviewDue = $derived(plan.due);
   const tracks = $derived(data.Tracks ?? []);
   const track = $derived(plan.track);
+  $effect(() => {
+    app.homeTrack = track?.ID ?? '';
+  });
   const reviewScope = $derived(dueByKind.length > 1 || !reviewDue);
   // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
   const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
