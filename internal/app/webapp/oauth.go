@@ -60,6 +60,8 @@ type oauthServer struct {
 	// every start, so a restart voids consent pages left open.
 	formKey []byte
 	limit   *rateLimiter
+	// replay remembers the jti of each private_key_jwt assertion.
+	replay *assertionReplay
 	// trustForwardedFor keys the rate limit on X-Forwarded-For, as the rest
 	// of the app does behind a reverse proxy.
 	trustForwardedFor bool
@@ -88,6 +90,7 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 		clients: newClientResolver(hosts, fetchClientMetadata),
 		formKey: newMockKey(),
 		limit:   newRateLimiter(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
+		replay:  newAssertionReplay(),
 
 		trustForwardedFor: trustForwardedFor,
 	}, nil
@@ -125,18 +128,20 @@ func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Req
 // handleServerMetadata serves RFC 8414 authorization server metadata.
 func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Request) {
 	writeMetadata(w, map[string]any{
-		"issuer":                                         o.issuer,
-		"authorization_endpoint":                         o.issuer + oauthAuthorizePath,
-		"token_endpoint":                                 o.issuer + oauthTokenPath,
-		"revocation_endpoint":                            o.issuer + oauthRevokePath,
-		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":               []string{"S256"},
-		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"revocation_endpoint_auth_methods_supported":     []string{"none"},
-		"scopes_supported":                               []string{domain.ScopeProgressRead},
-		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": true,
+		"issuer":                                                o.issuer,
+		"authorization_endpoint":                                o.issuer + oauthAuthorizePath,
+		"token_endpoint":                                        o.issuer + oauthTokenPath,
+		"revocation_endpoint":                                   o.issuer + oauthRevokePath,
+		"response_types_supported":                              []string{"code"},
+		"grant_types_supported":                                 []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":                      []string{"S256"},
+		"token_endpoint_auth_methods_supported":                 supportedAuthMethods,
+		"token_endpoint_auth_signing_alg_values_supported":      supportedAssertionAlgs,
+		"revocation_endpoint_auth_methods_supported":            supportedAuthMethods,
+		"revocation_endpoint_auth_signing_alg_values_supported": supportedAssertionAlgs,
+		"scopes_supported":                                      []string{domain.ScopeProgressRead},
+		"client_id_metadata_document_supported":                 true,
+		"authorization_response_iss_parameter_supported":        true,
 	})
 }
 
@@ -310,7 +315,8 @@ func (o *oauthServer) formToken(sessionID string, req authorizeRequest) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// handleToken serves the token endpoint for public clients.
+// handleToken serves the token endpoint. Public clients name themselves
+// with client_id; private_key_jwt clients sign a client assertion.
 func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
@@ -324,24 +330,29 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
+	grantType := form.Get("grant_type")
+	if grantType != "authorization_code" && grantType != "refresh_token" {
+		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
+		return
+	}
+	now := time.Now()
+	clientID, ok := o.authenticate(w, r, form, now)
+	if !ok {
+		return
+	}
 	var (
 		set oauth.TokenSet
 		err error
 	)
-	now := time.Now()
-	switch form.Get("grant_type") {
-	case "authorization_code":
+	if grantType == "authorization_code" {
 		set, err = o.service.Exchange(r.Context(), oauth.ExchangeRequest{
-			Code: form.Get("code"), CodeVerifier: form.Get("code_verifier"), ClientID: form.Get("client_id"),
+			Code: form.Get("code"), CodeVerifier: form.Get("code_verifier"), ClientID: clientID,
 			RedirectURI: form.Get("redirect_uri"), Resource: form.Get("resource"),
 		}, now)
-	case "refresh_token":
+	} else {
 		set, err = o.service.Refresh(r.Context(), oauth.RefreshRequest{
-			RefreshToken: form.Get("refresh_token"), ClientID: form.Get("client_id"), Scope: form.Get("scope"), Resource: form.Get("resource"),
+			RefreshToken: form.Get("refresh_token"), ClientID: clientID, Scope: form.Get("scope"), Resource: form.Get("resource"),
 		}, now)
-	default:
-		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
-		return
 	}
 	switch {
 	case err == nil:
@@ -358,7 +369,7 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "unknown resource")
 		return
 	default:
-		slog.ErrorContext(r.Context(), "failed to issue oauth tokens", "client_id", form.Get("client_id"), "error", err)
+		slog.ErrorContext(r.Context(), "failed to issue oauth tokens", "client_id", clientID, "error", err)
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
 		return
 	}
@@ -373,7 +384,9 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleRevoke serves RFC 7009 token revocation. Unknown tokens still get
-// 200, so the endpoint does not reveal which tokens exist.
+// 200, so the endpoint does not reveal which tokens exist. Holding a token
+// is enough to revoke it, so a client assertion is checked only when the
+// client sends one.
 func (o *oauthServer) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !o.limit.allow(clientKey(r, o.trustForwardedFor), time.Now()) {
@@ -385,12 +398,35 @@ func (o *oauthServer) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "token is required")
 		return
 	}
-	if err := o.service.Revoke(r.Context(), r.PostForm.Get("token"), r.PostForm.Get("client_id")); err != nil {
+	clientID := r.PostForm.Get("client_id")
+	if r.PostForm.Get("client_assertion") != "" || r.PostForm.Get("client_assertion_type") != "" {
+		var ok bool
+		if clientID, ok = o.authenticate(w, r, r.PostForm, time.Now()); !ok {
+			return
+		}
+	}
+	if err := o.service.Revoke(r.Context(), r.PostForm.Get("token"), clientID); err != nil {
 		slog.ErrorContext(r.Context(), "failed to revoke oauth token", "error", err)
 		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "")
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// authenticate checks a request's client authentication, answering it with
+// an error when that fails.
+func (o *oauthServer) authenticate(w http.ResponseWriter, r *http.Request, form url.Values, now time.Time) (string, bool) {
+	clientID, err := o.authenticateClient(r.Context(), form, now)
+	switch {
+	case err == nil:
+		return clientID, true
+	case errors.Is(err, errReplayFull):
+		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "")
+	default:
+		slog.InfoContext(r.Context(), "oauth client authentication failed", "client_id", form.Get("client_id"), "error", err)
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
+	}
+	return "", false
 }
 
 func writeOAuthError(w http.ResponseWriter, status int, code, description string) {
