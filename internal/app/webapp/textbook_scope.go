@@ -2,11 +2,11 @@ package webapp
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // textbookScope is what a textbook series has taught up to the learner's
@@ -49,61 +49,22 @@ func (h *Handler) textbookScope(ctx context.Context, userID int64) (textbookScop
 	return scope, true
 }
 
+// textbooks resolves the learner's textbooks and home focus. It is built on
+// each call from the stores the handler holds, which tests swap in place.
+func (h *Handler) textbooks() *progress.Textbooks {
+	return progress.NewTextbooks(h.courses, h.preferences)
+}
+
 // focusedSeries returns the textbook series that is the learner's home
-// focus; ok is false when the focus is a word list or the learner has no
-// textbook. An empty focus means the first series, as on the home page.
+// focus; ok is false when the focus is a word list, the learner has no
+// textbook or it cannot be read.
 func (h *Handler) focusedSeries(ctx context.Context, userID int64) (domain.CourseSeries, bool) {
-	courses, err := h.loadCourses(ctx, userID)
+	series, ok, err := h.textbooks().FocusedSeries(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load courses for the focused textbook", "error", err)
 		return domain.CourseSeries{}, false
 	}
-	series := domain.GroupSeries(courses)
-	if len(series) == 0 {
-		return domain.CourseSeries{}, false
-	}
-	focus := h.loadFocus(ctx, userID)
-	if focus == "" {
-		return series[0], true
-	}
-	i := slices.IndexFunc(series, func(s domain.CourseSeries) bool { return seriesNamed(s, focus) })
-	if i < 0 {
-		return domain.CourseSeries{}, false
-	}
-	return series[i], true
-}
-
-// seriesNamed reports whether a home track ID names s: its series track, or
-// the course track of one of its volumes.
-func seriesNamed(s domain.CourseSeries, id string) bool {
-	if id == "series:"+s.Name {
-		return true
-	}
-	for _, c := range s.Volumes {
-		if id == courseTrackID(c.ID) {
-			return true
-		}
-	}
-	return false
-}
-
-// loadFocus reads the home focus the browser saved with the learner's prefs;
-// empty when there is none or it cannot be read.
-func (h *Handler) loadFocus(ctx context.Context, userID int64) string {
-	if h.preferences == nil {
-		return ""
-	}
-	prefs, found, err := h.preferences.LearnerPreferences(ctx, userID)
-	if err != nil || !found {
-		return ""
-	}
-	var p struct {
-		Focus string `json:"focus"`
-	}
-	if json.Unmarshal(prefs.Prefs, &p) != nil {
-		return ""
-	}
-	return p.Focus
+	return series, ok
 }
 
 func appendNew[T comparable](list []T, items ...T) []T {

@@ -3,11 +3,11 @@ package webapp
 import (
 	"context"
 	"log/slog"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // trackView is one training focus the learner can pick on the home screen: a
@@ -74,7 +74,7 @@ var trackLevels = []domain.WordSet{domain.SetN5, domain.SetN4}
 // from it; the JLPT levels follow as background word lists. Without a
 // textbook the default is the word path's level, else the first track.
 // A textbook's track carries the day's lesson path when day is set.
-func (h *Handler) homeTracks(ctx context.Context, userID int64, p wordProgress, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
+func (h *Handler) homeTracks(ctx context.Context, userID int64, p progress.Words, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
 	tracks := h.courseTracks(ctx, userID, p, day)
 	courses := len(tracks)
 	if ok {
@@ -118,7 +118,7 @@ func isTrackLevel(set string) bool {
 // courseTracks lists one track per textbook series. A series of one volume
 // keeps the course's own id; a longer one is named by its series, with each
 // volume's course id as an alias so an older saved focus still finds it.
-func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress, day *learningDay) []trackView {
+func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Words, day *learningDay) []trackView {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load courses for home", "error", err)
@@ -139,15 +139,15 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 	for i, s := range series {
 		c := s.Current()
 		v := courseTrack(s, p)
-		v.CanDo = c.CanDo(v.CurrentLesson, p.isLearned, knowsSentence)
+		v.CanDo = c.CanDo(v.CurrentLesson, p.IsLearned, knowsSentence)
 		if day != nil {
 			v.Today = catchUpWords(h.lessonPath(c, v.CurrentLesson, day, rolePlay), s, p, day)
 		}
-		t := trackView{ID: courseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
+		t := trackView{ID: progress.CourseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
 		if len(s.Volumes) > 1 {
-			t.ID, t.Title = "series:"+s.Name, s.Name
+			t.ID, t.Title = progress.SeriesTrackID(s.Name), s.Name
 			for _, vol := range s.Volumes {
-				t.Aliases = append(t.Aliases, courseTrackID(vol.ID))
+				t.Aliases = append(t.Aliases, progress.CourseTrackID(vol.ID))
 			}
 		}
 		tracks = append(tracks, t)
@@ -155,12 +155,8 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 	return tracks
 }
 
-func courseTrackID(id int64) string {
-	return "course:" + strconv.FormatInt(id, 10)
-}
-
 // courseTrack counts a series' progress at the lesson reached in its current volume.
-func courseTrack(s domain.CourseSeries, p wordProgress) courseTrackView {
+func courseTrack(s domain.CourseSeries, p progress.Words) courseTrackView {
 	c := s.Current()
 	lesson := c.Reached()
 	_, volume := domain.SeriesOf(c)
@@ -170,10 +166,10 @@ func courseTrack(s domain.CourseSeries, p wordProgress) courseTrackView {
 	}
 	lessonKeys := c.CourseKeys(lesson.Number, true)
 	v.LessonTotal = len(lessonKeys)
-	v.LessonLearned, v.LessonLearning, _ = p.count(lessonKeys)
+	v.LessonLearned, v.LessonLearning, _ = p.Count(lessonKeys)
 	all := s.AllKeys()
 	v.Total = len(all)
-	v.Learned, _, _ = p.count(all)
+	v.Learned, _, _ = p.Count(all)
 	if next, l, ok := s.Next(); ok {
 		_, nextVolume := domain.SeriesOf(next)
 		v.Next = &nextLessonView{Course: next.ID, Lesson: l.Number, Title: l.Title, Volume: nextVolume}

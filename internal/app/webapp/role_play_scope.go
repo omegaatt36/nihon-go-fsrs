@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 const (
@@ -64,7 +65,7 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 	return courseVocabulary(c, p), true, nil
 }
 
-func courseVocabulary(c domain.Course, p wordProgress) rolePlayVocabulary {
+func courseVocabulary(c domain.Course, p progress.Words) rolePlayVocabulary {
 	lesson := c.Reached()
 	var v rolePlayVocabulary
 	inLesson := map[string]bool{}
@@ -92,13 +93,13 @@ func courseVocabulary(c domain.Course, p wordProgress) rolePlayVocabulary {
 		add(key)
 	}
 	var practised []string
-	for key := range p.introduced {
+	for key := range p.Introduced {
 		practised = append(practised, key)
 	}
-	for key := range p.learned {
+	for key := range p.Learned {
 		practised = append(practised, key)
 	}
-	for key, mark := range p.marks {
+	for key, mark := range p.Marks {
 		if mark == domain.MarkKnown {
 			practised = append(practised, key)
 		}

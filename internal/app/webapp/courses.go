@@ -15,6 +15,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // coursesView lists the learner's imported textbooks and holds the import form.
@@ -290,7 +291,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		slog.WarnContext(r.Context(), "failed to load learned words for a course", "error", err)
 	}
 	marks := h.scheduler.MarksFor(r.Context(), userID)
-	knowsWord := wordProgress{learned: learned, marks: marks}.isLearned
+	knowsWord := progress.Words{Learned: learned, Marks: marks}.IsLearned
 	knowsSentence := h.learnedSentences(r.Context(), userID)
 	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported}
 	for _, l := range c.Lessons {
@@ -453,24 +454,7 @@ func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope,
 // loadCourses loads every course of userID in import order; none without a
 // course store.
 func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]domain.Course, error) {
-	if h.courses == nil {
-		return nil, nil
-	}
-	summaries, err := h.courses.Courses(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	courses := make([]domain.Course, 0, len(summaries))
-	for _, s := range summaries {
-		c, found, err := h.courses.Course(ctx, userID, s.ID)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			courses = append(courses, c)
-		}
-	}
-	return courses, nil
+	return h.textbooks().Courses(ctx, userID)
 }
 
 // ownWords returns the learner's textbook words the word list lacks, which

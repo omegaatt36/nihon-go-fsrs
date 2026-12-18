@@ -98,7 +98,7 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 		m := Mission{ID: scene.ID, Pattern: topic.pattern, Targets: []MissionTarget{}}
 		for _, word := range strings.Fields(topic.words) {
 			for _, key := range byWord[word] {
-				text, meaning, _ := d.describe(domain.ItemVocab, key)
+				text, meaning, _ := d.Describe(domain.ItemVocab, key)
 				item := DigestItem{Key: key, Kind: domain.ItemVocab, Text: text, Meaning: meaning, Wrong: misses[key], Weak: marks[key] == domain.MarkWeak}
 				score := min(4, item.Wrong)
 				if item.Weak {

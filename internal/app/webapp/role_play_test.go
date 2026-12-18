@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -254,10 +255,10 @@ func TestCourseVocabulary(t *testing.T) {
 		},
 		{Number: 3, Entries: []domain.CourseEntry{{Word: "先生", Reading: "せんせい", ItemKey: "先生\tせんせい"}}},
 	}}
-	p := wordProgress{
-		introduced: map[string]struct{}{"本\tほん": {}, "学生\tがくせい": {}},
-		learned:    map[string]struct{}{"水\tみず": {}},
-		marks:      map[string]string{"猫\tねこ": domain.MarkKnown, "犬\tいぬ": domain.MarkWeak},
+	p := progress.Words{
+		Introduced: map[string]struct{}{"本\tほん": {}, "学生\tがくせい": {}},
+		Learned:    map[string]struct{}{"水\tみず": {}},
+		Marks:      map[string]string{"猫\tねこ": domain.MarkKnown, "犬\tいぬ": domain.MarkWeak},
 	}
 	got := courseVocabulary(c, p)
 	want := rolePlayVocabulary{
