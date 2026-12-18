@@ -93,18 +93,25 @@ func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, 
 		set = domain.SetAllWords
 	}
 
-	pool := q.filterBySet(set)
-	if direction == domain.WordKanjiReading {
-		pool = filterHasKanji(pool)
-	}
-	if direction == domain.WordListening {
-		pool = filterHasAudio(pool)
-	}
+	pool := q.directionPool(q.filterBySet(set), direction)
 	if len(pool) < 4 {
 		pool = q.words
 	}
 
 	return q.question(pool, set, direction, resolveForced(pool, pick))
+}
+
+// directionPool keeps the words direction can ask: a reading question needs
+// kanji to read, a listening question needs a clip, and picking the written
+// word by ear needs both.
+func (q *WordQuiz) directionPool(pool []domain.Word, direction domain.WordDirection) []domain.Word {
+	if direction == domain.WordKanjiReading || direction == domain.WordListeningWord {
+		pool = filterHasKanji(pool)
+	}
+	if direction.Listening() {
+		pool = filterHasAudio(pool)
+	}
+	return pool
 }
 
 // GenerateFiltered is Generate with a caller-supplied WordFilter applied at
@@ -201,13 +208,7 @@ func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.W
 		set = domain.SetAllWords
 	}
 
-	pool := q.filterBySet(set)
-	if direction == domain.WordKanjiReading {
-		pool = filterHasKanji(pool)
-	}
-	if direction == domain.WordListening {
-		pool = filterHasAudio(pool)
-	}
+	pool := q.directionPool(q.filterBySet(set), direction)
 	if filter != nil {
 		pool = filter(pool)
 	}
@@ -241,6 +242,9 @@ func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction do
 		}
 	}
 
+	if direction == domain.WordListeningWord {
+		pool, forced = q.withoutHomophones(pool, forced)
+	}
 	picked := q.pickDistinctWordOptions(pool, direction, forced)
 	correct := pool[picked[0]]
 
@@ -262,6 +266,22 @@ func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction do
 		Word:      correct,
 		Accepted:  accepted,
 	}
+}
+
+// withoutHomophones keeps the picked word first and drops the words that
+// sound the same (橋 and 箸 are both はし), because a listener cannot tell
+// them apart. When too few are left, other kanji words from the whole table
+// fill the pool. The returned index is the picked word's.
+func (q *WordQuiz) withoutHomophones(pool []domain.Word, forced int) ([]domain.Word, int) {
+	correct := pool[resolveCorrect(len(pool), forced)]
+	soundsDifferent := func(words []domain.Word) []domain.Word {
+		return slices.DeleteFunc(slices.Clone(words), func(w domain.Word) bool { return w.Kana == correct.Kana })
+	}
+	out := widenPool([]domain.Word{correct}, soundsDifferent(pool))
+	if len(out) < optionCount {
+		out = widenPool(out, soundsDifferent(filterHasKanji(q.words)))
+	}
+	return out, 0
 }
 
 // filterBySet returns the words whose JLPT level belongs to s, delegating to
@@ -508,7 +528,7 @@ func (q *WordQuiz) optionText(w domain.Word, direction domain.WordDirection) str
 	switch direction {
 	case domain.WordReadingMeaning, domain.WordListening:
 		return w.Gloss(q.english)
-	case domain.WordMeaningReading:
+	case domain.WordMeaningReading, domain.WordListeningWord:
 		return w.Kanji
 	default:
 		return w.Kana
@@ -520,7 +540,7 @@ func (q *WordQuiz) optionText(w domain.Word, direction domain.WordDirection) str
 // interface language mid-question is not marked wrong.
 func wordAccepted(w domain.Word, direction domain.WordDirection, answer string) []string {
 	switch direction {
-	case domain.WordMeaningReading:
+	case domain.WordMeaningReading, domain.WordListeningWord:
 		return append([]string{answer}, w.Alts...)
 	case domain.WordReadingMeaning, domain.WordListening:
 		accepted := []string{answer}
@@ -543,6 +563,8 @@ func (q *WordQuiz) promptAnswer(w domain.Word, direction domain.WordDirection) (
 	case domain.WordListening:
 		// The prompt is the audio clip, not visible text.
 		return "", w.Gloss(q.english)
+	case domain.WordListeningWord:
+		return "", w.Kanji
 	default:
 		return w.Kanji, w.Kana
 	}

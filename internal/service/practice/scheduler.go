@@ -106,7 +106,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind domain.ItemK
 	}
 
 	due := func() (string, bool) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
-	fresh := func() (string, bool) { return s.pickNew(ctx, userID, kind, allKeys, seen, now) }
+	fresh := func() (string, bool) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, now) }
 	again := func() (string, bool) { return s.pickSeen(allKeys, seen) }
 	var order [3]func() (string, bool)
 	switch roll := s.randFloat64(); {
@@ -176,11 +176,12 @@ func weakMark(weak map[string]struct{}, key string) string {
 
 // pickNew returns an item never answered in this direction. An item the learner
 // already met (another direction, or reserved earlier) costs no daily slot and
-// goes first; otherwise one unseen item must win a slot from the daily plan.
+// goes first, unless the direction rolls out gradually and today's starts are
+// spent; otherwise one unseen item must win a slot from the daily plan.
 // Kana follow the pool's table order (あいうえお before dakuon, yoon and loanword
 // sounds) because beginners learn them in that sequence; other kinds pick at random.
 // ok=false on repository error, when every item is seen, or when no slot is left.
-func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemKind, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
+func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
 	introduced, err := s.repo.IntroducedKeys(ctx, userID, kind)
 	if err != nil {
 		return "", false
@@ -196,7 +197,7 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemK
 			unmet = append(unmet, k)
 		}
 	}
-	if len(met) > 0 {
+	if len(met) > 0 && s.rolloutLeft(ctx, userID, kind, direction, now) {
 		return s.pickIntro(kind, met), true
 	}
 	if len(unmet) == 0 {
@@ -207,6 +208,46 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemK
 		return "", false
 	}
 	return key, true
+}
+
+// rolloutDirections are directions added to items the learner may already
+// know by the hundred. Met items start in them for free, so without a limit
+// the first day would start every one at once and flood the reviews after it.
+var rolloutDirections = map[domain.ItemKind]map[string]bool{
+	domain.ItemVocab: {string(domain.WordListeningWord): true},
+}
+
+// rolloutDailyStarts is how many met items a rollout direction may start in
+// one learner-local day, on top of the daily plan's new items.
+const rolloutDailyStarts = 10
+
+// rolloutLeft reports whether direction may start one more met item today.
+// Directions that do not roll out always may. Starts are counted from the
+// answer history, so a repository without history never limits them.
+func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind domain.ItemKind, direction string, now time.Time) bool {
+	if !rolloutDirections[kind][direction] {
+		return true
+	}
+	plan, err := s.repo.DailyPlan(ctx, userID, now)
+	if err != nil {
+		return false
+	}
+	loc, err := domain.ParseTimezone(plan.Timezone)
+	if err != nil {
+		return false
+	}
+	local := now.In(loc)
+	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc))
+	if err != nil {
+		return false
+	}
+	started := make(map[string]bool)
+	for _, a := range answers {
+		if a.IsNew && a.ItemKind == kind && a.Direction == direction {
+			started[a.ItemKey] = true
+		}
+	}
+	return len(started) < rolloutDailyStarts
 }
 
 func (s *Scheduler) pickIntro(kind domain.ItemKind, keys []string) string {

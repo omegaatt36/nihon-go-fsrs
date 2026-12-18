@@ -67,7 +67,7 @@ export function localizedLabels(locale: Locale, fallback?: Labels): Labels {
     mode: { ...fallback?.mode, ...groupFromKeys(locale, 'labels.mode.', ['hiragana', 'katakana']) },
     direction: { ...fallback?.direction, ...groupFromKeys(locale, 'labels.direction.', ['forward', 'reverse', 'listening', 'writing']) },
     set: { ...fallback?.set, ...groupFromKeys(locale, 'labels.set.', ['seion', 'dakuon', 'yoon', 'gaikoku', 'all']) },
-    vdir: { ...fallback?.vdir, ...groupFromKeys(locale, 'labels.vdir.', ['by_shape', 'kanji_to_reading', 'reading_to_meaning', 'meaning_to_reading', 'listening']) },
+    vdir: { ...fallback?.vdir, ...groupFromKeys(locale, 'labels.vdir.', ['by_shape', 'kanji_to_reading', 'reading_to_meaning', 'meaning_to_reading', 'listening', 'listening_to_word']) },
     vset: { ...fallback?.vset, ...groupFromKeys(locale, 'labels.vset.', ['n5', 'n4', 'n3', 'n2', 'n1', 'all']) },
     vbform: { ...fallback?.vbform, ...groupFromKeys(locale, 'labels.vbform.', ['masu', 'te', 'ta', 'nai', 'potential', 'volitional', 'conditional', 'passive', 'causative']) },
     adjform: { ...fallback?.adjform, ...groupFromKeys(locale, 'labels.adjform.', ['negative', 'past', 'past_negative', 'te', 'adverb', 'conditional']) },

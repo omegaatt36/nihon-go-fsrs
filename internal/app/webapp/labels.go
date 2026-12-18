@@ -59,6 +59,7 @@ var appLabelsTable = map[string]any{
 		domain.WordReadingMeaning: domain.WordReadingMeaning.Label(),
 		domain.WordMeaningReading: domain.WordMeaningReading.Label(),
 		domain.WordListening:      domain.WordListening.Label(),
+		domain.WordListeningWord:  domain.WordListeningWord.Label(),
 		domain.WordByShape:        domain.WordByShape.Label(),
 	},
 	"vset": map[domain.WordSet]string{

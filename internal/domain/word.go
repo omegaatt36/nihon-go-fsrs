@@ -101,6 +101,10 @@ const (
 	// WordListening plays the native audio clip and asks for the English
 	// meaning. Entries without an Audio clip are excluded (see Word.HasAudio).
 	WordListening WordDirection = "listening"
+	// WordListeningWord plays the native audio clip and asks which written
+	// word was said, so a learner who reads kanji well links each sound to
+	// its spelling. Only words with kanji and an Audio clip are asked.
+	WordListeningWord WordDirection = "listening_to_word"
 	// WordByShape is a drill mode, never a stored direction: each word is
 	// asked the way its written shape calls for, kanji → reading for a word
 	// with kanji and reading → meaning for a kana-only word. It suits a
@@ -111,7 +115,7 @@ const (
 // Valid reports whether d is a supported WordDirection.
 func (d WordDirection) Valid() bool {
 	switch d {
-	case WordKanjiReading, WordReadingMeaning, WordMeaningReading, WordListening:
+	case WordKanjiReading, WordReadingMeaning, WordMeaningReading, WordListening, WordListeningWord:
 		return true
 	default:
 		return false
@@ -119,7 +123,7 @@ func (d WordDirection) Valid() bool {
 }
 
 // Label returns the practice-direction breadcrumb text (漢字 → 讀音 /
-// 讀音 → 意思 / 意思 → 漢字 / 聽力) served to the frontend in the bootstrap labels.
+// 讀音 → 意思 / 意思 → 漢字 / 聽力 / 聽音 → 漢字) served to the frontend in the bootstrap labels.
 func (d WordDirection) Label() string {
 	switch d {
 	case WordKanjiReading:
@@ -130,11 +134,18 @@ func (d WordDirection) Label() string {
 		return "意思 → 漢字"
 	case WordListening:
 		return "聽力"
+	case WordListeningWord:
+		return "聽音 → 漢字"
 	case WordByShape:
 		return "先學讀音"
 	default:
 		return ""
 	}
+}
+
+// Listening reports whether d plays the audio clip as its prompt.
+func (d WordDirection) Listening() bool {
+	return d == WordListening || d == WordListeningWord
 }
 
 // Default returns d when valid, WordKanjiReading otherwise. It centralizes

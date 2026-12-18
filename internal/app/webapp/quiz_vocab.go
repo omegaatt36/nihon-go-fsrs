@@ -32,7 +32,7 @@ type vocabQuizView struct {
 // The pre-answer clip pronounces the word, so it leaks the answer unless the prompt is the
 // pronunciation itself. Listening is the exception: there the clip is the whole prompt.
 func promptAudioAllowed(d domain.WordDirection) bool {
-	return d == domain.WordReadingMeaning || d == domain.WordListening
+	return d == domain.WordReadingMeaning || d.Listening()
 }
 
 func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID int64) {

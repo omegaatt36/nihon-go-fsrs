@@ -59,6 +59,7 @@ var browseItemDirectionOrder = []domain.WordDirection{
 	domain.WordReadingMeaning,
 	domain.WordMeaningReading,
 	domain.WordListening,
+	domain.WordListeningWord,
 }
 
 // loadBrowseItemView assembles the detail page for one catalog word. Progress

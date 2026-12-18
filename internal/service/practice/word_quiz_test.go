@@ -836,3 +836,44 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 		t.Errorf("手紙 asked = %v, want both its reading and its meaning", asked)
 	}
 }
+
+// Listening → word plays the word and asks which written word was said. A
+// homophone such as 箸 for 橋 can never be an option, because no listener could
+// tell the two apart.
+func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
+	words := []domain.Word{
+		{Kanji: "橋", Kana: "はし", Simple: "bridge", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "箸", Kana: "はし", Simple: "chopsticks", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "端", Kana: "はし", Simple: "edge", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "花", Kana: "はな", Simple: "flower", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "鼻", Kana: "はな", Simple: "nose", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "山", Kana: "やま", Simple: "mountain", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "川", Kana: "かわ", Simple: "river", Audio: "a.mp3", Level: domain.LevelN5},
+		{Kanji: "空", Kana: "そら", Simple: "sky", Level: domain.LevelN5},
+		{Kanji: "テレビ", Kana: "テレビ", Simple: "television", Audio: "a.mp3", Level: domain.LevelN5},
+	}
+	q := NewWordQuiz(words)
+	for range 50 {
+		question, ok := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("橋\tはし"))
+		if !ok {
+			t.Fatal("GeneratePlanned: no question for 橋")
+		}
+		if question.Prompt != "" || question.Answer != "橋" || question.Word.Kanji != "橋" {
+			t.Fatalf("question = prompt %q answer %q, want the clip as prompt and 橋 as answer", question.Prompt, question.Answer)
+		}
+		if len(question.Options) != optionCount || !slices.Contains(question.Options, "橋") {
+			t.Fatalf("options = %v, want four with 橋", question.Options)
+		}
+		for _, option := range question.Options {
+			switch option {
+			case "箸", "端":
+				t.Fatalf("options = %v hold a homophone of 橋", question.Options)
+			case "空", "テレビ":
+				t.Fatalf("options = %v hold a word with no clip or no kanji", question.Options)
+			}
+		}
+	}
+	if _, ok := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("空\tそら")); ok {
+		t.Error("GeneratePlanned asked 空, which has no clip")
+	}
+}

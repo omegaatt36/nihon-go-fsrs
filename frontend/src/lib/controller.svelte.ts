@@ -35,7 +35,7 @@ import { navigationState, withNavigationState } from './navigation.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { Session } from './session.ts';
-import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseOrderHref, courseSentenceHref, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -97,7 +97,7 @@ class App {
   private activeMock?: { url: string; state: unknown };
   private player = new Player((state) => {
     this.audioState = state;
-    if (this.screen.view === 'question' && this.screen.data.Direction === 'listening') {
+    if (this.screen.view === 'question' && isListening(this.screen.data.Direction)) {
       if (state.status === 'ended') this.listeningReady = true;
       else if (state.status === 'error') this.listeningReady = false;
     }
@@ -583,7 +583,7 @@ class App {
   async answer(picked: string): Promise<void> {
     const s = this.screen;
     if (s.view !== 'question' || this.pending || this.composing) return;
-    if (s.data.Direction === 'listening' && !this.listeningReady) return;
+    if (isListening(s.data.Direction) && !this.listeningReady) return;
     if (this.answerToRetry !== null && picked !== this.answerToRetry) return;
     this.player.unlock();
     if (!(await this.request('/ui/answer', answerBody(s.kind, s.data, picked, s.typed, this.retrying, this.answerRequestID)))) {
@@ -675,7 +675,7 @@ class App {
   }
 
   async skipTechnical(): Promise<void> {
-    if (this.screen.view !== 'question' || this.screen.data.Direction !== 'listening' || this.pending || this.answerToRetry !== null) return;
+    if (this.screen.view !== 'question' || !isListening(this.screen.data.Direction) || this.pending || this.answerToRetry !== null) return;
     this.player.stop();
     if (this.screen.data.FromDueQueue) {
       const miss = missOf(this.screen.kind, this.screen.data);
