@@ -12,7 +12,7 @@ example kanji to reading, and reading to meaning).
 | Drill | Question and answer | Data |
 |---|---|---|
 | Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from an audio pack or `kana-audio.json` when present, otherwise browser speech synthesis. |
-| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening, or reading first (see below) | About 200 built-in words with original English and Chinese meanings, merged with a pack's `words.json` |
+| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening, listening to kanji, or reading first (see below) | About 200 built-in words with original English and Chinese meanings, merged with a pack's `words.json` |
 | Verb conjugation | Dictionary form to ます, て, た, ない, potential, volitional, ば, passive and causative forms | Rule-derived from the loaded verbs |
 | Adjective conjugation | い and な adjectives to negative, past, past negative, て, adverbial and conditional | Rule-derived from the loaded adjectives |
 | Numbers and counters | A written number to its reading, such as `3本` to `さんぼん` | Built-in rules |
@@ -30,6 +30,13 @@ ever asked one way in this mode, so it adds no second card and takes no extra
 new-word slot. Cards a word already has in other directions keep their
 schedule. With this direction chosen, the kanji drill waits with the drills to
 try later.
+
+**Listening to kanji** plays a word and asks which written word was said, so
+a learner who reads kanji links each sound to its spelling. Only words with
+kanji and a recording are asked, and words that sound the same, such as 橋 and
+箸, are never options together. Words already practiced in another direction
+start here at most ten a day, so the first day does not start hundreds of
+cards and flood the reviews after it.
 
 **False friends** are words whose kanji mean something else in Chinese, such
 as 手紙 (a letter, not toilet paper) or 勉強 (to study). The vocabulary drill

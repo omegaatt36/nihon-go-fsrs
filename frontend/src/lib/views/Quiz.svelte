@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
   import { kanaSpeech } from '../audio';
+  import { isListening } from '../settings';
   import { falseFriendNote, htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import ExplainWrong from '../components/ExplainWrong.svelte';
@@ -21,6 +22,7 @@
   const result = $derived(screen.view === 'result' ? screen.data : null);
   const kind = $derived(screen.kind);
   const direction = $derived(q.Direction ?? '');
+  const listening = $derived(isListening(direction));
 
   // reading → meaning and vocabulary listening have glosses as answers; meaning → kanji has one as the prompt.
   const glossOptions = $derived(kind === 'vocab' && (direction === 'reading_to_meaning' || direction === 'listening'));
@@ -49,7 +51,7 @@
   const outcome = $derived<'correct' | 'skipped' | 'wrong' | null>(
     !result ? null : result.Correct ? 'correct' : result.Picked === '' ? 'skipped' : 'wrong',
   );
-  const listeningBlocked = $derived(!result && direction === 'listening' && !app.listeningReady);
+  const listeningBlocked = $derived(!result && listening && !app.listeningReady);
   const autoDelay = $derived(kind === 'kana' ? 900 : 2600);
 </script>
 
@@ -72,9 +74,9 @@
   </label>
 
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
-    {#if q.PromptAudio && direction === 'listening'}
+    {#if q.PromptAudio && listening}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} big />
-      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : app.t('quiz.promptAudioVocab')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : direction === 'listening_to_word' ? app.t('quiz.promptAudioWord') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
         {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
@@ -100,7 +102,7 @@
     {:else}
       {q.Prompt}
     {/if}
-    {#if q.PromptAudio && direction !== 'listening'}<AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} />{/if}
+    {#if q.PromptAudio && !listening}<AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} />{/if}
   </section>
   {#if falseFriend}
     <p class="hint false-friend" lang={htmlLang(app.locale)}><span class="chip accent">{app.t('quiz.falseFriend')}</span>{#if result} {falseFriend}{/if}</p>
@@ -153,7 +155,7 @@
     </section>
   {/if}
 
-  {#if !result && direction === 'listening'}
+  {#if !result && listening}
     <p class="hint">{listeningBlocked ? app.t('quiz.listening.blocked') : app.t('quiz.listening.ready')}</p>
     <button class="btn ghost block" disabled={app.pending || app.answerToRetry !== null} onclick={() => app.skipTechnical()}>{app.t('quiz.listening.skip')}</button>
   {/if}

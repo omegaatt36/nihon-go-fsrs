@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"slices"
@@ -52,6 +53,7 @@ type stubProgressRepository struct {
 	marksCalls int
 
 	introduced map[string]struct{}
+	plan       domain.DailyPlan
 	// noSlots makes IntroduceItem refuse every unmet item, as a spent daily plan does.
 	noSlots bool
 	// introducedCalls records every key IntroduceItem admitted.
@@ -135,7 +137,7 @@ func (s *stubProgressRepository) DeleteGuestProgressBefore(context.Context, time
 }
 
 func (s *stubProgressRepository) DailyPlan(context.Context, int64, time.Time) (domain.DailyPlan, error) {
-	return domain.DailyPlan{}, nil
+	return s.plan, nil
 }
 
 func (s *stubProgressRepository) SaveDailyPlan(context.Context, int64, domain.DailyPlan) error {
@@ -443,7 +445,7 @@ func TestPickNew(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewScheduler(tt.repo)
-			key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, tt.pool, tt.seen, now)
+			key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, "forward", tt.pool, tt.seen, now)
 			if key != tt.want || ok != tt.wantOK {
 				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
 			}
@@ -451,6 +453,50 @@ func TestPickNew(t *testing.T) {
 				t.Errorf("IntroduceItem calls = %v, want [%s]", tt.repo.introducedCalls, tt.wantSlotOn)
 			}
 		})
+	}
+}
+
+// A learner who already practices hundreds of words must not get a listening
+// card for every one of them on the first day: met words start in a rollout
+// direction only a few a day, then new words need a daily-plan slot again.
+func TestPickNewRollsOutListeningToWordAFewADay(t *testing.T) {
+	taipei, err := time.LoadLocation("Asia/Taipei")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 2, 9, 0, 0, 0, taipei)
+	direction := string(domain.WordListeningWord)
+	started := func(n int, at time.Time, dir string) []domain.AnswerRecord {
+		out := make([]domain.AnswerRecord, n)
+		for i := range out {
+			out[i] = domain.AnswerRecord{ItemKind: domain.ItemVocab, ItemKey: fmt.Sprintf("w%d", i), Direction: dir, AnsweredAt: at, IsNew: true}
+		}
+		return out
+	}
+	met := map[string]struct{}{"met": {}}
+	tests := []struct {
+		name    string
+		answers []domain.AnswerRecord
+		want    string
+		wantOK  bool
+	}{
+		{"a met word starts while today's starts last", started(rolloutDailyStarts-1, now, direction), "met", true},
+		{"spent starts leave only a slotted new word", started(rolloutDailyStarts, now, direction), "", false},
+		{"other directions do not spend the starts", started(rolloutDailyStarts, now, string(domain.WordKanjiReading)), "met", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &stubProgressRepository{noSlots: true, introduced: met, answers: tt.answers, plan: domain.DailyPlan{Timezone: "Asia/Taipei"}}
+			key, ok := NewScheduler(repo).pickNew(context.Background(), 1, domain.ItemVocab, direction, []string{"met", "unmet"}, nil, now)
+			if key != tt.want || ok != tt.wantOK {
+				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+
+	repo := &stubProgressRepository{noSlots: true, introduced: met, answers: started(rolloutDailyStarts, now, direction), plan: domain.DailyPlan{Timezone: "Asia/Taipei"}}
+	if key, ok := NewScheduler(repo).pickNew(context.Background(), 1, domain.ItemVocab, string(domain.WordKanjiReading), []string{"met"}, nil, now); key != "met" || !ok {
+		t.Errorf("kanji → reading pickNew = (%q, %v), want the met word for free", key, ok)
 	}
 }
 
@@ -463,7 +509,7 @@ func TestPickNewIntroducesRealKanaInTableOrder(t *testing.T) {
 	seen := make(map[string]struct{}, len(pool))
 	got := make([]string, 0, len(pool))
 	for range pool {
-		key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, pool, seen, now)
+		key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, "forward", pool, seen, now)
 		if !ok {
 			t.Fatalf("pickNew stopped after %d kana", len(got))
 		}

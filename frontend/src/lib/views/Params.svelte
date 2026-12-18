@@ -27,6 +27,7 @@
   <Choice legend={app.t('params.common.input')} options={INPUTS} bind:value={s.vocab.input} onchange={save} disabled={!typable} />
   {#if !typable}<p class="hint">{app.t('params.vocab.meaningChoiceOnlyHint')}</p>{/if}
   {#if s.vocab.direction === 'by_shape'}<p class="hint">{app.t('params.vocab.byShapeHint')}</p>{/if}
+  {#if s.vocab.direction === 'listening_to_word'}<p class="hint">{app.t('params.vocab.listeningWordHint')}</p>{/if}
   {#if typable && s.vocab.input === 'type' && s.vocab.direction === 'meaning_to_reading'}<p class="hint">{app.t('params.vocab.kanjiInputHint')}</p>{/if}
 {:else if data.Kind === 'verb'}
   <Choice legend={app.t('params.common.form')} options={optionsOf(labels, 'vbform')} bind:value={s.verb.form} onchange={save} />

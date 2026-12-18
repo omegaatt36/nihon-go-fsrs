@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canType, courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
+import { canType, isListening, courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
 
 function withStorage(entries, run) {
   const original = globalThis.localStorage;
@@ -16,6 +16,13 @@ test('quiz URLs carry each drill its own parameters', () => {
   assert.equal(quizHref(defaultSettings, 'particle'), '/ui/quiz?kind=particle&set=n5');
 });
 
+test('both listening directions wait for the clip before an answer', () => {
+  assert.equal(isListening('listening'), true);
+  assert.equal(isListening('listening_to_word'), true);
+  assert.equal(isListening('kanji_to_reading'), false);
+  assert.equal(isListening(undefined), false);
+});
+
 test('typing is only requested where the server grades it', () => {
   assert.equal(canType('kana'), true);
   assert.equal(canType('kana', 'listening'), true);
@@ -26,6 +33,7 @@ test('typing is only requested where the server grades it', () => {
   assert.equal(canType('vocab', 'reading_to_meaning'), false);
   assert.equal(canType('vocab', 'listening'), false);
   assert.equal(canType('vocab', 'by_shape'), true);
+  assert.equal(canType('vocab', 'listening_to_word'), false);
   assert.match(quizHref({ ...defaultSettings, vocab: { direction: 'by_shape', set: 'n5', input: 'type' } }, 'vocab'), /direction=by_shape.*input=type/);
   const settings = structuredClone(defaultSettings);
   settings.vocab.direction = 'listening';

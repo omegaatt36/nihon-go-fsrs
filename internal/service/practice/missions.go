@@ -58,7 +58,7 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 	marks := d.scheduler.MarksFor(ctx, userID)
 	due := map[string]bool{}
 	if d.scheduler != nil && d.scheduler.repo != nil {
-		for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening} {
+		for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
 			rows, err := d.scheduler.repo.Due(ctx, userID, domain.ItemVocab, string(dir), now, 200)
 			if err != nil {
 				continue
