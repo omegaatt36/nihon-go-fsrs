@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,7 +23,11 @@ const (
 	clientMetadataLimit = 64 << 10
 	// clientCacheTTL is how long a fetched document is trusted, so a burst of
 	// sign-ins does not refetch it every time.
-	clientCacheTTL  = 10 * time.Minute
+	clientCacheTTL = 10 * time.Minute
+	// clientStaleTTL is how long a cached document still stands in when a
+	// refetch fails, so a short outage at the app's host does not break
+	// token refreshes.
+	clientStaleTTL  = 24 * time.Hour
 	clientCacheSize = 256
 )
 
@@ -45,6 +50,11 @@ type oauthClient struct {
 	Name         string
 	Host         string
 	RedirectURIs []string
+	// AuthMethods are the token endpoint authentication methods the client
+	// may use here: the ones it declared that this server also accepts.
+	AuthMethods []string
+	// Keys are where a private_key_jwt client's signing keys are.
+	Keys clientKeySet
 }
 
 // allowsRedirect reports whether uri is one of the client's redirect URIs.
@@ -89,8 +99,9 @@ type clientResolver struct {
 	anyHost bool
 	fetch   func(ctx context.Context, rawURL string) ([]byte, error)
 
-	mu    sync.Mutex
-	cache map[string]cachedClient
+	mu       sync.Mutex
+	cache    map[string]cachedClient
+	keyCache map[string]cachedKeys
 }
 
 type cachedClient struct {
@@ -100,7 +111,7 @@ type cachedClient struct {
 
 // newClientResolver allows the given hosts; "*" allows any public host.
 func newClientResolver(hosts []string, fetch func(ctx context.Context, rawURL string) ([]byte, error)) *clientResolver {
-	r := &clientResolver{hosts: map[string]bool{}, fetch: fetch, cache: map[string]cachedClient{}}
+	r := &clientResolver{hosts: map[string]bool{}, fetch: fetch, cache: map[string]cachedClient{}, keyCache: map[string]cachedKeys{}}
 	for _, h := range hosts {
 		h = strings.ToLower(strings.TrimSpace(h))
 		switch h {
@@ -132,6 +143,9 @@ func (r *clientResolver) resolve(ctx context.Context, clientID string, now time.
 
 	body, err := r.fetch(ctx, clientID)
 	if err != nil {
+		if ok && now.Before(cached.expiresAt.Add(clientStaleTTL)) {
+			return cached.client, nil
+		}
 		return oauthClient{}, fmt.Errorf("%w: fetch metadata: %w", errClientInvalid, err)
 	}
 	client, err := parseClientMetadata(clientID, host, body)
@@ -148,14 +162,19 @@ func (r *clientResolver) resolve(ctx context.Context, clientID string, now time.
 }
 
 // parseClientMetadata checks a client ID metadata document: it must name
-// itself, ask for no client authentication, and list redirect URIs that are
-// HTTPS or loopback.
+// itself, offer a client authentication method this server accepts, and
+// list redirect URIs that are HTTPS or loopback. A client that may use
+// private_key_jwt must say where its keys are.
 func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error) {
 	var doc struct {
-		ClientID                string   `json:"client_id"`
-		ClientName              string   `json:"client_name"`
-		RedirectURIs            []string `json:"redirect_uris"`
-		TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+		ClientID                 string          `json:"client_id"`
+		ClientName               string          `json:"client_name"`
+		RedirectURIs             []string        `json:"redirect_uris"`
+		TokenEndpointAuthMethod  string          `json:"token_endpoint_auth_method"`
+		TokenEndpointAuthMethods []string        `json:"token_endpoint_auth_methods_supported"`
+		SigningAlg               string          `json:"token_endpoint_auth_signing_alg"`
+		JWKSURI                  string          `json:"jwks_uri"`
+		JWKS                     json.RawMessage `json:"jwks"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
 		return oauthClient{}, fmt.Errorf("%w: decode metadata: %w", errClientInvalid, err)
@@ -163,8 +182,16 @@ func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error
 	if doc.ClientID != clientID {
 		return oauthClient{}, fmt.Errorf("%w: metadata names client %q", errClientInvalid, doc.ClientID)
 	}
-	if m := doc.TokenEndpointAuthMethod; m != "" && m != "none" {
-		return oauthClient{}, fmt.Errorf("%w: client authentication %q is not supported", errClientInvalid, m)
+	methods := clientAuthMethods(doc.TokenEndpointAuthMethod, doc.TokenEndpointAuthMethods)
+	if len(methods) == 0 {
+		return oauthClient{}, fmt.Errorf("%w: client authentication %q is not supported", errClientInvalid, doc.TokenEndpointAuthMethod)
+	}
+	var keys clientKeySet
+	if slices.Contains(methods, authMethodPrivateKeyJWT) {
+		var err error
+		if keys, err = parseClientKeySet(host, doc.JWKSURI, doc.JWKS, doc.SigningAlg); err != nil {
+			return oauthClient{}, fmt.Errorf("%w: %w", errClientInvalid, err)
+		}
 	}
 	if len(doc.RedirectURIs) == 0 {
 		return oauthClient{}, fmt.Errorf("%w: no redirect URIs", errClientInvalid)
@@ -175,10 +202,14 @@ func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error
 			return oauthClient{}, fmt.Errorf("%w: redirect URI %q", errClientInvalid, raw)
 		}
 	}
-	return oauthClient{ID: clientID, Name: strings.TrimSpace(doc.ClientName), Host: host, RedirectURIs: doc.RedirectURIs}, nil
+	return oauthClient{
+		ID: clientID, Name: strings.TrimSpace(doc.ClientName), Host: host, RedirectURIs: doc.RedirectURIs,
+		AuthMethods: methods, Keys: keys,
+	}, nil
 }
 
-// fetchClientMetadata downloads a client metadata document. It follows no
+// fetchClientMetadata downloads a client metadata document or a client's
+// JSON Web Key Set. It follows no
 // redirects and connects only to public addresses, so a client ID cannot
 // make the server reach into its own network.
 func fetchClientMetadata(ctx context.Context, rawURL string) ([]byte, error) {

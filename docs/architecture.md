@@ -49,7 +49,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `cmd/check-reading` | Check reading feeds without storing articles |
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `internal/coordinator` | Runs registered servers and shuts them down together |
-| `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page and client metadata fetching for AI apps |
+| `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `internal/app/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |
 | `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the scheduler, the daily plan, the mock test and Live mission ranking |

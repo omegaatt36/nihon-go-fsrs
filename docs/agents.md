@@ -37,6 +37,13 @@ itself with the URL of a client metadata document, and the server fetches
 that document only from those hosts. When an app is refused, the server logs
 `oauth client refused` with its host.
 
+Apps that do not keep a secret, such as Claude, sign in as public clients
+with PKCE. Apps that sign their token requests, such as ChatGPT, use
+`private_key_jwt`: the server fetches the app's public keys from the
+`jwks_uri` in its metadata, which must be on the same host, and checks each
+signed request once. When that check fails, the server logs
+`oauth client authentication failed` with the reason.
+
 ## Connecting a tool with a personal token
 
 Tools that let you set a request header, such as Claude Code, Codex and

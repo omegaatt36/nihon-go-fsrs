@@ -32,6 +32,14 @@ var testClientMetadata = `{"client_id":"` + testClientID + `","client_name":"Cla
 // learner signs in with authenticatedTestRequest.
 func newOAuthTestHandler(t *testing.T) (*Handler, http.Handler, *int) {
 	t.Helper()
+	return newOAuthTestHandlerServing(t, map[string]string{testClientID: testClientMetadata})
+}
+
+// newOAuthTestHandlerServing is newOAuthTestHandler with docs as the
+// documents clients publish, by URL. The map is read at each fetch, so a
+// test may change it to rotate keys.
+func newOAuthTestHandlerServing(t *testing.T, docs map[string]string) (*Handler, http.Handler, *int) {
+	t.Helper()
 	h, store := newTestHandlerWithStore(t)
 	tokens, err := accesstoken.New(store)
 	if err != nil {
@@ -48,10 +56,11 @@ func newOAuthTestHandler(t *testing.T) (*Handler, http.Handler, *int) {
 	fetches := 0
 	h.oauth.clients.fetch = func(_ context.Context, rawURL string) ([]byte, error) {
 		fetches++
-		if rawURL != testClientID {
+		doc, ok := docs[rawURL]
+		if !ok {
 			return nil, errors.New("not found")
 		}
-		return []byte(testClientMetadata), nil
+		return []byte(doc), nil
 	}
 	if h.mcp, err = newProgressMCP(h); err != nil {
 		t.Fatal(err)
@@ -80,7 +89,13 @@ var formTokenPattern = regexp.MustCompile(`name="form_token" value="([^"]+)"`)
 // decision, returning the redirect.
 func consent(t *testing.T, routes http.Handler, decision string) *url.URL {
 	t.Helper()
-	q := authorizeQuery(nil)
+	return consentWith(t, routes, nil, decision)
+}
+
+// consentWith is consent for an authorization request changed by edit.
+func consentWith(t *testing.T, routes http.Handler, edit func(url.Values), decision string) *url.URL {
+	t.Helper()
+	q := authorizeQuery(edit)
 	rec := httptest.NewRecorder()
 	routes.ServeHTTP(rec, authenticatedTestRequest(http.MethodGet, oauthAuthorizePath+"?"+q.Encode(), nil))
 	if rec.Code != http.StatusOK {
@@ -357,7 +372,8 @@ func TestParseClientMetadata(t *testing.T) {
 	}{
 		{name: "valid", doc: testClientMetadata, ok: true},
 		{name: "names another client", doc: `{"client_id":"https://claude.ai/other","redirect_uris":["https://claude.ai/cb"]}`},
-		{name: "confidential client", doc: `{"client_id":"` + testClientID + `","redirect_uris":["https://claude.ai/cb"],"token_endpoint_auth_method":"private_key_jwt"}`},
+		{name: "private_key_jwt without keys", doc: `{"client_id":"` + testClientID + `","redirect_uris":["https://claude.ai/cb"],"token_endpoint_auth_method":"private_key_jwt"}`},
+		{name: "client secret only", doc: `{"client_id":"` + testClientID + `","redirect_uris":["https://claude.ai/cb"],"token_endpoint_auth_method":"client_secret_basic"}`},
 		{name: "no redirect", doc: `{"client_id":"` + testClientID + `"}`},
 		{name: "plain http redirect", doc: `{"client_id":"` + testClientID + `","redirect_uris":["http://claude.ai/cb"]}`},
 		{name: "not json", doc: `<html>`},
@@ -427,6 +443,13 @@ func TestClientResolverOnlyFetchesAllowedHosts(t *testing.T) {
 	}
 	if _, err := r.resolve(context.Background(), testClientID, now.Add(clientCacheTTL)); err != nil || fetched != 2 {
 		t.Errorf("resolve after the cache lapsed = %v with %d fetches; want a refetch", err, fetched)
+	}
+	r.fetch = func(context.Context, string) ([]byte, error) { return nil, errors.New("host down") }
+	if _, err := r.resolve(context.Background(), testClientID, now.Add(2*clientCacheTTL)); err != nil {
+		t.Errorf("resolve while the host is down = %v; want the stale copy", err)
+	}
+	if _, err := r.resolve(context.Background(), testClientID, now.Add(2*clientCacheTTL+clientStaleTTL+time.Minute)); err == nil {
+		t.Error("resolve a day after the last fetch succeeded with the host down")
 	}
 }
 
