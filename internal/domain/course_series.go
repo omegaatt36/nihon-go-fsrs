@@ -115,11 +115,17 @@ func (s CourseSeries) Current() Course {
 	return s.Volumes[s.Active]
 }
 
+// ReachedLesson is one lesson the learner has reached and the volume it is in.
+type ReachedLesson struct {
+	Course Course
+	Lesson CourseLesson
+}
+
 // ReachedLessons returns the lessons the learner has reached in reading
 // order: every lesson of the earlier volumes and the current volume's lessons
 // up to its reached one.
-func (s CourseSeries) ReachedLessons() []CourseLesson {
-	var out []CourseLesson
+func (s CourseSeries) ReachedLessons() []ReachedLesson {
+	var out []ReachedLesson
 	for i, c := range s.Volumes[:s.Active+1] {
 		through := c.Lessons[len(c.Lessons)-1].Number
 		if i == s.Active {
@@ -129,7 +135,7 @@ func (s CourseSeries) ReachedLessons() []CourseLesson {
 			if l.Number > through {
 				break
 			}
-			out = append(out, l)
+			out = append(out, ReachedLesson{Course: c, Lesson: l})
 		}
 	}
 	return out
@@ -140,24 +146,15 @@ func (s CourseSeries) ReachedLessons() []CourseLesson {
 // current volume up to its reached lesson. unmet counts that lesson's words
 // not yet met; ok is false when every reached word is met.
 func (s CourseSeries) FirstUnmet(met func(key string) bool) (course Course, lesson CourseLesson, unmet int, ok bool) {
-	for i, c := range s.Volumes[:s.Active+1] {
-		through := c.Lessons[len(c.Lessons)-1].Number
-		if i == s.Active {
-			through = c.Reached().Number
+	for _, r := range s.ReachedLessons() {
+		n := 0
+		for _, key := range r.Course.CourseKeys(r.Lesson.Number, true) {
+			if !met(key) {
+				n++
+			}
 		}
-		for _, l := range c.Lessons {
-			if l.Number > through {
-				break
-			}
-			n := 0
-			for _, key := range c.CourseKeys(l.Number, true) {
-				if !met(key) {
-					n++
-				}
-			}
-			if n > 0 {
-				return c, l, n, true
-			}
+		if n > 0 {
+			return r.Course, r.Lesson, n, true
 		}
 	}
 	return Course{}, CourseLesson{}, 0, false

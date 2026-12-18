@@ -602,6 +602,8 @@
   "reading.lookup.inText": "（文中：{surface}）",
   "reading.lookup.title": "這句的單字",
   "reading.reload": "重新載入",
+  "reading.source.course.license": "你匯入的課本",
+  "reading.source.course.notice": "已上到的課裡有音檔的例句。ふりがな由字典自動產生，人名等讀音可能有誤。",
   "reading.source.globalvoices.license": "CC BY 3.0",
   "reading.source.globalvoices.name": "Global Voices 日本語",
   "reading.source.globalvoices.notice": "原文保留；ふりがな由字典自動產生，人名、地名等讀音可能有誤。更新不固定，請留意文章日期。",

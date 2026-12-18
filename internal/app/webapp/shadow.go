@@ -47,7 +47,7 @@ func (h *Handler) handleShadow(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusBadRequest, "invalid shadow rating")
 		return
 	}
-	feed, err := h.reading.Load(r.Context(), "n5")
+	feed, err := h.shadowFeed(r.Context(), userID, r.PostFormValue("article"))
 	if err != nil || h.scheduler == nil {
 		renderError(w, r, http.StatusServiceUnavailable, "shadowing unavailable")
 		return

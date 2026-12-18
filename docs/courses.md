@@ -168,6 +168,11 @@ in every volume of the series up to your current lesson. Wrong answers still
 come from the whole vocabulary, and words you started outside the book keep
 their own review schedule.
 
+Speaking follows the book too. The day's shadowing step uses the example
+sentences of the reached lessons that have a clip in the Data Pack's audio
+manifest, and the book appears as its own source in the reader. Live speaking
+missions rank the scenes that use the book's words first.
+
 A lesson can name the conjugations it teaches in `verb_forms` and
 `adjective_forms`. Once a lesson that names a form is reached, the conjugation
 drills offer it; asking for a form the book has not taught yet falls back to

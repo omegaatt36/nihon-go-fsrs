@@ -170,7 +170,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}
-	plans := h.live.digester.Missions(r.Context(), userID, h.learnerNow(r, userID, time.Now()))
+	plans := h.liveMissions(r.Context(), userID, h.learnerNow(r, userID, time.Now()))
 	selected := r.URL.Query().Get("mission")
 	if _, ok := domain.FindRolePlayScenario(selected); !ok {
 		selected = ""
@@ -227,7 +227,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	var pattern string
 	var err error
 	if found {
-		for _, plan := range h.live.digester.Missions(r.Context(), userID, localNow) {
+		for _, plan := range h.liveMissions(r.Context(), userID, localNow) {
 			if plan.ID == mission {
 				digest.Items = plan.Items()
 				pattern = plan.Pattern

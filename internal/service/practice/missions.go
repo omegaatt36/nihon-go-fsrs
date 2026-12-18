@@ -41,9 +41,20 @@ func (m Mission) Items() []DigestItem {
 	return items
 }
 
+// inBookBonus outweighs a due word, so a scene with words from the learner's
+// textbook ranks first and its book words lead the targets.
+const inBookBonus = 6
+
 // Missions ranks scenes locally. A cold start rotates by the learner's day.
 // Only loaded vocabulary can enter the confirmed Live review pipeline.
 func (d *Digester) Missions(ctx context.Context, userID int64, now time.Time) []Mission {
+	return d.MissionsFor(ctx, userID, now, nil)
+}
+
+// MissionsFor ranks scenes like Missions, preferring the words inBook holds:
+// the item keys of the lessons the learner's textbook has reached. Words
+// outside the book still fill a scene, so it never comes up empty.
+func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time, inBook map[string]bool) []Mission {
 	marks := d.scheduler.MarksFor(ctx, userID)
 	due := map[string]bool{}
 	if d.scheduler != nil && d.scheduler.repo != nil {
@@ -98,6 +109,9 @@ func (d *Digester) Missions(ctx context.Context, userID int64, now time.Time) []
 				}
 				if today[key] {
 					score++
+				}
+				if inBook[key] {
+					score += inBookBonus
 				}
 				m.Targets = append(m.Targets, MissionTarget{DigestItem: item, Due: due[key], score: score})
 			}

@@ -19,11 +19,15 @@ type learningDay struct {
 	// ShadowDue counts every due shadow card, matching the bot reminder, even
 	// past the day's goal; TotalDue leaves these to the reader.
 	ShadowDue int
-	Article   string
-	Title     string
-	Sentences []int
-	Mission   string
-	Spoke     bool
+	// ShadowSource is the reading source of Article: the focused textbook's
+	// example sentences when they have clips, otherwise the built-in N5
+	// passages.
+	ShadowSource string
+	Article      string
+	Title        string
+	Sentences    []int
+	Mission      string
+	Spoke        bool
 
 	// answered holds the item keys answered today by kind, and rolePlayLines
 	// the role-play lines sent today, for a textbook lesson's path.
@@ -58,12 +62,16 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		if err := h.pickShadowRound(r, userID, now, day, done); err != nil {
 			slog.WarnContext(ctx, "failed to pick today's shadowing sentences", "error", err)
 		}
+	} else if feed, ok := h.courseShadowFeed(ctx, userID); ok && len(feed.Articles) > 0 {
+		// Past the goal the step opens the reading list, the textbook's when
+		// it has sentences to shadow.
+		day.ShadowSource = courseShadowSource
 	}
 	if h.aiAvailable(userID, domain.AILive) && h.missions != nil {
 		spoke, err := h.missions.PracticedMission(ctx, userID, start)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load speaking mission history", "error", err)
-		} else if plans := h.live.digester.Missions(ctx, userID, now); len(plans) > 0 {
+		} else if plans := h.liveMissions(ctx, userID, now); len(plans) > 0 {
 			day.Mission = plans[0].ID
 			day.Spoke = spoke
 		}
@@ -78,9 +86,26 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 	return day
 }
 
-// pickShadowRound fills day.Article with today's shadowing sentences. An error
-// leaves the step out of the day rather than failing the page.
+// pickShadowRound fills day.Article with today's shadowing sentences. With a
+// textbook as the home focus, its example sentences that have clips come
+// first, so shadowing follows the book; the built-in N5 passages fill in when
+// the book has none. An error leaves the step out of the day rather than
+// failing the page.
 func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, day *learningDay, done map[string]bool) error {
+	seen, err := h.scheduler.IntroducedKeys(r.Context(), userID, domain.ItemShadow)
+	if err != nil {
+		return fmt.Errorf("load introduced shadowing sentences: %w", err)
+	}
+	if feed, ok := h.courseShadowFeed(r.Context(), userID); ok && len(feed.Articles) > 0 {
+		due, err := h.shadowDue(r, userID, feed, now)
+		if err != nil {
+			return fmt.Errorf("load due textbook shadowing sentences: %w", err)
+		}
+		if day.chooseArticle(feed.Articles, due, seen, done) {
+			day.ShadowSource = courseShadowSource
+			return nil
+		}
+	}
 	feed, err := h.reading.Load(r.Context(), "n5")
 	if err != nil {
 		return fmt.Errorf("load n5 reading feed: %w", err)
@@ -89,17 +114,16 @@ func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, 
 	if err != nil {
 		return fmt.Errorf("load due shadowing sentences: %w", err)
 	}
-	seen, err := h.scheduler.IntroducedKeys(r.Context(), userID, domain.ItemShadow)
-	if err != nil {
-		return fmt.Errorf("load introduced shadowing sentences: %w", err)
+	if day.chooseArticle(feed.Articles, due, seen, done) {
+		day.ShadowSource = "n5"
 	}
-	day.chooseArticle(feed.Articles, due, seen, done)
 	return nil
 }
 
 // Keep a short round in one article. Due sentences precede unseen ones.
 // When the catalog is exhausted, an early repetition is still useful practice.
-func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][]int, seen map[string]struct{}, done map[string]bool) {
+// It reports whether any article had a sentence left for today.
+func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][]int, seen map[string]struct{}, done map[string]bool) bool {
 	best := -1
 	for _, a := range articles {
 		var scheduled, fresh, extra []int
@@ -137,6 +161,7 @@ func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][
 		d.Title = a.Title
 		d.Sentences = queue[:min(left, len(queue))]
 	}
+	return best >= 0
 }
 
 // MissionHistory reports whether userID had a real speaking-mission exchange

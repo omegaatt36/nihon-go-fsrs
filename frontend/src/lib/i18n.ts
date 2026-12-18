@@ -166,6 +166,13 @@ export function localizedReadingSource(source: ReadingSource, locale: Locale): {
       notice: formatMessage(locale, `reading.source.${source.ID}.notice` as MessageKey),
     };
   }
+  if (source.ID === 'course') {
+    return {
+      name: source.Name,
+      license: formatMessage(locale, 'reading.source.course.license'),
+      notice: formatMessage(locale, 'reading.source.course.notice'),
+    };
+  }
   return { name: source.Name, license: source.License, notice: source.Notice };
 }
 

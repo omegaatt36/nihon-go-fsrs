@@ -31,7 +31,22 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if source == "" {
 		source = "n5"
 	}
-	feed, err := h.reading.Load(r.Context(), source)
+	sources := h.reading.Sources()
+	course, hasCourse := h.courseShadowFeed(r.Context(), userID)
+	hasCourse = hasCourse && len(course.Articles) > 0
+	if hasCourse {
+		sources = append(sources, course.Source)
+	}
+	var feed reading.Feed
+	var err error
+	if source == courseShadowSource {
+		if !hasCourse {
+			err = reading.ErrSource
+		}
+		feed = course
+	} else {
+		feed, err = h.reading.Load(r.Context(), source)
+	}
 	if errors.Is(err, reading.ErrSource) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Unknown reading source.", "未知的文章來源。"))
 		return
@@ -39,8 +54,9 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	view := readingView{Sources: h.reading.Sources(), Feed: feed, AIAllowed: h.aiAvailable(userID, domain.AIReading)}
-	if source == "n5" && h.scheduler != nil {
+	// The reading tutor reads from the shared feeds, not a learner's textbook.
+	view := readingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && h.aiAvailable(userID, domain.AIReading)}
+	if (source == "n5" || source == courseShadowSource) && h.scheduler != nil {
 		view.ShadowDue, err = h.shadowDue(r, userID, feed, time.Now())
 		view.ShadowEnabled = err == nil
 		if err != nil {
@@ -50,7 +66,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.URL.Query().Get("id")
 	if view.ShadowEnabled && r.URL.Query().Get("shadow") == "daily" {
-		if day := h.learningDay(r, userID, h.learnerNow(r, userID, time.Now())); day != nil {
+		if day := h.learningDay(r, userID, h.learnerNow(r, userID, time.Now())); day != nil && day.ShadowSource == source {
 			id = day.Article
 			view.DailyShadow = day.Sentences
 		}
@@ -70,7 +86,15 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if view.Article != nil {
 		view.SentenceAudio = make([]string, len(view.Article.Sentences))
 		for i, sent := range view.Article.Sentences {
-			view.SentenceAudio[i] = h.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
+			if source == courseShadowSource {
+				view.SentenceAudio[i] = h.catalog.ExampleAudio(domain.PlainSegments(sent))
+			} else {
+				view.SentenceAudio[i] = h.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
+			}
+		}
+		if source == courseShadowSource {
+			article := h.withRuby(r.Context(), *view.Article)
+			view.Article = &article
 		}
 	}
 	// Article bodies are only needed for the reader, not the list payload.

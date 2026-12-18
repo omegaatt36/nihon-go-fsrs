@@ -37,3 +37,18 @@ func TestColdMissionRotation(t *testing.T) {
 		t.Fatalf("bad rotation: %+v", a)
 	}
 }
+
+func TestMissionsPreferTextbookWords(t *testing.T) {
+	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "駅", Kana: "えき"}, {Kanji: "右", Kana: "みぎ"}}
+	repo := &stubProgressRepository{marks: map[string]string{words[0].ItemKey(): domain.MarkWeak}}
+	d := NewDigester(NewScheduler(repo), words, nil)
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if plans := d.Missions(t.Context(), 1, day); plans[0].ID != "convenience_store" {
+		t.Fatalf("without a book, top = %s, want the weak word's scene", plans[0].ID)
+	}
+	inBook := map[string]bool{words[1].ItemKey(): true, words[2].ItemKey(): true}
+	plans := d.MissionsFor(t.Context(), 1, day, inBook)
+	if top := plans[0]; top.ID != "directions" || len(top.Targets) != 2 {
+		t.Fatalf("with a book, top = %+v, want directions with both book words", top)
+	}
+}

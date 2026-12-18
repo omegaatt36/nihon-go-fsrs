@@ -34,7 +34,8 @@ type Source struct {
 	License  string
 	Notice   string
 	AutoRuby bool
-	// Graded marks the built-in passages, which are never fetched.
+	// Graded marks passages that are never fetched: the built-in ones and a
+	// learner's textbook sentences.
 	Graded bool
 }
 
