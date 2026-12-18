@@ -73,6 +73,13 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 				return 0, fmt.Errorf("sqlite: insert course example: %w", err)
 			}
 		}
+		for i, d := range l.Dialogue {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO course_dialogue(course_id, lesson_number, position, speaker, ja, zh) VALUES(?,?,?,?,?,?)`,
+				id, l.Number, i, d.Speaker, d.JA, d.ZH); err != nil {
+				return 0, fmt.Errorf("sqlite: insert course dialogue: %w", err)
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("sqlite: commit save course: %w", err)
@@ -81,7 +88,7 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 }
 
 func deleteCourseContent(ctx context.Context, tx *sql.Tx, id int64) error {
-	for _, table := range []string{"course_examples", "course_entries", "course_lessons"} {
+	for _, table := range []string{"course_dialogue", "course_examples", "course_entries", "course_lessons"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE course_id=?`, id); err != nil {
 			return fmt.Errorf("sqlite: clear %s: %w", table, err)
 		}
@@ -91,6 +98,7 @@ func deleteCourseContent(ctx context.Context, tx *sql.Tx, id int64) error {
 
 func deleteLessonContent(ctx context.Context, tx *sql.Tx, id int64, lesson int) error {
 	for _, q := range []string{
+		`DELETE FROM course_dialogue WHERE course_id=? AND lesson_number=?`,
 		`DELETE FROM course_examples WHERE course_id=? AND lesson_number=?`,
 		`DELETE FROM course_entries WHERE course_id=? AND lesson_number=?`,
 		`DELETE FROM course_lessons WHERE course_id=? AND number=?`,
@@ -206,6 +214,28 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bo
 	}
 	if err := examples.Err(); err != nil {
 		return domain.Course{}, false, fmt.Errorf("sqlite: course examples: %w", err)
+	}
+
+	dialogue, err := s.db.QueryContext(ctx,
+		`SELECT lesson_number, speaker, ja, zh FROM course_dialogue WHERE course_id=? ORDER BY lesson_number, position`, id)
+	if err != nil {
+		return domain.Course{}, false, fmt.Errorf("sqlite: course dialogue: %w", err)
+	}
+	defer dialogue.Close()
+	for dialogue.Next() {
+		var (
+			number int
+			d      domain.CourseLine
+		)
+		if err := dialogue.Scan(&number, &d.Speaker, &d.JA, &d.ZH); err != nil {
+			return domain.Course{}, false, fmt.Errorf("sqlite: scan course dialogue: %w", err)
+		}
+		if i, ok := index[number]; ok {
+			c.Lessons[i].Dialogue = append(c.Lessons[i].Dialogue, d)
+		}
+	}
+	if err := dialogue.Err(); err != nil {
+		return domain.Course{}, false, fmt.Errorf("sqlite: course dialogue: %w", err)
 	}
 	return c, true, nil
 }

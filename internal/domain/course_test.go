@@ -32,6 +32,23 @@ func TestParseCourseOneLesson(t *testing.T) {
 	}
 }
 
+func TestParseCourseDialogue(t *testing.T) {
+	c, err := ParseCourse(strings.NewReader(`{"book":"課本","lesson":1,"title":"","words":[],"dialogue":[
+		{"speaker":" A ","ja":" こんにちは。 ","zh":"午安。"},
+		{"ja":"こんにちは。"}]}`))
+	if err != nil {
+		t.Fatalf("ParseCourse: %v", err)
+	}
+	want := []CourseFileLine{{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}, {JA: "こんにちは。"}}
+	if !slices.Equal(c.Lessons[0].Dialogue, want) {
+		t.Errorf("dialogue = %+v, want %+v trimmed and in order", c.Lessons[0].Dialogue, want)
+	}
+	built := (*VocabIndex)(nil).BuildCourse(c)
+	if got := built.Lessons[0].Dialogue; len(got) != 2 || got[0] != (CourseLine{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}) {
+		t.Errorf("built dialogue = %+v, want the parsed lines", got)
+	}
+}
+
 func TestParseCourseLessonArray(t *testing.T) {
 	c, err := ParseCourse(strings.NewReader(`[{"book":"課本","lesson":2,"title":"","words":[]},{"book":"課本","lesson":1,"title":"","words":[]}]`))
 	if err != nil {
@@ -52,6 +69,9 @@ func TestParseCourseRejects(t *testing.T) {
 		"duplicate lesson": `{"book":"x","lessons":[{"lesson":1},{"lesson":1}]}`,
 		"empty word":       `{"book":"x","lesson":1,"words":[{"zh":"我"}]}`,
 		"empty example":    `{"book":"x","lesson":1,"examples":[{"zh":"我"}]}`,
+		"empty dialogue":   `{"book":"x","lesson":1,"dialogue":[{"speaker":"A","zh":"我"}]}`,
+		"long speaker":     `{"book":"x","lesson":1,"dialogue":[{"speaker":"` + strings.Repeat("あ", 31) + `","ja":"はい。"}]}`,
+		"long dialogue":    `{"book":"x","lesson":1,"dialogue":[` + strings.TrimSuffix(strings.Repeat(`{"ja":"はい。"},`, 101), ",") + `]}`,
 		"unknown field":    `{"book":"x","lesson":1,"word":[]}`,
 		"old field names":  `{"title":"x","lessons":[{"number":1}]}`,
 		"mixed books":      `[{"book":"a","lesson":1},{"book":"b","lesson":2}]`,

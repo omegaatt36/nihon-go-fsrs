@@ -533,6 +533,8 @@ export interface RolePlayData {
   Courses: RolePlayCourse[] | null;
   /** Whether a correction can be added to the sentence drill. */
   SaveCorrections: boolean;
+  /** A scene to start at once, for a link from a lesson's dialogue. */
+  Start?: string;
 }
 
 export interface RolePlayCourse {
@@ -540,6 +542,8 @@ export interface RolePlayCourse {
   Title: string;
   Lesson: number;
   LessonTitle: string;
+  /** Whether the reached lesson has a dialogue to replay. */
+  Dialogue: boolean;
 }
 
 export interface RolePlayHint {
@@ -696,6 +700,8 @@ export interface CourseLesson {
   Entries: CourseEntry[] | null;
   /** Understood is true once the sentence drill counts the sentence learned. */
   Examples: { JA: string; ZH: string; Understood: boolean; Audio?: string }[] | null;
+  /** The lesson's conversation in the book's order. */
+  Dialogue: DialogueLine[] | null;
   CanDo: LessonCanDo;
   /** The lesson's grammar points, for textbooks the app has notes for. */
   Grammar?: GrammarNote[] | null;
@@ -703,6 +709,14 @@ export interface CourseLesson {
   Orders?: number;
   /** The lesson's end-of-lesson check; absent when checks are off. */
   Check?: LessonCheck;
+}
+
+/** One line of a textbook lesson's dialogue. Audio is empty when the audio pack has no clip for it. */
+export interface DialogueLine {
+  Speaker: string;
+  JA: string;
+  ZH: string;
+  Audio?: string;
 }
 
 export interface GrammarNote {
@@ -717,6 +731,8 @@ export interface CourseData {
   ID: number;
   Title: string;
   CurrentLesson: number;
+  /** Whether the current lesson's dialogue can be replayed with the AI partner. */
+  RolePlay: boolean;
   Lessons: CourseLesson[] | null;
   Imported: {
     Lessons: number[] | null;

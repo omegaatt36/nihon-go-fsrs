@@ -8,12 +8,14 @@ import (
 )
 
 // courseColumns are the headers a course table may use. Every row names its
-// book and lesson; type is "word" (the default) or "example". The book's
+// book and lesson; type is "word" (the default), "example" or "dialogue", and
+// a dialogue row may name its speaker. The book's
 // series and volume are taken from the first row that has them.
 var courseColumns = map[string]bool{
 	"book": true, "lesson": true, "title": true, "type": true,
 	"ja": true, "kana": true, "zh": true, "pos": true,
 	"series": true, "volume": true, "verb_forms": true, "adjective_forms": true,
+	"speaker": true,
 }
 
 // splitForms reads a table cell listing conjugation forms, separated by
@@ -117,8 +119,10 @@ func parseCourseTable(text string) (CourseImport, error) {
 			l.Words = append(l.Words, CourseFileWord{JA: field(row, "ja"), Kana: field(row, "kana"), ZH: field(row, "zh"), POS: field(row, "pos")})
 		case "example":
 			l.Examples = append(l.Examples, CourseFileExample{JA: field(row, "ja"), ZH: field(row, "zh")})
+		case "dialogue":
+			l.Dialogue = append(l.Dialogue, CourseFileLine{Speaker: field(row, "speaker"), JA: field(row, "ja"), ZH: field(row, "zh")})
 		default:
-			return CourseImport{}, &CourseFieldError{Field: "type", Row: line, detail: fmt.Sprintf("row %d has type %q; use word or example", line, kind)}
+			return CourseImport{}, &CourseFieldError{Field: "type", Row: line, detail: fmt.Sprintf("row %d has type %q; use word, example or dialogue", line, kind)}
 		}
 	}
 	return in, nil

@@ -10,13 +10,15 @@ web frontend embedded and a single SQLite file for progress.
 Most beginners already follow a textbook. nihon-go-fsrs is built around a loop
 that keeps that textbook at the centre:
 
-1. **Your textbook.** Import your own lesson word lists and example sentences
-   as JSON, CSV or TSV. The home page then follows your current lesson.
+1. **Your textbook.** Import your own lesson word lists, example sentences and
+   dialogues as JSON, CSV or TSV. The home page then follows your current
+   lesson, and each dialogue can be shadowed line by line.
 2. **FSRS drills.** The lesson's words, sentences, word order and grammar are
    drilled and scheduled with FSRS, alongside kana, vocabulary, kanji and
    conjugation drills.
 3. **Role-play kept to what you know.** With a Gemini API key, a short
-   role-play partner keeps to the words of the lessons you have reached.
+   role-play partner keeps to the words of the lessons you have reached, and
+   can replay the current lesson's dialogue with you.
 4. **Corrections become cards.** A correction from role-play or voice chat can
    be saved to a mistakes notebook, and it comes back in the sentence drill.
 

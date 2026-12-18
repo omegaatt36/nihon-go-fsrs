@@ -151,6 +151,16 @@ CREATE TABLE IF NOT EXISTS course_examples (
     zh            TEXT    NOT NULL,
     PRIMARY KEY (course_id, lesson_number, position)
 ) WITHOUT ROWID;
+-- A lesson's dialogue, one row per line in the book's order.
+CREATE TABLE IF NOT EXISTS course_dialogue (
+    course_id     INTEGER NOT NULL,
+    lesson_number INTEGER NOT NULL,
+    position      INTEGER NOT NULL,
+    speaker       TEXT    NOT NULL DEFAULT '',
+    ja            TEXT    NOT NULL,
+    zh            TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (course_id, lesson_number, position)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS ai_usage (
     user_id INTEGER NOT NULL,
     feature TEXT    NOT NULL,

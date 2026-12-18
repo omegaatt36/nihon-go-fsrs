@@ -21,6 +21,8 @@ const (
 	courseMaxTitle      = 100
 	courseMaxLessonWord = 1000
 	courseMaxExamples   = 200
+	courseMaxDialogue   = 100
+	courseMaxSpeaker    = 30
 	courseMaxField      = 300
 )
 
@@ -35,6 +37,8 @@ type CourseFileLesson struct {
 	Title    string              `json:"title"`
 	Words    []CourseFileWord    `json:"words"`
 	Examples []CourseFileExample `json:"examples"`
+	// Dialogue is the lesson's conversation, line by line in the book's order.
+	Dialogue []CourseFileLine `json:"dialogue,omitempty"`
 	// VerbForms and AdjectiveForms name the conjugations the lesson teaches,
 	// by the drills' form names ("te", "past_negative"). Once a book names
 	// any, its conjugation drills keep to the forms taught so far.
@@ -63,6 +67,14 @@ type CourseFileWord struct {
 type CourseFileExample struct {
 	JA string `json:"ja"`
 	ZH string `json:"zh"`
+}
+
+// CourseFileLine is one line of a lesson's dialogue: who says it, the
+// Japanese and its translation.
+type CourseFileLine struct {
+	Speaker string `json:"speaker,omitempty"`
+	JA      string `json:"ja"`
+	ZH      string `json:"zh,omitempty"`
 }
 
 // CourseImport is a parsed, validated upload. Partial is true for a file that
@@ -228,6 +240,9 @@ func (in *CourseImport) validate() error {
 				return fmt.Errorf("%w: lesson %d example %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)
 			}
 		}
+		if err := validDialogue(l); err != nil {
+			return err
+		}
 		if err := validForms(l.Lesson, "verb_forms", l.VerbForms, func(f string) bool { return VerbForm(f).Valid() }); err != nil {
 			return err
 		}
@@ -240,6 +255,27 @@ func (in *CourseImport) validate() error {
 		return fmt.Errorf("%w: a file holds at most %d words", ErrCourseInvalid, CourseMaxEntries)
 	}
 	sortLessons(in.Lessons)
+	return nil
+}
+
+// validDialogue trims a lesson's dialogue in place and checks its limits.
+func validDialogue(l *CourseFileLesson) error {
+	if len(l.Dialogue) > courseMaxDialogue {
+		return fmt.Errorf("%w: lesson %d has more than %d dialogue lines", ErrCourseInvalid, l.Lesson, courseMaxDialogue)
+	}
+	for j := range l.Dialogue {
+		d := &l.Dialogue[j]
+		d.Speaker, d.JA, d.ZH = strings.TrimSpace(d.Speaker), strings.TrimSpace(d.JA), strings.TrimSpace(d.ZH)
+		if d.JA == "" {
+			return &CourseFieldError{Field: "dialogue", Lesson: l.Lesson, Item: j + 1, detail: fmt.Sprintf("lesson %d dialogue line %d has no ja", l.Lesson, j+1)}
+		}
+		if utf8.RuneCountInString(d.Speaker) > courseMaxSpeaker {
+			return fmt.Errorf("%w: lesson %d dialogue line %d has a speaker longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxSpeaker)
+		}
+		if !fieldsFit(d.JA, d.ZH) {
+			return fmt.Errorf("%w: lesson %d dialogue line %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)
+		}
+	}
 	return nil
 }
 
@@ -292,6 +328,9 @@ type CourseLesson struct {
 	Title    string
 	Entries  []CourseEntry
 	Examples []CourseExample
+	// Dialogue is the lesson's conversation in order; empty when the course
+	// file has none.
+	Dialogue []CourseLine
 	// VerbForms and AdjForms are the conjugations the lesson teaches; empty
 	// when the course file names none.
 	VerbForms []VerbForm
@@ -302,6 +341,13 @@ type CourseLesson struct {
 type CourseExample struct {
 	JA string
 	ZH string
+}
+
+// CourseLine is one stored line of a lesson's dialogue.
+type CourseLine struct {
+	Speaker string
+	JA      string
+	ZH      string
 }
 
 // CourseEntry is one stored word. ItemKey names the matching vocabulary item,
@@ -384,6 +430,9 @@ func (idx *VocabIndex) BuildCourse(in CourseImport) Course {
 		}
 		for _, e := range l.Examples {
 			lesson.Examples = append(lesson.Examples, CourseExample(e))
+		}
+		for _, d := range l.Dialogue {
+			lesson.Dialogue = append(lesson.Dialogue, CourseLine(d))
 		}
 		c.Lessons = append(c.Lessons, lesson)
 	}

@@ -82,6 +82,27 @@ func FindRolePlayScenario(id string) (RolePlayScenario, bool) {
 	return RolePlayScenario{}, false
 }
 
+// LessonDialogueScene is the ID of the scene built from a textbook lesson's
+// dialogue rather than from the fixed list.
+const LessonDialogueScene = "lesson_dialogue"
+
+// DialogueScenario briefs the model to replay a lesson's dialogue: it plays
+// the speaker of the first line and the learner takes the other part. ok is
+// false when the dialogue is too short to take turns in. The brief points at
+// the dialogue the prompt sends with the vocabulary, so the learner's own text
+// never becomes part of it.
+func DialogueScenario(lines []CourseLine) (RolePlayScenario, bool) {
+	if len(lines) < 2 {
+		return RolePlayScenario{}, false
+	}
+	return RolePlayScenario{
+		ID:      LessonDialogueScene,
+		Partner: "the speaker of the first line of the textbook dialogue in Vocabulary.LessonDialogue",
+		Setting: "The situation of the textbook dialogue in Vocabulary.LessonDialogue. Open with its first line or one close to it.",
+		Goal:    "go through the textbook dialogue, saying the other speaker's lines in their own words",
+	}, true
+}
+
 // RolePlayRole says who spoke a line.
 type RolePlayRole string
 

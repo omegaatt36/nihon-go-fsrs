@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -268,5 +270,77 @@ func TestCourseVocabulary(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("vocabulary = %+v, want %+v", got, want)
+	}
+}
+
+// withDialogueCourse gives h a store holding one textbook whose reached
+// lesson has the dialogue lines, and returns the course's ID.
+func withDialogueCourse(t *testing.T, h *Handler, dialogue []domain.CourseLine) int64 {
+	t.Helper()
+	store, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open: %v", err)
+	}
+	t.Cleanup(func() { store.Close() })
+	h.courses = store
+	c := domain.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []domain.CourseLesson{{
+		Number:   1,
+		Entries:  []domain.CourseEntry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}},
+		Dialogue: dialogue,
+	}}}
+	id, err := store.SaveCourse(context.Background(), 0, c, true)
+	if err != nil {
+		t.Fatalf("SaveCourse: %v", err)
+	}
+	return id
+}
+
+func TestRolePlayLessonDialogueScene(t *testing.T) {
+	h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	id := withDialogueCourse(t, h, []domain.CourseLine{{Speaker: "A", JA: "学生ですか。"}, {Speaker: "B", JA: "はい、学生です。"}, {JA: "そうですか。"}})
+
+	rec := httptest.NewRecorder()
+	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=lesson_dialogue", nil))
+	page := decodeEnvelope[rolePlayPageView](t, rec).Data
+	if page.Start != domain.LessonDialogueScene || len(page.Courses) != 1 || !page.Courses[0].Dialogue {
+		t.Errorf("page = %+v, want the dialogue scene to start and the course to offer it", page)
+	}
+
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: domain.LessonDialogueScene, Course: id}); rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	prompt := modelPrompt(t, gemini)
+	if !strings.Contains(prompt, `"LessonDialogue":["A: 学生ですか。","B: はい、学生です。","そうですか。"]`) || !strings.Contains(prompt, "Vocabulary.LessonDialogue") {
+		t.Errorf("prompt lacks the dialogue or the scene that replays it: %s", prompt)
+	}
+	if usage.total(domain.AIRolePlay) != 1 {
+		t.Errorf("counted %d scenes, want 1", usage.total(domain.AIRolePlay))
+	}
+}
+
+func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
+	tests := []struct {
+		name     string
+		dialogue []domain.CourseLine
+		course   bool
+		want     int
+	}{
+		{"without a textbook", nil, false, http.StatusBadRequest},
+		{"one line only", []domain.CourseLine{{JA: "こんにちは。"}}, true, http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+			req := rolePlayRequest{Scenario: domain.LessonDialogueScene}
+			if tt.course {
+				req.Course = withDialogueCourse(t, h, tt.dialogue)
+			}
+			if rec := postRolePlay(h, req); rec.Code != tt.want {
+				t.Errorf("status %d, want %d", rec.Code, tt.want)
+			}
+			if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+				t.Error("a scene with no dialogue must not reach Gemini or use the quota")
+			}
+		})
 	}
 }

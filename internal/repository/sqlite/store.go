@@ -139,6 +139,11 @@ var migrationOAuthGrants string
 //go:embed migration_lesson_checks.sql
 var migrationLessonChecks string
 
+// migrationCourseDialogue adds each textbook lesson's dialogue.
+//
+//go:embed migration_course_dialogue.sql
+var migrationCourseDialogue string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -169,6 +174,7 @@ var migrations = []string{
 	migrationAccessTokens,
 	migrationOAuthGrants,
 	migrationLessonChecks,
+	migrationCourseDialogue,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.
