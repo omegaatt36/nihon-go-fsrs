@@ -72,6 +72,29 @@ func (s *Store) DeleteAccessToken(ctx context.Context, userID int64, id string) 
 	return n > 0, nil
 }
 
+// DeleteAccessTokenByHash deletes the token whose secret hashes to
+// tokenHash, returning it; ok is false when there is none.
+func (s *Store) DeleteAccessTokenByHash(ctx context.Context, tokenHash string) (domain.AccessToken, bool, error) {
+	row := s.db.QueryRowContext(ctx, `DELETE FROM access_tokens WHERE token_hash=? RETURNING `+accessTokenColumns, tokenHash)
+	t, err := scanAccessToken(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.AccessToken{}, false, nil
+	}
+	if err != nil {
+		return domain.AccessToken{}, false, fmt.Errorf("sqlite: delete access token by hash: %w", err)
+	}
+	return t, true, nil
+}
+
+// DeleteClientAccessTokens deletes every token userID gave the OAuth client
+// clientID.
+func (s *Store) DeleteClientAccessTokens(ctx context.Context, userID int64, clientID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM access_tokens WHERE user_id=? AND client_id=?`, userID, clientID); err != nil {
+		return fmt.Errorf("sqlite: delete client access tokens: %w", err)
+	}
+	return nil
+}
+
 // TouchAccessToken records that token id was used at. Only a use a minute
 // or more after the last one is written, so a busy assistant does not turn
 // every read into a write.

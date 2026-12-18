@@ -129,6 +129,11 @@ var migrationCourseLessonForms string
 //go:embed migration_access_tokens.sql
 var migrationAccessTokens string
 
+// migrationOAuthGrants adds the permissions AI apps sign in with.
+//
+//go:embed migration_oauth_grants.sql
+var migrationOAuthGrants string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -157,6 +162,7 @@ var migrations = []string{
 	migrationCourseSeries,
 	migrationCourseLessonForms,
 	migrationAccessTokens,
+	migrationOAuthGrants,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

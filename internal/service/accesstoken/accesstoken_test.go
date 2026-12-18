@@ -50,6 +50,21 @@ func (f *fakeStore) DeleteAccessToken(_ context.Context, userID int64, id string
 	return false, nil
 }
 
+func (f *fakeStore) DeleteAccessTokenByHash(_ context.Context, hash string) (domain.AccessToken, bool, error) {
+	t, ok := f.byHash[hash]
+	delete(f.byHash, hash)
+	return t, ok, nil
+}
+
+func (f *fakeStore) DeleteClientAccessTokens(_ context.Context, userID int64, clientID string) error {
+	for hash, t := range f.byHash {
+		if t.UserID == userID && t.ClientID == clientID {
+			delete(f.byHash, hash)
+		}
+	}
+	return nil
+}
+
 func (f *fakeStore) TouchAccessToken(_ context.Context, id string, at time.Time) error {
 	f.touched[id] = at
 	return nil
@@ -158,6 +173,39 @@ func TestRevoke(t *testing.T) {
 	}
 	if _, err := s.Verify(context.Background(), issued.Secret, testNow); !errors.Is(err, ErrInvalid) {
 		t.Errorf("Verify after revoke = %v, want ErrInvalid", err)
+	}
+}
+
+func TestRevokeSecretAndClient(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newTestService(t)
+	const client = "https://client.example/meta.json"
+	issue := func(clientID string) Issued {
+		t.Helper()
+		issued, err := s.Issue(ctx, IssueRequest{UserID: 7, Name: "t", ClientID: clientID}, testNow)
+		if err != nil {
+			t.Fatalf("Issue: %v", err)
+		}
+		return issued
+	}
+	personal, app, app2 := issue(""), issue(client), issue(client)
+
+	got, ok, err := s.RevokeSecret(ctx, app.Secret)
+	if err != nil || !ok || got.ID != app.Token.ID {
+		t.Errorf("RevokeSecret = %+v, %v, %v; want token %s", got, ok, err, app.Token.ID)
+	}
+	if _, ok, err := s.RevokeSecret(ctx, "not-a-token"); err != nil || ok {
+		t.Errorf("RevokeSecret(garbage) = %v, %v; want not found", ok, err)
+	}
+
+	if err := s.RevokeClient(ctx, 7, client); err != nil {
+		t.Fatalf("RevokeClient: %v", err)
+	}
+	if _, err := s.Verify(ctx, app2.Secret, testNow); !errors.Is(err, ErrInvalid) {
+		t.Errorf("Verify after RevokeClient = %v, want ErrInvalid", err)
+	}
+	if _, err := s.Verify(ctx, personal.Secret, testNow); err != nil {
+		t.Errorf("Verify(personal) after RevokeClient = %v, want it to survive", err)
 	}
 }
 

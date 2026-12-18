@@ -6,6 +6,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -55,7 +56,10 @@ type Handler struct {
 	// page stays unregistered then.
 	accessTokens *accesstoken.Service
 	// mcp serves progress to AI assistants at /mcp; nil while accessTokens is.
-	mcp     http.Handler
+	mcp http.Handler
+	// oauth lets AI apps sign in for the learner; nil unless a public URL
+	// is configured with the MCP endpoint.
+	oauth   *oauthServer
 	catalog *domain.Catalog
 	reading *reading.Reader
 	// packFiles and packAttribution feed the about page.
@@ -178,6 +182,16 @@ type Params struct {
 	// AccessTokens lets learners issue tokens that AI assistants read their
 	// progress with; nil turns that off.
 	AccessTokens *accesstoken.Service
+	// OAuth lets AI apps such as Claude and ChatGPT sign in to read progress;
+	// nil leaves personal tokens as the only way in. It needs AccessTokens
+	// and PublicURL.
+	OAuth *oauth.Service
+	// PublicURL is the address learners and AI apps reach the server at,
+	// such as https://nihongo.example.com; OAuth needs it.
+	PublicURL string
+	// OAuthClientHosts are the hosts whose client metadata documents may sign
+	// in; empty uses DefaultOAuthClientHosts, and "*" allows any.
+	OAuthClientHosts []string
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -311,6 +325,16 @@ func newHandler(p Params) (*Handler, error) {
 		kanjiPoolKeys:        kanjiPoolKeys,
 		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
+	if p.OAuth != nil {
+		if p.AccessTokens == nil {
+			return nil, fmt.Errorf("newHandler: oauth needs access tokens")
+		}
+		oauthServer, err := newOAuthServer(p.OAuth, p.PublicURL, p.OAuthClientHosts, p.TrustForwardedFor)
+		if err != nil {
+			return nil, fmt.Errorf("newHandler: %w", err)
+		}
+		h.oauth = oauthServer
+	}
 	if h.accessTokens != nil {
 		server, err := newProgressMCP(h)
 		if err != nil {
@@ -395,6 +419,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	if h.mcp != nil {
 		mux.Handle(mcpPath, h.mcp)
 	}
+	h.registerOAuthRoutes(mux)
 	mux.HandleFunc("GET /ui/health", h.handleHealth)
 	mux.HandleFunc("GET /ui/static/audio/", h.serveAudio)
 	serveFrontendAssets(mux)

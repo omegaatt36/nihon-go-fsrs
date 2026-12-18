@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/urfave/cli/v3"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -43,6 +45,8 @@ var (
 	coursesUserID      int64
 	localUserID        int64
 	mcpEnabled         bool
+	publicURL          string
+	oauthClientHosts   string
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -95,6 +99,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			return fmt.Errorf("set up access tokens: %w", err)
 		}
 	}
+	oauthService, err := setUpOAuth(store, accessTokens, publicURL)
+	if err != nil {
+		return err
+	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
 		Quiz:                 quizzes.Kana,
@@ -134,6 +142,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AudioPackAttribution: loaded.AudioAttribution,
 		AudioPackClips:       loaded.AudioPackClips,
 		AccessTokens:         accessTokens,
+		OAuth:                oauthService,
+		PublicURL:            publicURL,
+		OAuthClientHosts:     strings.Split(oauthClientHosts, ","),
 	}))
 
 	return coord.Run(ctx)
@@ -278,6 +289,19 @@ func flags() []cli.Flag {
 			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
 		},
 		&cli.StringFlag{
+			Name:        "public-url",
+			Sources:     cli.EnvVars("PUBLIC_URL"),
+			Destination: &publicURL,
+			Usage:       "address learners reach the server at, such as https://nihongo.example.com; with --mcp-enabled it lets AI apps such as Claude and ChatGPT sign in with OAuth (empty = personal tokens only)",
+		},
+		&cli.StringFlag{
+			Name:        "mcp-oauth-client-hosts",
+			Sources:     cli.EnvVars("MCP_OAUTH_CLIENT_HOSTS"),
+			Destination: &oauthClientHosts,
+			Value:       strings.Join(webapp.DefaultOAuthClientHosts, ","),
+			Usage:       "comma-separated hosts whose AI apps may sign in with OAuth, matched against the host of the app's client ID URL; * allows any",
+		},
+		&cli.StringFlag{
 			Name:        "db-path",
 			Sources:     cli.EnvVars("DB_PATH"),
 			Destination: &dbPath,
@@ -294,4 +318,21 @@ func main() {
 	}
 
 	application.Run()
+}
+
+// setUpOAuth builds the OAuth server AI apps sign in with; nil without
+// access tokens or a public URL.
+func setUpOAuth(store oauth.GrantStore, tokens *accesstoken.Service, publicURL string) (*oauth.Service, error) {
+	if tokens == nil || publicURL == "" {
+		return nil, nil
+	}
+	resource, err := webapp.MCPResource(publicURL)
+	if err != nil {
+		return nil, fmt.Errorf("check PUBLIC_URL: %w", err)
+	}
+	service, err := oauth.New(store, tokens, resource)
+	if err != nil {
+		return nil, fmt.Errorf("set up oauth: %w", err)
+	}
+	return service, nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -49,6 +50,8 @@ var (
 	coursesUserID      int64
 	localUserID        int64
 	mcpEnabled         bool
+	publicURL          string
+	oauthClientHosts   string
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -157,6 +160,17 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if mcpEnabled {
 		if params.AccessTokens, err = accesstoken.New(store); err != nil {
 			return fmt.Errorf("set up access tokens: %w", err)
+		}
+		if publicURL != "" {
+			resource, err := webapp.MCPResource(publicURL)
+			if err != nil {
+				return fmt.Errorf("check PUBLIC_URL: %w", err)
+			}
+			if params.OAuth, err = oauth.New(store, params.AccessTokens, resource); err != nil {
+				return fmt.Errorf("set up oauth: %w", err)
+			}
+			params.PublicURL = publicURL
+			params.OAuthClientHosts = strings.Split(oauthClientHosts, ",")
 		}
 	}
 	if adminEnabled {
@@ -342,6 +356,19 @@ func flags() []cli.Flag {
 			Sources:     cli.EnvVars("MCP_ENABLED"),
 			Destination: &mcpEnabled,
 			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
+		},
+		&cli.StringFlag{
+			Name:        "public-url",
+			Sources:     cli.EnvVars("PUBLIC_URL"),
+			Destination: &publicURL,
+			Usage:       "address learners reach the server at, such as https://nihongo.example.com; with --mcp-enabled it lets AI apps such as Claude and ChatGPT sign in with OAuth (empty = personal tokens only)",
+		},
+		&cli.StringFlag{
+			Name:        "mcp-oauth-client-hosts",
+			Sources:     cli.EnvVars("MCP_OAUTH_CLIENT_HOSTS"),
+			Destination: &oauthClientHosts,
+			Value:       strings.Join(webapp.DefaultOAuthClientHosts, ","),
+			Usage:       "comma-separated hosts whose AI apps may sign in with OAuth, matched against the host of the app's client ID URL; * allows any",
 		},
 		&cli.StringFlag{
 			Name:        "db-path",

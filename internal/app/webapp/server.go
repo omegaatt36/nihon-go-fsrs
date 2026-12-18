@@ -25,6 +25,7 @@ func NewServer(listen string, params Params) *Server {
 		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, janitorTasks(
 			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
 			buildAccessTokenPurgeCallback(params.AccessTokens),
+			buildOAuthPurgeCallback(params.OAuth),
 		))
 	}
 	return &Server{
