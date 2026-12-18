@@ -756,3 +756,62 @@ func TestWordQuizAnswerAcceptsBothGlosses(t *testing.T) {
 		}
 	}
 }
+
+func TestWordQuizGenerateByShapeAsksEachWordItsOwnWay(t *testing.T) {
+	pool := slices.Concat(wordPool[:4], []domain.Word{
+		{Kanji: "あれ", Kana: "あれ", Romaji: "are", Simple: "that", Level: domain.LevelN5},
+		{Kanji: "ここ", Kana: "ここ", Romaji: "koko", Simple: "here", Level: domain.LevelN5},
+	})
+	q := NewWordQuiz(pool)
+	first := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) int { return 0 } }
+	shapes := map[domain.WordDirection]bool{}
+	for range 100 {
+		got, ok := q.GenerateByShape(domain.SetN5, nil, first)
+		if !ok {
+			t.Fatal("GenerateByShape found nothing")
+		}
+		shapes[got.Direction] = true
+		switch got.Direction {
+		case domain.WordKanjiReading:
+			if !got.Word.HasKanji() {
+				t.Fatalf("kana-only %q asked for its reading", got.Word.Kana)
+			}
+		case domain.WordReadingMeaning:
+			if got.Word.HasKanji() || len(got.Options) != 4 {
+				t.Fatalf("%q asked for its meaning with options %v", got.Word.Kanji, got.Options)
+			}
+		default:
+			t.Fatalf("direction = %s", got.Direction)
+		}
+	}
+	if !shapes[domain.WordKanjiReading] || !shapes[domain.WordReadingMeaning] {
+		t.Errorf("shapes asked = %v, want both", shapes)
+	}
+}
+
+func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
+	q := NewWordQuiz(slices.Concat(wordPool[:4], []domain.Word{{Kanji: "あれ", Kana: "あれ", Romaji: "are", Simple: "that", Level: domain.LevelN5}}))
+	var asked []domain.WordDirection
+	onlyKana := func(d domain.WordDirection) WordPickFunc {
+		asked = append(asked, d)
+		return func([]domain.Word) int {
+			if d == domain.WordKanjiReading {
+				return -1
+			}
+			return 0
+		}
+	}
+	for range 20 {
+		got, ok := q.GenerateByShape(domain.SetN5, nil, onlyKana)
+		if !ok || got.Word.Kana != "あれ" || got.Direction != domain.WordReadingMeaning {
+			t.Fatalf("got %+v ok=%v, want あれ asked for its meaning", got, ok)
+		}
+	}
+	if !slices.Contains(asked, domain.WordKanjiReading) {
+		t.Error("the kanji shape was never tried")
+	}
+	none := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) int { return -1 } }
+	if _, ok := q.GenerateByShape(domain.SetN5, nil, none); ok {
+		t.Error("GenerateByShape returned a question with nothing eligible")
+	}
+}

@@ -12,7 +12,7 @@ example kanji to reading, and reading to meaning).
 | Drill | Question and answer | Data |
 |---|---|---|
 | Kana | Romaji to kana and back, audio to kana, or kana written by hand | Built in. Clips from an audio pack or `kana-audio.json` when present, otherwise browser speech synthesis. |
-| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening | About 200 built-in words with original English and Chinese meanings, merged with a pack's `words.json` |
+| Vocabulary | Kanji to reading, reading to meaning, meaning to kanji, listening, or reading first (see below) | About 200 built-in words with original English and Chinese meanings, merged with a pack's `words.json` |
 | Verb conjugation | Dictionary form to ます, て, た, ない, potential, volitional, ば, passive and causative forms | Rule-derived from the loaded verbs |
 | Adjective conjugation | い and な adjectives to negative, past, past negative, て, adverbial and conditional | Rule-derived from the loaded adjectives |
 | Numbers and counters | A written number to its reading, such as `3本` to `さんぼん` | Built-in rules |
@@ -22,6 +22,14 @@ example kanji to reading, and reading to meaning).
 | Grammar | A sentence with a grammar point blanked, then a short explanation | 34 built-in N5 points with original English and Chinese explanations, filled with *Data Pack* sentences from `grammar-examples.json`. A pack's `grammar/*.json` adds rules for an imported textbook. |
 | Textbook sentences | A textbook sentence's translation to the Japanese sentence | Your [imported courses](courses.md), plus role-play corrections you saved |
 | Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
+
+**Reading first** is a vocabulary direction for learners who already read
+Chinese characters. A word with kanji asks for its reading, which can be typed
+in romaji; a word written only in kana asks for its meaning. Each word is only
+ever asked one way in this mode, so it adds no second card and takes no extra
+new-word slot. Cards a word already has in other directions keep their
+schedule. With this direction chosen, the kanji drill waits with the drills to
+try later.
 
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
 choice. On short screens, Submit appears beside the answer field.

@@ -41,14 +41,18 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		return
 	}
 	// Match WordQuiz.Generate's internal resolution so picker and generator read one bucket.
-	direction := domain.WordDirection(r.URL.Query().Get("direction")).Default()
+	requested := domain.WordDirection(r.URL.Query().Get("direction"))
+	direction := requested.Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	input := InputMode(r.URL.Query().Get("input"))
 
 	now := time.Now()
-	pick := h.scheduler.WordPicker(r.Context(), userID, direction, now)
-	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.FocusWordPicker(focus)
+	focus := r.URL.Query().Get("focus")
+	pickFor := func(d domain.WordDirection) practice.WordPickFunc {
+		if focus != "" {
+			return practice.FocusWordPicker(focus)
+		}
+		return h.scheduler.WordPicker(r.Context(), userID, d, now)
 	}
 	filter := h.scheduler.VocabFilter(r.Context(), userID)
 	scope, scoped := parseCourseScope(r.URL.Query())
@@ -65,7 +69,13 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		}
 		filter, set = courseFilter, domain.SetAllWords
 	}
-	wq, ok := h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pick)
+	var wq practice.WordQuestion
+	var ok bool
+	if requested == domain.WordByShape {
+		wq, ok = h.learnerWordQuiz(r, userID).GenerateByShape(set, filter, pickFor)
+	} else {
+		wq, ok = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pickFor(direction))
+	}
 	if !ok {
 		// Nothing eligible: either today's new-item slots are spent, or known
 		// marks emptied the pool. Never a random pick over excluded words.
@@ -81,6 +91,12 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	if input == InputType && vocabTypeSupported(wq.Direction) {
 		tmpl = "type_vocab"
 	}
+	// By shape, the next question keeps the mode and the learner's input
+	// choice, even when this one asks a meaning and so offers choices.
+	next := vocabNextHref(wq.Direction, wq.Set, input, vocabTypeSupported(wq.Direction))
+	if requested == domain.WordByShape {
+		next = vocabNextHref(domain.WordByShape, wq.Set, input, true)
+	}
 
 	if err := h.render(w, r, tmpl, vocabQuizView{
 		Direction:   wq.Direction,
@@ -90,7 +106,7 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		Options:     wq.Options,
 		Word:        wq.Word,
 		Accepted:    wq.Accepted,
-		NextHref:    vocabNextHref(wq.Direction, wq.Set, input, vocabTypeSupported(wq.Direction)) + scopeQuery(scope, scoped),
+		NextHref:    next + scopeQuery(scope, scoped),
 		Affixes:     wq.Affixes,
 		StemOnly:    wq.StemOnly,
 		PromptAudio: promptAudioAllowed(wq.Direction),

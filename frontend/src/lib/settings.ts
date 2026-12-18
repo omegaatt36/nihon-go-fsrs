@@ -202,7 +202,7 @@ const ORDER: Record<string, string[]> = {
   mode: ['hiragana', 'katakana'],
   direction: ['forward', 'reverse', 'listening', 'writing'],
   set: ['seion', 'dakuon', 'yoon', 'gaikoku', 'all'],
-  vdir: ['kanji_to_reading', 'reading_to_meaning', 'meaning_to_reading', 'listening'],
+  vdir: ['by_shape', 'kanji_to_reading', 'reading_to_meaning', 'meaning_to_reading', 'listening'],
   vset: ['n5', 'n4', 'n3', 'n2', 'n1', 'all'],
   vbform: ['masu', 'te', 'ta', 'nai', 'potential', 'volitional', 'conditional', 'passive', 'causative'],
   adjform: ['negative', 'past', 'past_negative', 'te', 'adverb', 'conditional'],

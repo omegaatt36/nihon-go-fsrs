@@ -115,6 +115,78 @@ func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.W
 	return q.generateFiltered(direction, set, filter, false, pick...)
 }
 
+// GenerateByShape asks a word the way its written shape calls for: a word
+// with kanji asks its reading, and a kana-only word asks its meaning. pickFor
+// returns the picker for a direction. Each word is only ever picked in the
+// direction of its shape, so the mode adds no second card per word and no
+// second new-item slot. Which shape goes first is drawn by the shapes' share
+// of the pool; the other shape is tried when the first has nothing eligible.
+// Distractors widen to the whole table when the pool is short, so a small
+// textbook lesson still gets four options.
+func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFor func(domain.WordDirection) WordPickFunc) (WordQuestion, bool) {
+	if !set.Valid() {
+		set = domain.SetAllWords
+	}
+	pool := q.filterBySet(set)
+	if filter != nil {
+		pool = filter(pool)
+	}
+	kanji := filterHasKanji(pool)
+	kana := slices.DeleteFunc(slices.Clone(pool), domain.Word.HasKanji)
+	type shape struct {
+		direction domain.WordDirection
+		words     []domain.Word
+		// distractors widen the question pool after the shape's own words.
+		distractors [][]domain.Word
+	}
+	shapes := []shape{
+		{domain.WordKanjiReading, kanji, [][]domain.Word{filterHasKanji(q.words)}},
+		{domain.WordReadingMeaning, kana, [][]domain.Word{pool, q.words}},
+	}
+	if len(pool) > 0 && rand.IntN(len(pool)) < len(kana) {
+		shapes[0], shapes[1] = shapes[1], shapes[0]
+	}
+	for _, sh := range shapes {
+		if len(sh.words) == 0 {
+			continue
+		}
+		i := pickFor(sh.direction)(sh.words)
+		if i < 0 || i >= len(sh.words) {
+			continue
+		}
+		questionPool := widenPool(sh.words, sh.distractors...)
+		if len(questionPool) < optionCount {
+			continue
+		}
+		// The shape's words lead questionPool, so i still indexes the pick.
+		return q.question(questionPool, set, sh.direction, i), true
+	}
+	return WordQuestion{}, false
+}
+
+// widenPool returns words followed by the words of more that it lacks. It
+// stops widening once the pool holds a few sets of options, so a large pool
+// keeps its own distractors.
+func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
+	out := slices.Clone(words)
+	seen := make(map[string]bool, len(words))
+	for _, w := range words {
+		seen[w.ItemKey()] = true
+	}
+	for _, source := range more {
+		if len(out) >= optionCount*4 {
+			break
+		}
+		for _, w := range source {
+			if !seen[w.ItemKey()] {
+				seen[w.ItemKey()] = true
+				out = append(out, w)
+			}
+		}
+	}
+	return out
+}
+
 // GeneratePlanned requires the picker to select an eligible answer.
 func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick WordPickFunc) (WordQuestion, bool) {
 	return q.generateFiltered(direction, set, filter, true, pick)
