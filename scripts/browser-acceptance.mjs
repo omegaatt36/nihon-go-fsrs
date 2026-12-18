@@ -512,7 +512,7 @@ try {
   await clickText('回首頁');
   await waitText('今日學習計畫');
   await goto('/ui/review');
-  await waitText('弱點練習');
+  await waitText('錯誤本');
   await until(() => evaluate('!!document.querySelector(".row-btn")'), 'expected missed kana entry in review');
   assert.equal(await evaluate('document.querySelectorAll("section.card").length'), 1, 'expected only one active review category');
   assert.ok(await evaluate('document.querySelector("section.card h3").textContent.includes("五十音")'), 'expected missed kana category first');
@@ -523,7 +523,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
   await goto('/ui/home');
   await waitText('今日學習計畫');
-  console.log('PASS wrong answer, skipped comparison, compact weak spots, reduced-motion auto-next, summary, retry, home guidance');
+  console.log('PASS wrong answer, skipped comparison, compact mistakes notebook, reduced-motion auto-next, summary, retry, home guidance');
 
   await goto('/ui/stats');
   await waitText('目前預估記憶率');
