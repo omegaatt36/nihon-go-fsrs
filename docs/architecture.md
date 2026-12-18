@@ -16,7 +16,8 @@ cmd/web, cmd/bot ── bootstrap (flags, signals, time zone)
 internal/coordinator ── starts and stops the servers together
       │
       ▼
-internal/app/webapp ── HTTP JSON API under /ui/api, embedded frontend under /ui/
+internal/app/webapp ── HTTP JSON API under /ui/api, embedded frontend under /ui/, /mcp for AI assistants
+internal/app/mcp    ── stateless Model Context Protocol server the webapp mounts at /mcp
 internal/app/bot    ── Telegram bot: /start, /otp, reminders
       │
       ▼
@@ -47,6 +48,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `internal/coordinator` | Runs registered servers and shuts them down together |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated) |
+| `internal/app/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |
 | `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the scheduler, the daily plan, the mock test and Live mission ranking |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
@@ -110,6 +112,7 @@ line falls today so changes can move toward it rather than away.
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
 | AI quotas, usage counting and the Gemini client | Role-play scenes, Live missions and every prompt |
 | Sign-in, sessions, guests, allowlist, the Telegram bot and reminders | Pronunciation scoring against kana readings |
+| Access tokens, the MCP server and the read-only progress tools | Tool wording that names Japanese drills |
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 

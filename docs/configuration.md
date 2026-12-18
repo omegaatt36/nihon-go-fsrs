@@ -43,7 +43,7 @@ zone linked from `/etc/localtime` is used, and UTC if that has no known name.
 
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|
-| `--mcp-enabled` | `MCP_ENABLED` | `false` | both | Lets signed-in learners create tokens on the **AI assistants** page so an assistant can read their progress. Read-only. Guests never get a token. |
+| `--mcp-enabled` | `MCP_ENABLED` | `false` | both | Lets signed-in learners create tokens on the **AI assistants** page, and serves `/mcp`, where an assistant holding one reads that learner's progress. Read-only. Guests never get a token, and a learner taken off `ALLOWED_TELEGRAM_IDS` loses access at once. Expose `/mcp` through your reverse proxy for assistants outside your network. |
 
 ## AI features
 
