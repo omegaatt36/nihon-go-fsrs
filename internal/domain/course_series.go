@@ -115,6 +115,34 @@ func (s CourseSeries) Current() Course {
 	return s.Volumes[s.Active]
 }
 
+// FirstUnmet finds the earliest lesson the learner has reached that still
+// holds a word met reports false for, searching earlier volumes first and the
+// current volume up to its reached lesson. unmet counts that lesson's words
+// not yet met; ok is false when every reached word is met.
+func (s CourseSeries) FirstUnmet(met func(key string) bool) (course Course, lesson CourseLesson, unmet int, ok bool) {
+	for i, c := range s.Volumes[:s.Active+1] {
+		through := c.Lessons[len(c.Lessons)-1].Number
+		if i == s.Active {
+			through = c.Reached().Number
+		}
+		for _, l := range c.Lessons {
+			if l.Number > through {
+				break
+			}
+			n := 0
+			for _, key := range c.CourseKeys(l.Number, true) {
+				if !met(key) {
+					n++
+				}
+			}
+			if n > 0 {
+				return c, l, n, true
+			}
+		}
+	}
+	return Course{}, CourseLesson{}, 0, false
+}
+
 // AllKeys returns the distinct item keys of every volume.
 func (s CourseSeries) AllKeys() []string {
 	seen := map[string]bool{}

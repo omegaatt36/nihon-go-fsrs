@@ -1,7 +1,9 @@
 package webapp
 
 import (
+	"net/url"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -125,5 +127,41 @@ func TestRolePlayPageStartsWithTheNamedCourse(t *testing.T) {
 				t.Errorf("courseFirst = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestLessonPathCatchesUpOnEarlierLessons(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	course := importTestCourse(t, h)
+	serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {strconv.FormatInt(course.ID, 10)}, "lesson": {"2"}})
+	keysOf := func(l courseLessonView) []string {
+		var keys []string
+		for _, e := range l.Entries {
+			if e.Key != "" {
+				keys = append(keys, e.Key)
+			}
+		}
+		return keys
+	}
+	first, second := keysOf(course.Lessons[0]), keysOf(course.Lessons[1])
+
+	if step := getHome(t, h).Tracks[0].Course.Today[0]; step.CatchUp != nil {
+		t.Fatalf("words step = %+v, want lesson 2 while it has words to meet", step)
+	}
+
+	for _, key := range second {
+		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
+	}
+	step := getHome(t, h).Tracks[0].Course.Today[0]
+	want := catchUpView{Course: course.ID, Lesson: 1, Unmet: len(first)}
+	if step.Kind != "words" || step.CatchUp == nil || *step.CatchUp != want || step.Goal != min(lessonWordGoal, len(first)) {
+		t.Fatalf("words step = %+v, want it back on lesson 1 with %d words to meet", step, len(first))
+	}
+
+	for _, key := range first {
+		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
+	}
+	if step := getHome(t, h).Tracks[0].Course.Today[0]; step.CatchUp != nil {
+		t.Errorf("words step = %+v, want lesson 2 again once every word is met", step)
 	}
 }

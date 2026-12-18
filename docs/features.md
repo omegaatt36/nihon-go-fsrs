@@ -82,6 +82,12 @@ that lesson when Gemini is set up, and then due reviews. A step the lesson has
 too few items for is left out. Each lesson also shows what the learner can
 already do with it: the example sentences learned and the words known.
 
+Once every word of the current lesson has been met, the words step goes back
+to the earliest lesson the learner has reached that still has a word they have
+not met, in an earlier volume first, and drills that lesson with the lessons
+before it. Words marked as known count as met. Back-filled words still take the
+day's new-card slots.
+
 The summary of a round started from the plan shows the plan again with its
 next step as the main button, so the learner can go straight on.
 

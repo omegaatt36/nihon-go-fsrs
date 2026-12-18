@@ -67,6 +67,12 @@ func (p wordProgress) isLearning(key string) bool {
 	return ok && !p.isLearned(key)
 }
 
+// met reports whether the learner has started a word or marked it known.
+func (p wordProgress) met(key string) bool {
+	_, ok := p.introduced[key]
+	return ok || p.isLearned(key)
+}
+
 // count splits keys into learned, being learned and not yet met.
 func (p wordProgress) count(keys []string) (learned, learning, unseen int) {
 	for _, key := range keys {

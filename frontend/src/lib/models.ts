@@ -187,6 +187,18 @@ export interface LessonStep {
   Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
   Count: number;
   Goal: number;
+  /** Set on a words step that goes back to an earlier lesson whose words are not all met yet. */
+  CatchUp?: CatchUp;
+}
+
+/** The earlier lesson a words step drills; the drill covers its volume up to that lesson. */
+export interface CatchUp {
+  Course: number;
+  Lesson: number;
+  /** The lesson's volume number, 0 when it has none. */
+  Volume: number;
+  /** The lesson's words not yet met. */
+  Unmet: number;
 }
 
 /** One training focus on the home screen: a JLPT level's words or a textbook. */

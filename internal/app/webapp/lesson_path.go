@@ -10,6 +10,20 @@ type lessonStepView struct {
 	Kind  string
 	Count int
 	Goal  int
+	// CatchUp is set on a words step that goes back to an earlier lesson
+	// because the current one has no word left to meet.
+	CatchUp *catchUpView `json:",omitempty"`
+}
+
+// catchUpView is the earlier lesson a words step drills: Course and Lesson
+// name it, Volume is its volume number (0 when it has none) and Unmet counts
+// its words not yet met. The drill covers that volume's lessons up to it, so
+// it has wrong options even when the lesson is short.
+type catchUpView struct {
+	Course int64
+	Lesson int
+	Volume int
+	Unmet  int
 }
 
 // A drill needs this many items to offer wrong options; the course page
@@ -25,6 +39,38 @@ const (
 	lessonDrillGoal    = 3
 	lessonRolePlayGoal = 3
 )
+
+// catchUpWords turns the words step back to the series' earliest reached
+// lesson with a word not yet met, once the current lesson has none. Steps
+// stay as they are when the current lesson still has a word to meet, when
+// every reached word is met, or when that lesson's volume has too few words
+// up to it for a drill.
+func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p wordProgress, day *learningDay) []lessonStepView {
+	current := s.Current()
+	for _, key := range current.CourseKeys(current.Reached().Number, true) {
+		if !p.met(key) {
+			return steps
+		}
+	}
+	c, l, unmet, ok := s.FirstUnmet(p.met)
+	if !ok || len(c.CourseKeys(l.Number, false)) < lessonMinWords {
+		return steps
+	}
+	keys := c.CourseKeys(l.Number, true)
+	done := 0
+	for _, key := range keys {
+		if day.answered[domain.ItemVocab][key] {
+			done++
+		}
+	}
+	_, volume := domain.SeriesOf(c)
+	step := lessonStepView{Kind: "words", Count: done, Goal: min(lessonWordGoal, len(keys)), CatchUp: &catchUpView{Course: c.ID, Lesson: l.Number, Volume: volume, Unmet: unmet}}
+	if len(steps) > 0 && steps[0].Kind == "words" {
+		steps[0] = step
+		return steps
+	}
+	return append([]lessonStepView{step}, steps...)
+}
 
 // lessonPath lists today's steps for lesson of c, in the order a class takes
 // them: the new words first, then grammar, sentences and word order, then a

@@ -121,3 +121,29 @@ func TestParseCourseSeriesFields(t *testing.T) {
 		}
 	}
 }
+
+func TestFirstUnmetSearchesEarlierVolumesFirst(t *testing.T) {
+	one, two := seriesCourse(1, "Primer 1", 1, 2), seriesCourse(2, "Primer 2", 3, 4)
+	two.LessonSetOrder, two.CurrentLesson = 1, 3
+	s := GroupSeries([]Course{one, two})[0]
+	met := map[string]bool{}
+	for _, l := range one.Lessons {
+		met[l.Entries[0].ItemKey] = true
+	}
+
+	c, l, unmet, ok := s.FirstUnmet(func(key string) bool { return met[key] })
+	if !ok || c.ID != 2 || l.Number != 3 || unmet != 1 {
+		t.Errorf("FirstUnmet = %d lesson %d, %d unmet (%v); want volume 2 lesson 3", c.ID, l.Number, unmet, ok)
+	}
+
+	delete(met, one.Lessons[1].Entries[0].ItemKey)
+	if c, l, _, _ := s.FirstUnmet(func(key string) bool { return met[key] }); c.ID != 1 || l.Number != 2 {
+		t.Errorf("FirstUnmet = %d lesson %d, want volume 1 lesson 2 before the current volume", c.ID, l.Number)
+	}
+
+	met[one.Lessons[1].Entries[0].ItemKey] = true
+	met[two.Lessons[0].Entries[0].ItemKey] = true
+	if _, _, _, ok := s.FirstUnmet(func(key string) bool { return met[key] }); ok {
+		t.Error("FirstUnmet looked past the reached lesson")
+	}
+}
