@@ -32,6 +32,7 @@ import {
   kindOfView,
 } from './models.ts';
 import { navigationState, withNavigationState } from './navigation.ts';
+import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { Session } from './session.ts';
@@ -217,6 +218,8 @@ class App {
       setAPILocale(this.locale);
       this.disposeShell = context.dispose ?? followSystemScheme();
       this.loggedIn = envelope.data.HasSession;
+      rememberOAuthResume(location.search);
+      if (this.loggedIn && this.resumeOAuth()) return;
       if (this.loggedIn) this.adoptPreferences(envelope.data);
       else {
         this.preferenceSync.detach();
@@ -271,7 +274,16 @@ class App {
     await this.loadPreferences();
     if (generation !== this.accountGeneration) return;
     this.pending = false;
+    if (this.resumeOAuth()) return;
     await this.go(HOME);
+  }
+
+  /** Goes back to an AI app's consent page the learner signed in for, if any. */
+  private resumeOAuth(): boolean {
+    const target = takeOAuthResume();
+    if (!target) return false;
+    location.assign(target);
+    return true;
   }
 
   /** Replaces the local settings with the account's saved ones after a sign-in. */

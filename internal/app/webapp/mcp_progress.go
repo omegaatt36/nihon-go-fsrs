@@ -80,6 +80,10 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 
 // newProgressMCP builds the endpoint AI assistants read progress from.
 func newProgressMCP(h *Handler) (*mcp.Server, error) {
+	var resourceMetadata string
+	if h.oauth != nil {
+		resourceMetadata = h.oauth.resourceMetadataURL()
+	}
 	server, err := mcp.New(mcp.Config{
 		Name:         "nihon-go-fsrs",
 		Version:      buildVersion(),
@@ -88,8 +92,9 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 			tokens: h.accessTokens, allowlist: h.allowlist,
 			limit: newRateLimiter(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
 		},
-		Scope: domain.ScopeProgressRead,
-		Tools: progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All)),
+		Scope:            domain.ScopeProgressRead,
+		ResourceMetadata: resourceMetadata,
+		Tools:            progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All)),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build progress mcp server: %w", err)

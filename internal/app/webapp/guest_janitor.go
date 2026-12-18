@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -33,6 +34,21 @@ func buildAccessTokenPurgeCallback(tokens *accesstoken.Service) func(now time.Ti
 		defer cancel()
 		if err := tokens.Purge(ctx, now); err != nil {
 			slog.Warn("access token purge failed", "error", err)
+		}
+	}
+}
+
+// buildOAuthPurgeCallback drops lapsed OAuth grants and codes; nil when
+// OAuth is off.
+func buildOAuthPurgeCallback(service *oauth.Service) func(now time.Time) {
+	if service == nil {
+		return nil
+	}
+	return func(now time.Time) {
+		ctx, cancel := context.WithTimeout(context.Background(), janitorTimeout)
+		defer cancel()
+		if err := service.Purge(ctx, now); err != nil {
+			slog.Warn("oauth grant purge failed", "error", err)
 		}
 	}
 }

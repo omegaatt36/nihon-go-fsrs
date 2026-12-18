@@ -48,6 +48,8 @@ type Store interface {
 	AccessTokenByHash(ctx context.Context, tokenHash string) (domain.AccessToken, bool, error)
 	AccessTokens(ctx context.Context, userID int64) ([]domain.AccessToken, error)
 	DeleteAccessToken(ctx context.Context, userID int64, id string) (bool, error)
+	DeleteAccessTokenByHash(ctx context.Context, tokenHash string) (domain.AccessToken, bool, error)
+	DeleteClientAccessTokens(ctx context.Context, userID int64, clientID string) error
 	TouchAccessToken(ctx context.Context, id string, at time.Time) error
 	PurgeAccessTokens(ctx context.Context, now time.Time) error
 }
@@ -162,6 +164,28 @@ func (s *Service) Revoke(ctx context.Context, userID int64, id string) error {
 	}
 	if !deleted {
 		return ErrNotFound
+	}
+	return nil
+}
+
+// RevokeSecret deletes the token secret belongs to and returns it; ok is
+// false when there is no such token.
+func (s *Service) RevokeSecret(ctx context.Context, secret string) (domain.AccessToken, bool, error) {
+	if !strings.HasPrefix(secret, Prefix) {
+		return domain.AccessToken{}, false, nil
+	}
+	t, ok, err := s.store.DeleteAccessTokenByHash(ctx, Hash(secret))
+	if err != nil {
+		return domain.AccessToken{}, false, fmt.Errorf("revoke access token: %w", err)
+	}
+	return t, ok, nil
+}
+
+// RevokeClient deletes every token the learner gave the OAuth client
+// clientID.
+func (s *Service) RevokeClient(ctx context.Context, userID int64, clientID string) error {
+	if err := s.store.DeleteClientAccessTokens(ctx, userID, clientID); err != nil {
+		return fmt.Errorf("revoke client access tokens: %w", err)
 	}
 	return nil
 }
