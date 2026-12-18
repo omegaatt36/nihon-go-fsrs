@@ -113,7 +113,7 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Dige
 	merged := make(map[digestKey]*DigestItem)
 	var order []digestKey
 	for _, p := range rows {
-		text, meaning, ok := d.describe(p.ItemKind, p.ItemKey)
+		text, meaning, ok := d.Describe(p.ItemKind, p.ItemKey)
 		if !ok {
 			continue
 		}
@@ -171,7 +171,9 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Dige
 	return digest, nil
 }
 
-func (d *Digester) describe(kind domain.ItemKind, key string) (text, meaning string, ok bool) {
+// Describe returns an item as the learner sees it and its English gloss;
+// ok is false when no catalog the Digester holds knows the key.
+func (d *Digester) Describe(kind domain.ItemKind, key string) (text, meaning string, ok bool) {
 	if kind == domain.ItemKana {
 		k, found := d.kana[key]
 		if !found {

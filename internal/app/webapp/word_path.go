@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // wordPathLevels is the order a beginner works through the JLPT vocabulary.
@@ -29,77 +30,32 @@ type wordPathView struct {
 	Done bool
 }
 
-// wordProgress is what the learner has learned and met among the vocabulary,
-// loaded once per home request and shared by the word path and the tracks.
-type wordProgress struct {
-	learned    map[string]struct{}
-	introduced map[string]struct{}
-	marks      map[string]string
-}
-
 // loadWordProgress reads the learner's vocabulary progress; ok is false when
 // there is no database or it failed, and the progress figures are then omitted.
-func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (wordProgress, bool) {
+func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.Words, bool) {
 	if h.scheduler == nil || h.wordQuiz == nil {
-		return wordProgress{}, false
+		return progress.Words{}, false
 	}
-	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemVocab)
+	words, err := progress.LoadWords(ctx, h.scheduler, userID)
 	if err != nil {
-		slog.WarnContext(ctx, "failed to load learned words", "error", err)
-		return wordProgress{}, false
+		slog.WarnContext(ctx, "failed to load word progress", "error", err)
+		return progress.Words{}, false
 	}
-	introduced, err := h.scheduler.IntroducedKeys(ctx, userID, domain.ItemVocab)
-	if err != nil {
-		slog.WarnContext(ctx, "failed to load met words", "error", err)
-		return wordProgress{}, false
-	}
-	return wordProgress{learned: learned, introduced: introduced, marks: h.scheduler.MarksFor(ctx, userID)}, true
-}
-
-// isLearned counts a word marked 已會 as learned.
-func (p wordProgress) isLearned(key string) bool {
-	_, ok := p.learned[key]
-	return ok || p.marks[key] == domain.MarkKnown
-}
-
-func (p wordProgress) isLearning(key string) bool {
-	_, ok := p.introduced[key]
-	return ok && !p.isLearned(key)
-}
-
-// met reports whether the learner has started a word or marked it known.
-func (p wordProgress) met(key string) bool {
-	_, ok := p.introduced[key]
-	return ok || p.isLearned(key)
-}
-
-// count splits keys into learned, being learned and not yet met.
-func (p wordProgress) count(keys []string) (learned, learning, unseen int) {
-	for _, key := range keys {
-		switch {
-		case p.isLearned(key):
-			learned++
-		case p.isLearning(key):
-			learning++
-		default:
-			unseen++
-		}
-	}
-	return learned, learning, unseen
+	return words, true
 }
 
 // levelView is one JLPT level's word counts, with the days left at newLimit.
-func (h *Handler) levelView(p wordProgress, set domain.WordSet, newLimit int) wordPathView {
+func (h *Handler) levelView(p progress.Words, set domain.WordSet, newLimit int) wordPathView {
 	keys := h.vocabPoolKeys[set]
 	v := wordPathView{Show: true, Set: string(set), Label: set.Label(), Total: len(keys)}
-	v.Learned, v.Learning, v.Unseen = p.count(keys)
+	v.Learned, v.Learning, v.Unseen = p.Count(keys)
 	if v.Unseen > 0 && newLimit > 0 {
 		v.DaysLeft = (v.Unseen + newLimit - 1) / newLimit
 	}
 	return v
 }
 
-func (h *Handler) wordPath(p wordProgress, ok bool, newLimit int) wordPathView {
+func (h *Handler) wordPath(p progress.Words, ok bool, newLimit int) wordPathView {
 	if !ok {
 		return wordPathView{}
 	}

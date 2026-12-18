@@ -9,6 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 func TestDefaultCatalogDegradesGracefully(t *testing.T) {
@@ -51,10 +52,10 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 	t.Cleanup(func() { emptyHandler.sessions.Close() })
 
-	if wp := emptyHandler.wordPath(wordProgress{}, false, 10); wp.Show {
+	if wp := emptyHandler.wordPath(progress.Words{}, false, 10); wp.Show {
 		t.Errorf("wordPath(ok=false).Show = true, want false")
 	}
-	if wp := emptyHandler.wordPath(wordProgress{}, true, 10); wp.Show {
+	if wp := emptyHandler.wordPath(progress.Words{}, true, 10); wp.Show {
 		t.Errorf("wordPath with empty catalog.Show = true, want false")
 	}
 }

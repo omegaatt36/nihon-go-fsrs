@@ -1,6 +1,9 @@
 package webapp
 
-import "github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+import (
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
+)
 
 // lessonStepView is one step of the day's path through a textbook lesson.
 // Count is how many of the lesson's items of that kind were answered today,
@@ -45,14 +48,14 @@ const (
 // stay as they are when the current lesson still has a word to meet, when
 // every reached word is met, or when that lesson's volume has too few words
 // up to it for a drill.
-func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p wordProgress, day *learningDay) []lessonStepView {
+func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p progress.Words, day *learningDay) []lessonStepView {
 	current := s.Current()
 	for _, key := range current.CourseKeys(current.Reached().Number, true) {
-		if !p.met(key) {
+		if !p.Met(key) {
 			return steps
 		}
 	}
-	c, l, unmet, ok := s.FirstUnmet(p.met)
+	c, l, unmet, ok := s.FirstUnmet(p.Met)
 	if !ok || len(c.CourseKeys(l.Number, false)) < lessonMinWords {
 		return steps
 	}
