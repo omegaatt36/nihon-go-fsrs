@@ -25,7 +25,7 @@ const origin = `http://127.0.0.1:${port}`;
 let server, browser, ws;
 const errors = [];
 try {
-  server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
+  server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
   browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Keep Chrome's last words so a CI failure says why it never came up.
@@ -709,6 +709,25 @@ try {
   await waitText('開始本課單字');
   assert.notEqual(await selectedTrack(), previousTrack);
   console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 360, deviceScaleFactor: 1, mobile: true });
+  await click('.more summary');
+  await clickText('AI 助理');
+  await waitText('建立權杖');
+  for (const name of ['first', 'second']) {
+    await evaluate(`document.querySelector('input[name=name]').value = '${name}'; window.scrollTo(0, document.body.scrollHeight)`);
+    assert.ok(await evaluate('scrollY > 0'), 'token form should start below the fold');
+    await clickText('建立權杖');
+    await waitText(name);
+    await waitText('複製權杖');
+    assert.ok(await evaluate(`(() => {
+      const card = document.querySelector('input[aria-label="你的新權杖"]').closest('section');
+      const rect = card.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    })()`), 'new token and copy button must be visible after creation');
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  console.log('PASS one-time token visibility after consecutive creations');
 
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
   for (let tries = 0; ; tries++) {

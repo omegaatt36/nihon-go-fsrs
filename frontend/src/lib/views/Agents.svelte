@@ -12,6 +12,11 @@
   ]);
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   let copied = $state('');
+  let tokenCard: HTMLElement | undefined = $state();
+
+  $effect(() => {
+    if (data.NewToken) tokenCard?.scrollIntoView({ block: 'center' });
+  });
 
   async function copy(text: string): Promise<void> {
     try {
@@ -31,7 +36,7 @@
   <p class="notice">{app.t('agents.guest')}</p>
 {:else}
   {#if data.NewToken}
-    <section class="card" aria-live="polite">
+    <section class="card" aria-live="polite" bind:this={tokenCard}>
       <h3>{app.t('agents.new.title')}</h3>
       <p class="hint">{app.t('agents.new.once')}</p>
       <input class="secret" readonly value={data.NewToken} aria-label={app.t('agents.new.title')} onfocus={(event) => event.currentTarget.select()} />
