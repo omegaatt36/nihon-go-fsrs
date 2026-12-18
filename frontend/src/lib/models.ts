@@ -284,6 +284,12 @@ export interface Question {
   NextHref: string;
 }
 
+/** A kanji's Mandarin reading and each rule that links it to the on'yomi listed with it. */
+export interface MandarinHelp {
+  Pinyin: string;
+  Hints: { Rule: 'ng' | 'n' | 'entering'; On: string[] }[] | null;
+}
+
 /** One kanji as the kanji drill shows it; On and Kun are display readings such as た（べる）. */
 export interface KanjiInfo {
   Char: string;
@@ -333,6 +339,8 @@ export interface Result {
   /** The kanji drill's character, and loaded words spelled with it, easiest first. */
   Kanji?: KanjiInfo;
   Examples?: Word[] | null;
+  /** After a kanji miss: its Mandarin reading and the on'yomi rules it follows. */
+  Mandarin?: MandarinHelp;
   /** Present after a miss when AI explanations are on: the server-sealed ticket that asks why. */
   Explain?: string;
   NextHref: string;

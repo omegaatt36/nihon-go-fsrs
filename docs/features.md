@@ -38,6 +38,14 @@ kanji and a recording are asked, and words that sound the same, such as 橋 and
 start here at most ten a day, so the first day does not start hundreds of
 cards and flood the reviews after it.
 
+**Mandarin hints** follow a miss in the kanji drill. The result shows the
+kanji's Mandarin reading in pinyin and any rule that links it to the on'yomi:
+a Mandarin -ng ending usually becomes ウ or イ (東 dōng, トウ), an -n ending
+becomes ン (山 shān, サン), and an on'yomi ending in ク, キ, ツ or チ marks an
+old checked-tone character whose final Mandarin has lost (学 xué, ガク). A rule
+shows only when the kanji's own on'yomi follows it. The built-in kanji carry
+their pinyin, and a pack's `kanji.json` can add more.
+
 **False friends** are words whose kanji mean something else in Chinese, such
 as 手紙 (a letter, not toilet paper) or 勉強 (to study). The vocabulary drill
 marks them before the answer and explains the difference after it, in English

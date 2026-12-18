@@ -24,7 +24,7 @@ to `N1`.
 | File | Shape | Purpose |
 |---|---|---|
 | `words.json` | Array of words: `Kanji`, `Kana`, `Romaji`, `Simple`, `SimpleEN`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch`, `FalseFriend`, `FalseFriendEN` | Vocabulary, merged with the built-in words. On the same `Kanji` and `Kana`, the pack wins. |
-| `kanji.json` | Array of kanji: `Char`, `On`, `Kun`, `Meaning`, `MeaningEN`, `Strokes`, `Level` | Kanji drill pool, ahead of the built-in kanji. An entry without a gloss or level keeps the built-in one. |
+| `kanji.json` | Array of kanji: `Char`, `On`, `Kun`, `Meaning`, `MeaningEN`, `Strokes`, `Level`, and optional `Pinyin` (tone marks or tone numbers) | Kanji drill pool, ahead of the built-in kanji. An entry without a gloss, level or pinyin keeps the built-in one. |
 | `particles.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation` | Particle drill. `Key` is the source word's `Kanji` and `Kana` joined by a tab. |
 | `cloze.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation` | Sentence cloze drill. `KanjiBlank` says whether `Answer` is the kanji spelling. |
 | `kana-audio.json` | Object from hiragana to an mp3 file name, such as `{"あ": "a.mp3"}` | Kana clips, read from `kana/` in the audio folder |

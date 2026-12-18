@@ -12,6 +12,7 @@
   const word = $derived(result.Word ?? q.Word);
   const kanji = $derived(result.Kanji ?? q.Kanji);
   const kanjiMeaning = $derived(localizedKanjiMeaning(kanji, app.locale));
+  const mandarinRule = { ng: 'result.kanji.mandarinNg', n: 'result.kanji.mandarinN', entering: 'result.kanji.mandarinEntering' } as const;
   const classLabel = $derived(localizedAdjClass(result.Class, result.ClassLabel, app.locale));
   const formLabel = (key: string | undefined, fallback: string) => {
     if (!key) return fallback;
@@ -51,7 +52,11 @@
       {#if kanji.On?.length}<dt>{app.t('result.kanji.on')}</dt><dd lang="ja">{kanji.On.join('・')}</dd>{/if}
       {#if kanji.Kun?.length}<dt>{app.t('result.kanji.kun')}</dt><dd lang="ja">{kanji.Kun.join('・')}</dd>{/if}
       {#if kanji.Strokes}<dt>{app.t('result.kanji.strokes')}</dt><dd>{kanji.Strokes}</dd>{/if}
+      {#if result.Mandarin?.Pinyin}<dt>{app.t('result.kanji.mandarin')}</dt><dd lang="zh-Latn-pinyin">{result.Mandarin.Pinyin}</dd>{/if}
     </dl>
+    {#each result.Mandarin?.Hints ?? [] as hint}
+      <p class="hint mandarin-hint">{app.t(mandarinRule[hint.Rule], { on: hint.On.join('・') })}</p>
+    {/each}
     {#if result.Examples?.length}
       <p class="label">{app.t('result.kanji.examples')}</p>
       <ul class="kanji-examples">
