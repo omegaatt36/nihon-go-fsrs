@@ -99,8 +99,8 @@ A JSON array of lesson objects. Every lesson names the same `book`.
 
 A spreadsheet export with a header row and one word or example sentence per
 row. A tab in the header line makes it TSV. `book`, `lesson` and `ja` are
-required columns; `title`, `type`, `kana`, `zh`, `pos`, `series` and `volume` are optional, in any
-order. `type` is `word` (the default) or `example`. A lesson's title is taken
+required columns; `title`, `type`, `kana`, `zh`, `pos`, `series`, `volume`, `verb_forms` and
+`adjective_forms` are optional, in any order. `type` is `word` (the default) or `example`. A lesson's title is taken
 from its first row that has one. Empty rows are skipped.
 
 ```csv
@@ -128,6 +128,8 @@ My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
 | `zh` | word, example | Your book's gloss or translation. The name is historical; any language works. |
 | `pos` | word | Part of speech as your book writes it, used to tell masu stems and homographs apart |
 | `ja` | example | Required sentence |
+| `verb_forms` | lesson | Optional verb forms the lesson teaches: `masu`, `te`, `ta`, `nai`, `potential`, `volitional`, `conditional`, `passive`, `causative` |
+| `adjective_forms` | lesson | Optional adjective forms the lesson teaches: `negative`, `past`, `past_negative`, `te`, `adverb`, `conditional` |
 
 A file is at most 2 MiB, 300 lessons and 10,000 words, and every text field
 is at most 300 characters. Text is trimmed.
@@ -157,6 +159,32 @@ that fills them sets them for the book.
 The volume you are in is the one whose lesson you set most recently. Each
 volume keeps its own current lesson, so switching between volumes in
 **My Textbooks** loses nothing.
+
+## Drills that follow the textbook
+
+While a textbook is your focus on the home page, the kanji, verb and adjective
+drills keep to it. They ask only about words from the lessons you have reached,
+in every volume of the series up to your current lesson. Wrong answers still
+come from the whole vocabulary, and words you started outside the book keep
+their own review schedule.
+
+A lesson can name the conjugations it teaches in `verb_forms` and
+`adjective_forms`. Once a lesson that names a form is reached, the conjugation
+drills offer it; asking for a form the book has not taught yet falls back to
+the latest form it has. A book that names no forms leaves the drills' own form
+choice alone. In CSV or TSV, put the forms in `verb_forms` and
+`adjective_forms` columns, separated by spaces or commas; the first row of a
+lesson that fills them wins.
+
+```json
+{
+  "book": "My Japanese Notes",
+  "lesson": 5,
+  "verb_forms": ["masu"],
+  "adjective_forms": ["negative", "past"],
+  "words": [{ "ja": "食べる", "kana": "たべる", "zh": "吃" }]
+}
+```
 
 ## How words are matched
 

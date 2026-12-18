@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -54,7 +55,8 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 	}
 
 	for _, l := range c.Lessons {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO course_lessons(course_id, number, title) VALUES(?,?,?)`, id, l.Number, l.Title); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO course_lessons(course_id, number, title, verb_forms, adjective_forms) VALUES(?,?,?,?,?)`,
+			id, l.Number, l.Title, joinForms(l.VerbForms), joinForms(l.AdjForms)); err != nil {
 			return 0, fmt.Errorf("sqlite: insert course lesson: %w", err)
 		}
 		for i, e := range l.Entries {
@@ -138,17 +140,22 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bo
 		return domain.Course{}, false, fmt.Errorf("sqlite: find course: %w", err)
 	}
 
-	lessons, err := s.db.QueryContext(ctx, `SELECT number, title FROM course_lessons WHERE course_id=? ORDER BY number`, id)
+	lessons, err := s.db.QueryContext(ctx, `SELECT number, title, verb_forms, adjective_forms FROM course_lessons WHERE course_id=? ORDER BY number`, id)
 	if err != nil {
 		return domain.Course{}, false, fmt.Errorf("sqlite: course lessons: %w", err)
 	}
 	index := map[int]int{}
 	for lessons.Next() {
-		var l domain.CourseLesson
-		if err := lessons.Scan(&l.Number, &l.Title); err != nil {
+		var (
+			l                   domain.CourseLesson
+			verbForms, adjForms string
+		)
+		if err := lessons.Scan(&l.Number, &l.Title, &verbForms, &adjForms); err != nil {
 			lessons.Close()
 			return domain.Course{}, false, fmt.Errorf("sqlite: scan course lesson: %w", err)
 		}
+		l.VerbForms = splitForms[domain.VerbForm](verbForms)
+		l.AdjForms = splitForms[domain.AdjForm](adjForms)
 		index[l.Number] = len(c.Lessons)
 		c.Lessons = append(c.Lessons, l)
 	}
@@ -242,4 +249,21 @@ func (s *Store) DeleteCourse(ctx context.Context, userID, id int64) (bool, error
 		return false, fmt.Errorf("sqlite: commit delete course: %w", err)
 	}
 	return true, nil
+}
+
+// joinForms stores conjugation form names space-separated.
+func joinForms[F ~string](forms []F) string {
+	parts := make([]string, len(forms))
+	for i, f := range forms {
+		parts[i] = string(f)
+	}
+	return strings.Join(parts, " ")
+}
+
+func splitForms[F ~string](stored string) []F {
+	var forms []F
+	for _, f := range strings.Fields(stored) {
+		forms = append(forms, F(f))
+	}
+	return forms
 }

@@ -172,3 +172,22 @@ func TestCourseSeriesAndActiveVolume(t *testing.T) {
 		t.Errorf("lesson set order = %d and %d, want the course set last to be higher", c1.LessonSetOrder, c2.LessonSetOrder)
 	}
 }
+
+func TestCourseLessonFormsRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+	c := testCourse("課本", "一")
+	c.Lessons[0].VerbForms = []domain.VerbForm{domain.FormMasu, domain.FormTe}
+	c.Lessons[0].AdjForms = []domain.AdjForm{domain.AdjNegative}
+	id, err := s.SaveCourse(ctx, 7, c, true)
+	if err != nil {
+		t.Fatalf("SaveCourse: %v", err)
+	}
+	got, _, err := s.Course(ctx, 7, id)
+	if err != nil {
+		t.Fatalf("Course: %v", err)
+	}
+	if l := got.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[1] != domain.FormTe || len(l.AdjForms) != 1 || l.AdjForms[0] != domain.AdjNegative {
+		t.Errorf("forms = %v and %v, want masu, te and negative", l.VerbForms, l.AdjForms)
+	}
+}

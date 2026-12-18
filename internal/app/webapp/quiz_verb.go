@@ -33,12 +33,26 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 	// Mirror VerbQuiz.Generate's internal resolution so picker and generator read one bucket.
 	form := domain.VerbForm(r.URL.Query().Get("form")).Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
-
-	pick := h.scheduler.VerbPicker(r.Context(), userID, form, time.Now())
-	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.FocusWordPicker(focus)
+	if !set.Valid() {
+		set = domain.SetAllWords
 	}
-	vq, ok := h.verbQuiz.GeneratePlanned(form, set, pick)
+
+	poolSet := set
+	var keep func(domain.Word) bool
+	focus := r.URL.Query().Get("focus")
+	if scope, ok := h.textbookScope(r.Context(), userID); ok && focus == "" {
+		// A textbook focus drills its own verbs in the forms it has taught.
+		form = keepForm(form, scope.verbForms)
+		poolSet = domain.SetAllWords
+		keep = func(w domain.Word) bool { return scope.words[w.ItemKey()] }
+	}
+	pick := h.scheduler.VerbPicker(r.Context(), userID, form, time.Now())
+	if focus != "" {
+		pick = practice.FocusWordPicker(focus)
+	} else if keep != nil {
+		pick = scopedPick(keep, pick)
+	}
+	vq, ok := h.verbQuiz.GeneratePlanned(form, poolSet, pick)
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -46,14 +60,14 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 
 	if err := h.render(w, r, "verb_quiz", verbQuizView{
 		Form:     vq.Form,
-		Set:      vq.Set,
+		Set:      set,
 		Prompt:   vq.Prompt,
 		Answer:   vq.Answer,
 		Options:  vq.Options,
 		Word:     vq.Word,
 		Class:    vq.Class,
 		Accepted: []string{vq.Answer},
-		NextHref: verbNextHref(vq.Form, vq.Set),
+		NextHref: verbNextHref(vq.Form, set),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render verb quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

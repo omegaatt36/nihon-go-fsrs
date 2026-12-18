@@ -88,6 +88,11 @@ not met, in an earlier volume first, and drills that lesson with the lessons
 before it. Words marked as known count as met. Back-filled words still take the
 day's new-card slots.
 
+While a textbook is the home focus, the kanji, verb and adjective drills ask
+only about the words of the lessons reached so far, and the conjugation drills
+offer only the forms those lessons name, when the book names any (see
+[courses.md](courses.md#drills-that-follow-the-textbook)).
+
 The summary of a round started from the plan shows the plan again with its
 next step as the main button, so the learner can go straight on.
 

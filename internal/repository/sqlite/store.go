@@ -119,6 +119,11 @@ var migrationCorrections string
 //go:embed migration_course_series.sql
 var migrationCourseSeries string
 
+// migrationCourseLessonForms adds the conjugation forms a lesson teaches.
+//
+//go:embed migration_course_lesson_forms.sql
+var migrationCourseLessonForms string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -145,6 +150,7 @@ var migrations = []string{
 	migrationLiveReview,
 	migrationCorrections,
 	migrationCourseSeries,
+	migrationCourseLessonForms,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

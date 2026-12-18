@@ -115,6 +115,26 @@ func (s CourseSeries) Current() Course {
 	return s.Volumes[s.Active]
 }
 
+// ReachedLessons returns the lessons the learner has reached in reading
+// order: every lesson of the earlier volumes and the current volume's lessons
+// up to its reached one.
+func (s CourseSeries) ReachedLessons() []CourseLesson {
+	var out []CourseLesson
+	for i, c := range s.Volumes[:s.Active+1] {
+		through := c.Lessons[len(c.Lessons)-1].Number
+		if i == s.Active {
+			through = c.Reached().Number
+		}
+		for _, l := range c.Lessons {
+			if l.Number > through {
+				break
+			}
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // FirstUnmet finds the earliest lesson the learner has reached that still
 // holds a word met reports false for, searching earlier volumes first and the
 // current volume up to its reached lesson. unmet counts that lesson's words

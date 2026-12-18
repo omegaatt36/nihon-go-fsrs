@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -145,5 +146,36 @@ func TestFirstUnmetSearchesEarlierVolumesFirst(t *testing.T) {
 	met[two.Lessons[0].Entries[0].ItemKey] = true
 	if _, _, _, ok := s.FirstUnmet(func(key string) bool { return met[key] }); ok {
 		t.Error("FirstUnmet looked past the reached lesson")
+	}
+}
+
+func TestParseCourseLessonForms(t *testing.T) {
+	in, err := ParseCourse(strings.NewReader(`{"book":"W","lessons":[{"lesson":1,"title":"A","verb_forms":[" te ","nai"],"adjective_forms":["past"],"words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`))
+	if err != nil {
+		t.Fatalf("ParseCourse: %v", err)
+	}
+	c := (*VocabIndex)(nil).BuildCourse(in)
+	if l := c.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[0] != FormTe || l.VerbForms[1] != FormNai || len(l.AdjForms) != 1 || l.AdjForms[0] != AdjPast {
+		t.Errorf("lesson forms = %v and %v, want te, nai and past", l.VerbForms, l.AdjForms)
+	}
+	table, err := ParseCourse(strings.NewReader("book,lesson,ja,kana,zh,verb_forms\nW,1,本,ほん,書,masu te\nW,1,山,やま,山,\n"))
+	if err != nil || len(table.Lessons[0].VerbForms) != 2 {
+		t.Errorf("table forms = %+v (err %v), want masu and te from the first row", table.Lessons, err)
+	}
+	var fieldErr *CourseFieldError
+	if _, err := ParseCourse(strings.NewReader(`{"book":"W","lesson":1,"title":"A","verb_forms":["teh"],"words":[]}`)); !errors.As(err, &fieldErr) || fieldErr.Field != "verb_forms" {
+		t.Errorf("unknown form: err = %v, want a verb_forms field error", err)
+	}
+}
+
+func TestReachedLessonsStopAtTheCurrentLesson(t *testing.T) {
+	one, two := seriesCourse(1, "Primer 1", 1, 2), seriesCourse(2, "Primer 2", 3, 4)
+	two.LessonSetOrder, two.CurrentLesson = 1, 3
+	var got []int
+	for _, l := range GroupSeries([]Course{one, two})[0].ReachedLessons() {
+		got = append(got, l.Number)
+	}
+	if len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 3 {
+		t.Errorf("reached = %v, want 1, 2 and 3", got)
 	}
 }

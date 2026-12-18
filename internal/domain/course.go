@@ -35,6 +35,11 @@ type CourseFileLesson struct {
 	Title    string              `json:"title"`
 	Words    []CourseFileWord    `json:"words"`
 	Examples []CourseFileExample `json:"examples"`
+	// VerbForms and AdjectiveForms name the conjugations the lesson teaches,
+	// by the drills' form names ("te", "past_negative"). Once a book names
+	// any, its conjugation drills keep to the forms taught so far.
+	VerbForms      []string `json:"verb_forms,omitempty"`
+	AdjectiveForms []string `json:"adjective_forms,omitempty"`
 }
 
 // CourseFile is a whole textbook in one file.
@@ -223,12 +228,29 @@ func (in *CourseImport) validate() error {
 				return fmt.Errorf("%w: lesson %d example %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)
 			}
 		}
+		if err := validForms(l.Lesson, "verb_forms", l.VerbForms, func(f string) bool { return VerbForm(f).Valid() }); err != nil {
+			return err
+		}
+		if err := validForms(l.Lesson, "adjective_forms", l.AdjectiveForms, func(f string) bool { return AdjForm(f).Valid() }); err != nil {
+			return err
+		}
 		entries += len(l.Words)
 	}
 	if entries > CourseMaxEntries {
 		return fmt.Errorf("%w: a file holds at most %d words", ErrCourseInvalid, CourseMaxEntries)
 	}
 	sortLessons(in.Lessons)
+	return nil
+}
+
+// validForms trims forms in place and rejects a name the drills do not know.
+func validForms(lesson int, field string, forms []string, valid func(string) bool) error {
+	for i, f := range forms {
+		forms[i] = strings.TrimSpace(f)
+		if !valid(forms[i]) {
+			return &CourseFieldError{Field: field, Lesson: lesson, Item: i + 1, detail: fmt.Sprintf("lesson %d %s has unknown form %q", lesson, field, f)}
+		}
+	}
 	return nil
 }
 
@@ -270,6 +292,10 @@ type CourseLesson struct {
 	Title    string
 	Entries  []CourseEntry
 	Examples []CourseExample
+	// VerbForms and AdjForms are the conjugations the lesson teaches; empty
+	// when the course file names none.
+	VerbForms []VerbForm
+	AdjForms  []AdjForm
 }
 
 // CourseExample is one stored example sentence.
@@ -343,6 +369,12 @@ func (idx *VocabIndex) BuildCourse(in CourseImport) Course {
 	c := Course{Title: in.Book, Series: in.Series, Volume: in.Volume, CurrentLesson: in.Lessons[0].Lesson}
 	for _, l := range in.Lessons {
 		lesson := CourseLesson{Number: l.Lesson, Title: l.Title}
+		for _, f := range l.VerbForms {
+			lesson.VerbForms = append(lesson.VerbForms, VerbForm(f))
+		}
+		for _, f := range l.AdjectiveForms {
+			lesson.AdjForms = append(lesson.AdjForms, AdjForm(f))
+		}
 		for _, w := range l.Words {
 			entry := CourseEntry{Word: w.JA, Reading: w.Kana, Meaning: w.ZH, POS: w.POS}
 			if word, ok := idx.MatchCourseWord(w.JA, w.Kana, w.POS, w.ZH); ok {

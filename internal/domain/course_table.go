@@ -13,7 +13,15 @@ import (
 var courseColumns = map[string]bool{
 	"book": true, "lesson": true, "title": true, "type": true,
 	"ja": true, "kana": true, "zh": true, "pos": true,
-	"series": true, "volume": true,
+	"series": true, "volume": true, "verb_forms": true, "adjective_forms": true,
+}
+
+// splitForms reads a table cell listing conjugation forms, separated by
+// spaces, commas or slashes.
+func splitForms(cell string) []string {
+	return strings.FieldsFunc(cell, func(r rune) bool {
+		return r == ' ' || r == ',' || r == '/' || r == ';' || r == '、' || r == '　'
+	})
 }
 
 // parseCourseTable reads a spreadsheet export: a header row, then one word or
@@ -97,6 +105,12 @@ func parseCourseTable(text string) (CourseImport, error) {
 		l := &in.Lessons[i]
 		if l.Title == "" {
 			l.Title = field(row, "title")
+		}
+		if len(l.VerbForms) == 0 {
+			l.VerbForms = splitForms(field(row, "verb_forms"))
+		}
+		if len(l.AdjectiveForms) == 0 {
+			l.AdjectiveForms = splitForms(field(row, "adjective_forms"))
 		}
 		switch kind := strings.ToLower(field(row, "type")); kind {
 		case "", "word":

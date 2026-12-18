@@ -46,17 +46,33 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 	// Resolve the form before picking so picker and generator read one bucket.
 	form := domain.AdjForm(r.URL.Query().Get("form")).Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
-
-	pick := h.scheduler.AdjectivePicker(r.Context(), userID, form, time.Now())
-	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.FocusWordPicker(focus)
+	if !set.Valid() {
+		set = domain.SetAllWords
 	}
-	aq, ok := h.adjectiveQuiz.GeneratePlanned(form, set, pick)
+
+	poolSet := set
+	var keep func(domain.Word) bool
+	focus := r.URL.Query().Get("focus")
+	if scope, ok := h.textbookScope(r.Context(), userID); ok && focus == "" {
+		// A textbook focus drills its own adjectives in the forms it has taught.
+		form = keepForm(form, scope.adjForms)
+		poolSet = domain.SetAllWords
+		keep = func(w domain.Word) bool { return scope.words[w.ItemKey()] }
+	}
+	pick := h.scheduler.AdjectivePicker(r.Context(), userID, form, time.Now())
+	if focus != "" {
+		pick = practice.FocusWordPicker(focus)
+	} else if keep != nil {
+		pick = scopedPick(keep, pick)
+	}
+	aq, ok := h.adjectiveQuiz.GeneratePlanned(form, poolSet, pick)
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
 	}
-	if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, adjectiveNextHref(aq.Form, aq.Set), false)); err != nil {
+	view := adjectiveQuestionView(aq, adjectiveNextHref(aq.Form, set), false)
+	view.Set = set
+	if err := h.render(w, r, "adjective_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render adjective quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}

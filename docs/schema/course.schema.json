@@ -79,6 +79,22 @@
           "type": "array",
           "maxItems": 200,
           "items": { "$ref": "#/$defs/example" }
+        },
+        "verb_forms": {
+          "type": "array",
+          "description": "Verb forms this lesson teaches.",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["masu", "te", "ta", "nai", "potential", "volitional", "conditional", "passive", "causative"]
+          }
+        },
+        "adjective_forms": {
+          "type": "array",
+          "description": "Adjective forms this lesson teaches.",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["negative", "past", "past_negative", "te", "adverb", "conditional"]
+          }
         }
       }
     },
