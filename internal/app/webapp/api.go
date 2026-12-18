@@ -84,6 +84,10 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST /ui/api/corrections", h.handleCorrectionSave)
 		mux.HandleFunc("POST /ui/api/corrections/delete", h.handleCorrectionDelete)
 	}
+	if h.cardSuggestions != nil {
+		mux.HandleFunc("POST /ui/api/suggestions/add", h.handleSuggestionAdd)
+		mux.HandleFunc("POST /ui/api/suggestions/dismiss", h.handleSuggestionDismiss)
+	}
 	if h.live != nil {
 		mux.HandleFunc("GET /ui/api/live", h.handleLivePage)
 		mux.HandleFunc("POST /ui/api/live-token", h.handleLiveToken)

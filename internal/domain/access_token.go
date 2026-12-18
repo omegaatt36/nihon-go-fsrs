@@ -5,6 +5,11 @@ import "time"
 // ScopeProgressRead lets a token read the learner's progress and nothing else.
 const ScopeProgressRead = "progress:read"
 
+// ScopeCardsSuggest lets a token suggest sentence cards. A suggestion waits
+// in a list until the learner adds it in the app; the token cannot add a
+// card or change progress itself.
+const ScopeCardsSuggest = "cards:suggest"
+
 // AccessToken is a credential a learner gave an AI assistant so it can read
 // their progress. Only a hash of its secret is stored, so a leaked database
 // cannot be replayed.

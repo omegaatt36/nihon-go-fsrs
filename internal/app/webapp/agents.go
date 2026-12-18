@@ -35,8 +35,10 @@ type agentsView struct {
 	ServerURL string
 	// Apps are the AI apps the learner allowed through OAuth, one row per
 	// app however many times it signed in.
-	Apps   []agentAppView
-	status int
+	Apps []agentAppView
+	// Suggest says assistants may be allowed to suggest cards.
+	Suggest bool
+	status  int
 }
 
 type agentAppView struct {
@@ -45,6 +47,8 @@ type agentAppView struct {
 	Host        string
 	ConnectedAt time.Time
 	LastUsedAt  time.Time
+	// CanSuggest says the learner let the app suggest cards.
+	CanSuggest bool
 }
 
 type agentTokenView struct {
@@ -53,6 +57,8 @@ type agentTokenView struct {
 	CreatedAt  time.Time
 	ExpiresAt  *time.Time `json:",omitempty"`
 	LastUsedAt *time.Time `json:",omitempty"`
+	// CanSuggest says the token may suggest cards.
+	CanSuggest bool
 }
 
 func (h *Handler) handleAgents(w http.ResponseWriter, r *http.Request) {
@@ -82,8 +88,12 @@ func (h *Handler) handleAgentsSave(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusBadRequest, "invalid token lifetime")
 			return
 		}
+		scope := domain.ScopeProgressRead
+		if r.Form.Get("suggest") == "1" && h.cardSuggestions != nil {
+			scope += " " + domain.ScopeCardsSuggest
+		}
 		issued, err := h.accessTokens.Issue(r.Context(), accesstoken.IssueRequest{
-			UserID: userID, Name: r.Form.Get("name"), Scope: domain.ScopeProgressRead, TTL: ttl,
+			UserID: userID, Name: r.Form.Get("name"), Scope: scope, TTL: ttl,
 		}, time.Now())
 		switch {
 		case err == nil:
@@ -135,6 +145,7 @@ func (h *Handler) handleAgentsSave(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID int64, view agentsView) {
 	view.Guest = userID < 0
+	view.Suggest = h.cardSuggestions != nil
 	if !view.Guest {
 		tokens, err := h.accessTokens.Personal(r.Context(), userID, time.Now())
 		if err != nil {
@@ -145,6 +156,7 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 		for _, t := range tokens {
 			view.Tokens = append(view.Tokens, agentTokenView{
 				ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt, ExpiresAt: optionalTime(t.ExpiresAt), LastUsedAt: optionalTime(t.LastUsedAt),
+				CanSuggest: view.Suggest && accesstoken.HasScope(t.Scope, domain.ScopeCardsSuggest),
 			})
 		}
 	}
@@ -157,7 +169,7 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			view.Apps = connectedApps(grants)
+			view.Apps = connectedApps(grants, view.Suggest)
 		}
 	}
 	if err := h.render(w, r, "agents", view); err != nil {
@@ -167,11 +179,13 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 }
 
 // connectedApps folds grants into one row per app, newest first. An app that
-// signed in twice keeps its first connection date and its latest use.
-func connectedApps(grants []domain.OAuthGrant) []agentAppView {
+// signed in twice keeps its first connection date and its latest use, and
+// may suggest cards when any of its grants allows that and suggest is on.
+func connectedApps(grants []domain.OAuthGrant, suggest bool) []agentAppView {
 	var apps []agentAppView
 	index := map[string]int{}
 	for _, g := range grants {
+		canSuggest := suggest && accesstoken.HasScope(g.Scope, domain.ScopeCardsSuggest)
 		i, seen := index[g.ClientID]
 		if !seen {
 			host := g.ClientID
@@ -179,9 +193,10 @@ func connectedApps(grants []domain.OAuthGrant) []agentAppView {
 				host = u.Host
 			}
 			index[g.ClientID] = len(apps)
-			apps = append(apps, agentAppView{ClientID: g.ClientID, Name: g.ClientName, Host: host, ConnectedAt: g.CreatedAt, LastUsedAt: g.LastUsedAt})
+			apps = append(apps, agentAppView{ClientID: g.ClientID, Name: g.ClientName, Host: host, ConnectedAt: g.CreatedAt, LastUsedAt: g.LastUsedAt, CanSuggest: canSuggest})
 			continue
 		}
+		apps[i].CanSuggest = apps[i].CanSuggest || canSuggest
 		if g.CreatedAt.Before(apps[i].ConnectedAt) {
 			apps[i].ConnectedAt = g.CreatedAt
 		}

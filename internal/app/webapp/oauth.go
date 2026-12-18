@@ -53,6 +53,9 @@ func MCPResource(publicURL string) (string, error) {
 // oauthServer lets AI apps sign in to the MCP endpoint on a learner's behalf.
 type oauthServer struct {
 	service *oauth.Service
+	// suggest says the server keeps card suggestions, so an app may ask for
+	// cards:suggest; otherwise that scope is neither offered nor granted.
+	suggest bool
 	// issuer is the deployment's public URL without a trailing slash.
 	issuer  string
 	clients *clientResolver
@@ -120,9 +123,17 @@ func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Req
 		"resource":                 o.service.Resource(),
 		"resource_name":            "nihon-go-fsrs",
 		"authorization_servers":    []string{o.issuer},
-		"scopes_supported":         []string{domain.ScopeProgressRead},
+		"scopes_supported":         o.scopes(),
 		"bearer_methods_supported": []string{"header"},
 	})
+}
+
+// scopes are the scopes the server offers.
+func (o *oauthServer) scopes() []string {
+	if o.suggest {
+		return oauth.Scopes
+	}
+	return []string{domain.ScopeProgressRead}
 }
 
 // handleServerMetadata serves RFC 8414 authorization server metadata.
@@ -139,7 +150,7 @@ func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Reques
 		"token_endpoint_auth_signing_alg_values_supported":      supportedAssertionAlgs,
 		"revocation_endpoint_auth_methods_supported":            supportedAuthMethods,
 		"revocation_endpoint_auth_signing_alg_values_supported": supportedAssertionAlgs,
-		"scopes_supported":                                      []string{domain.ScopeProgressRead},
+		"scopes_supported":                                      o.scopes(),
 		"client_id_metadata_document_supported":                 true,
 		"authorization_response_iss_parameter_supported":        true,
 	})
@@ -196,8 +207,9 @@ func (o *oauthServer) parseAuthorize(ctx context.Context, q url.Values, now time
 		return req, &authorizeError{redirect: true, code: "invalid_request", description: "PKCE with S256 is required"}
 	}
 	if req.scope, err = oauth.CheckScope(q.Get("scope")); err != nil {
-		return req, &authorizeError{redirect: true, code: "invalid_scope", description: "only progress:read is offered"}
+		return req, &authorizeError{redirect: true, code: "invalid_scope", description: "only " + strings.Join(o.scopes(), " and ") + " are offered"}
 	}
+	req.scope = oauth.NarrowScope(req.scope, o.suggest)
 	if err := o.service.CheckResource(req.resource); err != nil {
 		return req, &authorizeError{redirect: true, code: "invalid_target", description: "unknown resource"}
 	}
@@ -285,7 +297,7 @@ func (h *Handler) handleOAuthDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	code, err := o.service.Authorize(oauth.AuthorizeRequest{
 		UserID: userID, ClientID: req.client.ID, ClientName: req.client.Name, RedirectURI: req.redirectURI,
-		CodeChallenge: req.challenge, Scope: req.scope, Resource: req.resource,
+		CodeChallenge: req.challenge, Scope: oauth.NarrowScope(req.scope, r.PostForm.Get("suggest_cards") == "1"), Resource: req.resource,
 	}, time.Now())
 	switch {
 	case err == nil:
@@ -363,7 +375,7 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the code or refresh token is invalid, expired or used")
 		return
 	case errors.Is(err, oauth.ErrInvalidScope):
-		writeOAuthError(w, http.StatusBadRequest, "invalid_scope", "only progress:read is offered")
+		writeOAuthError(w, http.StatusBadRequest, "invalid_scope", "only progress:read and cards:suggest are offered")
 		return
 	case errors.Is(err, oauth.ErrInvalidTarget):
 		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "unknown resource")

@@ -1,8 +1,10 @@
 # AI assistants
 
 An AI assistant such as Claude, ChatGPT, Claude Code, Codex or Cursor can read
-a learner's progress through the server's MCP endpoint. Assistants can only
-read: they cannot answer drills, change settings or see other learners.
+a learner's progress through the server's MCP endpoint. Assistants cannot
+answer drills, change progress or settings, or see other learners. If the
+learner allows it, an assistant can also suggest sentence cards, which wait
+for the learner to add them in the app.
 
 The feature is off until the operator turns it on with `MCP_ENABLED=true`. See
 [Configuration](configuration.md#ai-assistants) for the flags.
@@ -16,6 +18,23 @@ The feature is off until the operator turns it on with `MCP_ENABLED=true`. See
 | `get_weak_items` | The items of one drill the learner gets wrong most often, with right and wrong counts. |
 | `get_study_history` | Answers and right answers on each of the last days. |
 
+## Suggesting cards
+
+An assistant the learner allowed to suggest cards (the `cards:suggest` scope)
+also sees `suggest_sentence_card`. It takes a Japanese sentence, its meaning
+and, for a correction, what the learner wrote and a short note. Use it when a
+learner asks the assistant to save a sentence to practise, for example a
+correction of something they wrote in a chat.
+
+A suggestion is not a card. It waits in the learner's mistakes notebook under
+**Suggested by your assistants**, with the assistant's name. **Add** turns it
+into a saved correction that the sentence drill asks, with what the learner
+wrote as a wrong option. **Dismiss** drops it. Up to 50 suggestions can wait
+at once; the tool asks the assistant to wait when the list is full.
+
+Suggestions need the server's corrections store, which both `cmd/web` and
+`cmd/bot` set up. Without it the scope is not offered.
+
 ## Connecting an app with sign-in
 
 Apps that run in a browser, such as claude.ai and ChatGPT, connect with OAuth.
@@ -26,7 +45,8 @@ then shows the server address, which is `PUBLIC_URL` followed by `/mcp`.
 1. In the app, add a custom connector and paste the server address.
 2. The app sends you to this server. Sign in if you are not signed in.
 3. The consent page names the app and its host and lists what it will read.
-   Press **Allow**.
+   If the app asked to suggest cards, a ticked box lets it; untick it to give
+   read access only. Press **Allow**.
 
 The app keeps access for 30 days after it last refreshes it. Each connected
 app is listed on the **AI assistants** page, where **Disconnect** ends its
@@ -49,8 +69,8 @@ signed request once. When that check fails, the server logs
 Tools that let you set a request header, such as Claude Code, Codex and
 Cursor, can use a personal token instead.
 
-1. On the **AI assistants** page, name the token, pick when it expires and
-   press **Create token**.
+1. On the **AI assistants** page, name the token, pick when it expires, tick
+   the box if the tool may suggest cards, and press **Create token**.
 2. The page scrolls to the new token. Select **Copy token** before you leave the page.
    The token starts with `ngf_` and appears only once.
 3. Add the server to the tool with the header
@@ -69,7 +89,9 @@ once.
 ## What the server keeps
 
 The server stores a hash of each token and refresh token, never the secret
-itself, with its name, the app's host and when it was created and last used.
+itself, with its name, scope, the app's host and when it was created and last
+used. Each waiting suggestion is stored with the name of the assistant that
+made it until the learner adds or dismisses it.
 Sign-in codes live in memory for one minute. Access tokens from sign-in last
 one hour. A learner taken off `ALLOWED_TELEGRAM_IDS` loses access at once, and
 guests never get access.
