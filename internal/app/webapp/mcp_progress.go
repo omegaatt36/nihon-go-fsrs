@@ -37,14 +37,28 @@ const (
 const mcpInstructions = "Read-only view of one learner's Japanese study in nihon-go-fsrs, a spaced-repetition app. " +
 	"Use get_today for what is due now, get_textbook_position for where they are in their textbook, " +
 	"get_weak_items for what they keep getting wrong and get_study_history for recent days. " +
-	"The tools cannot answer drills or change anything: suggest what to practise and let the learner do it in the app."
+	"The tools cannot answer drills or change progress: suggest what to practise and let the learner do it in the app."
 
-type mcpUserKey struct{}
+// mcpSuggestInstructions are added when the token may suggest cards.
+const mcpSuggestInstructions = " If suggest_sentence_card is listed, use it only when the learner asks you to save a sentence to practise, " +
+	"such as a corrected version of something they wrote. It adds nothing to their drills: the learner adds or dismisses each suggestion in the app."
+
+type (
+	mcpUserKey   struct{}
+	mcpSourceKey struct{}
+)
 
 // mcpUserID is the learner whose token authenticated the call.
 func mcpUserID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(mcpUserKey{}).(int64)
 	return id, ok
+}
+
+// mcpSource names the assistant that made the call: the name of its token,
+// which is the app's own name for a token it got by signing in.
+func mcpSource(ctx context.Context) string {
+	name, _ := ctx.Value(mcpSourceKey{}).(string)
+	return name
 }
 
 // tokenAuthenticator lets a request in when its token is live, grants
@@ -75,7 +89,9 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 	if !a.limit.allow(strconv.FormatInt(token.UserID, 10), now) {
 		return nil, mcp.ErrRateLimited
 	}
-	return context.WithValue(ctx, mcpUserKey{}, token.UserID), nil
+	ctx = context.WithValue(ctx, mcpUserKey{}, token.UserID)
+	ctx = context.WithValue(ctx, mcpSourceKey{}, token.Name)
+	return mcp.GrantScope(ctx, token.Scope), nil
 }
 
 // newProgressMCP builds the endpoint AI assistants read progress from.
@@ -84,17 +100,23 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	if h.oauth != nil {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
+	tools := progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All))
+	instructions := mcpInstructions
+	if h.cardSuggestions != nil {
+		tools = append(tools, suggestCardTool(h))
+		instructions += mcpSuggestInstructions
+	}
 	server, err := mcp.New(mcp.Config{
 		Name:         "nihon-go-fsrs",
 		Version:      buildVersion(),
-		Instructions: mcpInstructions,
+		Instructions: instructions,
 		Auth: tokenAuthenticator{
 			tokens: h.accessTokens, allowlist: h.allowlist,
 			limit: newRateLimiter(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
 		},
 		Scope:            domain.ScopeProgressRead,
 		ResourceMetadata: resourceMetadata,
-		Tools:            progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All)),
+		Tools:            tools,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build progress mcp server: %w", err)

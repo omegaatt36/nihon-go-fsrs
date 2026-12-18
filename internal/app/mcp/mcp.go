@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Version is the protocol revision the server speaks natively.
@@ -55,6 +56,13 @@ type Tool struct {
 	InputSchema json.RawMessage
 	// ReadOnly tells the client the tool changes nothing.
 	ReadOnly bool
+	// Additive tells the client the tool only adds and never changes or
+	// removes anything. It is ignored for a ReadOnly tool.
+	Additive bool
+	// Scope, when set, is the OAuth scope the tool needs beyond the server's.
+	// A request whose token does not grant it, as told by GrantScope, does not
+	// see the tool listed and cannot call it.
+	Scope string
 	// Call runs the tool with the raw arguments object. Its result is sent as
 	// structured content and repeated as JSON text, so it must encode to a
 	// JSON object. A *ToolError is shown to the model as a failed call it can
@@ -80,6 +88,24 @@ func DecodeArgs(args json.RawMessage, v any) error {
 		return &ToolError{Message: "invalid arguments: " + err.Error()}
 	}
 	return nil
+}
+
+type grantedScopeKey struct{}
+
+// GrantScope records the space-separated scope the request's token grants,
+// so tools with a Scope of their own are offered only when it is granted. An
+// Authenticator calls it on the context it returns.
+func GrantScope(ctx context.Context, scope string) context.Context {
+	return context.WithValue(ctx, grantedScopeKey{}, strings.Fields(scope))
+}
+
+// allowed reports whether the request may use tool.
+func allowed(ctx context.Context, tool Tool) bool {
+	if tool.Scope == "" {
+		return true
+	}
+	granted, _ := ctx.Value(grantedScopeKey{}).([]string)
+	return slices.Contains(granted, tool.Scope)
 }
 
 // Authenticator decides what a bearer token grants. It returns the context

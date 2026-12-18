@@ -53,6 +53,7 @@ func newOAuthTestHandlerServing(t *testing.T, docs map[string]string) (*Handler,
 	if h.oauth, err = newOAuthServer(service, testPublicURL, nil, false); err != nil {
 		t.Fatal(err)
 	}
+	h.oauth.suggest = h.cardSuggestions != nil
 	fetches := 0
 	h.oauth.clients.fetch = func(_ context.Context, rawURL string) ([]byte, error) {
 		fetches++

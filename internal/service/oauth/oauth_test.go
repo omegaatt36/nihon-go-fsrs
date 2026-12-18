@@ -311,3 +311,78 @@ func TestDisplayName(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckScope(t *testing.T) {
+	tests := []struct {
+		name    string
+		scope   string
+		want    string
+		wantErr error
+	}{
+		{name: "nothing asked", scope: "", want: "progress:read"},
+		{name: "read", scope: "progress:read", want: "progress:read"},
+		{name: "suggest alone still reads", scope: "cards:suggest", want: "progress:read cards:suggest"},
+		{name: "both in any order", scope: "cards:suggest  progress:read", want: "progress:read cards:suggest"},
+		{name: "repeated", scope: "cards:suggest cards:suggest", want: "progress:read cards:suggest"},
+		{name: "unknown", scope: "progress:read progress:write", wantErr: ErrInvalidScope},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := CheckScope(tt.scope)
+			if !errors.Is(err, tt.wantErr) || got != tt.want {
+				t.Errorf("CheckScope(%q) = %q, %v; want %q, %v", tt.scope, got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestNarrowScope(t *testing.T) {
+	if got := NarrowScope("progress:read cards:suggest", false); got != "progress:read" {
+		t.Errorf("NarrowScope without suggestions = %q, want progress:read", got)
+	}
+	if got := NarrowScope("progress:read cards:suggest", true); got != "progress:read cards:suggest" {
+		t.Errorf("NarrowScope with suggestions = %q, want both", got)
+	}
+}
+
+func TestRefreshKeepsTheGrantedScope(t *testing.T) {
+	ctx := context.Background()
+	s, _, tokens := newTestService(t)
+	readOnly, err := s.Exchange(ctx, exchange(authorize(t, s)), testNow)
+	if err != nil {
+		t.Fatalf("Exchange: %v", err)
+	}
+	more, err := s.Refresh(ctx, RefreshRequest{RefreshToken: readOnly.RefreshToken, ClientID: testClient, Scope: "progress:read cards:suggest"}, testNow)
+	if err != nil || more.Scope != "progress:read" || tokens.live[more.AccessToken].Scope != "progress:read" {
+		t.Errorf("Refresh asking for more = %q, %v; want only the allowed progress:read", more.Scope, err)
+	}
+	if _, err := s.Refresh(ctx, RefreshRequest{RefreshToken: more.RefreshToken, ClientID: testClient, Scope: "progress:write"}, testNow); !errors.Is(err, ErrInvalidScope) {
+		t.Errorf("Refresh asking for an unknown scope = %v, want ErrInvalidScope", err)
+	}
+
+	code, err := s.Authorize(AuthorizeRequest{
+		UserID: 42, ClientID: testClient, ClientName: "Example", RedirectURI: testRedirect,
+		CodeChallenge: challengeFor(testVerifier), Scope: "cards:suggest", Resource: testResource,
+	}, testNow)
+	if err != nil {
+		t.Fatalf("Authorize: %v", err)
+	}
+	both, err := s.Exchange(ctx, exchange(code), testNow)
+	if err != nil {
+		t.Fatalf("Exchange: %v", err)
+	}
+	if both.Scope != "progress:read cards:suggest" || tokens.live[both.AccessToken].Scope != both.Scope {
+		t.Errorf("Exchange scope = %q, token scope %q; want progress:read cards:suggest", both.Scope, tokens.live[both.AccessToken].Scope)
+	}
+	again, err := s.Refresh(ctx, RefreshRequest{RefreshToken: both.RefreshToken, ClientID: testClient, Scope: "progress:read"}, testNow)
+	if err != nil {
+		t.Fatalf("Refresh asking for less: %v", err)
+	}
+	if again.Scope != "progress:read" || tokens.live[again.AccessToken].Scope != "progress:read" {
+		t.Errorf("Refresh asking for less = %q, want progress:read", again.Scope)
+	}
+	last, err := s.Refresh(ctx, RefreshRequest{RefreshToken: again.RefreshToken, ClientID: testClient}, testNow)
+	if err != nil || last.Scope != both.Scope {
+		t.Errorf("Refresh asking for nothing = %q, %v; want the grant's %q", last.Scope, err, both.Scope)
+	}
+}

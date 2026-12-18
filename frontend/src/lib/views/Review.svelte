@@ -11,6 +11,12 @@
   let removing = $state(0);
   let error = $state('');
   const corrections = $derived((data.Corrections ?? []).filter((c) => !removed.includes(c.ID)));
+  // Suggestions the learner answered on this page: added ones stay listed,
+  // marked as added; dismissed ones leave.
+  let added = $state<number[]>([]);
+  let dismissed = $state<number[]>([]);
+  let answering = $state(0);
+  const suggestions = $derived((data.Suggestions ?? []).filter((s) => !dismissed.includes(s.ID)));
   const active = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) > 0));
   const empty = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) === 0));
   const sectionTitle = (section: ReviewData['Sections'][number]) =>
@@ -32,10 +38,54 @@
       removing = 0;
     }
   }
+
+  // Adding is the learner's confirmation: an assistant can only suggest, and
+  // the sentence reaches the drill only from here.
+  async function answer(id: number, add: boolean): Promise<void> {
+    if (answering) return;
+    answering = id;
+    error = '';
+    try {
+      const response = await api(add ? '/ui/api/suggestions/add' : '/ui/api/suggestions/dismiss', new URLSearchParams({ id: String(id) }));
+      if (response.view !== 'suggestion') throw new Error('unexpected suggestion reply');
+      if (add) added = [...added, id];
+      else dismissed = [...dismissed, id];
+    } catch (err) {
+      error = userMessage(err, app.locale);
+    } finally {
+      answering = 0;
+    }
+  }
 </script>
 
 <h2>{app.t('review.title')}</h2>
 <p class="muted center small">{app.t('review.subtitle')}</p>
+
+{#if suggestions.length > 0}
+  <section class="card">
+    <h3>{app.t('review.suggestions')}</h3>
+    <p class="hint small">{app.t('review.suggestions.hint')}</p>
+    <ul class="review-corrections">
+      {#each suggestions as s (s.ID)}
+        <li>
+          <p class="muted small">{app.t('review.suggestion.from', { source: s.Source })}</p>
+          {#if s.Said}<p class="muted small" lang="ja">{app.t('review.correction.said', { text: s.Said })}</p>{/if}
+          <p class="review-correction-ja" lang="ja">{s.JA}</p>
+          <p class="small">{s.ZH}</p>
+          {#if s.Note}<p class="hint small">{s.Note}</p>{/if}
+          {#if added.includes(s.ID)}
+            <p class="notice good" role="status">{app.t('review.suggestion.added')}</p>
+          {:else}
+            <div class="review-correction-actions">
+              <button class="btn" disabled={app.pending || answering === s.ID} onclick={() => answer(s.ID, true)}>{app.t('review.suggestion.add')}</button>
+              <button class="btn ghost" disabled={app.pending || answering === s.ID} onclick={() => answer(s.ID, false)}>{app.t('review.suggestion.dismiss')}</button>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 
 {#if active.length === 0 && corrections.length === 0}
   <section class="card center review-none">

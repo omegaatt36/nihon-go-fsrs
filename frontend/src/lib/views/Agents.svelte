@@ -30,6 +30,7 @@
 
 <h2>{app.t('agents.title')}</h2>
 <p class="hint">{app.t('agents.intro')}</p>
+{#if data.Suggest && !data.Guest}<p class="hint">{app.t('agents.suggestIntro')}</p>{/if}
 {#if data.Error}<p class="notice bad" role="alert">{data.Error}</p>{/if}
 
 {#if data.Guest}
@@ -60,6 +61,7 @@
                   {connected.Host}
                   · {app.t('agents.apps.connected', { date: date(connected.ConnectedAt) })}
                   · {app.t('agents.tokens.lastUsed', { date: date(connected.LastUsedAt) })}
+                  {#if connected.CanSuggest}· {app.t('agents.canSuggest')}{/if}
                 </small>
               </span>
               <form onsubmit={(event) => app.submitForm(event, '/ui/agents')}>
@@ -89,6 +91,7 @@
                 {app.t('agents.tokens.created', { date: date(token.CreatedAt) })}
                 · {token.ExpiresAt ? app.t('agents.tokens.expires', { date: date(token.ExpiresAt) }) : app.t('agents.tokens.noExpiry')}
                 · {token.LastUsedAt ? app.t('agents.tokens.lastUsed', { date: date(token.LastUsedAt) }) : app.t('agents.tokens.unused')}
+                {#if token.CanSuggest}· {app.t('agents.canSuggest')}{/if}
               </small>
             </span>
             <form onsubmit={(event) => app.submitForm(event, '/ui/agents')}>
@@ -113,11 +116,20 @@
         {#each lifetimes as [value, label]}<option {value} selected={value === '90'}>{label}</option>{/each}
       </select>
     </label>
+    {#if data.Suggest}
+      <label class="suggest"><input type="checkbox" name="suggest" value="1" /> <span>{app.t('agents.create.suggest')}</span></label>
+    {/if}
     <button class="btn primary block" disabled={app.pending}>{app.t('agents.create.submit')}</button>
   </form>
 {/if}
 
 <style>
+  .suggest {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    margin-block: var(--space-3);
+  }
   .secret {
     width: 100%;
     font-family: ui-monospace, monospace;
