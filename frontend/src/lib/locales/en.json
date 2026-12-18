@@ -554,6 +554,7 @@
   "quiz.compare.yours": "Your answer",
   "quiz.counterHint": "{meaning} — pick the reading",
   "quiz.dontKnow": "I don't know",
+  "quiz.falseFriend": "Not its Chinese meaning",
   "quiz.kanjiMeaningHint": "Meaning: {meaning}",
   "quiz.kicker.due": "Review",
   "quiz.kicker.lesson": "Lesson {lesson}",

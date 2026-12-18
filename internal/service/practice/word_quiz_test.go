@@ -815,3 +815,24 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 		t.Error("GenerateByShape returned a question with nothing eligible")
 	}
 }
+
+func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
+	friend := domain.Word{Kanji: "手紙", Kana: "てがみ", Romaji: "tegami", Simple: "letter", Level: domain.LevelN5, FalseFriend: "not toilet paper"}
+	q := NewWordQuiz(slices.Concat(wordPool[:4], []domain.Word{friend}))
+	pickFriend := func(domain.WordDirection) WordPickFunc {
+		return func(pool []domain.Word) int {
+			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" })
+		}
+	}
+	asked := map[domain.WordDirection]bool{}
+	for range 60 {
+		got, ok := q.GenerateByShape(domain.SetN5, nil, pickFriend)
+		if !ok || got.Word.Kanji != "手紙" {
+			t.Fatalf("got %+v ok=%v, want 手紙", got, ok)
+		}
+		asked[got.Direction] = true
+	}
+	if !asked[domain.WordKanjiReading] || !asked[domain.WordReadingMeaning] {
+		t.Errorf("手紙 asked = %v, want both its reading and its meaning", asked)
+	}
+}

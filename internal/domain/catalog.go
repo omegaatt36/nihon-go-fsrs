@@ -27,6 +27,7 @@ type Catalog struct {
 
 // NewCatalog builds an immutable Catalog and precomputes its lookup indices.
 func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentence, kanaAudio map[string]string, grammar *GrammarCatalog) *Catalog {
+	words = MarkFalseFriends(words)
 	var audio map[string]string
 	if len(kanaAudio) > 0 {
 		audio = make(map[string]string, len(kanaAudio))

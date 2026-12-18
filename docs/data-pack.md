@@ -23,7 +23,7 @@ to `N1`.
 
 | File | Shape | Purpose |
 |---|---|---|
-| `words.json` | Array of words: `Kanji`, `Kana`, `Romaji`, `Simple`, `SimpleEN`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch` | Vocabulary, merged with the built-in words. On the same `Kanji` and `Kana`, the pack wins. |
+| `words.json` | Array of words: `Kanji`, `Kana`, `Romaji`, `Simple`, `SimpleEN`, `English`, `ExampleJP`, `ExampleEN`, `Audio`, `Level`, `Alts`, `Pitch`, `FalseFriend`, `FalseFriendEN` | Vocabulary, merged with the built-in words. On the same `Kanji` and `Kana`, the pack wins. |
 | `kanji.json` | Array of kanji: `Char`, `On`, `Kun`, `Meaning`, `MeaningEN`, `Strokes`, `Level` | Kanji drill pool, ahead of the built-in kanji. An entry without a gloss or level keeps the built-in one. |
 | `particles.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `Translation` | Particle drill. `Key` is the source word's `Kanji` and `Kana` joined by a tab. |
 | `cloze.json` | Array: `Key`, `Level`, `Prefix`, `Answer`, `Suffix`, `KanjiBlank`, `Translation` | Sentence cloze drill. `KanjiBlank` says whether `Answer` is the kanji spelling. |
@@ -59,6 +59,11 @@ to `N1`.
 - `Audio` is an mp3 file name in the audio folder.
 - `Alts` lists other accepted spellings of `Kanji`. `Pitch` lists accent
   numbers: `0` is flat, `n` falls after the n-th mora.
+- `FalseFriend` is optional: a note, in the pack's language, that `Kanji`
+  means something else in Chinese, such as `"中文的「手紙」是衛生紙；日文的手紙是信。"`.
+  `FalseFriendEN` is the same note in English. The app has notes for about
+  twenty common N5 and N4 false friends and fills them in for any word that
+  leaves both fields empty.
 - Kanji `Kun` readings use KANJIDIC2 notation: `た.べる` shows as `た（べる）`.
 
 ### Grammar rules

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app, type Screen } from '../controller.svelte';
   import { kanaSpeech } from '../audio';
-  import { htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
+  import { falseFriendNote, htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import ExplainWrong from '../components/ExplainWrong.svelte';
   import Gloss from '../components/Gloss.svelte';
@@ -41,6 +41,8 @@
   // Picking or writing a kanji starts from its readings, with the meaning as the clue.
   const kanjiFromReadings = $derived(kind === 'kanji' && direction !== 'read');
   const kanjiMeaning = $derived(kanjiPromptMeaning(q.Kanji, app.locale));
+  // A false friend is flagged before the answer, so the learner does not trust the Chinese meaning, and explained after it.
+  const falseFriend = $derived(kind === 'vocab' ? falseFriendNote(q.Word, app.locale) : '');
 
   // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
   const writing = $derived((kind === 'kana' && direction === 'writing') || (kind === 'kanji' && direction === 'write'));
@@ -100,6 +102,9 @@
     {/if}
     {#if q.PromptAudio && direction !== 'listening'}<AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} />{/if}
   </section>
+  {#if falseFriend}
+    <p class="hint false-friend" lang={htmlLang(app.locale)}><span class="chip accent">{app.t('quiz.falseFriend')}</span>{#if result} {falseFriend}{/if}</p>
+  {/if}
 
   {#if result && !writing}
     <section class="compare" role="status">

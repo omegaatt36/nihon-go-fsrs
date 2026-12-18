@@ -171,6 +171,11 @@ type Word struct {
 	// high) and n falls after the n-th mora (1 is high first). Two numbers mean two accepted accents. Empty
 	// when the deck carries none. A number past the last mora is a deck error the renderer ignores.
 	Pitch []int
+	// FalseFriend warns that Kanji means something else in Chinese, in the
+	// pack's language; FalseFriendEN is the same note in English. Both are
+	// empty for an ordinary word. MarkFalseFriends fills in the built-in notes.
+	FalseFriend   string `json:",omitempty"`
+	FalseFriendEN string `json:",omitempty"`
 }
 
 // Gloss returns the short gloss for the interface language: SimpleEN in English when the word has one,

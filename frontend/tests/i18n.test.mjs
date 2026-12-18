@@ -5,6 +5,7 @@ import {
   CATALOGS,
   detectLocale,
   formatMessage,
+  falseFriendNote,
   htmlLang,
   localizedAdjClass,
   localizedCounterMeaning,
@@ -128,4 +129,13 @@ test('localizedWordGloss shows the English gloss in English and keeps Simple oth
   assert.equal(localizedWordGloss(money, 'zh-TW'), '[名]錢');
   assert.equal(localizedWordGloss({ Simple: '[n] mountain' }, 'en'), '[n] mountain');
   assert.equal(localizedWordGloss({ Simple: '[名]山', SimpleEN: '' }, 'en'), '[名]山');
+});
+
+test('a false-friend note follows the interface language and falls back to the other', () => {
+  const word = { FalseFriend: '中文', FalseFriendEN: 'English' };
+  assert.equal(falseFriendNote(word, 'en'), 'English');
+  assert.equal(falseFriendNote(word, 'zh-TW'), '中文');
+  assert.equal(falseFriendNote({ FalseFriend: 'pack' }, 'en'), 'pack');
+  assert.equal(falseFriendNote({}, 'zh-TW'), '');
+  assert.equal(falseFriendNote(undefined, 'en'), '');
 });
