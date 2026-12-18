@@ -305,3 +305,70 @@ func TestNewRejectsBadConfig(t *testing.T) {
 		})
 	}
 }
+
+// scopedAuth grants "reader" only the server's scope and "writer" the
+// suggest scope too.
+type scopedAuth struct{}
+
+func (scopedAuth) Authenticate(ctx context.Context, token string) (context.Context, error) {
+	switch token {
+	case "reader":
+		return mcp.GrantScope(ctx, "progress:read"), nil
+	case "writer":
+		return mcp.GrantScope(ctx, "progress:read cards:suggest"), nil
+	default:
+		return nil, mcp.ErrInvalidToken
+	}
+}
+
+func TestScopedToolsNeedTheirScope(t *testing.T) {
+	t.Parallel()
+	s, err := mcp.New(mcp.Config{
+		Name: "test", Version: "1.0", Auth: scopedAuth{}, Scope: "progress:read",
+		Tools: []mcp.Tool{
+			{Name: "read", ReadOnly: true, Call: func(context.Context, json.RawMessage) (any, error) { return map[string]any{}, nil }},
+			{
+				Name: "suggest", Additive: true, Scope: "cards:suggest",
+				Call: func(context.Context, json.RawMessage) (any, error) { return map[string]any{"added": true}, nil },
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+	suggest := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"suggest","arguments":{}}}`
+	tests := []struct {
+		name     string
+		token    string
+		body     string
+		want     []string
+		wantNone []string
+	}{
+		{name: "reader's list", token: "reader", body: list, want: []string{`"name":"read"`}, wantNone: []string{`"name":"suggest"`}},
+		{name: "writer's list", token: "writer", body: list, want: []string{`"name":"read"`, `"name":"suggest"`, `"destructiveHint":false`}},
+		{name: "reader calls", token: "reader", body: suggest, want: []string{`"isError":true`, "allow cards:suggest"}, wantNone: []string{`"added"`}},
+		{name: "writer calls", token: "writer", body: suggest, want: []string{`"isError":false`, `"structuredContent":{"added":true}`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := legacy(tt.body, "2025-11-25")
+			c.headers["Authorization"] = "Bearer " + tt.token
+			w := c.do(s)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d; body %s", w.Code, w.Body)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(w.Body.String(), want) {
+					t.Errorf("body %s lacks %s", w.Body, want)
+				}
+			}
+			for _, unwanted := range tt.wantNone {
+				if strings.Contains(w.Body.String(), unwanted) {
+					t.Errorf("body %s has %s", w.Body, unwanted)
+				}
+			}
+		})
+	}
+}

@@ -277,7 +277,10 @@ type reviewView struct {
 	// CanSaveCorrections says this server keeps them at all.
 	Corrections        []reviewCorrectionView
 	CanSaveCorrections bool
-	Sections           []reviewSectionView
+	// Suggestions are the cards AI assistants suggested, oldest first,
+	// waiting for the learner to add or dismiss them.
+	Suggestions []reviewSuggestionView `json:",omitempty"`
+	Sections    []reviewSectionView
 	// PracticeHref starts a round over the notebook, and PracticeCount says
 	// how many items it asks; both are empty when there is nothing to ask.
 	PracticeHref  string
@@ -306,6 +309,13 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 			ID: c.ID, Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note,
 			RetryHref: reviewRetryHref(domain.ItemSentence, c.Sentence().ItemKey(), "", false),
 		})
+	}
+	if h.cardSuggestions != nil {
+		suggestions, err := h.cardSuggestions.CardSuggestions(ctx, userID)
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load card suggestions", "error", err)
+		}
+		view.Suggestions = suggestionViews(suggestions)
 	}
 	for _, kind := range kinds {
 		view.Sections = append(view.Sections, h.reviewSection(kind, kindTitle(kind), m.missed[kind], inputs))

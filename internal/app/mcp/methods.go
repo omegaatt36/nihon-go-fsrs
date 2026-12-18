@@ -23,7 +23,7 @@ func (s *Server) dispatch(ctx context.Context, req request) (any, *rpcError) {
 	case "ping":
 		return s.complete(req, map[string]any{}), nil
 	case "tools/list":
-		return s.complete(req, map[string]any{"tools": s.toolList()}), nil
+		return s.complete(req, map[string]any{"tools": s.toolList(ctx)}), nil
 	case "tools/call":
 		return s.callTool(ctx, req)
 	}
@@ -92,17 +92,23 @@ type toolInfo struct {
 	Annotations map[string]any  `json:"annotations,omitempty"`
 }
 
-// toolList lists the tools in the order they were configured, so clients
-// can cache the list.
-func (s *Server) toolList() []toolInfo {
+// toolList lists the tools the request may use, in the order they were
+// configured, so clients can cache the list.
+func (s *Server) toolList(ctx context.Context) []toolInfo {
 	tools := make([]toolInfo, 0, len(s.cfg.Tools))
 	for _, tool := range s.cfg.Tools {
+		if !allowed(ctx, tool) {
+			continue
+		}
 		info := toolInfo{Name: tool.Name, Title: tool.Title, Description: tool.Description, InputSchema: tool.InputSchema}
 		if info.InputSchema == nil {
 			info.InputSchema = emptyObjectSchema
 		}
-		if tool.ReadOnly {
+		switch {
+		case tool.ReadOnly:
 			info.Annotations = map[string]any{"readOnlyHint": true, "openWorldHint": false}
+		case tool.Additive:
+			info.Annotations = map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}
 		}
 		tools = append(tools, info)
 	}
@@ -120,6 +126,13 @@ func (s *Server) callTool(ctx context.Context, req request) (any, *rpcError) {
 	tool, ok := s.tools[params.Name]
 	if !ok {
 		return nil, &rpcError{Code: codeInvalidParams, Message: "Unknown tool: " + params.Name}
+	}
+	if !allowed(ctx, tool) {
+		return s.complete(req, map[string]any{
+			"content": []map[string]string{{"type": "text", "text": "This connection was not allowed to use " + tool.Name +
+				". The learner can reconnect the app and allow " + tool.Scope + " to use it."}},
+			"isError": true,
+		}), nil
 	}
 	out, err := tool.Call(ctx, params.Arguments)
 	var toolErr *ToolError

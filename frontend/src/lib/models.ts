@@ -434,10 +434,23 @@ export interface ReviewCorrection {
   RetryHref: string;
 }
 
+/** A sentence card an AI assistant suggested, waiting for the learner. */
+export interface ReviewSuggestion {
+  ID: number;
+  /** The assistant that suggested it. */
+  Source: string;
+  Said: string;
+  JA: string;
+  ZH: string;
+  Note: string;
+}
+
 export interface ReviewData {
   /** Saved corrections, newest first. */
   Corrections?: ReviewCorrection[] | null;
   CanSaveCorrections?: boolean;
+  /** Cards AI assistants suggested, oldest first; none is drilled until added. */
+  Suggestions?: ReviewSuggestion[] | null;
   /** Starts a mixed round over the notebook; empty when there is nothing to ask. */
   PracticeHref?: string;
   PracticeCount?: number;
@@ -621,6 +634,8 @@ export interface AgentTokenData {
   CreatedAt: string;
   ExpiresAt?: string;
   LastUsedAt?: string;
+  /** The token may suggest cards. */
+  CanSuggest: boolean;
 }
 
 export interface AgentAppData {
@@ -629,6 +644,8 @@ export interface AgentAppData {
   Host: string;
   ConnectedAt: string;
   LastUsedAt: string;
+  /** The learner let the app suggest cards. */
+  CanSuggest: boolean;
 }
 
 export interface AgentsData {
@@ -639,6 +656,8 @@ export interface AgentsData {
   /** The MCP address to add as a connector; empty while sign-in for apps is off. */
   ServerURL: string;
   Apps: AgentAppData[] | null;
+  /** Assistants may be allowed to suggest cards. */
+  Suggest: boolean;
 }
 
 export interface ReminderData {
@@ -797,6 +816,7 @@ export type Envelope =
   | { view: 'role_play'; data: RolePlayData }
   | { view: 'role_play_turn'; data: RolePlayTurn }
   | { view: 'correction'; data: { ID: number } }
+  | { view: 'suggestion'; data: { ID: number } }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

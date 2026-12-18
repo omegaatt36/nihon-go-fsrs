@@ -10,7 +10,7 @@
 - [Features](features.md): the drills, the daily plan, reading and shadowing,
   and the AI features.
 - [AI assistants](agents.md): let Claude, ChatGPT and coding tools read a
-  learner's progress.
+  learner's progress and suggest sentence cards.
 - [Privacy and data flow](privacy.md): what the server stores and what leaves it.
 
 ## Content

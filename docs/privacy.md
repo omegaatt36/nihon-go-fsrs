@@ -14,8 +14,10 @@ Everything is in the one SQLite file at `DB_PATH`:
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
 - weak or known word marks and saved memory aids;
 - AI usage counters per day;
-- hashes of the tokens AI assistants use, with their names, the app's host
-  and when they were created and last used;
+- hashes of the tokens AI assistants use, with their names, scope, the app's
+  host and when they were created and last used;
+- sentence cards an AI assistant suggested, with the assistant's name, until
+  the learner adds or dismisses them;
 - Live voice-chat sessions: the instruction the coach ran with and the text
   transcript the browser reports. The admin account can read recent ones.
 
@@ -31,7 +33,7 @@ in memory or in the database only as long as they are valid.
 | Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
 | Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |
 | Gemini Live (Google) | A learner starts Live voice chat | The browser streams microphone audio straight to Google with a short-lived token minted by the server; the API key never reaches the browser. |
-| AI assistants | A learner connects one on the **AI assistants** page | What the assistant asks for through `/mcp`: due counts, streak, daily answer counts, textbook and lesson titles with word counts, and the learner's weakest items. The company behind the assistant receives it under its own terms. When an app signs in, the server also fetches its client metadata document, and the public keys of an app that signs its requests, from the app's host. |
+| AI assistants | A learner connects one on the **AI assistants** page | What the assistant asks for through `/mcp`: due counts, streak, daily answer counts, textbook and lesson titles with word counts, and the learner's weakest items. An assistant allowed to suggest cards also sends the sentences it suggests. The company behind the assistant receives it under its own terms. When an app signs in, the server also fetches its client metadata document, and the public keys of an app that signs its requests, from the app's host. |
 | Browser speech synthesis | A clip is missing | Handled by the browser and the operating system. Some browsers use an online voice service. |
 
 Shadowing recordings stay in the browser and are discarded when the learner

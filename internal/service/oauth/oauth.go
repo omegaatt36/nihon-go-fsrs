@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -111,19 +112,35 @@ func New(grants GrantStore, tokens Tokens, resource string) (*Service, error) {
 // Resource is the MCP endpoint the service's tokens are for.
 func (s *Service) Resource() string { return s.resource }
 
-// CheckScope returns the scope a request gets: progress:read when none is
-// asked for, ErrInvalidScope when anything else is.
+// Scopes lists the scopes the service offers, in the order a granted scope
+// names them.
+var Scopes = []string{domain.ScopeProgressRead, domain.ScopeCardsSuggest}
+
+// CheckScope returns the scope a request gets, ErrInvalidScope when it names
+// one the service does not offer. Every grant reads progress, so
+// progress:read is always included, also when nothing is asked for; a
+// request may add cards:suggest.
 func CheckScope(scope string) (string, error) {
-	fields := strings.Fields(scope)
-	if len(fields) == 0 {
-		return domain.ScopeProgressRead, nil
-	}
-	for _, f := range fields {
-		if f != domain.ScopeProgressRead {
+	asked := strings.Fields(scope)
+	for _, f := range asked {
+		if !slices.Contains(Scopes, f) {
 			return "", ErrInvalidScope
 		}
 	}
-	return domain.ScopeProgressRead, nil
+	granted := []string{domain.ScopeProgressRead}
+	if slices.Contains(asked, domain.ScopeCardsSuggest) {
+		granted = append(granted, domain.ScopeCardsSuggest)
+	}
+	return strings.Join(granted, " "), nil
+}
+
+// NarrowScope drops cards:suggest from scope when the learner did not allow
+// it on the consent page.
+func NarrowScope(scope string, allowSuggest bool) string {
+	if allowSuggest {
+		return scope
+	}
+	return strings.Join(slices.DeleteFunc(strings.Fields(scope), func(f string) bool { return f == domain.ScopeCardsSuggest }), " ")
 }
 
 // CheckResource reports ErrInvalidTarget unless resource is empty or names
@@ -274,6 +291,17 @@ func (s *Service) Refresh(ctx context.Context, req RefreshRequest, now time.Time
 	if !ok || grant.Expired(now) || grant.ClientID != req.ClientID {
 		return TokenSet{}, ErrInvalidGrant
 	}
+	// A refresh may ask for less than the learner allowed, never for more
+	// (RFC 6749 section 6). Some clients repeat the scope they first asked
+	// for, so what the learner did not allow is left out rather than
+	// refused. The grant itself keeps its scope.
+	issueFor := grant
+	if req.Scope != "" {
+		asked, _ := CheckScope(req.Scope)
+		issueFor.Scope = strings.Join(slices.DeleteFunc(strings.Fields(asked), func(f string) bool {
+			return !accesstoken.HasScope(grant.Scope, f)
+		}), " ")
+	}
 	refresh, err := randomString(32)
 	if err != nil {
 		return TokenSet{}, err
@@ -287,11 +315,11 @@ func (s *Service) Refresh(ctx context.Context, req RefreshRequest, now time.Time
 	if !rotated {
 		return TokenSet{}, ErrInvalidGrant
 	}
-	access, err := s.issueAccess(ctx, grant, now)
+	access, err := s.issueAccess(ctx, issueFor, now)
 	if err != nil {
 		return TokenSet{}, err
 	}
-	return TokenSet{AccessToken: access, RefreshToken: refresh, ExpiresIn: AccessTTL, Scope: grant.Scope}, nil
+	return TokenSet{AccessToken: access, RefreshToken: refresh, ExpiresIn: AccessTTL, Scope: issueFor.Scope}, nil
 }
 
 // Revoke ends a refresh token's grant, with every access token the learner

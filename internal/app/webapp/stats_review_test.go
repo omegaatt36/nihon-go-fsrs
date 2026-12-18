@@ -34,21 +34,22 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 	quizzes := practice.BuildQuizzes(cat)
 	scheduler := practice.NewScheduler(store)
 	h, err := newHandler(Params{
-		Quiz:          quizzes.Kana,
-		WordQuiz:      quizzes.Word,
-		VerbQuiz:      quizzes.Verb,
-		AdjectiveQuiz: quizzes.Adjective,
-		ParticleQuiz:  quizzes.Particle,
-		ClozeQuiz:     quizzes.Cloze,
-		KanjiQuiz:     quizzes.Kanji,
-		Scheduler:     scheduler,
-		Courses:       store,
-		Corrections:   store,
-		LessonChecks:  store,
-		Catalog:       cat,
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Quiz:            quizzes.Kana,
+		WordQuiz:        quizzes.Word,
+		VerbQuiz:        quizzes.Verb,
+		AdjectiveQuiz:   quizzes.Adjective,
+		ParticleQuiz:    quizzes.Particle,
+		ClozeQuiz:       quizzes.Cloze,
+		KanjiQuiz:       quizzes.Kanji,
+		Scheduler:       scheduler,
+		Courses:         store,
+		Corrections:     store,
+		CardSuggestions: store,
+		LessonChecks:    store,
+		Catalog:         cat,
+		Allowlist:       NewAllowlist(""),
+		DevMode:         true,
+		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

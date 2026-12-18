@@ -52,7 +52,10 @@ type Handler struct {
 	missions     MissionHistory
 	courses      domain.CourseStore
 	corrections  domain.CorrectionStore
-	lessonChecks domain.LessonCheckStore
+	// cardSuggestions keeps the cards AI assistants suggest; nil unless
+	// corrections is set too, as an added suggestion becomes a correction.
+	cardSuggestions domain.CardSuggestionStore
+	lessonChecks    domain.LessonCheckStore
 	// accessTokens is nil unless AI assistants may read progress; the agents
 	// page stays unregistered then.
 	accessTokens *accesstoken.Service
@@ -151,6 +154,10 @@ type Params struct {
 	// Corrections keeps the role-play corrections learners save for the
 	// sentence drill; nil keeps none.
 	Corrections domain.CorrectionStore
+	// CardSuggestions keeps the sentence cards AI assistants suggest until
+	// the learner adds or dismisses them; nil, or nil Corrections, lets no
+	// assistant suggest cards.
+	CardSuggestions domain.CardSuggestionStore
 	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
 	// the check off.
 	LessonChecks domain.LessonCheckStore
@@ -330,6 +337,9 @@ func newHandler(p Params) (*Handler, error) {
 		kanjiPoolKeys:        kanjiPoolKeys,
 		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
+	if p.Corrections != nil {
+		h.cardSuggestions = p.CardSuggestions
+	}
 	if p.OAuth != nil {
 		if p.AccessTokens == nil {
 			return nil, fmt.Errorf("newHandler: oauth needs access tokens")
@@ -338,6 +348,7 @@ func newHandler(p Params) (*Handler, error) {
 		if err != nil {
 			return nil, fmt.Errorf("newHandler: %w", err)
 		}
+		oauthServer.suggest = h.cardSuggestions != nil
 		h.oauth = oauthServer
 	}
 	if h.accessTokens != nil {
