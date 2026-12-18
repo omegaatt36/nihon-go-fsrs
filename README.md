@@ -17,8 +17,8 @@ that keeps that textbook at the centre:
    conjugation drills.
 3. **Role-play kept to what you know.** With a Gemini API key, a short
    role-play partner keeps to the words of the lessons you have reached.
-4. **Corrections become cards.** A correction from role-play can be saved, and
-   it comes back in the sentence drill.
+4. **Corrections become cards.** A correction from role-play or voice chat can
+   be saved to a mistakes notebook, and it comes back in the sentence drill.
 
 It is also meant to be yours to run:
 

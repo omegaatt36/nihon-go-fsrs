@@ -14,7 +14,11 @@
   let loading = $state(false);
   let applying = $state(false);
   let error = $state('');
+  /** Saved correction ids by the correction's index, once the learner added it to the notebook. */
+  let saved = $state<Record<number, number>>({});
+  let saving = $state(-1);
   let disposed = false;
+  const corrections = $derived(review?.Corrections ?? []);
   const writable = $derived(review?.Items.filter((item) => item.Writes) ?? []);
   const appliedCount = $derived(review?.Items.filter((item) => item.Applied).length ?? 0);
   const canApply = $derived(Boolean(review && !review.Applied && !review.Expired && writable.length));
@@ -52,6 +56,27 @@
     if (!disposed) applying = false;
   }
 
+  async function toggleSaved(i: number): Promise<void> {
+    const c = corrections[i];
+    if (!c || saving >= 0) return;
+    saving = i;
+    error = '';
+    try {
+      if (saved[i]) {
+        await api('/ui/api/corrections/delete', new URLSearchParams({ id: String(saved[i]) }));
+        delete saved[i];
+      } else {
+        const response = await api('/ui/api/corrections', new URLSearchParams({ said: c.Said, ja: c.JA, zh: c.ZH, note: c.Note }));
+        if (response.view !== 'correction') throw new Error('unexpected correction reply');
+        saved[i] = response.data.ID;
+      }
+    } catch (err) {
+      if (!disposed) error = userMessage(err, app.locale);
+    } finally {
+      saving = -1;
+    }
+  }
+
   onMount(load);
 </script>
 
@@ -62,9 +87,9 @@
   {:else if review}
     {#if review.Expired && !review.Applied}
       <p class="hint">{app.t('liveReview.expired')}</p>
-    {:else if !review.Items.length}
+    {:else if !review.Items.length && !corrections.length}
       <p class="hint">{app.t('liveReview.none')}</p>
-    {:else if !review.Applied}
+    {:else if !review.Applied && review.Items.length}
       <p class="hint">{app.t('liveReview.intro')}</p>
     {/if}
     {#if review.Items.length}
@@ -92,6 +117,22 @@
       <p class="hint">{app.t('liveReview.note')}</p>
       <button type="button" class="btn primary block" disabled={applying} onclick={apply}>{applying ? app.t('liveReview.applying') : app.t('liveReview.apply')}</button>
     {/if}
+    {#if corrections.length}
+      <h4 class="live-review-subtitle">{app.t('liveReview.corrections')}</h4>
+      <p class="hint">{app.t('liveReview.correctionsIntro')}</p>
+      <ul class="live-review-items">
+        {#each corrections as c, i (i)}
+          <li>
+            <p class="hint" lang="ja">{app.t('liveReview.said', { text: c.Said })}</p>
+            <strong lang="ja">{c.JA}</strong>
+            <p class="hint">{c.ZH}{#if c.Note} · {c.Note}{/if}</p>
+            {#if review.SaveCorrections}
+              <button type="button" class="btn" aria-pressed={Boolean(saved[i])} disabled={saving >= 0} onclick={() => toggleSaved(i)}>{saved[i] ? app.t('liveReview.savedCorrection') : app.t('liveReview.saveCorrection')}</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
   {#if error}
     <p class="notice bad" role="alert">{error}</p>
@@ -107,6 +148,8 @@
   .live-review-items label { display: flex; align-items: flex-start; gap: var(--space-2); }
   .live-review-items input { margin-top: var(--space-1); }
   .live-review-word { flex: 1; display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+  .live-review-items p { margin: 0; overflow-wrap: anywhere; }
+  .live-review-subtitle { margin: var(--space-3) 0 var(--space-1); }
   .live-review-outcome { white-space: nowrap; font-size: .9em; }
   .live-review-outcome.good { color: var(--good); }
   .live-review-outcome.bad { color: var(--bad); }

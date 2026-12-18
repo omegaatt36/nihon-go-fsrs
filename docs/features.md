@@ -68,6 +68,12 @@ or as a priority. The **stats** page shows the last seven days of answers, a
 The bars group items by the estimated chance of recall now. All-time accuracy
 shows the percentage of past answers that were correct.
 
+The **mistakes notebook** lists the corrections the learner saved from
+role-play or Live voice chat, newest first, and the most-missed items of each
+drill. Each entry opens a drill of that one item, and one button practises a
+round of up to ten of them, saved corrections and missed items in turn, each
+asked once. Words marked known are left out of the round.
+
 ### Mock test
 
 A JLPT-style N5 mock test is built from what is loaded: kanji reading and
@@ -178,15 +184,17 @@ If your account cannot open a role-play link, select **Back to Home** to continu
 | Pronunciation feedback | A recorded sentence is transcribed by the model, and the server compares the transcription with the target. The model never sees the target sentence. |
 | Wrong-answer explanation | After a missed drill answer, ask why it was wrong. |
 | Memory aid | For a word marked weak or missed at least twice, a mnemonic and example sentences. Saved, so reopening costs nothing. |
-| Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows. A correction can be saved into the sentence drill. |
+| Role-play | Seven everyday N5 scenes, up to 12 learner lines each, with suggested replies, furigana and corrections. With an imported textbook, the partner keeps to the reached lesson's words and the words the learner already knows. A correction can be saved to the mistakes notebook, which puts it into the sentence drill. |
 | Live voice chat | Browser voice chat with a coach. A speaking mission picks a scene with a grammar pattern and up to five target words, ranked from the learner's weak, due and missed words, and with a textbook as the home focus, the words of the lessons reached first. |
-| Live review | When a voice chat ends, the text model reads its transcript once and lists the target words the learner answered. Only the items the learner confirms are written to the schedule, within 6 hours of the chat. |
+| Live review | When a voice chat ends, the text model reads its transcript once and lists the target words the learner answered. Only the items the learner confirms are written to the schedule, within 6 hours of the chat. It also suggests up to five of the learner's own sentences with a more natural version, which the learner can save to the mistakes notebook. |
 
 The Live review writes an item only when the coach asked it and the learner's
 own transcript line holds the answer. A right answer after a hint, or anything
 the transcript cannot confirm, is listed but never written. Writes go through
 the normal scheduler, so a right answer on a card that is not due yet is
-logged as practice only.
+logged as practice only. A suggested correction must quote one of the
+learner's own transcript lines and change more than punctuation, and it is
+saved only when the learner adds it.
 
 ## Reminders
 

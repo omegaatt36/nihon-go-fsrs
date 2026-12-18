@@ -424,7 +424,23 @@ export interface StatsData {
   DailyAccuracyPct: number;
 }
 
+/** A role-play or voice-chat correction the learner saved to the notebook. */
+export interface ReviewCorrection {
+  ID: number;
+  Said: string;
+  JA: string;
+  ZH: string;
+  Note: string;
+  RetryHref: string;
+}
+
 export interface ReviewData {
+  /** Saved corrections, newest first. */
+  Corrections?: ReviewCorrection[] | null;
+  CanSaveCorrections?: boolean;
+  /** Starts a mixed round over the notebook; empty when there is nothing to ask. */
+  PracticeHref?: string;
+  PracticeCount?: number;
   Sections: { Kind?: Kind; Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string; DetailHref?: string }[] | null }[];
   /** Word detail pages can offer AI memory aids. */
   MnemonicAvailable?: boolean;
@@ -497,6 +513,16 @@ export interface LiveReview {
   /** Too long after the conversation to write results. */
   Expired: boolean;
   Items: LiveReviewItem[];
+  /** Learner lines with a more natural version, which may go into the mistakes notebook. */
+  Corrections?: LiveCorrection[] | null;
+  SaveCorrections?: boolean;
+}
+
+export interface LiveCorrection {
+  Said: string;
+  JA: string;
+  ZH: string;
+  Note: string;
 }
 
 export interface RolePlayData {

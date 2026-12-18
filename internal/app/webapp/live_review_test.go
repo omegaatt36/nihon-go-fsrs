@@ -44,6 +44,7 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 		AIUsage:      newFakeAIUsage(),
 		LiveSessions: store,
 		LiveReviews:  store,
+		Corrections:  store,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -176,6 +177,33 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 	again := f.review(t, nil)
 	if again.Code != http.StatusOK || decodeEnvelope[liveReviewView](t, again).Data.Items[0].Outcome != domain.LiveCorrect {
 		t.Errorf("second review: status %d, body %s", again.Code, again.Body.String())
+	}
+}
+
+func TestLiveReviewOffersCorrectionsTheTranscriptBacks(t *testing.T) {
+	judge := func(words []domain.Word) string {
+		return `{"items":[],"corrections":[
+			{"said":"私は学生ます","ja":"私は学生です。","zh":"我是學生。","note":"名詞後面用です。"},
+			{"said":"彼は先生です","ja":"彼は先生です。","zh":"他是老師。","note":"沒說過的句子"},
+			{"said":"わかりません","ja":"わかりません。","zh":"我不知道。","note":"沒有要改的地方"},
+			{"said":"私は学生ます","ja":"私は学生です","zh":"我是學生。","note":"同一句"}
+		]}`
+	}
+	f := newLiveReviewFixture(t, http.StatusOK, judge, time.Now())
+	turns := append(f.turns(), domain.LiveTurn{Role: "user", Text: "私は学生ます"})
+	rec := f.review(t, turns)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
+	}
+	got := decodeEnvelope[liveReviewView](t, rec).Data
+	want := liveCorrectionView{Said: "私は学生ます", JA: "私は学生です。", ZH: "我是學生。", Note: "名詞後面用です。"}
+	if !got.SaveCorrections || len(got.Corrections) != 1 || got.Corrections[0] != want {
+		t.Fatalf("corrections = %+v (save %v), want only %+v", got.Corrections, got.SaveCorrections, want)
+	}
+
+	// Writing the word results keeps the corrections on offer.
+	if rec := f.apply(t); rec.Code != http.StatusOK || len(decodeEnvelope[liveReviewView](t, rec).Data.Corrections) != 1 {
+		t.Errorf("apply: status %d, body %s", rec.Code, rec.Body.String())
 	}
 }
 

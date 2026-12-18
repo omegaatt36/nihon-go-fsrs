@@ -67,6 +67,47 @@ type LiveReviewItem struct {
 // LiveReview is a conversation's judged items, kept so it is judged once.
 type LiveReview struct {
 	Items []LiveReviewItem `json:"items"`
+	// Corrections are learner lines worth practising, which the learner may
+	// add to their mistakes notebook.
+	Corrections []LiveCorrection `json:"corrections,omitempty"`
+}
+
+// LiveMaxCorrections caps the corrections one conversation's review offers,
+// so the review stays short enough to read after speaking.
+const LiveMaxCorrections = 5
+
+// LiveCorrection is a line the learner said in a Live conversation and a
+// more natural version of it.
+type LiveCorrection struct {
+	Said string `json:"said"`
+	JA   string `json:"ja"`
+	ZH   string `json:"zh"`
+	Note string `json:"note"`
+}
+
+// Correction is the line as a notebook correction.
+func (c LiveCorrection) Correction() Correction {
+	return Correction{Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note}
+}
+
+// CheckLiveCorrections keeps the corrections a review may offer: each quotes
+// one of the learner's own turns, can be drilled, and corrects a sentence no
+// earlier one did, up to LiveMaxCorrections.
+func CheckLiveCorrections(cs []LiveCorrection, turns []LiveTurn) []LiveCorrection {
+	var out []LiveCorrection
+	seen := map[string]bool{}
+	for _, c := range cs {
+		if len(out) == LiveMaxCorrections {
+			break
+		}
+		said := normalizeSpoken(c.Said)
+		if said == "" || !learnerSaid(turns, said) || !c.Correction().Valid() || seen[sentenceText(c.JA)] {
+			continue
+		}
+		seen[sentenceText(c.JA)] = true
+		out = append(out, c)
+	}
+	return out
 }
 
 // LiveReviewSession is what grading needs from one recorded conversation.

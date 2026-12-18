@@ -261,8 +261,27 @@ type reviewSectionView struct {
 	Entries []reviewEntryView
 }
 
+// reviewCorrectionView is one saved role-play or voice-chat correction in
+// the mistakes notebook.
+type reviewCorrectionView struct {
+	ID        int64
+	Said      string
+	JA        string
+	ZH        string
+	Note      string
+	RetryHref string
+}
+
 type reviewView struct {
-	Sections []reviewSectionView
+	// Corrections are the corrections the learner saved, newest first;
+	// CanSaveCorrections says this server keeps them at all.
+	Corrections        []reviewCorrectionView
+	CanSaveCorrections bool
+	Sections           []reviewSectionView
+	// PracticeHref starts a round over the notebook, and PracticeCount says
+	// how many items it asks; both are empty when there is nothing to ask.
+	PracticeHref  string
+	PracticeCount int
 	// MnemonicAvailable says the word detail pages can offer AI memory aids.
 	MnemonicAvailable bool
 }
@@ -272,51 +291,72 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	ctx := r.Context()
 	inputs := h.loadDrillInputs(r, userID)
-	sections := []reviewSectionView{h.reviewSection(r, userID, domain.ItemKana, kindTitle(domain.ItemKana), inputs)}
-	if h.wordQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemVocab, kindTitle(domain.ItemVocab), inputs))
+	kinds := h.reviewKinds()
+	m := h.loadMistakes(ctx, userID, kinds)
+	view := reviewView{
+		Corrections:        make([]reviewCorrectionView, 0, len(m.corrections)),
+		CanSaveCorrections: h.corrections != nil,
+		Sections:           make([]reviewSectionView, 0, len(kinds)),
+		MnemonicAvailable:  h.aiAvailable(userID, domain.AIMnemonic),
 	}
-	if h.verbQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemVerb, kindTitle(domain.ItemVerb), inputs))
+	for _, c := range m.corrections {
+		view.Corrections = append(view.Corrections, reviewCorrectionView{
+			ID: c.ID, Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note,
+			RetryHref: reviewRetryHref(domain.ItemSentence, c.Sentence().ItemKey(), "", false),
+		})
 	}
-	if h.adjectiveQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemAdjective, kindTitle(domain.ItemAdjective), inputs))
+	for _, kind := range kinds {
+		view.Sections = append(view.Sections, h.reviewSection(kind, kindTitle(kind), m.missed[kind], inputs))
 	}
-	if h.particleQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemParticle, kindTitle(domain.ItemParticle), inputs))
+	if n := len(h.mistakeRound(ctx, userID, m)); n > 0 {
+		view.PracticeHref, view.PracticeCount = mistakesHref(time.Time{}), min(n, mistakesRoundSize)
 	}
-	if h.clozeQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemCloze, kindTitle(domain.ItemCloze), inputs))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemSentence, kindTitle(domain.ItemSentence), inputs))
-	}
-	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemGrammar, kindTitle(domain.ItemGrammar), inputs))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), inputs))
-	}
-	sections = append(sections, h.reviewSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), inputs))
-	if h.kanjiQuiz != nil {
-		sections = append(sections, h.reviewSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), inputs))
-	}
-
-	view := reviewView{Sections: sections, MnemonicAvailable: h.aiAvailable(userID, domain.AIMnemonic)}
 	if err := h.render(w, r, "review", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render review", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-// Degrades to an empty section on error, matching statsSection.
-func (h *Handler) reviewSection(r *http.Request, userID int64, kind domain.ItemKind, title string, inputs drillInputs) reviewSectionView {
-	items, err := h.scheduler.MostMissed(r.Context(), userID, kind, reviewMissedLimit)
-	if err != nil {
-		slog.WarnContext(r.Context(), "failed to load most-missed items", "error", err, "kind", kind)
-		return reviewSectionView{Kind: kind, Title: title}
+// reviewKinds lists the drills the review page covers: those this server
+// offers, in the order the page shows them.
+func (h *Handler) reviewKinds() []domain.ItemKind {
+	kinds := []domain.ItemKind{domain.ItemKana}
+	if h.wordQuiz != nil {
+		kinds = append(kinds, domain.ItemVocab)
 	}
+	if h.verbQuiz != nil {
+		kinds = append(kinds, domain.ItemVerb)
+	}
+	if h.adjectiveQuiz != nil {
+		kinds = append(kinds, domain.ItemAdjective)
+	}
+	if h.particleQuiz != nil {
+		kinds = append(kinds, domain.ItemParticle)
+	}
+	if h.clozeQuiz != nil {
+		kinds = append(kinds, domain.ItemCloze)
+	}
+	if h.courses != nil {
+		kinds = append(kinds, domain.ItemSentence)
+	}
+	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
+		kinds = append(kinds, domain.ItemGrammar)
+	}
+	if h.courses != nil {
+		kinds = append(kinds, domain.ItemOrder)
+	}
+	kinds = append(kinds, domain.ItemCounter)
+	if h.kanjiQuiz != nil {
+		kinds = append(kinds, domain.ItemKanji)
+	}
+	return kinds
+}
+
+// reviewSection lists one drill's most-missed items; a failed read left
+// items empty, which shows the drill as having none.
+func (h *Handler) reviewSection(kind domain.ItemKind, title string, items []domain.Progress, inputs drillInputs) reviewSectionView {
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
 		entries = append(entries, reviewEntryView{
