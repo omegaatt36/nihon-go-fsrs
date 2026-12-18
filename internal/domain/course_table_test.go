@@ -69,3 +69,23 @@ func TestParseCourseTableRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestParseCourseTableSeries(t *testing.T) {
+	c, err := ParseCourse(strings.NewReader("book,series,volume,lesson,ja,kana,zh\n" +
+		"Workbook,Primer,2,1,本,ほん,書\n" +
+		"Workbook,,,2,山,やま,山\n"))
+	if err != nil {
+		t.Fatalf("ParseCourse: %v", err)
+	}
+	if c.Series != "Primer" || c.Volume != 2 {
+		t.Errorf("series = %q volume %d, want Primer 2 from the first row that names them", c.Series, c.Volume)
+	}
+	for name, body := range map[string]string{
+		"two series":        "book,series,lesson,ja,kana,zh\nW,A,1,本,ほん,書\nW,B,2,山,やま,山\n",
+		"unreadable volume": "book,volume,lesson,ja,kana,zh\nW,two,1,本,ほん,書\n",
+	} {
+		if _, err := ParseCourse(strings.NewReader(body)); err == nil {
+			t.Errorf("%s: ParseCourse accepted it", name)
+		}
+	}
+}

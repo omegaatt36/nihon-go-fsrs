@@ -119,6 +119,9 @@ CREATE TABLE IF NOT EXISTS courses (
     user_id        INTEGER NOT NULL,
     title          TEXT    NOT NULL,
     current_lesson INTEGER NOT NULL DEFAULT 1,
+    series           TEXT    NOT NULL DEFAULT '',
+    volume           INTEGER NOT NULL DEFAULT 0,
+    lesson_set_order INTEGER NOT NULL DEFAULT 0, -- larger is set more recently
     UNIQUE (user_id, title)
 );
 CREATE TABLE IF NOT EXISTS course_lessons (

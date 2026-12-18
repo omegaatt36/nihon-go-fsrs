@@ -358,6 +358,11 @@ func (h *Handler) handleCourseCurrent(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
+	// Moving on from the home screen stays there.
+	if r.PostFormValue("then") == "home" {
+		h.handleHome(w, r)
+		return
+	}
 	h.renderCourse(w, r, userID, id, nil)
 }
 

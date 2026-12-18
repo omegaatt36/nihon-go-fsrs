@@ -141,12 +141,19 @@ export interface WordPath {
   Done: boolean;
 }
 
-/** A textbook's progress at the lesson the learner reached; only matched words count. */
+/** A textbook series' progress at the lesson the learner reached in its current volume. */
 export interface CourseTrack {
+  /** ID, Lessons, CurrentLesson and LessonTitle describe the current volume. */
   ID: number;
   Lessons: number;
   CurrentLesson: number;
   LessonTitle: string;
+  /** The current volume's number, 0 when it has none. */
+  Volume: number;
+  Volumes: number;
+  VolumeTitle: string;
+  /** The lesson after the current one, in this volume or the next; absent at the series' end. */
+  Next?: NextLesson;
   LessonTotal: number;
   LessonLearned: number;
   LessonLearning: number;
@@ -155,6 +162,14 @@ export interface CourseTrack {
   CanDo: LessonCanDo;
   /** The day's path through the current lesson; absent when the day is not counted. */
   Today?: LessonStep[];
+}
+
+/** The lesson a learner moves on to. */
+export interface NextLesson {
+  Course: number;
+  Lesson: number;
+  Title: string;
+  Volume: number;
 }
 
 /** How much of one lesson the learner has in hand: example sentences understood and words known. */
@@ -177,6 +192,8 @@ export interface LessonStep {
 /** One training focus on the home screen: a JLPT level's words or a textbook. */
 export interface Track {
   ID: string;
+  /** Older IDs that name this track too, such as a series' volumes. */
+  Aliases?: string[];
   Short: string;
   Title: string;
   Words?: WordPath;

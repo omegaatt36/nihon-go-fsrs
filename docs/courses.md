@@ -99,7 +99,7 @@ A JSON array of lesson objects. Every lesson names the same `book`.
 
 A spreadsheet export with a header row and one word or example sentence per
 row. A tab in the header line makes it TSV. `book`, `lesson` and `ja` are
-required columns; `title`, `type`, `kana`, `zh` and `pos` are optional, in any
+required columns; `title`, `type`, `kana`, `zh`, `pos`, `series` and `volume` are optional, in any
 order. `type` is `word` (the default) or `example`. A lesson's title is taken
 from its first row that has one. Empty rows are skipped.
 
@@ -117,6 +117,8 @@ My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
 | Field | Where | Rules |
 |---|---|---|
 | `book` | file, or every lesson of an array | Required, 1 to 100 characters |
+| `series` | file, or every lesson of an array | Optional, up to 100 characters. See [Volumes of one series](#volumes-of-one-series). |
+| `volume` | file, or every lesson of an array | Optional whole number from 1 to 999 |
 | `lesson` | lesson | Required whole number from 1 to 9999, unique in the file |
 | `title` | lesson | Optional, up to 100 characters |
 | `words` | lesson | Up to 1000 per lesson |
@@ -129,6 +131,32 @@ My Japanese Notes,1,,example,駅はどこですか。,,車站在哪裡？,
 
 A file is at most 2 MiB, 300 lessons and 10,000 words, and every text field
 is at most 300 characters. Text is trimmed.
+
+## Volumes of one series
+
+A textbook that comes in several volumes becomes one path on the home page.
+Its position reads as volume and lesson, and once you know every word and
+example sentence of a lesson the home page offers the next one. After a
+volume's last lesson it offers the next volume's first lesson.
+
+Books join a series in one of two ways:
+
+- **By title:** books whose titles differ only in a volume number at the end,
+  such as `My Primer 1` and `My Primer 2`, `My Primer 第2冊` or
+  `My Primer Vol. 2`, join automatically. Full-width digits count too.
+- **By field:** a file can name its `series` and `volume`. These win over the
+  title, so books with unrelated titles can join, and a title that ends in a
+  number can stay on its own by naming its own series.
+
+A whole-book file names `series` and `volume` once, next to `book`. A
+one-lesson file or an array names them on each lesson, the same in every
+lesson. A lesson file that leaves them out keeps what an earlier import of the
+book stored. In CSV or TSV, add `series` and `volume` columns; the first row
+that fills them sets them for the book.
+
+The volume you are in is the one whose lesson you set most recently. Each
+volume keeps its own current lesson, so switching between volumes in
+**My Textbooks** loses nothing.
 
 ## How words are matched
 

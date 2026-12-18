@@ -14,6 +14,12 @@ test('a missing focus falls back to the suggestion, then the first track', () =>
   assert.equal(pickTrack(tracks, 'course:9', 'n1')?.ID, 'n5');
 });
 
+test('a focus saved on one volume finds the series it joined', () => {
+  const joined = [{ ID: 'series:Primer', Aliases: ['course:3', 'course:4'] }, { ID: 'n5' }];
+  assert.equal(pickTrack(joined, 'course:4', 'n5')?.ID, 'series:Primer');
+  assert.equal(pickTrack(joined, '', 'course:3')?.ID, 'series:Primer');
+});
+
 test('no tracks shows none', () => {
   assert.equal(pickTrack([], 'n5', 'n5'), undefined);
   assert.equal(pickTrack(null, 'n5', 'n5'), undefined);

@@ -113,3 +113,46 @@ func TestCourseShortLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeTracksJoinVolumesOfASeries(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	importBook := func(data string) courseView {
+		t.Helper()
+		return decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {data}})).Data
+	}
+	one := importBook(`{"book":"入門 1","lessons":[
+ {"lesson":1,"title":"","words":[{"ja":"私","kana":"わたし","zh":"我","pos":"代名詞"}]},
+ {"lesson":2,"title":"","words":[{"ja":"本","kana":"ほん","zh":"書","pos":"名詞"}]}]}`)
+	two := importBook(`{"book":"入門 2","lessons":[
+ {"lesson":3,"title":"","words":[{"ja":"学校","kana":"がっこう","zh":"學校","pos":"名詞"}]}]}`)
+	oneID, twoID := strconv.FormatInt(one.ID, 10), strconv.FormatInt(two.ID, 10)
+
+	home := getHome(t, h)
+	if got := trackIDs(home.Tracks); !slices.Equal(got, []string{"series:入門", "n5", "n4"}) || home.DefaultTrack != "series:入門" {
+		t.Fatalf("tracks = %v default %q, want the two books as one series", got, home.DefaultTrack)
+	}
+	tr := home.Tracks[0]
+	if tr.Title != "入門" || tr.Short != "我的課本" || !slices.Equal(tr.Aliases, []string{"course:" + oneID, "course:" + twoID}) {
+		t.Errorf("series track = %+v, want both volumes as aliases", tr)
+	}
+	c := tr.Course
+	if c.ID != one.ID || c.Volume != 1 || c.Volumes != 2 || c.VolumeTitle != "入門 1" || c.CurrentLesson != 1 || c.Total != 3 {
+		t.Errorf("series progress = %+v, want volume 1 lesson 1 of three words", *c)
+	}
+	if c.Next == nil || c.Next.Course != one.ID || c.Next.Lesson != 2 {
+		t.Errorf("Next = %+v, want lesson 2 of volume 1", c.Next)
+	}
+
+	serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {oneID}, "lesson": {"2"}})
+	if next := getHome(t, h).Tracks[0].Course.Next; next == nil || next.Course != two.ID || next.Lesson != 3 || next.Volume != 2 {
+		t.Errorf("Next = %+v, want volume 2's first lesson after volume 1's last", next)
+	}
+
+	got := decodeEnvelope[homeView](t, serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {twoID}, "lesson": {"3"}, "then": {"home"}}))
+	if got.View != "home" {
+		t.Fatalf("view = %q, want home after moving on from it", got.View)
+	}
+	if c := got.Data.Tracks[0].Course; got.Data.Tracks[0].ID != "series:入門" || c.ID != two.ID || c.Volume != 2 || c.CurrentLesson != 3 || c.Next != nil {
+		t.Errorf("series = %+v, want volume 2 lesson 3, the series' last", *c)
+	}
+}

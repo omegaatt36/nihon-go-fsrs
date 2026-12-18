@@ -558,6 +558,11 @@ class App {
     return this.start(courseOrderHref(course, lesson, only));
   }
 
+  /** Moves the learner on to a lesson, possibly in the series' next volume, and stays on the home screen. */
+  advanceLesson(course: number, lesson: number): Promise<boolean> {
+    return this.post('/ui/course/current', { id: String(course), lesson: String(lesson), then: 'home' });
+  }
+
   /** Removes an imported textbook after the learner confirms; progress on its words stays. */
   async deleteCourse(course: number, title: string): Promise<void> {
     if (!(await confirmDialog(this.tg, this.t('confirm.deleteCourse', { title })))) return;

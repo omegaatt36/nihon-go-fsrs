@@ -136,3 +136,39 @@ func TestDeleteCourse(t *testing.T) {
 		t.Errorf("%d lesson or entry rows left after delete", left)
 	}
 }
+
+func TestCourseSeriesAndActiveVolume(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+
+	first := testCourse("入門一", "一")
+	first.Series, first.Volume = "入門", 1
+	id1, err := s.SaveCourse(ctx, 7, first, true)
+	if err != nil {
+		t.Fatalf("SaveCourse: %v", err)
+	}
+	id2, err := s.SaveCourse(ctx, 7, testCourse("入門二", "二"), true)
+	if err != nil {
+		t.Fatalf("SaveCourse: %v", err)
+	}
+
+	// A lesson file that names no series keeps the stored one.
+	if _, err := s.SaveCourse(ctx, 7, testCourse("入門一", "壱"), false); err != nil {
+		t.Fatalf("SaveCourse lesson: %v", err)
+	}
+	c, _, err := s.Course(ctx, 7, id1)
+	if err != nil || c.Series != "入門" || c.Volume != 1 || c.LessonSetOrder != 0 {
+		t.Fatalf("course 1 = %q vol %d order %d (err %v), want 入門 vol 1 never set", c.Series, c.Volume, c.LessonSetOrder, err)
+	}
+
+	for _, id := range []int64{id2, id1} {
+		if ok, err := s.SetCurrentLesson(ctx, 7, id, 1); err != nil || !ok {
+			t.Fatalf("SetCurrentLesson(%d): ok=%v err=%v", id, ok, err)
+		}
+	}
+	c1, _, _ := s.Course(ctx, 7, id1)
+	c2, _, _ := s.Course(ctx, 7, id2)
+	if c1.LessonSetOrder <= c2.LessonSetOrder {
+		t.Errorf("lesson set order = %d and %d, want the course set last to be higher", c1.LessonSetOrder, c2.LessonSetOrder)
+	}
+}

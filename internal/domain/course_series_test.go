@@ -1,0 +1,123 @@
+package domain
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestSeriesOfReadsTheTitle(t *testing.T) {
+	for _, tc := range []struct {
+		title  string
+		name   string
+		volume int
+	}{
+		{"Primer 2", "Primer", 2},
+		{"入門日語 第3冊", "入門日語", 3},
+		{"入門日語３", "入門日語", 3},
+		{"入門日語 第 4 巻", "入門日語", 4},
+		{"Primer Vol. 1", "Primer", 1},
+		{"Primer (2)", "Primer (2)", 0},
+		{"Notes 2026", "Notes 2026", 0},
+		{"Primer 0", "Primer 0", 0},
+		{"12", "12", 0},
+		{"Primer", "Primer", 0},
+	} {
+		name, volume := SeriesOf(Course{Title: tc.title})
+		if name != tc.name || volume != tc.volume {
+			t.Errorf("SeriesOf(%q) = %q, %d; want %q, %d", tc.title, name, volume, tc.name, tc.volume)
+		}
+	}
+}
+
+func TestSeriesOfPrefersTheCourseFile(t *testing.T) {
+	name, volume := SeriesOf(Course{Title: "Workbook A", Series: "Primer", Volume: 3})
+	if name != "Primer" || volume != 3 {
+		t.Errorf("SeriesOf = %q, %d; want Primer, 3", name, volume)
+	}
+	name, volume = SeriesOf(Course{Title: "Primer 2", Series: "Course"})
+	if name != "Course" || volume != 2 {
+		t.Errorf("SeriesOf = %q, %d; want the file's series with the title's volume", name, volume)
+	}
+}
+
+func seriesCourse(id int64, title string, lessons ...int) Course {
+	c := Course{ID: id, Title: title, CurrentLesson: lessons[0]}
+	for _, n := range lessons {
+		c.Lessons = append(c.Lessons, CourseLesson{Number: n, Entries: []CourseEntry{{Word: title, ItemKey: title + "\t" + string(rune('a'+n))}}})
+	}
+	return c
+}
+
+func TestGroupSeriesJoinsVolumesInOrder(t *testing.T) {
+	courses := []Course{
+		seriesCourse(1, "Primer 2", 5, 6),
+		seriesCourse(2, "Reader", 1),
+		seriesCourse(3, "Primer 1", 1, 2),
+		{ID: 4, Title: "Primer 3"},
+	}
+	got := GroupSeries(courses)
+	if len(got) != 2 || got[0].Name != "Primer" || got[1].Name != "Reader" {
+		t.Fatalf("series = %+v, want Primer then Reader", got)
+	}
+	vols := got[0].Volumes
+	if len(vols) != 2 || vols[0].ID != 3 || vols[1].ID != 1 {
+		t.Fatalf("Primer volumes = %+v, want 1 then 2, the empty volume left out", vols)
+	}
+	if got[0].Active != 0 {
+		t.Errorf("Active = %d, want the first volume before any lesson is set", got[0].Active)
+	}
+	if n := len(got[0].AllKeys()); n != 4 {
+		t.Errorf("AllKeys = %d keys, want 4", n)
+	}
+}
+
+func TestSeriesFollowsTheLessonSetLast(t *testing.T) {
+	one, two := seriesCourse(1, "Primer 1", 1, 2), seriesCourse(2, "Primer 2", 1, 2)
+	one.LessonSetOrder, two.LessonSetOrder = 2, 1
+	s := GroupSeries([]Course{one, two})[0]
+	if s.Current().ID != 1 {
+		t.Fatalf("current = %d, want volume 1, set last", s.Current().ID)
+	}
+	c, l, ok := s.Next()
+	if !ok || c.ID != 1 || l.Number != 2 {
+		t.Errorf("Next = %d lesson %d (%v), want lesson 2 of volume 1", c.ID, l.Number, ok)
+	}
+
+	s.Volumes[0].CurrentLesson = 2
+	c, l, ok = s.Next()
+	if !ok || c.ID != 2 || l.Number != 1 {
+		t.Errorf("Next = %d lesson %d (%v), want volume 2's first lesson after the last", c.ID, l.Number, ok)
+	}
+
+	s.Active = 1
+	s.Volumes[1].CurrentLesson = 2
+	if _, _, ok := s.Next(); ok {
+		t.Error("Next found a lesson after the series' last")
+	}
+}
+
+func TestParseCourseSeriesFields(t *testing.T) {
+	in, err := ParseCourse(strings.NewReader(`{"book":"Workbook","series":"Primer","volume":2,"lessons":[{"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`))
+	if err != nil {
+		t.Fatalf("ParseCourse: %v", err)
+	}
+	if in.Series != "Primer" || in.Volume != 2 {
+		t.Errorf("series = %q volume %d, want Primer 2", in.Series, in.Volume)
+	}
+
+	in, err = ParseCourse(strings.NewReader(`[{"book":"Workbook","series":"Primer","volume":2,"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]},{"book":"Workbook","series":"Primer","volume":2,"lesson":2,"title":"Two","words":[{"ja":"山","kana":"やま","zh":"山"}]}]`))
+	if err != nil || in.Series != "Primer" || in.Volume != 2 || in.Lessons[1].Series != "" {
+		t.Errorf("lesson array = %+v (err %v), want the shared series lifted off the lessons", in, err)
+	}
+
+	for name, file := range map[string]string{
+		"mismatched lessons":  `[{"book":"W","volume":1,"lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]},{"book":"W","volume":2,"lesson":2,"title":"B","words":[{"ja":"山","kana":"やま","zh":"山"}]}]`,
+		"series in a lesson":  `{"book":"W","lessons":[{"series":"P","lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`,
+		"negative volume":     `{"book":"W","volume":-1,"lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]}`,
+		"volume out of range": `{"book":"W","volume":1000,"lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]}`,
+	} {
+		if _, err := ParseCourse(strings.NewReader(file)); err == nil {
+			t.Errorf("%s: ParseCourse accepted it", name)
+		}
+	}
+}
