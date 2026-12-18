@@ -58,7 +58,7 @@ func TestIsKanjiChar(t *testing.T) {
 
 func TestMergeKanji(t *testing.T) {
 	fallback := []Kanji{
-		{Char: "日", On: []string{"ニチ"}, Meaning: "日", MeaningEN: "day", Level: LevelN5},
+		{Char: "日", On: []string{"ニチ"}, Meaning: "日", MeaningEN: "day", Level: LevelN5, Pinyin: "rì"},
 		{Char: "月", On: []string{"ゲツ"}, Meaning: "月", Level: LevelN5},
 	}
 	primary := []Kanji{
@@ -75,8 +75,8 @@ func TestMergeKanji(t *testing.T) {
 	if want := []string{"日", "海", "月"}; !slices.Equal(chars, want) {
 		t.Fatalf("chars = %v, want %v", chars, want)
 	}
-	if d := got[0]; d.Meaning != "日" || d.MeaningEN != "sun" || d.Level != LevelN5 || len(d.On) != 2 {
-		t.Errorf("merged 日 = %+v, want primary readings and EN with the fallback's zh gloss and level", d)
+	if d := got[0]; d.Meaning != "日" || d.MeaningEN != "sun" || d.Level != LevelN5 || len(d.On) != 2 || d.Pinyin != "rì" {
+		t.Errorf("merged 日 = %+v, want primary readings and EN with the fallback's zh gloss, level and pinyin", d)
 	}
 }
 

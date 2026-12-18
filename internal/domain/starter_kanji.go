@@ -136,7 +136,24 @@ func n5Kanji(char, on, kun, meaning, meaningEN string, strokes int) Kanji {
 		MeaningEN: meaningEN,
 		Strokes:   strokes,
 		Level:     LevelN5,
+		Pinyin:    starterPinyin[char],
 	}
+}
+
+// starterPinyin is each starter kanji's Mandarin reading as taught in Taiwan,
+// keyed by its Japanese form (学 for 學).
+var starterPinyin = map[string]string{
+	"一": "yī", "二": "èr", "三": "sān", "四": "sì", "五": "wǔ", "六": "liù", "七": "qī", "八": "bā", "九": "jiǔ", "十": "shí",
+	"百": "bǎi", "千": "qiān", "万": "wàn", "円": "yuán", "日": "rì", "月": "yuè", "火": "huǒ", "水": "shuǐ", "木": "mù", "金": "jīn",
+	"土": "tǔ", "年": "nián", "時": "shí", "分": "fēn", "半": "bàn", "今": "jīn", "何": "hé", "毎": "měi", "週": "zhōu", "午": "wǔ",
+	"前": "qián", "後": "hòu", "先": "xiān", "間": "jiān", "人": "rén", "子": "zǐ", "女": "nǚ", "男": "nán", "父": "fù", "母": "mǔ",
+	"友": "yǒu", "名": "míng", "生": "shēng", "学": "xué", "校": "xiào", "会": "huì", "社": "shè", "手": "shǒu", "足": "zú", "目": "mù",
+	"耳": "ěr", "口": "kǒu", "山": "shān", "川": "chuān", "田": "tián", "天": "tiān", "空": "kōng", "気": "qì", "雨": "yǔ", "花": "huā",
+	"魚": "yú", "上": "shàng", "下": "xià", "中": "zhōng", "外": "wài", "右": "yòu", "左": "zuǒ", "東": "dōng", "西": "xī", "南": "nán",
+	"北": "běi", "国": "guó", "道": "dào", "駅": "yì", "店": "diàn", "電": "diàn", "車": "chē", "本": "běn", "語": "yǔ", "大": "dà",
+	"小": "xiǎo", "高": "gāo", "安": "ān", "長": "cháng", "新": "xīn", "古": "gǔ", "白": "bái", "多": "duō", "少": "shǎo", "見": "jiàn",
+	"行": "xíng", "来": "lái", "出": "chū", "入": "rù", "休": "xiū", "食": "shí", "飲": "yǐn", "言": "yán", "話": "huà", "読": "dú",
+	"書": "shū", "聞": "wén", "買": "mǎi", "立": "lì",
 }
 
 func splitKanjiReadings(s string) []string {

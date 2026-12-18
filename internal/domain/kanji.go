@@ -71,6 +71,9 @@ type Kanji struct {
 	MeaningEN string
 	Strokes   int
 	Level     JLPTLevel
+	// Pinyin is the Mandarin reading in Hanyu Pinyin, with tone marks or tone
+	// numbers, for hints that link the Chinese sound to the on'yomi. Optional.
+	Pinyin string `json:",omitempty"`
 }
 
 // ItemKey returns the progress key: the character itself.
@@ -191,6 +194,7 @@ func MergeKanji(primary, fallback []Kanji) []Kanji {
 			k.Meaning = cmp.Or(k.Meaning, fb.Meaning)
 			k.MeaningEN = cmp.Or(k.MeaningEN, fb.MeaningEN)
 			k.Level = cmp.Or(k.Level, fb.Level)
+			k.Pinyin = cmp.Or(k.Pinyin, fb.Pinyin)
 		}
 		out = append(out, k)
 	}

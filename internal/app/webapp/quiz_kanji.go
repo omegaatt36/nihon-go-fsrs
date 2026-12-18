@@ -69,7 +69,29 @@ type kanjiAnswerView struct {
 	// Examples are catalog words spelled with the kanji, easiest first.
 	Examples []domain.Word
 	Speech   string
+	// Mandarin links the kanji's Chinese sound to its on'yomi. It is set only
+	// after a miss, when a learner who reads Chinese needs a way to recall it.
+	Mandarin *mandarinView `json:",omitempty"`
 	NextHref string
+}
+
+// mandarinView is a kanji's Mandarin reading and the on'yomi rules it follows.
+type mandarinView struct {
+	Pinyin string
+	Hints  []domain.MandarinHint
+}
+
+// mandarinAfterMiss returns the Mandarin hint for k after a wrong answer, or
+// nil after a right one or when k has neither pinyin nor a rule.
+func mandarinAfterMiss(k domain.Kanji, correct bool) *mandarinView {
+	if correct {
+		return nil
+	}
+	hints := k.MandarinHints()
+	if k.Pinyin == "" && len(hints) == 0 {
+		return nil
+	}
+	return &mandarinView{Pinyin: k.Pinyin, Hints: hints}
 }
 
 func kanjiSetOf(v string) domain.WordSet {
@@ -202,6 +224,7 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 		Kanji:     info,
 		Examples:  h.catalog.KanjiExamples(item.Char),
 		Speech:    speech,
+		Mandarin:  mandarinAfterMiss(item, isCorrect),
 		NextHref:  nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji result", "error", err)

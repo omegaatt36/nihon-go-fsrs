@@ -165,3 +165,23 @@ func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
 		t.Errorf("wrong read with forged expected = %+v, want Answer=ニチ Speech=にち", forged)
 	}
 }
+
+// A miss on 学 shows its Mandarin reading and the entering-tone rule that
+// explains ガク; a right answer shows neither.
+func TestKanjiMissShowsTheMandarinHint(t *testing.T) {
+	h := newTestHandler(t)
+	post := func(picked string) kanjiAnswerView {
+		form := url.Values{"kind": {"kanji"}, "direction": {"pick"}, "set": {"n5"}, "key": {"学"}, "picked": {picked}}
+		return decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+	}
+	miss := post("字")
+	if miss.Correct || miss.Mandarin == nil || miss.Mandarin.Pinyin != "xué" {
+		t.Fatalf("miss = %+v, want the Mandarin reading xué", miss.Mandarin)
+	}
+	if len(miss.Mandarin.Hints) != 1 || miss.Mandarin.Hints[0].Rule != domain.MandarinEntering || miss.Mandarin.Hints[0].On[0] != "ガク" {
+		t.Errorf("hints = %+v, want the entering-tone rule for ガク", miss.Mandarin.Hints)
+	}
+	if hit := post("学"); !hit.Correct || hit.Mandarin != nil {
+		t.Errorf("right answer = %+v, want no Mandarin hint", hit.Mandarin)
+	}
+}
