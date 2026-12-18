@@ -39,6 +39,12 @@ zone linked from `/etc/localtime` is used, and UTC if that has no known name.
 | `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
 | `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |
 
+## AI assistants
+
+| Flag | Environment | Default | Binary | Description |
+|---|---|---|---|---|
+| `--mcp-enabled` | `MCP_ENABLED` | `false` | both | Lets signed-in learners create tokens on the **AI assistants** page so an assistant can read their progress. Read-only. Guests never get a token. |
+
 ## AI features
 
 All AI features are off while `GEMINI_API_KEY` is empty. Who may use them is

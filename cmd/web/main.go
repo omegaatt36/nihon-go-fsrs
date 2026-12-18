@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
@@ -41,6 +42,7 @@ var (
 	coursesDir         string
 	coursesUserID      int64
 	localUserID        int64
+	mcpEnabled         bool
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -87,6 +89,12 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AIMnemonic:  dailyMnemonic,
 		domain.AIRolePlay:  dailyRolePlay,
 	}
+	var accessTokens *accesstoken.Service
+	if mcpEnabled {
+		if accessTokens, err = accesstoken.New(store); err != nil {
+			return fmt.Errorf("set up access tokens: %w", err)
+		}
+	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
 		Quiz:                 quizzes.Kana,
@@ -125,6 +133,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AudioPackFiles:       loaded.AudioFiles,
 		AudioPackAttribution: loaded.AudioAttribution,
 		AudioPackClips:       loaded.AudioPackClips,
+		AccessTokens:         accessTokens,
 	}))
 
 	return coord.Run(ctx)
@@ -261,6 +270,12 @@ func flags() []cli.Flag {
 			Sources:     cli.EnvVars("LOCAL_USER_ID"),
 			Destination: &localUserID,
 			Usage:       "sign every visitor into this account with one tap, no Telegram needed (0 = off); anyone who can reach the server gets in, so bind to localhost or put your own sign-in in front",
+		},
+		&cli.BoolFlag{
+			Name:        "mcp-enabled",
+			Sources:     cli.EnvVars("MCP_ENABLED"),
+			Destination: &mcpEnabled,
+			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
 		},
 		&cli.StringFlag{
 			Name:        "db-path",

@@ -19,6 +19,7 @@
   import Preferences from './views/Preferences.svelte';
   import Quiz from './views/Quiz.svelte';
   import Reminder from './views/Reminder.svelte';
+  import Agents from './views/Agents.svelte';
   import Review from './views/Review.svelte';
   import RolePlay from './views/RolePlay.svelte';
   import Reading from './views/Reading.svelte';
@@ -119,6 +120,7 @@
     {:else if screen.view === 'courses'}<Courses data={screen.data} />
     {:else if screen.view === 'course'}<Course data={screen.data} />
     {:else if screen.view === 'reminder'}<Reminder data={screen.data} />
+    {:else if screen.view === 'agents'}<Agents data={screen.data} />
     {:else if screen.view === 'admin'}<Admin data={screen.data} />
     {:else if screen.view === 'about'}<About data={screen.data} />
     {:else if screen.view === 'live'}<Live data={screen.data} />

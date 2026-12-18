@@ -23,6 +23,10 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, da
 		if view.status != 0 {
 			w.WriteHeader(view.status)
 		}
+	case agentsView:
+		if view.status != 0 {
+			w.WriteHeader(view.status)
+		}
 	case coursesView:
 		if view.status != 0 {
 			w.WriteHeader(view.status)
@@ -72,6 +76,10 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/api/course", h.handleCourse)
 	mux.HandleFunc("POST /ui/api/course/current", h.handleCourseCurrent)
 	mux.HandleFunc("POST /ui/api/course/delete", h.handleCourseDelete)
+	if h.accessTokens != nil {
+		mux.HandleFunc("GET /ui/api/agents", h.handleAgents)
+		mux.HandleFunc("POST /ui/api/agents", h.handleAgentsSave)
+	}
 	if h.corrections != nil {
 		mux.HandleFunc("POST /ui/api/corrections", h.handleCorrectionSave)
 		mux.HandleFunc("POST /ui/api/corrections/delete", h.handleCorrectionDelete)
