@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -28,8 +29,22 @@ type agentsView struct {
 	NewToken string
 	Error    string
 	// Guest is set for a guest account, which cannot hold tokens.
-	Guest  bool
+	Guest bool
+	// ServerURL is the MCP endpoint to add as a connector; empty while OAuth
+	// is off, as the server does not know its public address then.
+	ServerURL string
+	// Apps are the AI apps the learner allowed through OAuth, one row per
+	// app however many times it signed in.
+	Apps   []agentAppView
 	status int
+}
+
+type agentAppView struct {
+	ClientID    string
+	Name        string
+	Host        string
+	ConnectedAt time.Time
+	LastUsedAt  time.Time
 }
 
 type agentTokenView struct {
@@ -95,6 +110,22 @@ func (h *Handler) handleAgentsSave(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "failed to revoke access token", "user_id", userID, "error", err)
 			view.Error, view.status = localeText(r, "Could not revoke the token. Please try again.", "無法撤銷權杖，請再試一次。"), http.StatusInternalServerError
 		}
+	case "disconnect":
+		if h.oauth == nil {
+			renderError(w, r, http.StatusBadRequest, "unknown action")
+			return
+		}
+		clientID := r.Form.Get("client_id")
+		deleted, err := h.oauth.service.Disconnect(r.Context(), userID, clientID)
+		switch {
+		case err != nil:
+			slog.ErrorContext(r.Context(), "failed to disconnect oauth client", "user_id", userID, "client_id", clientID, "error", err)
+			view.Error, view.status = localeText(r, "Could not disconnect the app. Please try again.", "無法中斷這個 App 的連線，請再試一次。"), http.StatusInternalServerError
+		case !deleted:
+			view.Error, view.status = localeText(r, "That app is no longer connected.", "這個 App 已經沒有連線。"), http.StatusNotFound
+		default:
+			slog.InfoContext(r.Context(), "oauth client disconnected", "user_id", userID, "client_id", clientID)
+		}
 	default:
 		renderError(w, r, http.StatusBadRequest, "unknown action")
 		return
@@ -117,10 +148,48 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 			})
 		}
 	}
+	if h.oauth != nil {
+		view.ServerURL = h.oauth.service.Resource()
+		if !view.Guest {
+			grants, err := h.oauth.service.Grants(r.Context(), userID, time.Now())
+			if err != nil {
+				slog.ErrorContext(r.Context(), "failed to list oauth grants", "user_id", userID, "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				return
+			}
+			view.Apps = connectedApps(grants)
+		}
+	}
 	if err := h.render(w, r, "agents", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render agents page", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+// connectedApps folds grants into one row per app, newest first. An app that
+// signed in twice keeps its first connection date and its latest use.
+func connectedApps(grants []domain.OAuthGrant) []agentAppView {
+	var apps []agentAppView
+	index := map[string]int{}
+	for _, g := range grants {
+		i, seen := index[g.ClientID]
+		if !seen {
+			host := g.ClientID
+			if u, err := url.Parse(g.ClientID); err == nil {
+				host = u.Host
+			}
+			index[g.ClientID] = len(apps)
+			apps = append(apps, agentAppView{ClientID: g.ClientID, Name: g.ClientName, Host: host, ConnectedAt: g.CreatedAt, LastUsedAt: g.LastUsedAt})
+			continue
+		}
+		if g.CreatedAt.Before(apps[i].ConnectedAt) {
+			apps[i].ConnectedAt = g.CreatedAt
+		}
+		if g.LastUsedAt.After(apps[i].LastUsedAt) {
+			apps[i].LastUsedAt = g.LastUsedAt
+		}
+	}
+	return apps
 }
 
 func optionalTime(t time.Time) *time.Time {
