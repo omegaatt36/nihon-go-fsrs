@@ -238,6 +238,8 @@
   "home.day.complete": "今天的目標已達成",
   "home.day.count": "完成 {done} / {total} 項",
   "home.day.exchange": "和對方各說至少一句",
+  "home.day.lesson.catchUpDetail": "第 {lesson} 課還有 {count} 個字沒練過",
+  "home.day.lesson.catchUpVolumeDetail": "第 {volume} 冊第 {lesson} 課還有 {count} 個字沒練過",
   "home.day.lesson.grammar": "本課文法",
   "home.day.lesson.grammarDetail": "填空練習本課句型",
   "home.day.lesson.order": "句子排序",

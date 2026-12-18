@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
   import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
-  import type { CourseTrack, HomeData, LessonStep, Track } from '../models';
+  import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
 
   // quiet leaves the main button to another action on the screen, such as an unfinished round;
@@ -35,17 +35,27 @@
   function lessonStep(c: CourseTrack, step: LessonStep): Step {
     const left = Math.max(step.Goal - step.Count, 1);
     const drill = (href: string) => () => app.start(href, 'push', left);
+    const back = step.CatchUp;
     const runs: Record<LessonStep['Kind'], () => unknown> = {
-      words: drill(courseHref(app.settings, c.ID, c.CurrentLesson, true)),
+      words: drill(back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true)),
       grammar: drill(courseGrammarHref(c.ID, c.CurrentLesson, true)),
       sentences: drill(courseSentenceHref(c.ID, c.CurrentLesson, true)),
       order: drill(courseOrderHref(c.ID, c.CurrentLesson, true)),
       rolePlay: () => app.go(`/ui/role-play?course=${c.ID}`).then(() => {}),
     };
-    const detail = step.Kind === 'words'
-      ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
-      : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);
+    const detail = back
+      ? catchUpDetail(c, back)
+      : step.Kind === 'words'
+        ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
+        : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);
     return { name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal, run: runs[step.Kind] };
+  }
+
+  // Another volume's lesson names its volume; this volume's needs only its number.
+  function catchUpDetail(c: CourseTrack, back: CatchUp): string {
+    return back.Course !== c.ID && back.Volume > 0
+      ? app.t('home.day.lesson.catchUpVolumeDetail', { volume: back.Volume, lesson: back.Lesson, count: back.Unmet })
+      : app.t('home.day.lesson.catchUpDetail', { lesson: back.Lesson, count: back.Unmet });
   }
 
   // Review closes a lesson day; cards that came due during it are counted too.

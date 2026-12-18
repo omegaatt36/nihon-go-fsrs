@@ -141,7 +141,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p wordProgress
 		v := courseTrack(s, p)
 		v.CanDo = c.CanDo(v.CurrentLesson, p.isLearned, knowsSentence)
 		if day != nil {
-			v.Today = h.lessonPath(c, v.CurrentLesson, day, rolePlay)
+			v.Today = catchUpWords(h.lessonPath(c, v.CurrentLesson, day, rolePlay), s, p, day)
 		}
 		t := trackView{ID: courseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
 		if len(s.Volumes) > 1 {
