@@ -112,12 +112,17 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 	set := kanjiSetOf(r.URL.Query().Get("set"))
 	now := time.Now()
 	pick := h.scheduler.KanjiPicker(r.Context(), userID, direction, now)
+	poolSet := set
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// A retry link names its kanji; widen to every level so it is always found.
-		set = domain.SetAllWords
+		set, poolSet = domain.SetAllWords, domain.SetAllWords
 		pick = practice.FocusKanjiPicker(focus)
+	} else if scope, ok := h.textbookScope(r.Context(), userID); ok && len(scope.kanji) > 0 {
+		// A textbook focus drills the kanji its words have taught, at any level.
+		poolSet = domain.SetAllWords
+		pick = scopedPick(func(k domain.Kanji) bool { return scope.kanji[k.Char] }, pick)
 	}
-	q, ok := h.kanjiQuiz.Generate(direction, set, pick)
+	q, ok := h.kanjiQuiz.Generate(direction, poolSet, pick)
 	if !ok {
 		if h.planSpent(r, userID, now) {
 			h.renderPlanUnavailable(w, r)
@@ -126,7 +131,9 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 		}
 		return
 	}
-	if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(q, kanjiNextHref(direction, set), false)); err != nil {
+	view := kanjiQuestionView(q, kanjiNextHref(direction, set), false)
+	view.Set = set
+	if err := h.render(w, r, "kanji_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}

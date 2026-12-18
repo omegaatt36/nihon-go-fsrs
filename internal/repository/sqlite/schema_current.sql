@@ -128,6 +128,8 @@ CREATE TABLE IF NOT EXISTS course_lessons (
     course_id INTEGER NOT NULL,
     number    INTEGER NOT NULL,
     title     TEXT    NOT NULL,
+    verb_forms      TEXT NOT NULL DEFAULT '', -- space-separated drill form names
+    adjective_forms TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (course_id, number)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS course_entries (
