@@ -429,3 +429,41 @@ func TestClientResolverOnlyFetchesAllowedHosts(t *testing.T) {
 		t.Errorf("resolve after the cache lapsed = %v with %d fetches; want a refetch", err, fetched)
 	}
 }
+
+func TestAgentsPageListsAndDisconnectsApps(t *testing.T) {
+	h, routes, _ := newOAuthTestHandler(t)
+	for range 2 {
+		code := consent(t, routes, "allow").Query().Get("code")
+		if status, body := tokenRequest(t, routes, url.Values{
+			"grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {testCodeVerifier},
+			"client_id": {testClientID}, "redirect_uri": {testRedirectURI},
+		}); status != http.StatusOK {
+			t.Fatalf("code exchange = %d %v", status, body)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	h.handleAgents(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/agents", nil))
+	page := decodeEnvelope[agentsView](t, rec).Data
+	if page.ServerURL != testPublicURL+mcpPath || len(page.Apps) != 1 || page.Apps[0].Name != "Claude" || page.Apps[0].Host != "claude.ai" {
+		t.Fatalf("agents page = %+v; want the server URL and Claude listed once", page)
+	}
+	if len(page.Tokens) != 0 {
+		t.Errorf("agents page lists the app's access tokens as personal tokens: %+v", page.Tokens)
+	}
+
+	rec = postAgents(h, url.Values{"action": {"disconnect"}, "client_id": {testClientID}})
+	if page := decodeEnvelope[agentsView](t, rec).Data; rec.Code != http.StatusOK || len(page.Apps) != 0 {
+		t.Fatalf("disconnect = %d %+v; want no apps left", rec.Code, page)
+	}
+	if rec := postAgents(h, url.Values{"action": {"disconnect"}, "client_id": {testClientID}}); rec.Code != http.StatusNotFound {
+		t.Errorf("second disconnect = %d, want 404", rec.Code)
+	}
+}
+
+func TestAgentsDisconnectNeedsOAuth(t *testing.T) {
+	h, _ := newAgentsTestHandler(t)
+	if rec := postAgents(h, url.Values{"action": {"disconnect"}, "client_id": {testClientID}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("disconnect without OAuth = %d, want 400", rec.Code)
+	}
+}

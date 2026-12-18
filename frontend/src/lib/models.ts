@@ -570,11 +570,22 @@ export interface AgentTokenData {
   LastUsedAt?: string;
 }
 
+export interface AgentAppData {
+  ClientID: string;
+  Name: string;
+  Host: string;
+  ConnectedAt: string;
+  LastUsedAt: string;
+}
+
 export interface AgentsData {
   Tokens: AgentTokenData[] | null;
   NewToken: string;
   Error: string;
   Guest: boolean;
+  /** The MCP address to add as a connector; empty while sign-in for apps is off. */
+  ServerURL: string;
+  Apps: AgentAppData[] | null;
 }
 
 export interface ReminderData {
