@@ -17,11 +17,13 @@
   let picked = $state<number | null>(null);
   let correct = $state(0);
   let showPrompt = $state(false);
+  let settled = $state(false);
   const drillable = $derived(nextLineQuestions(lines).length > 0);
   const question = $derived(questions[at]);
 
   function startShadow(): void {
     at = 0;
+    settled = false;
     mode = 'shadow';
   }
 
@@ -87,15 +89,16 @@
     {@const line = lines[at]}
     <p class="hint">{app.t('course.dialogueLineOf', { n: at + 1, total: lines.length })} · {who(line)}</p>
     {#key at}
-      <Shadowing text={line.JA} audio={line.Audio ?? ''} />
+      <Shadowing text={line.JA} audio={line.Audio ?? ''} bind:settled />
     {/key}
     {#if line.ZH}<p class="muted">{line.ZH}</p>{/if}
     <div class="dialogue-actions">
-      <button type="button" class="btn" disabled={at === 0} onclick={() => at--}>{app.t('course.dialoguePrev')}</button>
+      <button type="button" class="btn" disabled={at === 0} onclick={() => { at--; settled = false; }}>{app.t('course.dialoguePrev')}</button>
+      <!-- Recording is the main step of each line; moving on takes over once it is settled. -->
       {#if at + 1 < lines.length}
-        <button type="button" class="btn primary" onclick={() => at++}>{app.t('course.dialogueNextLine')}</button>
+        <button type="button" class="btn" class:primary={settled} onclick={() => { at++; settled = false; }}>{app.t('course.dialogueNextLine')}</button>
       {:else}
-        <button type="button" class="btn primary" onclick={close}>{app.t('course.dialogueDone')}</button>
+        <button type="button" class="btn" class:primary={settled} onclick={close}>{app.t('course.dialogueDone')}</button>
       {/if}
     </div>
     <button type="button" class="btn ghost small" onclick={close}>{app.t('course.dialogueBack')}</button>

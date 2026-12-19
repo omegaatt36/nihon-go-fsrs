@@ -58,6 +58,10 @@
   }
 </script>
 
+{#snippet said(text: string)}
+  <p class="small review-said"><span class="muted">{app.t('review.correction.saidLabel')}</span> <span class="bad-text"><span aria-hidden="true">✗ </span><span lang={app.targetLang}>{text}</span></span></p>
+{/snippet}
+
 <h2>{app.t('review.title')}</h2>
 <p class="muted center small">{app.t('review.subtitle')}</p>
 
@@ -69,7 +73,7 @@
       {#each suggestions as s (s.ID)}
         <li>
           <p class="muted small">{app.t('review.suggestion.from', { source: s.Source })}</p>
-          {#if s.Said}<p class="muted small" lang={app.targetLang}>{app.t('review.correction.said', { text: s.Said })}</p>{/if}
+          {#if s.Said}{@render said(s.Said)}{/if}
           <p class="review-correction-ja" lang={app.targetLang}>{s.JA}</p>
           <p class="small">{s.ZH}</p>
           {#if s.Note}<p class="hint small">{s.Note}</p>{/if}
@@ -103,7 +107,7 @@
       <ul class="review-corrections">
         {#each corrections as c (c.ID)}
           <li>
-            <p class="muted small" lang={app.targetLang}>{app.t('review.correction.said', { text: c.Said })}</p>
+            {@render said(c.Said)}
             <p class="review-correction-ja" lang={app.targetLang}>{c.JA}</p>
             <p class="small">{c.ZH}</p>
             {#if c.Note}<p class="hint small">{c.Note}</p>{/if}
