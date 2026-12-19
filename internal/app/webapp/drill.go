@@ -25,7 +25,8 @@ type drill struct {
 	// answer scores POST /ui/answer; queue sends the learner back to the review queue.
 	answer func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, queue bool)
 	// askable returns which item keys the learner can be asked now. Content
-	// that lives in the learner's own rows is loaded once per call.
+	// that lives in the learner's own rows is loaded once per call; built-in
+	// content is indexed once at startup.
 	askable func(h *Handler, ctx context.Context, userID int64) func(key string) bool
 	// ask renders the question for one item, linking on to nextHref.
 	ask func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, key, nextHref string, queue bool)
@@ -58,9 +59,8 @@ var clozeDrill = drill{
 	quiz:   (*Handler).handleClozeQuiz,
 	answer: (*Handler).handleClozeAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(string) bool {
-		keys := keySet(h.clozePoolKeys[domain.SetAllWords])
 		return func(key string) bool {
-			_, ok := keys[key]
+			_, ok := h.clozeKeys[key]
 			return ok
 		}
 	},

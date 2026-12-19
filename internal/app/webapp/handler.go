@@ -91,7 +91,9 @@ type Handler struct {
 	adjectivePoolKeys map[domain.WordSet][]string
 	particlePoolKeys  map[domain.WordSet][]string
 	clozePoolKeys     map[domain.WordSet][]string
-	kanjiPoolKeys     map[domain.WordSet][]string
+	// clozeKeys indexes every cloze sentence for the cloze drill's askable check.
+	clozeKeys     map[string]struct{}
+	kanjiPoolKeys map[domain.WordSet][]string
 
 	// dueResolves reports whether some pool still contains the item; it filters stale due
 	// rows on read and unknown (forged) keys on write.
@@ -334,6 +336,7 @@ func newHandler(p Params) (*Handler, error) {
 		adjectivePoolKeys:    adjectivePoolKeys,
 		particlePoolKeys:     particlePoolKeys,
 		clozePoolKeys:        clozePoolKeys,
+		clozeKeys:            keySet(clozePoolKeys[domain.SetAllWords]),
 		kanjiPoolKeys:        kanjiPoolKeys,
 		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
