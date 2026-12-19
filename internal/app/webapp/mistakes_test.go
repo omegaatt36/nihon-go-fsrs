@@ -14,7 +14,7 @@ import (
 func TestMistakesRoundOrder(t *testing.T) {
 	now := time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC)
 	m := mistakes{
-		corrections: []domain.Correction{{JA: "新しい文です。"}, {JA: "古い文です。"}},
+		corrections: []domain.Correction{{Target: "新しい文です。"}, {Target: "古い文です。"}},
 		missed: map[domain.ItemKind][]domain.Progress{
 			domain.ItemVocab: {
 				{ItemKind: domain.ItemVocab, ItemKey: "猫\tねこ", Direction: "kanji_reading", Wrong: 2, LastSeen: now},
@@ -52,7 +52,7 @@ func TestMistakesNotebookRoundAsksEachItemOnce(t *testing.T) {
 	ctx := context.Background()
 	h, store := newTestHandlerWithStore(t)
 	decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {testCheckCourseJSON}}))
-	saved, err := store.SaveCorrection(ctx, 0, domain.Correction{Said: "田中さんは学生ます。", JA: "田中さんは学生です。", ZH: "田中先生是學生。", Note: "名詞後面用です。", Created: time.Now()})
+	saved, err := store.SaveCorrection(ctx, 0, domain.Correction{Said: "田中さんは学生ます。", Target: "田中さんは学生です。", Meaning: "田中先生是學生。", Note: "名詞後面用です。", Created: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestMistakesNotebookRoundAsksEachItemOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{saved.JA, student}; strings.Join(asked, "|") != strings.Join(want, "|") {
+	if want := []string{saved.Target, student}; strings.Join(asked, "|") != strings.Join(want, "|") {
 		t.Errorf("asked %q, want %q", asked, want)
 	}
 

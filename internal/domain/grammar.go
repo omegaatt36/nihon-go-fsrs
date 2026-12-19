@@ -54,12 +54,12 @@ type GrammarPoint struct {
 
 // GrammarBlank is a sentence with the point's form cut out.
 type GrammarBlank struct {
-	JA     string
-	ZH     string
-	Before string
-	Blank  string
-	After  string
-	Lesson int
+	Target  string
+	Meaning string
+	Before  string
+	Blank   string
+	After   string
+	Lesson  int
 	// Repeat marks a sentence that blanks to an earlier one's frame with the
 	// same translation (それは何ですか。 after あれは何ですか。, both 那個是什麼？).
 	// The drill asks only the earlier one, and accepts either blank for it.
@@ -228,15 +228,15 @@ func (gc *GrammarCatalog) CourseGrammar(c Course, through int, only bool) []Cour
 		seen := map[string]bool{}
 		frames := map[string]bool{}
 		for _, e := range lessons[p.Lesson].Examples {
-			ja, zh := strings.TrimSpace(e.JA), strings.TrimSpace(e.ZH)
-			if ja == "" || zh == "" || seen[ja] {
+			target, meaning := strings.TrimSpace(e.Target), strings.TrimSpace(e.Meaning)
+			if target == "" || meaning == "" || seen[target] {
 				continue
 			}
-			if before, blank, after, ok := p.Blank(ja); ok {
-				seen[ja] = true
-				frame := before + "\x00" + after + "\x00" + zh
+			if before, blank, after, ok := p.Blank(target); ok {
+				seen[target] = true
+				frame := before + "\x00" + after + "\x00" + meaning
 				g.Examples = append(g.Examples, GrammarBlank{
-					JA: ja, ZH: zh, Before: before, Blank: blank, After: after, Lesson: p.Lesson, Repeat: frames[frame],
+					Target: target, Meaning: meaning, Before: before, Blank: blank, After: after, Lesson: p.Lesson, Repeat: frames[frame],
 				})
 				frames[frame] = true
 			}

@@ -12,9 +12,9 @@ func grammarFixture() domain.CourseGrammar {
 	c := domain.Course{ID: 3, Title: "Sample Japanese 1", Lessons: []domain.CourseLesson{{
 		Number: 2,
 		Examples: []domain.CourseExample{
-			{JA: "これは机です。", ZH: "這是桌子。"},
-			{JA: "それは本です。", ZH: "那是書。"},
-			{JA: "あれは車です。", ZH: "那是車子。"},
+			{Target: "これは机です。", Meaning: "這是桌子。"},
+			{Target: "それは本です。", Meaning: "那是書。"},
+			{Target: "あれは車です。", Meaning: "那是車子。"},
 		},
 	}}}
 	for _, g := range testutil.GrammarCatalog().CourseGrammar(c, 2, true) {

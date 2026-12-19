@@ -27,8 +27,8 @@ func (h *Handler) handleCorrectionSave(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	c := domain.Correction{
 		Said:    strings.TrimSpace(r.PostFormValue("said")),
-		JA:      strings.TrimSpace(r.PostFormValue("ja")),
-		ZH:      strings.TrimSpace(r.PostFormValue("zh")),
+		Target:  strings.TrimSpace(r.PostFormValue("ja")),
+		Meaning: strings.TrimSpace(r.PostFormValue("zh")),
 		Note:    strings.TrimSpace(r.PostFormValue("note")),
 		Created: time.Now(),
 	}

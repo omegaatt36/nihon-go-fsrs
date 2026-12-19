@@ -14,10 +14,10 @@ const SentenceCompose = "zh_ja"
 // where it sits in the learner's course. A saved correction is one too, with
 // Course 0.
 type CourseSentence struct {
-	JA     string
-	ZH     string
-	Course int64
-	Lesson int
+	Target  string
+	Meaning string
+	Course  int64
+	Lesson  int
 	// Wrong is a version the learner once said instead, offered as a wrong
 	// option; empty for a textbook sentence.
 	Wrong string
@@ -25,7 +25,7 @@ type CourseSentence struct {
 
 // ItemKey returns the sentence's progress key.
 func (s CourseSentence) ItemKey() string {
-	return s.JA
+	return s.Target
 }
 
 // Sentences returns the course's translated example sentences for every lesson
@@ -38,12 +38,12 @@ func (c Course) Sentences(through int, only bool) []CourseSentence {
 			continue
 		}
 		for _, e := range l.Examples {
-			ja, zh := strings.TrimSpace(e.JA), strings.TrimSpace(e.ZH)
-			if ja == "" || zh == "" || seen[ja] {
+			target, meaning := strings.TrimSpace(e.Target), strings.TrimSpace(e.Meaning)
+			if target == "" || meaning == "" || seen[target] {
 				continue
 			}
-			seen[ja] = true
-			out = append(out, CourseSentence{JA: ja, ZH: zh, Course: c.ID, Lesson: l.Number})
+			seen[target] = true
+			out = append(out, CourseSentence{Target: target, Meaning: meaning, Course: c.ID, Lesson: l.Number})
 		}
 	}
 	return out

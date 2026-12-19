@@ -44,7 +44,7 @@ func TestParseCourseDialogue(t *testing.T) {
 		t.Errorf("dialogue = %+v, want %+v trimmed and in order", c.Lessons[0].Dialogue, want)
 	}
 	built := (*VocabIndex)(nil).BuildCourse(c)
-	if got := built.Lessons[0].Dialogue; len(got) != 2 || got[0] != (CourseLine{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}) {
+	if got := built.Lessons[0].Dialogue; len(got) != 2 || got[0] != (CourseLine{Speaker: "A", Target: "こんにちは。", Meaning: "午安。"}) {
 		t.Errorf("built dialogue = %+v, want the parsed lines", got)
 	}
 }
@@ -128,7 +128,7 @@ func TestBuildCourseAndKeys(t *testing.T) {
 	if c.Title != "x" || c.CurrentLesson != 1 || c.Lessons[0].Entries[1].ItemKey != "" {
 		t.Fatalf("course = %+v, want lesson 1 current and the unknown word unmatched", c)
 	}
-	if c.Lessons[0].Entries[0].POS != "代名詞" || c.Lessons[0].Examples[0] != (CourseExample{JA: "私です。", ZH: "是我。"}) {
+	if c.Lessons[0].Entries[0].POS != "代名詞" || c.Lessons[0].Examples[0] != (CourseExample{Target: "私です。", Meaning: "是我。"}) {
 		t.Errorf("lesson 1 = %+v, want pos and examples kept", c.Lessons[0])
 	}
 	if got, want := c.CourseKeys(2, false), []string{"私\tわたし", "ぬえぽ\tぬえぽ", "学生\tがくせい"}; !slices.Equal(got, want) {
@@ -270,14 +270,14 @@ func TestExtraVerbsConjugate(t *testing.T) {
 
 func TestCourseSentences(t *testing.T) {
 	c := Course{ID: 7, Lessons: []CourseLesson{
-		{Number: 1, Examples: []CourseExample{{JA: "私は学生です。", ZH: "我是學生。"}, {JA: "はい。", ZH: ""}, {JA: " 私は学生です。 ", ZH: "重複"}}},
-		{Number: 2, Examples: []CourseExample{{JA: "これは本です。", ZH: "這是書。"}}},
-		{Number: 3, Examples: []CourseExample{{JA: "あれは雑誌です。", ZH: "那是雜誌。"}}},
+		{Number: 1, Examples: []CourseExample{{Target: "私は学生です。", Meaning: "我是學生。"}, {Target: "はい。", Meaning: ""}, {Target: " 私は学生です。 ", Meaning: "重複"}}},
+		{Number: 2, Examples: []CourseExample{{Target: "これは本です。", Meaning: "這是書。"}}},
+		{Number: 3, Examples: []CourseExample{{Target: "あれは雑誌です。", Meaning: "那是雜誌。"}}},
 	}}
 	got := c.Sentences(2, false)
 	want := []CourseSentence{
-		{JA: "私は学生です。", ZH: "我是學生。", Course: 7, Lesson: 1},
-		{JA: "これは本です。", ZH: "這是書。", Course: 7, Lesson: 2},
+		{Target: "私は学生です。", Meaning: "我是學生。", Course: 7, Lesson: 1},
+		{Target: "これは本です。", Meaning: "這是書。", Course: 7, Lesson: 2},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Sentences(2) = %v, want %v", got, want)

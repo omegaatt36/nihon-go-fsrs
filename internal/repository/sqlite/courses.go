@@ -69,14 +69,14 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c domain.Course, r
 		for i, e := range l.Examples {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO course_examples(course_id, lesson_number, position, ja, zh) VALUES(?,?,?,?,?)`,
-				id, l.Number, i, e.JA, e.ZH); err != nil {
+				id, l.Number, i, e.Target, e.Meaning); err != nil {
 				return 0, fmt.Errorf("sqlite: insert course example: %w", err)
 			}
 		}
 		for i, d := range l.Dialogue {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO course_dialogue(course_id, lesson_number, position, speaker, ja, zh) VALUES(?,?,?,?,?,?)`,
-				id, l.Number, i, d.Speaker, d.JA, d.ZH); err != nil {
+				id, l.Number, i, d.Speaker, d.Target, d.Meaning); err != nil {
 				return 0, fmt.Errorf("sqlite: insert course dialogue: %w", err)
 			}
 		}
@@ -205,7 +205,7 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bo
 			number int
 			e      domain.CourseExample
 		)
-		if err := examples.Scan(&number, &e.JA, &e.ZH); err != nil {
+		if err := examples.Scan(&number, &e.Target, &e.Meaning); err != nil {
 			return domain.Course{}, false, fmt.Errorf("sqlite: scan course example: %w", err)
 		}
 		if i, ok := index[number]; ok {
@@ -227,7 +227,7 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (domain.Course, bo
 			number int
 			d      domain.CourseLine
 		)
-		if err := dialogue.Scan(&number, &d.Speaker, &d.JA, &d.ZH); err != nil {
+		if err := dialogue.Scan(&number, &d.Speaker, &d.Target, &d.Meaning); err != nil {
 			return domain.Course{}, false, fmt.Errorf("sqlite: scan course dialogue: %w", err)
 		}
 		if i, ok := index[number]; ok {

@@ -18,7 +18,7 @@ func (s *Store) SaveCorrection(ctx context.Context, userID int64, c domain.Corre
 		`INSERT INTO corrections(user_id, said, ja, zh, note, created_at) VALUES(?,?,?,?,?,?)
 		 ON CONFLICT(user_id, ja) DO UPDATE SET said=excluded.said, zh=excluded.zh, note=excluded.note
 		 RETURNING id, created_at`,
-		userID, c.Said, c.JA, c.ZH, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
+		userID, c.Said, c.Target, c.Meaning, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
 	if err != nil {
 		return domain.Correction{}, fmt.Errorf("sqlite: save correction: %w", err)
 	}
@@ -39,7 +39,7 @@ func (s *Store) Corrections(ctx context.Context, userID int64) ([]domain.Correct
 	for rows.Next() {
 		var c domain.Correction
 		var created string
-		if err := rows.Scan(&c.ID, &c.Said, &c.JA, &c.ZH, &c.Note, &created); err != nil {
+		if err := rows.Scan(&c.ID, &c.Said, &c.Target, &c.Meaning, &c.Note, &created); err != nil {
 			return nil, fmt.Errorf("sqlite: scan correction: %w", err)
 		}
 		if c.Created, err = parseTime(created); err != nil {

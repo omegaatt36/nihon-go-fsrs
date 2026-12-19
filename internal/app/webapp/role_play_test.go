@@ -253,7 +253,7 @@ func TestCourseVocabulary(t *testing.T) {
 		{Number: 1, Entries: []domain.CourseEntry{{Word: "私", Reading: "わたし", ItemKey: "私\tわたし"}}},
 		{
 			Number: 2, Entries: []domain.CourseEntry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}, {Word: "ピアノ", Meaning: "鋼琴"}},
-			Examples: []domain.CourseExample{{JA: "私は学生です。"}},
+			Examples: []domain.CourseExample{{Target: "私は学生です。"}},
 		},
 		{Number: 3, Entries: []domain.CourseEntry{{Word: "先生", Reading: "せんせい", ItemKey: "先生\tせんせい"}}},
 	}}
@@ -297,7 +297,7 @@ func withDialogueCourse(t *testing.T, h *Handler, dialogue []domain.CourseLine) 
 
 func TestRolePlayLessonDialogueScene(t *testing.T) {
 	h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
-	id := withDialogueCourse(t, h, []domain.CourseLine{{Speaker: "A", JA: "学生ですか。"}, {Speaker: "B", JA: "はい、学生です。"}, {JA: "そうですか。"}})
+	id := withDialogueCourse(t, h, []domain.CourseLine{{Speaker: "A", Target: "学生ですか。"}, {Speaker: "B", Target: "はい、学生です。"}, {Target: "そうですか。"}})
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=lesson_dialogue", nil))
@@ -326,7 +326,7 @@ func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
 		want     int
 	}{
 		{"without a textbook", nil, false, http.StatusBadRequest},
-		{"one line only", []domain.CourseLine{{JA: "こんにちは。"}}, true, http.StatusNotFound},
+		{"one line only", []domain.CourseLine{{Target: "こんにちは。"}}, true, http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

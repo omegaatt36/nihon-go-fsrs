@@ -306,7 +306,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, c := range m.corrections {
 		view.Corrections = append(view.Corrections, reviewCorrectionView{
-			ID: c.ID, Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note,
+			ID: c.ID, Said: c.Said, JA: c.Target, ZH: c.Meaning, Note: c.Note,
 			RetryHref: reviewRetryHref(domain.ItemSentence, c.Sentence().ItemKey(), "", false),
 		})
 	}

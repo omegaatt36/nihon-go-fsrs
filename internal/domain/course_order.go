@@ -344,7 +344,7 @@ func longestWord(s string, words map[string]bool) string {
 
 // ItemKey returns the sentence's progress key.
 func (o CourseOrder) ItemKey() string {
-	return o.JA
+	return o.Target
 }
 
 // Orders returns the course's sentences that cut cleanly into chunks, for
@@ -359,7 +359,7 @@ func (c Course) Orders(through int, only bool, extraWords ...map[string]bool) []
 	}
 	var out []CourseOrder
 	for _, s := range c.Sentences(through, only) {
-		if chunks, ok := OrderChunks(s.JA, words); ok {
+		if chunks, ok := OrderChunks(s.Target, words); ok {
 			out = append(out, CourseOrder{CourseSentence: s, Chunks: chunks})
 		}
 	}

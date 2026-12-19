@@ -48,18 +48,18 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 	lessons := map[int]bool{}
 	for _, o := range orders {
 		lessons[o.Lesson] = true
-		if strings.Join(o.Chunks, "") != o.JA {
-			t.Errorf("chunks %q do not rejoin to %q", o.Chunks, o.JA)
+		if strings.Join(o.Chunks, "") != o.Target {
+			t.Errorf("chunks %q do not rejoin to %q", o.Chunks, o.Target)
 		}
 		if len(o.Chunks) < orderMinChunks || len(o.Chunks) > orderMaxChunks {
-			t.Errorf("%q has %d chunks", o.JA, len(o.Chunks))
+			t.Errorf("%q has %d chunks", o.Target, len(o.Chunks))
 		}
 		for _, chunk := range o.Chunks {
 			if chunk == "" || strings.HasPrefix(chunk, "、") {
-				t.Errorf("%q has a bad chunk %q", o.JA, chunk)
+				t.Errorf("%q has a bad chunk %q", o.Target, chunk)
 			}
 		}
-		if o.ItemKey() != o.JA || o.ZH == "" || o.Course != 7 {
+		if o.ItemKey() != o.Target || o.Meaning == "" || o.Course != 7 {
 			t.Errorf("order %+v", o)
 		}
 	}

@@ -39,11 +39,11 @@ func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.F
 			Minutes: 1,
 		}
 		for _, ex := range r.Lesson.Examples {
-			if h.catalog.ExampleAudio(ex.JA) == "" {
+			if h.catalog.ExampleAudio(ex.Target) == "" {
 				continue
 			}
-			a.Sentences = append(a.Sentences, []domain.RubySegment{{Text: ex.JA}})
-			a.Translations = append(a.Translations, ex.ZH)
+			a.Sentences = append(a.Sentences, []domain.RubySegment{{Text: ex.Target}})
+			a.Translations = append(a.Translations, ex.Meaning)
 		}
 		if len(a.Sentences) == 0 {
 			continue

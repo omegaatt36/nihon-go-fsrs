@@ -23,7 +23,7 @@ func (s *Store) SuggestCard(ctx context.Context, userID int64, c domain.CardSugg
 	defer func() { _ = tx.Rollback() }()
 	var others int
 	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM card_suggestions WHERE user_id=? AND ja<>?`, userID, c.JA).Scan(&others); err != nil {
+		`SELECT COUNT(*) FROM card_suggestions WHERE user_id=? AND ja<>?`, userID, c.Target).Scan(&others); err != nil {
 		return domain.CardSuggestion{}, false, fmt.Errorf("sqlite: count card suggestions: %w", err)
 	}
 	if others >= domain.MaxCardSuggestions {
@@ -34,7 +34,7 @@ func (s *Store) SuggestCard(ctx context.Context, userID int64, c domain.CardSugg
 		`INSERT INTO card_suggestions(user_id, source, said, ja, zh, note, created_at) VALUES(?,?,?,?,?,?,?)
 		 ON CONFLICT(user_id, ja) DO UPDATE SET source=excluded.source, said=excluded.said, zh=excluded.zh, note=excluded.note
 		 RETURNING id, created_at`,
-		userID, c.Source, c.Said, c.JA, c.ZH, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
+		userID, c.Source, c.Said, c.Target, c.Meaning, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
 	if err != nil {
 		return domain.CardSuggestion{}, false, fmt.Errorf("sqlite: save card suggestion: %w", err)
 	}
@@ -84,7 +84,7 @@ func (s *Store) TakeCardSuggestion(ctx context.Context, userID, id int64) (domai
 func scanCardSuggestion(row interface{ Scan(dest ...any) error }) (domain.CardSuggestion, error) {
 	var c domain.CardSuggestion
 	var created string
-	if err := row.Scan(&c.ID, &c.Source, &c.Said, &c.JA, &c.ZH, &c.Note, &created); err != nil {
+	if err := row.Scan(&c.ID, &c.Source, &c.Said, &c.Target, &c.Meaning, &c.Note, &created); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return c, err
 		}

@@ -16,8 +16,8 @@ func testCourse(title string, words ...string) domain.Course {
 			Number: i + 1, Title: "第" + w, Entries: []domain.CourseEntry{
 				{Word: w, Reading: "よみ", Meaning: "意思", POS: "名詞", ItemKey: w + "\tよみ"},
 				{Word: "未收錄", Reading: "みしゅうろく"},
-			}, Examples: []domain.CourseExample{{JA: w + "です。", ZH: "是" + w + "。"}},
-			Dialogue: []domain.CourseLine{{Speaker: "A", JA: w + "ですか。", ZH: "是" + w + "嗎？"}, {Speaker: "B", JA: "はい、" + w + "です。"}},
+			}, Examples: []domain.CourseExample{{Target: w + "です。", Meaning: "是" + w + "。"}},
+			Dialogue: []domain.CourseLine{{Speaker: "A", Target: w + "ですか。", Meaning: "是" + w + "嗎？"}, {Speaker: "B", Target: "はい、" + w + "です。"}},
 		})
 	}
 	return c
@@ -47,10 +47,10 @@ func TestCourseRoundTrip(t *testing.T) {
 	if len(c.Lessons) != 2 || c.Lessons[1].Title != "第二" || c.Lessons[1].Entries[0].ItemKey != "二\tよみ" || c.Lessons[1].Entries[1].Word != "未收錄" {
 		t.Errorf("Course = %+v, want both lessons with entries in order", c)
 	}
-	if c.Lessons[1].Entries[0].POS != "名詞" || len(c.Lessons[1].Examples) != 1 || c.Lessons[1].Examples[0].JA != "二です。" {
+	if c.Lessons[1].Entries[0].POS != "名詞" || len(c.Lessons[1].Examples) != 1 || c.Lessons[1].Examples[0].Target != "二です。" {
 		t.Errorf("lesson 2 = %+v, want pos and the example", c.Lessons[1])
 	}
-	wantDialogue := []domain.CourseLine{{Speaker: "A", JA: "二ですか。", ZH: "是二嗎？"}, {Speaker: "B", JA: "はい、二です。"}}
+	wantDialogue := []domain.CourseLine{{Speaker: "A", Target: "二ですか。", Meaning: "是二嗎？"}, {Speaker: "B", Target: "はい、二です。"}}
 	if !slices.Equal(c.Lessons[1].Dialogue, wantDialogue) {
 		t.Errorf("lesson 2 dialogue = %+v, want %+v", c.Lessons[1].Dialogue, wantDialogue)
 	}
@@ -107,7 +107,7 @@ func TestCourseLessonImportReplacesOnlyThatLesson(t *testing.T) {
 	}
 	c, _, _ := s.Course(ctx, 7, id)
 	if c.CurrentLesson != 1 || len(c.Lessons) != 3 || c.Lessons[0].Entries[0].Word != "一" || c.Lessons[1].Entries[0].Word != "新" || len(c.Lessons[1].Examples) != 1 || c.Lessons[2].Title != "第三" ||
-		len(c.Lessons[1].Dialogue) != 2 || c.Lessons[1].Dialogue[0].JA != "新ですか。" || len(c.Lessons[2].Dialogue) != 0 {
+		len(c.Lessons[1].Dialogue) != 2 || c.Lessons[1].Dialogue[0].Target != "新ですか。" || len(c.Lessons[2].Dialogue) != 0 {
 		t.Errorf("Course = %+v, want lesson 1 kept, lesson 2 replaced and lesson 3 added", c)
 	}
 

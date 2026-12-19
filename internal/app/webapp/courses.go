@@ -322,16 +322,16 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
 		}
 		for _, ex := range l.Examples {
-			ja := strings.TrimSpace(ex.JA)
+			ja := strings.TrimSpace(ex.Target)
 			lv.Examples = append(lv.Examples, courseExampleView{
-				JA:         ex.JA,
-				ZH:         ex.ZH,
-				Understood: strings.TrimSpace(ex.ZH) != "" && knowsSentence(ja),
-				Audio:      h.catalog.ExampleAudio(ex.JA),
+				JA:         ex.Target,
+				ZH:         ex.Meaning,
+				Understood: strings.TrimSpace(ex.Meaning) != "" && knowsSentence(ja),
+				Audio:      h.catalog.ExampleAudio(ex.Target),
 			})
 		}
 		for _, d := range l.Dialogue {
-			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.JA, ZH: d.ZH, Audio: h.catalog.ExampleAudio(d.JA)})
+			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.Target, ZH: d.Meaning, Audio: h.catalog.ExampleAudio(d.Target)})
 		}
 		for _, e := range l.Entries {
 			key := e.Key()

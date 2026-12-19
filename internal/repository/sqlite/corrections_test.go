@@ -13,18 +13,18 @@ func TestCorrectionsKeepOnePerSentence(t *testing.T) {
 	s := openTestStore(t)
 	at := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
 
-	first, err := s.SaveCorrection(ctx, 7, domain.Correction{Said: "コーヒーがください。", JA: "コーヒーをください。", ZH: "請給我咖啡。", Note: "を", Created: at})
+	first, err := s.SaveCorrection(ctx, 7, domain.Correction{Said: "コーヒーがください。", Target: "コーヒーをください。", Meaning: "請給我咖啡。", Note: "を", Created: at})
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := s.SaveCorrection(ctx, 7, domain.Correction{Said: "コーヒーください。", JA: "コーヒーをください。", ZH: "請給我咖啡。", Created: at.Add(time.Hour)})
+	again, err := s.SaveCorrection(ctx, 7, domain.Correction{Said: "コーヒーください。", Target: "コーヒーをください。", Meaning: "請給我咖啡。", Created: at.Add(time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if again.ID != first.ID || !again.Created.Equal(at) {
 		t.Errorf("saved again = %+v, want id %d and the first save's time", again, first.ID)
 	}
-	if _, err := s.SaveCorrection(ctx, 8, domain.Correction{Said: "x", JA: "コーヒーをください。", ZH: "y", Created: at}); err != nil {
+	if _, err := s.SaveCorrection(ctx, 8, domain.Correction{Said: "x", Target: "コーヒーをください。", Meaning: "y", Created: at}); err != nil {
 		t.Fatal(err)
 	}
 
