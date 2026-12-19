@@ -26,6 +26,8 @@
   must pass.
 - [Architecture](architecture.md): packages, scheduling, storage, and the line
   between the reusable core and the Japanese parts.
+- [Upstream plan](upstream.md): the order in which the reusable core moves out,
+  with an English downstream in mind.
 - [Translation](translation.md): Weblate and interface strings.
 - [Releasing](releasing.md): how versions and container images are published.
 - [Frontend design system](../frontend/DESIGN.md).
