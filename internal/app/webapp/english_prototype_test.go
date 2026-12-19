@@ -135,6 +135,10 @@ func TestEnglishAppOffersOnlyItsDrills(t *testing.T) {
 	if got := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kana", nil)); got.View != "sentence_quiz" {
 		t.Errorf("kind=kana serves %s, want the sentence drill", got.View)
 	}
+	review := decodeEnvelope[reviewView](t, serve(t, h.handleReview, "/ui/review", nil)).Data
+	if len(review.Sections) != 1 || review.Sections[0].Kind != domain.ItemSentence {
+		t.Errorf("review sections = %+v, want the sentence drill alone", review.Sections)
+	}
 	if _, ok := h.parseKind(string(domain.ItemKana)); ok {
 		t.Error("parseKind accepts kana, which this server does not offer")
 	}
