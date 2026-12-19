@@ -166,9 +166,10 @@ type Params struct {
 	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
 	// the check off.
 	LessonChecks domain.LessonCheckStore
-	// Language is what this deployment teaches; the zero value means
-	// domain.Japanese.
-	Language domain.StudyLanguage
+	// Language is what this deployment teaches; nil means domain.Japanese.
+	// A language that is given must be complete, so a partial one is an
+	// error rather than a quiet fallback to Japanese.
+	Language *domain.StudyLanguage
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -228,9 +229,9 @@ func newHandler(p Params) (*Handler, error) {
 			return nil, fmt.Errorf("newHandler: daily limit for %s must not be negative", feature)
 		}
 	}
-	language := p.Language
-	if language.Target == "" {
-		language = domain.Japanese
+	language := domain.Japanese
+	if p.Language != nil {
+		language = *p.Language
 	}
 	if err := language.Validate(); err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)

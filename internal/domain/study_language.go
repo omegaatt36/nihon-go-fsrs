@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // ReadingAid names how the app shows how target-language text is read.
@@ -42,11 +43,16 @@ var Japanese = StudyLanguage{
 // Validate reports a study language the web app could not show.
 func (l StudyLanguage) Validate() error {
 	var errs []error
-	if l.Target == "" || l.SpeechVoice == "" {
+	if strings.TrimSpace(l.Target) == "" || strings.TrimSpace(l.SpeechVoice) == "" {
 		errs = append(errs, errors.New("study language needs a target and a speech voice"))
 	}
 	if len(l.LearnerLanguages) == 0 {
 		errs = append(errs, errors.New("study language needs at least one learner language"))
+	}
+	for i, tag := range l.LearnerLanguages {
+		if strings.TrimSpace(tag) == "" {
+			errs = append(errs, fmt.Errorf("study language learner language %d is empty", i+1))
+		}
 	}
 	if slices.Contains(l.LearnerLanguages, l.Target) {
 		errs = append(errs, fmt.Errorf("study language %q cannot also be a learner language", l.Target))

@@ -243,6 +243,36 @@ func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
 	}
 }
 
+// A study language that is given but incomplete is rejected at startup
+// instead of falling back to Japanese.
+func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
+	tests := []struct {
+		name string
+		lang domain.StudyLanguage
+	}{
+		{"no target", domain.StudyLanguage{LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no speech voice", domain.StudyLanguage{Target: "en", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA}},
+		{"blank learner language", domain.StudyLanguage{Target: "en", LearnerLanguages: []string{""}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
+	}
+	start := func(t *testing.T, lang *domain.StudyLanguage) error {
+		t.Helper()
+		sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+		t.Cleanup(sessions.Close)
+		_, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
+		return err
+	}
+	if err := start(t, &domain.StudyLanguage{Target: "en", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}); err != nil {
+		t.Fatalf("newHandler rejected a complete study language: %v", err)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := start(t, &tt.lang); err == nil || !strings.Contains(err.Error(), "study language") {
+				t.Errorf("newHandler error = %v, want the incomplete study language rejected", err)
+			}
+		})
+	}
+}
+
 func TestAPIFeatureGates(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		name := "disabled"
