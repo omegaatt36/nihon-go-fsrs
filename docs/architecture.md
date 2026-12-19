@@ -106,7 +106,8 @@ as a guest.
 
 The long-term plan is to move the language-independent scaffold into its own
 upstream project that other language apps can build on, with nihon-go-fsrs as
-the Japanese downstream.
+the Japanese downstream. The [upstream plan](upstream.md) describes the
+order of work and the English course used to test the design.
 
 `internal/learning` depends only on the standard library and `go-fsrs`.
 It accepts card state, a rating and a timestamp. `domain.Progress` keeps
