@@ -101,11 +101,24 @@ type CourseFieldError struct {
 func (e *CourseFieldError) Error() string { return ErrCourseInvalid.Error() + ": " + e.detail }
 func (e *CourseFieldError) Unwrap() error { return ErrCourseInvalid }
 
-// ParseCourse decodes and validates an upload: a whole book ({book, lessons}),
-// one lesson ({book, lesson, ...}), a JSON array of lessons of one book, or a
-// CSV or TSV table (see parseCourseTable).
-// Lessons come back sorted by number; text fields are trimmed.
+// LessonRules validates the parts of a lesson that depend on the language
+// being learned. It runs on each lesson after the book's structure is checked
+// and its text fields are trimmed, so a file reports its first problem in
+// lesson order.
+type LessonRules func(l *CourseFileLesson) error
+
+// ParseCourse parses a Japanese course: ParseCourseFor with JapaneseLessonRules.
 func ParseCourse(r io.Reader) (CourseImport, error) {
+	return ParseCourseFor(r, JapaneseLessonRules)
+}
+
+// ParseCourseFor decodes and validates an upload: a whole book ({book, lessons}),
+// one lesson ({book, lesson, ...}), a JSON array of lessons of one book, or a
+// CSV or TSV table (see parseCourseTable). The series, volume, lessons, words,
+// examples and dialogue are checked the same way for every language; rules
+// adds the language's own checks and may be nil.
+// Lessons come back sorted by number; text fields are trimmed.
+func ParseCourseFor(r io.Reader, rules LessonRules) (CourseImport, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, CourseMaxBytes+1))
 	if err != nil {
 		return CourseImport{}, fmt.Errorf("%w: %v", ErrCourseInvalid, err)
@@ -158,7 +171,7 @@ func ParseCourse(r io.Reader) (CourseImport, error) {
 		}
 		in = CourseImport{Book: l.Book, Series: l.Series, Volume: l.Volume, Lessons: []CourseFileLesson{l}, Partial: true}
 	}
-	if err := in.validate(); err != nil {
+	if err := in.validate(rules); err != nil {
 		return CourseImport{}, err
 	}
 	return in, nil
@@ -186,7 +199,7 @@ func decodeStrict(text string, v any) error {
 	return nil
 }
 
-func (in *CourseImport) validate() error {
+func (in *CourseImport) validate(rules LessonRules) error {
 	in.Book = strings.TrimSpace(in.Book)
 	if in.Book == "" || utf8.RuneCountInString(in.Book) > courseMaxTitle {
 		return fmt.Errorf("%w: book must be 1–%d characters", ErrCourseInvalid, courseMaxTitle)
@@ -243,11 +256,10 @@ func (in *CourseImport) validate() error {
 		if err := validDialogue(l); err != nil {
 			return err
 		}
-		if err := validForms(l.Lesson, "verb_forms", l.VerbForms, func(f string) bool { return VerbForm(f).Valid() }); err != nil {
-			return err
-		}
-		if err := validForms(l.Lesson, "adjective_forms", l.AdjectiveForms, func(f string) bool { return AdjForm(f).Valid() }); err != nil {
-			return err
+		if rules != nil {
+			if err := rules(l); err != nil {
+				return err
+			}
 		}
 		entries += len(l.Words)
 	}
@@ -274,17 +286,6 @@ func validDialogue(l *CourseFileLesson) error {
 		}
 		if !fieldsFit(d.JA, d.ZH) {
 			return fmt.Errorf("%w: lesson %d dialogue line %d has a field longer than %d characters", ErrCourseInvalid, l.Lesson, j+1, courseMaxField)
-		}
-	}
-	return nil
-}
-
-// validForms trims forms in place and rejects a name the drills do not know.
-func validForms(lesson int, field string, forms []string, valid func(string) bool) error {
-	for i, f := range forms {
-		forms[i] = strings.TrimSpace(f)
-		if !valid(forms[i]) {
-			return &CourseFieldError{Field: field, Lesson: lesson, Item: i + 1, detail: fmt.Sprintf("lesson %d %s has unknown form %q", lesson, field, f)}
 		}
 	}
 	return nil
