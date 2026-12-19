@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/mcp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
 )
 
 type ownerKey struct{}

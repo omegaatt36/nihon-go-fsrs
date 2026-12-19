@@ -6,7 +6,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/learning"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
 )
 
 func TestCardLifecycle(t *testing.T) {

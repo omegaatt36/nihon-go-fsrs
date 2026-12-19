@@ -61,7 +61,6 @@ Pragmatic clean layering; dependency direction points inward only:
 - `bootstrap/` — shared `urfave/cli` entry point for `cmd/web` and `cmd/bot`.
 - `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
 - `internal/app/bot` — Telegram bot layer (start button, reminders, admin).
-- `internal/coordinator` — starts/stops the Mini App server and bot together.
 - `internal/service/practice` — question engines (`BuildQuizzes(*domain.Catalog)`)
   + due/new/random FSRS scheduler.
 - `internal/service/datapack` — loads optional external Data Pack JSON files into
@@ -70,18 +69,23 @@ Pragmatic clean layering; dependency direction points inward only:
   `NIHONGO_COURSES_DIR`; its tests fail if a course file is committed outside
   `testdata/`.
 - `internal/service/reading` — built-in graded passages and RSS feeds.
-- `internal/service/otp` — one-time sign-in codes.
 - `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
   rules, `Catalog`, `GrammarCatalog`, `OpenGrammar` (textbook-free N5 points in
   `StarterGrammar`, sentences from a pack's `grammar-examples.json`), FSRS
   scheduling, `ProgressRepository`.
 - `internal/repository/sqlite` — modernc.org/sqlite store; `sqlitedb/` is
   sqlc-generated.
+- `core/` — public packages with nothing Japanese or app-specific in them, the
+  start of the shared upstream core: `learning` (FSRS cards), `mcp` (Model
+  Context Protocol server), `otp` (one-time sign-in codes) and `coordinator`
+  (starts/stops the Mini App server and bot together).
 
 Rules:
 
 - `service` and `domain` must never import `app` or `repository`; the concrete
   store is injected at `main`.
+- Packages under `core/` import only the standard library, `go-fsrs` and other
+  `core/` packages (checked by `go test ./core`).
 - **Never hand-edit generated files**: `internal/repository/sqlite/sqlitedb/`
   (run `task sqlc`) and `internal/app/webapp/frontend/` (edit `frontend/` sources
   and run `task frontend`). If `npm` or `sqlc` is unavailable, stop and report.
