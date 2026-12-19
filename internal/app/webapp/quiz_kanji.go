@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -201,7 +202,7 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 		}
 	}
 
-	if !h.recordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, domain.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 

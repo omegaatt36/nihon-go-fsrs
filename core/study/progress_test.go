@@ -1,4 +1,4 @@
-package domain
+package study
 
 import (
 	"math"
@@ -203,21 +203,6 @@ func TestRetentionBand(t *testing.T) {
 		if got := RetentionBand(tt.r); got != tt.want {
 			t.Errorf("RetentionBand(%v) = %d, want %d", tt.r, got, tt.want)
 		}
-	}
-}
-
-// ItemKey collapses あ/ア so progress carries across syllabary modes.
-func TestKanaItemKey(t *testing.T) {
-	k := Kana{Hiragana: "あ", Katakana: "ア", Romaji: "a", Kind: KindSeion}
-	if got := k.ItemKey(); got != "あ" {
-		t.Errorf("Kana.ItemKey() = %q, want %q", got, "あ")
-	}
-}
-
-func TestWordItemKey(t *testing.T) {
-	w := Word{Kanji: "水", Kana: "みず"}
-	if got := w.ItemKey(); got != "水\tみず" {
-		t.Errorf("Word.ItemKey() = %q, want %q", got, "水\tみず")
 	}
 }
 

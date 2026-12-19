@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -25,7 +26,7 @@ func (h *Handler) handleDailyPlanSave(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusBadRequest, "invalid daily plan")
 		return
 	}
-	if err := h.scheduler.SaveDailyPlan(r.Context(), userID, domain.DailyPlan{NewLimit: limit, Timezone: timezone}); err != nil {
+	if err := h.scheduler.SaveDailyPlan(r.Context(), userID, study.DailyPlan{NewLimit: limit, Timezone: timezone}); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to save daily plan")
 		return
 	}

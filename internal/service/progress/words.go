@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // WordReader reads what a learner has learned and met among the vocabulary.
 type WordReader interface {
-	LearnedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error)
-	IntroducedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error)
+	LearnedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error)
+	IntroducedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error)
 	MarksFor(ctx context.Context, userID int64) map[string]string
 }
 

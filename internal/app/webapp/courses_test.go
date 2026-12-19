@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -103,7 +104,7 @@ func TestCourseQuizServesOnlyCourseWords(t *testing.T) {
 	c := importTestCourse(t, h)
 	id := strconv.FormatInt(c.ID, 10)
 	lesson1 := []string{"私\tわたし", "学生\tがくせい", "先生\tせんせい", "テレビ\tテレビ", "田中\tたなか"}
-	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, domain.DailyPlan{NewLimit: 10, Timezone: "UTC"}); err != nil {
+	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 10, Timezone: "UTC"}); err != nil {
 		t.Fatal(err)
 	}
 

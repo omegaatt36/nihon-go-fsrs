@@ -9,14 +9,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 // dueNextHref carries no per-question state; NextDue re-evaluates what is overdue at
 // request time. A queue question must return this href or the run becomes single-drill,
 // and it must repeat the learner's "only" filter or the next question ignores it.
-func dueNextHref(only ...domain.ItemKind) string {
+func dueNextHref(only ...study.ItemKind) string {
 	params := url.Values{"kind": {"due"}}
 	for _, kind := range only {
 		params.Add("only", string(kind))
@@ -25,7 +25,7 @@ func dueNextHref(only ...domain.ItemKind) string {
 }
 
 // parseOnly reads the "only" drill filter; ok is false when a value names no drill.
-func parseOnly(values []string) (kinds []domain.ItemKind, ok bool) {
+func parseOnly(values []string) (kinds []study.ItemKind, ok bool) {
 	for _, value := range values {
 		kind, valid := parseKind(value)
 		if !valid {
@@ -51,7 +51,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 			renderError(w, r, http.StatusBadRequest, "invalid skipped item")
 			return
 		}
-		excluded = append(excluded, practice.DueItem{Kind: domain.ItemKind(parts[0]), Direction: parts[1], ItemKey: parts[2]})
+		excluded = append(excluded, practice.DueItem{Kind: study.ItemKind(parts[0]), Direction: parts[1], ItemKey: parts[2]})
 	}
 	// "only" restricts the queue to the drills the learner chose to review; absent means all.
 	only, ok := parseOnly(r.URL.Query()["only"])
@@ -73,8 +73,8 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 // only when it names any. Course grammar and word-order sentences live in the
 // learner's own rows, so they resolve per request, and textbook words the word
 // list lacks are the learner's own vocabulary items.
-func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.ItemKind) func(practice.DueItem) bool {
-	askable := map[domain.ItemKind]func(practice.DueItem) bool{}
+func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.ItemKind) func(practice.DueItem) bool {
+	askable := map[study.ItemKind]func(practice.DueItem) bool{}
 	return func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false

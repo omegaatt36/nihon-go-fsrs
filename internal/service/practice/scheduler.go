@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -32,7 +33,7 @@ const dueAcrossKindsLimit = 10
 // Scheduler picks which item to quiz next, biasing toward due and never-seen items over pure chance.
 // A nil Scheduler (or nil repository) falls back to uniform random selection, so quizzes work without a database.
 type Scheduler struct {
-	repo domain.ProgressRepository
+	repo study.ProgressRepository
 	rng  *rand.Rand
 	// rngMu guards rng: *rand.Rand is not safe for concurrent use, and one
 	// Scheduler serves every request goroutine via the Picker constructors.
@@ -40,12 +41,12 @@ type Scheduler struct {
 }
 
 // NewScheduler builds a Scheduler backed by repo.
-func NewScheduler(repo domain.ProgressRepository) *Scheduler {
+func NewScheduler(repo study.ProgressRepository) *Scheduler {
 	return newSchedulerWithRand(repo, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 }
 
 // newSchedulerWithRand is the test seam for injecting a deterministic source.
-func newSchedulerWithRand(repo domain.ProgressRepository, rng *rand.Rand) *Scheduler {
+func newSchedulerWithRand(repo study.ProgressRepository, rng *rand.Rand) *Scheduler {
 	return &Scheduler{repo: repo, rng: rng}
 }
 
@@ -66,7 +67,7 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 // and the daily plan has no new-item slot left. direction scopes due/seen lookups.
 // Vocabulary pools additionally honor word marks: known-marked keys are removed
 // from selection entirely, weak-marked keys get extra due-bucket weight.
-func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind domain.ItemKind, direction string, allKeys []string, now time.Time) string {
+func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) string {
 	if len(allKeys) == 0 {
 		return ""
 	}
@@ -130,7 +131,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind domain.ItemK
 // the whole kind). ok=false on repository error or no overlap. When any due candidate is
 // weak-marked, domain.SelectionWeight's priority makes weak keys likelier among the due peers;
 // otherwise the most overdue row wins outright.
-func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind domain.ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, bool) {
+func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind study.ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, bool) {
 	due, err := s.repo.Due(ctx, userID, kind, direction, now, dueScanLimit)
 	if err != nil {
 		return "", false
@@ -182,7 +183,7 @@ func weakMark(weak map[string]struct{}, key string) string {
 // Kana follow the pool's table order (あいうえお before dakuon, yoon and loanword
 // sounds) because beginners learn them in that sequence; other kinds pick at random.
 // ok=false on repository error, when every item is seen, or when no slot is left.
-func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
+func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
 	introduced, err := s.repo.IntroducedKeys(ctx, userID, kind)
 	if err != nil {
 		return "", false
@@ -214,7 +215,7 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind domain.ItemK
 // rolloutDirections are directions added to items the learner may already
 // know by the hundred. Met items start in them for free, so without a limit
 // the first day would start every one at once and flood the reviews after it.
-var rolloutDirections = map[domain.ItemKind]map[string]bool{
+var rolloutDirections = map[study.ItemKind]map[string]bool{
 	domain.ItemVocab: {string(domain.WordListeningWord): true},
 }
 
@@ -225,7 +226,7 @@ const rolloutDailyStarts = 10
 // rolloutLeft reports whether direction may start one more met item today.
 // Directions that do not roll out always may. Starts are counted from the
 // answer history, so a repository without history never limits them.
-func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind domain.ItemKind, direction string, now time.Time) bool {
+func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind study.ItemKind, direction string, now time.Time) bool {
 	if !rolloutDirections[kind][direction] {
 		return true
 	}
@@ -251,7 +252,7 @@ func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind domain.I
 	return len(started) < rolloutDailyStarts
 }
 
-func (s *Scheduler) pickIntro(kind domain.ItemKind, keys []string) string {
+func (s *Scheduler) pickIntro(kind study.ItemKind, keys []string) string {
 	if kind == domain.ItemKana {
 		return keys[0]
 	}
@@ -276,7 +277,7 @@ func (s *Scheduler) pickSeen(allKeys []string, seen map[string]struct{}) (string
 // DueItem identifies one (kind, direction, item) triple picked for the mixed 今日の復習 queue.
 // Direction carries the same raw drill-specific string NextKey and RecordAnswer take.
 type DueItem struct {
-	Kind      domain.ItemKind
+	Kind      study.ItemKind
 	Direction string
 	ItemKey   string
 }
@@ -344,7 +345,7 @@ func (s *Scheduler) randIntN(n int) int {
 // RecordAnswer updates FSRS progress for one answer (see domain.Advance).
 // Correct extra practice before the scheduled time cannot graduate a learning
 // step or move a review further away. A miss still triggers relearning.
-func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind domain.ItemKind, direction, itemKey string, correct bool, mode domain.InputMode, now time.Time, attempts ...domain.AnswerAttempt) error {
+func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string, correct bool, mode study.InputMode, now time.Time, attempts ...study.AnswerAttempt) error {
 	if s == nil || s.repo == nil {
 		return nil
 	}
@@ -372,11 +373,11 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind domain.
 		return err
 	}
 	if !ok {
-		prev = domain.Progress{UserID: userID, ItemKind: kind, ItemKey: itemKey, Direction: direction}
+		prev = study.Progress{UserID: userID, ItemKind: kind, ItemKey: itemKey, Direction: direction}
 	}
 	if ok && correct && prev.DueAt.After(now) {
 		if recorder, ok := s.repo.(interface {
-			RecordPractice(context.Context, domain.Progress, domain.InputMode, time.Time, string, string) error
+			RecordPractice(context.Context, study.Progress, study.InputMode, time.Time, string, string) error
 		}); ok {
 			if err := recorder.RecordPractice(ctx, prev, mode, now, requestID, fingerprint); err != nil {
 				return err
@@ -386,23 +387,23 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind domain.
 		return nil
 	}
 	isNew := !ok
-	var next domain.Progress
+	var next study.Progress
 	if kind == domain.ItemShadow {
-		next, err = domain.AdvanceShadow(prev, picked, now)
+		next, err = study.AdvanceShadow(prev, picked, now)
 	} else {
-		next, err = domain.Advance(prev, correct, now)
+		next, err = study.Advance(prev, correct, now)
 	}
 	if err != nil {
 		return err
 	}
 	if recorder, ok := s.repo.(interface {
-		RecordAnswerOnce(context.Context, domain.Progress, domain.Progress, bool, domain.InputMode, bool, string, string) error
+		RecordAnswerOnce(context.Context, study.Progress, study.Progress, bool, study.InputMode, bool, string, string) error
 	}); ok && requestID != "" {
 		if err := recorder.RecordAnswerOnce(ctx, prev, next, correct, mode, isNew, requestID, fingerprint); err != nil {
 			return err
 		}
 	} else if recorder, ok := s.repo.(interface {
-		RecordAnswer(context.Context, domain.Progress, domain.Progress, bool, domain.InputMode, bool) error
+		RecordAnswer(context.Context, study.Progress, study.Progress, bool, study.InputMode, bool) error
 	}); ok {
 		if err := recorder.RecordAnswer(ctx, prev, next, correct, mode, isNew); err != nil {
 			return err
@@ -418,23 +419,23 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind domain.
 	return nil
 }
 
-func (s *Scheduler) RecallReport(ctx context.Context, userID int64, now time.Time) (domain.RecallReport, error) {
+func (s *Scheduler) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
 	if s == nil || s.repo == nil {
-		return domain.RecallReport{}, nil
+		return study.RecallReport{}, nil
 	}
 	if repo, ok := s.repo.(interface {
-		RecallReport(context.Context, int64, time.Time) (domain.RecallReport, error)
+		RecallReport(context.Context, int64, time.Time) (study.RecallReport, error)
 	}); ok {
 		return repo.RecallReport(ctx, userID, now)
 	}
-	return domain.RecallReport{}, nil
+	return study.RecallReport{}, nil
 }
 
 // Stats summarizes overall progress for one item kind, for the stats view.
 // A nil Scheduler returns zeros, so a missing database degrades to all-zero figures.
-func (s *Scheduler) Stats(ctx context.Context, userID int64, kind domain.ItemKind, now time.Time) (domain.ProgressStats, error) {
+func (s *Scheduler) Stats(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (study.ProgressStats, error) {
 	if s == nil || s.repo == nil {
-		return domain.ProgressStats{}, nil
+		return study.ProgressStats{}, nil
 	}
 	return s.repo.Stats(ctx, userID, kind, now)
 }
@@ -442,7 +443,7 @@ func (s *Scheduler) Stats(ctx context.Context, userID int64, kind domain.ItemKin
 // LearnedKeys returns the ItemKeys whose every direction is in review for the kind, so a progress bar
 // scopes its "have" count to the caller's current practice set rather than the kind's entire pool.
 // A nil Scheduler returns nil and no error.
-func (s *Scheduler) LearnedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error) {
+func (s *Scheduler) LearnedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -451,7 +452,7 @@ func (s *Scheduler) LearnedKeys(ctx context.Context, userID int64, kind domain.I
 
 // IntroducedKeys returns the ItemKeys of kind the learner has met: answered in any
 // direction, or reserved as a new item by the daily plan. A nil Scheduler returns nil.
-func (s *Scheduler) IntroducedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error) {
+func (s *Scheduler) IntroducedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -460,7 +461,7 @@ func (s *Scheduler) IntroducedKeys(ctx context.Context, userID int64, kind domai
 
 // RetrievabilityFor returns each ItemKey's highest retrievability across every direction, for the
 // browse list. A nil Scheduler returns nil and no error.
-func (s *Scheduler) RetrievabilityFor(ctx context.Context, userID int64, kind domain.ItemKind, now time.Time) (map[string]float64, error) {
+func (s *Scheduler) RetrievabilityFor(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]float64, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -469,7 +470,7 @@ func (s *Scheduler) RetrievabilityFor(ctx context.Context, userID int64, kind do
 
 // ItemProgress returns every direction's progress row for one item, for the
 // browse detail page. A nil Scheduler returns nil and no error.
-func (s *Scheduler) ItemProgress(ctx context.Context, userID int64, kind domain.ItemKind, itemKey string) ([]domain.Progress, error) {
+func (s *Scheduler) ItemProgress(ctx context.Context, userID int64, kind study.ItemKind, itemKey string) ([]study.Progress, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -505,7 +506,7 @@ func (s *Scheduler) Unmark(ctx context.Context, userID int64, itemKey string) er
 
 // ApplyMarkWithResets stores the mark and the progress resets in one transaction,
 // so a weak mark never lands without its resets.
-func (s *Scheduler) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []domain.Progress) error {
+func (s *Scheduler) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []study.Progress) error {
 	if s == nil || s.repo == nil {
 		return fmt.Errorf("scheduler: mark write without repository")
 	}
@@ -514,7 +515,7 @@ func (s *Scheduler) ApplyMarkWithResets(ctx context.Context, userID int64, itemK
 
 // MostMissed returns up to limit items ordered by wrong-answer count descending,
 // for the review view. A nil Scheduler returns nil and no error.
-func (s *Scheduler) MostMissed(ctx context.Context, userID int64, kind domain.ItemKind, limit int) ([]domain.Progress, error) {
+func (s *Scheduler) MostMissed(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -523,7 +524,7 @@ func (s *Scheduler) MostMissed(ctx context.Context, userID int64, kind domain.It
 
 // DueCounts returns, per drill kind, its due-today count for the home cards.
 // A nil Scheduler returns nil, so the home view omits figures instead of a misleading zero.
-func (s *Scheduler) DueCounts(ctx context.Context, userID int64, now time.Time) (map[domain.ItemKind]int, error) {
+func (s *Scheduler) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -542,7 +543,7 @@ func (s *Scheduler) Streak(ctx context.Context, userID int64, now time.Time) (in
 
 // TouchedSince returns every progress row answered at or after since, newest
 // first, for the daily digest. A nil Scheduler returns nil and no error.
-func (s *Scheduler) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]domain.Progress, error) {
+func (s *Scheduler) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]study.Progress, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -553,7 +554,7 @@ func (s *Scheduler) TouchedSince(ctx context.Context, userID int64, since time.T
 // calendar days, the first bucket today with overdue folded in, for
 // the stats page's bar chart. A nil Scheduler returns nil, so a missing
 // database degrades to no chart instead of a misleading flat zero.
-func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]domain.ForecastDay, error) {
+func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]study.ForecastDay, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -563,7 +564,7 @@ func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, d
 // ResetKind erases one drill's learning records. Like the mark writes it never
 // nil-degrades: a reset that silently vanished would leave the learner believing
 // the drill had restarted.
-func (s *Scheduler) ResetKind(ctx context.Context, userID int64, kind domain.ItemKind) error {
+func (s *Scheduler) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	if s == nil || s.repo == nil {
 		return fmt.Errorf("scheduler: reset without repository")
 	}
@@ -620,7 +621,7 @@ func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time
 	return poolPicker[domain.ClozeSentence](ctx, s, userID, domain.ItemCloze, domain.ClozeFill, now)
 }
 
-func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind domain.ItemKind, direction string, now time.Time) func([]T) int {
+func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) func([]T) int {
 	return func(pool []T) int {
 		keys := make([]string, len(pool))
 		for i, item := range pool {
@@ -658,7 +659,7 @@ func (s *Scheduler) VocabFilter(ctx context.Context, userID int64) WordFilter {
 }
 
 // ShadowDue returns only reader cards. Ordinary quizzes cannot present recordings.
-func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) ([]domain.Progress, error) {
+func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) ([]study.Progress, error) {
 	if s == nil || s.repo == nil {
 		return nil, fmt.Errorf("shadowing progress unavailable")
 	}

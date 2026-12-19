@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestReminderAdminRunOnceReportsHonestDedupSkip(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -35,7 +36,7 @@ func TestReminderAdminRunOnceReportsHonestDedupSkip(t *testing.T) {
 
 func TestReminderAdminRunOnceCountsAndRecordsLast(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 3},
 		2: {domain.ItemVocab: 2},
 		3: {},
@@ -59,7 +60,7 @@ func TestReminderAdminRunOnceCountsAndRecordsLast(t *testing.T) {
 
 func TestReminderAdminScheduledCyclesAreRecorded(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}}
 	deps := testDeps([]int64{1}, counter, &senderStub{}, newDedupFake(), now)
@@ -79,7 +80,7 @@ func TestReminderAdminScheduledCyclesAreRecorded(t *testing.T) {
 
 func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 2, domain.ItemVocab: 1},
 		2: {},
 	}}
@@ -109,7 +110,7 @@ func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 // messaged nor counted as failed.
 func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 		2: {domain.ItemVocab: 3},
 	}}
@@ -135,7 +136,7 @@ func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 // admin trigger must not message an opted-out user.
 func TestReminderAdminSendUserDisabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -158,7 +159,7 @@ func TestReminderAdminSendUserDisabled(t *testing.T) {
 // TestReminderAdminSendUserMarksLocalDayForLoop: a single admin send claims the user's LOCAL calendar day, so the scheduled loop — even
 // once the user's own fire time arrives — does not re-send the same day.
 func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -204,7 +205,7 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 // stale mark exists for a disabled user.
 func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 		2: {domain.ItemKana: 1},
 	}}
@@ -246,7 +247,7 @@ func TestReminderAdminListErrorPropagates(t *testing.T) {
 // never touches the cycle bookkeeping, and it delivers to exactly one user.
 func TestReminderAdminSendUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 4},
 		2: {domain.ItemVocab: 2},
 		3: {},

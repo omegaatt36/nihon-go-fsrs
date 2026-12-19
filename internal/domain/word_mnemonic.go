@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // WeakWordMisses is how many misses, across a word's drills, make it a weak
@@ -11,7 +13,7 @@ const WeakWordMisses = 2
 
 // WeakWord reports whether a word is one the learner struggles with: they
 // marked it weak, or missed it at least WeakWordMisses times in any drill.
-func WeakWord(mark string, rows []Progress) bool {
+func WeakWord(mark string, rows []study.Progress) bool {
 	if mark == MarkWeak {
 		return true
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -47,9 +48,9 @@ func newMnemonicView(m domain.WordMnemonic) *mnemonicView {
 
 // wordProgress gathers a word's rows from every drill that practices
 // catalog words, since a miss in any of them shows the learner struggles.
-func (h *Handler) wordProgress(ctx context.Context, userID int64, key string) []domain.Progress {
-	var rows []domain.Progress
-	for _, kind := range []domain.ItemKind{domain.ItemVocab, domain.ItemVerb, domain.ItemAdjective} {
+func (h *Handler) wordProgress(ctx context.Context, userID int64, key string) []study.Progress {
+	var rows []study.Progress
+	for _, kind := range []study.ItemKind{domain.ItemVocab, domain.ItemVerb, domain.ItemAdjective} {
 		got, err := h.scheduler.ItemProgress(ctx, userID, kind, key)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load word progress", "error", err, "kind", kind)

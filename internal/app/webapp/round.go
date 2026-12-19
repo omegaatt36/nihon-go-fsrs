@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -39,12 +39,12 @@ func setRoundStart(params url.Values, since time.Time) {
 
 // roundItem names one item a fixed round asks, whatever the direction.
 type roundItem struct {
-	kind domain.ItemKind
+	kind study.ItemKind
 	key  string
 }
 
 // answeredItems collects the items answers name.
-func answeredItems(answers []domain.AnswerRecord) map[roundItem]bool {
+func answeredItems(answers []study.AnswerRecord) map[roundItem]bool {
 	out := make(map[roundItem]bool, len(answers))
 	for _, a := range answers {
 		out[roundItem{a.ItemKind, a.ItemKey}] = true

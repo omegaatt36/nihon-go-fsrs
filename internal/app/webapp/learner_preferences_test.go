@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -102,7 +103,7 @@ func TestLearnerPreferencesRejectQueueFromAnotherAccount(t *testing.T) {
 func TestDueQueueHonorsTypedPreferences(t *testing.T) {
 	cases := []struct {
 		name      string
-		kind      domain.ItemKind
+		kind      study.ItemKind
 		direction string
 		itemKey   string
 		settings  string

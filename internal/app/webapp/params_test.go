@@ -4,13 +4,14 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestParamsNamesTheDrill(t *testing.T) {
 	cases := []struct {
 		query    string
-		wantKind domain.ItemKind
+		wantKind study.ItemKind
 	}{
 		{"kana", domain.ItemKana},
 		{"vocab", domain.ItemVocab},

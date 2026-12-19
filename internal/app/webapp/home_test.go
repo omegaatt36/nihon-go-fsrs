@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -19,7 +20,7 @@ func getHome(t *testing.T, h *Handler) homeView {
 	return got.Data
 }
 
-func cardOf(t *testing.T, home homeView, kind domain.ItemKind) homeCardView {
+func cardOf(t *testing.T, home homeView, kind study.ItemKind) homeCardView {
 	t.Helper()
 	i := slices.IndexFunc(home.Cards, func(c homeCardView) bool { return c.Kind == kind })
 	if i < 0 {
@@ -30,7 +31,7 @@ func cardOf(t *testing.T, home homeView, kind domain.ItemKind) homeCardView {
 
 func TestHomeShowsEveryDrillCard(t *testing.T) {
 	home := getHome(t, newTestHandler(t))
-	for kind, title := range map[domain.ItemKind]string{domain.ItemKana: "五十音", domain.ItemVocab: "單字", domain.ItemVerb: "動詞"} {
+	for kind, title := range map[study.ItemKind]string{domain.ItemKana: "五十音", domain.ItemVocab: "單字", domain.ItemVerb: "動詞"} {
 		if got := cardOf(t, home, kind).Title; got != title {
 			t.Errorf("%s card title = %q, want %q", kind, got, title)
 		}
@@ -159,8 +160,8 @@ func TestHomeKanjiProgressIncludesAllLevels(t *testing.T) {
 }
 
 func TestHomeMarksStartedDrills(t *testing.T) {
-	started := func(cards []homeCardView) map[domain.ItemKind]bool {
-		out := map[domain.ItemKind]bool{}
+	started := func(cards []homeCardView) map[study.ItemKind]bool {
+		out := map[study.ItemKind]bool{}
 		for _, c := range cards {
 			if c.Started {
 				out[c.Kind] = true
@@ -173,7 +174,7 @@ func TestHomeMarksStartedDrills(t *testing.T) {
 		if got := started(getHome(t, h).Cards); len(got) != 0 {
 			t.Fatalf("started = %v, want none for a new learner", got)
 		}
-		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemCounter, "reading", "本\t3", false, domain.InputChoice, time.Now(), domain.AnswerAttempt{}); err != nil {
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemCounter, "reading", "本\t3", false, study.InputChoice, time.Now(), study.AnswerAttempt{}); err != nil {
 			t.Fatal(err)
 		}
 		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), h.vocabPoolKeys[domain.SetN5][0])

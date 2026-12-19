@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -15,7 +16,7 @@ func TestMistakesRoundOrder(t *testing.T) {
 	now := time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC)
 	m := mistakes{
 		corrections: []domain.Correction{{Target: "新しい文です。"}, {Target: "古い文です。"}},
-		missed: map[domain.ItemKind][]domain.Progress{
+		missed: map[study.ItemKind][]study.Progress{
 			domain.ItemVocab: {
 				{ItemKind: domain.ItemVocab, ItemKey: "猫\tねこ", Direction: "kanji_reading", Wrong: 2, LastSeen: now},
 				{ItemKind: domain.ItemVocab, ItemKey: "犬\tいぬ", Wrong: 5, LastSeen: now},
@@ -59,7 +60,7 @@ func TestMistakesNotebookRoundAsksEachItemOnce(t *testing.T) {
 	student, teacher := domain.Word{Kanji: "学生", Kana: "がくせい"}.ItemKey(), domain.Word{Kanji: "先生", Kana: "せんせい"}.ItemKey()
 	past := time.Now().Add(-time.Hour)
 	for _, key := range []string{student, teacher} {
-		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, string(domain.WordKanjiReading), key, false, domain.InputChoice, past); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, string(domain.WordKanjiReading), key, false, study.InputChoice, past); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,7 +94,7 @@ func TestMistakesNotebookRoundAsksEachItemOnce(t *testing.T) {
 		}
 		asked = append(asked, key)
 		href = got.Data.NextHref
-		if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, true, domain.InputChoice, time.Now()); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, true, study.InputChoice, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,13 +120,13 @@ func TestMistakesRoundStopsAtItsSize(t *testing.T) {
 	past := time.Now().Add(-time.Hour)
 	kana := []string{"あ", "い", "う", "え", "お", "か", "き", "く", "け", "こ", "さ", "し"}
 	for _, k := range kana {
-		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "", k, false, domain.InputChoice, past); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "", k, false, study.InputChoice, past); err != nil {
 			t.Fatal(err)
 		}
 	}
 	since := time.Now().Add(-time.Minute)
 	for _, k := range kana[:mistakesRoundSize] {
-		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "", k, true, domain.InputChoice, time.Now()); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "", k, true, study.InputChoice, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -73,7 +74,7 @@ func TestQuizHonorsSpentDailyPlan(t *testing.T) {
 	} {
 		t.Run(target, func(t *testing.T) {
 			h, _ := newTestHandlerWithStore(t)
-			if err := h.scheduler.SaveDailyPlan(t.Context(), 0, domain.DailyPlan{NewLimit: 0, Timezone: "UTC"}); err != nil {
+			if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 0, Timezone: "UTC"}); err != nil {
 				t.Fatal(err)
 			}
 			rec := httptest.NewRecorder()
@@ -92,10 +93,10 @@ func TestQuizHonorsSpentDailyPlan(t *testing.T) {
 func TestQuizServesSeenItemWhenDailyPlanSpent(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	ctx := t.Context()
-	if err := h.scheduler.SaveDailyPlan(ctx, 0, domain.DailyPlan{NewLimit: 0, Timezone: "UTC"}); err != nil {
+	if err := h.scheduler.SaveDailyPlan(ctx, 0, study.DailyPlan{NewLimit: 0, Timezone: "UTC"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "forward", "あ", true, domain.InputChoice, time.Now()); err != nil {
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "forward", "あ", true, study.InputChoice, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for range 20 {

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -16,7 +17,7 @@ const maxDigestItems = 40
 // DigestItem is one item the learner answered today, merged across its drill
 // directions.
 type DigestItem struct {
-	Kind domain.ItemKind
+	Kind study.ItemKind
 	// Key is the item's progress key.
 	Key string
 	// Text is the item as the learner sees it: "食べる（たべる）" for words, "あ・ア" for kana.
@@ -77,7 +78,7 @@ func NewDigester(scheduler *Scheduler, words []domain.Word, kana []domain.Kana) 
 }
 
 type digestKey struct {
-	kind domain.ItemKind
+	kind study.ItemKind
 	key  string
 }
 
@@ -173,7 +174,7 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Dige
 
 // Describe returns an item as the learner sees it and its English gloss;
 // ok is false when no catalog the Digester holds knows the key.
-func (d *Digester) Describe(kind domain.ItemKind, key string) (text, meaning string, ok bool) {
+func (d *Digester) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
 	if kind == domain.ItemKana {
 		k, found := d.kana[key]
 		if !found {

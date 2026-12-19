@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -244,7 +245,7 @@ func gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
 		result.Missed = append(result.Missed, mockMissView{
 			Section: item.Section, Prompt: item.Prompt, Choice: choice, Answer: item.Answer,
 			Spelling: item.Spelling, Reading: item.Reading, Gloss: item.Gloss,
-			RetryHref: reviewRetryHref(domain.ItemKind(item.Kind), item.Key, item.Direction, false),
+			RetryHref: reviewRetryHref(study.ItemKind(item.Kind), item.Key, item.Direction, false),
 		})
 	}
 	return result

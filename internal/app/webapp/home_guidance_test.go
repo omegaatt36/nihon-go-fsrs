@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -33,11 +34,11 @@ func TestHomeLearningGuidance(t *testing.T) {
 				if tc.yesterday {
 					at = now.AddDate(0, 0, -1)
 				}
-				p := domain.Progress{UserID: 0, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: string(domain.DirectionForward), Correct: 1, LastSeen: at, DueAt: now.Add(24 * time.Hour)}
+				p := study.Progress{UserID: 0, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: string(domain.DirectionForward), Correct: 1, LastSeen: at, DueAt: now.Add(24 * time.Hour)}
 				if tc.due {
 					p.DueAt = now.Add(-time.Hour)
 				}
-				if err := store.RecordAnswer(context.Background(), domain.Progress{}, p, true, domain.InputChoice, true); err != nil {
+				if err := store.RecordAnswer(context.Background(), study.Progress{}, p, true, study.InputChoice, true); err != nil {
 					t.Fatal(err)
 				}
 			}

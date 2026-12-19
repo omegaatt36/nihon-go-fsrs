@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -43,7 +44,7 @@ func TestSessionJanitorPurgesExpiredGuestProgressRows(t *testing.T) {
 	scheduler := practice.NewScheduler(store)
 
 	now := time.Now().UTC()
-	rows := []domain.Progress{
+	rows := []study.Progress{
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "old-guest", Direction: "", DueAt: now, LastSeen: now.Add(-8 * 24 * time.Hour)},
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "new-guest", Direction: "", DueAt: now, LastSeen: now.Add(-6 * 24 * time.Hour)},
 		{UserID: 12345, ItemKind: domain.ItemKana, ItemKey: "positive", Direction: "", DueAt: now, LastSeen: now.Add(-8 * 24 * time.Hour)},

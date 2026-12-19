@@ -7,13 +7,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // AdminUserStatus is one learner's read-only row for the admin status page.
 type AdminUserStatus struct {
 	UserID        int64
-	DueCounts     map[domain.ItemKind]int
+	DueCounts     map[study.ItemKind]int
 	TotalDue      int
 	RemindedToday bool
 }

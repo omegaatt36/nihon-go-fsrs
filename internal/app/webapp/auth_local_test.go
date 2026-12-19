@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -103,14 +104,14 @@ func TestBootstrapReportsSignInOptions(t *testing.T) {
 func TestSignInAdoptsDeviceTimezone(t *testing.T) {
 	tests := []struct {
 		name  string
-		saved *domain.DailyPlan
+		saved *study.DailyPlan
 		zone  string
-		want  domain.DailyPlan
+		want  study.DailyPlan
 	}{
-		{"new learner takes the device zone", nil, "America/Chicago", domain.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}},
-		{"saved plan stays", &domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}, "America/Chicago", domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}},
-		{"unknown zone is ignored", nil, "Mars/Olympus", domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
-		{"no zone is ignored", nil, "", domain.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
+		{"new learner takes the device zone", nil, "America/Chicago", study.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}},
+		{"saved plan stays", &study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}, "America/Chicago", study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}},
+		{"unknown zone is ignored", nil, "Mars/Olympus", study.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
+		{"no zone is ignored", nil, "", study.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

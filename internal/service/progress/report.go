@@ -6,24 +6,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // Schedule is the part of the practice scheduler a report reads.
 type Schedule interface {
 	WordReader
-	DueCounts(ctx context.Context, userID int64, now time.Time) (map[domain.ItemKind]int, error)
+	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 	Streak(ctx context.Context, userID int64, now time.Time) (int, error)
-	DailyPlan(ctx context.Context, userID int64, now time.Time) (domain.DailyPlan, bool, error)
-	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]domain.AnswerRecord, error)
-	DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]domain.DailyAnswerCount, error)
-	MostMissed(ctx context.Context, userID int64, kind domain.ItemKind, limit int) ([]domain.Progress, error)
+	DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, bool, error)
+	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error)
+	DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error)
+	MostMissed(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error)
 }
 
 // Describer turns a progress key back into the text the learner sees;
 // practice.Digester is one.
 type Describer interface {
-	Describe(kind domain.ItemKind, key string) (text, meaning string, ok bool)
+	Describe(kind study.ItemKind, key string) (text, meaning string, ok bool)
 }
 
 // Reporter builds read-only progress reports for one learner.
@@ -50,7 +51,7 @@ type Today struct {
 	// Day is the learner-local date, YYYY-MM-DD.
 	Day string
 	// Due counts the due drill items by kind; kinds with none are left out.
-	Due       map[domain.ItemKind]int
+	Due       map[study.ItemKind]int
 	TotalDue  int
 	ShadowDue int
 	Streak    int
@@ -66,7 +67,7 @@ type Today struct {
 // Today reports the day of now in now's location.
 func (r *Reporter) Today(ctx context.Context, userID int64, now time.Time) (Today, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	t := Today{Day: midnight.Format(time.DateOnly), Due: map[domain.ItemKind]int{}}
+	t := Today{Day: midnight.Format(time.DateOnly), Due: map[study.ItemKind]int{}}
 	counts, err := r.schedule.DueCounts(ctx, userID, now)
 	if err != nil {
 		return Today{}, fmt.Errorf("load due counts: %w", err)
@@ -172,7 +173,7 @@ func countWords(w Words, keys []string) WordCounts {
 
 // Item is one practiced item with its lifetime answer totals.
 type Item struct {
-	Kind    domain.ItemKind
+	Kind    study.ItemKind
 	Text    string
 	Meaning string
 	Correct int
@@ -181,7 +182,7 @@ type Item struct {
 
 // Weak lists the items of kind the learner has missed most, at most limit.
 // Directions of one item are merged.
-func (r *Reporter) Weak(ctx context.Context, userID int64, kind domain.ItemKind, limit int) ([]Item, error) {
+func (r *Reporter) Weak(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]Item, error) {
 	rows, err := r.schedule.MostMissed(ctx, userID, kind, limit)
 	if err != nil {
 		return nil, fmt.Errorf("load most missed %s: %w", kind, err)
@@ -203,7 +204,7 @@ func (r *Reporter) Weak(ctx context.Context, userID int64, kind domain.ItemKind,
 
 // describe falls back to a word key's written form and reading, joined as
 // the app shows them, when no catalog knows the key: a textbook word, say.
-func (r *Reporter) describe(kind domain.ItemKind, key string) (text, meaning string) {
+func (r *Reporter) describe(kind study.ItemKind, key string) (text, meaning string) {
 	if r.describer != nil {
 		if text, meaning, ok := r.describer.Describe(kind, key); ok {
 			return text, meaning
@@ -218,7 +219,7 @@ func (r *Reporter) describe(kind domain.ItemKind, key string) (text, meaning str
 
 // History reports the answers of the last days learner-local days ending
 // with now's, oldest first.
-func (r *Reporter) History(ctx context.Context, userID int64, now time.Time, days int) ([]domain.DailyAnswerCount, error) {
+func (r *Reporter) History(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error) {
 	history, err := r.schedule.DailyAnswers(ctx, userID, now, days)
 	if err != nil {
 		return nil, fmt.Errorf("load answer history: %w", err)

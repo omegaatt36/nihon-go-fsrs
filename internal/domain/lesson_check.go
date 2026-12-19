@@ -4,6 +4,8 @@ import (
 	"context"
 	"math/rand/v2"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // A lesson check asks at most this many questions and passes at this share of
@@ -25,7 +27,7 @@ const (
 // LessonCheckItem is one question of a lesson check: the item of a drill it
 // asks about.
 type LessonCheckItem struct {
-	Kind    ItemKind
+	Kind    study.ItemKind
 	ItemKey string
 }
 
@@ -43,7 +45,7 @@ type LessonCheckPool struct {
 // once asks the same items on every request.
 func (p LessonCheckPool) Pick(seed uint64) []LessonCheckItem {
 	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
-	take := func(kind ItemKind, keys []string, n int) []LessonCheckItem {
+	take := func(kind study.ItemKind, keys []string, n int) []LessonCheckItem {
 		keys = append([]string(nil), keys...)
 		rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
 		out := make([]LessonCheckItem, 0, min(n, len(keys)))
@@ -67,7 +69,7 @@ func (p LessonCheckPool) Pick(seed uint64) []LessonCheckItem {
 // LessonCheckScore grades a check from the answers given since it started:
 // only the first answer to each item counts, so an in-round retry of a miss
 // cannot turn it into a pass. Answered counts the items answered at all.
-func LessonCheckScore(items []LessonCheckItem, answers []AnswerRecord) (correct, answered int) {
+func LessonCheckScore(items []LessonCheckItem, answers []study.AnswerRecord) (correct, answered int) {
 	asked := make(map[LessonCheckItem]bool, len(items))
 	for _, it := range items {
 		asked[it] = false

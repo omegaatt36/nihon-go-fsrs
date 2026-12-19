@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -15,10 +16,10 @@ import (
 
 // seedLearnedProgress writes a review-state row that is not due, so the item counts as learned
 // without adding to any due count.
-func seedLearnedProgress(t *testing.T, store *sqlite.Store, kind domain.ItemKind, direction, itemKey string) {
+func seedLearnedProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string) {
 	t.Helper()
 	now := time.Now()
-	if err := store.Upsert(context.Background(), domain.Progress{
+	if err := store.Upsert(context.Background(), study.Progress{
 		ItemKind:   kind,
 		ItemKey:    itemKey,
 		Direction:  direction,
@@ -34,10 +35,10 @@ func seedLearnedProgress(t *testing.T, store *sqlite.Store, kind domain.ItemKind
 
 // Written straight to the store: even a wrong answer schedules the next review
 // 10 minutes out, so no handler-driven answer produces a due-now row.
-func seedDueProgress(t *testing.T, store *sqlite.Store, kind domain.ItemKind, direction, itemKey string) {
+func seedDueProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string) {
 	t.Helper()
 	now := time.Now()
-	if err := store.Upsert(context.Background(), domain.Progress{
+	if err := store.Upsert(context.Background(), study.Progress{
 		ItemKind:  kind,
 		ItemKey:   itemKey,
 		Direction: direction,

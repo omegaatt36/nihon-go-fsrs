@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // RecordAnswer stores the memory state and its corresponding answer together.
-func (s *Store) RecordAnswer(ctx context.Context, prev, next domain.Progress, correct bool, mode domain.InputMode, isNew bool) error {
+func (s *Store) RecordAnswer(ctx context.Context, prev, next study.Progress, correct bool, mode study.InputMode, isNew bool) error {
 	return s.RecordAnswerOnce(ctx, prev, next, correct, mode, isNew, "", "")
 }
 
@@ -33,19 +33,19 @@ func (s *Store) AnswerRecorded(ctx context.Context, userID int64, requestID, fin
 }
 
 // The receipt and answer commit together, so a failed save stays retryable.
-func (s *Store) RecordAnswerOnce(ctx context.Context, prev, next domain.Progress, correct bool, mode domain.InputMode, isNew bool, requestID, fingerprint string) error {
+func (s *Store) RecordAnswerOnce(ctx context.Context, prev, next study.Progress, correct bool, mode study.InputMode, isNew bool, requestID, fingerprint string) error {
 	return s.recordAnswer(ctx, prev, next, correct, mode, isNew, requestID, fingerprint, true)
 }
 
 // Extra practice is activity, but is not evidence of recall after a scheduled
 // interval. Keep it in history without a previous_at or a progress update.
-func (s *Store) RecordPractice(ctx context.Context, prev domain.Progress, mode domain.InputMode, now time.Time, requestID, fingerprint string) error {
+func (s *Store) RecordPractice(ctx context.Context, prev study.Progress, mode study.InputMode, now time.Time, requestID, fingerprint string) error {
 	next := prev
 	next.LastSeen = now
 	return s.recordAnswer(ctx, prev, next, true, mode, false, requestID, fingerprint, false)
 }
 
-func (s *Store) recordAnswer(ctx context.Context, prev, next domain.Progress, correct bool, mode domain.InputMode, isNew bool, requestID, fingerprint string, scheduled bool) error {
+func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, correct bool, mode study.InputMode, isNew bool, requestID, fingerprint string, scheduled bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin answer: %w", err)
@@ -99,14 +99,14 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next domain.Progress, co
 }
 
 // AnswersSince returns every answer recorded at or after since, oldest first.
-func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]domain.AnswerRecord, error) {
+func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, formatTime(since))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query answer history: %w", err)
 	}
 	defer rows.Close()
 
-	var out []domain.AnswerRecord
+	var out []study.AnswerRecord
 	for rows.Next() {
 		var kind, key, direction, answered string
 		var correct, inputMode, isNew int
@@ -117,13 +117,13 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: parse answer time %q: %w", answered, err)
 		}
-		out = append(out, domain.AnswerRecord{
-			ItemKind:   domain.ItemKind(kind),
+		out = append(out, study.AnswerRecord{
+			ItemKind:   study.ItemKind(kind),
 			ItemKey:    key,
 			Direction:  direction,
 			AnsweredAt: at,
 			Correct:    correct == 1,
-			InputMode:  domain.InputMode(inputMode),
+			InputMode:  study.InputMode(inputMode),
 			IsNew:      isNew == 1,
 		})
 	}
@@ -134,13 +134,13 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 }
 
 // RecallReport counts the first eligible answer per item and direction over the last seven days.
-func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (domain.RecallReport, error) {
+func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, formatTime(now.Add(-7*24*time.Hour)), formatTime(now))
 	if err != nil {
-		return domain.RecallReport{}, fmt.Errorf("sqlite: query recall report: %w", err)
+		return study.RecallReport{}, fmt.Errorf("sqlite: query recall report: %w", err)
 	}
 	defer rows.Close()
-	var result domain.RecallReport
+	var result study.RecallReport
 	seenDay, seenThree := map[string]bool{}, map[string]bool{}
 	for rows.Next() {
 		var kind, key, direction, answered, previous string

@@ -1,8 +1,10 @@
 package domain
 
+import "github.com/omegaatt36/nihon-go-fsrs/core/study"
+
 // ItemParticle tracks the particle fill-in-the-blank drill, keyed by the
 // source word's ItemKey, keeping particle progress out of the vocab rows.
-const ItemParticle ItemKind = "particle"
+const ItemParticle study.ItemKind = "particle"
 
 // ParticleFill is the particle drill's single direction value, threaded
 // through Scheduler.NextKey/RecordAnswer like the other drills' directions.

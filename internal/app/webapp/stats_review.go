@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -18,7 +19,7 @@ type statsBandView struct {
 }
 
 type statsSectionView struct {
-	Kind        domain.ItemKind
+	Kind        study.ItemKind
 	Title       string
 	Bands       []statsBandView
 	DueNow      int
@@ -65,7 +66,7 @@ type statsView struct {
 	Sections         []statsSectionView
 	Forecast         []forecastDayView
 	Forecast30Days   int
-	Recall           domain.RecallReport
+	Recall           study.RecallReport
 	Daily            []dailyAnswerView
 	DailyTotal       int
 	DailyAccuracyPct int
@@ -109,7 +110,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 
 	forecast, total30 := h.forecastView(r, userID, now)
 	daily, dailyTotal, dailyAccuracy := h.dailyAnswerView(r, userID, now)
-	var recall domain.RecallReport
+	var recall study.RecallReport
 	if h.scheduler != nil {
 		var err error
 		recall, err = h.scheduler.RecallReport(r.Context(), userID, now)
@@ -223,14 +224,14 @@ func (h *Handler) dailyAnswerView(r *http.Request, userID int64, now time.Time) 
 }
 
 // Degrades to an all-zero section on error; the stats page is informational, not load-bearing.
-func (h *Handler) statsSection(r *http.Request, userID int64, kind domain.ItemKind, title string, now time.Time) statsSectionView {
+func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKind, title string, now time.Time) statsSectionView {
 	stats, err := h.scheduler.Stats(r.Context(), userID, kind, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load stats", "error", err, "kind", kind)
 		return statsSectionView{Kind: kind, Title: title}
 	}
-	bands := make([]statsBandView, domain.RetentionBands)
-	for i, label := range domain.RetentionBandLabels {
+	bands := make([]statsBandView, study.RetentionBands)
+	for i, label := range study.RetentionBandLabels {
 		bands[i] = statsBandView{Label: label, Count: stats.Retention[i]}
 	}
 	return statsSectionView{
@@ -256,7 +257,7 @@ type reviewEntryView struct {
 }
 
 type reviewSectionView struct {
-	Kind    domain.ItemKind
+	Kind    study.ItemKind
 	Title   string
 	Entries []reviewEntryView
 }
@@ -331,8 +332,8 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 
 // reviewKinds lists the drills the review page covers: those this server
 // offers, in the order the page shows them.
-func (h *Handler) reviewKinds() []domain.ItemKind {
-	kinds := []domain.ItemKind{domain.ItemKana}
+func (h *Handler) reviewKinds() []study.ItemKind {
+	kinds := []study.ItemKind{domain.ItemKana}
 	if h.wordQuiz != nil {
 		kinds = append(kinds, domain.ItemVocab)
 	}
@@ -366,7 +367,7 @@ func (h *Handler) reviewKinds() []domain.ItemKind {
 
 // reviewSection lists one drill's most-missed items; a failed read left
 // items empty, which shows the drill as having none.
-func (h *Handler) reviewSection(kind domain.ItemKind, title string, items []domain.Progress, inputs drillInputs) reviewSectionView {
+func (h *Handler) reviewSection(kind study.ItemKind, title string, items []study.Progress, inputs drillInputs) reviewSectionView {
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
 		entries = append(entries, reviewEntryView{
@@ -382,7 +383,7 @@ func (h *Handler) reviewSection(kind domain.ItemKind, title string, items []doma
 
 // wordDetailHref links the drills that practice catalog words to the word's
 // detail page.
-func (h *Handler) wordDetailHref(kind domain.ItemKind, itemKey string) string {
+func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
 	if kind != domain.ItemVocab && kind != domain.ItemVerb && kind != domain.ItemAdjective {
 		return ""
 	}
@@ -393,7 +394,7 @@ func (h *Handler) wordDetailHref(kind domain.ItemKind, itemKey string) string {
 }
 
 // Renders a word drill's "Kanji\tKana" key as Kanji（Kana）for display; other keys pass through.
-func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
+func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
 	if kind == domain.ItemGrammar {
 		if h != nil && h.catalog != nil {
 			if p, ok := h.catalog.Grammar.PointByKey(itemKey); ok {
@@ -431,7 +432,7 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry
 // hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
-func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed bool) string {
+func reviewRetryHref(kind study.ItemKind, itemKey, worstDirection string, typed bool) string {
 	d, ok := drills[kind]
 	if !ok {
 		d = kanaDrill

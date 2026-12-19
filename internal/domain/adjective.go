@@ -1,10 +1,14 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+)
 
 // ItemAdjective tracks the adjective-conjugation drill, keyed by Word.ItemKey
 // like ItemVerb. Each form is its own direction.
-const ItemAdjective ItemKind = "adjective"
+const ItemAdjective study.ItemKind = "adjective"
 
 // AdjClass is how an adjective conjugates: い形容詞 (高い → 高くない) or
 // な形容詞 (静か → 静かじゃない).

@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -98,13 +99,13 @@ func TestGuestPurgeDeletesOrphanedGuestMarks(t *testing.T) {
 	// -1 goes fully stale, so its marks must go with its progress; -2 keeps
 	// fresh progress, so its marks survive; 42 is a real user and is never
 	// touched, even with stale progress.
-	if err := s.Upsert(ctx, domain.Progress{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
 		t.Fatalf("upsert guest -1 failed: %v", err)
 	}
-	if err := s.Upsert(ctx, domain.Progress{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "い", Direction: "", DueAt: now, LastSeen: fresh}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "い", Direction: "", DueAt: now, LastSeen: fresh}); err != nil {
 		t.Fatalf("upsert guest -2 failed: %v", err)
 	}
-	if err := s.Upsert(ctx, domain.Progress{UserID: 42, ItemKind: domain.ItemKana, ItemKey: "う", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: 42, ItemKind: domain.ItemKana, ItemKey: "う", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
 		t.Fatalf("upsert user 42 failed: %v", err)
 	}
 	for _, tc := range []struct {
@@ -144,7 +145,7 @@ func TestApplyMarkWithResetsBothLand(t *testing.T) {
 	s := openTestStore(t)
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	resets := []domain.Progress{
+	resets := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
 	}
@@ -177,7 +178,7 @@ func TestApplyMarkWithResetsNormalizesResetUserIDs(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	// Both resets carry a wrong UserID (2); the method must write them
 	// under the intended user 1 regardless.
-	resets := []domain.Progress{
+	resets := []study.Progress{
 		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
 		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
 	}
@@ -211,7 +212,7 @@ func TestApplyMarkWithResetsRollsBackOnFailure(t *testing.T) {
 	}
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	resets := []domain.Progress{
+	resets := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "fine", DueAt: now, LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "boom", DueAt: now, LastSeen: now},
 	}

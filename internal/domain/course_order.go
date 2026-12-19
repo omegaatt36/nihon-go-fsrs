@@ -4,11 +4,13 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // ItemOrder tracks the word-order drill, keyed by the sentence's Japanese
 // text like the sentence drill, so a sentence keeps its progress across re-imports.
-const ItemOrder ItemKind = "order"
+const ItemOrder study.ItemKind = "order"
 
 // OrderArrange is the word-order drill's single direction: read the Chinese
 // translation and put the sentence's shuffled chunks back in order.

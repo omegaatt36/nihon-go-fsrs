@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -47,44 +48,44 @@ func (s stubPreferences) LearnerPreferences(context.Context, int64) (domain.Lear
 
 // stubSchedule serves preset progress for one learner.
 type stubSchedule struct {
-	due        map[domain.ItemKind]int
+	due        map[study.ItemKind]int
 	streak     int
-	plan       domain.DailyPlan
-	answers    []domain.AnswerRecord
-	daily      []domain.DailyAnswerCount
-	missed     []domain.Progress
+	plan       study.DailyPlan
+	answers    []study.AnswerRecord
+	daily      []study.DailyAnswerCount
+	missed     []study.Progress
 	learned    map[string]struct{}
 	introduced map[string]struct{}
 	marks      map[string]string
 }
 
-func (s stubSchedule) DueCounts(context.Context, int64, time.Time) (map[domain.ItemKind]int, error) {
+func (s stubSchedule) DueCounts(context.Context, int64, time.Time) (map[study.ItemKind]int, error) {
 	return s.due, nil
 }
 
 func (s stubSchedule) Streak(context.Context, int64, time.Time) (int, error) { return s.streak, nil }
 
-func (s stubSchedule) DailyPlan(context.Context, int64, time.Time) (domain.DailyPlan, bool, error) {
+func (s stubSchedule) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan, bool, error) {
 	return s.plan, true, nil
 }
 
-func (s stubSchedule) AnswersSince(context.Context, int64, time.Time) ([]domain.AnswerRecord, error) {
+func (s stubSchedule) AnswersSince(context.Context, int64, time.Time) ([]study.AnswerRecord, error) {
 	return s.answers, nil
 }
 
-func (s stubSchedule) DailyAnswers(context.Context, int64, time.Time, int) ([]domain.DailyAnswerCount, error) {
+func (s stubSchedule) DailyAnswers(context.Context, int64, time.Time, int) ([]study.DailyAnswerCount, error) {
 	return s.daily, nil
 }
 
-func (s stubSchedule) MostMissed(context.Context, int64, domain.ItemKind, int) ([]domain.Progress, error) {
+func (s stubSchedule) MostMissed(context.Context, int64, study.ItemKind, int) ([]study.Progress, error) {
 	return s.missed, nil
 }
 
-func (s stubSchedule) LearnedKeys(context.Context, int64, domain.ItemKind) (map[string]struct{}, error) {
+func (s stubSchedule) LearnedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
 	return s.learned, nil
 }
 
-func (s stubSchedule) IntroducedKeys(context.Context, int64, domain.ItemKind) (map[string]struct{}, error) {
+func (s stubSchedule) IntroducedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
 	return s.introduced, nil
 }
 
