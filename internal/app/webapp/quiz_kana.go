@@ -43,21 +43,6 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch kind {
-	case "particle":
-		h.handleParticleQuiz(w, r, userID)
-		return
-	case "grammar":
-		h.handleGrammarQuiz(w, r, userID)
-		return
-	case "order":
-		h.handleOrderQuiz(w, r, userID)
-		return
-	case "counter":
-		h.handleCounterQuiz(w, r, userID)
-		return
-	case "kanji":
-		h.handleKanjiQuiz(w, r, userID)
-		return
 	case "due":
 		h.handleDueQuiz(w, r, userID)
 		return
@@ -122,20 +107,7 @@ func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		d.answer(h, w, r, userID, fromDueQueue)
 		return
 	}
-	switch kind {
-	case "particle":
-		h.handleParticleAnswer(w, r, userID, fromDueQueue)
-	case "grammar":
-		h.handleGrammarAnswer(w, r, userID, fromDueQueue)
-	case "order":
-		h.handleOrderAnswer(w, r, userID, fromDueQueue)
-	case "counter":
-		h.handleCounterAnswer(w, r, userID, fromDueQueue)
-	case "kanji":
-		h.handleKanjiAnswer(w, r, userID, fromDueQueue)
-	default:
-		renderError(w, r, http.StatusBadRequest, "unknown kind")
-	}
+	renderError(w, r, http.StatusBadRequest, "unknown kind")
 }
 
 // handleKanaAnswer scores the answer against the kana table entry the form names.
