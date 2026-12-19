@@ -144,7 +144,7 @@ func TestAdvanceRestartsCorruptRow(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Advance: %v", err)
 			}
-			if got.Stability < stabilityFloor || got.Difficulty < difficultyFloor {
+			if got.Stability < 0.001 || got.Difficulty < 1 {
 				t.Errorf("memory = (%v, %v), want a valid state", got.Stability, got.Difficulty)
 			}
 		})

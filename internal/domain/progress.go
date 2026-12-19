@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/learning"
 )
 
 // ItemKind distinguishes which practice pool a Progress row tracks.
@@ -37,22 +39,14 @@ func DrillDue(counts map[ItemKind]int) int {
 }
 
 // RetentionBands is the number of buckets RetentionBand sorts a recall probability into.
-const RetentionBands = 6
+const RetentionBands = learning.RetentionBands
 
-// retentionFloor[i] is the lowest retrievability that lands in band i.
-var retentionFloor = [RetentionBands]float64{0, 0.5, 0.7, 0.8, 0.9, 0.97}
-
-// RetentionBandLabels names each band for display, in the same order as retentionFloor.
+// RetentionBandLabels names each band in ascending order of recall probability.
 var RetentionBandLabels = [RetentionBands]string{"<50%", "50–70%", "70–80%", "80–90%", "90–97%", "97%+"}
 
 // RetentionBand returns the band index in [0, RetentionBands) for a retrievability in [0,1].
 func RetentionBand(r float64) int {
-	for i := RetentionBands - 1; i > 0; i-- {
-		if r >= retentionFloor[i] {
-			return i
-		}
-	}
-	return 0
+	return learning.RetentionBand(r)
 }
 
 // InputMode records how an answer was produced, for the answer history. It never changes the
@@ -134,42 +128,29 @@ func (s ProgressStats) Accuracy() float64 {
 	return float64(s.TotalCorrect) / float64(total)
 }
 
-// memory is the shared FSRS scheduler with the library's default weights, a 90% retention target and
-// short-term steps (a miss comes back in minutes). Fuzz spreads items learned together across
-// neighboring days instead of stacking them on one. Parameters are never mutated after construction.
-var memory = func() *fsrs.FSRS {
-	p := fsrs.DefaultParam()
-	p.EnableFuzz = true
-	return fsrs.NewFSRS(p)
-}()
-
-// stabilityFloor and difficultyFloor are the lowest memory values go-fsrs accepts on a non-New card.
-const (
-	stabilityFloor  = 0.001
-	difficultyFloor = 1.0
-)
-
-// card projects p onto the library's card. A non-New row whose memory state is below the
-// library's floor (a corrupt or hand-edited row) restarts as a new card, so one bad row can never
-// make an item permanently unanswerable.
-func (p Progress) card(now time.Time) fsrs.Card {
-	if p.State != fsrs.New && (p.Stability < stabilityFloor || p.Difficulty < difficultyFloor) {
-		return fsrs.NewCard(now)
-	}
-	lastReview := p.LastSeen
-	if lastReview.After(now) {
-		lastReview = now
-	}
-	return fsrs.Card{
-		Due:            p.DueAt,
+func (p Progress) card() learning.Card {
+	return learning.Card{
+		State:          p.State,
 		Stability:      p.Stability,
 		Difficulty:     p.Difficulty,
-		State:          p.State,
 		RemainingSteps: p.RemainingSteps,
-		LastReview:     lastReview,
-		Reps:           uint64(p.Correct + p.Wrong),
-		Lapses:         uint64(p.Wrong),
+		DueAt:          p.DueAt,
+		Correct:        p.Correct,
+		Wrong:          p.Wrong,
+		LastSeen:       p.LastSeen,
 	}
+}
+
+func (p Progress) withCard(card learning.Card) Progress {
+	p.State = card.State
+	p.Stability = card.Stability
+	p.Difficulty = card.Difficulty
+	p.RemainingSteps = card.RemainingSteps
+	p.DueAt = card.DueAt
+	p.Correct = card.Correct
+	p.Wrong = card.Wrong
+	p.LastSeen = card.LastSeen
+	return p
 }
 
 // InReview reports whether the row has graduated to the FSRS Review state; a
@@ -181,11 +162,7 @@ func (p Progress) InReview() bool {
 // Retrievability is the probability in [0,1] that the learner recalls the item at now.
 // An item that was never answered, or was reset to New, has none.
 func (p Progress) Retrievability(now time.Time) float64 {
-	r, err := memory.Retrievability(p.card(now), now)
-	if err != nil {
-		return 0
-	}
-	return r
+	return p.card().Retrievability(now)
 }
 
 // grade maps an answer onto an FSRS rating: Good when correct, Again otherwise.
@@ -218,33 +195,13 @@ func AdvanceShadow(p Progress, rating string, now time.Time) (Progress, error) {
 }
 
 func advanceRated(p Progress, rating fsrs.Rating, now time.Time) (Progress, error) {
-	info, err := memory.Next(p.card(now), now, rating)
+	card, err := p.card().Advance(rating, now)
 	if err != nil {
 		return Progress{}, fmt.Errorf("domain: advance %s %q: %w", p.ItemKind, p.ItemKey, err)
 	}
-	next := p
-	next.State = info.Card.State
-	next.Stability = info.Card.Stability
-	next.Difficulty = info.Card.Difficulty
-	next.RemainingSteps = info.Card.RemainingSteps
-	next.DueAt = info.Card.Due
-	next.LastSeen = now
-	if rating != fsrs.Again {
-		next.Correct++
-	} else {
-		next.Wrong++
-	}
-	return next, nil
+	return p.withCard(card), nil
 }
 
-// forgotten returns the full-reset state of a weak mark: a New card due immediately. Counters and
-// LastSeen are left to the caller, since marking an item is not an answer.
 func forgotten(p Progress, now time.Time) Progress {
-	next := p
-	next.State = fsrs.New
-	next.Stability = 0
-	next.Difficulty = 0
-	next.RemainingSteps = 0
-	next.DueAt = now
-	return next
+	return p.withCard(p.card().Reset(now))
 }
