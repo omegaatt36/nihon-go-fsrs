@@ -1,8 +1,10 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -205,4 +207,83 @@ func scoreAccepted(picked string, accepted []string) bool {
 		}
 	}
 	return false
+}
+
+var vocabDrill = drill{
+	kind:    domain.ItemVocab,
+	title:   "單字",
+	titleEN: "Vocabulary",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.wordQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:    (*Handler).handleVocabQuiz,
+	answer:  (*Handler).handleVocabAnswer,
+	askable: (*Handler).vocabAskable,
+	ask:     (*Handler).askVocab,
+	retryHref: func(key, direction string, typed bool) string {
+		href := "/ui/quiz?kind=vocab&direction=" + url.QueryEscape(string(domain.WordDirection(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+		if typed {
+			href += "&input=type"
+		}
+		return href
+	},
+}
+
+// vocabAskable admits the built-in words and the words of the learner's own
+// courses, which are loaded only when a key is not built in.
+func (h *Handler) vocabAskable(ctx context.Context, userID int64) func(practice.DueItem) bool {
+	var own map[string]struct{}
+	return func(d practice.DueItem) bool {
+		if _, ok := h.vocabKeys[d.ItemKey]; ok {
+			return true
+		}
+		if own == nil {
+			own = map[string]struct{}{}
+			for _, w := range h.ownWords(ctx, userID) {
+				own[w.ItemKey()] = struct{}{}
+			}
+		}
+		_, ok := own[d.ItemKey]
+		return ok
+	}
+}
+
+func (h *Handler) askVocab(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+	if h.wordQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+		return
+	}
+	direction := domain.WordDirection(due.Direction).Default()
+	wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
+	if !ok {
+		// The focused word is known-marked or the pool shrank below
+		// four — degrade to the queue's nothing-due state.
+		h.renderDueUnavailable(w, r)
+		return
+	}
+	tmpl := "vocab_quiz"
+	if h.loadDrillInputs(r, userID).typed(domain.ItemVocab, string(wq.Direction)) {
+		tmpl = "type_vocab"
+	}
+	if err := h.render(w, r, tmpl, vocabQuizView{
+		Direction:    wq.Direction,
+		Set:          wq.Set,
+		Prompt:       wq.Prompt,
+		Answer:       wq.Answer,
+		Options:      wq.Options,
+		Word:         wq.Word,
+		Accepted:     wq.Accepted,
+		NextHref:     nextHref,
+		Affixes:      wq.Affixes,
+		StemOnly:     wq.StemOnly,
+		PromptAudio:  promptAudioAllowed(wq.Direction),
+		FromDueQueue: queue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (vocab)", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
 }

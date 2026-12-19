@@ -1,8 +1,10 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -154,6 +156,44 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render adjective result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+var adjectiveDrill = drill{
+	kind:    domain.ItemAdjective,
+	title:   "形容詞",
+	titleEN: "Adjectives",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.adjectiveQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:   (*Handler).handleAdjectiveQuiz,
+	answer: (*Handler).handleAdjectiveAnswer,
+	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := h.adjectiveKeys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: (*Handler).askAdjective,
+	retryHref: func(key, direction string, _ bool) string {
+		return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(domain.AdjForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+	},
+}
+
+func (h *Handler) askAdjective(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if h.adjectiveQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
+		return
+	}
+	form := domain.AdjForm(due.Direction).Default()
+	aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
+	if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

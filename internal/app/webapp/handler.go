@@ -94,7 +94,11 @@ type Handler struct {
 	adjectivePoolKeys map[domain.WordSet][]string
 	particlePoolKeys  map[domain.WordSet][]string
 	clozePoolKeys     map[domain.WordSet][]string
-	// clozeKeys indexes every cloze sentence for the cloze drill's askable check.
+	// vocabKeys, verbKeys, adjectiveKeys and clozeKeys index the built-in
+	// items of their drills for the drills' askable checks.
+	vocabKeys     map[string]struct{}
+	verbKeys      map[string]struct{}
+	adjectiveKeys map[string]struct{}
 	clozeKeys     map[string]struct{}
 	kanjiPoolKeys map[domain.WordSet][]string
 
@@ -351,9 +355,12 @@ func newHandler(p Params) (*Handler, error) {
 		adjectivePoolKeys:    adjectivePoolKeys,
 		particlePoolKeys:     particlePoolKeys,
 		clozePoolKeys:        clozePoolKeys,
+		vocabKeys:            keySet(vocabPoolKeys[domain.SetAllWords]),
+		verbKeys:             keySet(verbPoolKeys[domain.SetAllWords]),
+		adjectiveKeys:        keySet(adjectivePoolKeys[domain.SetAllWords]),
 		clozeKeys:            keySet(clozePoolKeys[domain.SetAllWords]),
 		kanjiPoolKeys:        kanjiPoolKeys,
-		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
+		dueResolves:          buildDueResolves(particlePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
@@ -381,50 +388,11 @@ func newHandler(p Params) (*Handler, error) {
 
 // buildDueResolves skips due rows whose item key no pool contains anymore, so stale
 // rows never render stand-in questions. It is built once; pools never change after boot.
-func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, kanjiKeys []string) func(practice.DueItem) bool {
-	kana := make(map[string]struct{}, len(domain.All))
-	for _, k := range domain.All {
-		kana[k.ItemKey()] = struct{}{}
-	}
-	words := make(map[string]struct{}, len(vocabKeys))
-	for _, key := range vocabKeys {
-		words[key] = struct{}{}
-	}
-	verbs := make(map[string]struct{}, len(verbKeys))
-	for _, key := range verbKeys {
-		verbs[key] = struct{}{}
-	}
-	adjectives := make(map[string]struct{}, len(adjectiveKeys))
-	for _, key := range adjectiveKeys {
-		adjectives[key] = struct{}{}
-	}
-	particles := make(map[string]struct{}, len(particleKeys))
-	for _, key := range particleKeys {
-		particles[key] = struct{}{}
-	}
-	kanji := make(map[string]struct{}, len(kanjiKeys))
-	for _, key := range kanjiKeys {
-		kanji[key] = struct{}{}
-	}
+func buildDueResolves(particleKeys, kanjiKeys []string) func(practice.DueItem) bool {
+	particles := keySet(particleKeys)
+	kanji := keySet(kanjiKeys)
 	return func(d practice.DueItem) bool {
 		switch d.Kind {
-		case domain.ItemKana:
-			if _, ok := kana[d.ItemKey]; !ok {
-				return false
-			}
-			// Loanword sounds are practised and recorded in katakana only; a hiragana
-			// row for one is a leftover the hiragana pool can no longer ask.
-			mode, _ := domain.ParseKanaProgressDirection(d.Direction)
-			return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey)
-		case domain.ItemVocab:
-			_, ok := words[d.ItemKey]
-			return ok
-		case domain.ItemVerb:
-			_, ok := verbs[d.ItemKey]
-			return ok
-		case domain.ItemAdjective:
-			_, ok := adjectives[d.ItemKey]
-			return ok
 		case domain.ItemParticle:
 			_, ok := particles[d.ItemKey]
 			return ok

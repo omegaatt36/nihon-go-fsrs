@@ -12,12 +12,6 @@ func kindTitle(kind domain.ItemKind) string {
 		return d.title
 	}
 	switch kind {
-	case domain.ItemVocab:
-		return "單字"
-	case domain.ItemVerb:
-		return "動詞"
-	case domain.ItemAdjective:
-		return "形容詞"
 	case domain.ItemParticle:
 		return "助詞"
 	case domain.ItemGrammar:
@@ -29,7 +23,7 @@ func kindTitle(kind domain.ItemKind) string {
 	case domain.ItemKanji:
 		return "漢字"
 	default:
-		return "五十音"
+		return kanaDrill.title
 	}
 }
 

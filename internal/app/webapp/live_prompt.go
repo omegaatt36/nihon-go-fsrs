@@ -9,19 +9,12 @@ import (
 )
 
 func kindTitleEN(kind domain.ItemKind) string {
+	if d, ok := drills[kind]; ok {
+		return d.titleEN
+	}
 	switch kind {
-	case domain.ItemVocab:
-		return "Vocabulary"
-	case domain.ItemVerb:
-		return "Verbs"
-	case domain.ItemAdjective:
-		return "Adjectives"
 	case domain.ItemParticle:
 		return "Particles"
-	case domain.ItemCloze:
-		return "Cloze"
-	case domain.ItemSentence:
-		return "Textbook Sentences"
 	case domain.ItemGrammar:
 		return "Grammar"
 	case domain.ItemOrder:
@@ -31,7 +24,7 @@ func kindTitleEN(kind domain.ItemKind) string {
 	case domain.ItemKanji:
 		return "Kanji"
 	default:
-		return "Kana"
+		return kanaDrill.titleEN
 	}
 }
 
