@@ -267,8 +267,10 @@ var sentenceDrill = drill{
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		return h.coursesEnabled(w, r)
 	},
-	quiz:   (*Handler).handleSentenceQuiz,
-	answer: (*Handler).handleSentenceAnswer,
+	available: func(h *Handler) bool { return h.courses != nil },
+	coverage:  (*Handler).sentenceProgress,
+	quiz:      (*Handler).handleSentenceQuiz,
+	answer:    (*Handler).handleSentenceAnswer,
 	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
 		keys := h.sentenceKeys(ctx, userID)
 		return func(d practice.DueItem) bool {
@@ -287,5 +289,9 @@ var sentenceDrill = drill{
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		scope, scoped := parseCourseScope(r.PostForm)
+		return sentenceNextHref(scope, scoped)
 	},
 }

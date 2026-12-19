@@ -25,9 +25,9 @@ func dueNextHref(only ...study.ItemKind) string {
 }
 
 // parseOnly reads the "only" drill filter; ok is false when a value names no drill.
-func parseOnly(values []string) (kinds []study.ItemKind, ok bool) {
+func (h *Handler) parseOnly(values []string) (kinds []study.ItemKind, ok bool) {
 	for _, value := range values {
-		kind, valid := parseKind(value)
+		kind, valid := h.parseKind(value)
 		if !valid {
 			return nil, false
 		}
@@ -54,7 +54,7 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		excluded = append(excluded, practice.DueItem{Kind: study.ItemKind(parts[0]), Direction: parts[1], ItemKey: parts[2]})
 	}
 	// "only" restricts the queue to the drills the learner chose to review; absent means all.
-	only, ok := parseOnly(r.URL.Query()["only"])
+	only, ok := h.parseOnly(r.URL.Query()["only"])
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown drill")
 		return
@@ -79,7 +79,7 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.I
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
 		}
-		registered, ok := drills[d.Kind]
+		registered, ok := h.drill(d.Kind)
 		if !ok {
 			return false
 		}
@@ -97,7 +97,7 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.I
 // whose answer goes back to the queue; an item that cannot be asked renders
 // the queue's "nothing due" state.
 func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-	d, ok := drills[due.Kind]
+	d, ok := h.drill(due.Kind)
 	if !ok {
 		// NextDue only returns kinds RecordAnswer wrote, so this is unreachable today.
 		// Degrading to "nothing due" is safer than a 500 if a future kind is not registered.

@@ -29,8 +29,8 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 }
 
 // newTestHandlerTeaching is newTestHandlerWithStore for a deployment that
-// teaches language; nil is Japanese.
-func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage) (*Handler, *sqlite.Store) {
+// teaches language with the given drills; nil is Japanese with every drill.
+func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -55,6 +55,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage) (*Hand
 		CardSuggestions: store,
 		LessonChecks:    store,
 		Language:        language,
+		Drills:          drills,
 		Catalog:         cat,
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,

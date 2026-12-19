@@ -18,9 +18,9 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d, ok := drills[study.ItemKind(r.URL.Query().Get("kind"))]
+	d, ok := h.drillFor(r.URL.Query().Get("kind"))
 	if !ok {
-		d = kanaDrill
+		d = h.defaultDrill()
 	}
 	if d.enabled(h, w, r) {
 		h.renderParams(w, r, d.kind)

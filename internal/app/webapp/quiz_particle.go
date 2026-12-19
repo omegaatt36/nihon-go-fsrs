@@ -128,6 +128,10 @@ var particleDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.particleQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.particleProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:   (*Handler).handleParticleQuiz,
 	answer: (*Handler).handleParticleAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
@@ -140,6 +144,13 @@ var particleDrill = drill{
 	retryHref: func(key, _ string, _ bool) string {
 		// Single choice-only mode; focus alone pins the item.
 		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		set := domain.WordSet(r.PostFormValue("set"))
+		if !set.Valid() {
+			set = domain.SetAllWords
+		}
+		return particleNextHref(set)
 	},
 }
 

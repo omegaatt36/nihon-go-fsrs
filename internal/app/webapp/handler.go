@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
@@ -68,7 +69,9 @@ type Handler struct {
 	// language is what this deployment teaches; the bootstrap response
 	// carries it to the web app.
 	language domain.StudyLanguage
-	reading  *reading.Reader
+	// drillKinds are the drills this server offers, in listing order.
+	drillKinds []study.ItemKind
+	reading    *reading.Reader
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
 	packAttribution      string
@@ -172,6 +175,9 @@ type Params struct {
 	// A language that is given must be complete, so a partial one is an
 	// error rather than a quiet fallback to Japanese.
 	Language *domain.StudyLanguage
+	// Drills are the drill kinds this server offers, in the order the pages
+	// list them. Nil offers every Japanese drill in domain.ItemKinds.
+	Drills []study.ItemKind
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -236,6 +242,13 @@ func newHandler(p Params) (*Handler, error) {
 		language = *p.Language
 	}
 	if err := language.Validate(); err != nil {
+		return nil, fmt.Errorf("newHandler: %w", err)
+	}
+	drillKinds := domain.ItemKinds
+	if p.Drills != nil {
+		drillKinds = p.Drills
+	}
+	if err := checkDrillKinds(drillKinds); err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
@@ -334,6 +347,7 @@ func newHandler(p Params) (*Handler, error) {
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,
+		drillKinds:           drillKinds,
 		reading:              reading.New(p.ReadingSources...),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,

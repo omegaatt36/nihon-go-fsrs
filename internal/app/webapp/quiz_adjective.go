@@ -172,6 +172,10 @@ var adjectiveDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.adjectiveQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.adjectiveProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:   (*Handler).handleAdjectiveQuiz,
 	answer: (*Handler).handleAdjectiveAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
@@ -183,6 +187,11 @@ var adjectiveDrill = drill{
 	ask: (*Handler).askAdjective,
 	retryHref: func(key, direction string, _ bool) string {
 		return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(domain.AdjForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		form := domain.AdjForm(r.PostFormValue("form")).Default()
+		set := domain.WordSet(r.PostFormValue("set"))
+		return adjectiveNextHref(form, set)
 	},
 }
 

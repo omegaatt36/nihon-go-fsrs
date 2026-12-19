@@ -78,34 +78,11 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	sections := []statsSectionView{h.statsSection(r, userID, domain.ItemKana, kindTitle(domain.ItemKana), now)}
-	if h.wordQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemVocab, kindTitle(domain.ItemVocab), now))
-	}
-	if h.verbQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemVerb, kindTitle(domain.ItemVerb), now))
-	}
-	if h.adjectiveQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemAdjective, kindTitle(domain.ItemAdjective), now))
-	}
-	if h.particleQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemParticle, kindTitle(domain.ItemParticle), now))
-	}
-	if h.clozeQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemCloze, kindTitle(domain.ItemCloze), now))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemSentence, kindTitle(domain.ItemSentence), now))
-	}
-	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemGrammar, kindTitle(domain.ItemGrammar), now))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), now))
-	}
-	sections = append(sections, h.statsSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), now))
-	if h.kanjiQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), now))
+	sections := []statsSectionView{}
+	for _, kind := range h.drillKinds {
+		if d := drills[kind]; d.available(h) {
+			sections = append(sections, h.statsSection(r, userID, kind, d.title, now))
+		}
 	}
 
 	forecast, total30 := h.forecastView(r, userID, now)
