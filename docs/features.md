@@ -115,6 +115,11 @@ cards are due in the selected drills. On the home page or the plan summary,
 choose another 5, 10 or 20 reviews, up to the remaining count. These optional
 rounds do not change the daily goal.
 
+After four usable gaps between today's drill answers, the plan also estimates
+how many reviews fit in 5, 10 or 20 minutes. It uses the median gap, ignores
+gaps outside 1–60 seconds and skips speaking and shadowing. The estimate
+sets a question count for the round. There is no timer or change to FSRS.
+
 With a textbook as the home focus, the plan follows the current lesson: its
 new words, grammar, example sentences and word order, a role-play scene kept to
 that lesson when Gemini is set up, and then due reviews. A step the lesson has
