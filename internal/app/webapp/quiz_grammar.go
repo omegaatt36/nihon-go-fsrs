@@ -300,8 +300,10 @@ var grammarDrill = drill{
 		// Textbook-free grammar needs no course store.
 		return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)
 	},
-	quiz:   (*Handler).handleGrammarQuiz,
-	answer: (*Handler).handleGrammarAnswer,
+	available: func(h *Handler) bool { return h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 },
+	coverage:  (*Handler).grammarProgress,
+	quiz:      (*Handler).handleGrammarQuiz,
+	answer:    (*Handler).handleGrammarAnswer,
 	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
 		keys := h.grammarKeys(ctx, userID)
 		return func(d practice.DueItem) bool {
@@ -320,5 +322,9 @@ var grammarDrill = drill{
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		scope, scoped := parseCourseScope(r.PostForm)
+		return grammarNextHref(scope, scoped)
 	},
 }

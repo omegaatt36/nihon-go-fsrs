@@ -183,7 +183,7 @@
   </section>
 {/if}
 
-{#if data.LearningState === 'new' && !data.Day}
+{#if data.LearningState === 'new' && !data.Day && data.Cards.some((card) => card.Kind === 'kana')}
   <section class="card kana-start">
     <p class="hero-count">{app.t('home.kanaStart.title')}</p>
     <p class="hint">{app.t('home.kanaStart.hint')}</p>

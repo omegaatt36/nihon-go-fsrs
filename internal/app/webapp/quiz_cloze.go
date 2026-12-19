@@ -137,6 +137,10 @@ var clozeDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.clozeQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.clozeProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:   (*Handler).handleClozeQuiz,
 	answer: (*Handler).handleClozeAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
@@ -177,5 +181,12 @@ var clozeDrill = drill{
 			href += "&input=type"
 		}
 		return href
+	},
+	againHref: func(r *http.Request) string {
+		set := domain.WordSet(r.PostFormValue("set"))
+		if !set.Valid() {
+			set = domain.SetAllWords
+		}
+		return clozeNextHref(set, InputMode(r.PostFormValue("input")))
 	},
 }

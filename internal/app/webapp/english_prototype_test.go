@@ -60,7 +60,7 @@ const englishCourseJSON = `{"book":"Everyday English","lesson":1,"title":"Meetin
 // an English course for Mandarin speakers without changes to the scheduler or
 // the store.
 func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
-	h, store := newTestHandlerTeaching(t, &englishForMandarin)
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 
 	boot := httptest.NewRecorder()
 	h.handleBootstrap(boot, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
@@ -116,5 +116,30 @@ func TestJapaneseAppRejectsUnknownCourseForms(t *testing.T) {
 	rec := serveStatus(h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Errorf("status = %d, want the English verb form rejected by the Japanese rules", rec.Code)
+	}
+}
+
+// An English app offers only the drills that fit English, so the pages list
+// only those and every other kind falls back to the first of them.
+func TestEnglishAppOffersOnlyItsDrills(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
+	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}}))
+	if imported.View != "course" {
+		t.Fatalf("import = %s, want the English lesson stored", imported.View)
+	}
+
+	home := getHome(t, h)
+	if len(home.Cards) != 1 || home.Cards[0].Kind != domain.ItemSentence {
+		t.Errorf("home cards = %+v, want the sentence drill alone", home.Cards)
+	}
+	if got := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kana", nil)); got.View != "sentence_quiz" {
+		t.Errorf("kind=kana serves %s, want the sentence drill", got.View)
+	}
+	review := decodeEnvelope[reviewView](t, serve(t, h.handleReview, "/ui/review", nil)).Data
+	if len(review.Sections) != 1 || review.Sections[0].Kind != domain.ItemSentence {
+		t.Errorf("review sections = %+v, want the sentence drill alone", review.Sections)
+	}
+	if _, ok := h.parseKind(string(domain.ItemKana)); ok {
+		t.Error("parseKind accepts kana, which this server does not offer")
 	}
 }

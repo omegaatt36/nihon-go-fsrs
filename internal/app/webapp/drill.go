@@ -2,7 +2,10 @@ package webapp
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -22,6 +25,12 @@ type drill struct {
 	// enabled reports whether this server can serve the drill and, when it
 	// cannot, renders the reason.
 	enabled func(h *Handler, w http.ResponseWriter, r *http.Request) bool
+	// available reports whether this server can serve the drill, for the
+	// pages that list drills.
+	available func(h *Handler) bool
+	// coverage is how much of the drill the learner has learned, for the home
+	// page; false leaves the drill off it.
+	coverage func(h *Handler, ctx context.Context, userID int64) (progressView, bool)
 	// quiz serves GET /ui/quiz?kind=<kind>.
 	quiz func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64)
 	// answer scores POST /ui/answer; queue sends the learner back to the review queue.
@@ -37,6 +46,9 @@ type drill struct {
 	// direction the learner misses most; typed asks for typed input where the
 	// drill offers it.
 	retryHref func(key, direction string, typed bool) string
+	// againHref starts another round from a round summary, with the settings
+	// the last answered question carried.
+	againHref func(r *http.Request) string
 }
 
 var drills = map[study.ItemKind]drill{
@@ -53,10 +65,22 @@ var drills = map[study.ItemKind]drill{
 	domain.ItemKanji:     kanjiDrill,
 }
 
-// drillFor returns the registered drill for a kind, as sent by a client.
-func drillFor(kind string) (drill, bool) {
-	d, ok := drills[study.ItemKind(kind)]
-	return d, ok
+// drill returns the drill for a kind when this server offers it.
+func (h *Handler) drill(kind study.ItemKind) (drill, bool) {
+	if !slices.Contains(h.drillKinds, kind) {
+		return drill{}, false
+	}
+	return drills[kind], true
+}
+
+// drillFor returns the drill for a kind as a client sent it.
+func (h *Handler) drillFor(kind string) (drill, bool) {
+	return h.drill(study.ItemKind(kind))
+}
+
+// defaultDrill serves a request whose kind names no drill this server offers.
+func (h *Handler) defaultDrill() drill {
+	return drills[h.drillKinds[0]]
 }
 
 func keySet(keys []string) map[string]struct{} {
@@ -65,4 +89,21 @@ func keySet(keys []string) map[string]struct{} {
 		set[key] = struct{}{}
 	}
 	return set
+}
+
+// checkDrillKinds rejects an offer the registry cannot serve: no drills, an
+// unregistered kind or one listed twice.
+func checkDrillKinds(kinds []study.ItemKind) error {
+	if len(kinds) == 0 {
+		return errors.New("a server needs at least one drill")
+	}
+	for i, kind := range kinds {
+		if _, ok := drills[kind]; !ok {
+			return fmt.Errorf("drill %q is not registered", kind)
+		}
+		if slices.Contains(kinds[:i], kind) {
+			return fmt.Errorf("drill %q is listed twice", kind)
+		}
+	}
+	return nil
 }

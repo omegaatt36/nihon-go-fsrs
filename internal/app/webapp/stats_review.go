@@ -78,34 +78,9 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	sections := []statsSectionView{h.statsSection(r, userID, domain.ItemKana, kindTitle(domain.ItemKana), now)}
-	if h.wordQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemVocab, kindTitle(domain.ItemVocab), now))
-	}
-	if h.verbQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemVerb, kindTitle(domain.ItemVerb), now))
-	}
-	if h.adjectiveQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemAdjective, kindTitle(domain.ItemAdjective), now))
-	}
-	if h.particleQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemParticle, kindTitle(domain.ItemParticle), now))
-	}
-	if h.clozeQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemCloze, kindTitle(domain.ItemCloze), now))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemSentence, kindTitle(domain.ItemSentence), now))
-	}
-	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemGrammar, kindTitle(domain.ItemGrammar), now))
-	}
-	if h.courses != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemOrder, kindTitle(domain.ItemOrder), now))
-	}
-	sections = append(sections, h.statsSection(r, userID, domain.ItemCounter, kindTitle(domain.ItemCounter), now))
-	if h.kanjiQuiz != nil {
-		sections = append(sections, h.statsSection(r, userID, domain.ItemKanji, kindTitle(domain.ItemKanji), now))
+	sections := []statsSectionView{}
+	for _, kind := range h.reviewKinds() {
+		sections = append(sections, h.statsSection(r, userID, kind, kindTitle(kind), now))
 	}
 
 	forecast, total30 := h.forecastView(r, userID, now)
@@ -330,37 +305,14 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reviewKinds lists the drills the review page covers: those this server
-// offers, in the order the page shows them.
+// reviewKinds lists the drills this server offers and can serve, in the order
+// the statistics and review pages show them.
 func (h *Handler) reviewKinds() []study.ItemKind {
-	kinds := []study.ItemKind{domain.ItemKana}
-	if h.wordQuiz != nil {
-		kinds = append(kinds, domain.ItemVocab)
-	}
-	if h.verbQuiz != nil {
-		kinds = append(kinds, domain.ItemVerb)
-	}
-	if h.adjectiveQuiz != nil {
-		kinds = append(kinds, domain.ItemAdjective)
-	}
-	if h.particleQuiz != nil {
-		kinds = append(kinds, domain.ItemParticle)
-	}
-	if h.clozeQuiz != nil {
-		kinds = append(kinds, domain.ItemCloze)
-	}
-	if h.courses != nil {
-		kinds = append(kinds, domain.ItemSentence)
-	}
-	if h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 {
-		kinds = append(kinds, domain.ItemGrammar)
-	}
-	if h.courses != nil {
-		kinds = append(kinds, domain.ItemOrder)
-	}
-	kinds = append(kinds, domain.ItemCounter)
-	if h.kanjiQuiz != nil {
-		kinds = append(kinds, domain.ItemKanji)
+	var kinds []study.ItemKind
+	for _, kind := range h.drillKinds {
+		if drills[kind].available(h) {
+			kinds = append(kinds, kind)
+		}
 	}
 	return kinds
 }

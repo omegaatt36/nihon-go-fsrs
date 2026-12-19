@@ -151,8 +151,8 @@ func progressTool(h *Handler, describer progress.Describer, run func(ctx context
 }
 
 func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
-	kinds := make([]string, 0, len(domain.ItemKinds))
-	for _, k := range domain.ItemKinds {
+	kinds := make([]string, 0, len(h.drillKinds))
+	for _, k := range h.drillKinds {
 		kinds = append(kinds, string(k))
 	}
 	kindsJSON, _ := json.Marshal(kinds)

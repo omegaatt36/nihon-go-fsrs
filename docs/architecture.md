@@ -149,11 +149,14 @@ The web handlers reach every drill through a registry
 (`internal/app/webapp/drill.go`). Each registered drill supplies its Mandarin
 and English titles, availability check, question and answer handlers, the due
 items a learner can be asked, a focused question for the review queue in the
-item's progress direction and the review page's retry link. The kana drill
-also answers `/ui/quiz` for a kind that names no drill. Shadowing has no
-drill, since only the reader presents it. The home page and statistics still
-list the Japanese drills by name, and the saved answer modes name the kana,
-vocabulary and cloze drills.
+item's progress direction, the review page's retry link, the round summary's
+"again" link, whether this server can serve it and how much of it the learner
+has learned. `webapp.Params.Drills` names the drills a server offers, in the
+order the home page, statistics, drill reset, assistant tools and review queue
+list them, and defaults to every Japanese drill in `domain.ItemKinds`. A kind
+the server does not offer gets its first drill, kana for Japanese. Shadowing
+has no drill, since only the reader presents it. The saved answer modes still
+name the kana, vocabulary and cloze drills.
 
 `domain.ParseCourseFor` checks a course file's book, series, volume, lessons,
 words, examples and dialogue the same way for every language, then runs the

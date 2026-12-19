@@ -220,6 +220,10 @@ var vocabDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.wordQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.vocabProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:    (*Handler).handleVocabQuiz,
 	answer:  (*Handler).handleVocabAnswer,
 	askable: (*Handler).vocabAskable,
@@ -230,6 +234,13 @@ var vocabDrill = drill{
 			href += "&input=type"
 		}
 		return href
+	},
+	againHref: func(r *http.Request) string {
+		direction := domain.WordDirection(r.PostFormValue("direction")).Default()
+		set := domain.WordSet(r.PostFormValue("set"))
+		input := InputMode(r.PostFormValue("input"))
+		scope, scoped := parseCourseScope(r.PostForm)
+		return vocabNextHref(direction, set, input, vocabTypeSupported(direction)) + scopeQuery(scope, scoped)
 	},
 }
 
