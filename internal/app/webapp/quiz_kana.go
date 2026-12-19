@@ -38,7 +38,7 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := r.URL.Query().Get("kind")
-	if d, ok := drillFor(kind); ok {
+	if d, ok := h.drillFor(kind); ok {
 		d.quiz(h, w, r, userID)
 		return
 	}
@@ -53,7 +53,7 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 		h.handleMistakesQuiz(w, r, userID)
 		return
 	}
-	kanaDrill.quiz(h, w, r, userID)
+	h.defaultDrill().quiz(h, w, r, userID)
 }
 
 // kanaPromptAudio reports whether the question may play the kana's clip before
@@ -103,7 +103,7 @@ func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	fromDueQueue := r.PostFormValue("due") != ""
 
 	kind := r.PostFormValue("kind")
-	if d, ok := drillFor(kind); ok {
+	if d, ok := h.drillFor(kind); ok {
 		d.answer(h, w, r, userID, fromDueQueue)
 		return
 	}
@@ -215,7 +215,11 @@ var kanaDrill = drill{
 	title:   "五十音",
 	titleEN: "Kana",
 	// Built from static tables, so always available.
-	enabled: func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
+	enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
+	available: func(*Handler) bool { return true },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.kanaProgress(ctx, userID, domain.SetAll), true
+	},
 	quiz:    (*Handler).handleKanaQuiz,
 	answer:  (*Handler).handleKanaAnswer,
 	askable: func(*Handler, context.Context, int64) func(practice.DueItem) bool { return kanaAskable },
@@ -231,6 +235,22 @@ var kanaDrill = drill{
 			href += "&input=type"
 		}
 		return href
+	},
+	againHref: func(r *http.Request) string {
+		mode := domain.Mode(r.PostFormValue("mode"))
+		if !mode.Valid() {
+			mode = domain.ModeHiragana
+		}
+		direction := domain.Direction(r.PostFormValue("direction"))
+		if !direction.Valid() {
+			direction = domain.DirectionForward
+		}
+		set := domain.KanaSet(r.PostFormValue("set"))
+		if !set.Valid() {
+			set = domain.SetAll
+		}
+		input := InputMode(r.PostFormValue("input"))
+		return kanaNextHref(mode, direction, set, input)
 	},
 }
 

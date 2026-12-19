@@ -172,7 +172,7 @@ func TestSummaryAgainKeepsCourseScope(t *testing.T) {
 	form := url.Values{"kind": {"vocab"}, "direction": {"kanji_to_reading"}, "set": {"all"}, "course": {"3"}, "lesson": {"2"}, "scope": {"only"}}
 	req, _ := http.NewRequest(http.MethodPost, "/ui/api/summary", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if got, want := summaryAgainHref(req), "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=all&course=3&lesson=2&scope=only"; got != want {
+	if got, want := newTestHandler(t).summaryAgainHref(req), "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=all&course=3&lesson=2&scope=only"; got != want {
 		t.Errorf("summaryAgainHref = %q, want %q", got, want)
 	}
 }

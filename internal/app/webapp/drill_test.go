@@ -18,7 +18,7 @@ func TestRegisteredDrillsAreComplete(t *testing.T) {
 			if !slices.Contains(domain.ItemKinds, kind) {
 				t.Errorf("%q is not in domain.ItemKinds", kind)
 			}
-			if d.title == "" || d.titleEN == "" || d.enabled == nil || d.quiz == nil || d.answer == nil || d.askable == nil || d.ask == nil || d.retryHref == nil {
+			if d.title == "" || d.titleEN == "" || d.enabled == nil || d.available == nil || d.coverage == nil || d.againHref == nil || d.quiz == nil || d.answer == nil || d.askable == nil || d.ask == nil || d.retryHref == nil {
 				t.Errorf("drill %q leaves a part unset", kind)
 			}
 		})

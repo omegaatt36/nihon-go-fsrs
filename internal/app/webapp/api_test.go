@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -240,6 +241,27 @@ func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
 	got := body.Data.Language
 	if got.Target != "ja" || got.SpeechVoice != "ja-JP" || got.Reading != domain.ReadingFurigana || strings.Join(got.LearnerLanguages, ",") != "en,zh-TW" {
 		t.Errorf("bootstrap language = %+v, want Japanese", got)
+	}
+}
+
+// A server must offer drills the registry can serve.
+func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
+	tests := []struct {
+		name   string
+		drills []study.ItemKind
+	}{
+		{"none", []study.ItemKind{}},
+		{"unregistered", []study.ItemKind{domain.ItemShadow}},
+		{"listed twice", []study.ItemKind{domain.ItemSentence, domain.ItemSentence}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+			t.Cleanup(sessions.Close)
+			if _, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Drills: tt.drills}); err == nil || !strings.Contains(err.Error(), "drill") {
+				t.Errorf("newHandler error = %v, want the drills rejected", err)
+			}
+		})
 	}
 }
 

@@ -245,6 +245,10 @@ var kanjiDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.kanjiQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.kanjiProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:   (*Handler).handleKanjiQuiz,
 	answer: (*Handler).handleKanjiAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
@@ -256,6 +260,9 @@ var kanjiDrill = drill{
 	ask: (*Handler).askKanji,
 	retryHref: func(key, direction string, _ bool) string {
 		return kanjiNextHref(domain.KanjiDirection(direction).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		return kanjiNextHref(domain.KanjiDirection(r.PostFormValue("direction")).Default(), kanjiSetOf(r.PostFormValue("set")))
 	},
 }
 
