@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reviewRounds } from '../review-round';
   import { app } from '../controller.svelte';
   import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
@@ -73,7 +74,7 @@
       ? [...(course.Today ?? []).map((step) => lessonStep(course, step)), reviewStep()]
       : [{
         name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
-        detail: beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
+        detail: due ? app.t('home.day.reviewLeft', { count: due }) : beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
         count: day.Drills, goal, run: practice,
       }];
     // Past the day's goal, due sentences still wait in the reading list, so the
@@ -115,10 +116,19 @@
   {:else}
     <strong role="status">✓ {app.t('home.day.complete')}</strong>
   {/if}
+  {#if !course && day.Drills >= goal && due > 0}
+    <div class="extra" role="group" aria-label={app.t('home.day.review')}>
+      {#each reviewRounds(due) as size}
+        <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.reviewBatch', { count: size })}</button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>
   .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); container-type: inline-size; }
+  .extra { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .extra .btn { flex: 1 0 auto; width: auto; }
   .day .btn { margin: var(--space-1) 0 0; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }

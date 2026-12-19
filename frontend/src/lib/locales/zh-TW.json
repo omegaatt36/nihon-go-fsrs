@@ -317,6 +317,7 @@
   "home.day.mission": "口說任務",
   "home.day.practice": "基礎練習",
   "home.day.review": "到期複習",
+  "home.day.reviewBatch": "複習 {count} 題",
   "home.day.reviewClear": "沒有到期的卡片",
   "home.day.reviewLeft": "{count} 張到期",
   "home.day.shadow": "逐句跟讀",
