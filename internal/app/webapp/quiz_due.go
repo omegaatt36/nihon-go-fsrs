@@ -74,35 +74,21 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 // learner's own rows, so they resolve per request, and textbook words the word
 // list lacks are the learner's own vocabulary items.
 func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.ItemKind) func(practice.DueItem) bool {
-	var grammarKeys, orderKeys map[string]struct{}
 	askable := map[domain.ItemKind]func(practice.DueItem) bool{}
 	return func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
 		}
-		if registered, ok := drills[d.Kind]; ok {
-			asks, loaded := askable[d.Kind]
-			if !loaded {
-				asks = registered.askable(h, ctx, userID)
-				askable[d.Kind] = asks
-			}
-			return asks(d)
+		registered, ok := drills[d.Kind]
+		if !ok {
+			return false
 		}
-		if d.Kind == domain.ItemOrder {
-			if orderKeys == nil {
-				orderKeys = h.orderKeys(ctx, userID)
-			}
-			_, ok := orderKeys[d.ItemKey]
-			return ok
+		asks, loaded := askable[d.Kind]
+		if !loaded {
+			asks = registered.askable(h, ctx, userID)
+			askable[d.Kind] = asks
 		}
-		if d.Kind == domain.ItemGrammar {
-			if grammarKeys == nil {
-				grammarKeys = h.grammarKeys(ctx, userID)
-			}
-			_, ok := grammarKeys[d.ItemKey]
-			return ok
-		}
-		return h.dueResolves(d)
+		return asks(d)
 	}
 }
 
@@ -111,82 +97,15 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.
 // whose answer goes back to the queue; an item that cannot be asked renders
 // the queue's "nothing due" state.
 func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-	if d, ok := drills[due.Kind]; ok {
-		d.ask(h, w, r, userID, due, nextHref, queue)
-		return
-	}
-	switch due.Kind {
-	case domain.ItemParticle:
-		if h.particleQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
-			return
-		}
-		pq := h.particleQuiz.Generate(domain.SetAllWords, practice.FocusParticlePicker(due.ItemKey))
-		if err := h.render(w, r, "particle_quiz", particleQuizView{
-			Set:          pq.Set,
-			Prompt:       pq.Prompt,
-			Answer:       pq.Answer,
-			Options:      pq.Options,
-			Sentence:     pq.Sentence,
-			Word:         pq.Word,
-			Accepted:     []string{pq.Answer},
-			NextHref:     nextHref,
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (particle)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemCounter:
-		cq, ok := practice.GenerateCounter(domain.CounterAllGroups, practice.FocusCounterPicker(due.ItemKey))
-		if !ok {
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		if err := h.render(w, r, "counter_quiz", counterQuestionView(cq, domain.CounterAllGroups, nextHref, queue)); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (counter)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemKanji:
-		if h.kanjiQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
-			return
-		}
-		kq, ok := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
-		if !ok {
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, queue)); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemGrammar:
-		sentences, err := h.loadLearnerGrammar(r, userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderGrammarQuestion(w, r, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
-
-	case domain.ItemOrder:
-		sentences, err := h.loadLearnerSentences(r.Context(), userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course word-order sentences for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderOrderQuestion(w, r, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
-
-	default:
-		// NextDue only returns kinds RecordAnswer wrote, so this branch is unreachable today.
-		// Degrading to "nothing due" is safer than a 500 if a future kind misses the switch.
+	d, ok := drills[due.Kind]
+	if !ok {
+		// NextDue only returns kinds RecordAnswer wrote, so this is unreachable today.
+		// Degrading to "nothing due" is safer than a 500 if a future kind is not registered.
 		slog.ErrorContext(r.Context(), "NextDue returned an unrecognized item kind", "kind", due.Kind)
 		h.renderDueUnavailable(w, r)
+		return
 	}
+	d.ask(h, w, r, userID, due, nextHref, queue)
 }
 
 // Renders the queue's "nothing due" state; NextDue collapses every cause into ok=false.

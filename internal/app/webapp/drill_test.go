@@ -24,3 +24,13 @@ func TestRegisteredDrillsAreComplete(t *testing.T) {
 		})
 	}
 }
+
+// The review queue, the retry links and the drill screens reach drills only
+// through the registry, so a drill kind missing from it could never be asked.
+func TestEveryDrillKindIsRegistered(t *testing.T) {
+	for _, kind := range domain.ItemKinds {
+		if _, ok := drills[kind]; !ok {
+			t.Errorf("drill kind %q is not registered", kind)
+		}
+	}
+}

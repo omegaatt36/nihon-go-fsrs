@@ -18,39 +18,13 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kind := domain.ItemKind(r.URL.Query().Get("kind"))
-	if d, ok := drills[kind]; ok {
-		if d.enabled(h, w, r) {
-			h.renderParams(w, r, kind)
-		}
-		return
+	d, ok := drills[domain.ItemKind(r.URL.Query().Get("kind"))]
+	if !ok {
+		d = kanaDrill
 	}
-	switch kind {
-	case domain.ItemParticle:
-		if h.particleQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
-			return
-		}
-	case domain.ItemGrammar:
-		// Textbook-free grammar needs no course store.
-		if len(h.catalog.OpenGrammarDrill("")) == 0 && !h.coursesEnabled(w, r) {
-			return
-		}
-	case domain.ItemOrder:
-		if !h.coursesEnabled(w, r) {
-			return
-		}
-	case domain.ItemCounter:
-		// Built from a static table, so always available.
-	case domain.ItemKanji:
-		if h.kanjiQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
-			return
-		}
-	default:
-		kind = domain.ItemKana
+	if d.enabled(h, w, r) {
+		h.renderParams(w, r, d.kind)
 	}
-	h.renderParams(w, r, kind)
 }
 
 func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind domain.ItemKind) {

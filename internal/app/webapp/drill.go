@@ -10,9 +10,8 @@ import (
 
 // drill is the server side of one practice drill. It owns the drill's
 // content: the routes, the review queue and the review page reach it by kind
-// and pass only item keys and progress directions. Kinds missing from drills
-// still go through the per-kind switches; docs/upstream.md moves them here one
-// at a time.
+// and pass only item keys and progress directions. A kind with no drill, such
+// as shadowing, is never asked as a question.
 type drill struct {
 	kind domain.ItemKind
 	// title names the drill in Mandarin on every screen that lists drills;
@@ -44,8 +43,13 @@ var drills = map[domain.ItemKind]drill{
 	domain.ItemVocab:     vocabDrill,
 	domain.ItemVerb:      verbDrill,
 	domain.ItemAdjective: adjectiveDrill,
+	domain.ItemParticle:  particleDrill,
 	domain.ItemCloze:     clozeDrill,
 	domain.ItemSentence:  sentenceDrill,
+	domain.ItemGrammar:   grammarDrill,
+	domain.ItemOrder:     orderDrill,
+	domain.ItemCounter:   counterDrill,
+	domain.ItemKanji:     kanjiDrill,
 }
 
 // drillFor returns the registered drill for a kind, as sent by a client.

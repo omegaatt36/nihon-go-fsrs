@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -204,4 +205,34 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 		slog.ErrorContext(r.Context(), "failed to render word-order result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+var orderDrill = drill{
+	kind:    domain.ItemOrder,
+	title:   "排語序",
+	titleEN: "Word Order",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		return h.coursesEnabled(w, r)
+	},
+	quiz:   (*Handler).handleOrderQuiz,
+	answer: (*Handler).handleOrderAnswer,
+	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
+		keys := h.orderKeys(ctx, userID)
+		return func(d practice.DueItem) bool {
+			_, ok := keys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+		sentences, err := h.loadLearnerSentences(r.Context(), userID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to load course word-order sentences for the due queue", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		h.renderOrderQuestion(w, r, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
+	},
+	retryHref: func(key, _ string, _ bool) string {
+		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
+	},
 }

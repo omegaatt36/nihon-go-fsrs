@@ -432,22 +432,9 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry
 // hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
 func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed bool) string {
-	if d, ok := drills[kind]; ok {
-		return d.retryHref(itemKey, worstDirection, typed)
+	d, ok := drills[kind]
+	if !ok {
+		d = kanaDrill
 	}
-	switch kind {
-	case domain.ItemParticle:
-		// Single choice-only mode; focus alone pins the item.
-		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemCounter:
-		return counterNextHref(domain.CounterAllGroups) + "&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemKanji:
-		return kanjiNextHref(domain.KanjiDirection(worstDirection).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemGrammar:
-		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemOrder:
-		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(itemKey)
-	default:
-		return kanaDrill.retryHref(itemKey, worstDirection, typed)
-	}
+	return d.retryHref(itemKey, worstDirection, typed)
 }

@@ -11,20 +11,7 @@ func kindTitle(kind domain.ItemKind) string {
 	if d, ok := drills[kind]; ok {
 		return d.title
 	}
-	switch kind {
-	case domain.ItemParticle:
-		return "助詞"
-	case domain.ItemGrammar:
-		return "文法"
-	case domain.ItemOrder:
-		return "排語序"
-	case domain.ItemCounter:
-		return "數字量詞"
-	case domain.ItemKanji:
-		return "漢字"
-	default:
-		return kanaDrill.title
-	}
+	return kanaDrill.title
 }
 
 // appLabelsTable is the single source of the label strings the frontend bootstrap
