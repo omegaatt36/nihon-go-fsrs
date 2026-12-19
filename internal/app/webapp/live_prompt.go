@@ -12,20 +12,7 @@ func kindTitleEN(kind domain.ItemKind) string {
 	if d, ok := drills[kind]; ok {
 		return d.titleEN
 	}
-	switch kind {
-	case domain.ItemParticle:
-		return "Particles"
-	case domain.ItemGrammar:
-		return "Grammar"
-	case domain.ItemOrder:
-		return "Word Order"
-	case domain.ItemCounter:
-		return "Numbers & Counters"
-	case domain.ItemKanji:
-		return "Kanji"
-	default:
-		return kanaDrill.titleEN
-	}
+	return kanaDrill.titleEN
 }
 
 // liveCoachInstruction appends today's study log, written for locale, to the

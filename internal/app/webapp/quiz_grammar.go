@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -288,4 +289,35 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 		}
 	}
 	return asked, true, false
+}
+
+var grammarDrill = drill{
+	kind:    domain.ItemGrammar,
+	title:   "文法",
+	titleEN: "Grammar",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		// Textbook-free grammar needs no course store.
+		return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)
+	},
+	quiz:   (*Handler).handleGrammarQuiz,
+	answer: (*Handler).handleGrammarAnswer,
+	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
+		keys := h.grammarKeys(ctx, userID)
+		return func(d practice.DueItem) bool {
+			_, ok := keys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+		sentences, err := h.loadLearnerGrammar(r, userID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		h.renderGrammarQuestion(w, r, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
+	},
+	retryHref: func(key, _ string, _ bool) string {
+		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
+	},
 }

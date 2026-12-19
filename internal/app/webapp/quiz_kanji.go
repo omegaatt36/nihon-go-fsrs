@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -228,6 +229,47 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 		NextHref:  nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+var kanjiDrill = drill{
+	kind:    domain.ItemKanji,
+	title:   "漢字",
+	titleEN: "Kanji",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.kanjiQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:   (*Handler).handleKanjiQuiz,
+	answer: (*Handler).handleKanjiAnswer,
+	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := h.kanjiKeys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: (*Handler).askKanji,
+	retryHref: func(key, direction string, _ bool) string {
+		return kanjiNextHref(domain.KanjiDirection(direction).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(key)
+	},
+}
+
+func (h *Handler) askKanji(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if h.kanjiQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
+		return
+	}
+	kq, ok := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
+	if !ok {
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, queue)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

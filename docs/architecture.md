@@ -138,14 +138,15 @@ an `ItemKey()` method. Each drill supplies its kind and direction. The
 scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.
 
-The web handlers reach the kana, vocabulary, verb, adjective, cloze and
-sentence drills through a registry (`internal/app/webapp/drill.go`). Each
-registered drill supplies its Mandarin and English titles, availability check,
-question and answer handlers, the due items a learner can be asked, a focused
-question for the review queue in the item's progress direction and the review
-page's retry link. The kana drill also answers `/ui/quiz` for a kind that
-names no drill. The other drills still go through per-kind switches until they
-move to the registry.
+The web handlers reach every drill through a registry
+(`internal/app/webapp/drill.go`). Each registered drill supplies its Mandarin
+and English titles, availability check, question and answer handlers, the due
+items a learner can be asked, a focused question for the review queue in the
+item's progress direction and the review page's retry link. The kana drill
+also answers `/ui/quiz` for a kind that names no drill. Shadowing has no
+drill, since only the reader presents it. The home page and statistics still
+list the Japanese drills by name, and the saved answer modes name the kana,
+vocabulary and cloze drills.
 
 `domain.ParseCourseFor` checks a course file's book, series, volume, lessons,
 words, examples and dialogue the same way for every language, then runs the
