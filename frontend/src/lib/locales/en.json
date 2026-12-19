@@ -736,7 +736,7 @@
   "review.correctCount": "Right {count}",
   "review.correction.practice": "Practise",
   "review.correction.remove": "Remove",
-  "review.correction.said": "You said: {text}",
+  "review.correction.saidLabel": "You said:",
   "review.corrections": "Corrected sentences",
   "review.detail": "Word details",
   "review.detailMnemonic": "Details and memory aid",
