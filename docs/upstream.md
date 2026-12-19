@@ -27,6 +27,33 @@ history, the daily plan and the progress store interface), `core/mcp` (the
 MCP server), `core/otp` (sign-in codes) and `core/coordinator` (server
 lifecycle).
 
+## Storage contracts
+
+`study.ProgressRepository` keeps its existing methods. The scheduler uses the
+full interface for the app. Smaller consumers can use these contracts.
+
+| Consumer | Contract |
+|---|---|
+| Answer processing | `CardStore` reads and updates cards and records activity days. |
+| Item selection and review | `QueueReader` returns due cards and previously seen keys. |
+| Progress views | `ProgressReports` returns summaries, streaks, forecasts and item details. |
+| Mark commands | `MarkStore` saves marks and related card resets in one transaction. |
+| Daily limits | `DailyPlanStore` saves settings and reserves new items. |
+
+For answers without request IDs, the scheduler can use the basic
+`CardStore` methods of an alternate repository. These methods do not guarantee history.
+An early correct answer counts as activity and leaves the schedule unchanged.
+
+For requests with IDs, the scheduler requires `study.AnswerRecorder`.
+Without it, a configured store returns an `errors.ErrUnsupported` error before
+any write. The SQLite store implements this contract. It commits the answer
+history, any card change and the receipt together. If the transaction fails,
+the client can retry. The same learner can repeat an identical request safely.
+Reusing the ID with different answer data fails. A missing ID disables receipts.
+
+Before a module split, verify the English flow in step 7 with the same storage
+contract. Include a retry after a lost response and a correction that becomes due.
+
 ## Order of work
 
 Keep each change small enough to review separately. Preserve stored progress,
