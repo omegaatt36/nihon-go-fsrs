@@ -141,8 +141,23 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Labels       map[string]any
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences}
+		Language     studyLanguageView
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}
+}
+
+// studyLanguageView tells the web app what the deployment teaches: the
+// target language for lang attributes, the voice for speech and the reading
+// aid it shows.
+type studyLanguageView struct {
+	Target           string
+	LearnerLanguages []string
+	Reading          domain.ReadingAid
+	SpeechVoice      string
+}
+
+func newStudyLanguageView(l domain.StudyLanguage) studyLanguageView {
+	return studyLanguageView{Target: l.Target, LearnerLanguages: l.LearnerLanguages, Reading: l.Reading, SpeechVoice: l.SpeechVoice}
 }

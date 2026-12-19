@@ -121,6 +121,26 @@ test('slow playback slows the speech fallback too', t => {
   assert.equal(utterance.rate, 1);
 });
 
+test('the speech fallback speaks in the deployment voice', t => {
+  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
+  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
+  let utterance;
+  Object.defineProperty(globalThis, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(value) { utterance = value; } } });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
+  t.after(() => {
+    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
+    else delete globalThis.speechSynthesis;
+    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
+    else delete globalThis.SpeechSynthesisUtterance;
+  });
+  const player = new Player(() => {}, audio());
+  player.play('', 'あ');
+  assert.equal(utterance.lang, 'ja-JP');
+  player.voice = 'en-US';
+  player.play('', 'apple');
+  assert.equal(utterance.lang, 'en-US');
+});
+
 test('kanaSpeech maps particle homographs to katakana and preserves other kana', () => {
   assert.equal(kanaSpeech('は'), 'ハ');
   assert.equal(kanaSpeech('へ'), 'ヘ');

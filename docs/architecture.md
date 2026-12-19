@@ -151,6 +151,13 @@ language's `LessonRules` on each lesson. `domain.ParseCourse` passes
 `JapaneseLessonRules`, which checks the verb and adjective form names.
 Matching course words to Japanese readings stays in `VocabIndex`.
 
+`domain.StudyLanguage` describes what a deployment teaches: the target
+language, the learner languages, the reading aid (furigana or IPA) and the
+speech voice. `webapp.Params.Language` takes it at startup and defaults to
+`domain.Japanese`. The bootstrap response carries it to the web app, which
+uses the voice for browser speech and for transcribing Live speech. Prompts
+still name Japanese directly, since they stay downstream.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.

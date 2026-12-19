@@ -223,6 +223,26 @@ func TestAPIBootstrapDoesNotLeakSession(t *testing.T) {
 	}
 }
 
+// The web app takes the target language and speech voice from the bootstrap
+// response, so a deployment that does not name its language gets Japanese.
+func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
+	h := newTestHandler(t)
+	rec := httptest.NewRecorder()
+	h.handleBootstrap(rec, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
+	var body struct {
+		Data struct {
+			Language studyLanguageView
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	got := body.Data.Language
+	if got.Target != "ja" || got.SpeechVoice != "ja-JP" || got.Reading != domain.ReadingFurigana || strings.Join(got.LearnerLanguages, ",") != "en,zh-TW" {
+		t.Errorf("bootstrap language = %+v, want Japanese", got)
+	}
+}
+
 func TestAPIFeatureGates(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		name := "disabled"
