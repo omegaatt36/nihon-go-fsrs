@@ -1,8 +1,10 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -122,4 +124,58 @@ func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, user
 		slog.ErrorContext(r.Context(), "failed to render cloze result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+var clozeDrill = drill{
+	kind:    domain.ItemCloze,
+	title:   "例句",
+	titleEN: "Cloze",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.clozeQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:   (*Handler).handleClozeQuiz,
+	answer: (*Handler).handleClozeAnswer,
+	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := h.clozeKeys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+		if h.clozeQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+			return
+		}
+		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.FocusClozePicker(due.ItemKey))
+		input := InputChoice
+		if h.loadDrillInputs(r, userID).Cloze == InputType {
+			input = InputType
+		}
+		if err := h.render(w, r, "cloze_quiz", clozeQuizView{
+			Set:          cq.Set,
+			Input:        input,
+			Prompt:       cq.Prompt,
+			Answer:       cq.Answer,
+			Options:      cq.Options,
+			Sentence:     cq.Sentence,
+			Word:         cq.Word,
+			Accepted:     cq.Accepted,
+			NextHref:     nextHref,
+			FromDueQueue: queue,
+		}); err != nil {
+			slog.ErrorContext(r.Context(), "failed to render due quiz (cloze)", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		}
+	},
+	retryHref: func(key, _ string, typed bool) string {
+		href := "/ui/quiz?kind=cloze&set=all&focus=" + url.QueryEscape(key)
+		if typed {
+			href += "&input=type"
+		}
+		return href
+	},
 }
