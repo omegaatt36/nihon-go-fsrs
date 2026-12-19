@@ -232,7 +232,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 		h.renderCourses(w, r, userID, coursesView{Error: localeText(r, "Guest mode cannot import textbooks. Please sign in first.", "訪客模式不能匯入課本，請先登入。"), status: http.StatusForbidden})
 		return
 	}
-	parsed, err := domain.ParseCourse(strings.NewReader(data))
+	parsed, err := domain.ParseCourseFor(strings.NewReader(data), h.language.CourseRules)
 	if err != nil {
 		msg := courseImportError(r, data, err)
 		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
