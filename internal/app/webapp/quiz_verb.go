@@ -1,8 +1,10 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -152,6 +154,55 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render verb result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+var verbDrill = drill{
+	kind:    domain.ItemVerb,
+	title:   "動詞",
+	titleEN: "Verbs",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.verbQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:   (*Handler).handleVerbQuiz,
+	answer: (*Handler).handleVerbAnswer,
+	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := h.verbKeys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: (*Handler).askVerb,
+	retryHref: func(key, direction string, _ bool) string {
+		return "/ui/quiz?kind=verb&form=" + url.QueryEscape(string(domain.VerbForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+	},
+}
+
+func (h *Handler) askVerb(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if h.verbQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
+		return
+	}
+	form := domain.VerbForm(due.Direction).Default()
+	vq := h.verbQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
+	if err := h.render(w, r, "verb_quiz", verbQuizView{
+		Form:         vq.Form,
+		Set:          vq.Set,
+		Prompt:       vq.Prompt,
+		Answer:       vq.Answer,
+		Options:      vq.Options,
+		Word:         vq.Word,
+		Class:        vq.Class,
+		Accepted:     []string{vq.Answer},
+		NextHref:     nextHref,
+		FromDueQueue: queue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (verb)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

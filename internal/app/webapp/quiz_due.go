@@ -74,8 +74,8 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 // learner's own rows, so they resolve per request, and textbook words the word
 // list lacks are the learner's own vocabulary items.
 func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.ItemKind) func(practice.DueItem) bool {
-	var grammarKeys, orderKeys, ownKeys map[string]struct{}
-	askable := map[domain.ItemKind]func(string) bool{}
+	var grammarKeys, orderKeys map[string]struct{}
+	askable := map[domain.ItemKind]func(practice.DueItem) bool{}
 	return func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
@@ -86,7 +86,7 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.
 				asks = registered.askable(h, ctx, userID)
 				askable[d.Kind] = asks
 			}
-			return asks(d.ItemKey)
+			return asks(d)
 		}
 		if d.Kind == domain.ItemOrder {
 			if orderKeys == nil {
@@ -102,16 +102,6 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.
 			_, ok := grammarKeys[d.ItemKey]
 			return ok
 		}
-		if d.Kind == domain.ItemVocab && !h.dueResolves(d) {
-			if ownKeys == nil {
-				ownKeys = map[string]struct{}{}
-				for _, w := range h.ownWords(ctx, userID) {
-					ownKeys[w.ItemKey()] = struct{}{}
-				}
-			}
-			_, ok := ownKeys[d.ItemKey]
-			return ok
-		}
 		return h.dueResolves(d)
 	}
 }
@@ -122,107 +112,10 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.
 // the queue's "nothing due" state.
 func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 	if d, ok := drills[due.Kind]; ok {
-		d.ask(h, w, r, userID, due.ItemKey, nextHref, queue)
+		d.ask(h, w, r, userID, due, nextHref, queue)
 		return
 	}
-	inputs := h.loadDrillInputs(r, userID)
 	switch due.Kind {
-	case domain.ItemKana:
-		mode, direction := domain.ParseKanaProgressDirection(due.Direction)
-		q := h.quiz.Generate(mode, direction, domain.SetAll, practice.FocusPicker(due.ItemKey))
-		tmpl := "quiz"
-		if inputs.Kana == InputType && q.Direction != domain.DirectionWriting {
-			tmpl = "type_kana"
-		}
-		if err := h.render(w, r, tmpl, quizView{
-			Mode:         q.Mode,
-			Direction:    q.Direction,
-			Set:          q.Set,
-			Prompt:       q.Prompt,
-			Answer:       q.Answer,
-			Options:      q.Options,
-			Romaji:       q.Romaji,
-			Glyph:        q.Glyph,
-			Hiragana:     q.Hiragana,
-			Audio:        q.Audio,
-			PromptAudio:  kanaPromptAudio(q.Direction),
-			NextHref:     nextHref,
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (kana)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemVocab:
-		if h.wordQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
-			return
-		}
-		direction := domain.WordDirection(due.Direction).Default()
-		wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
-		if !ok {
-			// The focused word is known-marked or the pool shrank below
-			// four — degrade to the queue's nothing-due state.
-			h.renderDueUnavailable(w, r)
-			return
-		}
-		tmpl := "vocab_quiz"
-		if inputs.typed(domain.ItemVocab, string(wq.Direction)) {
-			tmpl = "type_vocab"
-		}
-		if err := h.render(w, r, tmpl, vocabQuizView{
-			Direction:    wq.Direction,
-			Set:          wq.Set,
-			Prompt:       wq.Prompt,
-			Answer:       wq.Answer,
-			Options:      wq.Options,
-			Word:         wq.Word,
-			Accepted:     wq.Accepted,
-			NextHref:     nextHref,
-			Affixes:      wq.Affixes,
-			StemOnly:     wq.StemOnly,
-			PromptAudio:  promptAudioAllowed(wq.Direction),
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (vocab)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemVerb:
-		if h.verbQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
-			return
-		}
-		form := domain.VerbForm(due.Direction).Default()
-		vq := h.verbQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
-		if err := h.render(w, r, "verb_quiz", verbQuizView{
-			Form:         vq.Form,
-			Set:          vq.Set,
-			Prompt:       vq.Prompt,
-			Answer:       vq.Answer,
-			Options:      vq.Options,
-			Word:         vq.Word,
-			Class:        vq.Class,
-			Accepted:     []string{vq.Answer},
-			NextHref:     nextHref,
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (verb)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemAdjective:
-		if h.adjectiveQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
-			return
-		}
-		form := domain.AdjForm(due.Direction).Default()
-		aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
-		if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
 	case domain.ItemParticle:
 		if h.particleQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
