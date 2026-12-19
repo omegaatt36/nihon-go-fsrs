@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -45,7 +46,7 @@ func TestDailyPlanDefaultTimezoneAndSavedZone(t *testing.T) {
 	if err != nil || plan.Timezone != "Asia/Tokyo" || plan.Introduced != 1 || plan.Saved {
 		t.Fatalf("default plan = %+v, err=%v", plan, err)
 	}
-	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: "America/New_York"}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 5, Timezone: "America/New_York"}); err != nil {
 		t.Fatal(err)
 	}
 	plan, err = s.DailyPlan(ctx, 1, now)
@@ -62,7 +63,7 @@ func TestSaveDailyPlanRejectsUnknownTimezone(t *testing.T) {
 	}
 	defer s.Close()
 	for _, zone := range []string{"", "Local", "+8", "Mars/Olympus"} {
-		if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: zone}); err == nil {
+		if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 5, Timezone: zone}); err == nil {
 			t.Errorf("SaveDailyPlan accepted timezone %q", zone)
 		}
 	}
@@ -84,18 +85,18 @@ func TestInitializeDailyPlanOnlyInserts(t *testing.T) {
 	}
 	now := time.Now()
 	got, err := s.DailyPlan(ctx, 1, now)
-	want := domain.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}
+	want := study.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}
 	if err != nil || got != want {
 		t.Fatalf("initialized plan = %+v, err=%v, want %+v", got, err, want)
 	}
-	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.InitializeDailyPlan(ctx, 1, "Europe/London"); err != nil {
 		t.Fatal(err)
 	}
 	got, err = s.DailyPlan(ctx, 1, now)
-	want = domain.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}
+	want = study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}
 	if err != nil || got != want {
 		t.Fatalf("manually updated plan = %+v, err=%v, want %+v", got, err, want)
 	}
@@ -109,7 +110,7 @@ func TestDailyPlanReservations(t *testing.T) {
 	}
 	defer s.Close()
 	now := time.Date(2026, 1, 1, 16, 30, 0, 0, time.UTC)
-	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 1, Timezone: "Asia/Taipei"}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 1, Timezone: "Asia/Taipei"}); err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
@@ -159,7 +160,7 @@ func TestGuestPurgeDailyPlan(t *testing.T) {
 	}
 	defer s.Close()
 	now := time.Now()
-	if err = s.SaveDailyPlan(ctx, -1, domain.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
+	if err = s.SaveDailyPlan(ctx, -1, study.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "word", now); err != nil {
@@ -183,11 +184,11 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 	}
 	defer s.Close()
 	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
-	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {
-		kind domain.ItemKind
+		kind study.ItemKind
 		key  string
 		want bool
 	}{
@@ -207,7 +208,7 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 
 	// A review backlog never lowers the new-item limit.
 	for i := range 200 {
-		if err := s.Upsert(ctx, domain.Progress{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
+		if err := s.Upsert(ctx, study.Progress{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 	}

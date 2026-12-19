@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -35,7 +36,7 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		nickname   = "e2e"
 		seededKana = "あ"
 	)
-	if err := store.Upsert(ctx, domain.Progress{
+	if err := store.Upsert(ctx, study.Progress{
 		UserID:    telegramID,
 		ItemKind:  domain.ItemKana,
 		ItemKey:   seededKana,

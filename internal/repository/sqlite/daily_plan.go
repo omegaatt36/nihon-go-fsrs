@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -21,11 +22,11 @@ type queryer interface {
 // DailyPlan returns the learner's plan with today's introductions. The new-item
 // limit is independent of the review backlog, so falling behind on reviews never
 // blocks learning something new.
-func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (domain.DailyPlan, error) {
+func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, error) {
 	return dailyPlan(ctx, s.db, userID, now)
 }
 
-func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (domain.DailyPlan, error) {
+func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (study.DailyPlan, error) {
 	p := defaultDailyPlan()
 	err := q.QueryRowContext(ctx, `SELECT new_limit, timezone FROM daily_plan_settings WHERE user_id=?`, userID).Scan(&p.NewLimit, &p.Timezone)
 	switch {
@@ -45,11 +46,11 @@ func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (dom
 	return p, nil
 }
 
-func defaultDailyPlan() domain.DailyPlan {
-	return domain.DailyPlan{NewLimit: defaultDailyNewLimit, Timezone: domain.DefaultTimezone()}
+func defaultDailyPlan() study.DailyPlan {
+	return study.DailyPlan{NewLimit: defaultDailyNewLimit, Timezone: domain.DefaultTimezone()}
 }
 
-func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p domain.DailyPlan) error {
+func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p study.DailyPlan) error {
 	if p.NewLimit < 0 || p.NewLimit > 100 {
 		return fmt.Errorf("invalid daily plan")
 	}
@@ -70,7 +71,7 @@ func (s *Store) InitializeDailyPlan(ctx context.Context, userID int64, timezone 
 
 // IntroduceItem reports whether the item may be shown as new. An item with progress
 // or an earlier reservation is free; any other item takes one of today's slots.
-func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind domain.ItemKind, key string, now time.Time) (bool, error) {
+func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind study.ItemKind, key string, now time.Time) (bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -101,7 +102,7 @@ func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind domain.Ite
 }
 
 // IntroducedKeys returns the items of kind that have progress or a reservation.
-func (s *Store) IntroducedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error) {
+func (s *Store) IntroducedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_key FROM progress WHERE user_id=? AND item_kind=? UNION SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=?`, userID, string(kind), userID, string(kind))
 	if err != nil {
 		return nil, err

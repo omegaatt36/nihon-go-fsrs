@@ -9,7 +9,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
@@ -25,20 +25,20 @@ func parseTime(s string) (time.Time, error) {
 	return time.Parse(timeLayout, s)
 }
 
-var _ domain.ProgressRepository = (*Store)(nil)
+var _ study.ProgressRepository = (*Store)(nil)
 
-func rowToProgress(row sqlitedb.Progress) (domain.Progress, error) {
+func rowToProgress(row sqlitedb.Progress) (study.Progress, error) {
 	dueAt, err := parseTime(row.DueAt)
 	if err != nil {
-		return domain.Progress{}, fmt.Errorf("sqlite: parse due_at %q: %w", row.DueAt, err)
+		return study.Progress{}, fmt.Errorf("sqlite: parse due_at %q: %w", row.DueAt, err)
 	}
 	lastSeen, err := parseTime(row.LastSeen)
 	if err != nil {
-		return domain.Progress{}, fmt.Errorf("sqlite: parse last_seen %q: %w", row.LastSeen, err)
+		return study.Progress{}, fmt.Errorf("sqlite: parse last_seen %q: %w", row.LastSeen, err)
 	}
-	return domain.Progress{
+	return study.Progress{
 		UserID:         row.UserID,
-		ItemKind:       domain.ItemKind(row.ItemKind),
+		ItemKind:       study.ItemKind(row.ItemKind),
 		ItemKey:        row.ItemKey,
 		Direction:      row.Direction,
 		State:          fsrs.State(row.State),
@@ -52,7 +52,7 @@ func rowToProgress(row sqlitedb.Progress) (domain.Progress, error) {
 	}, nil
 }
 
-func upsertParams(p domain.Progress) sqlitedb.UpsertProgressParams {
+func upsertParams(p study.Progress) sqlitedb.UpsertProgressParams {
 	return sqlitedb.UpsertProgressParams{
 		UserID:         p.UserID,
 		ItemKind:       string(p.ItemKind),
@@ -71,7 +71,7 @@ func upsertParams(p domain.Progress) sqlitedb.UpsertProgressParams {
 
 // Get returns the stored progress for the given item and direction.
 // ok is false when the learner has never answered that direction.
-func (s *Store) Get(ctx context.Context, userID int64, kind domain.ItemKind, direction, itemKey string) (domain.Progress, bool, error) {
+func (s *Store) Get(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
 	row, err := s.queries.GetProgress(ctx, sqlitedb.GetProgressParams{
 		UserID:    userID,
 		ItemKind:  string(kind),
@@ -79,21 +79,21 @@ func (s *Store) Get(ctx context.Context, userID int64, kind domain.ItemKind, dir
 		Direction: direction,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Progress{}, false, nil
+		return study.Progress{}, false, nil
 	}
 	if err != nil {
-		return domain.Progress{}, false, fmt.Errorf("sqlite: get progress: %w", err)
+		return study.Progress{}, false, fmt.Errorf("sqlite: get progress: %w", err)
 	}
 	p, err := rowToProgress(row)
 	if err != nil {
-		return domain.Progress{}, false, err
+		return study.Progress{}, false, err
 	}
 	return p, true, nil
 }
 
 // Upsert persists p, replacing any prior row for the same
 // (UserID, ItemKind, ItemKey, Direction).
-func (s *Store) Upsert(ctx context.Context, p domain.Progress) error {
+func (s *Store) Upsert(ctx context.Context, p study.Progress) error {
 	if err := s.queries.UpsertProgress(ctx, upsertParams(p)); err != nil {
 		return fmt.Errorf("sqlite: upsert progress: %w", err)
 	}
@@ -101,7 +101,7 @@ func (s *Store) Upsert(ctx context.Context, p domain.Progress) error {
 }
 
 // Due returns up to limit items due at or before now, most overdue first.
-func (s *Store) Due(ctx context.Context, userID int64, kind domain.ItemKind, direction string, now time.Time, limit int) ([]domain.Progress, error) {
+func (s *Store) Due(ctx context.Context, userID int64, kind study.ItemKind, direction string, now time.Time, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.DueItems(ctx, sqlitedb.DueItemsParams{
 		UserID:    userID,
 		ItemKind:  string(kind),
@@ -112,7 +112,7 @@ func (s *Store) Due(ctx context.Context, userID int64, kind domain.ItemKind, dir
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: due items: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToProgress(row)
 		if err != nil {
@@ -125,7 +125,7 @@ func (s *Store) Due(ctx context.Context, userID int64, kind domain.ItemKind, dir
 
 // SeenKeys returns the set of item keys the learner has ever answered in
 // the given direction.
-func (s *Store) SeenKeys(ctx context.Context, userID int64, kind domain.ItemKind, direction string) (map[string]struct{}, error) {
+func (s *Store) SeenKeys(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error) {
 	keys, err := s.queries.SeenItemKeys(ctx, sqlitedb.SeenItemKeysParams{
 		UserID:    userID,
 		ItemKind:  string(kind),
@@ -143,7 +143,7 @@ func (s *Store) SeenKeys(ctx context.Context, userID int64, kind domain.ItemKind
 
 // LearnedKeys returns the set of item keys whose every direction is in the
 // review state.
-func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind domain.ItemKind) (map[string]struct{}, error) {
+func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	keys, err := s.queries.LearnedItemKeys(ctx, sqlitedb.LearnedItemKeysParams{UserID: userID, ItemKind: string(kind)})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: learned item keys: %w", err)
@@ -156,12 +156,12 @@ func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind domain.ItemK
 }
 
 // kindProgress loads every progress row of one kind, across all directions.
-func (s *Store) kindProgress(ctx context.Context, userID int64, kind domain.ItemKind) ([]domain.Progress, error) {
+func (s *Store) kindProgress(ctx context.Context, userID int64, kind study.ItemKind) ([]study.Progress, error) {
 	rows, err := s.queries.KindProgressRows(ctx, sqlitedb.KindProgressRowsParams{UserID: userID, ItemKind: string(kind)})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: kind progress rows: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToProgress(row)
 		if err != nil {
@@ -174,7 +174,7 @@ func (s *Store) kindProgress(ctx context.Context, userID int64, kind domain.Item
 
 // RetrievabilityFor returns each item key's highest retrievability at now
 // across every direction. Keys with no progress rows are absent from the map.
-func (s *Store) RetrievabilityFor(ctx context.Context, userID int64, kind domain.ItemKind, now time.Time) (map[string]float64, error) {
+func (s *Store) RetrievabilityFor(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]float64, error) {
 	rows, err := s.kindProgress(ctx, userID, kind)
 	if err != nil {
 		return nil, err
@@ -192,7 +192,7 @@ func (s *Store) RetrievabilityFor(ctx context.Context, userID int64, kind domain
 // ItemProgress returns every direction's progress row for one item, for the
 // browse detail page's per-direction table. An unpracticed item returns an
 // empty slice, not an error.
-func (s *Store) ItemProgress(ctx context.Context, userID int64, kind domain.ItemKind, itemKey string) ([]domain.Progress, error) {
+func (s *Store) ItemProgress(ctx context.Context, userID int64, kind study.ItemKind, itemKey string) ([]study.Progress, error) {
 	rows, err := s.queries.ItemProgressRows(ctx, sqlitedb.ItemProgressRowsParams{
 		UserID:   userID,
 		ItemKind: string(kind),
@@ -201,7 +201,7 @@ func (s *Store) ItemProgress(ctx context.Context, userID int64, kind domain.Item
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: item progress: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToProgress(row)
 		if err != nil {
@@ -217,8 +217,8 @@ const recentWindow = 7 * 24 * time.Hour
 
 // Stats summarizes a learner's progress for the item kind. Items count once
 // at their weakest direction's retrievability, while DueNow counts each due row.
-func (s *Store) Stats(ctx context.Context, userID int64, kind domain.ItemKind, now time.Time) (domain.ProgressStats, error) {
-	var stats domain.ProgressStats
+func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (study.ProgressStats, error) {
+	var stats study.ProgressStats
 
 	rows, err := s.kindProgress(ctx, userID, kind)
 	if err != nil {
@@ -232,7 +232,7 @@ func (s *Store) Stats(ctx context.Context, userID int64, kind domain.ItemKind, n
 		}
 	}
 	for _, r := range weakest {
-		stats.Retention[domain.RetentionBand(r)]++
+		stats.Retention[study.RetentionBand(r)]++
 	}
 
 	dueNow, err := s.queries.DueCount(ctx, sqlitedb.DueCountParams{
@@ -295,16 +295,16 @@ func toStr(v any) string {
 // rowToMostMissedProgress maps one MostMissed aggregate row to a progress
 // entry, using worst_direction as Direction so retries drill that direction.
 // The memory state is not aggregated: those entries carry only counts and times.
-func rowToMostMissedProgress(userID int64, kind domain.ItemKind, row sqlitedb.MostMissedRow) (domain.Progress, error) {
+func rowToMostMissedProgress(userID int64, kind study.ItemKind, row sqlitedb.MostMissedRow) (study.Progress, error) {
 	dueAt, err := parseTime(toStr(row.DueAt))
 	if err != nil {
-		return domain.Progress{}, fmt.Errorf("sqlite: parse due_at %v: %w", row.DueAt, err)
+		return study.Progress{}, fmt.Errorf("sqlite: parse due_at %v: %w", row.DueAt, err)
 	}
 	lastSeen, err := parseTime(toStr(row.LastSeen))
 	if err != nil {
-		return domain.Progress{}, fmt.Errorf("sqlite: parse last_seen %v: %w", row.LastSeen, err)
+		return study.Progress{}, fmt.Errorf("sqlite: parse last_seen %v: %w", row.LastSeen, err)
 	}
-	return domain.Progress{
+	return study.Progress{
 		UserID:    userID,
 		ItemKind:  kind,
 		ItemKey:   row.ItemKey,
@@ -318,7 +318,7 @@ func rowToMostMissedProgress(userID int64, kind domain.ItemKind, row sqlitedb.Mo
 
 // MostMissed returns up to limit items ordered by summed wrong answers.
 // Rows group by item key, so an item appears at most once.
-func (s *Store) MostMissed(ctx context.Context, userID int64, kind domain.ItemKind, limit int) ([]domain.Progress, error) {
+func (s *Store) MostMissed(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.MostMissed(ctx, sqlitedb.MostMissedParams{
 		UserID:   userID,
 		ItemKind: string(kind),
@@ -327,7 +327,7 @@ func (s *Store) MostMissed(ctx context.Context, userID int64, kind domain.ItemKi
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: most missed: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToMostMissedProgress(userID, kind, row)
 		if err != nil {
@@ -350,7 +350,7 @@ func (s *Store) KnownUsers(ctx context.Context) ([]int64, error) {
 
 // DueCounts returns the number of due rows for each item kind at or before
 // now. A kind with nothing due is absent from the map.
-func (s *Store) DueCounts(ctx context.Context, userID int64, now time.Time) (map[domain.ItemKind]int, error) {
+func (s *Store) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
 	rows, err := s.queries.DueCountsByKind(ctx, sqlitedb.DueCountsByKindParams{
 		UserID: userID,
 		DueAt:  formatTime(now),
@@ -358,16 +358,16 @@ func (s *Store) DueCounts(ctx context.Context, userID int64, now time.Time) (map
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: due counts by kind: %w", err)
 	}
-	out := make(map[domain.ItemKind]int, len(rows))
+	out := make(map[study.ItemKind]int, len(rows))
 	for _, row := range rows {
-		out[domain.ItemKind(row.ItemKind)] = int(row.N)
+		out[study.ItemKind(row.ItemKind)] = int(row.N)
 	}
 	return out, nil
 }
 
 // DueAcrossKinds returns up to limit due items across every kind and
 // direction, most overdue first.
-func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]domain.Progress, error) {
+func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.DueItemsAcrossKinds(ctx, sqlitedb.DueItemsAcrossKindsParams{
 		UserID: userID,
 		DueAt:  formatTime(now),
@@ -376,7 +376,7 @@ func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time,
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: due items across kinds: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToProgress(row)
 		if err != nil {
@@ -388,7 +388,7 @@ func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time,
 }
 
 // TouchedSince returns every row answered at or after since, newest first.
-func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]domain.Progress, error) {
+func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]study.Progress, error) {
 	rows, err := s.queries.ProgressTouchedSince(ctx, sqlitedb.ProgressTouchedSinceParams{
 		UserID:   userID,
 		LastSeen: formatTime(since),
@@ -396,7 +396,7 @@ func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: progress touched since: %w", err)
 	}
-	out := make([]domain.Progress, 0, len(rows))
+	out := make([]study.Progress, 0, len(rows))
 	for _, row := range rows {
 		p, err := rowToProgress(row)
 		if err != nil {
@@ -442,7 +442,7 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 
 // ResetKind erases one drill's progress, reservations, and answer history for
 // the learner in one transaction, so a drill is never left half-cleared.
-func (s *Store) ResetKind(ctx context.Context, userID int64, kind domain.ItemKind) error {
+func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin reset %s: %w", kind, err)
@@ -499,7 +499,7 @@ func (s *Store) MarksFor(ctx context.Context, userID int64) (map[string]string, 
 
 // ApplyMarkWithResets stores the word mark and the caller-computed progress
 // resets in one transaction: either both land or neither does.
-func (s *Store) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []domain.Progress) error {
+func (s *Store) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []study.Progress) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin mark apply: %w", err)

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 func keys(prefix string, n int) []string {
@@ -18,33 +20,33 @@ func TestLessonCheckPoolPick(t *testing.T) {
 	tests := []struct {
 		name string
 		pool LessonCheckPool
-		want map[ItemKind]int
+		want map[study.ItemKind]int
 	}{
 		{
 			"full lesson keeps the quotas",
 			LessonCheckPool{Words: keys("w", 20), Sentences: keys("s", 6), Grammar: keys("g", 3), Orders: keys("o", 4)},
-			map[ItemKind]int{ItemVocab: 6, ItemSentence: 2, ItemGrammar: 1, ItemOrder: 1},
+			map[study.ItemKind]int{ItemVocab: 6, ItemSentence: 2, ItemGrammar: 1, ItemOrder: 1},
 		},
 		{
 			"words fill what the lesson lacks",
 			LessonCheckPool{Words: keys("w", 20), Sentences: keys("s", 1)},
-			map[ItemKind]int{ItemVocab: 9, ItemSentence: 1},
+			map[study.ItemKind]int{ItemVocab: 9, ItemSentence: 1},
 		},
 		{
 			"small lesson asks everything",
 			LessonCheckPool{Words: keys("w", 3), Orders: keys("o", 1)},
-			map[ItemKind]int{ItemVocab: 3, ItemOrder: 1},
+			map[study.ItemKind]int{ItemVocab: 3, ItemOrder: 1},
 		},
 		{
 			"too little to ask",
 			LessonCheckPool{Words: keys("w", 2), Grammar: keys("g", 1)},
-			map[ItemKind]int{},
+			map[study.ItemKind]int{},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			items := tt.pool.Pick(42)
-			got := map[ItemKind]int{}
+			got := map[study.ItemKind]int{}
 			for _, it := range items {
 				got[it.Kind]++
 			}
@@ -65,7 +67,7 @@ func TestLessonCheckPoolPick(t *testing.T) {
 
 func TestLessonCheckScoreCountsFirstAnswers(t *testing.T) {
 	items := []LessonCheckItem{{ItemVocab, "a"}, {ItemVocab, "b"}, {ItemSentence, "c"}}
-	answers := []AnswerRecord{
+	answers := []study.AnswerRecord{
 		{ItemKind: ItemVocab, ItemKey: "a", Correct: false},
 		{ItemKind: ItemVocab, ItemKey: "a", Correct: true},
 		{ItemKind: ItemSentence, ItemKey: "c", Correct: true},

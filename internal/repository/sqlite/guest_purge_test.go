@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -18,7 +19,7 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	stale := now.Add(-8 * 24 * time.Hour) // older than the 7-day cutoff
 	fresh := now.Add(-6 * 24 * time.Hour) // younger than the 7-day cutoff
 
-	rows := []domain.Progress{
+	rows := []study.Progress{
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowA-guest-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
 		{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "rowE-guest-stale-gone", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
 		{UserID: 0, ItemKind: domain.ItemKana, ItemKey: "rowB-zero-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},

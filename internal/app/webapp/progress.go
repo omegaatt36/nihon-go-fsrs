@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -151,7 +152,7 @@ func (h *Handler) kanjiProgress(ctx context.Context, userID int64, set domain.Wo
 
 // learnedProgress counts poolKeys entries present in the scheduler's learned keys.
 // ok is false on an empty pool or repository error, so callers hide the bar.
-func learnedProgress(ctx context.Context, scheduler *practice.Scheduler, userID int64, kind domain.ItemKind, poolKeys []string) (have, total int, ok bool) {
+func learnedProgress(ctx context.Context, scheduler *practice.Scheduler, userID int64, kind study.ItemKind, poolKeys []string) (have, total int, ok bool) {
 	if len(poolKeys) == 0 {
 		return 0, 0, false
 	}

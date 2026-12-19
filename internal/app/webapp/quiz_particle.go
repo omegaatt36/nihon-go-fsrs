@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -90,7 +91,7 @@ func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, u
 	picked := r.PostFormValue("picked")
 	isCorrect := normalizeAnswer(picked) == normalizeAnswer(q.Answer)
 
-	if !h.recordAnswer(w, r, userID, domain.ItemParticle, domain.ParticleFill, q.Sentence.ItemKey(), isCorrect, domain.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemParticle, domain.ParticleFill, q.Sentence.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 

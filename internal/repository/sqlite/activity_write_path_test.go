@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -21,7 +22,7 @@ func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
 	evening := morning.Add(11 * time.Hour)
 
 	for _, now := range []time.Time{morning, evening} {
-		if err := sched.RecordAnswer(ctx, 7, domain.ItemKana, "forward", "あ", true, domain.InputType, now); err != nil {
+		if err := sched.RecordAnswer(ctx, 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
 			t.Fatalf("RecordAnswer failed: %v", err)
 		}
 	}

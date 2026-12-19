@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -133,7 +134,7 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 	picked := r.PostFormValue("picked")
 	isCorrect := normalizeAnswer(picked) == normalizeAnswer(q.Answer)
 
-	if !h.recordAnswer(w, r, userID, domain.ItemVerb, string(q.Form), q.Word.ItemKey(), isCorrect, domain.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemVerb, string(q.Form), q.Word.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 

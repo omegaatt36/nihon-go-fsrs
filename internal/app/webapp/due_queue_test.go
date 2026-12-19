@@ -8,6 +8,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -15,9 +16,9 @@ import (
 
 // seedDueProgress's fixed due time cannot express a multi-row order, so this
 // variant takes an explicit DueAt.
-func seedProgressDue(t *testing.T, store *sqlite.Store, kind domain.ItemKind, direction, itemKey string, dueAt time.Time) {
+func seedProgressDue(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string, dueAt time.Time) {
 	t.Helper()
-	if err := store.Upsert(context.Background(), domain.Progress{
+	if err := store.Upsert(context.Background(), study.Progress{
 		ItemKind:  kind,
 		ItemKey:   itemKey,
 		Direction: direction,
@@ -60,7 +61,7 @@ func TestDueQueueWalksAllThreeKindsInOrder(t *testing.T) {
 
 	steps := []struct {
 		kind      string
-		itemKind  domain.ItemKind
+		itemKind  study.ItemKind
 		direction string
 		itemKey   string
 	}{

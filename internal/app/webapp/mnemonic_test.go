@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -71,10 +72,10 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 }
 
 // miss records wrong answers for the word in one drill.
-func (f mnemonicFixture) miss(t *testing.T, kind domain.ItemKind, direction string, wrong int) {
+func (f mnemonicFixture) miss(t *testing.T, kind study.ItemKind, direction string, wrong int) {
 	t.Helper()
 	now := time.Now()
-	if err := f.store.Upsert(context.Background(), domain.Progress{
+	if err := f.store.Upsert(context.Background(), study.Progress{
 		UserID: 0, ItemKind: kind, ItemKey: f.word.ItemKey(), Direction: direction,
 		DueAt: now.Add(time.Hour), Wrong: wrong, LastSeen: now,
 	}); err != nil {

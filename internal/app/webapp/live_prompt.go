@@ -4,11 +4,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-func kindTitleEN(kind domain.ItemKind) string {
+func kindTitleEN(kind study.ItemKind) string {
 	if d, ok := drills[kind]; ok {
 		return d.titleEN
 	}

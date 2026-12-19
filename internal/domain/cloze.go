@@ -1,8 +1,10 @@
 package domain
 
+import "github.com/omegaatt36/nihon-go-fsrs/core/study"
+
 // ItemCloze tracks the example-sentence cloze drill, keyed by the source
 // word's ItemKey, keeping cloze progress out of the vocab rows.
-const ItemCloze ItemKind = "cloze"
+const ItemCloze study.ItemKind = "cloze"
 
 // ClozeFill is the cloze drill's single direction value, threaded through
 // Scheduler.NextKey/RecordAnswer like the other drills' directions.

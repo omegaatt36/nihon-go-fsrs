@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // ItemGrammar tracks the grammar cloze drill, keyed by the grammar point.
-const ItemGrammar ItemKind = "grammar"
+const ItemGrammar study.ItemKind = "grammar"
 
 // GrammarFill is the grammar drill's single direction: fill the blank in a
 // textbook sentence with the form the point teaches.

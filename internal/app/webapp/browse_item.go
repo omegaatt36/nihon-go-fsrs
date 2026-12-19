@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -124,11 +125,11 @@ func (h *Handler) handleBrowseItem(w http.ResponseWriter, r *http.Request) {
 // browseItemProgressRows orders the direction rows for display. When the load
 // degraded to nil the view reports the item unpracticed instead —
 // practiced-ness is derived from the rows themselves.
-func browseItemProgressRows(rows []domain.Progress, now time.Time) []progressRowView {
+func browseItemProgressRows(rows []study.Progress, now time.Time) []progressRowView {
 	if len(rows) == 0 {
 		return nil
 	}
-	byDirection := make(map[string]domain.Progress, len(rows))
+	byDirection := make(map[string]study.Progress, len(rows))
 	for _, p := range rows {
 		byDirection[p.Direction] = p
 	}

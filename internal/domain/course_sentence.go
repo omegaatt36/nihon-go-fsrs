@@ -1,10 +1,14 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+)
 
 // ItemSentence tracks the textbook sentence drill, keyed by the sentence's
 // Japanese text, so a sentence keeps its progress across re-imports.
-const ItemSentence ItemKind = "sentence"
+const ItemSentence study.ItemKind = "sentence"
 
 // SentenceCompose is the sentence drill's single direction: read the Chinese
 // translation and pick the Japanese sentence that says it.

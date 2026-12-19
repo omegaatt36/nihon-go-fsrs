@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -78,8 +79,8 @@ func captureLogsWebapp(t *testing.T) *bytes.Buffer {
 func TestAdminPageShowsDueCountsDedupAndLastCycle(t *testing.T) {
 	src := &statusSourceStub{
 		users: []AdminUserStatus{
-			{UserID: 1, DueCounts: map[domain.ItemKind]int{domain.ItemKana: 2}, TotalDue: 2},
-			{UserID: 2, DueCounts: map[domain.ItemKind]int{}, TotalDue: 0, RemindedToday: true},
+			{UserID: 1, DueCounts: map[study.ItemKind]int{domain.ItemKana: 2}, TotalDue: 2},
+			{UserID: 2, DueCounts: map[study.ItemKind]int{}, TotalDue: 0, RemindedToday: true},
 		},
 		last: AdminCycleResult{At: time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local), Scanned: 2, Sent: 1}, has: true,
 	}

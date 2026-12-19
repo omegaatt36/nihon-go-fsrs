@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -11,17 +12,17 @@ func TestQuizzesDisabled(t *testing.T) {
 	tests := []struct {
 		name string
 		cat  *domain.Catalog
-		want []domain.ItemKind
+		want []study.ItemKind
 	}{
 		{
 			name: "default catalog has no particle or cloze pack",
 			cat:  domain.DefaultCatalog(),
-			want: []domain.ItemKind{domain.ItemParticle, domain.ItemCloze},
+			want: []study.ItemKind{domain.ItemParticle, domain.ItemCloze},
 		},
 		{
 			name: "empty catalog keeps only kana",
 			cat:  &domain.Catalog{},
-			want: []domain.ItemKind{domain.ItemVocab, domain.ItemVerb, domain.ItemAdjective, domain.ItemParticle, domain.ItemCloze, domain.ItemKanji},
+			want: []study.ItemKind{domain.ItemVocab, domain.ItemVerb, domain.ItemAdjective, domain.ItemParticle, domain.ItemCloze, domain.ItemKanji},
 		},
 	}
 	for _, tt := range tests {

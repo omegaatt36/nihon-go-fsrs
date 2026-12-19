@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -46,7 +47,7 @@ func seedVocabProgress(t *testing.T, store *sqlite.Store, key string, directions
 	ctx := context.Background()
 	now := time.Now()
 	for _, d := range directions {
-		if err := store.Upsert(ctx, domain.Progress{
+		if err := store.Upsert(ctx, study.Progress{
 			UserID:    0,
 			ItemKind:  domain.ItemVocab,
 			ItemKey:   key,
@@ -62,7 +63,7 @@ func seedVocabProgress(t *testing.T, store *sqlite.Store, key string, directions
 	}
 }
 
-func progressRows(t *testing.T, store *sqlite.Store, key string) []domain.Progress {
+func progressRows(t *testing.T, store *sqlite.Store, key string) []study.Progress {
 	t.Helper()
 	rows, err := store.ItemProgress(context.Background(), 0, domain.ItemVocab, key)
 	if err != nil {
@@ -234,10 +235,10 @@ func TestSwitchKnownToForgottenAppliesResets(t *testing.T) {
 // failingApplyRepo fails only the transactional weak apply, so the handler's
 // Failure behavior (500, nothing persisted) is exercised at the repo seam.
 type failingApplyRepo struct {
-	domain.ProgressRepository
+	study.ProgressRepository
 }
 
-func (failingApplyRepo) ApplyMarkWithResets(context.Context, int64, string, string, []domain.Progress) error {
+func (failingApplyRepo) ApplyMarkWithResets(context.Context, int64, string, string, []study.Progress) error {
 	return errors.New("boom")
 }
 

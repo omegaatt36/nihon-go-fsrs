@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -182,7 +183,7 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 	picked := r.PostFormValue("picked")
 	isCorrect := picked == o.Target
 
-	if !h.recordAnswer(w, r, userID, domain.ItemOrder, domain.OrderArrange, o.ItemKey(), isCorrect, domain.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemOrder, domain.OrderArrange, o.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 
