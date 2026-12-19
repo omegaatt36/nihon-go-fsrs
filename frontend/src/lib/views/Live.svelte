@@ -65,7 +65,7 @@
       retryAt = 0;
       ended = null;
     }
-    toggleLive(ui);
+    toggleLive(ui, app.speechVoice);
   }
   onMount(() => {
     const timer = setInterval(() => { now = Date.now(); }, 1000);

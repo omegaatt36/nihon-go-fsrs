@@ -65,7 +65,10 @@ type Handler struct {
 	// is configured with the MCP endpoint.
 	oauth   *oauthServer
 	catalog *domain.Catalog
-	reading *reading.Reader
+	// language is what this deployment teaches; the bootstrap response
+	// carries it to the web app.
+	language domain.StudyLanguage
+	reading  *reading.Reader
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
 	packAttribution      string
@@ -163,6 +166,9 @@ type Params struct {
 	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
 	// the check off.
 	LessonChecks domain.LessonCheckStore
+	// Language is what this deployment teaches; the zero value means
+	// domain.Japanese.
+	Language domain.StudyLanguage
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -221,6 +227,13 @@ func newHandler(p Params) (*Handler, error) {
 		if limit < 0 {
 			return nil, fmt.Errorf("newHandler: daily limit for %s must not be negative", feature)
 		}
+	}
+	language := p.Language
+	if language.Target == "" {
+		language = domain.Japanese
+	}
+	if err := language.Validate(); err != nil {
+		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
 	if p.Quiz != nil {
@@ -317,6 +330,7 @@ func newHandler(p Params) (*Handler, error) {
 		lessonChecks:         p.LessonChecks,
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
+		language:             language,
 		reading:              reading.New(p.ReadingSources...),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,

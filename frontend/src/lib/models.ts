@@ -116,6 +116,15 @@ export interface Bootstrap {
   Labels: Labels;
   Kana: KanaEntry[];
   Preferences?: { Settings: unknown; Prefs: unknown } | null;
+  Language?: StudyLanguage;
+}
+
+/** What the deployment teaches, as the server was started with. Tags are BCP 47. */
+export interface StudyLanguage {
+  Target: string;
+  LearnerLanguages: string[];
+  Reading: 'furigana' | 'ipa';
+  SpeechVoice: string;
 }
 
 export interface Counter {

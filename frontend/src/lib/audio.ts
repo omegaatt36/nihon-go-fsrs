@@ -15,6 +15,8 @@ export function kanaSpeech(glyph: string): string {
 }
 
 export class Player {
+  /** The voice browser speech uses when a line has no recorded clip. */
+  voice = 'ja-JP';
   private unlocked = false;
   private generation = 0;
 
@@ -54,7 +56,7 @@ export class Player {
       void this.el.play().catch(() => state('error'));
     } else if (text && 'speechSynthesis' in globalThis) {
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ja-JP';
+      utterance.lang = this.voice;
       utterance.rate = rate;
       utterance.onstart = () => state('playing');
       utterance.onend = () => state('ended');

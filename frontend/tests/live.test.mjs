@@ -49,7 +49,7 @@ function setup(t, grant = {}) {
 
 test('Live mute disables microphone tracks; stopping aborts and closes all resources', async t => {
   const f = setup(t);
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   f.sockets[0].onmessage({ data: JSON.stringify({ setupComplete: {} }) });
   await flush();
@@ -71,7 +71,7 @@ test('cancelling during microphone permission stops a late stream without issuin
   let grantMic, requests = 0;
   navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grantMic = resolve; });
   globalThis.fetch = async () => { requests++; };
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   stopLive();
   grantMic(f.mic);
   await flush();
@@ -82,12 +82,12 @@ test('cancelling during microphone permission stops a late stream without issuin
 
 test('connection timeout and malformed socket data close the microphone', async t => {
   const f = setup(t);
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   f.timers.find(timer => timer.ms === 60000).fn();
   assert.equal(f.states.at(-1), 'msgTimeout');
   assert.equal(f.track.stopped, true);
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   f.sockets.at(-1).onmessage({ data: '{broken' });
   await flush();
@@ -97,7 +97,7 @@ test('connection timeout and malformed socket data close the microphone', async 
 test('unsupported browsers show guidance before requesting microphone access', t => {
   const f = setup(t);
   Object.defineProperty(globalThis, 'isSecureContext', { configurable: true, value: false });
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   assert.deepEqual(f.states, ['msgUnsupported']);
   assert.equal(f.contexts.length, 0);
 });
@@ -107,7 +107,7 @@ test('a rate-limited session reports the retry deadline and closes the microphon
   const now = Date.now();
   t.mock.method(Date, 'now', () => now);
   globalThis.fetch = async () => new Response(null, { status: 429, headers: { 'Retry-After': '120' } });
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   assert.deepEqual(f.retryTimes, [now + 120_000]);
   assert.equal(f.states.at(-1), 'msgLimited');
@@ -120,7 +120,7 @@ test('a retry without a usable delay still reports the rate limit', async t => {
   for (const header of [null, 'invalid', '0', '-1']) {
     const headers = header === null ? {} : { 'Retry-After': header };
     globalThis.fetch = async () => new Response(null, { status: 429, headers });
-    toggleLive(f.ui);
+    toggleLive(f.ui, 'ja-JP');
     await flush();
     assert.equal(f.states.at(-1), 'msgLimited');
   }
@@ -131,7 +131,7 @@ test('a rate limit received after cancelling cannot change the retry deadline', 
   const f = setup(t);
   let respond;
   globalThis.fetch = () => new Promise(resolve => { respond = resolve; });
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   stopLive();
   respond(new Response(null, { status: 429, headers: { 'Retry-After': '120' } }));
@@ -142,7 +142,7 @@ test('a rate limit received after cancelling cannot change the retry deadline', 
 
 test('the transcript is uploaded after each model turn and again when the session stops', async t => {
   const f = setup(t);
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   const send = serverContent => f.sockets[0].onmessage({ data: JSON.stringify({ serverContent }) });
   f.sockets[0].onmessage({ data: JSON.stringify({ setupComplete: {} }) });
@@ -169,14 +169,14 @@ test('the transcript is uploaded after each model turn and again when the sessio
 
 test('a session without spoken turns uploads nothing', async t => {
   const f = setup(t);
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   stopLive();
   assert.equal(f.uploads.length, 0);
 });
 
 async function talk(f, turns) {
-  toggleLive(f.ui);
+  toggleLive(f.ui, 'ja-JP');
   await flush();
   f.sockets[0].onmessage({ data: JSON.stringify({ setupComplete: {} }) });
   await flush();

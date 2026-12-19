@@ -98,9 +98,11 @@ class LiveSession {
   private unsent = false;
 
   private ui: LiveUI;
+  private voice: string;
 
-  constructor(ui: LiveUI) {
+  constructor(ui: LiveUI, voice: string) {
     this.ui = ui;
+    this.voice = voice;
     // Created inside the click handler's synchronous part, before any await,
     // so iOS still counts them as started by a user gesture.
     this.capture = new AudioContext({ sampleRate: CAPTURE_RATE });
@@ -169,7 +171,7 @@ class LiveSession {
             model: grant.model,
             generationConfig: { responseModalities: ["AUDIO"] },
             systemInstruction: { parts: [{ text: grant.system_instruction }] },
-            inputAudioTranscription: { languageCodes: getAPILocale() === "en" ? ["en-US", "ja-JP"] : ["zh-TW", "ja-JP"] },
+            inputAudioTranscription: { languageCodes: [getAPILocale() === "en" ? "en-US" : "zh-TW", this.voice] },
             outputAudioTranscription: {},
           },
         }),
@@ -296,7 +298,7 @@ class LiveSession {
 
 let session: LiveSession | null = null;
 
-async function startSession(ui: LiveUI): Promise<void> {
+async function startSession(ui: LiveUI, voice: string): Promise<void> {
   if (!globalThis.isSecureContext || !navigator.mediaDevices?.getUserMedia ||
       typeof AudioContext === "undefined" || typeof AudioWorkletNode === "undefined") {
     ui.status("msgUnsupported");
@@ -304,7 +306,7 @@ async function startSession(ui: LiveUI): Promise<void> {
   }
   let next: LiveSession | null = null;
   try {
-    next = new LiveSession(ui);
+    next = new LiveSession(ui, voice);
     session = next;
     await next.start();
   } catch (err) {
@@ -315,9 +317,10 @@ async function startSession(ui: LiveUI): Promise<void> {
   }
 }
 
-export function toggleLive(ui: LiveUI): void {
+/** voice is the BCP 47 tag the learner's target-language speech is transcribed in. */
+export function toggleLive(ui: LiveUI, voice: string): void {
   if (session) session.stop("msgEnded");
-  else void startSession(ui);
+  else void startSession(ui, voice);
 }
 export function stopLive(): void { session?.stop("msgEnded"); }
 

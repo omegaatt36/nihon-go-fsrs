@@ -124,6 +124,16 @@ class App {
     return this.t(`kind.${kind}` as MessageKey);
   };
 
+  /** The language being learned, for lang attributes on its text. */
+  get targetLang(): string {
+    return this.config?.Language?.Target || 'ja';
+  }
+
+  /** The voice for speaking and hearing the language being learned. */
+  get speechVoice(): string {
+    return this.config?.Language?.SpeechVoice || 'ja-JP';
+  }
+
   get labels(): Labels {
     return localizedLabels(this.locale, this.config?.Labels);
   }
@@ -212,6 +222,7 @@ class App {
       if (generation !== this.accountGeneration) return;
       if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
       this.config = envelope.data;
+      this.player.voice = this.speechVoice;
       this.disposeShell?.();
       const context = initTelegram(envelope.data.DevMode, () => void this.back());
       this.tg = context.tg;
