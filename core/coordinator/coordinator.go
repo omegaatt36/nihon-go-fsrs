@@ -4,6 +4,8 @@ package coordinator
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -25,38 +27,32 @@ func (c *Coordinator) Register(server Server) {
 // Run starts every registered server concurrently and blocks until the
 // context is cancelled or a server fails, then stops servers in reverse order.
 func (c *Coordinator) Run(ctx context.Context) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	var wg sync.WaitGroup
-	errChan := make(chan error, len(c.servers))
-
-	for _, srv := range c.servers {
+	failures := make([]error, len(c.servers))
+	for i, srv := range c.servers {
 		wg.Go(func() {
-			slog.Info("starting server", "name", srv.Name(), "description", srv.Description())
-			if err := srv.Start(ctx); err != nil {
-				slog.Error("server failed", "name", srv.Name(), "error", err)
-				errChan <- err
+			slog.InfoContext(runCtx, "starting server", "name", srv.Name(), "description", srv.Description())
+			err := srv.Start(runCtx)
+			if err == nil || err == runCtx.Err() {
+				return
 			}
+			failures[i] = fmt.Errorf("start %s: %w", srv.Name(), err)
+			cancel()
 		})
 	}
 
-	select {
-	case <-ctx.Done():
-		slog.Info("shutdown signal received, initiating graceful shutdown...")
-	case err := <-errChan:
-		slog.Error("shutting down due to server error", "error", err)
-	}
-
-	stopCtx, stopCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	<-runCtx.Done()
+	// Start can still be initializing resources that Stop needs to close.
+	wg.Wait()
+	stopCtx, stopCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer stopCancel()
-
 	for _, srv := range slices.Backward(c.servers) {
-
-		slog.Info("stopping server", "name", srv.Name())
+		slog.InfoContext(stopCtx, "stopping server", "name", srv.Name())
 		if err := srv.Stop(stopCtx); err != nil {
-			slog.Error("failed to stop server", "name", srv.Name(), "error", err)
+			failures = append(failures, fmt.Errorf("stop %s: %w", srv.Name(), err))
 		}
 	}
-
-	wg.Wait()
-	slog.Info("all servers stopped")
-	return nil
+	return errors.Join(failures...)
 }
