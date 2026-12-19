@@ -94,17 +94,15 @@ type Handler struct {
 	adjectivePoolKeys map[domain.WordSet][]string
 	particlePoolKeys  map[domain.WordSet][]string
 	clozePoolKeys     map[domain.WordSet][]string
-	// vocabKeys, verbKeys, adjectiveKeys and clozeKeys index the built-in
-	// items of their drills for the drills' askable checks.
+	// These index the built-in items of their drills for the drills' askable
+	// checks; pools never change after boot.
 	vocabKeys     map[string]struct{}
 	verbKeys      map[string]struct{}
 	adjectiveKeys map[string]struct{}
+	particleKeys  map[string]struct{}
 	clozeKeys     map[string]struct{}
+	kanjiKeys     map[string]struct{}
 	kanjiPoolKeys map[domain.WordSet][]string
-
-	// dueResolves reports whether some pool still contains the item; it filters stale due
-	// rows on read and unknown (forged) keys on write.
-	dueResolves func(practice.DueItem) bool
 }
 
 var (
@@ -358,9 +356,10 @@ func newHandler(p Params) (*Handler, error) {
 		vocabKeys:            keySet(vocabPoolKeys[domain.SetAllWords]),
 		verbKeys:             keySet(verbPoolKeys[domain.SetAllWords]),
 		adjectiveKeys:        keySet(adjectivePoolKeys[domain.SetAllWords]),
+		particleKeys:         keySet(particlePoolKeys[domain.SetAllWords]),
 		clozeKeys:            keySet(clozePoolKeys[domain.SetAllWords]),
+		kanjiKeys:            keySet(kanjiPoolKeys[domain.SetAllWords]),
 		kanjiPoolKeys:        kanjiPoolKeys,
-		dueResolves:          buildDueResolves(particlePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
@@ -384,28 +383,6 @@ func newHandler(p Params) (*Handler, error) {
 		h.mcp = server
 	}
 	return h, nil
-}
-
-// buildDueResolves skips due rows whose item key no pool contains anymore, so stale
-// rows never render stand-in questions. It is built once; pools never change after boot.
-func buildDueResolves(particleKeys, kanjiKeys []string) func(practice.DueItem) bool {
-	particles := keySet(particleKeys)
-	kanji := keySet(kanjiKeys)
-	return func(d practice.DueItem) bool {
-		switch d.Kind {
-		case domain.ItemParticle:
-			_, ok := particles[d.ItemKey]
-			return ok
-		case domain.ItemCounter:
-			_, ok := domain.CounterByKey(d.ItemKey)
-			return ok
-		case domain.ItemKanji:
-			_, ok := kanji[d.ItemKey]
-			return ok
-		default:
-			return false
-		}
-	}
 }
 
 func (h *Handler) registerRoutes(mux *http.ServeMux) {

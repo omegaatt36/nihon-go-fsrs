@@ -1,8 +1,10 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -110,6 +112,54 @@ func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, u
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render particle result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+var particleDrill = drill{
+	kind:    domain.ItemParticle,
+	title:   "助詞",
+	titleEN: "Particles",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		if h.particleQuiz == nil {
+			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
+			return false
+		}
+		return true
+	},
+	quiz:   (*Handler).handleParticleQuiz,
+	answer: (*Handler).handleParticleAnswer,
+	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := h.particleKeys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: (*Handler).askParticle,
+	retryHref: func(key, _ string, _ bool) string {
+		// Single choice-only mode; focus alone pins the item.
+		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(key)
+	},
+}
+
+func (h *Handler) askParticle(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if h.particleQuiz == nil {
+		renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
+		return
+	}
+	pq := h.particleQuiz.Generate(domain.SetAllWords, practice.FocusParticlePicker(due.ItemKey))
+	if err := h.render(w, r, "particle_quiz", particleQuizView{
+		Set:          pq.Set,
+		Prompt:       pq.Prompt,
+		Answer:       pq.Answer,
+		Options:      pq.Options,
+		Sentence:     pq.Sentence,
+		Word:         pq.Word,
+		Accepted:     []string{pq.Answer},
+		NextHref:     nextHref,
+		FromDueQueue: queue,
+	}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (particle)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

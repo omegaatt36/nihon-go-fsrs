@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -120,6 +121,38 @@ func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, us
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render counter result", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+var counterDrill = drill{
+	kind:    domain.ItemCounter,
+	title:   "數字量詞",
+	titleEN: "Numbers & Counters",
+	// Built from a static table, so always available.
+	enabled: func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
+	quiz:    (*Handler).handleCounterQuiz,
+	answer:  (*Handler).handleCounterAnswer,
+	askable: func(*Handler, context.Context, int64) func(practice.DueItem) bool {
+		return func(d practice.DueItem) bool {
+			_, ok := domain.CounterByKey(d.ItemKey)
+			return ok
+		}
+	},
+	ask: (*Handler).askCounter,
+	retryHref: func(key, _ string, _ bool) string {
+		return counterNextHref(domain.CounterAllGroups) + "&focus=" + url.QueryEscape(key)
+	},
+}
+
+func (h *Handler) askCounter(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	cq, ok := practice.GenerateCounter(domain.CounterAllGroups, practice.FocusCounterPicker(due.ItemKey))
+	if !ok {
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	if err := h.render(w, r, "counter_quiz", counterQuestionView(cq, domain.CounterAllGroups, nextHref, queue)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render due quiz (counter)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
