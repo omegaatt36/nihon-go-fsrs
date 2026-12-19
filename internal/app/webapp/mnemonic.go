@@ -15,14 +15,6 @@ import (
 // maxMnemonicExamples caps what is kept from the model, whatever it returns.
 const maxMnemonicExamples = 3
 
-const mnemonicInstructionZH = "你是日文老師，幫臺灣的日語初學者記住一個單字。使用者會提供 JSON：寫法 Kanji、讀音 Kana、中文意思 Meaning、英文意思 English 和 JLPT 等級 Level。" +
-	"tip 寫一個好記的記憶法，用正體中文和臺灣用語，把讀音或字形和意思連起來，約 80 字內。這是幫助記憶的聯想，不要說成字源；提到字源時只寫有把握的內容。" +
-	"examples 寫 2 個短例句，盡量只用 N5 程度的單字和文法，句中要用到這個單字，可依文法變化詞形。每句給 japanese（日文）、reading（全部用平假名寫的讀音）和 meaning（正體中文翻譯）。不要使用 Markdown。"
-
-const mnemonicInstructionEN = "You are a Japanese teacher helping a beginner remember one word. The user sends JSON with its spelling (Kanji), reading (Kana), Chinese meaning (Meaning), English meaning (English) and JLPT level (Level). " +
-	"In tip, write one memorable hook in clear, natural English that links the reading or the characters to the meaning, in about 40 words. It is a memory aid, not etymology; mention etymology only when you are sure of it. " +
-	"In examples, write 2 short sentences that use this word, conjugated as the grammar needs, with N5 vocabulary and grammar where possible. Give each its japanese text, its reading in hiragana only, and its meaning in English. Do not use Markdown."
-
 // mnemonicSchema makes the model answer in the shape parseMnemonic reads.
 var mnemonicSchema = map[string]any{
 	"type":     "OBJECT",
@@ -173,12 +165,8 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	instruction := mnemonicInstructionZH
-	if requestLocale(r) == "en" {
-		instruction = mnemonicInstructionEN
-	}
 	body, _ := json.Marshal(map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": instruction}}},
+		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).Mnemonic}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": mnemonicPrompt(word)}}}},
 		"generationConfig": map[string]any{
 			"maxOutputTokens":  2048,

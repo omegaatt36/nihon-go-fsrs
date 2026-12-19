@@ -23,6 +23,8 @@ const (
 type StudyLanguage struct {
 	// Target is the language being learned.
 	Target string
+	// Name is the target language's English name, as AI assistants read it.
+	Name string
 	// LearnerLanguages are the interface and translation languages the
 	// deployment offers; the first is the default.
 	LearnerLanguages []string
@@ -33,15 +35,19 @@ type StudyLanguage struct {
 	// CourseRules adds the language's own checks to course files; nil
 	// leaves only the checks every language shares.
 	CourseRules LessonRules
+	// Tutor holds the AI features' instructions for each learner language.
+	Tutor map[string]TutorInstructions
 }
 
 // Japanese is the study language of nihon-go-fsrs.
 var Japanese = StudyLanguage{
 	Target:           "ja",
+	Name:             "Japanese",
 	LearnerLanguages: []string{"en", "zh-TW"},
 	Reading:          ReadingFurigana,
 	SpeechVoice:      "ja-JP",
 	CourseRules:      JapaneseLessonRules,
+	Tutor:            japaneseTutor,
 }
 
 // Validate reports a study language the web app could not show.
@@ -49,6 +55,9 @@ func (l StudyLanguage) Validate() error {
 	var errs []error
 	if strings.TrimSpace(l.Target) == "" || strings.TrimSpace(l.SpeechVoice) == "" {
 		errs = append(errs, errors.New("study language needs a target and a speech voice"))
+	}
+	if strings.TrimSpace(l.Name) == "" {
+		errs = append(errs, errors.New("study language needs an English name"))
 	}
 	if len(l.LearnerLanguages) == 0 {
 		errs = append(errs, errors.New("study language needs at least one learner language"))
@@ -64,5 +73,6 @@ func (l StudyLanguage) Validate() error {
 	if l.Reading != ReadingFurigana && l.Reading != ReadingIPA {
 		errs = append(errs, fmt.Errorf("study language has unknown reading aid %q", l.Reading))
 	}
+	errs = append(errs, l.validateTutor())
 	return errors.Join(errs...)
 }

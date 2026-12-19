@@ -20,11 +20,11 @@ func suggestCardTool(h *Handler) mcp.Tool {
 	return mcp.Tool{
 		Name:  "suggest_sentence_card",
 		Title: "Suggest a sentence card",
-		Description: "Suggest one Japanese sentence for the learner to practise in the app's sentence drill, such as a more natural version of something they wrote. " +
+		Description: "Suggest one " + h.language.Name + " sentence for the learner to practise in the app's sentence drill, such as a more natural version of something they wrote. " +
 			"It waits in the learner's mistakes notebook and becomes a card only if they add it there. " +
 			"Use it only when the learner asks you to save something to practise.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-			`"ja":{"type":"string","maxLength":` + limit + `,"description":"The Japanese sentence to practise."},` +
+			`"ja":{"type":"string","maxLength":` + limit + `,"description":"The ` + h.language.Name + ` sentence to practise."},` +
 			`"meaning":{"type":"string","maxLength":` + limit + `,"description":"What the sentence means, in the language the learner talks to you in."},` +
 			`"said":{"type":"string","maxLength":` + limit + `,"description":"What the learner wrote, when the sentence corrects it. The drill offers it as a wrong answer."},` +
 			`"note":{"type":"string","maxLength":` + limit + `,"description":"One short reason for the correction."}` +

@@ -254,9 +254,9 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 
 	var instruction string
 	if found {
-		instruction = domain.MissionPrefix + scene.ID + "\n" + missionInstruction(scene, digest, requestLocale(r)) + "\nInvite the learner to use this pattern naturally: " + pattern
+		instruction = domain.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest) + "\nInvite the learner to use this pattern naturally: " + pattern
 	} else {
-		instruction = liveSystemInstructionForLocale(digest, requestLocale(r))
+		instruction = liveCoachInstruction(h.tutor(r).LiveCoach, digest, requestLocale(r))
 	}
 	var sessionID int64
 	if h.liveSessions != nil {
