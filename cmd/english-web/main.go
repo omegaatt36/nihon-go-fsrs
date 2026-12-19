@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"strings"
 
@@ -35,6 +36,10 @@ var (
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
+	listen, err := listenAddress(uiListen, localUserID)
+	if err != nil {
+		return err
+	}
 	allowlist := webapp.NewAllowlist("")
 	store, err := sqlite.Open(ctx, dbPath)
 	if err != nil {
@@ -53,21 +58,15 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	// No built-in words: every word the learner drills comes from a course.
 	catalog := &domain.Catalog{}
-	if owner, ok := sampleOwner(); ok {
-		if err := importSample(ctx, store, catalog, owner); err != nil {
-			return err
-		}
+	if err := loadCourses(ctx, store, catalog); err != nil {
+		return err
 	}
-	courseOwner := coursesUserID
-	if courseOwner == 0 && devMode {
-		courseOwner = devUserID
-	}
-	courseimport.AtStartupFor(ctx, store, catalog, courseOwner, coursesDir, englishForMandarin.CourseRules)
 
 	coord := coordinator.New()
-	coord.Register(webapp.NewServer(uiListen, webapp.Params{
+	coord.Register(webapp.NewServer(listen, webapp.Params{
 		Scheduler:          practice.NewScheduler(store),
 		SessionRepo:        store,
+		SessionCookieName:  "english_session",
 		Allowlist:          allowlist,
 		OTP:                otpStore,
 		CodeSignIn:         devMode,
@@ -83,6 +82,44 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Catalog:            catalog,
 	}))
 	return coord.Run(ctx)
+}
+
+func loadCourses(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog) error {
+	owner, ok := sampleOwner()
+	if ok {
+		if err := importSample(ctx, store, catalog, owner); err != nil {
+			return err
+		}
+	}
+	if coursesUserID != 0 {
+		owner, ok = coursesUserID, coursesUserID > 0
+	}
+	if ok {
+		courseimport.AtStartupFor(ctx, store, catalog, owner, coursesDir, englishForMandarin.CourseRules)
+	} else if strings.TrimSpace(coursesDir) != "" {
+		slog.WarnContext(ctx, "course import skipped: set --courses-user-id to a positive account ID")
+	}
+	return nil
+}
+
+func listenAddress(addr string, localID int64) (string, error) {
+	if localID < 0 {
+		return "", fmt.Errorf("local user ID must be non-negative")
+	}
+	if localID == 0 {
+		return addr, nil
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("parse UI listen address: %w", err)
+	}
+	if host == "localhost" {
+		return net.JoinHostPort("127.0.0.1", port), nil
+	}
+	if !net.ParseIP(host).IsLoopback() {
+		return "", fmt.Errorf("one-tap sign-in requires a loopback address for --ui-listen")
+	}
+	return addr, nil
 }
 
 // sampleOwner is the account the sample course goes to: the one-tap local
@@ -117,7 +154,7 @@ func flags() []cli.Flag {
 			Name:        "ui-listen",
 			Sources:     cli.EnvVars("UI_LISTEN"),
 			Destination: &uiListen,
-			Value:       ":7004",
+			Value:       "127.0.0.1:7004",
 			Usage:       "local address the web app binds to",
 		},
 		&cli.BoolFlag{
@@ -148,7 +185,7 @@ func flags() []cli.Flag {
 			Name:        "courses-user-id",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 			Destination: &coursesUserID,
-			Usage:       "user ID that owns the imported courses (default DEV_USER_ID in dev mode)",
+			Usage:       "user ID that owns the imported courses (defaults to the local account, then the dev account)",
 		},
 		&cli.StringFlag{
 			Name:        "db-path",

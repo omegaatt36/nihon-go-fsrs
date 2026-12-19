@@ -92,7 +92,7 @@ func newHTTPHandler(params Params) (http.Handler, error) {
 	}
 	mux := http.NewServeMux()
 	handler.registerRoutes(mux)
-	return recoverPanics(requestLogging(rejectCrossOrigin(mux))), nil
+	return recoverPanics(requestLogging(rejectCrossOrigin(mux), handler.cookieName)), nil
 }
 
 // Recover at the HTTP boundary so failures retain an honest status and response format.
@@ -151,7 +151,7 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 // the session cookie rode along — the absence of that cookie on top-level
 // navigation is exactly what used to make /ui/admin undiagnosable. Probes are
 // skipped: they hit every few seconds and never carry a session.
-func requestLogging(next http.Handler) http.Handler {
+func requestLogging(next http.Handler, cookieName string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ui/health" {
 			next.ServeHTTP(w, r)
@@ -159,7 +159,7 @@ func requestLogging(next http.Handler) http.Handler {
 		}
 		start := time.Now()
 		hasSession := false
-		if _, err := r.Cookie(sessionCookieName); err == nil {
+		if _, err := r.Cookie(cookieName); err == nil {
 			hasSession = true
 		}
 		sw := &statusWriter{ResponseWriter: w}

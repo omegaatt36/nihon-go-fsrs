@@ -68,7 +68,7 @@ func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bo
 // sessionUserID resolves the session cookie to a user still permitted by the
 // allowlist; guest IDs (negative) are only valid while access is unrestricted.
 func (h *Handler) sessionUserID(r *http.Request) (int64, bool) {
-	sid := readSessionCookie(r)
+	sid := h.readSessionCookie(r)
 	if sid == "" {
 		return 0, false
 	}
@@ -82,8 +82,8 @@ func (h *Handler) sessionUserID(r *http.Request) (int64, bool) {
 	return userID, h.allowlist.IsAuthorized(userID)
 }
 
-func readSessionCookie(r *http.Request) string {
-	if c, err := r.Cookie(sessionCookieName); err == nil {
+func (h *Handler) readSessionCookie(r *http.Request) string {
+	if c, err := r.Cookie(h.cookieName); err == nil {
 		return c.Value
 	}
 	return ""
@@ -196,7 +196,7 @@ func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, use
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
+		Name:     h.cookieName,
 		Value:    sid,
 		Path:     "/",
 		HttpOnly: true,
@@ -217,7 +217,7 @@ func (h *Handler) issueGuestSessionCookie(w http.ResponseWriter, r *http.Request
 		return err
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
+		Name:     h.cookieName,
 		Value:    sid,
 		Path:     "/",
 		HttpOnly: true,

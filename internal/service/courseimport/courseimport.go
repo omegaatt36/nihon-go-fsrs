@@ -103,16 +103,20 @@ func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.C
 // AtStartup runs ImportDir when dir is set and logs the outcome. A missing user
 // or a failed import is logged and never stops the app.
 func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) {
+	if userID <= 0 {
+		if strings.TrimSpace(dir) == "" {
+			return
+		}
+		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_TELEGRAM_ID to the Telegram ID that owns the courses", "dir", dir)
+		return
+	}
 	AtStartupFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
 }
 
-// AtStartupFor is AtStartup for a language whose course checks are rules.
+// AtStartupFor imports for an account resolved by the caller. The English
+// development account can have ID zero, unlike a Telegram account.
 func AtStartupFor(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string, rules domain.LessonRules) {
-	if strings.TrimSpace(dir) == "" {
-		return
-	}
-	if userID <= 0 {
-		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_TELEGRAM_ID to the Telegram ID that owns the courses", "dir", dir)
+	if strings.TrimSpace(dir) == "" || userID < 0 {
 		return
 	}
 	res, err := ImportDirFor(ctx, store, catalog, userID, dir, rules)
