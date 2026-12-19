@@ -59,6 +59,11 @@ course files and public API fields throughout the work.
 8. **Separate module.** Move the shared packages to their own repository
    only after the second-language test works without changes to those packages.
 
+The [English prototype](english-prototype.md) (`cmd/english-web`) runs the
+second language as an app, not only a test. It offers the sentence drill alone
+through `webapp.Params.Drills`. Its list of what is missing is the work left
+before step 8.
+
 ## Constraints
 
 Keep the server self-hosted and free of analytics. Use the standard library
