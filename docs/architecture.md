@@ -127,7 +127,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course import (JSON, CSV, TSV), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
-| AI quotas, usage counting and the Gemini client | Role-play scenes, Live missions and every prompt |
+| AI quotas, usage counting, the Gemini client and the choice of instructions by learner language | Role-play scenes, Live missions and the text of every instruction |
 | Sign-in, sessions, guests, allowlist, the Telegram bot and reminders | Pronunciation scoring against kana readings |
 | Access tokens, OAuth sign-in, the MCP server and the read-only progress tools | Tool wording that names Japanese drills |
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
@@ -152,11 +152,21 @@ language's `LessonRules` on each lesson. `domain.ParseCourse` passes
 Matching course words to Japanese readings stays in `VocabIndex`.
 
 `domain.StudyLanguage` describes what a deployment teaches: the target
-language, the learner languages, the reading aid (furigana or IPA) and the
-speech voice. `webapp.Params.Language` takes it at startup and defaults to
-`domain.Japanese`. The bootstrap response carries it to the web app, which
-uses the voice for browser speech and for transcribing Live speech. Prompts
-still name Japanese directly, since they stay downstream.
+language and its English name, the learner languages, the reading aid
+(furigana or IPA) and the speech voice. `webapp.Params.Language` takes it at
+startup and defaults to `domain.Japanese`. The bootstrap response carries it
+to the web app, which uses the voice for browser speech and for transcribing
+Live speech.
+
+`StudyLanguage.Tutor` holds the AI features' instructions for each learner
+language: wrong-answer explanations, memory aids, the reading tutor, the Live
+coach and its missions, Live review and written role-play. Startup rejects a
+study language that lacks any of them for a learner language it offers. The
+web package picks them by the request's locale and falls back to the first
+learner language. The Japanese instructions are in
+`domain/tutor_japanese.go`. The assistant tools at `/mcp` name the language
+by `StudyLanguage.Name`. Pronunciation scoring still transcribes in hiragana,
+so it stays Japanese.
 
 The shared views are the home page and daily plan, statistics, the mistakes
 notebook (`Review.svelte`), round summaries, courses and lesson dialogues,

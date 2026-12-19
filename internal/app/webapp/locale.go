@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func requestLocale(r *http.Request) string {
@@ -11,6 +13,11 @@ func requestLocale(r *http.Request) string {
 		return "en"
 	}
 	return "zh-TW"
+}
+
+// tutor returns the AI instructions for the request's learner language.
+func (h *Handler) tutor(r *http.Request) domain.TutorInstructions {
+	return h.language.TutorFor(requestLocale(r))
 }
 
 func localeText(r *http.Request, en, zh string) string {

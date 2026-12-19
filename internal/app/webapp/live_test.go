@@ -272,7 +272,7 @@ func TestLiveEmptyModelUsesDefault(t *testing.T) {
 
 func TestLiveSystemInstruction(t *testing.T) {
 	t.Run("lists items with flags and the omitted note", func(t *testing.T) {
-		got := liveSystemInstruction(practice.Digest{
+		got := japaneseCoach(practice.Digest{
 			Day:    "2026-11-02",
 			Streak: 3,
 			Due:    12,
@@ -281,7 +281,7 @@ func TestLiveSystemInstruction(t *testing.T) {
 				{Kind: domain.ItemKana, Text: "あ・ア", Correct: 5},
 			},
 			Omitted: 2,
-		})
+		}, "zh-TW")
 		for _, want := range []string{
 			"今天（2026-11-02）的學習紀錄：連續學習 3 天，目前待複習 12 題。",
 			"- [單字] 食べる（たべる） = to eat　還在學習中　標記為弱點　答對3／答錯1",
@@ -295,7 +295,7 @@ func TestLiveSystemInstruction(t *testing.T) {
 	})
 
 	t.Run("empty day", func(t *testing.T) {
-		got := liveSystemInstruction(practice.Digest{Day: "2026-11-02"})
+		got := japaneseCoach(practice.Digest{Day: "2026-11-02"}, "zh-TW")
 		if !strings.Contains(got, "今天還沒練習任何項目") || strings.Contains(got, "累計答錯多的排前面") {
 			t.Errorf("empty-day instruction wrong:\n%s", got)
 		}
@@ -303,8 +303,8 @@ func TestLiveSystemInstruction(t *testing.T) {
 
 	t.Run("shadowing stays apart from reviews", func(t *testing.T) {
 		d := practice.Digest{Day: "2026-11-02", Due: 0, ShadowDue: 4}
-		zh := liveSystemInstruction(d)
-		en := liveSystemInstructionForLocale(d, "en")
+		zh := japaneseCoach(d, "zh-TW")
+		en := japaneseCoach(d, "en")
 		for got, want := range map[string]string{
 			zh: "目前待複習 0 題。\n另有 4 句閱讀句子到期，可以跟讀複習。",
 			en: "0 items currently due for review.\n4 reading sentences are also due for shadowing.",
@@ -313,7 +313,7 @@ func TestLiveSystemInstruction(t *testing.T) {
 				t.Errorf("instruction missing %q:\n%s", want, got)
 			}
 		}
-		if got := liveSystemInstruction(practice.Digest{Day: "2026-11-02"}); strings.Contains(got, "跟讀") {
+		if got := japaneseCoach(practice.Digest{Day: "2026-11-02"}, "zh-TW"); strings.Contains(got, "跟讀") {
 			t.Errorf("instruction mentions shadowing with none due:\n%s", got)
 		}
 	})
@@ -470,7 +470,12 @@ func TestLiveSpeakingMission(t *testing.T) {
 	}
 	rec := post("cafe")
 	var got liveTokenResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || !strings.Contains(got.SystemInstruction, "order one drink") || strings.Contains(got.SystemInstruction, liveTutorPromptZH) {
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || !strings.Contains(got.SystemInstruction, "order one drink") || strings.Contains(got.SystemInstruction, domain.Japanese.TutorFor("zh-TW").LiveCoach) {
 		t.Fatalf("unexpected mission grant: %s", rec.Body.String())
 	}
+}
+
+// japaneseCoach is the Live coach's instruction for a Japanese learner.
+func japaneseCoach(d practice.Digest, locale string) string {
+	return liveCoachInstruction(domain.Japanese.TutorFor(locale).LiveCoach, d, locale)
 }
