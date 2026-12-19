@@ -149,7 +149,7 @@ func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 // Loanword sounds are katakana only, so a hiragana-direction row for one never
 // resolves; it would render a question whose answer is the only katakana option.
 func TestDueResolvesSkipsHiraganaLoanwordRows(t *testing.T) {
-	resolves := buildDueResolves(nil, nil, nil, nil, nil, nil)
+	resolves := buildDueResolves(nil, nil, nil, nil, nil)
 	loanword := domain.Gaikoku[0].ItemKey()
 	tests := []struct {
 		name      string

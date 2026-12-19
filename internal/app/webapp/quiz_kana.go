@@ -35,7 +35,12 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	switch r.URL.Query().Get("kind") {
+	kind := r.URL.Query().Get("kind")
+	if d, ok := drillFor(kind); ok {
+		d.quiz(h, w, r, userID)
+		return
+	}
+	switch kind {
 	case "vocab":
 		h.handleVocabQuiz(w, r, userID)
 		return
@@ -47,12 +52,6 @@ func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	case "particle":
 		h.handleParticleQuiz(w, r, userID)
-		return
-	case "cloze":
-		h.handleClozeQuiz(w, r, userID)
-		return
-	case "sentence":
-		h.handleSentenceQuiz(w, r, userID)
 		return
 	case "grammar":
 		h.handleGrammarQuiz(w, r, userID)
@@ -172,7 +171,12 @@ func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
 
 	fromDueQueue := r.PostFormValue("due") != ""
 
-	switch r.PostFormValue("kind") {
+	kind := r.PostFormValue("kind")
+	if d, ok := drillFor(kind); ok {
+		d.answer(h, w, r, userID, fromDueQueue)
+		return
+	}
+	switch kind {
 	case "vocab":
 		h.handleVocabAnswer(w, r, userID, fromDueQueue)
 	case "verb":
@@ -181,10 +185,6 @@ func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		h.handleAdjectiveAnswer(w, r, userID, fromDueQueue)
 	case "particle":
 		h.handleParticleAnswer(w, r, userID, fromDueQueue)
-	case "cloze":
-		h.handleClozeAnswer(w, r, userID, fromDueQueue)
-	case "sentence":
-		h.handleSentenceAnswer(w, r, userID, fromDueQueue)
 	case "grammar":
 		h.handleGrammarAnswer(w, r, userID, fromDueQueue)
 	case "order":

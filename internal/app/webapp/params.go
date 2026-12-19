@@ -19,6 +19,12 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kind := domain.ItemKind(r.URL.Query().Get("kind"))
+	if d, ok := drills[kind]; ok {
+		if d.enabled(h, w, r) {
+			h.renderParams(w, r, kind)
+		}
+		return
+	}
 	switch kind {
 	case domain.ItemVocab:
 		if h.wordQuiz == nil {
@@ -40,17 +46,12 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
 			return
 		}
-	case domain.ItemCloze:
-		if h.clozeQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
-			return
-		}
 	case domain.ItemGrammar:
 		// Textbook-free grammar needs no course store.
 		if len(h.catalog.OpenGrammarDrill("")) == 0 && !h.coursesEnabled(w, r) {
 			return
 		}
-	case domain.ItemSentence, domain.ItemOrder:
+	case domain.ItemOrder:
 		if !h.coursesEnabled(w, r) {
 			return
 		}
@@ -64,7 +65,10 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 	default:
 		kind = domain.ItemKana
 	}
+	h.renderParams(w, r, kind)
+}
 
+func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind domain.ItemKind) {
 	if err := h.render(w, r, "params", paramsView{Kind: kind, Title: kindTitle(kind)}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render params", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
