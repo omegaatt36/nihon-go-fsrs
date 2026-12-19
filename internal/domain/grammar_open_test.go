@@ -107,13 +107,13 @@ func TestOpenGrammarAttachesValidExamples(t *testing.T) {
 	}
 	got := make([]string, len(g.Examples))
 	for i, e := range g.Examples {
-		got[i] = e.ZH
+		got[i] = e.Meaning
 	}
 	if want := []string{"I eat bread every morning.", "我吃魚。"}; !slices.Equal(got, want) {
 		t.Errorf("English clues = %q, want %q (a Chinese-only sentence falls back)", got, want)
 	}
 	zh := og.Grammar("zh-TW")[0]
-	if zh.Point.Title != "ます（禮貌現在式）" || zh.Examples[0].ZH != "我每天早上吃麵包。" || zh.Examples[0].Blank != "ます" {
+	if zh.Point.Title != "ます（禮貌現在式）" || zh.Examples[0].Meaning != "我每天早上吃麵包。" || zh.Examples[0].Blank != "ます" {
 		t.Errorf("zh-TW point = %+v, want the Chinese explanation and clue", zh)
 	}
 	var nilGrammar *OpenGrammar

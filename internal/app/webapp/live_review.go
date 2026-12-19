@@ -113,7 +113,7 @@ func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review
 		Items: []liveReviewItemView{}, Corrections: []liveCorrectionView{}, SaveCorrections: h.corrections != nil,
 	}
 	for _, c := range review.Corrections {
-		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note})
+		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, JA: c.Target, ZH: c.Meaning, Note: c.Note})
 	}
 	for i, it := range review.Items {
 		if it.Outcome == domain.LiveNotAsked {
@@ -313,7 +313,7 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 		*it = domain.CheckLiveAttempt(*it, s.Turns, word)
 	}
 	for i, c := range raw.Corrections {
-		raw.Corrections[i] = domain.LiveCorrection{Said: strings.TrimSpace(c.Said), JA: strings.TrimSpace(c.JA), ZH: strings.TrimSpace(c.ZH), Note: strings.TrimSpace(c.Note)}
+		raw.Corrections[i] = domain.LiveCorrection{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Target), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)}
 	}
 	review.Corrections = domain.CheckLiveCorrections(raw.Corrections, s.Turns)
 	return review, nil

@@ -120,7 +120,7 @@ func (h *Handler) grammarNotes(c domain.Course, lesson int) []grammarNoteView {
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
 		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
 		for _, e := range g.Examples {
-			v.Examples = append(v.Examples, courseExampleView{JA: e.JA, ZH: e.ZH, Audio: h.catalog.GrammarAudio(g.Point.Key, e.JA)})
+			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)})
 		}
 		out = append(out, v)
 	}
@@ -205,7 +205,7 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 			Prefix:      e.Before,
 			Answer:      e.Blank,
 			Suffix:      e.After,
-			Translation: e.ZH,
+			Translation: e.Meaning,
 		},
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
@@ -249,12 +249,12 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 		Correct:  isCorrect,
 		Picked:   picked,
 		Answer:   example.Blank,
-		Prompt:   example.ZH,
+		Prompt:   example.Meaning,
 		Title:    g.Point.Title,
 		Pattern:  g.Point.Pattern,
 		Note:     g.Point.Note,
-		Audio:    h.catalog.GrammarAudio(g.Point.Key, example.JA),
-		Speech:   example.JA,
+		Audio:    h.catalog.GrammarAudio(g.Point.Key, example.Target),
+		Speech:   example.Target,
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render grammar result", "error", err)
@@ -271,7 +271,7 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 	var asked domain.GrammarBlank
 	found := false
 	for _, e := range examples {
-		if e.Before == prefix && e.After == suffix && (zh == "" || e.ZH == zh) && !e.Repeat {
+		if e.Before == prefix && e.After == suffix && (zh == "" || e.Meaning == zh) && !e.Repeat {
 			asked, found = e, true
 			break
 		}
@@ -283,7 +283,7 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 		return asked, true, true
 	}
 	for _, e := range examples {
-		if e.Repeat && e.Before == prefix && e.After == suffix && e.ZH == asked.ZH && e.Blank == picked {
+		if e.Repeat && e.Before == prefix && e.After == suffix && e.Meaning == asked.Meaning && e.Blank == picked {
 			return e, true, true
 		}
 	}

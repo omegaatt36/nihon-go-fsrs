@@ -5,7 +5,7 @@ import "testing"
 func TestCourseCanDo(t *testing.T) {
 	c := Course{Lessons: []CourseLesson{
 		{Number: 1, Entries: []CourseEntry{{Word: "ねこ", Reading: "ねこ"}, {Word: "いぬ", Reading: "いぬ"}, {Word: "猫", Reading: ""}}, Examples: []CourseExample{
-			{JA: "ねこです。", ZH: "是貓。"}, {JA: "いぬです。", ZH: "是狗。"}, {JA: "ねこです。", ZH: "是貓。"}, {JA: "とりです。"},
+			{Target: "ねこです。", Meaning: "是貓。"}, {Target: "いぬです。", Meaning: "是狗。"}, {Target: "ねこです。", Meaning: "是貓。"}, {Target: "とりです。"},
 		}},
 		{Number: 2, Entries: []CourseEntry{{Word: "とり", Reading: "とり"}}},
 		{Number: 3},

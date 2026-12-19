@@ -9,7 +9,7 @@ import (
 
 func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
 	o := domain.CourseOrder{
-		CourseSentence: domain.CourseSentence{JA: "私はバスで学校へ行きます。", ZH: "我搭公車去學校。", Lesson: 5},
+		CourseSentence: domain.CourseSentence{Target: "私はバスで学校へ行きます。", Meaning: "我搭公車去學校。", Lesson: 5},
 		Chunks:         []string{"私は", "バスで", "学校へ", "行きます。"},
 	}
 	for range 200 {
@@ -34,8 +34,8 @@ func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
 
 func TestFocusOrderPicker(t *testing.T) {
 	pool := []domain.CourseOrder{
-		{CourseSentence: domain.CourseSentence{JA: "a"}},
-		{CourseSentence: domain.CourseSentence{JA: "b"}},
+		{CourseSentence: domain.CourseSentence{Target: "a"}},
+		{CourseSentence: domain.CourseSentence{Target: "b"}},
 	}
 	if got := FocusOrderPicker("b")(pool); got != 1 {
 		t.Errorf("picked %d, want 1", got)

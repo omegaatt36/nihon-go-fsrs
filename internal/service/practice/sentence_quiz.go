@@ -66,9 +66,9 @@ func GenerateSentence(answer domain.CourseSentence, course []domain.CourseSenten
 	if len(distractors) < distractorCount {
 		return SentenceQuestion{}, false
 	}
-	options := append(distractors[:distractorCount:distractorCount], answer.JA)
+	options := append(distractors[:distractorCount:distractorCount], answer.Target)
 	shuffleStrings(options)
-	return SentenceQuestion{Sentence: answer, Prompt: answer.ZH, Answer: answer.JA, Options: options}, true
+	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, true
 }
 
 type scoredSentence struct {
@@ -77,7 +77,7 @@ type scoredSentence struct {
 }
 
 func sentenceDistractors(answer domain.CourseSentence, course []domain.CourseSentence) []string {
-	target := sentenceCore(answer.JA)
+	target := sentenceCore(answer.Target)
 	seen := map[string]bool{target: true}
 	var out []string
 	if wrong := sentenceCore(answer.Wrong); wrong != "" && !seen[wrong] {
@@ -86,13 +86,13 @@ func sentenceDistractors(answer domain.CourseSentence, course []domain.CourseSen
 	}
 	var earlier, later []scoredSentence
 	for _, s := range course {
-		core := sentenceCore(s.JA)
+		core := sentenceCore(s.Target)
 		// A sentence with the same translation could be a correct answer too.
-		if seen[core] || s.ZH == answer.ZH || (answer.Course != 0 && s.Course != answer.Course) {
+		if seen[core] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
 			continue
 		}
 		seen[core] = true
-		c := scoredSentence{text: s.JA, score: bigramSimilarity(target, core)}
+		c := scoredSentence{text: s.Target, score: bigramSimilarity(target, core)}
 		if s.Lesson <= answer.Lesson {
 			earlier = append(earlier, c)
 		} else {

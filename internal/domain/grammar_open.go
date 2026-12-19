@@ -226,7 +226,7 @@ func (og *OpenGrammar) Grammar(locale string) []CourseGrammar {
 			}
 			frame := before + "\x00" + after + "\x00" + tr
 			g.Examples = append(g.Examples, GrammarBlank{
-				JA: e.JA, ZH: tr, Before: before, Blank: blank, After: after, Repeat: frames[frame],
+				Target: e.JA, Meaning: tr, Before: before, Blank: blank, After: after, Repeat: frames[frame],
 			})
 			frames[frame] = true
 		}

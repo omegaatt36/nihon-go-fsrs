@@ -149,8 +149,8 @@ func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, po
 	s := q.Sentence
 	if err := h.render(w, r, "order_quiz", orderQuizView{
 		Direction:    domain.OrderArrange,
-		Prompt:       s.ZH,
-		Answer:       s.JA,
+		Prompt:       s.Meaning,
+		Answer:       s.Target,
 		Options:      q.Chunks,
 		ItemKey:      s.ItemKey(),
 		Lesson:       s.Lesson,
@@ -179,7 +179,7 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 	picked := r.PostFormValue("picked")
-	isCorrect := picked == o.JA
+	isCorrect := picked == o.Target
 
 	if !h.recordAnswer(w, r, userID, domain.ItemOrder, domain.OrderArrange, o.ItemKey(), isCorrect, domain.InputChoice) {
 		return
@@ -193,12 +193,12 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 	if err := h.renderAnswer(w, r, userID, "order_result", isCorrect, orderAnswerView{
 		Correct:    isCorrect,
 		Picked:     picked,
-		Answer:     o.JA,
-		AnswerRuby: h.sentenceRuby(r.Context(), o.JA),
-		Prompt:     o.ZH,
+		Answer:     o.Target,
+		AnswerRuby: h.sentenceRuby(r.Context(), o.Target),
+		Prompt:     o.Meaning,
 		Chunks:     o.Chunks,
-		Audio:      h.catalog.ExampleAudio(o.JA),
-		Speech:     o.JA,
+		Audio:      h.catalog.ExampleAudio(o.Target),
+		Speech:     o.Target,
 		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render word-order result", "error", err)

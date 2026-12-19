@@ -20,8 +20,8 @@ type CardSuggestion struct {
 	// Said is what the learner wrote or said, if the card corrects it; it
 	// becomes a wrong option in the drill.
 	Said    string
-	JA      string
-	ZH      string
+	Target  string
+	Meaning string
 	Note    string
 	Created time.Time
 }
@@ -33,14 +33,14 @@ func (s CardSuggestion) Valid() bool {
 
 // Correction is the card the suggestion becomes when the learner adds it.
 func (s CardSuggestion) Correction() Correction {
-	return Correction{Said: s.Said, JA: s.JA, ZH: s.ZH, Note: s.Note, Created: s.Created}
+	return Correction{Said: s.Said, Target: s.Target, Meaning: s.Meaning, Note: s.Note, Created: s.Created}
 }
 
 // CardSuggestionStore keeps each learner's waiting suggestions, one per
 // Japanese sentence.
 type CardSuggestionStore interface {
 	// SuggestCard stores s for userID, replacing a waiting suggestion with the
-	// same JA, and returns it with its ID. added is false when the list
+	// same target text, and returns it with its ID. added is false when the list
 	// already holds MaxCardSuggestions other suggestions; nothing is stored then.
 	SuggestCard(ctx context.Context, userID int64, s CardSuggestion) (saved CardSuggestion, added bool, err error)
 	// CardSuggestions lists userID's waiting suggestions, oldest first.

@@ -17,8 +17,8 @@ const CorrectionMaxRunes = 200
 type Correction struct {
 	ID      int64
 	Said    string
-	JA      string
-	ZH      string
+	Target  string
+	Meaning string
 	Note    string
 	Created time.Time
 }
@@ -26,18 +26,18 @@ type Correction struct {
 // Valid reports whether the correction can be drilled: a Japanese sentence
 // that differs from what was said, with its meaning, each within the cap.
 func (c Correction) Valid() bool {
-	for _, s := range []string{c.Said, c.JA, c.ZH, c.Note} {
+	for _, s := range []string{c.Said, c.Target, c.Meaning, c.Note} {
 		if !utf8.ValidString(s) || utf8.RuneCountInString(s) > CorrectionMaxRunes {
 			return false
 		}
 	}
-	return c.JA != "" && c.ZH != "" && sentenceText(c.Said) != sentenceText(c.JA)
+	return c.Target != "" && c.Meaning != "" && sentenceText(c.Said) != sentenceText(c.Target)
 }
 
 // Sentence is the correction as a sentence card. It belongs to no course, so
 // its Course is 0, and its progress key is the corrected Japanese.
 func (c Correction) Sentence() CourseSentence {
-	return CourseSentence{JA: c.JA, ZH: c.ZH, Wrong: c.Said}
+	return CourseSentence{Target: c.Target, Meaning: c.Meaning, Wrong: c.Said}
 }
 
 // sentenceText drops punctuation, symbols and spaces, so 「です。」 and 「です」 compare equal.
@@ -54,7 +54,7 @@ func sentenceText(s string) string {
 // sentence.
 type CorrectionStore interface {
 	// SaveCorrection stores c for userID, replacing an earlier one with the
-	// same JA, and returns it with its ID.
+	// same target text, and returns it with its ID.
 	SaveCorrection(ctx context.Context, userID int64, c Correction) (Correction, error)
 	// Corrections lists userID's corrections, oldest first.
 	Corrections(ctx context.Context, userID int64) ([]Correction, error)

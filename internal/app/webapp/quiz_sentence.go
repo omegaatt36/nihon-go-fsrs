@@ -232,7 +232,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	picked := r.PostFormValue("picked")
-	isCorrect := picked == s.JA
+	isCorrect := picked == s.Target
 
 	if !h.recordAnswer(w, r, userID, domain.ItemSentence, domain.SentenceCompose, s.ItemKey(), isCorrect, domain.InputChoice) {
 		return
@@ -246,11 +246,11 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 	if err := h.renderAnswer(w, r, userID, "sentence_result", isCorrect, sentenceAnswerView{
 		Correct:    isCorrect,
 		Picked:     picked,
-		Answer:     s.JA,
-		AnswerRuby: h.sentenceRuby(r.Context(), s.JA),
-		Prompt:     s.ZH,
-		Audio:      h.catalog.ExampleAudio(s.JA),
-		Speech:     s.JA,
+		Answer:     s.Target,
+		AnswerRuby: h.sentenceRuby(r.Context(), s.Target),
+		Prompt:     s.Meaning,
+		Audio:      h.catalog.ExampleAudio(s.Target),
+		Speech:     s.Target,
 		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence result", "error", err)

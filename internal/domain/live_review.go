@@ -79,15 +79,15 @@ const LiveMaxCorrections = 5
 // LiveCorrection is a line the learner said in a Live conversation and a
 // more natural version of it.
 type LiveCorrection struct {
-	Said string `json:"said"`
-	JA   string `json:"ja"`
-	ZH   string `json:"zh"`
-	Note string `json:"note"`
+	Said    string `json:"said"`
+	Target  string `json:"ja"`
+	Meaning string `json:"zh"`
+	Note    string `json:"note"`
 }
 
 // Correction is the line as a notebook correction.
 func (c LiveCorrection) Correction() Correction {
-	return Correction{Said: c.Said, JA: c.JA, ZH: c.ZH, Note: c.Note}
+	return Correction{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note}
 }
 
 // CheckLiveCorrections keeps the corrections a review may offer: each quotes
@@ -101,10 +101,10 @@ func CheckLiveCorrections(cs []LiveCorrection, turns []LiveTurn) []LiveCorrectio
 			break
 		}
 		said := normalizeSpoken(c.Said)
-		if said == "" || !learnerSaid(turns, said) || !c.Correction().Valid() || seen[sentenceText(c.JA)] {
+		if said == "" || !learnerSaid(turns, said) || !c.Correction().Valid() || seen[sentenceText(c.Target)] {
 			continue
 		}
-		seen[sentenceText(c.JA)] = true
+		seen[sentenceText(c.Target)] = true
 		out = append(out, c)
 	}
 	return out

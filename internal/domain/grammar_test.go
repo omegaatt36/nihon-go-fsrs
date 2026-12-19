@@ -37,11 +37,11 @@ func TestGrammarPointsCoverSampleBook(t *testing.T) {
 			continue
 		}
 		for _, e := range g.Examples {
-			if e.Before+e.Blank+e.After != e.JA || e.Lesson != p.Lesson || g.Course != 7 {
-				t.Errorf("%s: blank of %q splits badly: %q|%q|%q", p.Key, e.JA, e.Before, e.Blank, e.After)
+			if e.Before+e.Blank+e.After != e.Target || e.Lesson != p.Lesson || g.Course != 7 {
+				t.Errorf("%s: blank of %q splits badly: %q|%q|%q", p.Key, e.Target, e.Before, e.Blank, e.After)
 			}
 			if !slices.Contains(p.Options, e.Blank) {
-				t.Errorf("%s: blank %q of %q is not among the options", p.Key, e.Blank, e.JA)
+				t.Errorf("%s: blank %q of %q is not among the options", p.Key, e.Blank, e.Target)
 			}
 			if d := p.Distractors(e.Blank); len(d) < 3 {
 				t.Errorf("%s: only %d distractors for %q", p.Key, len(d), e.Blank)
@@ -90,16 +90,16 @@ func TestGrammarMarksRepeatedFrames(t *testing.T) {
 	for _, g := range cat.CourseGrammar(c, 3, false) {
 		frames := map[string]string{}
 		for _, e := range g.Examples {
-			frame := e.Before + "|" + e.After + "|" + e.ZH
+			frame := e.Before + "|" + e.After + "|" + e.Meaning
 			first, seen := frames[frame]
 			if e.Repeat != seen {
-				t.Errorf("%s: %q Repeat = %v, want %v (first %q)", g.Point.Key, e.JA, e.Repeat, seen, first)
+				t.Errorf("%s: %q Repeat = %v, want %v (first %q)", g.Point.Key, e.Target, e.Repeat, seen, first)
 			}
 			if !seen {
-				frames[frame] = e.JA
+				frames[frame] = e.Target
 			}
 			if e.Repeat {
-				repeats = append(repeats, e.JA)
+				repeats = append(repeats, e.Target)
 			}
 		}
 	}

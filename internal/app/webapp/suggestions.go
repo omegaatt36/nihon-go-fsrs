@@ -99,7 +99,7 @@ type reviewSuggestionView struct {
 func suggestionViews(suggestions []domain.CardSuggestion) []reviewSuggestionView {
 	out := make([]reviewSuggestionView, 0, len(suggestions))
 	for _, s := range suggestions {
-		out = append(out, reviewSuggestionView{ID: s.ID, Source: s.Source, Said: s.Said, JA: s.JA, ZH: s.ZH, Note: s.Note})
+		out = append(out, reviewSuggestionView{ID: s.ID, Source: s.Source, Said: s.Said, JA: s.Target, ZH: s.Meaning, Note: s.Note})
 	}
 	return out
 }

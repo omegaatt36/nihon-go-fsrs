@@ -77,9 +77,9 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 func dialogueLines(lines []domain.CourseLine) []string {
 	out := make([]string, len(lines))
 	for i, l := range lines {
-		out[i] = l.JA
+		out[i] = l.Target
 		if l.Speaker != "" {
-			out[i] = l.Speaker + ": " + l.JA
+			out[i] = l.Speaker + ": " + l.Target
 		}
 	}
 	return out
@@ -97,7 +97,7 @@ func courseVocabulary(c domain.Course, p progress.Words) rolePlayVocabulary {
 		if len(v.LessonExamples) == maxRolePlayExamples {
 			break
 		}
-		v.LessonExamples = append(v.LessonExamples, e.JA)
+		v.LessonExamples = append(v.LessonExamples, e.Target)
 	}
 
 	// Earlier lessons come first, then the rest of what the learner knows.

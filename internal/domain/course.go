@@ -339,15 +339,15 @@ type CourseLesson struct {
 
 // CourseExample is one stored example sentence.
 type CourseExample struct {
-	JA string
-	ZH string
+	Target  string
+	Meaning string
 }
 
 // CourseLine is one stored line of a lesson's dialogue.
 type CourseLine struct {
 	Speaker string
-	JA      string
-	ZH      string
+	Target  string
+	Meaning string
 }
 
 // CourseEntry is one stored word. ItemKey names the matching vocabulary item,
@@ -429,10 +429,10 @@ func (idx *VocabIndex) BuildCourse(in CourseImport) Course {
 			lesson.Entries = append(lesson.Entries, entry)
 		}
 		for _, e := range l.Examples {
-			lesson.Examples = append(lesson.Examples, CourseExample(e))
+			lesson.Examples = append(lesson.Examples, CourseExample{Target: e.JA, Meaning: e.ZH})
 		}
 		for _, d := range l.Dialogue {
-			lesson.Dialogue = append(lesson.Dialogue, CourseLine(d))
+			lesson.Dialogue = append(lesson.Dialogue, CourseLine{Speaker: d.Speaker, Target: d.JA, Meaning: d.ZH})
 		}
 		c.Lessons = append(c.Lessons, lesson)
 	}

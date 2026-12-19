@@ -101,7 +101,7 @@ func TestSuggestedCardsWaitForTheLearner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(saved) != 1 || saved[0].JA != "コーヒーをください。" || saved[0].Said != "コーヒーがください。" {
+	if len(saved) != 1 || saved[0].Target != "コーヒーをください。" || saved[0].Said != "コーヒーがください。" {
 		t.Fatalf("corrections = %+v, want only the added suggestion", saved)
 	}
 	if got := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", answer)).Data; !got.Correct {

@@ -114,6 +114,12 @@ It accepts card state, a rating and a timestamp. `domain.Progress` keeps
 the learner, drill, item key and direction. The domain maps drill answers
 and shadow ratings to FSRS ratings.
 
+Course examples, dialogue lines, corrections, card suggestions and drill
+sentences use `Target` for the text being learned and `Meaning` for its
+translation. A sentence keeps its target text as the progress key. Course
+files and stored Live reviews keep the `ja` and `zh` JSON fields. Web views,
+MCP tools and SQLite map their existing field names to the domain types.
+
 | Likely upstream (language-independent) | Stays downstream (Japanese) |
 |---|---|
 | FSRS cards, `ItemKind`, answer history, streaks, forecasts (`domain/progress.go` and friends) | Kana tables, romaji, okurigana, furigana and ruby |

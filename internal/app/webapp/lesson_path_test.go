@@ -28,7 +28,7 @@ func TestLessonPath(t *testing.T) {
 		}
 		return out
 	}
-	examples := []domain.CourseExample{{JA: "ねこです。", ZH: "是貓。"}, {JA: "いぬです。", ZH: "是狗。"}, {JA: "とりです。", ZH: "是鳥。"}, {JA: "うしです。", ZH: "是牛。"}}
+	examples := []domain.CourseExample{{Target: "ねこです。", Meaning: "是貓。"}, {Target: "いぬです。", Meaning: "是狗。"}, {Target: "とりです。", Meaning: "是鳥。"}, {Target: "うしです。", Meaning: "是牛。"}}
 	course := func(entries []domain.CourseEntry, ex []domain.CourseExample) domain.Course {
 		return domain.Course{ID: 1, Title: "Sample", CurrentLesson: 1, Lessons: []domain.CourseLesson{{Number: 1, Entries: entries, Examples: ex}}}
 	}

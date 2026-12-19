@@ -9,16 +9,16 @@ import (
 
 func testCourseSentences() []domain.CourseSentence {
 	return []domain.CourseSentence{
-		{JA: "私は学生です。", ZH: "我是學生。", Course: 1, Lesson: 1},
-		{JA: "私は学生ではありません。", ZH: "我不是學生。", Course: 1, Lesson: 1},
-		{JA: "私は学生ですか。", ZH: "我是學生嗎？", Course: 1, Lesson: 1},
-		{JA: "陳さんは先生です。", ZH: "陳先生是老師。", Course: 1, Lesson: 1},
-		{JA: "私は学生です", ZH: "同一句換個標點。", Course: 1, Lesson: 1},
-		{JA: "わたしはがくせいです。", ZH: "我是學生。", Course: 1, Lesson: 1},
-		{JA: "これは本です。", ZH: "這是書。", Course: 1, Lesson: 2},
-		{JA: "それは辞書です。", ZH: "那是字典。", Course: 1, Lesson: 2},
-		{JA: "あれは雑誌です。", ZH: "那是雜誌。", Course: 1, Lesson: 3},
-		{JA: "私は学生でした。", ZH: "我以前是學生。", Course: 2, Lesson: 1},
+		{Target: "私は学生です。", Meaning: "我是學生。", Course: 1, Lesson: 1},
+		{Target: "私は学生ではありません。", Meaning: "我不是學生。", Course: 1, Lesson: 1},
+		{Target: "私は学生ですか。", Meaning: "我是學生嗎？", Course: 1, Lesson: 1},
+		{Target: "陳さんは先生です。", Meaning: "陳先生是老師。", Course: 1, Lesson: 1},
+		{Target: "私は学生です", Meaning: "同一句換個標點。", Course: 1, Lesson: 1},
+		{Target: "わたしはがくせいです。", Meaning: "我是學生。", Course: 1, Lesson: 1},
+		{Target: "これは本です。", Meaning: "這是書。", Course: 1, Lesson: 2},
+		{Target: "それは辞書です。", Meaning: "那是字典。", Course: 1, Lesson: 2},
+		{Target: "あれは雑誌です。", Meaning: "那是雜誌。", Course: 1, Lesson: 3},
+		{Target: "私は学生でした。", Meaning: "我以前是學生。", Course: 2, Lesson: 1},
 	}
 }
 
@@ -30,10 +30,10 @@ func TestGenerateSentenceOptions(t *testing.T) {
 		if !ok {
 			t.Fatal("no question")
 		}
-		if q.Prompt != answer.ZH || q.Answer != answer.JA {
+		if q.Prompt != answer.Meaning || q.Answer != answer.Target {
 			t.Fatalf("prompt %q answer %q, want the translation and the sentence", q.Prompt, q.Answer)
 		}
-		if len(q.Options) != optionCount || !slices.Contains(q.Options, answer.JA) {
+		if len(q.Options) != optionCount || !slices.Contains(q.Options, answer.Target) {
 			t.Fatalf("options %v, want four including the answer", q.Options)
 		}
 		for _, o := range q.Options {
@@ -90,7 +90,7 @@ func TestBigramSimilarity(t *testing.T) {
 }
 
 func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
-	correction := domain.Correction{Said: "私が学生です。", JA: "私は学生です。", ZH: "我是學生喔。"}.Sentence()
+	correction := domain.Correction{Said: "私が学生です。", Target: "私は学生です。", Meaning: "我是學生喔。"}.Sentence()
 	tests := []struct {
 		name   string
 		answer domain.CourseSentence
@@ -99,7 +99,7 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 	}{
 		{"borrows from any course", correction, testCourseSentences(), true},
 		{"mistake alone is not enough", correction, testCourseSentences()[6:7], false},
-		{"mistake equal to the answer is dropped", domain.CourseSentence{JA: "はい。", ZH: "是。", Wrong: "はい"}, testCourseSentences()[6:8], false},
+		{"mistake equal to the answer is dropped", domain.CourseSentence{Target: "はい。", Meaning: "是。", Wrong: "はい"}, testCourseSentences()[6:8], false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,7 +107,7 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 			if ok != tt.ok {
 				t.Fatalf("question %v ok=%v, want ok=%v", q, ok, tt.ok)
 			}
-			if ok && (!slices.Contains(q.Options, tt.answer.Wrong) || !slices.Contains(q.Options, tt.answer.JA) || len(q.Options) != optionCount) {
+			if ok && (!slices.Contains(q.Options, tt.answer.Wrong) || !slices.Contains(q.Options, tt.answer.Target) || len(q.Options) != optionCount) {
 				t.Errorf("options %v, want the answer and the learner's mistake", q.Options)
 			}
 		})

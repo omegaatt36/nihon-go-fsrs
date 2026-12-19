@@ -46,8 +46,8 @@ func suggestCardTool(h *Handler) mcp.Tool {
 				return nil, err
 			}
 			s := domain.CardSuggestion{
-				Source: mcpSource(ctx), Said: strings.TrimSpace(in.Said), JA: strings.TrimSpace(in.JA),
-				ZH: strings.TrimSpace(in.Meaning), Note: strings.TrimSpace(in.Note), Created: time.Now(),
+				Source: mcpSource(ctx), Said: strings.TrimSpace(in.Said), Target: strings.TrimSpace(in.JA),
+				Meaning: strings.TrimSpace(in.Meaning), Note: strings.TrimSpace(in.Note), Created: time.Now(),
 			}
 			if !s.Valid() {
 				return nil, &mcp.ToolError{Message: "ja and meaning are required, each text is at most " + limit + " characters, and ja must differ from said."}
@@ -61,7 +61,7 @@ func suggestCardTool(h *Handler) mcp.Tool {
 					" suggestions waiting. Ask them to add or dismiss some in the app's mistakes notebook first."}
 			}
 			return map[string]any{
-				"suggested": s.JA,
+				"suggested": s.Target,
 				"status":    "waiting for the learner to add it in the app's mistakes notebook",
 			}, nil
 		},
