@@ -49,7 +49,7 @@
   <section class="notice good">
     <p>{#if imported.Partial}{app.t('course.importedUpdatedPrefix', { lessons: (imported.Lessons ?? []).map((n) => app.t('course.lessonTitle', { number: n })).join(app.t('common.listSep')) })}{/if}{app.t('course.importedSummary', { entries: imported.Entries, drilled: imported.Matched + imported.Own })}</p>
     {#if imported.Unmatched?.length}
-      <p>{app.t('course.importedUnmatched')} <span lang="ja">{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Own > imported.Unmatched.length}…{/if}</p>
+      <p>{app.t('course.importedUnmatched')} <span lang={app.targetLang}>{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Own > imported.Unmatched.length}…{/if}</p>
     {/if}
     {#if imported.Skipped > 0}<p>{app.t('course.importedSkipped', { count: imported.Skipped })}</p>{/if}
     <button class="btn block use-course" disabled={app.pending} onclick={useCourse}>{app.t('course.useForPlan')}</button>
@@ -92,15 +92,15 @@
       <tbody>
         {#each lesson.Entries ?? [] as entry}
           <tr class:unmatched={!entry.Key}>
-            <td class="entry-word" lang="ja">{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
-            <td class="entry-reading muted" lang="ja">{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
+            <td class="entry-word" lang={app.targetLang}>{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
+            <td class="entry-reading muted" lang={app.targetLang}>{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
             <td class="entry-meaning">{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{:else if entry.Own} <small class="muted">{app.t('course.ownWord')}</small>{/if}</td>
             <td class="entry-audio">
               <div class="entry-audio-stack">
                 <AudioButton audio={entry.Audio ?? ''} text={entry.Reading || entry.Word} />
                 {#if entry.PitchDemoAudio}
                   <div class="entry-pitch-demo">
-                    {#if entry.PitchDemoText}<span class="chip" lang="ja">{entry.PitchDemoText}</span>{:else}<span class="chip">{app.t('word.pitchDemo')}</span>{/if}
+                    {#if entry.PitchDemoText}<span class="chip" lang={app.targetLang}>{entry.PitchDemoText}</span>{:else}<span class="chip">{app.t('word.pitchDemo')}</span>{/if}
                     <AudioButton audio={entry.PitchDemoAudio} text={entry.PitchDemoText ?? ''} />
                   </div>
                 {/if}
@@ -116,12 +116,12 @@
         {#each lesson.Grammar as point}
           <div class="grammar-point">
             <p><strong>{point.Title}</strong></p>
-            <p class="pattern" lang="ja">{point.Pattern}</p>
+            <p class="pattern" lang={app.targetLang}>{point.Pattern}</p>
             <p>{point.Note}</p>
             {#if point.Examples?.length}
               {@const example = point.Examples[0]}
               <div class="grammar-example">
-                <p class="muted"><span lang="ja">{example.JA}</span> <small>{example.ZH}</small></p>
+                <p class="muted"><span lang={app.targetLang}>{example.JA}</span> <small>{example.ZH}</small></p>
                 <AudioButton audio={example.Audio ?? ''} text={example.JA} />
               </div>
             {/if}
@@ -143,7 +143,7 @@
           <li>
             <div class="example-item">
               <div class="example-text">
-                <span lang="ja">{example.JA}</span>{#if example.Understood} <span title={app.t('course.exampleUnderstood')} aria-label={app.t('course.exampleUnderstood')}>✓</span>{/if}{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}
+                <span lang={app.targetLang}>{example.JA}</span>{#if example.Understood} <span title={app.t('course.exampleUnderstood')} aria-label={app.t('course.exampleUnderstood')}>✓</span>{/if}{#if example.ZH}<br /><small class="muted">{example.ZH}</small>{/if}
               </div>
               <div class="example-actions">
                 <AudioButton audio={example.Audio ?? ''} text={example.JA} />

@@ -85,7 +85,7 @@
 
 <section class="card shadow">
   <h3>{app.t('shadowing.title')}</h3>
-  <p lang="ja">{#if segments}<Ruby {segments} />{:else}{text}{/if}</p>
+  <p lang={app.targetLang}>{#if segments}<Ruby {segments} />{:else}{text}{/if}</p>
   <div class="controls">
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(1)}><Icon name="play" />{app.t('shadowing.listen')}</button>
     <button class="btn" disabled={phase !== 'idle'} onclick={() => listen(SLOW_RATE)}>{app.t('audio.slowButton')}</button>

@@ -158,6 +158,12 @@ speech voice. `webapp.Params.Language` takes it at startup and defaults to
 uses the voice for browser speech and for transcribing Live speech. Prompts
 still name Japanese directly, since they stay downstream.
 
+The shared views are the home page and daily plan, statistics, the mistakes
+notebook (`Review.svelte`), round summaries, courses and lesson dialogues,
+assistant access and settings. They mark text in the language being learned
+with `app.targetLang` rather than `ja`. Drill views, ruby, pitch marks and
+the reading pages stay Japanese.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
