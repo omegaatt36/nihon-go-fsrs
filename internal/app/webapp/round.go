@@ -52,6 +52,10 @@ func answeredItems(answers []domain.AnswerRecord) map[roundItem]bool {
 	return out
 }
 
+// roundTotalHeader carries the number of questions in a fixed round, such as
+// a lesson check, with each of its questions.
+const roundTotalHeader = "X-Nihongo-Round-Total"
+
 // askNextUnanswered asks the first of items with no answer since since,
 // through prepare when it is set, so a direction is worked out only for the
 // item asked. Once limit of the items are answered, or none is left, it
@@ -76,6 +80,9 @@ func (h *Handler) askNextUnanswered(w http.ResponseWriter, r *http.Request, user
 		h.renderDueUnavailable(w, r)
 		return
 	}
+	// The question views belong to each drill, so the round's length travels
+	// as a header the web app reads to show how far through the round it is.
+	w.Header().Set(roundTotalHeader, strconv.Itoa(min(len(items), limit)))
 	item := items[next]
 	if prepare != nil {
 		item = prepare(item)
