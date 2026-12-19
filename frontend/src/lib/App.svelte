@@ -28,7 +28,7 @@
   import './style.css';
 
   const screen = $derived(app.screen);
-  const limit = $derived(app.roundLimit);
+  const limit = $derived(app.roundBarLimit);
   // Pages that own their navigation (home, login, a round, the summary) show no back link.
   const hasBack = $derived(!['home', 'login', 'loading', 'boot_error', 'restricted', 'question', 'result', 'summary'].includes(screen.view));
 

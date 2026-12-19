@@ -7,6 +7,13 @@ export function setAPILocale(locale: Locale | ''): void {
   apiLocale = locale;
 }
 
+let roundTotal = 0;
+
+/** The question count the server gave with the last response, for a fixed round such as a lesson check; 0 when it gave none. */
+export function lastRoundTotal(): number {
+  return roundTotal;
+}
+
 export function getAPILocale(): Locale | '' {
   return apiLocale;
 }
@@ -32,6 +39,8 @@ export async function api(path: string, body?: URLSearchParams | Blob, headers?:
     requestHeaders = merged;
   }
   const response = await fetch(url, { method: body ? 'POST' : 'GET', body, headers: requestHeaders, credentials: 'same-origin' });
+  const total = Number(response.headers.get('X-Nihongo-Round-Total'));
+  roundTotal = Number.isInteger(total) && total > 0 ? total : 0;
   const fallbackLocale: Locale = apiLocale || 'zh-TW';
   let payload: Envelope & { error?: string; user_facing?: boolean };
   try {

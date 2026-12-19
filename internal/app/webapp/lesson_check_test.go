@@ -51,10 +51,15 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 
 	href := "/ui/api/quiz?kind=checkpoint&course=" + id + "&lesson=1"
 	asked := map[domain.LessonCheckItem]bool{}
+	total := ""
 	for i := 0; ; i++ {
-		got := decodeEnvelope[checkQuestion](t, serve(t, h.handleQuiz, href, nil))
+		rec := serve(t, h.handleQuiz, href, nil)
+		got := decodeEnvelope[checkQuestion](t, rec)
 		if got.View == "due_unavailable" {
 			break
+		}
+		if i == 0 {
+			total = rec.Header().Get(roundTotalHeader)
 		}
 		kind, ok := kindOfCheckView[got.View]
 		if !ok || i > domain.LessonCheckSize {
@@ -85,6 +90,9 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	}
 	if len(asked) < 7 {
 		t.Fatalf("asked %d items, want the lesson's five words and at least two sentences", len(asked))
+	}
+	if total != strconv.Itoa(len(asked)) {
+		t.Errorf("round total header = %q, want the %d questions the check asked", total, len(asked))
 	}
 
 	next, err := url.Parse(href)

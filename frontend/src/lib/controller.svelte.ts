@@ -4,7 +4,7 @@
 
 import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
-import { APIError, api, setAPILocale, userMessage } from './api.ts';
+import { APIError, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
 import { Player, kanaSpeech, type AudioState } from './audio.ts';
 import { authResponse, signInHeaders } from './auth.ts';
 import {
@@ -87,6 +87,8 @@ class App {
   private tg: TelegramWebApp | null = null;
   private session = new Session();
   private dailyLimit = $state<number | undefined>();
+  /** How many questions a fixed round asks, as the server last said; 0 until it says. */
+  private fixedRoundTotal = $state(0);
   /** The last round came from today's plan, so its summary leads back into the plan. */
   private planRound = $state(false);
   private sessionHref = '';
@@ -149,6 +151,11 @@ class App {
   get roundLimit(): number {
     if (isFixedRoundHref(this.sessionHref || '/')) return 0;
     return this.dailyLimit ?? this.prefs.sessionLength;
+  }
+
+  /** The length the round's progress bar shows: the round limit, or a fixed round's own length. */
+  get roundBarLimit(): number {
+    return this.roundLimit || (isFixedRoundHref(this.sessionHref || '/') ? this.fixedRoundTotal : 0);
   }
 
   get roundDone(): boolean {
@@ -543,9 +550,11 @@ class App {
   async start(href: string, history: History = 'push', dailyLimit?: number): Promise<void> {
     if (this.pending) return;
     this.dailyLimit = dailyLimit;
+    this.fixedRoundTotal = 0;
     this.resetSession(href);
     href = this.sessionHref;
     if (!(await this.request(href, undefined, history))) return;
+    this.noteRoundTotal();
     this.forgetRound();
     const s = this.screen;
     // The server names the URL that serves the next question; retries must not replace it.
@@ -691,13 +700,20 @@ class App {
     const retry = this.session.nextRetry(this.firstAttemptsDone);
     const href = retry ? retryHref(retry, this.settings) : this.withDueExclusions(this.sessionHref || '/ui/quiz');
     const ok = await this.request(href, undefined, history);
-    if (ok) this.retrying = !!retry;
+    if (ok) {
+      this.retrying = !!retry;
+      this.noteRoundTotal();
+    }
     if (!ok && retry) this.session.restoreRetry(retry);
     // The due queue can run dry mid-round; the round still deserves its summary.
     else if (ok && this.screen.view === 'unavailable' && this.tally.total > 0) {
       this.draining = true;
       await this.next();
     }
+  }
+
+  private noteRoundTotal(): void {
+    if (this.screen.view === 'question' && lastRoundTotal() > 0) this.fixedRoundTotal = lastRoundTotal();
   }
 
   private withDueExclusions(href: string): string {
