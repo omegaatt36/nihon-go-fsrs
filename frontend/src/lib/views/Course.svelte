@@ -30,6 +30,12 @@
   const reachedMatched = $derived(reached.reduce((sum, l) => sum + l.Matched, 0));
   const reachedLearned = $derived(reached.reduce((sum, l) => sum + l.Learned, 0));
   const lessonName = (number: number, title: string) => title || app.t('course.lessonTitle', { number });
+  // The check is what unlocks the next lesson, so while the current lesson can
+  // be checked and is not yet passed it sits right under the main drill button.
+  // Drilling stays the main action: the check opens before any word is learned.
+  const checkDue = $derived(!!current?.Check?.Ready && !current.Check.Passed && !current.CanDo.Done);
+  const checkLabel = (check: NonNullable<CourseLesson['Check']>) =>
+    check.Total ? app.t('course.lessonCheckBest', { correct: check.Correct, total: check.Total }) : app.t('course.lessonCheck');
   // The sentence drill needs a translation on each sentence and four distinct ones to choose from.
   const sentenceCount = (list: CourseLesson[]) => new Set(list.flatMap((l) => (l.Examples ?? []).filter((e) => e.JA && e.ZH).map((e) => e.JA))).size;
   const reachedSentences = $derived(sentenceCount(reached));
@@ -69,6 +75,9 @@
   </form>
   <p class="hint">{app.t('course.reachedSummary', { lesson: current ? lessonName(current.Number, current.Title) : app.t('course.lessonTitle', { number: data.CurrentLesson }), matched: reachedMatched, learned: reachedLearned })}</p>
   <button class="btn primary block" disabled={app.pending || reachedMatched < 4} onclick={() => app.startCourse(data.ID, data.CurrentLesson)}>{app.t('course.drillCurrentWords')}</button>
+  {#if checkDue && current?.Check}
+    <button class="btn block lesson-check" disabled={app.pending} onclick={() => app.startLessonCheck(data.ID, data.CurrentLesson)}>{checkLabel(current.Check)}</button>
+  {/if}
   {#if reachedMatched < 4}<p class="hint">{app.t('course.minWordsHint')}</p>{/if}
   {#if reachedSentences >= 4}
     <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, data.CurrentLesson)}>{app.t('course.drillSentences', { count: reachedSentences })}</button>
@@ -88,13 +97,16 @@
       <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.CanDo.Sentences}{app.t('course.lessonUnderstood', { understood: lesson.CanDo.Understood, sentences: lesson.CanDo.Sentences })}{/if}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
       {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{:else if lesson.Check?.Passed}<span class="chip good">✓ {app.t('course.lessonCheckPassed')}</span>{/if}
     </summary>
+    {#if lesson.Check?.Ready && !(lesson.Number === data.CurrentLesson && checkDue)}
+      <button class="btn block lesson-check" disabled={app.pending} onclick={() => app.startLessonCheck(data.ID, lesson.Number)}>{checkLabel(lesson.Check)}</button>
+    {/if}
     <table class="entry-table">
       <tbody>
         {#each lesson.Entries ?? [] as entry}
           <tr class:unmatched={!entry.Key}>
             <td class="entry-word" lang={app.targetLang}>{entry.Word || entry.Reading}{#if entry.Learned} ✓{/if}</td>
             <td class="entry-reading muted" lang={app.targetLang}>{entry.Word && entry.Reading !== entry.Word ? entry.Reading : ''}</td>
-            <td class="entry-meaning">{entry.Meaning}{#if entry.POS} <small class="muted">{entry.POS}</small>{/if}{#if !entry.Key} <small class="muted">{app.t('course.notDrilled')}</small>{:else if entry.Own} <small class="muted">{app.t('course.ownWord')}</small>{/if}</td>
+            <td class="entry-meaning">{entry.Meaning}{#if entry.POS}<small class="muted entry-tag">{entry.POS}</small>{/if}{#if !entry.Key}<small class="muted entry-tag">{app.t('course.notDrilled')}</small>{:else if entry.Own}<small class="muted entry-tag">{app.t('course.ownWord')}</small>{/if}</td>
             <td class="entry-audio">
               <div class="entry-audio-stack">
                 <AudioButton audio={entry.Audio ?? ''} text={entry.Reading || entry.Word} />
@@ -166,9 +178,6 @@
     {#if lesson.Orders}
       <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, lesson.Number, true)}>{app.t('course.lessonOrderOnly')}</button>
     {/if}
-    {#if lesson.Check?.Ready}
-      <button class="btn block" disabled={app.pending} onclick={() => app.startLessonCheck(data.ID, lesson.Number)}>{lesson.Check.Total ? app.t('course.lessonCheckBest', { correct: lesson.Check.Correct, total: lesson.Check.Total }) : app.t('course.lessonCheck')}</button>
-    {/if}
   </details>
 {/each}
 
@@ -176,6 +185,8 @@
 
 <style>
   .entry-audio { text-align: right; vertical-align: top; }
+  /* Part of speech and drill notes read as tags beside the meaning, not as more of it. */
+  .entry-tag { margin-inline-start: .5em; padding: 0 .35em; border: 1px solid var(--line); border-radius: .3em; white-space: nowrap; }
   .entry-audio-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
   .entry-pitch-demo { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem; }
   .grammar-example { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .2rem; }
