@@ -141,7 +141,9 @@ rank scenes with the book's words first (see
 [courses.md](courses.md#drills-that-follow-the-textbook)).
 
 The summary of a round started from the plan shows the plan again with its
-next step as the main button, so the learner can go straight on.
+next step as the main button, so the learner can go straight on. The summary lists missed items below the
+round actions. Tap one to try it again. Expand the list to see any misses
+after the first three.
 
 A round left before its summary, because the app was closed or the page
 reloaded, is kept in the browser for the rest of that day. Reloading the
