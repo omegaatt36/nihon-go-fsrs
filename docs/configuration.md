@@ -72,6 +72,8 @@ top.
 | `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | both | Weak-word memory aids per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | both | Role-play partner replies per learner per day. |
 
+Role-play requests allow up to 4,096 output tokens per turn. If Gemini returns no visible text, the warning includes the finish and block reasons and token counts when available. Check for `MAX_TOKENS` before attributing a failed turn to the output limit.
+
 ## Offline tools
 
 The pack builders and checkers under `cmd/` have their own flags. Run them with

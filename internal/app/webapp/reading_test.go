@@ -277,3 +277,19 @@ func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateEmptyAnswerDiagnostics(t *testing.T) {
+	for _, tc := range []struct{ name, body, want string }{
+		{"thoughts only", `{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"thought":true,"text":"private"}]}}],"usageMetadata":{"thoughtsTokenCount":2048}}`, `finishReason="MAX_TOKENS" blockReason="" thoughtsTokenCount=2048`},
+		{"blocked", `{"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"private"}}`, `blockReason="SAFETY"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tutor := newReadingTutor("secret", "")
+			tutor.client = newFakeGemini(t, http.StatusOK, tc.body).client
+			answer, err := tutor.generate(t.Context(), []byte("{}"))
+			if answer != "" || err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private") {
+				t.Fatalf("answer = %q, error = %v", answer, err)
+			}
+		})
+	}
+}

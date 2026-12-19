@@ -302,7 +302,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": rolePlayInstruction + " " + rolePlayLanguage(r)}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{
-			"maxOutputTokens":  2048,
+			"maxOutputTokens":  4096,
 			"responseMimeType": "application/json",
 			"responseSchema":   rolePlaySchema,
 		},

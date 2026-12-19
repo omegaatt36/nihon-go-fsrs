@@ -188,8 +188,11 @@ func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error
 		return "", fmt.Errorf("reading model status %d", resp.StatusCode)
 	}
 	var result struct {
-		Candidates []struct {
-			Content struct {
+		PromptFeedback struct{ BlockReason string }
+		UsageMetadata  struct{ ThoughtsTokenCount, CandidatesTokenCount int }
+		Candidates     []struct {
+			FinishReason string
+			Content      struct {
 				Parts []struct {
 					Text    string
 					Thought bool
@@ -201,7 +204,9 @@ func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error
 		return "", fmt.Errorf("decode reading model response")
 	}
 	var answer strings.Builder
+	var finish string
 	if len(result.Candidates) > 0 {
+		finish = result.Candidates[0].FinishReason
 		for _, part := range result.Candidates[0].Content.Parts {
 			if !part.Thought {
 				answer.WriteString(part.Text)
@@ -209,7 +214,8 @@ func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error
 		}
 	}
 	if strings.TrimSpace(answer.String()) == "" {
-		return "", fmt.Errorf("reading model returned no answer")
+		return "", fmt.Errorf("model returned no answer (finishReason=%q blockReason=%q thoughtsTokenCount=%d candidatesTokenCount=%d)",
+			finish, result.PromptFeedback.BlockReason, result.UsageMetadata.ThoughtsTokenCount, result.UsageMetadata.CandidatesTokenCount)
 	}
 	return answer.String(), nil
 }

@@ -309,6 +309,10 @@ func TestRolePlayLessonDialogueScene(t *testing.T) {
 	if rec := postRolePlay(h, rolePlayRequest{Scenario: domain.LessonDialogueScene, Course: id}); rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
+	config := gemini.gotBody["generationConfig"].(map[string]any)
+	if config["maxOutputTokens"] != float64(4096) {
+		t.Errorf("dialogue maxOutputTokens = %v, want 4096", config["maxOutputTokens"])
+	}
 	prompt := modelPrompt(t, gemini)
 	if !strings.Contains(prompt, `"LessonDialogue":["A: 学生ですか。","B: はい、学生です。","そうですか。"]`) || !strings.Contains(prompt, "Vocabulary.LessonDialogue") {
 		t.Errorf("prompt lacks the dialogue or the scene that replays it: %s", prompt)
