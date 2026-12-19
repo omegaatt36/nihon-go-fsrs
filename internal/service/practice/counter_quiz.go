@@ -37,13 +37,7 @@ func FocusCounterPicker(key string) CounterPickFunc {
 
 // CounterPicker returns a CounterPickFunc asking the scheduler which item to quiz next.
 func (s *Scheduler) CounterPicker(ctx context.Context, userID int64, now time.Time) CounterPickFunc {
-	return func(pool []domain.CounterItem) int {
-		keys := make([]string, len(pool))
-		for i, c := range pool {
-			keys[i] = c.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemCounter, domain.CounterRead, keys, now))
-	}
+	return poolPicker[domain.CounterItem](ctx, s, userID, domain.ItemCounter, domain.CounterRead, now)
 }
 
 // CounterPool returns the items of group, in table order.

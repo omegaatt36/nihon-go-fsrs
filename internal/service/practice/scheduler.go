@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -586,87 +587,51 @@ func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction doma
 	if len(modes) > 0 {
 		mode = modes[0]
 	}
-	return func(pool []domain.Kana) int {
-		keys := make([]string, len(pool))
-		for i, k := range pool {
-			keys[i] = k.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), keys, now))
-	}
+	return poolPicker[domain.Kana](ctx, s, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), now)
 }
 
 // WordPicker returns a WordPickFunc asking the scheduler which word to quiz next,
 // for WordQuiz.Generate's picker argument, scoped like KanaPicker's direction.
 func (s *Scheduler) WordPicker(ctx context.Context, userID int64, direction domain.WordDirection, now time.Time) WordPickFunc {
-	return func(pool []domain.Word) int {
-		keys := make([]string, len(pool))
-		for i, w := range pool {
-			keys[i] = w.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemVocab, string(direction), keys, now))
-	}
+	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVocab, string(direction), now)
 }
 
 // VerbPicker returns a WordPickFunc asking the scheduler which verb to quiz next, for VerbQuiz.Generate.
 // It reuses WordPickFunc (same []domain.Word pool) and threads domain.ItemVerb, so verb progress keeps separate boxes.
 func (s *Scheduler) VerbPicker(ctx context.Context, userID int64, form domain.VerbForm, now time.Time) WordPickFunc {
-	return func(pool []domain.Word) int {
-		keys := make([]string, len(pool))
-		for i, w := range pool {
-			keys[i] = w.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemVerb, string(form), keys, now))
-	}
+	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVerb, string(form), now)
 }
 
 // AdjectivePicker returns a WordPickFunc asking the scheduler which adjective to quiz next, for
 // AdjectiveQuiz.Generate. Each form is its own direction under domain.ItemAdjective.
 func (s *Scheduler) AdjectivePicker(ctx context.Context, userID int64, form domain.AdjForm, now time.Time) WordPickFunc {
-	return func(pool []domain.Word) int {
-		keys := make([]string, len(pool))
-		for i, w := range pool {
-			keys[i] = w.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemAdjective, string(form), keys, now))
-	}
+	return poolPicker[domain.Word](ctx, s, userID, domain.ItemAdjective, string(form), now)
 }
 
 // ParticlePicker returns a ParticlePickFunc asking the scheduler which sentence to quiz next, for ParticleQuiz.Generate.
 // The drill has a single direction, so there is no direction axis here.
 func (s *Scheduler) ParticlePicker(ctx context.Context, userID int64, now time.Time) ParticlePickFunc {
-	return func(pool []domain.ParticleSentence) int {
-		keys := make([]string, len(pool))
-		for i, p := range pool {
-			keys[i] = p.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemParticle, domain.ParticleFill, keys, now))
-	}
+	return poolPicker[domain.ParticleSentence](ctx, s, userID, domain.ItemParticle, domain.ParticleFill, now)
 }
 
 // ClozePicker returns a ClozePickFunc asking the scheduler which sentence to quiz next, for ClozeQuiz.Generate.
 // The drill has a single direction, like the particle drill.
 func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time) ClozePickFunc {
-	return func(pool []domain.ClozeSentence) int {
-		keys := make([]string, len(pool))
-		for i, c := range pool {
-			keys[i] = c.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemCloze, domain.ClozeFill, keys, now))
-	}
+	return poolPicker[domain.ClozeSentence](ctx, s, userID, domain.ItemCloze, domain.ClozeFill, now)
 }
 
-// indexOfKey returns the index of key within keys, or -1 if absent; a planned
-// generator reports -1 as "nothing eligible".
-func indexOfKey(keys []string, key string) int {
-	if key == "" {
-		return -1
-	}
-	for i, k := range keys {
-		if k == key {
-			return i
+func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind domain.ItemKind, direction string, now time.Time) func([]T) int {
+	return func(pool []T) int {
+		keys := make([]string, len(pool))
+		for i, item := range pool {
+			keys[i] = item.ItemKey()
 		}
+		key := s.NextKey(ctx, userID, kind, direction, keys, now)
+		if key == "" {
+			return -1
+		}
+		return slices.Index(keys, key)
 	}
-	return -1
 }
 
 // VocabFilter returns a WordFilter dropping known-marked vocab words, mirroring

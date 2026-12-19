@@ -40,13 +40,7 @@ func FocusSentencePicker(key string) SentencePickFunc {
 
 // SentencePicker asks the scheduler which sentence to quiz next.
 func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) SentencePickFunc {
-	return func(pool []domain.CourseSentence) int {
-		keys := make([]string, len(pool))
-		for i, c := range pool {
-			keys[i] = c.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemSentence, domain.SentenceCompose, keys, now))
-	}
+	return poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
 }
 
 // sentenceShortlist is how many of the most similar sentences the three

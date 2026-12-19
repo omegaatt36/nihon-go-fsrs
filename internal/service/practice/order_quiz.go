@@ -35,13 +35,7 @@ func FocusOrderPicker(key string) OrderPickFunc {
 
 // OrderPicker asks the scheduler which sentence to quiz next.
 func (s *Scheduler) OrderPicker(ctx context.Context, userID int64, now time.Time) OrderPickFunc {
-	return func(pool []domain.CourseOrder) int {
-		keys := make([]string, len(pool))
-		for i, o := range pool {
-			keys[i] = o.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemOrder, domain.OrderArrange, keys, now))
-	}
+	return poolPicker[domain.CourseOrder](ctx, s, userID, domain.ItemOrder, domain.OrderArrange, now)
 }
 
 // GenerateOrder shuffles o's chunks. ok is false when o has too few chunks

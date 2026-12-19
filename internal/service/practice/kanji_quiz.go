@@ -102,13 +102,7 @@ func FocusKanjiPicker(key string) KanjiPickFunc {
 
 // KanjiPicker returns a KanjiPickFunc asking the scheduler which kanji to quiz next in direction.
 func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction domain.KanjiDirection, now time.Time) KanjiPickFunc {
-	return func(pool []domain.Kanji) int {
-		keys := make([]string, len(pool))
-		for i, k := range pool {
-			keys[i] = k.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemKanji, string(direction), keys, now))
-	}
+	return poolPicker[domain.Kanji](ctx, s, userID, domain.ItemKanji, string(direction), now)
 }
 
 // Generate builds a question in direction for the kanji pick selects from

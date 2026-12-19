@@ -133,11 +133,16 @@ MCP tools and SQLite map their existing field names to the domain types.
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 
+The eleven drill pickers share `practice.poolPicker`. A pool item only needs
+an `ItemKey()` method. Each drill supplies its kind and direction. The
+scheduler selects a key and the picker returns its first index in the
+original pool, or -1 if no item is eligible.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
-- `domain.ItemKinds` is a fixed list, and the scheduler has one picker per
-  drill type that each repeat the same pool-to-keys step.
+- `domain.ItemKinds` is a fixed list, and the scheduler still selects new
+  kana in teaching order by checking the drill kind.
 - `domain.Catalog` holds every content type in one struct.
 - The web handlers and the frontend have one file or view per drill.
 

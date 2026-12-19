@@ -36,13 +36,7 @@ func FocusGrammarPicker(key string) GrammarPickFunc {
 
 // GrammarPicker asks the scheduler which grammar point to quiz next.
 func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) GrammarPickFunc {
-	return func(pool []domain.CourseGrammar) int {
-		keys := make([]string, len(pool))
-		for i, g := range pool {
-			keys[i] = g.ItemKey()
-		}
-		return indexOfKey(keys, s.NextKey(ctx, userID, domain.ItemGrammar, domain.GrammarFill, keys, now))
-	}
+	return poolPicker[domain.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 
 // GenerateGrammar asks about g with one of its sentences at random. ok is false
