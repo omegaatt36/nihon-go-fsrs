@@ -53,7 +53,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
 | `cmd/check-reading` | Check reading feeds without storing articles |
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
-| `core/coordinator` | Runs registered servers and shuts them down together |
+| `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |

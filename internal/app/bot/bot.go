@@ -3,6 +3,7 @@ package telegrambot
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"sync"
 	"time"
 
@@ -95,13 +96,26 @@ func NewServer(cfg Config) *BotServer {
 	return &BotServer{cfg: cfg}
 }
 
+// Telebot does not accept a context for its synchronous setup calls.
+type startupTransport struct {
+	ctx context.Context
+}
+
+func (t startupTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return http.DefaultTransport.RoundTrip(r.WithContext(t.ctx))
+}
+
 func (s *BotServer) Start(ctx context.Context) error {
 	verbose := s.cfg.Verbose
 	if verbose && s.cfg.OTP != nil {
 		slog.Warn("telebot verbose logging disabled to protect login codes")
 		verbose = false
 	}
+	setup, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	client := &http.Client{Transport: startupTransport{ctx: setup}}
 	settings := telebot.Settings{
+		Client:  client,
 		Token:   s.cfg.BotToken,
 		Verbose: verbose,
 		Poller:  &telebot.LongPoller{Timeout: 10 * time.Second},
@@ -109,19 +123,32 @@ func (s *BotServer) Start(ctx context.Context) error {
 
 	// A stale webhook makes getUpdates return 409, so remove it before polling.
 	bot, err := telebot.NewBot(settings)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err != nil {
 		return err
 	}
-	s.bot = bot
 
 	if err := bot.RemoveWebhook(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		slog.Warn("failed to remove stale webhook, long polling may fail", "error", err)
 	} else {
 		slog.Info("ensured no webhook is set (long polling mode)")
 	}
 
 	slog.Info("Telegram bot created", "id", bot.Me.ID, "username", bot.Me.Username)
-	s.syncCommands(bot)
+	s.syncCommands(setup, bot)
+	cancel()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// Restore Telebot's normal request timeout before polling starts.
+	client.Transport = nil
+	client.Timeout = time.Minute
+	s.bot = bot
 
 	bot.Handle("/start", func(c telebot.Context) error {
 		if c.Chat().Type != telebot.ChatPrivate {
@@ -177,8 +204,11 @@ func (s *BotServer) Start(ctx context.Context) error {
 
 // syncCommands overwrites the command menu on every start, so a deploy that
 // changes commands or their wording never leaves Telegram showing a stale list.
-func (s *BotServer) syncCommands(bot *telebot.Bot) {
+func (s *BotServer) syncCommands(ctx context.Context, bot *telebot.Bot) {
 	for lang, commands := range commandSets(s.cfg.OTP != nil) {
+		if ctx.Err() != nil {
+			return
+		}
 		opts := []any{commands}
 		if lang != "" {
 			opts = append(opts, lang)
