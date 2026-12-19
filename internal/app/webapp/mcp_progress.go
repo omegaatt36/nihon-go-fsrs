@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/mcp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"

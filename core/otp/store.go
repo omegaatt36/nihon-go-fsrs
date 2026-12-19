@@ -1,3 +1,4 @@
+// Package otp issues and checks one-time sign-in codes.
 package otp
 
 import (

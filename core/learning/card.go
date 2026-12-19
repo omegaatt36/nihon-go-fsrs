@@ -1,3 +1,6 @@
+// Package learning schedules study items with the FSRS memory model: card
+// state transitions, recall probability and retention bands. It knows nothing
+// about what is being learned.
 package learning
 
 import (

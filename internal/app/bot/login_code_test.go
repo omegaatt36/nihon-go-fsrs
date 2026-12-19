@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/telebot.v4"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 )
 
 type sentMessage struct {
