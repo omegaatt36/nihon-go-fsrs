@@ -270,7 +270,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		renderOAuthMessage(w, r, http.StatusForbidden, oauthText(r, "Guest accounts cannot connect apps. Sign in with Telegram first.", "訪客帳號無法連接 App，請先用 Telegram 登入。"))
 		return
 	}
-	renderOAuthConsent(w, r, req, o.formToken(readSessionCookie(r), req))
+	renderOAuthConsent(w, r, req, o.formToken(h.readSessionCookie(r), req))
 }
 
 // handleOAuthDecision records the learner's answer on the consent page.
@@ -287,7 +287,7 @@ func (h *Handler) handleOAuthDecision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID, ok := h.sessionUserID(r)
-	if !ok || userID < 0 || !hmac.Equal([]byte(r.PostForm.Get("form_token")), []byte(o.formToken(readSessionCookie(r), req))) {
+	if !ok || userID < 0 || !hmac.Equal([]byte(r.PostForm.Get("form_token")), []byte(o.formToken(h.readSessionCookie(r), req))) {
 		renderOAuthMessage(w, r, http.StatusForbidden, oauthText(r, "This page has expired. Start connecting from the app again.", "這個頁面已失效，請回到 App 重新連線。"))
 		return
 	}

@@ -30,7 +30,7 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (int64, b
 		return 0, false
 	}
 
-	sid := readSessionCookie(r)
+	sid := h.readSessionCookie(r)
 	if sid != "" {
 		userID, ok := h.sessions.Get(r.Context(), sid)
 		if ok && userID > 0 {

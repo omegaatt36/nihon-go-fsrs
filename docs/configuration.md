@@ -8,6 +8,9 @@ from this page or its row lacks the flag's variables, aliases or default.
 The **Binary** column says which binary has the flag. The container image runs
 `cmd/bot`.
 
+For `cmd/english-web`, see the [English prototype flags](english-prototype.md#flags).
+It binds to `127.0.0.1:7004` by default. One-tap sign-in requires a loopback address.
+
 ## Server and storage
 
 | Flag | Environment | Default | Binary | Description |

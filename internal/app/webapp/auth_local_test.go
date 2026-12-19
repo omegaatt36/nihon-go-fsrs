@@ -140,3 +140,38 @@ func TestSignInAdoptsDeviceTimezone(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionsAreIndependentAcrossApps(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/ui/", nil)
+	var apps []*Handler
+	for i, name := range []string{"", "english_session"} {
+		sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+		t.Cleanup(sessions.Close)
+		h, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := h.sessionUserID(req); ok {
+			t.Fatal("accepted another application's session")
+		}
+		rec := httptest.NewRecorder()
+		if err := h.issueSessionCookie(rec, req, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+		cookie := rec.Result().Cookies()[0]
+		if name == "" {
+			name = sessionCookieName
+		}
+		if cookie.Name != name {
+			t.Fatalf("cookie name=%s, want %s", cookie.Name, name)
+		}
+		req.AddCookie(cookie)
+		apps = append(apps, h)
+	}
+	for i, h := range apps {
+		uid, ok := h.sessionUserID(req)
+		if !ok || uid != int64(i+1) {
+			t.Errorf("session %s resolved to %d, found %v", h.cookieName, uid, ok)
+		}
+	}
+}

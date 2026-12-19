@@ -34,6 +34,7 @@ type Handler struct {
 	adminID      int64
 	devMode      bool
 	sessions     *SessionStore
+	cookieName   string
 	otp          *otp.Store
 	codeSignIn   bool
 	localUserID  int64
@@ -131,6 +132,8 @@ type Params struct {
 	// Sessions is required; NewServer builds it from SessionRepo when left nil.
 	Sessions    *SessionStore
 	SessionRepo SessionRepository
+	// Browsers share cookies across ports on the same host.
+	SessionCookieName string
 	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
 	TrustForwardedFor bool
 	OTP               *otp.Store
@@ -225,6 +228,12 @@ type Params struct {
 func newHandler(p Params) (*Handler, error) {
 	if p.Sessions == nil {
 		return nil, fmt.Errorf("newHandler: sessions must not be nil")
+	}
+	if p.SessionCookieName == "" {
+		p.SessionCookieName = sessionCookieName
+	}
+	if err := (&http.Cookie{Name: p.SessionCookieName}).Valid(); err != nil {
+		return nil, fmt.Errorf("validate session cookie: %w", err)
 	}
 	if err := p.Allowlist.ValidateLocalUserID(p.LocalUserID); err != nil {
 		return nil, err
@@ -329,6 +338,7 @@ func newHandler(p Params) (*Handler, error) {
 		adminID:              p.AdminTelegramID,
 		devMode:              p.DevMode,
 		sessions:             p.Sessions,
+		cookieName:           p.SessionCookieName,
 		otp:                  p.OTP,
 		codeSignIn:           p.CodeSignIn,
 		localUserID:          p.LocalUserID,

@@ -15,8 +15,13 @@ This builds the frontend and runs `go run ./cmd/english-web --local-user-id=1`.
 
 Open <http://localhost:7004/ui/> and tap the sign-in button. With
 `--local-user-id` or `--dev-mode`, the app gives that account an original
-two-lesson sample course at every start, replacing the earlier copy. The
-database defaults to `./tmp/english.db`, apart from the Japanese app's.
+two-lesson sample course at every start, replacing the earlier copy.
+
+One-tap sign-in requires a loopback address. Do not forward this port to a
+public network.
+The English app uses the `english_session` cookie. You can stay signed in
+to both apps on localhost.
+The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 
 ## What it has
 
@@ -45,10 +50,10 @@ database defaults to `./tmp/english.db`, apart from the Japanese app's.
 
 | Flag | Environment | Default | Description |
 |---|---|---|---|
-| `--ui-listen` | `UI_LISTEN` | `:7004` | Address the web server binds to. |
+| `--ui-listen` | `UI_LISTEN` | `127.0.0.1:7004` | Address the web server binds to. |
 | `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the sample course. |
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
-| `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Bind to localhost. |
+| `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Use a loopback IP address or `localhost`. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |
-| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | Account that owns the imported courses; the dev account in dev mode. |
+| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | A positive ID overrides the default owner. Otherwise, the local account takes priority over the dev account, including dev account 0. |
 | `--db-path` | `DB_PATH` | `./tmp/english.db` | Path to the SQLite progress database (`:memory:` for a disposable run). |
