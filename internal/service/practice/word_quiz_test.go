@@ -824,8 +824,11 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" })
 		}
 	}
+	// The meaning shape goes first with odds 1 in 6 here (one meaning word
+	// beside five kanji words), so 60 tries missed it about once in 56,000
+	// runs; 300 tries make a miss vanishingly rare.
 	asked := map[domain.WordDirection]bool{}
-	for range 60 {
+	for range 300 {
 		got, ok := q.GenerateByShape(domain.SetN5, nil, pickFriend)
 		if !ok || got.Word.Kanji != "手紙" {
 			t.Fatalf("got %+v ok=%v, want 手紙", got, ok)
