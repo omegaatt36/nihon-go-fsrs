@@ -35,10 +35,16 @@ type Result struct {
 // safe.
 // A bad file is skipped and reported; only an unreadable dir is an error.
 func ImportDir(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
-	return importFS(ctx, store, catalog, userID, os.DirFS(dir))
+	return ImportDirFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
 }
 
-func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS) (Result, error) {
+// ImportDirFor is ImportDir for a language whose course checks are rules, as
+// domain.ParseCourseFor takes them.
+func ImportDirFor(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string, rules domain.LessonRules) (Result, error) {
+	return importFS(ctx, store, catalog, userID, os.DirFS(dir), rules)
+}
+
+func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, rules domain.LessonRules) (Result, error) {
 	var res Result
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -54,7 +60,7 @@ func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Cat
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := importFile(ctx, store, catalog, userID, fsys, p, &res); err != nil {
+		if err := importFile(ctx, store, catalog, userID, fsys, p, rules, &res); err != nil {
 			res.Failed = append(res.Failed, fmt.Sprintf("%s: %v", p, err))
 		}
 		return nil
@@ -65,13 +71,13 @@ func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Cat
 	return res, nil
 }
 
-func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, p string, res *Result) error {
+func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, p string, rules domain.LessonRules, res *Result) error {
 	f, err := fsys.Open(p)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	parsed, err := domain.ParseCourse(f)
+	parsed, err := domain.ParseCourseFor(f, rules)
 	if err != nil {
 		return err
 	}
@@ -97,6 +103,11 @@ func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.C
 // AtStartup runs ImportDir when dir is set and logs the outcome. A missing user
 // or a failed import is logged and never stops the app.
 func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) {
+	AtStartupFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
+}
+
+// AtStartupFor is AtStartup for a language whose course checks are rules.
+func AtStartupFor(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string, rules domain.LessonRules) {
 	if strings.TrimSpace(dir) == "" {
 		return
 	}
@@ -104,7 +115,7 @@ func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Ca
 		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_TELEGRAM_ID to the Telegram ID that owns the courses", "dir", dir)
 		return
 	}
-	res, err := ImportDir(ctx, store, catalog, userID, dir)
+	res, err := ImportDirFor(ctx, store, catalog, userID, dir, rules)
 	if err != nil {
 		slog.ErrorContext(ctx, "course import failed", "dir", dir, "error", err)
 		return
