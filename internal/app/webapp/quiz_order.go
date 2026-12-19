@@ -215,8 +215,10 @@ var orderDrill = drill{
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		return h.coursesEnabled(w, r)
 	},
-	quiz:   (*Handler).handleOrderQuiz,
-	answer: (*Handler).handleOrderAnswer,
+	available: func(h *Handler) bool { return h.courses != nil },
+	coverage:  (*Handler).orderProgress,
+	quiz:      (*Handler).handleOrderQuiz,
+	answer:    (*Handler).handleOrderAnswer,
 	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
 		keys := h.orderKeys(ctx, userID)
 		return func(d practice.DueItem) bool {
@@ -235,5 +237,9 @@ var orderDrill = drill{
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		scope, scoped := parseCourseScope(r.PostForm)
+		return orderNextHref(scope, scoped)
 	},
 }

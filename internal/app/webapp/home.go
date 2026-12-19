@@ -119,36 +119,15 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		planAvailable = false
 	}
 
-	cards := []homeCardView{
-		homeCard(domain.ItemKana, kindTitle(domain.ItemKana), dueCounts, hasDueRepo, h.kanaProgress(r.Context(), userID, domain.SetAll)),
-	}
-	if h.wordQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemVocab, kindTitle(domain.ItemVocab), dueCounts, hasDueRepo, h.vocabProgress(r.Context(), userID, domain.SetAllWords)))
-	}
-	if h.verbQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemVerb, kindTitle(domain.ItemVerb), dueCounts, hasDueRepo, h.verbProgress(r.Context(), userID, domain.SetAllWords)))
-	}
-	if h.adjectiveQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemAdjective, kindTitle(domain.ItemAdjective), dueCounts, hasDueRepo, h.adjectiveProgress(r.Context(), userID, domain.SetAllWords)))
-	}
-	if h.particleQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemParticle, kindTitle(domain.ItemParticle), dueCounts, hasDueRepo, h.particleProgress(r.Context(), userID, domain.SetAllWords)))
-	}
-	if h.clozeQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemCloze, kindTitle(domain.ItemCloze), dueCounts, hasDueRepo, h.clozeProgress(r.Context(), userID, domain.SetAllWords)))
-	}
-	if progress, ok := h.sentenceProgress(r.Context(), userID); ok {
-		cards = append(cards, homeCard(domain.ItemSentence, kindTitle(domain.ItemSentence), dueCounts, hasDueRepo, progress))
-	}
-	if progress, ok := h.grammarProgress(r.Context(), userID); ok {
-		cards = append(cards, homeCard(domain.ItemGrammar, kindTitle(domain.ItemGrammar), dueCounts, hasDueRepo, progress))
-	}
-	if progress, ok := h.orderProgress(r.Context(), userID); ok {
-		cards = append(cards, homeCard(domain.ItemOrder, kindTitle(domain.ItemOrder), dueCounts, hasDueRepo, progress))
-	}
-	cards = append(cards, homeCard(domain.ItemCounter, kindTitle(domain.ItemCounter), dueCounts, hasDueRepo, h.counterProgress(r.Context(), userID)))
-	if h.kanjiQuiz != nil {
-		cards = append(cards, homeCard(domain.ItemKanji, kindTitle(domain.ItemKanji), dueCounts, hasDueRepo, h.kanjiProgress(r.Context(), userID, domain.SetAllWords)))
+	cards := []homeCardView{}
+	for _, kind := range h.drillKinds {
+		d := drills[kind]
+		if !d.available(h) {
+			continue
+		}
+		if coverage, ok := d.coverage(h, r.Context(), userID); ok {
+			cards = append(cards, homeCard(kind, d.title, dueCounts, hasDueRepo, coverage))
+		}
 	}
 	total := 0
 	for _, card := range cards {

@@ -5,12 +5,12 @@ import (
 	"net/http"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// parseKind accepts only a known drill kind, so a hand-typed value can never reach a delete.
-func parseKind(raw string) (study.ItemKind, bool) {
-	for _, kind := range domain.ItemKinds {
+// parseKind accepts only a drill kind this server offers, so a hand-typed
+// value can never reach a delete.
+func (h *Handler) parseKind(raw string) (study.ItemKind, bool) {
+	for _, kind := range h.drillKinds {
 		if string(kind) == raw {
 			return kind, true
 		}
@@ -28,7 +28,7 @@ func (h *Handler) handleProgressReset(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
-	kind, ok := parseKind(r.PostFormValue("kind"))
+	kind, ok := h.parseKind(r.PostFormValue("kind"))
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown drill")
 		return

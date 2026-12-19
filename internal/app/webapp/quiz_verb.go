@@ -170,6 +170,10 @@ var verbDrill = drill{
 		}
 		return true
 	},
+	available: func(h *Handler) bool { return h.verbQuiz != nil },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.verbProgress(ctx, userID, domain.SetAllWords), true
+	},
 	quiz:   (*Handler).handleVerbQuiz,
 	answer: (*Handler).handleVerbAnswer,
 	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
@@ -181,6 +185,11 @@ var verbDrill = drill{
 	ask: (*Handler).askVerb,
 	retryHref: func(key, direction string, _ bool) string {
 		return "/ui/quiz?kind=verb&form=" + url.QueryEscape(string(domain.VerbForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		form := domain.VerbForm(r.PostFormValue("form")).Default()
+		set := domain.WordSet(r.PostFormValue("set"))
+		return verbNextHref(form, set)
 	},
 }
 

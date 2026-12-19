@@ -131,9 +131,13 @@ var counterDrill = drill{
 	title:   "數字量詞",
 	titleEN: "Numbers & Counters",
 	// Built from a static table, so always available.
-	enabled: func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
-	quiz:    (*Handler).handleCounterQuiz,
-	answer:  (*Handler).handleCounterAnswer,
+	enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
+	available: func(*Handler) bool { return true },
+	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+		return h.counterProgress(ctx, userID), true
+	},
+	quiz:   (*Handler).handleCounterQuiz,
+	answer: (*Handler).handleCounterAnswer,
 	askable: func(*Handler, context.Context, int64) func(practice.DueItem) bool {
 		return func(d practice.DueItem) bool {
 			_, ok := domain.CounterByKey(d.ItemKey)
@@ -143,6 +147,9 @@ var counterDrill = drill{
 	ask: (*Handler).askCounter,
 	retryHref: func(key, _ string, _ bool) string {
 		return counterNextHref(domain.CounterAllGroups) + "&focus=" + url.QueryEscape(key)
+	},
+	againHref: func(r *http.Request) string {
+		return counterNextHref(counterGroupOf(r.PostFormValue("group")))
 	},
 }
 
