@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 )
 
 func TestOTPLoginIssuesSessionOnce(t *testing.T) {
