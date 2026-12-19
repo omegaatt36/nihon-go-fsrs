@@ -118,3 +118,43 @@ func TestLearningDayLogsUnreadableHistory(t *testing.T) {
 		t.Fatalf("logs = %q, want the read error", logs.String())
 	}
 }
+
+func TestDrillPace(t *testing.T) {
+	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name    string
+		seconds []int
+		want    int
+	}{
+		{"no history", nil, 0},
+		{"too few gaps", []int{0, 5, 10, 15}, 0},
+		{"even median", []int{0, 3, 9, 19, 31}, 8},
+		{"ignore breaks and duplicates", []int{0, 8, 8, 16, 500, 508, 516, 570}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var answers []domain.AnswerRecord
+			for _, sec := range tc.seconds {
+				answers = append(answers, domain.AnswerRecord{ItemKind: domain.ItemKana, AnsweredAt: start.Add(time.Duration(sec) * time.Second)})
+			}
+			if got := drillPace(answers); got != tc.want {
+				t.Fatalf("pace = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestDrillPaceExcludesSpeaking(t *testing.T) {
+	for _, interruption := range []domain.AnswerRecord{
+		{ItemKind: domain.ItemShadow},
+		{InputMode: domain.InputSpoken},
+	} {
+		answers := make([]domain.AnswerRecord, 6)
+		answers[2] = interruption
+		for i := range answers {
+			answers[i].AnsweredAt = time.Unix(int64(i*5), 0)
+		}
+		if got := drillPace(answers); got != 0 {
+			t.Fatalf("pace = %d after interruption %+v", got, interruption)
+		}
+	}
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { reviewRounds } from '../review-round';
+  import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
   import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
@@ -10,6 +10,9 @@
   let { day, track, due, beginner, quiet = false, open = $bindable(false) }: { day: NonNullable<HomeData['Day']>; track: Track | undefined | null; due: number; beginner: boolean; quiet?: boolean; open?: boolean } = $props();
 
   const goal = 5;
+  let byCount = $state(false);
+  const pace = $derived(day.SecondsPerDrill ?? 0);
+  const timed = $derived(timedReviews(due, pace));
   function practiceHref() {
     if (due) return reviewHref(app.prefs.reviewKinds);
     if (beginner) return quizHref(defaultSettings, 'kana');
@@ -118,9 +121,21 @@
   {/if}
   {#if !course && day.Drills >= goal && due > 0}
     <div class="extra" role="group" aria-label={app.t('home.day.review')}>
-      {#each reviewRounds(due) as size}
-        <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.reviewBatch', { count: size })}</button>
-      {/each}
+      {#if timed.length}
+        <div class="heading">
+          <small>{app.t(byCount ? 'home.day.byCount' : 'home.day.pace')}</small>
+          <button class="text-link" onclick={() => byCount = !byCount}>{app.t(byCount ? 'home.day.byTime' : 'home.day.byCount')}</button>
+        </div>
+      {/if}
+      {#if timed.length && !byCount}
+        {#each timed as size}
+          <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.timedReview', { count: size, minutes: Math.ceil(size * pace / 60) })}</button>
+        {/each}
+      {:else}
+        {#each reviewRounds(due) as size}
+          <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.reviewBatch', { count: size })}</button>
+        {/each}
+      {/if}
     </div>
   {/if}
 </section>
@@ -128,7 +143,8 @@
 <style>
   .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); container-type: inline-size; }
   .extra { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .extra .btn { flex: 1 0 auto; width: auto; }
+  .extra .heading { flex-basis: 100%; flex-wrap: wrap; }
+  .extra .btn { flex: 1 1 auto; width: auto; max-width: 100%; white-space: normal; }
   .day .btn { margin: var(--space-1) 0 0; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }

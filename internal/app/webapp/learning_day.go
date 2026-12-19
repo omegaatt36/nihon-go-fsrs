@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -14,8 +15,9 @@ import (
 const shadowGoal = 3
 
 type learningDay struct {
-	Drills   int
-	Shadowed int
+	Drills          int
+	SecondsPerDrill int
+	Shadowed        int
 	// ShadowDue counts every due shadow card, matching the bot reminder, even
 	// past the day's goal; TotalDue leaves these to the reader.
 	ShadowDue int
@@ -44,7 +46,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		slog.WarnContext(ctx, "failed to load today's answers", "error", err)
 		return nil
 	}
-	day := &learningDay{answered: map[domain.ItemKind]map[string]bool{}}
+	day := &learningDay{SecondsPerDrill: drillPace(answers), answered: map[domain.ItemKind]map[string]bool{}}
 	done := map[string]bool{}
 	for _, answer := range answers {
 		if day.answered[answer.ItemKind] == nil {
@@ -168,4 +170,25 @@ func (d *learningDay) chooseArticle(articles []reading.Article, due map[string][
 // at or after since.
 type MissionHistory interface {
 	PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error)
+}
+
+func drillPace(answers []domain.AnswerRecord) int {
+	var gaps []int
+	var previous time.Time
+	for _, answer := range answers {
+		if answer.ItemKind == domain.ItemShadow || answer.InputMode == domain.InputSpoken {
+			previous = time.Time{}
+			continue
+		}
+		gap := answer.AnsweredAt.Sub(previous)
+		if !previous.IsZero() && gap >= time.Second && gap <= time.Minute {
+			gaps = append(gaps, int(gap.Round(time.Second)/time.Second))
+		}
+		previous = answer.AnsweredAt
+	}
+	if len(gaps) < 4 {
+		return 0
+	}
+	slices.Sort(gaps)
+	return (gaps[(len(gaps)-1)/2] + gaps[len(gaps)/2] + 1) / 2
 }

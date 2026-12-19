@@ -244,7 +244,7 @@ export interface Mission {
 }
 
 export interface HomeData {
-  Day: { Drills: number; Shadowed: number; ShadowDue: number; ShadowSource: string; Article: string; Title: string; Mission: string; Spoke: boolean } | null;
+  Day: { Drills: number; SecondsPerDrill?: number; Shadowed: number; ShadowDue: number; ShadowSource: string; Article: string; Title: string; Mission: string; Spoke: boolean } | null;
 	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
 	TodayAnswers: number;
   Plan?: { NewLimit: number; Timezone: string; Introduced: number };
