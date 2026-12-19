@@ -9,7 +9,7 @@ speakers. The Japanese app remains the reference implementation.
 [Architecture](architecture.md#toward-a-reusable-core) describes the current
 packages and the parts that depend on Japanese.
 
-`internal/learning` already owns the FSRS memory model. It depends only on
+`core/learning` already owns the FSRS memory model. It depends only on
 the standard library and `go-fsrs`. A card takes a rating and a time to
 calculate its next state. The package also calculates recall probability
 and retention bands.
@@ -17,6 +17,13 @@ and retention bands.
 `domain.Progress` keeps the learner, item key, drill kind and direction.
 The domain converts drill answers and shadowing ratings to FSRS ratings.
 The practice scheduler selects the next item and applies daily limits.
+
+The shared core grows under `core/` in this repository, as GPUI grew inside
+the Zed repository. Its packages are public and may import only the standard
+library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
+moves there once nothing in it depends on Japanese or on this app. So far
+these are `core/learning` (FSRS cards), `core/mcp` (the MCP server),
+`core/otp` (sign-in codes) and `core/coordinator` (server lifecycle).
 
 ## Order of work
 

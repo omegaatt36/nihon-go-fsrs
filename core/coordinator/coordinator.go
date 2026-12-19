@@ -1,3 +1,5 @@
+// Package coordinator runs a set of servers and shuts them all down when one
+// fails or the context ends.
 package coordinator
 
 import (
