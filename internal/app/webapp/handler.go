@@ -6,6 +6,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
@@ -117,6 +118,7 @@ var (
 // Params wires the Handler dependencies. Drill fields are optional; a nil drill
 // disables that drill. Sessions is required and validated in newHandler.
 type Params struct {
+	Metrics       *observability.Metrics
 	Quiz          *practice.Quiz
 	WordQuiz      *practice.WordQuiz
 	VerbQuiz      *practice.VerbQuiz

@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"runtime/debug"
 	"slices"
 	"strconv"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -110,7 +110,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	}
 	server, err := mcp.New(mcp.Config{
 		Name:         "nihon-go-fsrs",
-		Version:      buildVersion(),
+		Version:      observability.BuildVersion(),
 		Instructions: instructions,
 		Auth: tokenAuthenticator{
 			tokens: h.accessTokens, allowlist: h.allowlist,
@@ -124,13 +124,6 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 		return nil, fmt.Errorf("build progress mcp server: %w", err)
 	}
 	return server, nil
-}
-
-func buildVersion() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
-		return info.Main.Version
-	}
-	return "dev"
 }
 
 // progressTool wraps a tool body with the caller's learner and a reporter.

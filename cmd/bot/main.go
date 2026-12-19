@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -25,6 +26,7 @@ import (
 )
 
 var (
+	metricsListen      string
 	botToken           string
 	webAppURL          string
 	uiListen           string
@@ -118,6 +120,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AIRolePlay:  dailyRolePlay,
 	}
 	params := webapp.Params{
+		Metrics:              observability.Register(coord, metricsListen),
 		Quiz:                 quizzes.Kana,
 		WordQuiz:             quizzes.Word,
 		VerbQuiz:             quizzes.Verb,
@@ -216,6 +219,7 @@ func flags() []cli.Flag {
 			Destination: &webAppURL,
 			Usage:       "public HTTPS URL of the Mini App (the UI_LISTEN server behind TLS); required with BOT_TOKEN",
 		},
+		bootstrap.MetricsFlag(&metricsListen),
 		&cli.StringFlag{
 			Name:        "ui-listen",
 			Sources:     cli.EnvVars("UI_LISTEN"),

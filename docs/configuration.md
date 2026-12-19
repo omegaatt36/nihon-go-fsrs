@@ -15,6 +15,7 @@ It binds to `127.0.0.1:7004` by default. One-tap sign-in requires a loopback add
 
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|
+| `--metrics-listen` | `METRICS_LISTEN` | | both | Separate address for [Prometheus metrics](configuration.md#prometheus-metrics). Empty disables the listener. |
 | `--ui-listen` | `UI_LISTEN` | `:7003` | both | Address the web server binds to. The app is served under `/ui/`. |
 | `--db-path` | `DB_PATH` | `./tmp/nihon-go.db` | both | SQLite progress database. `:memory:` gives a disposable run. |
 | `--data-dir` | `NIHONGO_DATA_DIR` | | both | Folder of optional [Data Pack](data-pack.md) files, read once at start. |
@@ -26,6 +27,25 @@ It binds to `127.0.0.1:7004` by default. One-tap sign-in requires a loopback add
 `TZ` is read as an environment variable only. It is the day boundary for
 learners whose browser has not reported a time zone. When it is unset the host
 zone linked from `/etc/localtime` is used, and UTC if that has no known name.
+
+## Prometheus metrics
+
+To collect metrics locally, start the app with `--metrics-listen=127.0.0.1:9091`.
+Configure Prometheus to scrape `http://127.0.0.1:9091/metrics`.
+The web listener does not serve metrics. If either listener cannot start, the process exits with an error.
+
+The metrics listener has no authentication or TLS. Use loopback or restrict access to the scraper on a private network.
+Keep this port outside the public reverse proxy. The app sends no metrics to external services.
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `study_build_info` | `version` | Build version or `dev` |
+| `study_http_requests_in_flight` | | Active web requests |
+| `study_http_requests_total` | `method`, `route`, `status` | Completed web requests |
+| `study_http_request_duration_seconds` | `method`, `route` | Request duration as a classic histogram with cumulative `le` buckets |
+
+The route label uses the registered route pattern or `unmatched`. Unrecognized methods use `OTHER`.
+Metrics exclude health checks, scrape requests, raw URLs, account IDs and study content.
 
 ## Sign-in and Telegram
 
