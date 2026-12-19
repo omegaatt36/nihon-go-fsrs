@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -256,4 +257,34 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		slog.ErrorContext(r.Context(), "failed to render sentence result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+var sentenceDrill = drill{
+	kind:    domain.ItemSentence,
+	title:   "課本句子",
+	titleEN: "Textbook Sentences",
+	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
+		return h.coursesEnabled(w, r)
+	},
+	quiz:   (*Handler).handleSentenceQuiz,
+	answer: (*Handler).handleSentenceAnswer,
+	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
+		keys := h.sentenceKeys(ctx, userID)
+		return func(d practice.DueItem) bool {
+			_, ok := keys[d.ItemKey]
+			return ok
+		}
+	},
+	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+		sentences, err := h.loadLearnerSentences(r.Context(), userID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to load course sentences for the due queue", "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
+	},
+	retryHref: func(key, _ string, _ bool) string {
+		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+	},
 }

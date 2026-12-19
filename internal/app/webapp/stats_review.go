@@ -433,22 +433,9 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 // hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
 func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed bool) string {
 	if d, ok := drills[kind]; ok {
-		return d.retryHref(itemKey, typed)
+		return d.retryHref(itemKey, worstDirection, typed)
 	}
 	switch kind {
-	case domain.ItemVocab:
-		direction := domain.WordDirection(worstDirection).Default()
-		href := "/ui/quiz?kind=vocab&direction=" + url.QueryEscape(string(direction)) + "&set=all&focus=" + url.QueryEscape(itemKey)
-		if typed {
-			href += "&input=type"
-		}
-		return href
-	case domain.ItemVerb:
-		form := domain.VerbForm(worstDirection).Default()
-		return "/ui/quiz?kind=verb&form=" + url.QueryEscape(string(form)) + "&set=all&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemAdjective:
-		form := domain.AdjForm(worstDirection).Default()
-		return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(form)) + "&set=all&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemParticle:
 		// Single choice-only mode; focus alone pins the item.
 		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(itemKey)
@@ -461,15 +448,6 @@ func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed
 	case domain.ItemOrder:
 		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(itemKey)
 	default:
-		mode, direction := domain.ParseKanaProgressDirection(worstDirection)
-		if domain.IsLoanwordKey(itemKey) {
-			// A hiragana retry could not ask a katakana-only sound.
-			mode = domain.ModeKatakana
-		}
-		href := "/ui/quiz?mode=" + string(mode) + "&direction=" + url.QueryEscape(string(direction)) + "&set=all&focus=" + url.QueryEscape(itemKey)
-		if typed {
-			href += "&input=type"
-		}
-		return href
+		return kanaDrill.retryHref(itemKey, worstDirection, typed)
 	}
 }

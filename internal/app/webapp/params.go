@@ -26,21 +26,6 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch kind {
-	case domain.ItemVocab:
-		if h.wordQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
-			return
-		}
-	case domain.ItemVerb:
-		if h.verbQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
-			return
-		}
-	case domain.ItemAdjective:
-		if h.adjectiveQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
-			return
-		}
 	case domain.ItemParticle:
 		if h.particleQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
