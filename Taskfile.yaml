@@ -118,6 +118,12 @@ tasks:
     cmds:
       - go run ./cmd/web --dev-mode --ui-listen=:7003 {{.CLI_ARGS}}
 
+  # English prototype (docs/english-prototype.md) on :7004, one-tap sign-in.
+  run-english:
+    deps: [frontend]
+    cmds:
+      - go run ./cmd/english-web --local-user-id=1 {{.CLI_ARGS}}
+
   # Delete the local progress DB and start fresh, to verify the brand-new user path.
   run-web-clean:
     cmds:

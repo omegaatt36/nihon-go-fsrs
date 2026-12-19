@@ -64,7 +64,7 @@ func TestImportFS(t *testing.T) {
 		"README.md":           {Data: []byte("not a course")},
 	}
 	store := &memStore{courses: map[string]domain.Course{}, current: map[string]int{}}
-	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys)
+	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys, domain.JapaneseLessonRules)
 	if err != nil {
 		t.Fatalf("importFS: %v", err)
 	}
