@@ -10,6 +10,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+var _ study.AnswerRecorder = (*Store)(nil)
+
 // RecordAnswer stores the memory state and its corresponding answer together.
 func (s *Store) RecordAnswer(ctx context.Context, prev, next study.Progress, correct bool, mode study.InputMode, isNew bool) error {
 	return s.RecordAnswerOnce(ctx, prev, next, correct, mode, isNew, "", "")

@@ -2,7 +2,6 @@ package practice
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -342,81 +341,20 @@ func (s *Scheduler) randIntN(n int) int {
 	return s.rng.IntN(n)
 }
 
-// RecordAnswer updates FSRS progress for one answer (see domain.Advance).
+// RecordAnswer updates FSRS progress for one answer (see study.Advance).
 // Correct extra practice before the scheduled time cannot graduate a learning
 // step or move a review further away. A miss still triggers relearning.
+// A configured store must implement study.AnswerRecorder for requests with IDs.
 func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string, correct bool, mode study.InputMode, now time.Time, attempts ...study.AnswerAttempt) error {
 	if s == nil || s.repo == nil {
 		return nil
 	}
-	var requestID, fingerprint string
-	var picked string
+	var attempt study.AnswerAttempt
 	if len(attempts) > 0 {
-		requestID, picked = attempts[0].ID, attempts[0].Picked
+		attempt = attempts[0]
 	}
-	if requestID != "" {
-		fingerprint = fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%q:%q:%q:%t:%d:%q", kind, direction, itemKey, correct, mode, picked)))
-		if receipts, ok := s.repo.(interface {
-			AnswerRecorded(context.Context, int64, string, string) (bool, error)
-		}); ok {
-			found, err := receipts.AnswerRecorded(ctx, userID, requestID, fingerprint)
-			if err != nil {
-				return err
-			}
-			if found {
-				return nil
-			}
-		}
-	}
-	prev, ok, err := s.repo.Get(ctx, userID, kind, direction, itemKey)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		prev = study.Progress{UserID: userID, ItemKind: kind, ItemKey: itemKey, Direction: direction}
-	}
-	if ok && correct && prev.DueAt.After(now) {
-		if recorder, ok := s.repo.(interface {
-			RecordPractice(context.Context, study.Progress, study.InputMode, time.Time, string, string) error
-		}); ok {
-			if err := recorder.RecordPractice(ctx, prev, mode, now, requestID, fingerprint); err != nil {
-				return err
-			}
-		}
-		_ = s.repo.RecordActivityDay(ctx, userID, now)
-		return nil
-	}
-	isNew := !ok
-	var next study.Progress
-	if kind == domain.ItemShadow {
-		next, err = study.AdvanceShadow(prev, picked, now)
-	} else {
-		next, err = study.Advance(prev, correct, now)
-	}
-	if err != nil {
-		return err
-	}
-	if recorder, ok := s.repo.(interface {
-		RecordAnswerOnce(context.Context, study.Progress, study.Progress, bool, study.InputMode, bool, string, string) error
-	}); ok && requestID != "" {
-		if err := recorder.RecordAnswerOnce(ctx, prev, next, correct, mode, isNew, requestID, fingerprint); err != nil {
-			return err
-		}
-	} else if recorder, ok := s.repo.(interface {
-		RecordAnswer(context.Context, study.Progress, study.Progress, bool, study.InputMode, bool) error
-	}); ok {
-		if err := recorder.RecordAnswer(ctx, prev, next, correct, mode, isNew); err != nil {
-			return err
-		}
-	} else if err := s.repo.Upsert(ctx, next); err != nil {
-		return err
-	}
-	// Best-effort: mark the answer's local calendar day as active. The
-	// repo formats the day in the time's own location, and its PK upsert
-	// keeps same-day repeats idempotent. A failure here is scored-answer-
-	// preserving: never propagate it.
-	_ = s.repo.RecordActivityDay(ctx, userID, now)
-	return nil
+	card := study.Progress{UserID: userID, ItemKind: kind, Direction: direction, ItemKey: itemKey}
+	return recordAnswer(ctx, s.repo, card, correct, mode, now, attempt)
 }
 
 func (s *Scheduler) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
