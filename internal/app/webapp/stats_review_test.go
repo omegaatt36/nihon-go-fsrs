@@ -24,6 +24,13 @@ func newTestHandlerWithDB(t *testing.T) *Handler {
 // through the handlers lands at least 10 minutes in the future.
 func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 	t.Helper()
+	return newTestHandlerTeaching(t, nil)
+}
+
+// newTestHandlerTeaching is newTestHandlerWithStore for a deployment that
+// teaches language; nil is Japanese.
+func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage) (*Handler, *sqlite.Store) {
+	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {
 		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
@@ -46,6 +53,7 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 		Corrections:     store,
 		CardSuggestions: store,
 		LessonChecks:    store,
+		Language:        language,
 		Catalog:         cat,
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,

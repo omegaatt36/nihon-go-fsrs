@@ -164,6 +164,12 @@ assistant access and settings. They mark text in the language being learned
 with `app.targetLang` rather than `ja`. Drill views, ruby, pitch marks and
 the reading pages stay Japanese.
 
+`StudyLanguage.CourseRules` holds the language's course checks, so course
+import uses `JapaneseLessonRules` only for Japanese. The web package's
+`TestEnglishCourseRunsOnTheSharedCore` runs an original English course for
+Mandarin speakers through course import, the sentence drill, corrections and
+the review queue on the same scheduler and store.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.

@@ -30,6 +30,9 @@ type StudyLanguage struct {
 	// SpeechVoice is the voice speech synthesis and speech recognition use
 	// for target-language text.
 	SpeechVoice string
+	// CourseRules adds the language's own checks to course files; nil
+	// leaves only the checks every language shares.
+	CourseRules LessonRules
 }
 
 // Japanese is the study language of nihon-go-fsrs.
@@ -38,6 +41,7 @@ var Japanese = StudyLanguage{
 	LearnerLanguages: []string{"en", "zh-TW"},
 	Reading:          ReadingFurigana,
 	SpeechVoice:      "ja-JP",
+	CourseRules:      JapaneseLessonRules,
 }
 
 // Validate reports a study language the web app could not show.
