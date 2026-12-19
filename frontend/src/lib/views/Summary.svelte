@@ -19,6 +19,7 @@
   const plan = $derived(today ? planInputs(today, app.prefs.reviewKinds, app.prefs.focus) : undefined);
   let planOpen = $state(false);
 
+  const previewLimit = 3;
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
   const check = $derived(data.Check);
   /** Names the lesson a passed check leads to, as Home does. */
@@ -35,38 +36,31 @@
         : check.Finished
           ? app.t('summary.check.notYet', { need: Math.ceil((check.Total * 4) / 5), total: check.Total })
           : app.t('summary.check.unfinished')
+      : data.Missed.length
+      ? app.t('summary.msg50')
       : percent === 100
       ? app.t('summary.msg100')
       : percent >= 80
         ? app.t('summary.msg80')
-        : percent >= 50
-          ? app.t('summary.msg50')
-          : app.t('summary.msgLow'),
+        : app.t('summary.msgLow'),
   );
 </script>
 
 <section class="summary">
   <h2>{check ? app.t('summary.check.title', { lesson: check.Lesson }) : app.t('summary.title')}</h2>
-  <div class="score-ring" style:--p="{percent}">
-    <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
-  </div>
-  <p class="center">{message}</p>
-  <p class="hint">{app.t('summary.hint')}</p>
-
-  {#if data.Missed.length}
-    <h3 class="section-title">{app.t('summary.retryTitle')}</h3>
-    <div class="list">
-      {#each data.Missed as miss}
-        <button class="row-btn" disabled={app.pending} onclick={() => app.start(miss.RetryHref)}>
-          <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><Icon name="next" />
-        </button>
-      {/each}
+  <div class="result">
+    <div class="score-ring" style:--p="{percent}" role="img" aria-label={app.t('mock.result.score', { correct: data.Correct, total: data.Total, percent })}>
+      <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
     </div>
-  {/if}
+    <div class="feedback">
+      {#if data.Total || check}<p><strong>{message}</strong></p>{/if}
+      <p class="hint">{app.t('summary.hint')}</p>
+    </div>
+  </div>
 
   {#if today?.Day && plan}
     <div class="today">
-      <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} bind:open={planOpen} />
+      <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} quiet={!!check?.Next} bind:open={planOpen} />
     </div>
   {/if}
 
@@ -76,11 +70,35 @@
       <button class="btn block primary" disabled={app.pending} onclick={() => app.advanceLesson(next.Course, next.Lesson)}>{nextLabel}</button>
     {/if}
     <button class="btn block" class:primary={!planOpen && !check?.Next} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t(check ? 'summary.check.again' : 'summary.again')}</button>
-    <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
+    <button class="btn block ghost" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
+
+  {#if data.Missed.length}
+    {#snippet missedItems(items: SummaryData['Missed'])}
+      <div class="list">
+        {#each items as miss}
+          <button class="row-btn" disabled={app.pending} onclick={() => app.start(miss.RetryHref)}>
+            <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><Icon name="next" />
+          </button>
+        {/each}
+      </div>
+    {/snippet}
+    <h3 class="section-title">{app.t('summary.retryTitle')} ({data.Missed.length})</h3>
+    {@render missedItems(data.Missed.slice(0, previewLimit))}
+    {#if data.Missed.length > previewLimit}
+      <details>
+        <summary>{app.t('mock.result.missed')} (+{data.Missed.length - previewLimit})</summary>
+        {@render missedItems(data.Missed.slice(previewLimit))}
+      </details>
+    {/if}
+  {/if}
 </section>
 
 <style>
-  /* The plan card sets no top margin because it opens Home; here it follows the missed items. */
+  .result { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+  .score-ring { width: 6rem; margin: 0 auto; }
+  .score-ring strong { font-size: var(--text-jumbo); }
+  .feedback { flex: 1 1 11rem; }
   .today { margin-top: var(--space-4); }
+  .row-btn span { overflow-wrap: anywhere; }
 </style>

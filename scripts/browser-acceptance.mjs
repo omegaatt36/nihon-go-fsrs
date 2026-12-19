@@ -503,6 +503,8 @@ try {
   await click('[aria-label="結束本回合"]');
   await waitText('本回合結算');
   await waitText('再練習一次');
+  assert.ok(await evaluate(`document.querySelector('.summary .score-ring').getAttribute('aria-label').includes('%')`), 'score should include an accessible percentage');
+  assert.ok(await evaluate(`document.querySelector('.summary .dock').compareDocumentPosition(document.querySelector('.summary .list')) & Node.DOCUMENT_POSITION_FOLLOWING`), 'next actions should precede retries');
   await click('.list .row-btn');
   await waitText('我不知道');
   await clickText('我不知道');
