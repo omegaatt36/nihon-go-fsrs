@@ -69,8 +69,8 @@
       {#each suggestions as s (s.ID)}
         <li>
           <p class="muted small">{app.t('review.suggestion.from', { source: s.Source })}</p>
-          {#if s.Said}<p class="muted small" lang="ja">{app.t('review.correction.said', { text: s.Said })}</p>{/if}
-          <p class="review-correction-ja" lang="ja">{s.JA}</p>
+          {#if s.Said}<p class="muted small" lang={app.targetLang}>{app.t('review.correction.said', { text: s.Said })}</p>{/if}
+          <p class="review-correction-ja" lang={app.targetLang}>{s.JA}</p>
           <p class="small">{s.ZH}</p>
           {#if s.Note}<p class="hint small">{s.Note}</p>{/if}
           {#if added.includes(s.ID)}
@@ -103,8 +103,8 @@
       <ul class="review-corrections">
         {#each corrections as c (c.ID)}
           <li>
-            <p class="muted small" lang="ja">{app.t('review.correction.said', { text: c.Said })}</p>
-            <p class="review-correction-ja" lang="ja">{c.JA}</p>
+            <p class="muted small" lang={app.targetLang}>{app.t('review.correction.said', { text: c.Said })}</p>
+            <p class="review-correction-ja" lang={app.targetLang}>{c.JA}</p>
             <p class="small">{c.ZH}</p>
             {#if c.Note}<p class="hint small">{c.Note}</p>{/if}
             <div class="review-correction-actions">
@@ -122,7 +122,7 @@
       {#each section.Entries ?? [] as entry}
         <button class="row-btn" disabled={app.pending} onclick={() => app.start(entry.RetryHref)}>
           <span class="row-main">
-            <span lang="ja">{localizedReviewLabel(entry.Label, app.locale)}</span>
+            <span lang={app.targetLang}>{localizedReviewLabel(entry.Label, app.locale)}</span>
             <small class="muted"><b class="bad-text">{app.t('review.wrongCount', { count: entry.Wrong })}</b> · {app.t('review.correctCount', { count: entry.Correct })}</small>
           </span>
           <Icon name="next" />

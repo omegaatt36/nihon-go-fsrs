@@ -28,7 +28,8 @@ Keep form text at 1rem or larger to avoid focus zoom on iOS. Keep all
 other text at `--text-caption` or larger, and pick a size from the scale
 rather than a new rem value. Prompts may scale with `clamp()`, and ruby and
 part-of-speech tags stay relative to their text in `em`. Mark Japanese
-content with `lang="ja"`. Japanese text that directly holds ruby gets at least
+content with `lang="ja"`; shared views mark text in the language being
+learned with `lang={app.targetLang}`. Japanese text that directly holds ruby gets at least
 `--text-title` and a 2.2 line height from the shared rule, so furigana stays at
 10px or more and lines stay evenly spaced; a view that sets its own size or
 line height, like the reading passage, must leave the same room above kanji.

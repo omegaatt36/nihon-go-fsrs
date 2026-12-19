@@ -71,7 +71,7 @@
         <li>
           <small class="muted">{who(line)}</small>
           <div class="dialogue-line">
-            <span lang="ja">{line.JA}</span>
+            <span lang={app.targetLang}>{line.JA}</span>
             <AudioButton audio={line.Audio ?? ''} text={line.JA} />
           </div>
           {#if showTranslation && line.ZH}<small class="muted">{line.ZH}</small>{/if}
@@ -104,7 +104,7 @@
     <p class="hint">{app.t('course.dialogueQuestionOf', { n: at + 1, total: questions.length })} · {who(prompt)}</p>
     <p>{app.t('course.dialogueAsk')}</p>
     <div class="dialogue-line">
-      {#if showPrompt}<span lang="ja">{prompt.JA}</span>{:else}<button type="button" class="btn ghost small" onclick={() => { showPrompt = true; }}>{app.t('course.dialogueShowLine')}</button>{/if}
+      {#if showPrompt}<span lang={app.targetLang}>{prompt.JA}</span>{:else}<button type="button" class="btn ghost small" onclick={() => { showPrompt = true; }}>{app.t('course.dialogueShowLine')}</button>{/if}
       <AudioButton audio={prompt.Audio ?? ''} text={prompt.JA} />
     </div>
     <div class="opts" role="group" aria-label={app.t('course.dialogueChoices')}>
@@ -112,7 +112,7 @@
         <button
           type="button"
           class="opt"
-          lang="ja"
+          lang={app.targetLang}
           class:good={picked !== null && i === question.answer}
           class:bad={picked === i && i !== question.answer}
           class:dim={picked !== null && i !== question.answer && i !== picked}

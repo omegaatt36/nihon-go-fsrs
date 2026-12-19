@@ -78,7 +78,7 @@
       <div class="list">
         {#each items as miss}
           <button class="row-btn" disabled={app.pending} onclick={() => app.start(miss.RetryHref)}>
-            <span lang="ja">{localizedReviewLabel(miss.Label, app.locale)}</span><Icon name="next" />
+            <span lang={app.targetLang}>{localizedReviewLabel(miss.Label, app.locale)}</span><Icon name="next" />
           </button>
         {/each}
       </div>
