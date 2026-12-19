@@ -145,6 +145,12 @@ be asked, a focused question for the review queue and the review page's retry
 link. The other drills still go through per-kind switches until they move to
 the registry.
 
+`domain.ParseCourseFor` checks a course file's book, series, volume, lessons,
+words, examples and dialogue the same way for every language, then runs the
+language's `LessonRules` on each lesson. `domain.ParseCourse` passes
+`JapaneseLessonRules`, which checks the verb and adjective form names.
+Matching course words to Japanese readings stays in `VocabIndex`.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
