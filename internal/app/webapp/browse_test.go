@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -152,7 +153,7 @@ func TestBrowseShowsRetentionAndMarks(t *testing.T) {
 	now := time.Now()
 
 	practiced := firstWord(t, domain.LevelN5)
-	if err := store.Upsert(ctx, domain.Progress{
+	if err := store.Upsert(ctx, study.Progress{
 		UserID:    0,
 		ItemKind:  domain.ItemVocab,
 		ItemKey:   practiced.ItemKey(),
@@ -183,7 +184,7 @@ func TestBrowseBandFilter(t *testing.T) {
 	now := time.Now()
 
 	practiced := firstWord(t, domain.LevelN5)
-	if err := store.Upsert(ctx, domain.Progress{
+	if err := store.Upsert(ctx, study.Progress{
 		UserID:    0,
 		ItemKind:  domain.ItemVocab,
 		ItemKey:   practiced.ItemKey(),
@@ -197,13 +198,13 @@ func TestBrowseBandFilter(t *testing.T) {
 	q := url.QueryEscape(practiced.Kanji)
 
 	// A just-reviewed word has full recall, so it sits in the top band only.
-	top := strconv.Itoa(domain.RetentionBands - 1)
+	top := strconv.Itoa(study.RetentionBands - 1)
 	if row, ok := browseRow(browseGet(t, h, "?set=n5&q="+q+"&band="+top), practiced); !ok || row.Percent != 100 {
 		t.Errorf("band=%s row = %+v (found %v), want the just-reviewed word at 100%%", top, row, ok)
 	}
 
 	others := []string{"none"}
-	for i := range domain.RetentionBands - 1 {
+	for i := range study.RetentionBands - 1 {
 		others = append(others, strconv.Itoa(i))
 	}
 	for _, band := range others {

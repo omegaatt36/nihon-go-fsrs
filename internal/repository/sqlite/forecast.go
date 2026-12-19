@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // Forecast returns due-item counts for each of the next days learner-local
@@ -14,9 +14,9 @@ import (
 // local midnight) fold into today's bucket, zero-count days are present, and
 // every item kind counts. now anchors "today" in its own location, matching
 // the reminder bot's learner-local day semantics.
-func (s *Store) Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]domain.ForecastDay, error) {
+func (s *Store) Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]study.ForecastDay, error) {
 	if days <= 0 {
-		return []domain.ForecastDay{}, nil
+		return []study.ForecastDay{}, nil
 	}
 
 	loc := now.Location()
@@ -68,9 +68,9 @@ func (s *Store) Forecast(ctx context.Context, userID int64, now time.Time, days 
 
 	// Pre-fill every day, so zero-count days survive the GROUP BY's
 	// absence of empty buckets.
-	out := make([]domain.ForecastDay, days)
+	out := make([]study.ForecastDay, days)
 	for i := range out {
-		out[i] = domain.ForecastDay{Date: formatDate(today.AddDate(0, 0, i))}
+		out[i] = study.ForecastDay{Date: formatDate(today.AddDate(0, 0, i))}
 	}
 	for rows.Next() {
 		var bucket, n int64

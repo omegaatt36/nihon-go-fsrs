@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -127,9 +128,9 @@ func TestStatsReflectsRecordedProgress(t *testing.T) {
 
 // Seeds one due progress row at the given instant, in the dev-mode learner's
 // namespace (userID 0), mirroring sqlite's own forecast seeds.
-func seedDueIn(t *testing.T, s *sqlite.Store, kind domain.ItemKind, key string, due time.Time) {
+func seedDueIn(t *testing.T, s *sqlite.Store, kind study.ItemKind, key string, due time.Time) {
 	t.Helper()
-	p := domain.Progress{UserID: 0, ItemKind: kind, ItemKey: key, Direction: "rev", DueAt: due, LastSeen: due}
+	p := study.Progress{UserID: 0, ItemKind: kind, ItemKey: key, Direction: "rev", DueAt: due, LastSeen: due}
 	if err := s.Upsert(context.Background(), p); err != nil {
 		t.Fatalf("seed %s %s due %v: %v", kind, key, due, err)
 	}

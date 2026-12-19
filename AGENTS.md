@@ -71,12 +71,13 @@ Pragmatic clean layering; dependency direction points inward only:
 - `internal/service/reading` — built-in graded passages and RSS feeds.
 - `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
   rules, `Catalog`, `GrammarCatalog`, `OpenGrammar` (textbook-free N5 points in
-  `StarterGrammar`, sentences from a pack's `grammar-examples.json`), FSRS
-  scheduling, `ProgressRepository`.
+  `StarterGrammar`, sentences from a pack's `grammar-examples.json`) and the
+  Japanese drill kinds.
 - `internal/repository/sqlite` — modernc.org/sqlite store; `sqlitedb/` is
   sqlc-generated.
 - `core/` — public packages with nothing Japanese or app-specific in them, the
-  start of the shared upstream core: `learning` (FSRS cards), `mcp` (Model
+  start of the shared upstream core: `learning` (FSRS cards), `study`
+  (`Progress`, `ItemKind`, answer history, daily plan, `ProgressRepository`), `mcp` (Model
   Context Protocol server), `otp` (one-time sign-in codes) and `coordinator`
   (starts/stops the Mini App server and bot together).
 

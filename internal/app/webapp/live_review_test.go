@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -127,7 +128,7 @@ func (f liveReviewFixture) apply(t *testing.T, items ...int) *httptest.ResponseR
 	return postLiveJSON(f.h.handleLiveReviewApply, "/ui/api/live-review/apply", map[string]any{"session_id": f.id, "items": items})
 }
 
-func (f liveReviewFixture) progress(t *testing.T, w domain.Word) []domain.Progress {
+func (f liveReviewFixture) progress(t *testing.T, w domain.Word) []study.Progress {
 	t.Helper()
 	rows, err := f.store.ItemProgress(context.Background(), 0, domain.ItemVocab, w.ItemKey())
 	if err != nil {

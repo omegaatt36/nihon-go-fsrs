@@ -9,12 +9,13 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // reviewMemory is a Review-state memory with the given stability, for rows whose retrievability matters.
-func reviewMemory(stability float64, lastSeen time.Time) domain.Progress {
-	return domain.Progress{State: fsrs.Review, Stability: stability, Difficulty: 5, DueAt: lastSeen, LastSeen: lastSeen}
+func reviewMemory(stability float64, lastSeen time.Time) study.Progress {
+	return study.Progress{State: fsrs.Review, Stability: stability, Difficulty: 5, DueAt: lastSeen, LastSeen: lastSeen}
 }
 
 func openTestStore(t *testing.T) *Store {
@@ -36,7 +37,7 @@ func TestOpenMigrationIdempotent(t *testing.T) {
 		t.Fatalf("first Open failed: %v", err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	want := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", State: fsrs.Review, Stability: 4.5, Difficulty: 6.25, DueAt: now, Correct: 5, Wrong: 1, LastSeen: now}
+	want := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", State: fsrs.Review, Stability: 4.5, Difficulty: 6.25, DueAt: now, Correct: 5, Wrong: 1, LastSeen: now}
 	if err := s1.Upsert(ctx, want); err != nil {
 		t.Fatalf("upsert before reopen failed: %v", err)
 	}
@@ -73,7 +74,7 @@ func TestUpsertAndGetRoundTrip(t *testing.T) {
 	}
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	p := domain.Progress{
+	p := study.Progress{
 		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず",
 		State: fsrs.Learning, Stability: 2.5, Difficulty: 7.125, RemainingSteps: 1,
 		DueAt: now, Correct: 4, Wrong: 2, LastSeen: now,
@@ -114,7 +115,7 @@ func TestDueOrdersMostOverdueFirstAndExcludesFuture(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "overdue-hour", DueAt: now.Add(-time.Hour), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "overdue-minute", DueAt: now.Add(-time.Minute), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "not-due-yet", DueAt: now.Add(time.Hour), LastSeen: now},
@@ -144,7 +145,7 @@ func TestSeenKeys(t *testing.T) {
 	now := time.Now().UTC()
 
 	for _, key := range []string{"あ", "い"} {
-		if err := s.Upsert(ctx, domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: key, DueAt: now, LastSeen: now}); err != nil {
+		if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: key, DueAt: now, LastSeen: now}); err != nil {
 			t.Fatalf("upsert %s failed: %v", key, err)
 		}
 	}
@@ -169,7 +170,7 @@ func TestStatsAggregation(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "a", DueAt: now.Add(-time.Hour), Correct: 1, Wrong: 1, LastSeen: now.Add(-time.Hour)},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "b", DueAt: now.Add(time.Hour), Correct: 2, Wrong: 0, LastSeen: now.Add(-30 * 24 * time.Hour)}, // outside 7-day window
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "c", State: fsrs.Review, Stability: 100, Difficulty: 5, DueAt: now.Add(-time.Hour), Correct: 3, Wrong: 0, LastSeen: now.Add(-time.Hour)},
@@ -187,8 +188,8 @@ func TestStatsAggregation(t *testing.T) {
 	if stats.Retention[0] != 2 {
 		t.Errorf("Retention[0] = %d, want 2 (a and b were never recalled)", stats.Retention[0])
 	}
-	if stats.Retention[domain.RetentionBands-1] != 1 {
-		t.Errorf("Retention[top] = %d, want 1 (c was reviewed an hour ago)", stats.Retention[domain.RetentionBands-1])
+	if stats.Retention[study.RetentionBands-1] != 1 {
+		t.Errorf("Retention[top] = %d, want 1 (c was reviewed an hour ago)", stats.Retention[study.RetentionBands-1])
 	}
 	if stats.DueNow != 2 {
 		t.Errorf("DueNow = %d, want 2 (b is not due yet)", stats.DueNow)
@@ -209,7 +210,7 @@ func TestMostMissedOrdersByWrongDescendingAndExcludesZero(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Now().UTC()
 
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "never-missed", Correct: 5, Wrong: 0, DueAt: now, LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "missed-once", Correct: 1, Wrong: 1, DueAt: now, LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "missed-thrice", Correct: 0, Wrong: 3, DueAt: now, LastSeen: now},
@@ -241,7 +242,7 @@ func TestMostMissedAggregatesAcrossDirectionsWithoutDuplicateItemKey(t *testing.
 
 	const multiDirectionKey = "会う\tあう"
 	for _, direction := range []string{"kanji_to_reading", "reading_to_meaning", "meaning_to_reading"} {
-		p := domain.Progress{
+		p := study.Progress{
 			UserID: 1, ItemKind: domain.ItemVocab, ItemKey: multiDirectionKey, Direction: direction,
 			Correct: 0, Wrong: 1, DueAt: now, LastSeen: now,
 		}
@@ -249,7 +250,7 @@ func TestMostMissedAggregatesAcrossDirectionsWithoutDuplicateItemKey(t *testing.
 			t.Fatalf("upsert direction=%s failed: %v", direction, err)
 		}
 	}
-	other := domain.Progress{
+	other := study.Progress{
 		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_reading",
 		Correct: 0, Wrong: 1, DueAt: now, LastSeen: now,
 	}
@@ -293,11 +294,11 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Now().UTC()
 
-	kanjiToReading := domain.Progress{
+	kanjiToReading := study.Progress{
 		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "誰\tだれ", Direction: "kanji_to_reading",
 		State: fsrs.Review, Stability: 30, Difficulty: 4, Correct: 8, Wrong: 0, DueAt: now, LastSeen: now,
 	}
-	meaningToReading := domain.Progress{
+	meaningToReading := study.Progress{
 		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "誰\tだれ", Direction: "meaning_to_reading",
 		Correct: 0, Wrong: 4, DueAt: now, LastSeen: now,
 	}
@@ -340,7 +341,7 @@ func TestRetentionAggregatesPerItemNotPerRow(t *testing.T) {
 
 	for _, d := range []struct {
 		direction string
-		memory    domain.Progress
+		memory    study.Progress
 	}{
 		{"kanji_to_reading", reviewMemory(100, now)},
 		{"reading_to_meaning", reviewMemory(10, now.AddDate(0, 0, -30))},
@@ -365,7 +366,7 @@ func TestRetentionAggregatesPerItemNotPerRow(t *testing.T) {
 	if total != 1 {
 		t.Errorf("Retention sums to %d across %v, want 1 — three directions of one item must count as one item", total, stats.Retention)
 	}
-	weakest := domain.RetentionBand(reviewMemory(1, now.AddDate(0, 0, -30)).Retrievability(now))
+	weakest := study.RetentionBand(reviewMemory(1, now.AddDate(0, 0, -30)).Retrievability(now))
 	if stats.Retention[weakest] != 1 {
 		t.Errorf("Retention = %v, want the item in band %d (its weakest direction), not its strongest", stats.Retention, weakest)
 	}
@@ -378,7 +379,7 @@ func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k-oldest", Direction: "", DueAt: now.Add(-time.Hour), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "v-middle", Direction: "kanji_to_reading", DueAt: now.Add(-30 * time.Minute), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemVerb, ItemKey: "b-newest", Direction: "masu", DueAt: now.Add(-10 * time.Minute), LastSeen: now},
@@ -438,7 +439,7 @@ func TestDueCountsPerKind(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k1", Direction: "", DueAt: now.Add(-time.Hour), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k2", Direction: "", DueAt: now.Add(-time.Minute), LastSeen: now},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k3-not-due", Direction: "", DueAt: now.Add(time.Hour), LastSeen: now},
@@ -492,7 +493,7 @@ func TestKnownUsers(t *testing.T) {
 	}
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	for _, p := range []domain.Progress{
+	for _, p := range []study.Progress{
 		{UserID: 42, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now},
 		{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: now},
 		{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "い", Direction: "read", DueAt: now, LastSeen: now},
@@ -519,7 +520,7 @@ func TestRetrievabilityForTakesMaxAcrossDirections(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 
 	stale, fresh := reviewMemory(10, now.AddDate(0, 0, -20)), reviewMemory(100, now)
-	items := []domain.Progress{
+	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "word\tあ", Direction: string(domain.WordKanjiReading), State: stale.State, Stability: stale.Stability, Difficulty: stale.Difficulty, DueAt: now, LastSeen: stale.LastSeen},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "word\tあ", Direction: string(domain.WordReadingMeaning), State: fresh.State, Stability: fresh.Stability, Difficulty: fresh.Difficulty, DueAt: now, LastSeen: fresh.LastSeen},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "new\tあ", Direction: string(domain.WordKanjiReading), DueAt: now, LastSeen: now},
@@ -553,13 +554,13 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 
-	row := func(key, direction string, state fsrs.State) domain.Progress {
-		return domain.Progress{
+	row := func(key, direction string, state fsrs.State) study.Progress {
+		return study.Progress{
 			UserID: 1, ItemKind: domain.ItemVocab, ItemKey: key, Direction: direction,
 			State: state, Stability: 5, Difficulty: 5, DueAt: now, LastSeen: now,
 		}
 	}
-	for _, p := range []domain.Progress{
+	for _, p := range []study.Progress{
 		row("both-review", "a", fsrs.Review),
 		row("both-review", "b", fsrs.Review),
 		row("one-learning", "a", fsrs.Review),
@@ -593,7 +594,7 @@ func TestTouchedSince(t *testing.T) {
 	s := openTestStore(t)
 	cutoff := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 
-	rows := []domain.Progress{
+	rows := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "before", DueAt: cutoff, LastSeen: cutoff.Add(-time.Second)},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "at-cutoff", DueAt: cutoff, LastSeen: cutoff},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "newest", Direction: "kanji_to_reading", DueAt: cutoff, LastSeen: cutoff.Add(5 * time.Hour)},

@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+)
 
 // Word marks are per-user labels stored independently of FSRS progress:
 // marking known or unmarking never touches memory state, and unmarking
@@ -22,7 +26,7 @@ func ValidMark(mark string) bool {
 // KnownExcludes reports whether a known mark keeps an item out of selection
 // for the given kind. Only vocabulary drills are excluded; kana, verb,
 // particle, and cloze practice are unaffected.
-func KnownExcludes(kind ItemKind) bool {
+func KnownExcludes(kind study.ItemKind) bool {
 	return kind == ItemVocab
 }
 
@@ -51,13 +55,13 @@ func SelectionWeight(base float64, mark string) float64 {
 // Duplicate (ItemKind, ItemKey, Direction) rows in current are the caller's
 // problem: each produces its own reset, and the caller's upsert decides the
 // winner (last write wins).
-func WeakResets(current []Progress, userID int64, itemKey string, now time.Time) []Progress {
-	var resets []Progress
+func WeakResets(current []study.Progress, userID int64, itemKey string, now time.Time) []study.Progress {
+	var resets []study.Progress
 	for _, p := range current {
 		if p.ItemKind != ItemVocab || p.ItemKey != itemKey || p.UserID != userID {
 			continue
 		}
-		reset := forgotten(p, now)
+		reset := study.Forget(p, now)
 		resets = append(resets, reset)
 	}
 	return resets

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -72,7 +73,7 @@ func (h *Handler) summaryMissedEntries(r *http.Request, inputs drillInputs) []su
 		}
 		kind := domain.ItemKana
 		if i < len(kinds) && kinds[i] != "" {
-			kind = domain.ItemKind(kinds[i])
+			kind = study.ItemKind(kinds[i])
 		}
 		var direction string
 		if i < len(directions) {

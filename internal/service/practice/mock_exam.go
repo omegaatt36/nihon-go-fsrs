@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -47,7 +48,7 @@ type MockQuestion struct {
 	Prompt    string
 	Answer    string
 	Options   []string
-	Kind      domain.ItemKind
+	Kind      study.ItemKind
 	Key       string
 	Direction string
 	Word      domain.Word

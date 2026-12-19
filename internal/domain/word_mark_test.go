@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 func TestValidMark(t *testing.T) {
@@ -29,7 +31,7 @@ func TestValidMark(t *testing.T) {
 // keeps practicing it.
 func TestKnownExcludes(t *testing.T) {
 	tests := []struct {
-		kind ItemKind
+		kind study.ItemKind
 		want bool
 	}{
 		{ItemVocab, true},
@@ -67,7 +69,7 @@ func TestSelectionWeight(t *testing.T) {
 // immediately, while keeping the answer counts of each row.
 func TestWeakResets(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	current := []Progress{
+	current := []study.Progress{
 		{UserID: 7, ItemKind: ItemVocab, ItemKey: "w1", Direction: "jp->en", State: fsrs.Review, Stability: 30, Difficulty: 5, DueAt: now.Add(24 * time.Hour), Correct: 9, Wrong: 2, LastSeen: now.Add(-time.Hour)},
 		{UserID: 7, ItemKind: ItemVocab, ItemKey: "w1", Direction: "en->jp", State: fsrs.Learning, Stability: 1, Difficulty: 6, RemainingSteps: 1, DueAt: now.Add(time.Hour), Correct: 3, Wrong: 1, LastSeen: now.Add(-2 * time.Hour)},
 		{UserID: 7, ItemKind: ItemVocab, ItemKey: "w2", Direction: "jp->en", State: fsrs.Review, Stability: 10, Difficulty: 5, Correct: 5, Wrong: 0},
@@ -115,7 +117,7 @@ func TestWeakResetsNoRows(t *testing.T) {
 	if got := WeakResets(nil, 7, "w1", now); len(got) != 0 {
 		t.Errorf("WeakResets(nil) = %v, want no rows", got)
 	}
-	got := WeakResets([]Progress{{ItemKind: ItemVocab, ItemKey: "w2"}}, 7, "w1", now)
+	got := WeakResets([]study.Progress{{ItemKind: ItemVocab, ItemKey: "w2"}}, 7, "w1", now)
 	if len(got) != 0 {
 		t.Errorf("WeakResets(other item) = %v, want no rows", got)
 	}
@@ -125,7 +127,7 @@ func TestWeakResetsNoRows(t *testing.T) {
 // given, so a caller passing its stored rows keeps them intact.
 func TestWeakResetsDoesNotMutateInput(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	rows := []Progress{{UserID: 7, ItemKind: ItemVocab, ItemKey: "w1", Direction: "jp->en", State: fsrs.Review, Stability: 10, Difficulty: 5, Correct: 5, Wrong: 1, LastSeen: now.Add(-time.Hour)}}
+	rows := []study.Progress{{UserID: 7, ItemKind: ItemVocab, ItemKey: "w1", Direction: "jp->en", State: fsrs.Review, Stability: 10, Difficulty: 5, Correct: 5, Wrong: 1, LastSeen: now.Add(-time.Hour)}}
 	before := rows[0]
 	_ = WeakResets(rows, 7, "w1", now)
 	if rows[0] != before {
@@ -133,11 +135,11 @@ func TestWeakResetsDoesNotMutateInput(t *testing.T) {
 	}
 }
 
-func currentByDirection(rows []Progress, direction string) Progress {
+func currentByDirection(rows []study.Progress, direction string) study.Progress {
 	for _, p := range rows {
 		if p.Direction == direction {
 			return p
 		}
 	}
-	return Progress{}
+	return study.Progress{}
 }

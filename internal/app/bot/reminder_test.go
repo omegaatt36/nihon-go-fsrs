@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -52,7 +53,7 @@ func assertLogRecord(t *testing.T, buf *bytes.Buffer, msg string, want map[strin
 func TestRunOnceEmitsStructuredSummary(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 3},
 		2: {domain.ItemVocab: 2},
 		3: {},
@@ -79,7 +80,7 @@ func TestRunOnceEmitsStructuredSummary(t *testing.T) {
 func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 3},  // enabled + due → sent
 		2: {domain.ItemVocab: 2}, // enabled + already sent → dedup
 		4: {domain.ItemKana: 4},  // enabled + due, but muted below
@@ -136,7 +137,7 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 func TestRunOnceCanceledContextLogsAbortRecord(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}}, &senderStub{}, newDedupFake(), now)
 
@@ -158,13 +159,13 @@ type listerStub struct {
 func (s *listerStub) KnownUsers(context.Context) ([]int64, error) { return s.users, s.err }
 
 type counterStub struct {
-	counts map[int64]map[domain.ItemKind]int
+	counts map[int64]map[study.ItemKind]int
 	err    error
 
 	calls []int64
 }
 
-func (s *counterStub) DueCounts(_ context.Context, userID int64, _ time.Time) (map[domain.ItemKind]int, error) {
+func (s *counterStub) DueCounts(_ context.Context, userID int64, _ time.Time) (map[study.ItemKind]int, error) {
 	s.calls = append(s.calls, userID)
 	if s.err != nil {
 		return nil, s.err
@@ -286,7 +287,7 @@ func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *de
 
 func TestRunOnceSendsOnlyWhenDueAndMarksAfterSend(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 3},
 		2: {},
 	}}
@@ -307,7 +308,7 @@ func TestRunOnceSendsOnlyWhenDueAndMarksAfterSend(t *testing.T) {
 
 func TestRunOnceSkipsAlreadySent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -325,7 +326,7 @@ func TestRunOnceSkipsAlreadySent(t *testing.T) {
 
 func TestRunOnceTreatsDedupReadErrorAsAlreadySent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -343,7 +344,7 @@ func TestRunOnceTreatsDedupReadErrorAsAlreadySent(t *testing.T) {
 
 func TestRunOnceZeroDueStaysSilent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 0, domain.ItemVocab: 0},
 	}}
 	sender := &senderStub{}
@@ -363,7 +364,7 @@ func TestRunOnceZeroDueStaysSilent(t *testing.T) {
 
 func TestRunOnceIsolatesPerUserFailures(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 		2: {domain.ItemVocab: 2},
 		3: {domain.ItemVerb: 4},
@@ -414,7 +415,7 @@ func (s *flakySenderStub) SendReminder(_ context.Context, userID int64, text, _ 
 
 // TestRunOnceFailedSendRetriesNextTick: a failed send must not mark the day, so a later tick retries and only then records the dedup mark.
 func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &flakySenderStub{}
@@ -456,7 +457,7 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 
 func TestRunOnceCounterErrorIsolated(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}, err: errors.New("db down")}
 	sender := &senderStub{}
@@ -492,7 +493,7 @@ func TestRunOnceListErrorAbortsCycle(t *testing.T) {
 
 func TestRunOnceNilSettingsIsAnError(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}}, &senderStub{}, newDedupFake(), now)
 	deps.Settings = nil
@@ -504,7 +505,7 @@ func TestRunOnceNilSettingsIsAnError(t *testing.T) {
 
 func TestRunOnceMarkErrorDoesNotBlockOthers(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 		2: {domain.ItemVocab: 2},
 	}}
@@ -523,7 +524,7 @@ func TestRunOnceMarkErrorDoesNotBlockOthers(t *testing.T) {
 
 func TestRunOnceCanceledContextStopsBetweenUsers(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}}
 	sender := &senderStub{}
@@ -553,7 +554,7 @@ func userLocalDay(now time.Time, timezone string) time.Time {
 // never receives a scheduled reminder.
 func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -573,7 +574,7 @@ func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 // the user's 05:30 local lands at 21:30 UTC the previous UTC day, fires once
 // there, and does not fire before that moment.
 func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -616,7 +617,7 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 // TestScanOnceSendsOncePerLocalDay ticks twice more after a fire and asserts
 // no duplicate is sent for the same local day.
 func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -651,7 +652,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 // midnight UTC the user is still on the previous local day, so the reminder
 // stays deduped; it fires again only on their next local day.
 func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
@@ -701,7 +702,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 }
 
 func TestRunRemindersContextCancelExitsPromptly(t *testing.T) {
-	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 1},
 	}}, &senderStub{}, newDedupFake(), time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC))
 
@@ -753,7 +754,7 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(0, "Mars/Olympus")
 	settings.byUser[2] = enabledSettings(0, "UTC")
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{1: {domain.ItemKana: 1}, 2: {domain.ItemKana: 1}}}
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 1}, 2: {domain.ItemKana: 1}}}
 	sender := &senderStub{}
 	deps := ReminderDeps{
 		Users:    &listerStub{users: []int64{1, 2}},
@@ -775,7 +776,7 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 
 func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 2, domain.ItemShadow: 5},
 		2: {domain.ItemShadow: 4},
 	}}
@@ -799,13 +800,13 @@ func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 
 func TestRunOnceLeavesDisabledDrillsOut(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 2, domain.ItemParticle: 7},
 		2: {domain.ItemParticle: 3},
 	}}
 	sender := &senderStub{}
 	deps := testDeps([]int64{1, 2}, counter, sender, newDedupFake(), now)
-	deps.Disabled = []domain.ItemKind{domain.ItemParticle}
+	deps.Disabled = []study.ItemKind{domain.ItemParticle}
 
 	if err := runOnce(context.Background(), deps, now); err != nil {
 		t.Fatalf("runOnce: %v", err)

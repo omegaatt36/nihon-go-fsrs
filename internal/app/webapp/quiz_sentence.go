@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -235,7 +236,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 	picked := r.PostFormValue("picked")
 	isCorrect := picked == s.Target
 
-	if !h.recordAnswer(w, r, userID, domain.ItemSentence, domain.SentenceCompose, s.ItemKey(), isCorrect, domain.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemSentence, domain.SentenceCompose, s.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 

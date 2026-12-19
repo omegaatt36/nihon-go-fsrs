@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -33,7 +34,7 @@ func TestLessonPath(t *testing.T) {
 		return domain.Course{ID: 1, Title: "Sample", CurrentLesson: 1, Lessons: []domain.CourseLesson{{Number: 1, Entries: entries, Examples: ex}}}
 	}
 	answered := &learningDay{
-		answered: map[domain.ItemKind]map[string]bool{
+		answered: map[study.ItemKind]map[string]bool{
 			domain.ItemVocab:    {"ねこ\tねこ": true, "いぬ\tいぬ": true, "ほか\tほか": true},
 			domain.ItemSentence: {"ねこです。": true},
 		},
@@ -93,7 +94,7 @@ func TestHomeCourseTrackCarriesTodaysLesson(t *testing.T) {
 		}
 	}
 	for _, key := range keys[:2] {
-		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(domain.WordKanjiReading), key, true, domain.InputChoice, time.Now(), domain.AnswerAttempt{}); err != nil {
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(domain.WordKanjiReading), key, true, study.InputChoice, time.Now(), study.AnswerAttempt{}); err != nil {
 			t.Fatal(err)
 		}
 	}

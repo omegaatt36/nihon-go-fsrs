@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -22,7 +23,7 @@ func TestLearningDay(t *testing.T) {
 	a := feed.Articles[1]
 	record := func(i int, at time.Time) {
 		t.Helper()
-		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemShadow, "repeat", shadowKey(a, i), false, domain.InputSpoken, at, domain.AnswerAttempt{Picked: "again"}); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemShadow, "repeat", shadowKey(a, i), false, study.InputSpoken, at, study.AnswerAttempt{Picked: "again"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -59,7 +60,7 @@ func TestHomeCountsShadowingApartFromReviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	yesterday := time.Now().Add(-24 * time.Hour)
-	if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemShadow, "repeat", shadowKey(feed.Articles[0], 0), false, domain.InputSpoken, yesterday, domain.AnswerAttempt{Picked: "again"}); err != nil {
+	if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemShadow, "repeat", shadowKey(feed.Articles[0], 0), false, study.InputSpoken, yesterday, study.AnswerAttempt{Picked: "again"}); err != nil {
 		t.Fatal(err)
 	}
 	home := getHome(t, h)
@@ -79,10 +80,10 @@ func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	ctx := t.Context()
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
-	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "forward", "あ", true, domain.InputChoice, now); err != nil {
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemKana, "forward", "あ", true, study.InputChoice, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, "listening", "test", true, domain.InputSpoken, now); err != nil {
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, "listening", "test", true, study.InputSpoken, now); err != nil {
 		t.Fatal(err)
 	}
 	id, err := store.StartLiveSession(ctx, 0, now, "test", domain.MissionPrefix+"train")
@@ -132,9 +133,9 @@ func TestDrillPace(t *testing.T) {
 		{"ignore breaks and duplicates", []int{0, 8, 8, 16, 500, 508, 516, 570}, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var answers []domain.AnswerRecord
+			var answers []study.AnswerRecord
 			for _, sec := range tc.seconds {
-				answers = append(answers, domain.AnswerRecord{ItemKind: domain.ItemKana, AnsweredAt: start.Add(time.Duration(sec) * time.Second)})
+				answers = append(answers, study.AnswerRecord{ItemKind: domain.ItemKana, AnsweredAt: start.Add(time.Duration(sec) * time.Second)})
 			}
 			if got := drillPace(answers); got != tc.want {
 				t.Fatalf("pace = %d, want %d", got, tc.want)
@@ -144,11 +145,11 @@ func TestDrillPace(t *testing.T) {
 }
 
 func TestDrillPaceExcludesSpeaking(t *testing.T) {
-	for _, interruption := range []domain.AnswerRecord{
+	for _, interruption := range []study.AnswerRecord{
 		{ItemKind: domain.ItemShadow},
-		{InputMode: domain.InputSpoken},
+		{InputMode: study.InputSpoken},
 	} {
-		answers := make([]domain.AnswerRecord, 6)
+		answers := make([]study.AnswerRecord, 6)
 		answers[2] = interruption
 		for i := range answers {
 			answers[i].AnsweredAt = time.Unix(int64(i*5), 0)

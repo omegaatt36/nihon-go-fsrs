@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // ErrCycleAborted reports that a manual reminder cycle stopped before
@@ -128,7 +128,7 @@ func (a *ReminderAdmin) AdminUserStatuses(ctx context.Context) ([]webapp.AdminUs
 	now := a.deps.Now()
 	statuses := make([]webapp.AdminUserStatus, 0, len(users))
 	for _, id := range users {
-		status := webapp.AdminUserStatus{UserID: id, DueCounts: map[domain.ItemKind]int{}}
+		status := webapp.AdminUserStatus{UserID: id, DueCounts: map[study.ItemKind]int{}}
 		// RemindedToday keys off the user's own local calendar day, exactly
 		// like the scheduled loop's dedup; a settings read failure just
 		// degrades the flag instead of the whole page.

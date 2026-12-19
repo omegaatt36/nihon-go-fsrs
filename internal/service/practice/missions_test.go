@@ -4,12 +4,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestPersonalMissions(t *testing.T) {
 	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "水", Kana: "みず"}, {Kanji: "弁当", Kana: "べんとう"}}
-	repo := &stubProgressRepository{marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[1].ItemKey(): domain.MarkKnown}, due: []domain.Progress{{ItemKey: words[2].ItemKey()}}}
+	repo := &stubProgressRepository{marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[1].ItemKey(): domain.MarkKnown}, due: []study.Progress{{ItemKey: words[2].ItemKey()}}}
 	d := NewDigester(NewScheduler(repo), words, nil)
 	plans := d.Missions(t.Context(), 1, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	top := plans[0]

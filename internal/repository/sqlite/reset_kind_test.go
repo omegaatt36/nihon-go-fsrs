@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -13,21 +14,21 @@ func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 
-	answer := func(userID int64, kind domain.ItemKind, key string) {
+	answer := func(userID int64, kind study.ItemKind, key string) {
 		t.Helper()
-		prev := domain.Progress{UserID: userID, ItemKind: kind, ItemKey: key, Direction: "d"}
-		next, err := domain.Advance(prev, true, now)
+		prev := study.Progress{UserID: userID, ItemKind: kind, ItemKey: key, Direction: "d"}
+		next, err := study.Advance(prev, true, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.RecordAnswer(ctx, prev, next, true, domain.InputChoice, true); err != nil {
+		if err := s.RecordAnswer(ctx, prev, next, true, study.InputChoice, true); err != nil {
 			t.Fatal(err)
 		}
 	}
 	answer(1, domain.ItemVerb, "食べる")
 	answer(1, domain.ItemKana, "あ")
 	answer(2, domain.ItemVerb, "食べる")
-	if err := s.SaveDailyPlan(ctx, 1, domain.DailyPlan{NewLimit: 5, Timezone: "UTC"}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 5, Timezone: "UTC"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVerb, "見る", now); err != nil || !ok {
@@ -38,7 +39,7 @@ func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
 		t.Fatalf("ResetKind: %v", err)
 	}
 
-	rows := func(table string, userID int64, kind domain.ItemKind) int {
+	rows := func(table string, userID int64, kind study.ItemKind) int {
 		t.Helper()
 		var n int
 		if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE user_id=? AND item_kind=?`, userID, string(kind)).Scan(&n); err != nil {

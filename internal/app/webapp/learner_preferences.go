@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -25,7 +26,7 @@ type drillInputs struct {
 	Cloze InputMode
 }
 
-func (i drillInputs) typed(kind domain.ItemKind, direction string) bool {
+func (i drillInputs) typed(kind study.ItemKind, direction string) bool {
 	switch kind {
 	case domain.ItemKana:
 		return i.Kana == InputType

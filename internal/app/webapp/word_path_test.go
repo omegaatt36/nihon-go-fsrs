@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -53,10 +54,10 @@ func TestWordPathMovesOnWhenALevelIsLearned(t *testing.T) {
 }
 
 func TestWordPathLimitFollowsPlan(t *testing.T) {
-	if got := wordPathLimit(domain.DailyPlan{NewLimit: 8}, true); got != 8 {
+	if got := wordPathLimit(study.DailyPlan{NewLimit: 8}, true); got != 8 {
 		t.Errorf("wordPathLimit = %d, want 8", got)
 	}
-	if got := wordPathLimit(domain.DailyPlan{NewLimit: 8}, false); got != 0 {
+	if got := wordPathLimit(study.DailyPlan{NewLimit: 8}, false); got != 0 {
 		t.Errorf("wordPathLimit without a plan = %d, want 0", got)
 	}
 }

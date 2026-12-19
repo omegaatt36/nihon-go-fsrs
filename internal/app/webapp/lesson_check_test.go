@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -33,7 +34,7 @@ type checkQuestion struct {
 	NextHref string
 }
 
-var kindOfCheckView = map[string]domain.ItemKind{
+var kindOfCheckView = map[string]study.ItemKind{
 	"vocab_quiz": domain.ItemVocab, "type_vocab": domain.ItemVocab,
 	"sentence_quiz": domain.ItemSentence, "grammar_quiz": domain.ItemGrammar, "order_quiz": domain.ItemOrder,
 }
@@ -45,7 +46,7 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	id := strconv.FormatInt(course, 10)
 
 	// An answer before the check starts does not count toward it.
-	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemSentence, domain.SentenceCompose, "私は学生です。", true, domain.InputChoice, time.Now().Add(-time.Minute)); err != nil {
+	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemSentence, domain.SentenceCompose, "私は学生です。", true, study.InputChoice, time.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,11 +80,11 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 		}
 		href = got.Data.NextHref
 		// The first question is missed; an in-round retry of it does not count.
-		if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, i != 0, domain.InputChoice, time.Now()); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, i != 0, study.InputChoice, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		if i == 0 {
-			if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, true, domain.InputChoice, time.Now()); err != nil {
+			if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, true, study.InputChoice, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}

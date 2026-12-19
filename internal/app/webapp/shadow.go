@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -57,8 +58,8 @@ func (h *Handler) handleShadow(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		now := h.learnerNow(r, userID, time.Now())
-		attempt := domain.AnswerAttempt{ID: "shadow:" + id, Picked: rating}
-		if err := h.scheduler.RecordAnswer(r.Context(), userID, domain.ItemShadow, "repeat", shadowKey(a, i), rating != "again", domain.InputSpoken, now, attempt); err != nil {
+		attempt := study.AnswerAttempt{ID: "shadow:" + id, Picked: rating}
+		if err := h.scheduler.RecordAnswer(r.Context(), userID, domain.ItemShadow, "repeat", shadowKey(a, i), rating != "again", study.InputSpoken, now, attempt); err != nil {
 			renderError(w, r, http.StatusInternalServerError, "failed to save answer")
 			return
 		}

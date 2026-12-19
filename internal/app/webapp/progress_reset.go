@@ -4,11 +4,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // parseKind accepts only a known drill kind, so a hand-typed value can never reach a delete.
-func parseKind(raw string) (domain.ItemKind, bool) {
+func parseKind(raw string) (study.ItemKind, bool) {
 	for _, kind := range domain.ItemKinds {
 		if string(kind) == raw {
 			return kind, true
