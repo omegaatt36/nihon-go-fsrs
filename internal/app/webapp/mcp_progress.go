@@ -34,7 +34,8 @@ const (
 	maxHistory       = 90
 )
 
-const mcpInstructions = "Read-only view of one learner's Japanese study in nihon-go-fsrs, a spaced-repetition app. " +
+// mcpInstructions takes the study language's English name.
+const mcpInstructions = "Read-only view of one learner's %s study in nihon-go-fsrs, a spaced-repetition app. " +
 	"Use get_today for what is due now, get_textbook_position for where they are in their textbook, " +
 	"get_weak_items for what they keep getting wrong and get_study_history for recent days. " +
 	"The tools cannot answer drills or change progress: suggest what to practise and let the learner do it in the app."
@@ -101,7 +102,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
 	tools := progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All))
-	instructions := mcpInstructions
+	instructions := fmt.Sprintf(mcpInstructions, h.language.Name)
 	if h.cardSuggestions != nil {
 		tools = append(tools, suggestCardTool(h))
 		instructions += mcpSuggestInstructions

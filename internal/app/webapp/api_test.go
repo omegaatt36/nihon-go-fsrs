@@ -251,8 +251,9 @@ func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 		lang domain.StudyLanguage
 	}{
 		{"no target", domain.StudyLanguage{LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
-		{"no speech voice", domain.StudyLanguage{Target: "en", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA}},
-		{"blank learner language", domain.StudyLanguage{Target: "en", LearnerLanguages: []string{""}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no speech voice", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA}},
+		{"blank learner language", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{""}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no tutor instructions", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
 	}
 	start := func(t *testing.T, lang *domain.StudyLanguage) error {
 		t.Helper()
@@ -261,7 +262,7 @@ func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 		_, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
 		return err
 	}
-	if err := start(t, &domain.StudyLanguage{Target: "en", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}); err != nil {
+	if err := start(t, &englishForMandarin); err != nil {
 		t.Fatalf("newHandler rejected a complete study language: %v", err)
 	}
 	for _, tt := range tests {
