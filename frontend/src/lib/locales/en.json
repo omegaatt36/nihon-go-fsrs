@@ -317,6 +317,7 @@
   "home.day.mission": "Speaking mission",
   "home.day.practice": "Practice",
   "home.day.review": "Due reviews",
+  "home.day.reviewBatch": "Review {count}",
   "home.day.reviewClear": "Nothing due",
   "home.day.reviewLeft": "{count} cards due",
   "home.day.shadow": "Shadowing",

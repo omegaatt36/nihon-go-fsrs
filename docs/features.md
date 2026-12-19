@@ -110,7 +110,10 @@ one, crossing into the next volume after a volume's last lesson (see
 Without a textbook, the plan suggests five drill answers, three N5 shadowing
 sentences on devices that can record, and one spoken exchange when Live is
 available. These are participation goals, separate from mastery and from the
-daily limit on new cards.
+daily limit on new cards. After five answers, the plan still shows how many
+cards are due in the selected drills. On the home page or the plan summary,
+choose another 5, 10 or 20 reviews, up to the remaining count. These optional
+rounds do not change the daily goal.
 
 With a textbook as the home focus, the plan follows the current lesson: its
 new words, grammar, example sentences and word order, a role-play scene kept to
