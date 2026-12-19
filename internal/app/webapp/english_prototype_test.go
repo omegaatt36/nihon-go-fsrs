@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -16,9 +17,24 @@ import (
 // Japanese course rules.
 var englishForMandarin = domain.StudyLanguage{
 	Target:           "en",
+	Name:             "English",
 	LearnerLanguages: []string{"zh-TW"},
 	Reading:          domain.ReadingIPA,
 	SpeechVoice:      "en-US",
+	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
+}
+
+// englishTutorZH is a stand-in for what an English app would tell the model.
+var englishTutorZH = domain.TutorInstructions{
+	Explain:      "你是英文老師，用正體中文說明學習者答錯的英文題目。",
+	Mnemonic:     "你是英文老師，用正體中文幫學習者記住一個英文單字。",
+	ReadingTutor: "你是英文閱讀老師，用正體中文回答關於選句的問題。",
+	LiveCoach:    "You are my English speaking coach. Explain in Traditional Chinese (Taiwan).\n",
+	LiveMission: func(s domain.RolePlayScenario) string {
+		return "Run a short spoken English role-play. You are " + s.Partner + ".\n"
+	},
+	LiveReview: "You check a recorded English speaking practice. Write zh and note in Traditional Chinese as used in Taiwan.",
+	RolePlay:   "You play a character in a short English conversation. Write translations in Traditional Chinese as used in Taiwan.",
 }
 
 // The words and sentences are written for this test and belong to no
@@ -50,6 +66,18 @@ func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
 	h.handleBootstrap(boot, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
 	if lang := decodeEnvelope[struct{ Language studyLanguageView }](t, boot).Data.Language; lang.Target != "en" || lang.SpeechVoice != "en-US" || lang.Reading != domain.ReadingIPA {
 		t.Fatalf("bootstrap language = %+v, want English with IPA", lang)
+	}
+
+	for _, locale := range []string{"", "en"} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set("X-Nihongo-Locale", locale)
+		if got := h.tutor(r); got.Explain != englishTutorZH.Explain || got.RolePlay != englishTutorZH.RolePlay {
+			t.Fatalf("tutor for locale %q = %+v, want the English course's instructions for Mandarin speakers", locale, got)
+		}
+	}
+
+	if got := suggestCardTool(h).Description; !strings.Contains(got, "English sentence") || strings.Contains(got, "Japanese") {
+		t.Errorf("assistant tool description = %q, want it to name English", got)
 	}
 
 	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}}))

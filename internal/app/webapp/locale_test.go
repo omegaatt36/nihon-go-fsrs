@@ -69,7 +69,7 @@ func TestRequestLocaleAndErrorMessages(t *testing.T) {
 }
 
 func TestLiveSystemInstructionEnglishLocale(t *testing.T) {
-	got := liveSystemInstructionForLocale(practice.Digest{
+	got := japaneseCoach(practice.Digest{
 		Day:    "2026-12-14",
 		Streak: 5,
 		Due:    3,

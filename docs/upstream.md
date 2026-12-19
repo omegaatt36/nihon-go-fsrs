@@ -39,6 +39,8 @@ course files and public API fields throughout the work.
 5. **Language settings.** Supply the target language, supported learner
    languages, reading format, speech voice and prompt language at startup.
    A course for English learners could use IPA where Japanese uses furigana.
+   The prompt language is the set of AI instructions the study language
+   supplies for each learner language.
 6. **Web interface.** Share the home page, daily plan, statistics, mistakes
    notebook, courses, assistant access and account settings. Keep drill views
    and reading aids specific to each language.
