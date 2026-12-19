@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -112,7 +113,7 @@ func TestAdditiveLocalizationKeysInPayloads(t *testing.T) {
 		t.Fatalf("adjectiveFormRows missing Key: %+v", adjRows)
 	}
 
-	bRows := browseItemProgressRows([]domain.Progress{{Direction: string(domain.WordReadingMeaning), DueAt: time.Now()}}, time.Now())
+	bRows := browseItemProgressRows([]study.Progress{{Direction: string(domain.WordReadingMeaning), DueAt: time.Now()}}, time.Now())
 	if len(bRows) != 1 || bRows[0].DirectionKey != string(domain.WordReadingMeaning) {
 		t.Fatalf("browseItemProgressRows missing DirectionKey: %+v", bRows)
 	}

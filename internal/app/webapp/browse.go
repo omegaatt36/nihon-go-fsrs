@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -40,8 +41,8 @@ type browseBandView struct {
 
 // browseBands lists the filter's retention bands, indexed like domain.RetentionBand.
 var browseBands = func() []browseBandView {
-	bands := make([]browseBandView, domain.RetentionBands)
-	for i, label := range domain.RetentionBandLabels {
+	bands := make([]browseBandView, study.RetentionBands)
+	for i, label := range study.RetentionBandLabels {
 		bands[i] = browseBandView{Value: strconv.Itoa(i), Label: label}
 	}
 	return bands
@@ -160,8 +161,8 @@ func browseMatches(w domain.Word, set domain.WordSet, query, band string, retent
 	if band == "none" {
 		return !practiced
 	}
-	if n, err := strconv.Atoi(band); err == nil && n >= 0 && n < domain.RetentionBands {
-		return practiced && domain.RetentionBand(r) == n
+	if n, err := strconv.Atoi(band); err == nil && n >= 0 && n < study.RetentionBands {
+		return practiced && study.RetentionBand(r) == n
 	}
 	return true
 }

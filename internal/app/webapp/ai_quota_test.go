@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -176,7 +177,7 @@ func TestLiveDailyLimit(t *testing.T) {
 
 func TestAIQuotaDayFollowsLearnerZone(t *testing.T) {
 	h := newTestHandlerWithDB(t)
-	if err := h.scheduler.SaveDailyPlan(context.Background(), 5, domain.DailyPlan{NewLimit: 10, Timezone: "Pacific/Kiritimati"}); err != nil {
+	if err := h.scheduler.SaveDailyPlan(context.Background(), 5, study.DailyPlan{NewLimit: 10, Timezone: "Pacific/Kiritimati"}); err != nil {
 		t.Fatal(err)
 	}
 	// 11:00 UTC on Dec 15 is already Dec 16 at UTC+14.

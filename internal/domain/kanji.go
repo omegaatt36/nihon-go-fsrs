@@ -5,11 +5,13 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // ItemKanji tracks the single-kanji drill, keyed by the character, with one
 // memory state per KanjiDirection.
-const ItemKanji ItemKind = "kanji"
+const ItemKanji study.ItemKind = "kanji"
 
 // KanjiDirection selects which way a kanji question runs.
 type KanjiDirection string

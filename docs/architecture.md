@@ -114,9 +114,12 @@ the Japanese downstream. The [upstream plan](upstream.md) describes the
 order of work and the English course used to test the design.
 
 `core/learning` depends only on the standard library and `go-fsrs`.
-It accepts card state, a rating and a timestamp. `domain.Progress` keeps
-the learner, drill, item key and direction. The domain maps drill answers
-and shadow ratings to FSRS ratings.
+It accepts card state, a rating and a timestamp. `core/study` holds
+`Progress`, which keeps the learner, drill, item key and direction, and maps
+drill answers and shadow ratings to FSRS ratings. It also holds `ItemKind`,
+the answer history, the daily plan and the `ProgressRepository` interface.
+Each app names its own drill kinds: `domain` declares the Japanese ones and
+`domain.ItemKinds`.
 
 Course examples, dialogue lines, corrections, card suggestions and drill
 sentences use `Target` for the text being learned and `Meaning` for its
@@ -126,7 +129,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 
 | Likely upstream (language-independent) | Stays downstream (Japanese) |
 |---|---|
-| FSRS cards, `ItemKind`, answer history, streaks, forecasts (`domain/progress.go` and friends) | Kana tables, romaji, okurigana, furigana and ruby |
+| FSRS cards, `ItemKind`, answer history, streaks, forecasts (`core/study`) | Kana tables, romaji, okurigana, furigana and ruby |
 | `practice.Scheduler` and its due, new and seen buckets | Verb, adjective and counter rules |
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course import (JSON, CSV, TSV), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |

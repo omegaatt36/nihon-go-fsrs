@@ -1,4 +1,4 @@
-package domain
+package study
 
 import (
 	"context"
@@ -74,7 +74,7 @@ type ProgressRepository interface {
 	Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]ForecastDay, error)
 
 	// Mark upserts the learner's word mark for itemKey. mark must be
-	// domain.MarkKnown or domain.MarkWeak; enforcing that is the caller's
+	// one of the app's word marks; enforcing that is the caller's
 	// job. Marks live separately from progress, so marking never changes memory state.
 	Mark(ctx context.Context, userID int64, itemKey, mark string) error
 

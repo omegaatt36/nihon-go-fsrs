@@ -4,16 +4,16 @@ import (
 	"context"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 type answerHistoryRepository interface {
-	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]domain.AnswerRecord, error)
+	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error)
 }
 
 // AnswersSince exposes the append-only answer history when the repository
 // supports it. A repository without history yields no rows.
-func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]domain.AnswerRecord, error) {
+func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -26,7 +26,7 @@ func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.T
 
 // DailyAnswers counts answers over the last days learner-local calendar days,
 // oldest first, including days with no answers.
-func (s *Scheduler) DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]domain.DailyAnswerCount, error) {
+func (s *Scheduler) DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error) {
 	if days <= 0 {
 		return nil, nil
 	}
@@ -37,7 +37,7 @@ func (s *Scheduler) DailyAnswers(ctx context.Context, userID int64, now time.Tim
 		return nil, err
 	}
 
-	out := make([]domain.DailyAnswerCount, days)
+	out := make([]study.DailyAnswerCount, days)
 	index := make(map[string]int, days)
 	for i := range days {
 		day := start.AddDate(0, 0, i)

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -33,7 +34,7 @@ type learningDay struct {
 
 	// answered holds the item keys answered today by kind, and rolePlayLines
 	// the role-play lines sent today, for a textbook lesson's path.
-	answered      map[domain.ItemKind]map[string]bool
+	answered      map[study.ItemKind]map[string]bool
 	rolePlayLines int
 }
 
@@ -46,7 +47,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		slog.WarnContext(ctx, "failed to load today's answers", "error", err)
 		return nil
 	}
-	day := &learningDay{SecondsPerDrill: drillPace(answers), answered: map[domain.ItemKind]map[string]bool{}}
+	day := &learningDay{SecondsPerDrill: drillPace(answers), answered: map[study.ItemKind]map[string]bool{}}
 	done := map[string]bool{}
 	for _, answer := range answers {
 		if day.answered[answer.ItemKind] == nil {
@@ -55,7 +56,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		day.answered[answer.ItemKind][answer.ItemKey] = true
 		if answer.ItemKind == domain.ItemShadow {
 			done[answer.ItemKey] = true
-		} else if answer.InputMode != domain.InputSpoken {
+		} else if answer.InputMode != study.InputSpoken {
 			day.Drills++
 		}
 	}
@@ -172,11 +173,11 @@ type MissionHistory interface {
 	PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error)
 }
 
-func drillPace(answers []domain.AnswerRecord) int {
+func drillPace(answers []study.AnswerRecord) int {
 	var gaps []int
 	var previous time.Time
 	for _, answer := range answers {
-		if answer.ItemKind == domain.ItemShadow || answer.InputMode == domain.InputSpoken {
+		if answer.ItemKind == domain.ItemShadow || answer.InputMode == study.InputSpoken {
 			previous = time.Time{}
 			continue
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -13,7 +14,7 @@ import (
 // and pass only item keys and progress directions. A kind with no drill, such
 // as shadowing, is never asked as a question.
 type drill struct {
-	kind domain.ItemKind
+	kind study.ItemKind
 	// title names the drill in Mandarin on every screen that lists drills;
 	// titleEN names it in the Live coach's English study log.
 	title   string
@@ -38,7 +39,7 @@ type drill struct {
 	retryHref func(key, direction string, typed bool) string
 }
 
-var drills = map[domain.ItemKind]drill{
+var drills = map[study.ItemKind]drill{
 	domain.ItemKana:      kanaDrill,
 	domain.ItemVocab:     vocabDrill,
 	domain.ItemVerb:      verbDrill,
@@ -54,7 +55,7 @@ var drills = map[domain.ItemKind]drill{
 
 // drillFor returns the registered drill for a kind, as sent by a client.
 func drillFor(kind string) (drill, bool) {
-	d, ok := drills[domain.ItemKind(kind)]
+	d, ok := drills[study.ItemKind(kind)]
 	return d, ok
 }
 

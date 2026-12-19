@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -122,7 +123,7 @@ func TestReminderUsesLearnerLanguage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			counter := &counterStub{counts: map[int64]map[domain.ItemKind]int{1: {domain.ItemKana: 3}}}
+			counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 3}}}
 			sender := &senderStub{}
 			deps := testDeps([]int64{1}, counter, sender, newDedupFake(), now)
 			deps.Preferences = tt.prefs

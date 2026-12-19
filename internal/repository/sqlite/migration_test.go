@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -123,7 +124,7 @@ func TestFSRSMigrationDiscardsProgressKeepsOtherTables(t *testing.T) {
 		t.Errorf("daily_activity rows after migration = %d, want 1 (untouched)", n)
 	}
 
-	p := domain.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Stability: 1, Difficulty: 5, DueAt: time.Now(), LastSeen: time.Now()}
+	p := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Stability: 1, Difficulty: 5, DueAt: time.Now(), LastSeen: time.Now()}
 	if err := store.Upsert(ctx, p); err != nil {
 		t.Fatalf("Upsert into migrated progress table failed: %v", err)
 	}

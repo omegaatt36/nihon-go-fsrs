@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
@@ -82,7 +83,7 @@ func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p progress.Word
 // the due count is already on the page.
 func (h *Handler) lessonPath(c domain.Course, lesson int, day *learningDay, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
-	add := func(kind string, itemKind domain.ItemKind, keys []string, minimum, goal int) {
+	add := func(kind string, itemKind study.ItemKind, keys []string, minimum, goal int) {
 		if len(keys) < max(minimum, 1) {
 			return
 		}

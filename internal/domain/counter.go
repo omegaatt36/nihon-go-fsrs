@@ -3,11 +3,13 @@ package domain
 import (
 	"strconv"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 // ItemCounter tracks the numbers and counters drill, keyed by the written
 // form (3本, 4時, 300), so each reading keeps its own memory state.
-const ItemCounter ItemKind = "counter"
+const ItemCounter study.ItemKind = "counter"
 
 // CounterRead is the counters drill's single direction: see the written form,
 // pick its reading.

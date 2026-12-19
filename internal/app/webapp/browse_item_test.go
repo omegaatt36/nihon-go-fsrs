@@ -10,6 +10,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -116,7 +117,7 @@ func TestBrowseItemProgressPerDirection(t *testing.T) {
 	due := now.Add(-time.Hour)
 	seed := func(direction domain.WordDirection, state fsrs.State, correct, wrong int) {
 		t.Helper()
-		p := domain.Progress{UserID: 0, ItemKind: domain.ItemVocab, ItemKey: w.ItemKey(), Direction: string(direction), State: state, DueAt: due, Correct: correct, Wrong: wrong, LastSeen: now}
+		p := study.Progress{UserID: 0, ItemKind: domain.ItemVocab, ItemKey: w.ItemKey(), Direction: string(direction), State: state, DueAt: due, Correct: correct, Wrong: wrong, LastSeen: now}
 		if state != fsrs.New {
 			p.Stability, p.Difficulty = 30, 5
 		}

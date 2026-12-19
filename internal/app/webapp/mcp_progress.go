@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -211,7 +212,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 				if in.Limit < 1 || in.Limit > maxWeakItems {
 					return nil, &mcp.ToolError{Message: "limit must be between 1 and " + strconv.Itoa(maxWeakItems)}
 				}
-				items, err := r.Weak(ctx, userID, domain.ItemKind(in.Kind), in.Limit)
+				items, err := r.Weak(ctx, userID, study.ItemKind(in.Kind), in.Limit)
 				if err != nil {
 					return nil, err
 				}
@@ -350,7 +351,7 @@ type historyJSON struct {
 	Days []dayJSON `json:"days"`
 }
 
-func historyResult(history []domain.DailyAnswerCount) historyJSON {
+func historyResult(history []study.DailyAnswerCount) historyJSON {
 	out := historyJSON{Days: make([]dayJSON, 0, len(history))}
 	for _, d := range history {
 		out.Days = append(out.Days, dayJSON{Day: d.Day, Answered: d.Total, Correct: d.Correct})

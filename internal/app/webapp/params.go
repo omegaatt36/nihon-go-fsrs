@@ -4,11 +4,11 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 type paramsView struct {
-	Kind  domain.ItemKind
+	Kind  study.ItemKind
 	Title string
 }
 
@@ -18,7 +18,7 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d, ok := drills[domain.ItemKind(r.URL.Query().Get("kind"))]
+	d, ok := drills[study.ItemKind(r.URL.Query().Get("kind"))]
 	if !ok {
 		d = kanaDrill
 	}
@@ -27,7 +27,7 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind domain.ItemKind) {
+func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind study.ItemKind) {
 	if err := h.render(w, r, "params", paramsView{Kind: kind, Title: kindTitle(kind)}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render params", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

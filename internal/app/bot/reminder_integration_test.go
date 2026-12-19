@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -27,7 +28,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		t.Fatalf("open first store: %v", err)
 	}
 	due := now.Add(-time.Hour)
-	for _, p := range []domain.Progress{
+	for _, p := range []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: due, LastSeen: due},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: due, LastSeen: due},
 		// User 2 has progress but nothing due today, so runOnce must stay silent.

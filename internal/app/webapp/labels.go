@@ -3,11 +3,12 @@ package webapp
 import (
 	"encoding/json"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // kindTitle is the learner-facing name of a drill, shared by every screen that lists drills.
-func kindTitle(kind domain.ItemKind) string {
+func kindTitle(kind study.ItemKind) string {
 	if d, ok := drills[kind]; ok {
 		return d.title
 	}

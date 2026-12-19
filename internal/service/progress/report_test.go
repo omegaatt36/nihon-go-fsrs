@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -28,13 +29,13 @@ func TestNewReporterNeedsSchedule(t *testing.T) {
 
 func TestToday(t *testing.T) {
 	schedule := stubSchedule{
-		due:    map[domain.ItemKind]int{domain.ItemVocab: 4, domain.ItemKana: 0, domain.ItemShadow: 2},
+		due:    map[study.ItemKind]int{domain.ItemVocab: 4, domain.ItemKana: 0, domain.ItemShadow: 2},
 		streak: 3,
-		plan:   domain.DailyPlan{NewLimit: 10, Introduced: 6},
-		answers: []domain.AnswerRecord{
+		plan:   study.DailyPlan{NewLimit: 10, Introduced: 6},
+		answers: []study.AnswerRecord{
 			{ItemKind: domain.ItemVocab, Correct: true},
 			{ItemKind: domain.ItemVocab, Correct: false},
-			{ItemKind: domain.ItemShadow, Correct: true, InputMode: domain.InputSpoken},
+			{ItemKind: domain.ItemShadow, Correct: true, InputMode: study.InputSpoken},
 		},
 	}
 	got, err := newTestReporter(t, schedule).Today(context.Background(), 7, testNow)
@@ -42,7 +43,7 @@ func TestToday(t *testing.T) {
 		t.Fatalf("Today: %v", err)
 	}
 	want := Today{
-		Day: "2026-03-04", Due: map[domain.ItemKind]int{domain.ItemVocab: 4}, TotalDue: 4, ShadowDue: 2,
+		Day: "2026-03-04", Due: map[study.ItemKind]int{domain.ItemVocab: 4}, TotalDue: 4, ShadowDue: 2,
 		Streak: 3, Answered: 3, Correct: 2, NewLimit: 10, Introduced: 6,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -87,7 +88,7 @@ func TestPositionWithoutTextbook(t *testing.T) {
 // stubDescriber knows one word.
 type stubDescriber struct{}
 
-func (stubDescriber) Describe(_ domain.ItemKind, key string) (text, meaning string, ok bool) {
+func (stubDescriber) Describe(_ study.ItemKind, key string) (text, meaning string, ok bool) {
 	if key == "水\tみず" {
 		return "水（みず）", "water", true
 	}
@@ -95,7 +96,7 @@ func (stubDescriber) Describe(_ domain.ItemKind, key string) (text, meaning stri
 }
 
 func TestWeakMergesDirectionsAndDescribesKeys(t *testing.T) {
-	schedule := stubSchedule{missed: []domain.Progress{
+	schedule := stubSchedule{missed: []study.Progress{
 		{ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "ja-en", Correct: 1, Wrong: 4},
 		{ItemKind: domain.ItemVocab, ItemKey: "先生\tせんせい", Correct: 2, Wrong: 3},
 		{ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "en-ja", Correct: 2, Wrong: 1},

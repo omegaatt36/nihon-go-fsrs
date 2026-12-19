@@ -9,6 +9,7 @@ import (
 
 	"gopkg.in/telebot.v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
@@ -21,7 +22,7 @@ const reminderScanInterval = time.Minute
 // DueCounter reports, per drill kind, how many items are due for a user at
 // the given moment.
 type DueCounter interface {
-	DueCounts(ctx context.Context, userID int64, now time.Time) (map[domain.ItemKind]int, error)
+	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 }
 
 // ReminderSender delivers one reminder message with a Mini App button labeled
@@ -61,7 +62,7 @@ type ReminderDeps struct {
 	// Disabled lists drills this server cannot serve, such as particles after
 	// their data pack was removed. Their due rows stay out of the reminder,
 	// matching the home page, which shows no card for them.
-	Disabled []domain.ItemKind
+	Disabled []study.ItemKind
 	Dedup    ReminderDedup
 	// Settings must be non-nil: it decides whether each user receives
 	// reminders at all — a user without an enabled settings row is never

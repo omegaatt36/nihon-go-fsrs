@@ -9,14 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-type failingAnswerRepository struct{ domain.ProgressRepository }
+type failingAnswerRepository struct{ study.ProgressRepository }
 
-func (failingAnswerRepository) Get(context.Context, int64, domain.ItemKind, string, string) (domain.Progress, bool, error) {
-	return domain.Progress{}, false, errors.New("storage unavailable")
+func (failingAnswerRepository) Get(context.Context, int64, study.ItemKind, string, string) (study.Progress, bool, error) {
+	return study.Progress{}, false, errors.New("storage unavailable")
 }
 
 func TestAnswerPersistenceFailureDoesNotReturnResult(t *testing.T) {
@@ -83,7 +84,7 @@ func TestAnswerRecordsOnlyKnownItems(t *testing.T) {
 	tests := []struct {
 		name       string
 		form       url.Values
-		kind       domain.ItemKind
+		kind       study.ItemKind
 		key        string
 		wantStatus int
 		wantStored bool

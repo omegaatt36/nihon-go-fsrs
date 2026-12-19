@@ -3,6 +3,7 @@ package webapp
 import (
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -22,11 +23,11 @@ func vocabTypeSupported(d domain.WordDirection) bool {
 }
 
 // historyInput maps the form's input field onto the answer-history record.
-func historyInput(formInput InputMode) domain.InputMode {
+func historyInput(formInput InputMode) study.InputMode {
 	if formInput == InputType {
-		return domain.InputType
+		return study.InputType
 	}
-	return domain.InputChoice
+	return study.InputChoice
 }
 
 // Case-fold so romaji compares case-insensitively; kana and kanji are unaffected.

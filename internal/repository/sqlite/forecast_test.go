@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -15,9 +16,9 @@ var forecastLoc = time.FixedZone("JST", 9*3600)
 
 var forecastNow = time.Date(2026, 8, 29, 10, 0, 0, 0, forecastLoc)
 
-func seedDue(t *testing.T, s *Store, userID int64, kind domain.ItemKind, key string, due time.Time) {
+func seedDue(t *testing.T, s *Store, userID int64, kind study.ItemKind, key string, due time.Time) {
 	t.Helper()
-	p := domain.Progress{UserID: userID, ItemKind: kind, ItemKey: key, Direction: "rev", DueAt: due, LastSeen: due}
+	p := study.Progress{UserID: userID, ItemKind: kind, ItemKey: key, Direction: "rev", DueAt: due, LastSeen: due}
 	if err := s.Upsert(context.Background(), p); err != nil {
 		t.Fatalf("seed %s %s due %v: %v", kind, key, due, err)
 	}
@@ -53,7 +54,7 @@ func TestForecastBucketsLearnerLocalDays(t *testing.T) {
 		t.Fatalf("forecast: %v", err)
 	}
 
-	want := []domain.ForecastDay{
+	want := []study.ForecastDay{
 		{Date: "2026-08-29", DueCount: 3}, // 2 overdue + 1 today
 		{Date: "2026-08-30", DueCount: 1},
 		{Date: "2026-08-31", DueCount: 1},
@@ -80,7 +81,7 @@ func TestForecastTruncatesToDays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
-	want := []domain.ForecastDay{
+	want := []study.ForecastDay{
 		{Date: "2026-08-29", DueCount: 3},
 		{Date: "2026-08-30", DueCount: 1},
 		{Date: "2026-08-31", DueCount: 1},

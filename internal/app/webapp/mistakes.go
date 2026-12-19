@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -29,13 +30,13 @@ func mistakesHref(since time.Time) string {
 // newest first, and their most-missed items by drill.
 type mistakes struct {
 	corrections []domain.Correction
-	missed      map[domain.ItemKind][]domain.Progress
+	missed      map[study.ItemKind][]study.Progress
 }
 
 // loadMistakes reads the notebook for the drills in kinds. A failed read
 // leaves its part out rather than failing the page or the round.
-func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []domain.ItemKind) mistakes {
-	m := mistakes{missed: make(map[domain.ItemKind][]domain.Progress, len(kinds))}
+func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.ItemKind) mistakes {
+	m := mistakes{missed: make(map[study.ItemKind][]study.Progress, len(kinds))}
 	if h.corrections != nil {
 		saved, err := h.corrections.Corrections(ctx, userID)
 		if err != nil {
@@ -60,11 +61,11 @@ func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []domain
 // come most-missed first. Items the learner marked known, or that no drill
 // can ask now, are left out.
 func (m mistakes) round(resolves func(practice.DueItem) bool, marks map[string]string) []practice.DueItem {
-	var missed []domain.Progress
+	var missed []study.Progress
 	for _, rows := range m.missed {
 		missed = append(missed, rows...)
 	}
-	slices.SortStableFunc(missed, func(a, b domain.Progress) int {
+	slices.SortStableFunc(missed, func(a, b study.Progress) int {
 		return cmp.Or(cmp.Compare(b.Wrong, a.Wrong), b.LastSeen.Compare(a.LastSeen), cmp.Compare(a.ItemKind, b.ItemKind), cmp.Compare(a.ItemKey, b.ItemKey))
 	})
 	askable := func(item practice.DueItem) bool {

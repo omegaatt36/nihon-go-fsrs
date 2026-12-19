@@ -6,11 +6,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type homeCardView struct {
-	Kind     domain.ItemKind
+	Kind     study.ItemKind
 	Title    string
 	Due      dueCountView
 	Coverage progressView
@@ -30,7 +31,7 @@ type streakView struct {
 
 type homeView struct {
 	Day           *learningDay
-	Plan          domain.DailyPlan
+	Plan          study.DailyPlan
 	PlanAvailable bool
 	TotalDue      dueCountView
 	Streak        streakView
@@ -73,7 +74,7 @@ func (h *Handler) isAdmin(userID int64) bool {
 
 // homeCard builds one drill's card view. Indexing a nil dueCounts map reads zero;
 // Due.Show being false, not the zero itself, keeps the figure off the page.
-func homeCard(kind domain.ItemKind, title string, dueCounts map[domain.ItemKind]int, hasDueRepo bool, coverage progressView) homeCardView {
+func homeCard(kind study.ItemKind, title string, dueCounts map[study.ItemKind]int, hasDueRepo bool, coverage progressView) homeCardView {
 	return homeCardView{
 		Kind:     kind,
 		Title:    title,
@@ -216,14 +217,14 @@ func (h *Handler) markStarted(ctx context.Context, userID int64, now time.Time, 
 
 // wordPathLimit is the daily new-item limit the path's estimate uses, or 0 when
 // the plan is unavailable and no estimate should be shown.
-func wordPathLimit(plan domain.DailyPlan, available bool) int {
+func wordPathLimit(plan study.DailyPlan, available bool) int {
 	if !available {
 		return 0
 	}
 	return plan.NewLimit
 }
 
-func (h *Handler) homeLearningState(r *http.Request, userID int64, now time.Time, plan domain.DailyPlan, cards []homeCardView, available bool, due int) (string, int) {
+func (h *Handler) homeLearningState(r *http.Request, userID int64, now time.Time, plan study.DailyPlan, cards []homeCardView, available bool, due int) (string, int) {
 	if !available {
 		return "unavailable", 0
 	}

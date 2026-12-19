@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -22,8 +23,8 @@ var (
 )
 
 // row is a progress row answered at seen, in state.
-func row(kind domain.ItemKind, key, direction string, state fsrs.State, seen time.Time, correct, wrong int) domain.Progress {
-	return domain.Progress{
+func row(kind study.ItemKind, key, direction string, state fsrs.State, seen time.Time, correct, wrong int) study.Progress {
+	return study.Progress{
 		UserID:     1,
 		ItemKind:   kind,
 		ItemKey:    key,
@@ -65,13 +66,13 @@ func TestDigestTodayItems(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		rows  []domain.Progress
+		rows  []study.Progress
 		marks map[string]string
 		check func(t *testing.T, got Digest)
 	}{
 		{
 			name: "directions of one item merge into summed counts and any learning direction flags it",
-			rows: []domain.Progress{
+			rows: []study.Progress{
 				row(domain.ItemVocab, eat, "kanji_to_reading", fsrs.Review, now, 3, 1),
 				row(domain.ItemVocab, eat, "reading_to_meaning", fsrs.Relearning, now, 2, 2),
 			},
@@ -90,7 +91,7 @@ func TestDigestTodayItems(t *testing.T) {
 		},
 		{
 			name: "learning items sort ahead of reviewed ones and the weak mark carries over",
-			rows: []domain.Progress{
+			rows: []study.Progress{
 				row(domain.ItemVocab, thanks, "kanji_to_reading", fsrs.Review, now, 4, 9),
 				row(domain.ItemVocab, eat, "kanji_to_reading", fsrs.Learning, now, 1, 0),
 			},
@@ -106,14 +107,14 @@ func TestDigestTodayItems(t *testing.T) {
 		},
 		{
 			name: "display text per kind",
-			rows: []domain.Progress{
+			rows: []study.Progress{
 				row(domain.ItemKana, "あ", "", fsrs.Review, now, 1, 0),
 				row(domain.ItemVocab, thanks, "kanji_to_reading", fsrs.Review, now, 1, 0),
 				row(domain.ItemCloze, eat, "", fsrs.Review, now, 1, 0),
 			},
 			check: func(t *testing.T, got Digest) {
-				texts := map[domain.ItemKind]string{}
-				meanings := map[domain.ItemKind]string{}
+				texts := map[study.ItemKind]string{}
+				meanings := map[study.ItemKind]string{}
 				for _, it := range got.Items {
 					texts[it.Kind] = it.Text
 					meanings[it.Kind] = it.Meaning
@@ -131,7 +132,7 @@ func TestDigestTodayItems(t *testing.T) {
 		},
 		{
 			name: "keys no catalog resolves are skipped",
-			rows: []domain.Progress{
+			rows: []study.Progress{
 				row(domain.ItemVocab, "gone\tgone", "kanji_to_reading", fsrs.Review, now, 1, 0),
 				row(domain.ItemKana, "zz", "", fsrs.Review, now, 1, 0),
 			},
@@ -159,8 +160,8 @@ func TestDigestUsesTodaysAnswerHistoryCounts(t *testing.T) {
 	now := time.Date(2026, 11, 2, 23, 0, 0, 0, time.UTC)
 	eat := digestWords[0].ItemKey()
 	repo := &stubProgressRepository{
-		touched: []domain.Progress{row(domain.ItemVocab, eat, "kanji_to_reading", fsrs.Review, now, 9, 4)},
-		answers: []domain.AnswerRecord{
+		touched: []study.Progress{row(domain.ItemVocab, eat, "kanji_to_reading", fsrs.Review, now, 9, 4)},
+		answers: []study.AnswerRecord{
 			{ItemKind: domain.ItemVocab, ItemKey: eat, Direction: "kanji_to_reading", AnsweredAt: now, Correct: false},
 			{ItemKind: domain.ItemVocab, ItemKey: eat, Direction: "kanji_to_reading", AnsweredAt: now, Correct: true},
 			{ItemKind: domain.ItemVocab, ItemKey: eat, Direction: "kanji_to_reading", AnsweredAt: now, Correct: true},
@@ -184,7 +185,7 @@ func TestDigestTodayCapsItems(t *testing.T) {
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	total := maxDigestItems + 5
 	words := make([]domain.Word, total)
-	rows := make([]domain.Progress, total)
+	rows := make([]study.Progress, total)
 	for i := range words {
 		words[i] = domain.Word{Kanji: fmt.Sprintf("語%d", i), Kana: fmt.Sprintf("ご%d", i)}
 		rows[i] = row(domain.ItemVocab, words[i].ItemKey(), "kanji_to_reading", fsrs.Review, now, 1, 0)
@@ -201,7 +202,7 @@ func TestDigestTodayCapsItems(t *testing.T) {
 }
 
 func TestDigestTodayTotalsDue(t *testing.T) {
-	repo := &stubProgressRepository{dueCounts: map[domain.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}}
+	repo := &stubProgressRepository{dueCounts: map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}}
 	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
 
 	got, err := d.Today(context.Background(), 1, time.Now())
