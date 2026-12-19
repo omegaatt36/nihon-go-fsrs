@@ -335,7 +335,7 @@ func newHandler(p Params) (*Handler, error) {
 		particlePoolKeys:     particlePoolKeys,
 		clozePoolKeys:        clozePoolKeys,
 		kanjiPoolKeys:        kanjiPoolKeys,
-		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], clozePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
+		dueResolves:          buildDueResolves(vocabPoolKeys[domain.SetAllWords], verbPoolKeys[domain.SetAllWords], adjectivePoolKeys[domain.SetAllWords], particlePoolKeys[domain.SetAllWords], kanjiPoolKeys[domain.SetAllWords]),
 	}
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
@@ -363,7 +363,7 @@ func newHandler(p Params) (*Handler, error) {
 
 // buildDueResolves skips due rows whose item key no pool contains anymore, so stale
 // rows never render stand-in questions. It is built once; pools never change after boot.
-func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKeys, kanjiKeys []string) func(practice.DueItem) bool {
+func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, kanjiKeys []string) func(practice.DueItem) bool {
 	kana := make(map[string]struct{}, len(domain.All))
 	for _, k := range domain.All {
 		kana[k.ItemKey()] = struct{}{}
@@ -383,10 +383,6 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 	particles := make(map[string]struct{}, len(particleKeys))
 	for _, key := range particleKeys {
 		particles[key] = struct{}{}
-	}
-	cloze := make(map[string]struct{}, len(clozeKeys))
-	for _, key := range clozeKeys {
-		cloze[key] = struct{}{}
 	}
 	kanji := make(map[string]struct{}, len(kanjiKeys))
 	for _, key := range kanjiKeys {
@@ -413,9 +409,6 @@ func buildDueResolves(vocabKeys, verbKeys, adjectiveKeys, particleKeys, clozeKey
 			return ok
 		case domain.ItemParticle:
 			_, ok := particles[d.ItemKey]
-			return ok
-		case domain.ItemCloze:
-			_, ok := cloze[d.ItemKey]
 			return ok
 		case domain.ItemCounter:
 			_, ok := domain.CounterByKey(d.ItemKey)

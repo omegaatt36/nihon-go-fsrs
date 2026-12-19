@@ -138,13 +138,21 @@ an `ItemKey()` method. Each drill supplies its kind and direction. The
 scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.
 
+The web handlers reach the sentence and cloze drills through a registry
+(`internal/app/webapp/drill.go`). Each registered drill supplies its title,
+availability check, question and answer handlers, the item keys a learner can
+be asked, a focused question for the review queue and the review page's retry
+link. The other drills still go through per-kind switches until they move to
+the registry.
+
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
 - `domain.ItemKinds` is a fixed list, and the scheduler still selects new
   kana in teaching order by checking the drill kind.
 - `domain.Catalog` holds every content type in one struct.
-- The web handlers and the frontend have one file or view per drill.
+- The web handlers and the frontend have one file or view per drill, and
+  only the sentence and cloze drills are in the web drill registry so far.
 
 When changing these areas, prefer moves that keep the language-independent
 code free of Japanese-specific types.

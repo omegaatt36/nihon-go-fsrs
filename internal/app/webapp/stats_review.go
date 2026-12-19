@@ -432,6 +432,9 @@ func (h *Handler) reviewLabel(kind domain.ItemKind, itemKey string) string {
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry
 // hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
 func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed bool) string {
+	if d, ok := drills[kind]; ok {
+		return d.retryHref(itemKey, typed)
+	}
 	switch kind {
 	case domain.ItemVocab:
 		direction := domain.WordDirection(worstDirection).Default()
@@ -453,14 +456,6 @@ func reviewRetryHref(kind domain.ItemKind, itemKey, worstDirection string, typed
 		return counterNextHref(domain.CounterAllGroups) + "&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemKanji:
 		return kanjiNextHref(domain.KanjiDirection(worstDirection).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(itemKey)
-	case domain.ItemCloze:
-		href := "/ui/quiz?kind=cloze&set=all&focus=" + url.QueryEscape(itemKey)
-		if typed {
-			href += "&input=type"
-		}
-		return href
-	case domain.ItemSentence:
-		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemGrammar:
 		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(itemKey)
 	case domain.ItemOrder:

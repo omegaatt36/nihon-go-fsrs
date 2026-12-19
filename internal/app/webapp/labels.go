@@ -8,6 +8,9 @@ import (
 
 // kindTitle is the learner-facing name of a drill, shared by every screen that lists drills.
 func kindTitle(kind domain.ItemKind) string {
+	if d, ok := drills[kind]; ok {
+		return d.title
+	}
 	switch kind {
 	case domain.ItemVocab:
 		return "單字"
@@ -17,10 +20,6 @@ func kindTitle(kind domain.ItemKind) string {
 		return "形容詞"
 	case domain.ItemParticle:
 		return "助詞"
-	case domain.ItemCloze:
-		return "例句"
-	case domain.ItemSentence:
-		return "課本句子"
 	case domain.ItemGrammar:
 		return "文法"
 	case domain.ItemOrder:

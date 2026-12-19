@@ -70,21 +70,23 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 }
 
 // itemResolver reports whether an item can be asked now, from the drills in
-// only when it names any. Course sentences live in the learner's own rows, so
-// they resolve per request, and textbook words the word list lacks are the
-// learner's own vocabulary items.
+// only when it names any. Course grammar and word-order sentences live in the
+// learner's own rows, so they resolve per request, and textbook words the word
+// list lacks are the learner's own vocabulary items.
 func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.ItemKind) func(practice.DueItem) bool {
-	var sentenceKeys, grammarKeys, orderKeys, ownKeys map[string]struct{}
+	var grammarKeys, orderKeys, ownKeys map[string]struct{}
+	askable := map[domain.ItemKind]func(string) bool{}
 	return func(d practice.DueItem) bool {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false
 		}
-		if d.Kind == domain.ItemSentence {
-			if sentenceKeys == nil {
-				sentenceKeys = h.sentenceKeys(ctx, userID)
+		if registered, ok := drills[d.Kind]; ok {
+			asks, loaded := askable[d.Kind]
+			if !loaded {
+				asks = registered.askable(h, ctx, userID)
+				askable[d.Kind] = asks
 			}
-			_, ok := sentenceKeys[d.ItemKey]
-			return ok
+			return asks(d.ItemKey)
 		}
 		if d.Kind == domain.ItemOrder {
 			if orderKeys == nil {
@@ -119,6 +121,10 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []domain.
 // whose answer goes back to the queue; an item that cannot be asked renders
 // the queue's "nothing due" state.
 func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+	if d, ok := drills[due.Kind]; ok {
+		d.ask(h, w, r, userID, due.ItemKey, nextHref, queue)
+		return
+	}
 	inputs := h.loadDrillInputs(r, userID)
 	switch due.Kind {
 	case domain.ItemKana:
@@ -263,41 +269,6 @@ func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, use
 			slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		}
-
-	case domain.ItemCloze:
-		if h.clozeQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
-			return
-		}
-		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.FocusClozePicker(due.ItemKey))
-		input := InputChoice
-		if inputs.Cloze == InputType {
-			input = InputType
-		}
-		if err := h.render(w, r, "cloze_quiz", clozeQuizView{
-			Set:          cq.Set,
-			Input:        input,
-			Prompt:       cq.Prompt,
-			Answer:       cq.Answer,
-			Options:      cq.Options,
-			Sentence:     cq.Sentence,
-			Word:         cq.Word,
-			Accepted:     cq.Accepted,
-			NextHref:     nextHref,
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (cloze)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-
-	case domain.ItemSentence:
-		sentences, err := h.loadLearnerSentences(r.Context(), userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course sentences for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
 
 	case domain.ItemGrammar:
 		sentences, err := h.loadLearnerGrammar(r, userID)
