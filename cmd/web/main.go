@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -23,6 +24,7 @@ import (
 )
 
 var (
+	metricsListen      string
 	uiListen           string
 	botToken           string
 	allowedTelegramIDs string
@@ -105,6 +107,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
+		Metrics:              observability.Register(coord, metricsListen),
 		Quiz:                 quizzes.Kana,
 		WordQuiz:             quizzes.Word,
 		VerbQuiz:             quizzes.Verb,
@@ -154,6 +157,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 
 func flags() []cli.Flag {
 	return []cli.Flag{
+		bootstrap.MetricsFlag(&metricsListen),
 		&cli.StringFlag{
 			Name:        "ui-listen",
 			Sources:     cli.EnvVars("UI_LISTEN"),

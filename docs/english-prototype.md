@@ -50,6 +50,7 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 
 | Flag | Environment | Default | Description |
 |---|---|---|---|
+| `--metrics-listen` | `METRICS_LISTEN` | | Separate address for [Prometheus metrics](configuration.md#prometheus-metrics). Empty disables the listener. |
 | `--ui-listen` | `UI_LISTEN` | `127.0.0.1:7004` | Address the web server binds to. |
 | `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the sample course. |
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |

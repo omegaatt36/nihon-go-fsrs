@@ -85,3 +85,12 @@ func hostTimezone(localtimePath string) *time.Location {
 	}
 	return location
 }
+
+func MetricsFlag(addr *string) cli.Flag {
+	return &cli.StringFlag{
+		Name:        "metrics-listen",
+		Sources:     cli.EnvVars("METRICS_LISTEN"),
+		Destination: addr,
+		Usage:       "serve Prometheus metrics on a separate address (off when empty)",
+	}
+}

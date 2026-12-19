@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 )
 
 // Server is the Mini App HTTP server. It implements coordinator.Server so the
@@ -92,7 +94,7 @@ func newHTTPHandler(params Params) (http.Handler, error) {
 	}
 	mux := http.NewServeMux()
 	handler.registerRoutes(mux)
-	return recoverPanics(requestLogging(rejectCrossOrigin(mux), handler.cookieName)), nil
+	return requestLogging(recoverPanics(rejectCrossOrigin(mux)), handler.cookieName, params.Metrics), nil
 }
 
 // Recover at the HTTP boundary so failures retain an honest status and response format.
@@ -136,7 +138,9 @@ type statusWriter struct {
 }
 
 func (w *statusWriter) WriteHeader(code int) {
-	w.status = code
+	if w.status == 0 && code >= 200 {
+		w.status = code
+	}
 	w.ResponseWriter.WriteHeader(code)
 }
 
@@ -151,11 +155,14 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 // the session cookie rode along — the absence of that cookie on top-level
 // navigation is exactly what used to make /ui/admin undiagnosable. Probes are
 // skipped: they hit every few seconds and never carry a session.
-func requestLogging(next http.Handler, cookieName string) http.Handler {
+func requestLogging(next http.Handler, cookieName string, metrics *observability.Metrics) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ui/health" {
 			next.ServeHTTP(w, r)
 			return
+		}
+		if metrics != nil {
+			metrics.Begin()
 		}
 		start := time.Now()
 		hasSession := false
@@ -164,11 +171,18 @@ func requestLogging(next http.Handler, cookieName string) http.Handler {
 		}
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
-		slog.Info("mini app request",
+		elapsed := time.Since(start)
+		if sw.status == 0 {
+			sw.status = http.StatusOK
+		}
+		if metrics != nil {
+			metrics.End(r.Method, r.Pattern, sw.status, elapsed)
+		}
+		slog.InfoContext(r.Context(), "mini app request",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", sw.status,
-			"duration", time.Since(start).String(),
+			"duration", elapsed.String(),
 			"session_cookie", hasSession,
 		)
 	})
