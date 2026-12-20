@@ -468,6 +468,18 @@ export interface ReviewData {
   Sections: { Kind?: Kind; Title: string; Entries: { Label: string; Correct: number; Wrong: number; RetryHref: string; DetailHref?: string }[] | null }[];
   /** Word detail pages can offer AI memory aids. */
   MnemonicAvailable?: boolean;
+  /** Mistakes the learner keeps making, most frequent first. */
+  Recurring?: RecurringMistake[] | null;
+}
+
+/** A kind of mistake that recurs: a reading slip, two particles mixed up, or one form missed again. */
+export interface RecurringMistake {
+  Pattern: 'small_tsu' | 'long_vowel' | 'voicing' | 'small_kana' | 'particle' | 'form';
+  Kind: Kind;
+  /** The particles ("は・が") or the form. */
+  Detail?: string;
+  Count: number;
+  Items: { Label: string; Expected: string; Picked: string; RetryHref: string }[];
 }
 
 export interface BrowseRow {

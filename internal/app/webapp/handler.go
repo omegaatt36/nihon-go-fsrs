@@ -59,6 +59,9 @@ type Handler struct {
 	// corrections is set too, as an added suggestion becomes a correction.
 	cardSuggestions domain.CardSuggestionStore
 	lessonChecks    domain.LessonCheckStore
+	// mistakes keeps recent wrong answers for the mistake coach; nil turns
+	// the coach off.
+	mistakes domain.MistakeStore
 	// accessTokens is nil unless AI assistants may read progress; the agents
 	// page stays unregistered then.
 	accessTokens *accesstoken.Service
@@ -176,6 +179,9 @@ type Params struct {
 	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
 	// the check off.
 	LessonChecks domain.LessonCheckStore
+	// Mistakes keeps learners' recent wrong answers, which the mistakes
+	// notebook groups into recurring mistakes; nil turns that off.
+	Mistakes domain.MistakeStore
 	// Language is what this deployment teaches; nil means domain.Japanese.
 	// A language that is given must be complete, so a partial one is an
 	// error rather than a quiet fallback to Japanese.
@@ -356,6 +362,7 @@ func newHandler(p Params) (*Handler, error) {
 		courses:              p.Courses,
 		corrections:          p.Corrections,
 		lessonChecks:         p.LessonChecks,
+		mistakes:             p.Mistakes,
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,

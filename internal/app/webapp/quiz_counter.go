@@ -103,6 +103,9 @@ func (h *Handler) handleCounterAnswer(w http.ResponseWriter, r *http.Request, us
 	if !h.recordAnswer(w, r, userID, domain.ItemCounter, domain.CounterRead, item.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemCounter, domain.CounterRead, item.ItemKey(), item.Readings[0])
+	}
 
 	nextHref := counterNextHref(group)
 	if fromDueQueue {

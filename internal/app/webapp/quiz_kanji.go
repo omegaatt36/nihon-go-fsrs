@@ -205,6 +205,9 @@ func (h *Handler) handleKanjiAnswer(w http.ResponseWriter, r *http.Request, user
 	if !h.recordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemKanji, string(direction), item.ItemKey(), answer)
+	}
 
 	nextHref := kanjiNextHref(direction, set)
 	if fromDueQueue {

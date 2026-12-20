@@ -9,7 +9,8 @@ data.
 
 Everything is in the one SQLite file at `DB_PATH`:
 
-- each learner's FSRS cards, answers and daily activity;
+- each learner's FSRS cards, answers and daily activity, and for 90 days the
+  wrong answers they gave, which the mistakes notebook uses to coach recurring mistakes;
 - app settings and preferences, the daily new-card limit, time zone and reminder settings;
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
 - weak or known word marks and saved memory aids;

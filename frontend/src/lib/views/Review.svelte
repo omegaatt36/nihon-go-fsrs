@@ -3,7 +3,8 @@
   import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
-  import type { ReviewCorrection, ReviewData } from '../models';
+  import type { MessageKey } from '../i18n';
+  import type { RecurringMistake, ReviewCorrection, ReviewData } from '../models';
 
   let { data }: { data: ReviewData } = $props();
 
@@ -14,6 +15,15 @@
   let added = $state(false);
   let answering = $state(false);
   const suggestions = $derived(data.Suggestions ?? []);
+  const recurring = $derived(data.Recurring ?? []);
+  function recurringTitle(r: RecurringMistake): string {
+    if (r.Pattern === 'particle') return app.t('review.recurring.particle.title', { pair: r.Detail ?? '' });
+    if (r.Pattern === 'form') {
+      const forms = r.Kind === 'verb' ? app.labels.vbform : app.labels.adjform;
+      return app.t('review.recurring.form.title', { kind: app.kindTitle(r.Kind), form: forms?.[r.Detail ?? ''] ?? r.Detail ?? '' });
+    }
+    return app.t(`review.recurring.${r.Pattern}.title` as MessageKey);
+  }
   const active = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) > 0));
   const empty = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) === 0));
   const sectionTitle = (section: ReviewData['Sections'][number]) =>
@@ -93,6 +103,28 @@
   {#if data.PracticeHref && data.PracticeCount}
     <button class="btn primary block" disabled={app.pending} onclick={() => app.startMistakes()}>{app.t('review.practice', { count: data.PracticeCount })}</button>
   {/if}
+  {#if recurring.length > 0}
+    <section class="card">
+      <h3>{app.t('review.recurring.heading')}</h3>
+      <ul class="review-corrections">
+        {#each recurring as r}
+          <li>
+            <p class="review-recurring-title"><strong>{recurringTitle(r)}</strong> <small class="muted">{app.t('review.recurring.count', { count: r.Count })}</small></p>
+            <p class="hint small">{app.t(`review.recurring.${r.Pattern}.tip` as MessageKey)}</p>
+            {#each r.Items as item}
+              <button class="row-btn" disabled={app.pending} onclick={() => app.start(item.RetryHref)}>
+                <span class="row-main">
+                  <span lang={app.targetLang}>{localizedReviewLabel(item.Label, app.locale)}</span>
+                  <small class="muted"><span lang={app.targetLang}><s>{item.Picked}</s> → {item.Expected}</span></small>
+                </span>
+                <Icon name="next" />
+              </button>
+            {/each}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#if corrections.length > 0}
     <section class="card">
       <h3>{app.t('review.corrections')}</h3>
@@ -147,5 +179,6 @@
   .review-corrections li:first-child { border-top: 0; padding-top: 0; }
   .review-corrections p { margin: 0; overflow-wrap: anywhere; }
   .review-correction-ja { font-size: var(--text-title); font-weight: 600; }
+  .review-recurring-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
   .review-correction-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
 </style>

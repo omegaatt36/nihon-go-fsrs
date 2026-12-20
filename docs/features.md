@@ -74,6 +74,16 @@ drill. Each entry opens a drill of that one item, and one button practises a
 round of up to ten of them, saved corrections and missed items in turn, each
 asked once. Words marked known are left out of the round.
 
+The notebook also coaches **mistakes that keep coming back**. It keeps each
+wrong first answer of the kana, vocabulary, kanji, counter, particle, verb and
+adjective drills for 90 days, and groups the last 30 days into kinds: a dropped
+or added small っ, a long vowel, the ゛ and ゜ marks, a small ゃ, ゅ or ょ, two
+particles mixed up, or one verb or adjective form missed again. A kind that
+happened at least twice is listed, up to three of them, each with a short
+original tip and up to three items, shown as the answer given and the right
+one. Each item opens a drill of that item. An answer sent again after a lost
+response, or an in-round retry, is not counted.
+
 When you accept an assistant’s suggestion, the notebook reloads your saved corrections.
 If you cannot add or dismiss a suggestion, the app shows an error and keeps the suggestion available.
 
