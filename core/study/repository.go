@@ -144,10 +144,12 @@ type DailyPlanStore interface {
 // ErrStaleProgress asks the scheduler to recompute an answer from the latest card.
 var ErrStaleProgress = errors.New("card changed during answer")
 
+var ErrAnswerConflict = errors.New("answer request ID reused with different answer")
+
 // AnswerRecorder supports retries scoped to (userID, requestID). Both writes must
 // check the receipt in the same transaction as the history entry, even after
 // AnswerRecorded returns false. A matching retry succeeds without a second
-// write. A different fingerprint for the same ID must fail. An empty ID
+// write. A different fingerprint for the same ID returns ErrAnswerConflict. An empty ID
 // skips the receipt and still records history. For a fresh submission, both
 // writes must check prev in the transaction and roll back with ErrStaleProgress
 // if the card changed or its existence differs from isNew.

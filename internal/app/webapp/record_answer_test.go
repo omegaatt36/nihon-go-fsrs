@@ -47,7 +47,7 @@ func TestAnswerRetryDoesNotDuplicateSavedMiss(t *testing.T) {
 		t.Fatalf("replay changed progress: %+v, %v", p, err)
 	}
 	form.Set("picked", "different wrong answer")
-	if rec := serveStatus(h.handleAnswer, "/ui/answer", form); rec.Code != http.StatusServiceUnavailable {
+	if rec := serveStatus(h.handleAnswer, "/ui/answer", form); rec.Code != http.StatusConflict {
 		t.Fatalf("different answer accepted with saved ID: %d", rec.Code)
 	}
 }

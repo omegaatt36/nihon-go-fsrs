@@ -25,6 +25,10 @@ func TestShadowScheduling(t *testing.T) {
 		if err != nil || !found || row.Correct+row.Wrong != 1 || (row.Wrong == 1) != (i == 0) {
 			t.Fatalf("%s: %+v %v", rating, row, err)
 		}
+		form.Set("rating", []string{"good", "again", "hard"}[i])
+		if got := serveStatus(h.handleShadow, "/ui/api/reading/shadow", form); got.Code != http.StatusConflict {
+			t.Fatalf("changed rating with saved ID: %d", got.Code)
+		}
 		form.Set("revision", "stale")
 		if got := serveStatus(h.handleShadow, "/ui/api/reading/shadow", form); got.Code != http.StatusConflict {
 			t.Fatalf("stale: %d", got.Code)

@@ -103,5 +103,5 @@ func (h *Handler) shadowFeed(ctx context.Context, userID int64, articleID string
 // lessons the focused textbook has reached.
 func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
 	scope, _ := h.textbookScope(ctx, userID)
-	return h.live.digester.MissionsFor(ctx, userID, now, scope.words)
+	return h.live.digester.MissionsFor(ctx, userID, now, scope.Words)
 }

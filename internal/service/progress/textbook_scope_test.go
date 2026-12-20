@@ -1,0 +1,25 @@
+package progress
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+func TestScopeForPreservesFirstTeachingOrderThroughCurrentLesson(t *testing.T) {
+	series := domain.CourseSeries{Active: 1, Volumes: []domain.Course{
+		{Lessons: []domain.CourseLesson{{Number: 1, VerbForms: []domain.VerbForm{domain.FormMasu}, Entries: []domain.CourseEntry{{Word: "食べる", ItemKey: "eat"}}}}},
+		{CurrentLesson: 1, Lessons: []domain.CourseLesson{
+			{Number: 1, VerbForms: []domain.VerbForm{domain.FormTe, domain.FormMasu}, Entries: []domain.CourseEntry{{Word: "山"}}},
+			{Number: 2, VerbForms: []domain.VerbForm{domain.FormPassive}, Entries: []domain.CourseEntry{{Word: "飲む", ItemKey: "drink"}}},
+		}},
+	}}
+	got := ScopeFor(series)
+	if !slices.Equal(got.VerbForms, []domain.VerbForm{domain.FormMasu, domain.FormTe}) || len(got.AdjForms) != 0 {
+		t.Fatalf("forms: %v, %v", got.VerbForms, got.AdjForms)
+	}
+	if len(got.Words) != 1 || !got.Words["eat"] || len(got.Kanji) != 2 || !got.Kanji["食"] || !got.Kanji["山"] {
+		t.Fatalf("words: %v, kanji: %v", got.Words, got.Kanji)
+	}
+}

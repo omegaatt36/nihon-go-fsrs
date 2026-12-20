@@ -22,14 +22,6 @@ type Server struct {
 // NewServer creates a Mini App server bound to listen. All dependencies travel
 // in Params, the same struct newHandler consumes.
 func NewServer(listen string, params Params) *Server {
-	if params.Sessions == nil && params.SessionRepo != nil {
-		// The server owns its session store unless a caller supplies one; only tests do.
-		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, janitorTasks(
-			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
-			buildAccessTokenPurgeCallback(params.AccessTokens),
-			buildOAuthPurgeCallback(params.OAuth),
-		))
-	}
 	return &Server{
 		listen: listen,
 		params: params,
@@ -37,7 +29,16 @@ func NewServer(listen string, params Params) *Server {
 }
 
 func (s *Server) Start(ctx context.Context) error {
-	handler, err := newHTTPHandler(s.params)
+	params := s.params
+	if params.Sessions == nil && params.SessionRepo != nil {
+		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, janitorTasks(
+			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
+			buildAccessTokenPurgeCallback(params.AccessTokens),
+			buildOAuthPurgeCallback(params.OAuth),
+		))
+		defer params.Sessions.Close()
+	}
+	handler, err := newHTTPHandler(params)
 	if err != nil {
 		return err
 	}
@@ -67,8 +68,6 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 }
 
-// Stop gracefully shuts down the HTTP server and stops the session janitor so
-// the process can exit cleanly.
 func (s *Server) Stop(ctx context.Context) error {
 	if s.srv == nil {
 		return nil
@@ -76,9 +75,6 @@ func (s *Server) Stop(ctx context.Context) error {
 	slog.Info("Mini App server stopping", "listen", s.listen)
 	if err := s.srv.Shutdown(ctx); err != nil {
 		return fmt.Errorf("mini app server shutdown: %w", err)
-	}
-	if s.params.Sessions != nil {
-		s.params.Sessions.Close()
 	}
 	return nil
 }

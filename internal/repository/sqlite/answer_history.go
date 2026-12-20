@@ -29,7 +29,7 @@ func (s *Store) AnswerRecorded(ctx context.Context, userID int64, requestID, fin
 		return false, fmt.Errorf("sqlite: read answer receipt: %w", err)
 	}
 	if stored != fingerprint {
-		return false, fmt.Errorf("sqlite: answer request ID reused with different answer")
+		return false, study.ErrAnswerConflict
 	}
 	return true, nil
 }
@@ -68,7 +68,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 				return err
 			}
 			if stored != fingerprint {
-				return fmt.Errorf("sqlite: answer request ID reused with different answer")
+				return study.ErrAnswerConflict
 			}
 			return nil
 		}
