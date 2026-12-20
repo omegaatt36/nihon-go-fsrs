@@ -140,6 +140,14 @@ waits for the next session. The question screen names the step, such as
 "Step 2 of 4: Grammar". A step with nothing to ask when it comes up is passed
 over.
 
+On the home page, you can choose 3, 8 or 15 minutes before you start.
+The app estimates the question count from today's pace. Until it has enough
+answers, it uses 30 seconds per question. The estimate includes up to five
+due reviews and up to 20 questions in total. A short lesson can finish sooner.
+Without a textbook, a timed session can include extra practice after the
+daily goal. Tap the selected time again to return to the original plan.
+The choice sets no timer and does not change the daily goal or FSRS.
+
 The session ends in one summary that scores each step and lists every missed
 item once. Shadowing, speaking missions and conversation are pages of their
 own, so they stay in today's plan under the summary. Leaving mid-session shows

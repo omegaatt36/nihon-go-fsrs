@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SESSION_QUESTIONS, SESSION_REVIEWS, guideTotals, isGuide, planSession, recordStep, soFar } from '../src/lib/guided-session.ts';
+import { SESSION_QUESTIONS, SESSION_REVIEWS, guideTotals, isGuide, planSession, planTimedSession, recordStep, soFar } from '../src/lib/guided-session.ts';
 
 const lessonDay = [
   { name: 'Words', href: '/ui/quiz?kind=vocab', left: 5 },
@@ -47,4 +47,31 @@ test('a stored run must be well formed', () => {
   assert.equal(isGuide({ ...guide, index: 3 }), false);
   assert.equal(isGuide({ ...guide, steps: [{ ...guide.steps[0], href: 'https://example.com' }] }), false);
   assert.equal(isGuide({ ...guide, steps: [{ ...guide.steps[0], correct: 2, total: 1 }] }), false);
+});
+
+
+test('time choices use today’s pace or the 30-second estimate and keep the session cap', () => {
+  const practice = { name: 'Practice', href: '/ui/quiz?kind=kana', left: 5 };
+  const plan = (minutes, pace) => planTimedSession([practice], minutes, pace, practice);
+  assert.deepEqual([3, 8, 15].map(min => plan(min, 0)[0].count), [6, 16, SESSION_QUESTIONS]);
+  assert.equal(plan(3, 50)[0].count, 3);
+  assert.equal(plan(8, 20)[0].count, SESSION_QUESTIONS);
+  assert.equal(planSession([practice])[0].count, 5, 'time choices must not change the daily step');
+});
+
+test('a timed lesson respects the remaining work and review cap, including after resume', () => {
+  const steps = planTimedSession(lessonDay, 8, 40);
+  assert.deepEqual(steps.map(s => s.count), [5, 3, 3, 1]);
+  const resumed = JSON.parse(JSON.stringify({ steps, index: 1 }));
+  assert.ok(isGuide(resumed));
+  assert.deepEqual(resumed.steps, steps);
+  assert.deepEqual(planTimedSession(lessonDay, 15, 5), planSession(lessonDay));
+});
+
+test('extra practice follows a short review step without duplicating reviews', () => {
+  const practice = { name: 'Practice', href: '/ui/quiz?kind=kana' };
+  const review = { name: 'Review', href: '/ui/quiz?kind=due', left: 12, review: true };
+  const steps = planTimedSession([review], 3, 30, practice);
+  assert.deepEqual(steps.map(s => [s.href, s.count]), [[review.href, SESSION_REVIEWS], [practice.href, 1]]);
+  assert.deepEqual(planTimedSession([review], 3, 60, practice).map(s => s.count), [3]);
 });
