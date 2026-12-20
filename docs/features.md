@@ -74,6 +74,9 @@ drill. Each entry opens a drill of that one item, and one button practises a
 round of up to ten of them, saved corrections and missed items in turn, each
 asked once. Words marked known are left out of the round.
 
+If the server cannot load the review queue, it returns HTTP 503.
+The app shows an empty queue only after a successful lookup.
+
 ### Mock test
 
 A JLPT-style N5 mock test is built from what is loaded: kanji reading and

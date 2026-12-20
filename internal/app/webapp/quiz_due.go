@@ -60,7 +60,12 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		return
 	}
 	resolves := h.itemResolver(r.Context(), userID, only)
-	due, ok := h.scheduler.NextDueWhere(r.Context(), userID, time.Now(), resolves, excluded...)
+	due, ok, err := h.scheduler.NextDueWhere(r.Context(), userID, time.Now(), resolves, excluded...)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load review queue", "error", err)
+		renderError(w, r, http.StatusServiceUnavailable, "failed to load review queue")
+		return
+	}
 	if !ok {
 		h.renderDueUnavailable(w, r)
 		return
@@ -108,7 +113,6 @@ func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, use
 	d.ask(h, w, r, userID, due, nextHref, queue)
 }
 
-// Renders the queue's "nothing due" state; NextDue collapses every cause into ok=false.
 func (h *Handler) renderDueUnavailable(w http.ResponseWriter, r *http.Request) {
 	if err := h.render(w, r, "due_unavailable", nil); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due-unavailable", "error", err)

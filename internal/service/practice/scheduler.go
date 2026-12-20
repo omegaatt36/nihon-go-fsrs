@@ -282,17 +282,17 @@ type DueItem struct {
 }
 
 // NextDue returns the single most-overdue item across every drill and direction, the entry point for 今日の復習.
-// ok=false means nothing is due, never a random substitute (unlike NextKey, there is no pool to draw from).
-func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (DueItem, bool) {
+// An empty queue returns ok=false and a nil error. There is no random fallback.
+func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (DueItem, bool, error) {
 	return s.NextDueWhere(ctx, userID, now, func(DueItem) bool { return true })
 }
 
 // NextDueWhere returns the most-overdue row for which resolves reports true, scanning at most
 // an initial dueAcrossKindsLimit window, expanding past stale or excluded rows.
 // Exclusions apply only to this round and never change the learner's progress.
-func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) bool, excluded ...DueItem) (DueItem, bool) {
+func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) bool, excluded ...DueItem) (DueItem, bool, error) {
 	if s == nil || s.repo == nil || resolves == nil {
-		return DueItem{}, false
+		return DueItem{}, false, nil
 	}
 	skipped := make(map[DueItem]bool, len(excluded))
 	for _, item := range excluded {
@@ -306,7 +306,7 @@ func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Tim
 	for limit := dueAcrossKindsLimit + len(skipped); ; limit *= 2 {
 		due, err := s.repo.DueAcrossKinds(ctx, userID, now, limit)
 		if err != nil {
-			return DueItem{}, false
+			return DueItem{}, false, fmt.Errorf("load due items: %w", err)
 		}
 		for _, p := range due {
 			if domain.KnownExcludes(p.ItemKind) && !fetched {
@@ -318,11 +318,11 @@ func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Tim
 			}
 			item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
 			if !skipped[item] && resolves(item) {
-				return item, true
+				return item, true, nil
 			}
 		}
 		if len(due) < limit {
-			return DueItem{}, false
+			return DueItem{}, false, nil
 		}
 	}
 }

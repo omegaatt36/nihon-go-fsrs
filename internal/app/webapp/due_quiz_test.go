@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -150,8 +151,20 @@ func TestDueQuizSkipsStaleHeadServesNextResolvable(t *testing.T) {
 	}
 }
 
-// Nothing due must render an unavailable state, never a silent random run.
-// Covers both ok=false paths.
+func TestDueQuizReadFailureReturnsServiceUnavailable(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rec := serveStatus(h.handleQuiz, "/ui/quiz?kind=due", nil)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503, body = %s", rec.Code, rec.Body.String())
+	}
+	if got := decodeEnvelopeError(t, rec); got != "failed to load review queue" {
+		t.Errorf("error = %q, want a review queue error", got)
+	}
+}
+
 func TestDueQuizNothingDueRendersUnavailable(t *testing.T) {
 	for name, h := range map[string]*Handler{
 		"no scheduler configured":    newTestHandler(t),
