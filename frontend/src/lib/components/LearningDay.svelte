@@ -4,6 +4,7 @@
   import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
+  import { planSession, type StepCandidate } from '../guided-session';
 
   // quiet leaves the main button to another action on the screen, such as an unfinished round;
   // open tells the screen whether a step is left, so it can take the main button back once none is.
@@ -21,9 +22,9 @@
     return quizHref(app.settings, 'kana');
   }
 
+  const practiceLeft = $derived(due ? Math.min(goal - day.Drills, due) : goal - day.Drills);
   function practice() {
-    const remaining = goal - day.Drills;
-    if (remaining > 0) return app.start(practiceHref(), 'push', due ? Math.min(remaining, due) : remaining);
+    if (practiceLeft > 0) return app.start(practiceHref(), 'push', practiceLeft);
   }
 
   function shadowDetail() {
@@ -31,28 +32,32 @@
     return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
   }
 
-  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; countText?: string; run: () => unknown };
+  // drill marks a step a short session can take: a round of questions rather than a page of its own.
+  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; countText?: string; run: () => unknown; drill?: Omit<StepCandidate, 'name'> };
 
   // A textbook focus turns the day into the current lesson's path.
   const course = $derived(track?.Course?.Today?.length ? track.Course : undefined);
 
   function lessonStep(c: CourseTrack, step: LessonStep): Step {
     const left = Math.max(step.Goal - step.Count, 1);
-    const drill = (href: string) => () => app.start(href, 'push', left);
     const back = step.CatchUp;
-    const runs: Record<LessonStep['Kind'], () => unknown> = {
-      words: drill(back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true)),
-      grammar: drill(courseGrammarHref(c.ID, c.CurrentLesson, true)),
-      sentences: drill(courseSentenceHref(c.ID, c.CurrentLesson, true)),
-      order: drill(courseOrderHref(c.ID, c.CurrentLesson, true)),
-      rolePlay: () => app.go(`/ui/role-play?course=${c.ID}`).then(() => {}),
+    const hrefs: Record<Exclude<LessonStep['Kind'], 'rolePlay'>, string> = {
+      words: back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true),
+      grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
+      sentences: courseSentenceHref(c.ID, c.CurrentLesson, true),
+      order: courseOrderHref(c.ID, c.CurrentLesson, true),
     };
+    const href = step.Kind === 'rolePlay' ? '' : hrefs[step.Kind];
     const detail = back
       ? catchUpDetail(c, back)
       : step.Kind === 'words'
         ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
         : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);
-    return { name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal, run: runs[step.Kind] };
+    return {
+      name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal,
+      run: href ? () => app.start(href, 'push', left) : () => app.go(`/ui/role-play?course=${c.ID}`).then(() => {}),
+      drill: href ? { href, left } : undefined,
+    };
   }
 
   // Another volume's lesson names its volume; this volume's needs only its number.
@@ -68,6 +73,7 @@
       name: app.t('home.day.review'), detail: due ? app.t('home.day.reviewLeft', { count: due }) : app.t('home.day.reviewClear'),
       count: due ? 0 : 1, goal: 1, countText: due ? String(due) : '✓',
       run: () => app.start(reviewHref(app.prefs.reviewKinds)),
+      drill: { href: reviewHref(app.prefs.reviewKinds), left: due, review: true },
     };
   }
 
@@ -79,6 +85,7 @@
         name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
         detail: due ? app.t('home.day.reviewLeft', { count: due }) : beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
         count: day.Drills, goal, run: practice,
+        drill: { href: practiceHref(), left: practiceLeft, review: due > 0 },
       }];
     // Past the day's goal, due sentences still wait in the reading list, so the
     // finished step stays open while any are due.
@@ -97,6 +104,9 @@
   const done = $derived(steps.filter(s => s.count >= s.goal).length);
   const next = $derived(steps.find(s => s.count < s.goal));
   $effect(() => { open = !!next; });
+  // The open drill steps, from the next one on, become one short session; pages such as shadowing stay steps of their own.
+  const session = $derived(next?.drill ? planSession(steps.filter((s) => s.count < s.goal && s.drill).map((s) => ({ name: s.name, ...s.drill! }))) : []);
+  const sessionQuestions = $derived(session.reduce((sum, step) => sum + step.count, 0));
 </script>
 
 <section class="card day" aria-labelledby="learning-day">
@@ -114,7 +124,10 @@
       {/if}
     </button>
   {/each}
-  {#if next}
+  {#if session.length}
+    <button class="btn block" class:primary={!quiet} disabled={app.pending} onclick={() => app.startSession(session)}>{app.t('home.day.session', { count: sessionQuestions })}</button>
+    {#if session.length > 1}<small class="session-steps">{session.map((step) => step.name).join(' → ')}</small>{/if}
+  {:else if next}
     <button class="btn block" class:primary={!quiet} disabled={app.pending} onclick={next.run}>{app.t(next.count ? 'home.day.start' : 'home.day.begin', { name: next.name })}</button>
   {:else}
     <strong role="status">✓ {app.t('home.day.complete')}</strong>
@@ -146,6 +159,7 @@
   .extra .heading { flex-basis: 100%; flex-wrap: wrap; }
   .extra .btn { flex: 1 1 auto; width: auto; max-width: 100%; white-space: normal; }
   .day .btn { margin: var(--space-1) 0 0; }
+  .session-steps { text-align: center; overflow-wrap: anywhere; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }
   small { color: var(--ink-2); }

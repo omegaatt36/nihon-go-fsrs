@@ -482,3 +482,57 @@ test('a late suggestion response does not reopen the notebook after leaving it',
   await saving;
   assert.equal(app.screen.view, 'home');
 });
+
+test('a short session runs its steps in turn, passes over an empty one and ends in one summary', async t => {
+  const requests = [];
+  let totals;
+  const app = await controller(t, (url, body) => {
+    requests.push(url);
+    if (url === '/ui/api/answer') return { payload: result(body.get('picked') === 'あ', body.get('picked')) };
+    if (url === '/ui/api/summary') {
+      totals = Object.fromEntries(body);
+      return { payload: summary };
+    }
+    if (url.includes('kind=grammar')) return { payload: { view: 'due_unavailable', data: null } };
+    return { payload: { view: 'quiz', data: question } };
+  });
+  const step = (name, href, count) => ({ name, href, count, correct: 0, total: 0, misses: [] });
+  await app.startSession([step('Words', '/ui/quiz?kind=kana&set=a', 1), step('Grammar', '/ui/quiz?kind=grammar', 1), step('Review', '/ui/quiz?kind=kana&set=b', 1)]);
+  assert.equal(app.guide.index, 0);
+  await app.answer('あ');
+  await app.next();
+  assert.equal(app.screen.view, 'question');
+  assert.equal(app.guide.index, 2);
+  assert.equal(app.guide.steps[1].skipped, true);
+  assert.equal(app.tally.total, 0);
+  await app.answer('あ');
+  await app.next();
+  assert.equal(app.screen.view, 'summary');
+  assert.equal(totals.total, '2');
+  assert.equal(totals.correct, '2');
+  assert.equal(app.guide, undefined);
+  assert.deepEqual(app.sessionSteps.map((s) => [s.name, s.correct, s.total]), [['Words', 1, 1], ['Grammar', 0, 0], ['Review', 1, 1]]);
+  assert.equal(requests.filter((url) => url === '/ui/api/summary').length, 1);
+});
+
+test('leaving a short session mid-step reports the steps answered so far', async t => {
+  let totals;
+  const app = await controller(t, (url, body) => {
+    if (url === '/ui/api/answer') return { payload: result(false, body.get('picked')) };
+    if (url === '/ui/api/summary') {
+      totals = Object.fromEntries([...body].filter(([key]) => key !== 'miss_kind' && key !== 'miss_direction'));
+      return { payload: summary };
+    }
+    return { payload: { view: 'quiz', data: question } };
+  });
+  const step = (name, count) => ({ name, href: '/ui/quiz?kind=kana', count, correct: 0, total: 0, misses: [] });
+  await app.startSession([step('Words', 3), step('Review', 3)]);
+  await app.answer('い');
+  await app.back();
+  assert.equal(app.screen.view, 'summary');
+  assert.equal(totals.total, '1');
+  assert.equal(totals.miss_key, 'あ');
+  assert.deepEqual(app.sessionSteps.map((s) => s.total), [1, 0]);
+  await app.start('/ui/quiz?kind=kana');
+  assert.equal(app.sessionSteps, undefined);
+});

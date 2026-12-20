@@ -67,6 +67,9 @@
 {/snippet}
 
 <div class="quiz" class:answered={!!result && !writing}>
+  {#if app.guide && app.guide.index < app.guide.steps.length}
+    <p class="session-step">{app.t('quiz.sessionStep', { step: app.guide.index + 1, steps: app.guide.steps.length, name: app.guide.steps[app.guide.index].name })}</p>
+  {/if}
   <p class="kicker">{kicker}</p>
   <label class="round-auto toggle">
     <span>{app.t('quiz.autoNext')} <small class="muted">{app.prefs.autoNext ? app.t('quiz.autoNextOn') : app.t('quiz.autoNextOff')}</small></span>

@@ -104,6 +104,24 @@ Japanese voice.
 
 The home page keeps one main button: the next step of today's plan.
 
+### Short session
+
+When the plan's next step is a drill, the main button starts a short
+session. It runs the plan's open drill steps one after another without a stop
+on the home page: with a textbook, the lesson's words, grammar, sentences and
+word order, then up to five due reviews. A session asks at most 20 first
+attempts, so a beginner finishes in a few minutes; a step that does not fit
+waits for the next session. The question screen names the step, such as
+"Step 2 of 4: Grammar". A step with nothing to ask when it comes up is passed
+over.
+
+The session ends in one summary that scores each step and lists every missed
+item once. Shadowing, speaking missions and conversation are pages of their
+own, so they stay in today's plan under the summary. Leaving mid-session shows
+the summary of what was answered. Closing the app keeps the session, and the
+home page offers to pick it up, even between two steps. Each step row of the
+plan still starts that step alone.
+
 The home page's focus is a textbook or a JLPT word list. Imported textbooks
 are listed first, and the first of them is the focus until the learner picks
 another; the N5 and N4 word lists follow as background lists. Importing a

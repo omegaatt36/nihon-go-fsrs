@@ -3,6 +3,7 @@
 // graded and scheduled by the server as they happen; only the round's own
 // bookkeeping (score, misses, pending retries) lives here.
 
+import { type Guide, isGuide } from './guided-session.ts';
 import type { Miss, SessionState } from './session.ts';
 
 export interface RoundSnapshot {
@@ -17,6 +18,8 @@ export interface RoundSnapshot {
   skipped: string[];
   /** The local day the round was last answered; a round left on an earlier day is dropped. */
   day: string;
+  /** Set when the round is one step of a short session. */
+  guide?: Guide;
 }
 
 const PREFIX = 'nihongo_round_v1:';
@@ -51,7 +54,9 @@ export function loadRound(account: string, today = localDay()): RoundSnapshot | 
   } catch {
     return undefined;
   }
-  if (!isRound(stored) || stored.day !== today || stored.session.total < 1) return undefined;
+  if (!isRound(stored) || stored.day !== today) return undefined;
+  // A short session that has finished a step is worth picking up before its next step's first answer.
+  if (stored.session.total < 1 && !(stored.guide && stored.guide.index > 0)) return undefined;
   return stored;
 }
 
@@ -66,6 +71,7 @@ function isRound(value: unknown): value is RoundSnapshot {
   if (!isRecord(value) || typeof value.href !== 'string' || !value.href.startsWith('/ui/') || typeof value.day !== 'string') return false;
   if (value.limit !== undefined && !isCount(value.limit)) return false;
   if (value.url !== undefined && typeof value.url !== 'string') return false;
+  if (value.guide !== undefined && !isGuide(value.guide)) return false;
   if (!isStrings(value.skipped)) return false;
   const s = value.session;
   if (!isRecord(s) || !isCount(s.total) || !isCount(s.correct) || !isCount(s.streak) || !isCount(s.answers) || s.correct > s.total) return false;

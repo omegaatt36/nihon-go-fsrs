@@ -56,3 +56,17 @@ test('a round from an earlier day, an empty round or a damaged entry is not offe
 test('the day is the learner’s local calendar day', () => {
   assert.equal(localDay(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
 });
+
+test('a short session between steps comes back before its next answer', () => {
+  const step = { name: 'Words', href: '/ui/quiz?kind=vocab', count: 5, correct: 4, total: 5, misses: [] };
+  const empty = { total: 0, correct: 0, streak: 0, answers: 0, misses: [], queue: [], retried: [] };
+  withStorage(memoryStorage(), () => {
+    const between = round({ session: empty, guide: { steps: [step, { ...step, name: 'Grammar', correct: 0, total: 0 }], index: 1 } });
+    saveRound('42', between);
+    assert.deepEqual(loadRound('42', '2026-12-17'), between);
+    saveRound('42', round({ session: empty, guide: { steps: [step], index: 0 } }));
+    assert.equal(loadRound('42', '2026-12-17'), undefined);
+    saveRound('42', round({ guide: { steps: [], index: 0 } }));
+    assert.equal(loadRound('42', '2026-12-17'), undefined);
+  });
+});
