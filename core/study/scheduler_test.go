@@ -1,0 +1,359 @@
+package study
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/open-spaced-repetition/go-fsrs/v4"
+)
+
+const (
+	plainKind   ItemKind = "plain"
+	orderedKind ItemKind = "ordered"
+	markedKind  ItemKind = "marked"
+	ratedKind   ItemKind = "rated"
+)
+
+// testPolicy exercises every policy knob with kinds no study app uses.
+var testPolicy = Policy{
+	MarkedKinds:        map[ItemKind]bool{markedKind: true},
+	KnownMark:          "known",
+	WeakMark:           "weak",
+	WeakWeight:         4,
+	OrderedKinds:       map[ItemKind]bool{orderedKind: true},
+	RolloutDirections:  map[ItemKind]map[string]bool{plainKind: {"rollout": true}},
+	RolloutDailyStarts: 3,
+	SelfRatedKinds:     map[ItemKind]bool{ratedKind: true},
+}
+
+type cardID struct {
+	userID    int64
+	kind      ItemKind
+	direction string
+	itemKey   string
+}
+
+// stubSchedulerStore keeps cards in a map and answers the queue reads from
+// the fields a test sets.
+type stubSchedulerStore struct {
+	cards map[cardID]Progress
+
+	due        []Progress
+	dueErr     error
+	dueAcross  []Progress
+	seen       map[string]struct{}
+	introduced map[string]struct{}
+	// noSlots makes IntroduceItem refuse every unmet item, as a spent daily plan does.
+	noSlots bool
+	// introducedCalls records every key IntroduceItem admitted.
+	introducedCalls []string
+	plan            DailyPlan
+	marks           map[string]string
+	activeDays      int
+}
+
+var _ SchedulerStore = (*stubSchedulerStore)(nil)
+
+func newStubSchedulerStore() *stubSchedulerStore {
+	return &stubSchedulerStore{cards: map[cardID]Progress{}}
+}
+
+func (s *stubSchedulerStore) Get(_ context.Context, userID int64, kind ItemKind, direction, itemKey string) (Progress, bool, error) {
+	p, ok := s.cards[cardID{userID, kind, direction, itemKey}]
+	return p, ok, nil
+}
+
+func (s *stubSchedulerStore) Upsert(_ context.Context, p Progress) error {
+	s.cards[cardID{p.UserID, p.ItemKind, p.Direction, p.ItemKey}] = p
+	return nil
+}
+
+func (s *stubSchedulerStore) RecordActivityDay(context.Context, int64, time.Time) error {
+	s.activeDays++
+	return nil
+}
+
+func (s *stubSchedulerStore) Due(context.Context, int64, ItemKind, string, time.Time, int) ([]Progress, error) {
+	return s.due, s.dueErr
+}
+
+func (s *stubSchedulerStore) SeenKeys(context.Context, int64, ItemKind, string) (map[string]struct{}, error) {
+	return s.seen, nil
+}
+
+func (s *stubSchedulerStore) DueAcrossKinds(_ context.Context, _ int64, _ time.Time, limit int) ([]Progress, error) {
+	return s.dueAcross[:min(limit, len(s.dueAcross))], nil
+}
+
+func (s *stubSchedulerStore) DailyPlan(context.Context, int64, time.Time) (DailyPlan, error) {
+	return s.plan, nil
+}
+
+func (s *stubSchedulerStore) SaveDailyPlan(context.Context, int64, DailyPlan) error { return nil }
+
+func (s *stubSchedulerStore) InitializeDailyPlan(context.Context, int64, string) error { return nil }
+
+func (s *stubSchedulerStore) IntroduceItem(_ context.Context, _ int64, _ ItemKind, itemKey string, _ time.Time) (bool, error) {
+	if s.noSlots {
+		return false, nil
+	}
+	s.introducedCalls = append(s.introducedCalls, itemKey)
+	return true, nil
+}
+
+func (s *stubSchedulerStore) IntroducedKeys(context.Context, int64, ItemKind) (map[string]struct{}, error) {
+	return s.introduced, nil
+}
+
+func (s *stubSchedulerStore) MarksFor(context.Context, int64) (map[string]string, error) {
+	return s.marks, nil
+}
+
+// historyStore adds the answer history that rollouts count starts from.
+type historyStore struct {
+	*stubSchedulerStore
+	answers []AnswerRecord
+}
+
+func (s historyStore) AnswersSince(context.Context, int64, time.Time) ([]AnswerRecord, error) {
+	return s.answers, nil
+}
+
+func seededScheduler(store SchedulerStore) *Scheduler {
+	return NewScheduler(store, testPolicy, WithRand(rand.New(rand.NewPCG(5, 6))))
+}
+
+func TestNilSchedulerPicksFromThePool(t *testing.T) {
+	keys := []string{"a", "b", "c"}
+	var nilScheduler *Scheduler
+	for name, s := range map[string]*Scheduler{"nil scheduler": nilScheduler, "no store": NewScheduler(nil, testPolicy)} {
+		if got := s.NextKey(t.Context(), 1, plainKind, "forward", keys, testNow); !slices.Contains(keys, got) {
+			t.Errorf("%s: NextKey = %q, want one of %v", name, got, keys)
+		}
+		if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "a", true, InputChoice, testNow, AnswerAttempt{}); err != nil {
+			t.Errorf("%s: RecordAnswer = %v, want no error", name, err)
+		}
+		if _, ok, err := s.NextDue(t.Context(), 1, testNow); ok || err != nil {
+			t.Errorf("%s: NextDue = ok %v, err %v, want an empty queue", name, ok, err)
+		}
+	}
+}
+
+func TestPickDue(t *testing.T) {
+	allowed := map[string]struct{}{"due1": {}, "due2": {}}
+	tests := []struct {
+		name   string
+		store  *stubSchedulerStore
+		want   string
+		wantOK bool
+	}{
+		{"most overdue inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}, {ItemKey: "due1"}, {ItemKey: "due2"}}}, "due1", true},
+		{"nothing due inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}}}, "", false},
+		{"store error", &stubSchedulerStore{dueErr: errors.New("boom")}, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key, ok := seededScheduler(tt.store).pickDue(t.Context(), 1, plainKind, "forward", allowed, nil, testNow)
+			if key != tt.want || ok != tt.wantOK {
+				t.Errorf("pickDue = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
+// A weak item weighs WeakWeight against a due peer's 1, so it comes up more often.
+func TestPickDueFavorsWeakItems(t *testing.T) {
+	s := seededScheduler(&stubSchedulerStore{due: []Progress{{ItemKey: "plain"}, {ItemKey: "hard"}}})
+	allowed := map[string]struct{}{"plain": {}, "hard": {}}
+	weak := map[string]struct{}{"hard": {}}
+	picks := map[string]int{}
+	for range 1000 {
+		key, ok := s.pickDue(t.Context(), 1, markedKind, "forward", allowed, weak, testNow)
+		if !ok {
+			t.Fatal("pickDue ok = false, want true")
+		}
+		picks[key]++
+	}
+	if picks["hard"] < 2*picks["plain"] {
+		t.Errorf("weak item picked %d times against %d, want it well ahead", picks["hard"], picks["plain"])
+	}
+}
+
+func TestPickNew(t *testing.T) {
+	tests := []struct {
+		name       string
+		store      *stubSchedulerStore
+		kind       ItemKind
+		pool       []string
+		seen       map[string]struct{}
+		want       string
+		wantOK     bool
+		wantSlotOn string
+	}{
+		{"an unseen item takes a slot", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "b", true, "b"},
+		{"an ordered kind starts at the top", &stubSchedulerStore{}, orderedKind, []string{"1", "2", "3"}, nil, "1", true, "1"},
+		{"met items of an ordered kind keep the order", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"3": {}, "2": {}}}, orderedKind, []string{"1", "2", "3"}, nil, "2", true, ""},
+		{"every item seen", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}, "b": {}}, "", false, ""},
+		{"no slot left", &stubSchedulerStore{noSlots: true}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "", false, ""},
+		{"a met item goes first and is free", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"c": {}}}, plainKind, []string{"a", "b", "c"}, map[string]struct{}{"a": {}}, "c", true, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key, ok := seededScheduler(tt.store).pickNew(t.Context(), 1, tt.kind, "forward", tt.pool, tt.seen, testNow)
+			if key != tt.want || ok != tt.wantOK {
+				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			}
+			if tt.wantSlotOn != "" && !slices.Equal(tt.store.introducedCalls, []string{tt.wantSlotOn}) {
+				t.Errorf("IntroduceItem calls = %v, want [%s]", tt.store.introducedCalls, tt.wantSlotOn)
+			}
+		})
+	}
+}
+
+// Met items start in a rollout direction only RolloutDailyStarts a
+// learner-local day; after that a new item needs a daily-plan slot again.
+func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
+	taipei, err := time.LoadLocation("Asia/Taipei")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 2, 9, 0, 0, 0, taipei)
+	started := func(n int, direction string) []AnswerRecord {
+		out := make([]AnswerRecord, n)
+		for i := range out {
+			out[i] = AnswerRecord{ItemKind: plainKind, ItemKey: fmt.Sprintf("w%d", i), Direction: direction, AnsweredAt: now, IsNew: true}
+		}
+		return out
+	}
+	tests := []struct {
+		name      string
+		answers   []AnswerRecord
+		direction string
+		want      string
+		wantOK    bool
+	}{
+		{"a met item starts while today's starts last", started(testPolicy.RolloutDailyStarts-1, "rollout"), "rollout", "met", true},
+		{"spent starts leave only a slotted new item", started(testPolicy.RolloutDailyStarts, "rollout"), "rollout", "", false},
+		{"other directions do not spend the starts", started(testPolicy.RolloutDailyStarts, "other"), "rollout", "met", true},
+		{"a direction without a rollout is never limited", started(testPolicy.RolloutDailyStarts, "forward"), "forward", "met", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := historyStore{
+				stubSchedulerStore: &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"met": {}}, plan: DailyPlan{Timezone: "Asia/Taipei"}},
+				answers:            tt.answers,
+			}
+			key, ok := seededScheduler(store).pickNew(t.Context(), 1, plainKind, tt.direction, []string{"met", "unmet"}, nil, now)
+			if key != tt.want || ok != tt.wantOK {
+				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
+// A known mark takes an item of a marked kind out of the pool and the mixed
+// queue; the same mark on another kind changes nothing.
+func TestKnownMarksApplyOnlyToMarkedKinds(t *testing.T) {
+	store := &stubSchedulerStore{marks: map[string]string{"k": "known"}}
+	s := seededScheduler(store)
+	if got := s.NextKey(t.Context(), 1, markedKind, "forward", []string{"k"}, testNow); got != "" {
+		t.Errorf("NextKey(marked kind, known item) = %q, want nothing", got)
+	}
+	store.seen = map[string]struct{}{"k": {}}
+	if got := s.NextKey(t.Context(), 1, plainKind, "forward", []string{"k"}, testNow); got != "k" {
+		t.Errorf("NextKey(plain kind, known item) = %q, want k", got)
+	}
+
+	store.dueAcross = []Progress{
+		{ItemKind: markedKind, Direction: "forward", ItemKey: "k"},
+		{ItemKind: plainKind, Direction: "forward", ItemKey: "k"},
+	}
+	item, ok, err := s.NextDue(t.Context(), 1, testNow)
+	if err != nil || !ok || item.Kind != plainKind {
+		t.Errorf("NextDue = %+v, ok %v, err %v, want the plain row", item, ok, err)
+	}
+}
+
+func TestAnswerWithRequestIDRequiresAtomicRecording(t *testing.T) {
+	store := newStubSchedulerStore()
+	err := seededScheduler(store).RecordAnswer(t.Context(), 1, plainKind, "forward", "sample", false, InputChoice, testNow, AnswerAttempt{ID: "retry"})
+	if !errors.Is(err, errors.ErrUnsupported) || len(store.cards) != 0 {
+		t.Fatalf("unsupported request changed progress or returned the wrong error: cards=%v err=%v", store.cards, err)
+	}
+}
+
+// Regression pin: rows once keyed without direction, so a miss in one
+// direction reset the memory built up in another.
+func TestRecordAnswerDirectionsAccumulateIndependently(t *testing.T) {
+	store := newStubSchedulerStore()
+	s := seededScheduler(store)
+	ctx := t.Context()
+	now := testNow
+	for i := range 3 {
+		if err := s.RecordAnswer(ctx, 1, plainKind, "forward", "item", true, InputType, now, AnswerAttempt{}); err != nil {
+			t.Fatalf("answer #%d: %v", i, err)
+		}
+		now = store.cards[cardID{1, plainKind, "forward", "item"}].DueAt
+	}
+	if err := s.RecordAnswer(ctx, 1, plainKind, "backward", "item", false, InputType, now, AnswerAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+
+	forward := store.cards[cardID{1, plainKind, "forward", "item"}]
+	if forward.State != fsrs.Review || forward.Correct != 3 || forward.Wrong != 0 {
+		t.Errorf("forward = %v %d/%d, want Review 3/0", forward.State, forward.Correct, forward.Wrong)
+	}
+	backward := store.cards[cardID{1, plainKind, "backward", "item"}]
+	if backward.State != fsrs.Learning || backward.Correct != 0 || backward.Wrong != 1 {
+		t.Errorf("backward = %v %d/%d, want Learning 0/1", backward.State, backward.Correct, backward.Wrong)
+	}
+	if store.activeDays != 4 {
+		t.Errorf("activity days recorded %d times, want once per answer", store.activeDays)
+	}
+}
+
+// A right answer before the card is due is extra practice: it does not move
+// the card further away.
+func TestRecordAnswerEarlyPracticeKeepsTheSchedule(t *testing.T) {
+	store := newStubSchedulerStore()
+	s := seededScheduler(store)
+	if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "item", true, InputChoice, testNow, AnswerAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+	first := store.cards[cardID{1, plainKind, "forward", "item"}]
+	if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "item", true, InputChoice, testNow.Add(time.Second), AnswerAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.cards[cardID{1, plainKind, "forward", "item"}]; got != first {
+		t.Errorf("early practice changed the card: %+v, want %+v", got, first)
+	}
+}
+
+// A self-rated kind takes the rating from Picked, so "again" counts as a miss
+// even though the answer is marked right.
+func TestRecordAnswerSelfRatedKindUsesTheRating(t *testing.T) {
+	store := newStubSchedulerStore()
+	s := seededScheduler(store)
+	if err := s.RecordAnswer(t.Context(), 1, ratedKind, "repeat", "line", true, InputChoice, testNow, AnswerAttempt{Picked: "again"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.cards[cardID{1, ratedKind, "repeat", "line"}]; got.Wrong != 1 {
+		t.Errorf("self-rated again = %d/%d, want a miss", got.Correct, got.Wrong)
+	}
+}
+
+func TestParseTimezoneRefusesTheServerZone(t *testing.T) {
+	for _, name := range []string{"", "Local", "Nowhere/City"} {
+		if _, err := ParseTimezone(name); err == nil {
+			t.Errorf("ParseTimezone(%q) = nil error, want an error", name)
+		}
+	}
+	if loc, err := ParseTimezone("Asia/Taipei"); err != nil || loc.String() != "Asia/Taipei" {
+		t.Errorf("ParseTimezone(Asia/Taipei) = %v, %v", loc, err)
+	}
+}

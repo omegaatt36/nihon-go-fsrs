@@ -16,21 +16,24 @@ and retention bands.
 
 `study.Progress` keeps the learner, item key, drill kind and direction, and
 converts drill answers and shadowing ratings to FSRS ratings.
-The practice scheduler selects the next item and applies daily limits.
+`study.Scheduler` selects the next item, applies daily limits and records
+answers. Each study language gives it a `study.Policy`; the Japanese one
+lives in `internal/service/practice`.
 
 The shared core grows under `core/` in this repository, as GPUI grew inside
 the Zed repository. Its packages are public and may import only the standard
 library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
 moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
-history, the daily plan and the progress store interface), `core/mcp` (the
+history, the daily plan, the scheduler and the progress store interface), `core/mcp` (the
 MCP server), `core/otp` (sign-in codes) and `core/coordinator` (server
 lifecycle).
 
 ## Storage contracts
 
-`study.ProgressRepository` keeps its existing methods. The scheduler uses the
-full interface for the app. Smaller consumers can use these contracts.
+`study.ProgressRepository` keeps its existing methods for the app. The
+scheduler needs only `study.SchedulerStore`: `CardStore`, `QueueReader`,
+`DailyPlanStore` and `MarksFor`. Smaller consumers can use these contracts.
 
 | Consumer | Contract |
 |---|---|
@@ -108,7 +111,9 @@ These checks pass today:
 - `core/second_app_test.go` builds a small app that is neither Japanese nor
   this app, using only the public core packages. It keeps its own cards
   behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
-  back soon, a longer gap after a right answer and a due-order queue.
+  back soon, a longer gap after a right answer and a due-order queue. It also
+  lets `study.Scheduler` pick its questions, with new cards held to its daily
+  plan and a missed card back in the review queue.
 - The English prototype runs on the same scheduler, storage and web
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
@@ -119,16 +124,15 @@ depend on the Japanese app:
 
 | Package | Why it cannot move as it is |
 |---|---|
-| `internal/service/practice` | The scheduler uses Japanese word marks, word directions and drill kinds. |
+| `internal/service/practice` | The question engines and drill pickers build Japanese questions. The scheduler itself is in `core/study`. |
 | `internal/app/webapp` | The shared pages sit beside the Japanese drill views and reading. |
 | `internal/domain` | Courses, study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Reads courses through `internal/domain`. |
 
-Publishing `core/` now would give a second app FSRS cards and the storage
-contracts, but each app would write its own scheduler, daily limits and
-answer receipts. Moving the scheduler's general part into `core/study`
-first would let a second app reuse them. Splitting the module stays a
-separate decision.
+Publishing `core/` now would give a second app FSRS cards, the storage
+contracts and the scheduler with its daily limits and answer receipts. Each
+app would still write its own web interface and SQLite store. Splitting the
+module stays a separate decision.
 
 ## Constraints
 

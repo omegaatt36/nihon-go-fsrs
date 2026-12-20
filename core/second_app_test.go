@@ -17,17 +17,21 @@ import (
 type flagApp struct {
 	cards  map[string]study.Progress
 	active map[time.Time]bool
+	// met holds the flags the daily plan let in, newLimit of them a day.
+	met      map[string]bool
+	newLimit int
 }
 
 var (
-	_ study.CardStore   = (*flagApp)(nil)
-	_ study.QueueReader = (*flagApp)(nil)
+	_ study.CardStore      = (*flagApp)(nil)
+	_ study.QueueReader    = (*flagApp)(nil)
+	_ study.SchedulerStore = (*flagApp)(nil)
 )
 
 const flagKind study.ItemKind = "flag"
 
 func newFlagApp() *flagApp {
-	return &flagApp{cards: map[string]study.Progress{}, active: map[time.Time]bool{}}
+	return &flagApp{cards: map[string]study.Progress{}, active: map[time.Time]bool{}, met: map[string]bool{}, newLimit: 2}
 }
 
 func cardID(userID int64, kind study.ItemKind, direction, key string) string {
@@ -72,6 +76,38 @@ func (a *flagApp) SeenKeys(_ context.Context, userID int64, kind study.ItemKind,
 
 func (a *flagApp) DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]study.Progress, error) {
 	return a.Due(ctx, userID, flagKind, "to_country", now, limit)
+}
+
+func (a *flagApp) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan, error) {
+	return study.DailyPlan{NewLimit: a.newLimit, Timezone: "UTC", Introduced: len(a.met)}, nil
+}
+
+func (a *flagApp) SaveDailyPlan(_ context.Context, _ int64, p study.DailyPlan) error {
+	a.newLimit = p.NewLimit
+	return nil
+}
+
+func (a *flagApp) InitializeDailyPlan(context.Context, int64, string) error { return nil }
+
+func (a *flagApp) IntroduceItem(_ context.Context, _ int64, _ study.ItemKind, itemKey string, _ time.Time) (bool, error) {
+	if len(a.met) >= a.newLimit {
+		return false, nil
+	}
+	a.met[itemKey] = true
+	return true, nil
+}
+
+func (a *flagApp) IntroducedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
+	keys := map[string]struct{}{}
+	for k := range a.met {
+		keys[k] = struct{}{}
+	}
+	return keys, nil
+}
+
+// MarksFor reports no marks: the flag app has none.
+func (a *flagApp) MarksFor(context.Context, int64) (map[string]string, error) {
+	return nil, nil
 }
 
 // answer records one answer the way the app would: read the card, advance
@@ -133,5 +169,39 @@ func TestASecondAppStudiesWithTheCoreAlone(t *testing.T) {
 	}
 	if seen, _ := app.SeenKeys(t.Context(), 1, flagKind, "to_country"); len(seen) != 2 || len(app.active) != 1 {
 		t.Errorf("seen %v and %d active days, want both flags on one day", seen, len(app.active))
+	}
+}
+
+// A second app can also let the core scheduler choose what to ask: new flags
+// only as far as the daily plan allows, and a missed flag back in the review
+// queue once it is due.
+func TestASecondAppSchedulesWithTheCore(t *testing.T) {
+	app := newFlagApp()
+	scheduler := study.NewScheduler(app, study.Policy{})
+	ctx := t.Context()
+	start := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	flags := []string{"blue-white-red", "red-white-red", "green-white-red"}
+
+	// Each round leaves out the flags already asked, so only new ones can come up.
+	var asked []string
+	for range flags {
+		pool := slices.DeleteFunc(slices.Clone(flags), func(k string) bool { return slices.Contains(asked, k) })
+		key := scheduler.NextKey(ctx, 1, flagKind, "to_country", pool, start)
+		if key == "" {
+			break
+		}
+		asked = append(asked, key)
+		if err := scheduler.RecordAnswer(ctx, 1, flagKind, "to_country", key, key != "red-white-red", study.InputChoice, start, study.AnswerAttempt{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(asked) != app.newLimit || len(app.cards) != app.newLimit {
+		t.Fatalf("asked %v and met %v, want new flags only up to the daily limit of %d", asked, app.met, app.newLimit)
+	}
+
+	later := start.Add(30 * 24 * time.Hour)
+	item, ok, err := scheduler.NextDue(ctx, 1, later)
+	if err != nil || !ok || item.Kind != flagKind || !app.met[item.ItemKey] {
+		t.Fatalf("NextDue = %+v, ok %v, err %v, want a flag the learner met", item, ok, err)
 	}
 }

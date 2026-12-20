@@ -25,7 +25,7 @@ core/mcp            ── stateless Model Context Protocol server the webapp mo
 internal/app/bot    ── Telegram bot: /start, /otp, reminders
       │
       ▼
-internal/service/practice     ── question engines and the FSRS scheduler
+internal/service/practice     ── question engines and the Japanese scheduler policy
 internal/service/datapack     ── loads a Data Pack into a domain.Catalog
 internal/service/courseimport ── imports textbook files at start-up
 internal/service/reading      ── graded passages and RSS feeds with furigana
@@ -57,7 +57,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |
-| `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the scheduler, the daily plan, the mock test and Live mission ranking |
+| `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the drill pickers and the Japanese policy for `study.Scheduler`, the daily plan, the mock test and Live mission ranking |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
@@ -117,7 +117,14 @@ order of work and the English course used to test the design.
 It accepts card state, a rating and a timestamp. `core/study` holds
 `Progress`, which keeps the learner, drill, item key and direction, and maps
 drill answers and shadow ratings to FSRS ratings. It also holds `ItemKind`,
-the answer history, the daily plan and the `ProgressRepository` interface.
+the answer history, the daily plan, the `ProgressRepository` interface and
+`study.Scheduler`, which picks the next item and records answers. A study
+language changes the scheduler only through `study.Policy`: which kinds take
+word marks and how much a weak mark weighs, which kinds introduce new items
+in pool order, which directions start a few a day and which kinds rate
+themselves. `practice.Scheduler` wraps it with the Japanese policy (marks on
+vocabulary, kana in table order, listening to a word rolling out ten a day,
+shadowing self-rated) and keeps the drill pickers and progress reads.
 Each app names its own drill kinds: `domain` declares the Japanese ones and
 `domain.ItemKinds`.
 
@@ -130,7 +137,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | Likely upstream (language-independent) | Stays downstream (Japanese) |
 |---|---|
 | FSRS cards, `ItemKind`, answer history, streaks, forecasts (`core/study`) | Kana tables, romaji, okurigana, furigana and ruby |
-| `practice.Scheduler` and its due, new and seen buckets | Verb, adjective and counter rules |
+| `study.Scheduler` and its due, new and seen buckets (`core/study`) | Verb, adjective and counter rules |
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course import (JSON, CSV, TSV), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
@@ -196,8 +203,7 @@ the review queue on the same scheduler and store.
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
-- `domain.ItemKinds` is a fixed list, and the scheduler still selects new
-  kana in teaching order by checking the drill kind.
+- `domain.ItemKinds` is a fixed list.
 - `domain.Catalog` holds every content type in one struct.
 - The web handlers and the frontend have one file or view per drill, and
   only the sentence and cloze drills are in the web drill registry so far.

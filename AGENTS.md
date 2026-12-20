@@ -62,7 +62,7 @@ Pragmatic clean layering; dependency direction points inward only:
 - `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
 - `internal/app/bot` — Telegram bot layer (start button, reminders, admin).
 - `internal/service/practice` — question engines (`BuildQuizzes(*domain.Catalog)`)
-  + due/new/random FSRS scheduler.
+  + the Japanese policy for the core due/new/seen scheduler (`study.Scheduler`).
 - `internal/service/datapack` — loads optional external Data Pack JSON files into
   `*domain.Catalog` and extra `reading.Source` definitions.
 - `internal/service/courseimport` — imports textbook course files from
@@ -77,7 +77,8 @@ Pragmatic clean layering; dependency direction points inward only:
   sqlc-generated.
 - `core/` — public packages with nothing Japanese or app-specific in them, the
   start of the shared upstream core: `learning` (FSRS cards), `study`
-  (`Progress`, `ItemKind`, answer history, daily plan, `ProgressRepository`), `mcp` (Model
+  (`Progress`, `ItemKind`, answer history, daily plan, `ProgressRepository`, the
+  scheduler `Scheduler` and its `Policy`), `mcp` (Model
   Context Protocol server), `otp` (one-time sign-in codes) and `coordinator`
   (starts/stops the Mini App server and bot together).
 

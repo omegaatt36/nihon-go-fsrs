@@ -6,47 +6,52 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// dueWeight and newWeight set the odds NextKey rolls between the due/new/seen buckets;
-// the remaining 0.15 goes to the seen bucket. A bucket with nothing to offer falls
-// through to the others, so a drill only runs dry when nothing at all is eligible.
-const (
-	dueWeight = 0.60
-	newWeight = 0.25
-)
+// japanesePolicy is what the Japanese app adds to the core scheduler.
+var japanesePolicy = study.Policy{
+	// Marks only exist for vocabulary; other kinds keep their pools untouched.
+	MarkedKinds: map[study.ItemKind]bool{domain.ItemVocab: true},
+	KnownMark:   domain.MarkKnown,
+	WeakMark:    domain.MarkWeak,
+	WeakWeight:  domain.WeakWeightFactor,
+	// Kana follow the pool's table order (あいうえお before dakuon, yoon and
+	// loanword sounds) because beginners learn them in that sequence.
+	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true},
+	// Listening to a word was added after learners knew words by the hundred.
+	RolloutDirections:  map[study.ItemKind]map[string]bool{domain.ItemVocab: {string(domain.WordListeningWord): true}},
+	RolloutDailyStarts: 10,
+	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},
+}
 
-// dueScanLimit bounds how many due rows pickDue reads before intersecting the caller's pool.
-// It exceeds the largest practice set (~1300 vocab words), so the most overdue item is never missed.
-const dueScanLimit = 2000
-
-// dueAcrossKindsLimit bounds how many rows NextDue requests. Rows behind the head matter because the
-// head key may no longer resolve in any drill pool (stale progress after a data change).
-const dueAcrossKindsLimit = 10
-
-// Scheduler picks which item to quiz next, biasing toward due and never-seen items over pure chance.
-// A nil Scheduler (or nil repository) falls back to uniform random selection, so quizzes work without a database.
+// Scheduler picks which item to quiz next with the core scheduler and the
+// Japanese policy, and serves the progress reads the app shows. A nil
+// Scheduler (or nil repository) falls back to uniform random selection, so
+// quizzes work without a database.
 type Scheduler struct {
-	repo study.ProgressRepository
-	rng  *rand.Rand
-	// rngMu guards rng: *rand.Rand is not safe for concurrent use, and one
-	// Scheduler serves every request goroutine via the Picker constructors.
-	rngMu sync.Mutex
+	repo   study.ProgressRepository
+	engine *study.Scheduler
 }
 
 // NewScheduler builds a Scheduler backed by repo.
 func NewScheduler(repo study.ProgressRepository) *Scheduler {
-	return newSchedulerWithRand(repo, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy)}
 }
 
 // newSchedulerWithRand is the test seam for injecting a deterministic source.
 func newSchedulerWithRand(repo study.ProgressRepository, rng *rand.Rand) *Scheduler {
-	return &Scheduler{repo: repo, rng: rng}
+	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy, study.WithRand(rng))}
+}
+
+func (s *Scheduler) core() *study.Scheduler {
+	if s == nil {
+		return nil
+	}
+	return s.engine
 }
 
 // marks returns the user's word marks, degrading to no marks on error so a
@@ -62,299 +67,49 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 }
 
 // NextKey returns the ItemKey to quiz next from the caller's filtered pool, or ""
-// when nothing in it is eligible: nothing is due or was seen before in direction,
-// and the daily plan has no new-item slot left. direction scopes due/seen lookups.
-// Vocabulary pools additionally honor word marks: known-marked keys are removed
-// from selection entirely, weak-marked keys get extra due-bucket weight.
+// when nothing in it is eligible (see study.Scheduler.NextKey). Vocabulary pools
+// honor word marks: known words leave the pool, weak words weigh more among the
+// due ones.
 func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) string {
-	if len(allKeys) == 0 {
-		return ""
-	}
-	if s == nil || s.repo == nil {
-		return allKeys[rand.IntN(len(allKeys))]
-	}
-
-	// Marks only exist for vocabulary; other kinds keep their pools untouched.
-	var weak map[string]struct{}
-	if domain.KnownExcludes(kind) {
-		marks := s.marks(ctx, userID)
-		kept := make([]string, 0, len(allKeys))
-		for _, k := range allKeys {
-			switch marks[k] {
-			case domain.MarkKnown:
-				continue
-			case domain.MarkWeak:
-				if weak == nil {
-					weak = make(map[string]struct{})
-				}
-				weak[k] = struct{}{}
-			}
-			kept = append(kept, k)
-		}
-		if len(kept) == 0 {
-			return ""
-		}
-		allKeys = kept
-	}
-
-	allowed := make(map[string]struct{}, len(allKeys))
-	for _, k := range allKeys {
-		allowed[k] = struct{}{}
-	}
-	seen, err := s.repo.SeenKeys(ctx, userID, kind, direction)
-	if err != nil {
-		return ""
-	}
-
-	due := func() (string, bool) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
-	fresh := func() (string, bool) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, now) }
-	again := func() (string, bool) { return s.pickSeen(allKeys, seen) }
-	var order [3]func() (string, bool)
-	switch roll := s.randFloat64(); {
-	case roll < dueWeight:
-		order = [3]func() (string, bool){due, fresh, again}
-	case roll < dueWeight+newWeight:
-		order = [3]func() (string, bool){fresh, again, due}
-	default:
-		order = [3]func() (string, bool){again, due, fresh}
-	}
-	for _, pick := range order {
-		if key, ok := pick(); ok {
-			return key
-		}
-	}
-	return ""
-}
-
-// pickDue returns the most overdue item in direction that also sits in allowed (repo.Due spans
-// the whole kind). ok=false on repository error or no overlap. When any due candidate is
-// weak-marked, domain.SelectionWeight's priority makes weak keys likelier among the due peers;
-// otherwise the most overdue row wins outright.
-func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind study.ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, bool) {
-	due, err := s.repo.Due(ctx, userID, kind, direction, now, dueScanLimit)
-	if err != nil {
-		return "", false
-	}
-	var candidates []string
-	anyWeak := false
-	for _, p := range due { // already ordered due_at ASC
-		if _, ok := allowed[p.ItemKey]; !ok {
-			continue
-		}
-		candidates = append(candidates, p.ItemKey)
-		if _, ok := weak[p.ItemKey]; ok {
-			anyWeak = true
-		}
-	}
-	if len(candidates) == 0 {
-		return "", false
-	}
-	if !anyWeak || len(candidates) == 1 {
-		return candidates[0], true
-	}
-	total := 0.0
-	for _, k := range candidates {
-		total += domain.SelectionWeight(1, weakMark(weak, k))
-	}
-	r := s.randFloat64() * total
-	for _, k := range candidates {
-		r -= domain.SelectionWeight(1, weakMark(weak, k))
-		if r < 0 {
-			return k, true
-		}
-	}
-	return candidates[len(candidates)-1], true
-}
-
-// weakMark reports the mark pickDue weights an item by: MarkWeak for keys in
-// weak, unmarked otherwise (known keys never reach here — filtered upstream).
-func weakMark(weak map[string]struct{}, key string) string {
-	if _, ok := weak[key]; ok {
-		return domain.MarkWeak
-	}
-	return ""
-}
-
-// pickNew returns an item never answered in this direction. An item the learner
-// already met (another direction, or reserved earlier) costs no daily slot and
-// goes first, unless the direction rolls out gradually and today's starts are
-// spent; otherwise one unseen item must win a slot from the daily plan.
-// Kana follow the pool's table order (あいうえお before dakuon, yoon and loanword
-// sounds) because beginners learn them in that sequence; other kinds pick at random.
-// ok=false on repository error, when every item is seen, or when no slot is left.
-func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
-	introduced, err := s.repo.IntroducedKeys(ctx, userID, kind)
-	if err != nil {
-		return "", false
-	}
-	var met, unmet []string
-	for _, k := range allKeys {
-		if _, ok := seen[k]; ok {
-			continue
-		}
-		if _, ok := introduced[k]; ok {
-			met = append(met, k)
-		} else {
-			unmet = append(unmet, k)
-		}
-	}
-	if len(met) > 0 && s.rolloutLeft(ctx, userID, kind, direction, now) {
-		return s.pickIntro(kind, met), true
-	}
-	if len(unmet) == 0 {
-		return "", false
-	}
-	key := s.pickIntro(kind, unmet)
-	if ok, err := s.repo.IntroduceItem(ctx, userID, kind, key, now); err != nil || !ok {
-		return "", false
-	}
-	return key, true
-}
-
-// rolloutDirections are directions added to items the learner may already
-// know by the hundred. Met items start in them for free, so without a limit
-// the first day would start every one at once and flood the reviews after it.
-var rolloutDirections = map[study.ItemKind]map[string]bool{
-	domain.ItemVocab: {string(domain.WordListeningWord): true},
-}
-
-// rolloutDailyStarts is how many met items a rollout direction may start in
-// one learner-local day, on top of the daily plan's new items.
-const rolloutDailyStarts = 10
-
-// rolloutLeft reports whether direction may start one more met item today.
-// Directions that do not roll out always may. Starts are counted from the
-// answer history, so a repository without history never limits them.
-func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind study.ItemKind, direction string, now time.Time) bool {
-	if !rolloutDirections[kind][direction] {
-		return true
-	}
-	plan, err := s.repo.DailyPlan(ctx, userID, now)
-	if err != nil {
-		return false
-	}
-	loc, err := domain.ParseTimezone(plan.Timezone)
-	if err != nil {
-		return false
-	}
-	local := now.In(loc)
-	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc))
-	if err != nil {
-		return false
-	}
-	started := make(map[string]bool)
-	for _, a := range answers {
-		if a.IsNew && a.ItemKind == kind && a.Direction == direction {
-			started[a.ItemKey] = true
-		}
-	}
-	return len(started) < rolloutDailyStarts
-}
-
-func (s *Scheduler) pickIntro(kind study.ItemKind, keys []string) string {
-	if kind == domain.ItemKana {
-		return keys[0]
-	}
-	return keys[s.randIntN(len(keys))]
-}
-
-// pickSeen returns a uniformly random item already answered in this direction:
-// extra practice that never introduces anything new.
-func (s *Scheduler) pickSeen(allKeys []string, seen map[string]struct{}) (string, bool) {
-	candidates := make([]string, 0, len(seen))
-	for _, k := range allKeys {
-		if _, ok := seen[k]; ok {
-			candidates = append(candidates, k)
-		}
-	}
-	if len(candidates) == 0 {
-		return "", false
-	}
-	return candidates[s.randIntN(len(candidates))], true
+	return s.core().NextKey(ctx, userID, kind, direction, allKeys, now)
 }
 
 // DueItem identifies one (kind, direction, item) triple picked for the mixed 今日の復習 queue.
-// Direction carries the same raw drill-specific string NextKey and RecordAnswer take.
-type DueItem struct {
-	Kind      study.ItemKind
-	Direction string
-	ItemKey   string
-}
+type DueItem = study.DueItem
 
 // NextDue returns the single most-overdue item across every drill and direction, the entry point for 今日の復習.
 // An empty queue returns ok=false and a nil error. There is no random fallback.
 func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (DueItem, bool, error) {
-	return s.NextDueWhere(ctx, userID, now, func(DueItem) bool { return true })
+	return s.core().NextDue(ctx, userID, now)
 }
 
-// NextDueWhere returns the most-overdue row for which resolves reports true, scanning at most
-// an initial dueAcrossKindsLimit window, expanding past stale or excluded rows.
-// Exclusions apply only to this round and never change the learner's progress.
+// NextDueWhere returns the most-overdue row for which resolves reports true,
+// skipping known words and the excluded rows. Exclusions apply only to this
+// round and never change the learner's progress.
 func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) bool, excluded ...DueItem) (DueItem, bool, error) {
-	if s == nil || s.repo == nil || resolves == nil {
-		return DueItem{}, false, nil
-	}
-	skipped := make(map[DueItem]bool, len(excluded))
-	for _, item := range excluded {
-		skipped[item] = true
-	}
-	// already ordered due_at ASC — DueAcrossKinds' contract
-	// Known vocab marks skip the row; weak marks keep normal ordering because a
-	// weak item was reset to due-immediately when marked (no extra boost).
-	var marks map[string]string
-	fetched := false
-	for limit := dueAcrossKindsLimit + len(skipped); ; limit *= 2 {
-		due, err := s.repo.DueAcrossKinds(ctx, userID, now, limit)
-		if err != nil {
-			return DueItem{}, false, fmt.Errorf("load due items: %w", err)
-		}
-		for _, p := range due {
-			if domain.KnownExcludes(p.ItemKind) && !fetched {
-				marks = s.marks(ctx, userID)
-				fetched = true
-			}
-			if domain.KnownExcludes(p.ItemKind) && marks[p.ItemKey] == domain.MarkKnown {
-				continue
-			}
-			item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
-			if !skipped[item] && resolves(item) {
-				return item, true, nil
-			}
-		}
-		if len(due) < limit {
-			return DueItem{}, false, nil
-		}
-	}
+	return s.core().NextDueWhere(ctx, userID, now, resolves, excluded...)
 }
 
-// randFloat64 and randIntN serialize access to rng so concurrent request
-// goroutines never touch the shared *rand.Rand state at the same time.
-func (s *Scheduler) randFloat64() float64 {
-	s.rngMu.Lock()
-	defer s.rngMu.Unlock()
-	return s.rng.Float64()
-}
-
-func (s *Scheduler) randIntN(n int) int {
-	s.rngMu.Lock()
-	defer s.rngMu.Unlock()
-	return s.rng.IntN(n)
-}
-
-// RecordAnswer updates FSRS progress for one answer (see study.Advance).
-// Correct extra practice before the scheduled time cannot graduate a learning
-// step or move a review further away. A miss still triggers relearning.
-// A configured store must implement study.AnswerRecorder for requests with IDs.
+// RecordAnswer updates FSRS progress for one answer (see study.Scheduler.RecordAnswer).
+// A shadowing answer takes its self-rating from the attempt's Picked.
 func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string, correct bool, mode study.InputMode, now time.Time, attempts ...study.AnswerAttempt) error {
-	if s == nil || s.repo == nil {
-		return nil
-	}
 	var attempt study.AnswerAttempt
 	if len(attempts) > 0 {
 		attempt = attempts[0]
 	}
-	card := study.Progress{UserID: userID, ItemKind: kind, Direction: direction, ItemKey: itemKey}
-	return recordAnswer(ctx, s.repo, card, correct, mode, now, attempt)
+	return s.core().RecordAnswer(ctx, userID, kind, direction, itemKey, correct, mode, now, attempt)
+}
+
+// AnswersSince exposes the append-only answer history when the repository
+// supports it. A repository without history yields no rows.
+func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
+	return s.core().AnswersSince(ctx, userID, since)
+}
+
+// DailyAnswers counts answers over the last days learner-local calendar days,
+// oldest first, including days with no answers.
+func (s *Scheduler) DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error) {
+	return s.core().DailyAnswers(ctx, userID, now, days)
 }
 
 func (s *Scheduler) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
@@ -601,5 +356,5 @@ func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) 
 	if s == nil || s.repo == nil {
 		return nil, fmt.Errorf("shadowing progress unavailable")
 	}
-	return s.repo.Due(ctx, userID, domain.ItemShadow, "repeat", now, dueScanLimit)
+	return s.repo.Due(ctx, userID, domain.ItemShadow, "repeat", now, study.DueScanLimit)
 }
