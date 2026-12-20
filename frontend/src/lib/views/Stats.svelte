@@ -45,6 +45,23 @@
       <div><strong>{data.Recall.ThreeDays.Correct}<small> / {data.Recall.ThreeDays.Total}</small></strong><span>{app.t('stats.recall3d')}</span></div>
     </div>
     <p class="hint">{app.t('stats.recallHint')}</p>
+    <h4>{app.t('stats.unaidedTitle')}</h4>
+    {#if data.Recall.UnaidedNextDay.Total || data.Recall.UnaidedThreeDays.Total}
+      <div class="recall">
+        <div><strong>{data.Recall.UnaidedNextDay.Correct}<small> / {data.Recall.UnaidedNextDay.Total}</small></strong><span>{app.t('stats.recall1d')}</span></div>
+        <div><strong>{data.Recall.UnaidedThreeDays.Correct}<small> / {data.Recall.UnaidedThreeDays.Total}</small></strong><span>{app.t('stats.recall3d')}</span></div>
+      </div>
+    {/if}
+    <p class="hint">{app.t('stats.unaidedHint')}</p>
+  </section>
+  {@const kept = data.Recall.Retention}
+  {@const pct = kept.Total ? Math.round((kept.Correct / kept.Total) * 100) : 0}
+  <section class="card">
+    <h3>{app.t('stats.retentionTitle')}</h3>
+    {#if kept.Total}
+      <p class="hero-count"><strong>{pct}%</strong> <small class="muted">{app.t('stats.retentionCount', { correct: kept.Correct, total: kept.Total })}</small></p>
+    {/if}
+    <p class="hint">{kept.Total < 20 ? app.t('stats.retentionFew', { target: data.TargetRetentionPct }) : pct < data.TargetRetentionPct - 5 ? app.t('stats.retentionLow', { target: data.TargetRetentionPct }) : app.t('stats.retentionOnTarget', { target: data.TargetRetentionPct })}</p>
   </section>
 {/if}
 

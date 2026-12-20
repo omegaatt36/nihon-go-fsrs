@@ -429,7 +429,10 @@ export interface StatsData {
   Sections: StatsSection[];
   Forecast: ForecastDay[] | null;
   Forecast30Days: number;
-  Recall: { NextDay: RecallPair; ThreeDays: RecallPair } | null;
+  /** Delayed recall in the last 7 days, the same reviews answered without options, and every scheduled review in the last 30 days. */
+  Recall: { NextDay: RecallPair; ThreeDays: RecallPair; UnaidedNextDay: RecallPair; UnaidedThreeDays: RecallPair; Retention: RecallPair } | null;
+  /** The share of scheduled reviews the schedule aims to keep right. */
+  TargetRetentionPct: number;
   Daily: DailyAnswer[] | null;
   DailyTotal: number;
   DailyAccuracyPct: number;

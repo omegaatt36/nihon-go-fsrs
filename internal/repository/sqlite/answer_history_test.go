@@ -151,3 +151,42 @@ func TestAnswerHistoryRecallAndIsolation(t *testing.T) {
 		t.Fatalf("other user: %+v", other)
 	}
 }
+
+func TestRecallReportSplitsUnaidedRecallAndCountsRetention(t *testing.T) {
+	s := openTestStore(t)
+	ctx := t.Context()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	review := func(key string, at time.Time, gap time.Duration, correct bool, mode study.InputMode) {
+		t.Helper()
+		prev := study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: key, Direction: "kanji_to_reading", LastSeen: at.Add(-gap), DueAt: at}
+		if err := s.Upsert(ctx, prev); err != nil {
+			t.Fatal(err)
+		}
+		next := prev
+		next.LastSeen = at
+		if err := s.RecordAnswer(ctx, prev, next, correct, mode, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := 24 * time.Hour
+	review("typed-next-day", now.Add(-time.Hour), 25*time.Hour, true, study.InputType)
+	review("chosen-next-day", now.Add(-time.Hour), 25*time.Hour, false, study.InputChoice)
+	review("spoken-three-days", now.Add(-2*time.Hour), 4*day, false, study.InputSpoken)
+	review("two-weeks-ago", now.Add(-14*day), 2*day, true, study.InputType)
+	review("two-months-ago", now.Add(-60*day), 2*day, true, study.InputType)
+
+	got, err := s.RecallReport(ctx, 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := study.RecallReport{
+		NextDay:          study.RecallCount{Correct: 1, Total: 2},
+		ThreeDays:        study.RecallCount{Correct: 0, Total: 1},
+		UnaidedNextDay:   study.RecallCount{Correct: 1, Total: 1},
+		UnaidedThreeDays: study.RecallCount{Correct: 0, Total: 1},
+		Retention:        study.RecallCount{Correct: 2, Total: 4},
+	}
+	if got != want {
+		t.Fatalf("report = %+v, want %+v", got, want)
+	}
+}

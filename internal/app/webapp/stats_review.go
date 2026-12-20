@@ -2,12 +2,14 @@ package webapp
 
 import (
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -70,6 +72,8 @@ type statsView struct {
 	Daily            []dailyAnswerView
 	DailyTotal       int
 	DailyAccuracyPct int
+	// TargetRetentionPct is the share of reviews the scheduler aims to keep right.
+	TargetRetentionPct int
 }
 
 func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -95,13 +99,14 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.render(w, r, "stats", statsView{
-		Sections:         sections,
-		Forecast:         forecast,
-		Forecast30Days:   total30,
-		Recall:           recall,
-		Daily:            daily,
-		DailyTotal:       dailyTotal,
-		DailyAccuracyPct: dailyAccuracy,
+		Sections:           sections,
+		Forecast:           forecast,
+		Forecast30Days:     total30,
+		Recall:             recall,
+		Daily:              daily,
+		DailyTotal:         dailyTotal,
+		DailyAccuracyPct:   dailyAccuracy,
+		TargetRetentionPct: int(math.Round(learning.TargetRetention * 100)),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render stats", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
