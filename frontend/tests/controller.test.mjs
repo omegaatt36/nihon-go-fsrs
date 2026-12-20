@@ -384,3 +384,68 @@ test('a restricted role-play link offers Home while a temporary failure can retr
   await app.go('/ui/role-play');
   assert.equal(app.screen.view, 'boot_error');
 });
+
+const suggestionOnly = { view: 'review', data: { Sections: [], Suggestions: [{ ID: 42 }] } };
+
+for (const action of ['add', 'dismiss']) {
+  test(`a failed ${action} shows an alert even when the notebook only has suggestions`, async t => {
+    const requests = [];
+    const app = await controller(t, (url, body) => {
+      requests.push([url, body.get('id')]);
+      return { status: 500, payload: { error: 'Internal Server Error' } };
+    });
+    app.screen = suggestionOnly;
+    await app.answerSuggestion(42, action === 'add');
+    assert.deepEqual(requests, [[`/ui/api/suggestions/${action}`, '42']]);
+    assert.equal(app.error, app.t('error.server'));
+    assert.equal(app.screen.data.Suggestions[0].ID, 42);
+  });
+}
+
+test('adding the first suggestion refreshes corrections and the practice count', async t => {
+  const saved = { ID: 9, RetryHref: '/ui/quiz?kind=sentence&focus=hello' };
+  const app = await controller(t, url => url === '/ui/api/review'
+    ? { payload: { view: 'review', data: { Sections: [], Corrections: [saved], PracticeCount: 1 } } }
+    : { payload: { view: 'suggestion', data: { ID: 9 } } });
+  app.screen = suggestionOnly;
+  await app.answerSuggestion(42, true);
+  assert.deepEqual(app.screen.data.Corrections, [saved]);
+  assert.equal(app.screen.data.PracticeCount, 1);
+});
+
+test('a failed refresh cannot resubmit an accepted suggestion', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    requests.push(url);
+    return url === '/ui/api/review'
+      ? { status: 500, payload: { error: 'Internal Server Error' } }
+      : { payload: { view: 'suggestion', data: { ID: 9 } } };
+  });
+  app.screen = suggestionOnly;
+  await app.answerSuggestion(42, true);
+  assert.equal(app.error, app.t('error.server'));
+  assert.deepEqual(app.screen.data.Suggestions, []);
+  await app.answerSuggestion(42, true);
+  assert.deepEqual(requests, ['/ui/api/suggestions/add', '/ui/api/review']);
+});
+
+test('dismissing a suggestion removes it without requesting a new practice round', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    requests.push(url);
+    return { payload: { view: 'suggestion', data: { ID: 0 } } };
+  });
+  app.screen = suggestionOnly;
+  await app.answerSuggestion(42, false);
+  assert.deepEqual(app.screen.data.Suggestions, []);
+  assert.deepEqual(requests, ['/ui/api/suggestions/dismiss']);
+});
+
+test('a late suggestion response does not reopen the notebook after leaving it', async t => {
+  const app = await controller(t, () => ({ payload: { view: 'suggestion', data: { ID: 9 } } }));
+  app.screen = suggestionOnly;
+  const saving = app.answerSuggestion(42, true);
+  app.screen = { view: 'home', data: {} };
+  await saving;
+  assert.equal(app.screen.view, 'home');
+});

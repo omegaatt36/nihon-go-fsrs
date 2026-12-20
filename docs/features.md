@@ -74,6 +74,9 @@ drill. Each entry opens a drill of that one item, and one button practises a
 round of up to ten of them, saved corrections and missed items in turn, each
 asked once. Words marked known are left out of the round.
 
+When you accept an assistant’s suggestion, the notebook reloads your saved corrections.
+If you cannot add or dismiss a suggestion, the app shows an error and keeps the suggestion available.
+
 If the server cannot load the review queue, it returns HTTP 503.
 The app shows an empty queue only after a successful lookup.
 
