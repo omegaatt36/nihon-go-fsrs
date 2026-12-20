@@ -131,7 +131,7 @@ type Params struct {
 	Allowlist     *Allowlist
 	DevMode       bool
 	AudioDir      string
-	// Sessions is required; NewServer builds it from SessionRepo when left nil.
+	// The caller owns injected sessions. Start creates its own store from SessionRepo when Sessions is nil.
 	Sessions    *SessionStore
 	SessionRepo SessionRepository
 	// Browsers share cookies across ports on the same host.

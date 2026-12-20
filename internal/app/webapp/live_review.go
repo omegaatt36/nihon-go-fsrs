@@ -367,6 +367,9 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		// The request ID makes a retried apply a no-op for an item already written.
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}
 		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, string(it.Direction), it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
+			if renderAnswerConflict(w, r, err) {
+				return
+			}
 			slog.ErrorContext(ctx, "failed to record live answer", "error", err, "item_key", it.Item.Key)
 			renderUserError(w, r, http.StatusServiceUnavailable, localeText(r, "Could not save every result. Please try again.", "有些結果沒有存好，請再試一次。"))
 			return

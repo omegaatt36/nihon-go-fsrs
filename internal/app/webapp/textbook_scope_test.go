@@ -48,30 +48,3 @@ func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 		t.Errorf("verb form = %s with an N5 focus, want the requested te form", v.Form)
 	}
 }
-
-func TestKeepFormFallsBackToTheLatestTaught(t *testing.T) {
-	taught := []domain.VerbForm{domain.FormMasu, domain.FormTe}
-	if got := keepForm(domain.FormTe, taught); got != domain.FormTe {
-		t.Errorf("keepForm(te) = %s, want te", got)
-	}
-	if got := keepForm(domain.FormPassive, taught); got != domain.FormTe {
-		t.Errorf("keepForm(passive) = %s, want te, the latest taught", got)
-	}
-	if got := keepForm(domain.FormPassive, nil); got != domain.FormPassive {
-		t.Errorf("keepForm(passive) = %s with no forms named, want passive", got)
-	}
-}
-
-func TestScopedPickMapsBackToThePool(t *testing.T) {
-	pool := []string{"a", "b", "c", "d"}
-	first := func(p []string) int { return 0 }
-	if got := scopedPick(func(s string) bool { return s == "c" || s == "d" }, first)(pool); got != 2 {
-		t.Errorf("scoped pick = %d, want 2, the first kept item's index in the pool", got)
-	}
-	if got := scopedPick(func(string) bool { return false }, first)(pool); got != 0 {
-		t.Errorf("scoped pick = %d, want the whole pool when nothing is kept", got)
-	}
-	if got := scopedPick(func(string) bool { return true }, func([]string) int { return -1 })(pool); got != -1 {
-		t.Errorf("scoped pick = %d, want -1 when the picker finds nothing", got)
-	}
-}

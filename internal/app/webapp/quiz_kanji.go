@@ -141,10 +141,10 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 		// A retry link names its kanji; widen to every level so it is always found.
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
 		pick = practice.FocusKanjiPicker(focus)
-	} else if scope, ok := h.textbookScope(r.Context(), userID); ok && len(scope.kanji) > 0 {
+	} else if scope, ok := h.textbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
 		// A textbook focus drills the kanji its words have taught, at any level.
 		poolSet = domain.SetAllWords
-		pick = scopedPick(func(k domain.Kanji) bool { return scope.kanji[k.Char] }, pick)
+		pick = practice.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
 	}
 	q, ok := h.kanjiQuiz.Generate(direction, poolSet, pick)
 	if !ok {

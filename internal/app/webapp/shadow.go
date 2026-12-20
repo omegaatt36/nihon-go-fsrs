@@ -60,6 +60,9 @@ func (h *Handler) handleShadow(w http.ResponseWriter, r *http.Request) {
 		now := h.learnerNow(r, userID, time.Now())
 		attempt := study.AnswerAttempt{ID: "shadow:" + id, Picked: rating}
 		if err := h.scheduler.RecordAnswer(r.Context(), userID, domain.ItemShadow, "repeat", shadowKey(a, i), rating != "again", study.InputSpoken, now, attempt); err != nil {
+			if renderAnswerConflict(w, r, err) {
+				return
+			}
 			renderError(w, r, http.StatusInternalServerError, "failed to save answer")
 			return
 		}

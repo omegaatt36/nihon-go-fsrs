@@ -49,7 +49,8 @@ Without it, a configured store returns an `errors.ErrUnsupported` error before
 any write. The SQLite store implements this contract. It commits the answer
 history, any card change and the receipt together. If the transaction fails,
 the client can retry. The same learner can repeat an identical request safely.
-Reusing the ID with different answer data fails. A missing ID disables receipts.
+Reusing the ID with different answer data returns `study.ErrAnswerConflict`.
+The web app reports HTTP 409 for that conflict. A missing ID disables receipts.
 
 SQLite checks the previous card inside the write transaction, even for extra practice.
 If another answer changed the card, SQLite rolls back and returns `study.ErrStaleProgress`.

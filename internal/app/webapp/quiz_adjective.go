@@ -58,15 +58,15 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 	focus := r.URL.Query().Get("focus")
 	if scope, ok := h.textbookScope(r.Context(), userID); ok && focus == "" {
 		// A textbook focus drills its own adjectives in the forms it has taught.
-		form = keepForm(form, scope.adjForms)
+		form = practice.KeepForm(form, scope.AdjForms)
 		poolSet = domain.SetAllWords
-		keep = func(w domain.Word) bool { return scope.words[w.ItemKey()] }
+		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }
 	}
 	pick := h.scheduler.AdjectivePicker(r.Context(), userID, form, time.Now())
 	if focus != "" {
 		pick = practice.FocusWordPicker(focus)
 	} else if keep != nil {
-		pick = scopedPick(keep, pick)
+		pick = practice.ScopedPick(keep, pick)
 	}
 	aq, ok := h.adjectiveQuiz.GeneratePlanned(form, poolSet, pick)
 	if !ok {

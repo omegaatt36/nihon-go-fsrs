@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -87,8 +88,11 @@ func TestAnswerReceiptIsAtomicAndUserScoped(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("replay changed history: %+v, %v", rows, err)
 	}
-	if _, err := s.AnswerRecorded(ctx, 1, "attempt", "different answer"); err == nil {
-		t.Fatal("reused request ID accepted different answer")
+	if _, err := s.AnswerRecorded(ctx, 1, "attempt", "different answer"); !errors.Is(err, study.ErrAnswerConflict) {
+		t.Fatalf("conflicting receipt lookup: %v", err)
+	}
+	if err := s.RecordAnswerOnce(ctx, p, next, false, study.InputChoice, false, "attempt", "different answer"); !errors.Is(err, study.ErrAnswerConflict) {
+		t.Fatalf("conflicting receipt write: %v", err)
 	}
 	if found, err := s.AnswerRecorded(ctx, 2, "attempt", "answer"); err != nil || found {
 		t.Fatalf("receipt leaked across users: %v, %v", found, err)

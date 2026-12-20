@@ -240,6 +240,23 @@ func TestLiveReviewApplyWritesOnlyChosenGradableItems(t *testing.T) {
 	}
 }
 
+func TestLiveReviewApplyRejectsConflictingReceipt(t *testing.T) {
+	f := newJudgedFixture(t)
+	if rec := f.review(t, f.turns()); rec.Code != http.StatusOK {
+		t.Fatalf("review: status %d", rec.Code)
+	}
+	attempt := study.AnswerAttempt{ID: fmt.Sprintf("live-%d-0", f.id), Picked: "other"}
+	if err := f.h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemKana, "forward", "あ", false, study.InputChoice, time.Now(), attempt); err != nil {
+		t.Fatal(err)
+	}
+	if rec := f.apply(t, 0); rec.Code != http.StatusConflict {
+		t.Fatalf("apply conflict: status %d", rec.Code)
+	}
+	if rows := f.progress(t, f.words[0]); len(rows) != 0 {
+		t.Fatalf("changed progress: %+v", rows)
+	}
+}
+
 func TestLiveReviewApplyRecordsARightAnswer(t *testing.T) {
 	f := newJudgedFixture(t)
 	if rec := f.review(t, f.turns()); rec.Code != http.StatusOK {

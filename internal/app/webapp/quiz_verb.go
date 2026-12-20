@@ -45,15 +45,15 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 	focus := r.URL.Query().Get("focus")
 	if scope, ok := h.textbookScope(r.Context(), userID); ok && focus == "" {
 		// A textbook focus drills its own verbs in the forms it has taught.
-		form = keepForm(form, scope.verbForms)
+		form = practice.KeepForm(form, scope.VerbForms)
 		poolSet = domain.SetAllWords
-		keep = func(w domain.Word) bool { return scope.words[w.ItemKey()] }
+		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }
 	}
 	pick := h.scheduler.VerbPicker(r.Context(), userID, form, time.Now())
 	if focus != "" {
 		pick = practice.FocusWordPicker(focus)
 	} else if keep != nil {
-		pick = scopedPick(keep, pick)
+		pick = practice.ScopedPick(keep, pick)
 	}
 	vq, ok := h.verbQuiz.GeneratePlanned(form, poolSet, pick)
 	if !ok {
