@@ -65,10 +65,12 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		if err := h.pickShadowRound(r, userID, now, day, done); err != nil {
 			slog.WarnContext(ctx, "failed to pick today's shadowing sentences", "error", err)
 		}
-	} else if feed, ok := h.courseShadowFeed(ctx, userID); ok && len(feed.Articles) > 0 {
-		// Past the goal the step opens the reading list, the textbook's when
-		// it has sentences to shadow.
-		day.ShadowSource = courseShadowSource
+	} else {
+		source, err := h.reviewShadowSource(r, userID, now)
+		if err != nil {
+			slog.WarnContext(ctx, "failed to find the reading list with due shadowing sentences", "error", err)
+		}
+		day.ShadowSource = source
 	}
 	if h.aiAvailable(userID, domain.AILive) && h.missions != nil {
 		spoke, err := h.missions.PracticedMission(ctx, userID, start)
@@ -124,6 +126,42 @@ func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, 
 		day.ShadowSource = "n5"
 	}
 	return nil
+}
+
+// reviewShadowSource names the reading list that the finished shadowing step
+// opens: the one holding due sentences, the textbook's first, so the learner
+// lands where the step's due count is. With none due it is the textbook's
+// list when the book has sentences to shadow, otherwise empty, which the page
+// takes as the N5 passages.
+func (h *Handler) reviewShadowSource(r *http.Request, userID int64, now time.Time) (string, error) {
+	course, hasCourse := h.courseShadowFeed(r.Context(), userID)
+	hasCourse = hasCourse && len(course.Articles) > 0
+	fallback := ""
+	if hasCourse {
+		fallback = courseShadowSource
+		due, err := h.shadowDue(r, userID, course, now)
+		if err != nil {
+			return fallback, fmt.Errorf("load due textbook shadowing sentences: %w", err)
+		}
+		if len(due) > 0 {
+			return courseShadowSource, nil
+		}
+	}
+	if !h.readingHas("n5") {
+		return fallback, nil
+	}
+	feed, err := h.reading.Load(r.Context(), "n5")
+	if err != nil {
+		return fallback, fmt.Errorf("load n5 reading feed: %w", err)
+	}
+	due, err := h.shadowDue(r, userID, feed, now)
+	if err != nil {
+		return fallback, fmt.Errorf("load due shadowing sentences: %w", err)
+	}
+	if len(due) > 0 {
+		return "n5", nil
+	}
+	return fallback, nil
 }
 
 // Keep a short round in one article. Due sentences precede unseen ones.

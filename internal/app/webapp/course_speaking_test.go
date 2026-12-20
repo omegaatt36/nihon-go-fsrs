@@ -4,7 +4,9 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -58,5 +60,58 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	prefs.rows[0] = domain.LearnerPreferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
 	if day := getHome(t, h).Day; day.ShadowSource != "n5" {
 		t.Errorf("shadow source = %q with an N5 focus, want n5", day.ShadowSource)
+	}
+}
+
+func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{}}
+	payload := `{"book":"Primer","lessons":[{"lesson":1,"title":"Hello","words":[
+		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}],"examples":[
+		{"ja":"私は学生です。","zh":"我是學生。"}]}]}`
+	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+		domain.AudioExampleID("私は学生です。"): {
+			Kind: "example", Text: "私は学生です。", Reading: "わたしはがくせいです。",
+			File: "examples/watashi.mp3", Rev: "e111",
+			TextSHA256: domain.SHA256Hex("私は学生です。"),
+		},
+	})
+	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
+	ctx := t.Context()
+	n5, err := h.reading.Load(ctx, "n5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	course, ok := h.courseShadowFeed(ctx, 0)
+	if !ok || len(course.Articles) == 0 {
+		t.Fatal("textbook has no sentence to shadow")
+	}
+	shadow := func(key, picked string, at time.Time) {
+		t.Helper()
+		if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemShadow, "repeat", key, false, study.InputSpoken, at, study.AnswerAttempt{Picked: picked}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 3 {
+		shadow(shadowKey(n5.Articles[1], i), "good", time.Now())
+	}
+
+	steps := []struct {
+		name string
+		due  string
+		want string
+	}{
+		{name: "nothing due opens the textbook", want: courseShadowSource},
+		{name: "an N5 sentence due opens the N5 passages", due: shadowKey(n5.Articles[0], 0), want: "n5"},
+		{name: "a textbook sentence due opens the textbook first", due: shadowKey(course.Articles[0], 0), want: courseShadowSource},
+	}
+	for _, step := range steps {
+		if step.due != "" {
+			shadow(step.due, "again", time.Now().Add(-24*time.Hour))
+		}
+		day := getHome(t, h).Day
+		if day == nil || day.Shadowed != 3 || day.ShadowSource != step.want {
+			t.Fatalf("%s: day = %+v, want three shadowed and source %q", step.name, day, step.want)
+		}
 	}
 }
