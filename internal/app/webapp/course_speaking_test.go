@@ -38,6 +38,9 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	if a == nil || a.ID != day.Article || len(a.Sentences) != 1 || a.Translations[0] != "我是學生。" {
 		t.Fatalf("article = %+v, want lesson 1's sentence that has a clip", a)
 	}
+	if a.Authors == nil {
+		t.Error("daily shadowing article returned null authors, want an empty array")
+	}
 	if len(view.SentenceAudio) != 1 || view.SentenceAudio[0] == "" {
 		t.Errorf("sentence audio = %v, want the example clip", view.SentenceAudio)
 	}

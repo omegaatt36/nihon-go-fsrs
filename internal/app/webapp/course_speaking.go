@@ -35,6 +35,7 @@ func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.F
 		a := reading.Article{
 			ID:      fmt.Sprintf("%s%d-%d", courseArticlePrefix, r.Course.ID, r.Lesson.Number),
 			Title:   courseArticleTitle(r),
+			Authors: []string{},
 			Lesson:  r.Lesson.Number,
 			Minutes: 1,
 		}
