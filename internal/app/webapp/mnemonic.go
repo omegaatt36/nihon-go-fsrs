@@ -26,11 +26,11 @@ var mnemonicSchema = map[string]any{
 			"type": "ARRAY",
 			"items": map[string]any{
 				"type":     "OBJECT",
-				"required": []string{"japanese", "reading", "meaning"},
+				"required": []string{"text", "reading", "meaning"},
 				"properties": map[string]any{
-					"japanese": map[string]string{"type": "STRING"},
-					"reading":  map[string]string{"type": "STRING"},
-					"meaning":  map[string]string{"type": "STRING"},
+					"text":    map[string]string{"type": "STRING"},
+					"reading": map[string]string{"type": "STRING"},
+					"meaning": map[string]string{"type": "STRING"},
 				},
 			},
 		},
@@ -100,9 +100,9 @@ func parseMnemonic(answer string, now time.Time) (domain.WordMnemonic, error) {
 	var raw struct {
 		Tip      string `json:"tip"`
 		Examples []struct {
-			Japanese string `json:"japanese"`
-			Reading  string `json:"reading"`
-			Meaning  string `json:"meaning"`
+			Text    string `json:"text"`
+			Reading string `json:"reading"`
+			Meaning string `json:"meaning"`
 		} `json:"examples"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
@@ -113,7 +113,7 @@ func parseMnemonic(answer string, now time.Time) (domain.WordMnemonic, error) {
 		return domain.WordMnemonic{}, fmt.Errorf("mnemonic has no tip")
 	}
 	for _, e := range raw.Examples {
-		ex := domain.MnemonicExample{Japanese: strings.TrimSpace(e.Japanese), Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning)}
+		ex := domain.MnemonicExample{Japanese: strings.TrimSpace(e.Text), Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning)}
 		if ex.Japanese == "" {
 			continue
 		}

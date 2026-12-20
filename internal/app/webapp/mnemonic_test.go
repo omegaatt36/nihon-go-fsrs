@@ -26,7 +26,7 @@ func geminiTextReply(t *testing.T, text string) string {
 	return string(reply)
 }
 
-const mnemonicAnswer = `{"tip":"  みず聽起來像「密集」的水滴。 ","examples":[{"japanese":"水を飲みます。","reading":"みずをのみます。","meaning":"喝水。"},{"japanese":" ","reading":"","meaning":""}]}`
+const mnemonicAnswer = `{"tip":"  みず聽起來像「密集」的水滴。 ","examples":[{"text":"水を飲みます。","reading":"みずをのみます。","meaning":"喝水。"},{"text":" ","reading":"","meaning":""}]}`
 
 type mnemonicFixture struct {
 	h      *Handler
@@ -177,7 +177,7 @@ func TestWordMnemonicUnknownWord(t *testing.T) {
 }
 
 func TestParseMnemonicKeepsAtMostThreeExamples(t *testing.T) {
-	answer := `{"tip":"t","examples":[` + strings.Repeat(`{"japanese":"a","reading":"a","meaning":"a"},`, 4) + `{"japanese":"a","reading":"a","meaning":"a"}]}`
+	answer := `{"tip":"t","examples":[` + strings.Repeat(`{"text":"a","reading":"a","meaning":"a"},`, 4) + `{"text":"a","reading":"a","meaning":"a"}]}`
 	m, err := parseMnemonic(answer, time.Now())
 	if err != nil {
 		t.Fatal(err)

@@ -26,12 +26,12 @@ var liveReviewSchema = map[string]any{
 			"type": "ARRAY",
 			"items": map[string]any{
 				"type":     "OBJECT",
-				"required": []string{"said", "ja", "zh", "note"},
+				"required": []string{"said", "corrected", "meaning", "note"},
 				"properties": map[string]any{
-					"said": map[string]string{"type": "STRING"},
-					"ja":   map[string]string{"type": "STRING"},
-					"zh":   map[string]string{"type": "STRING"},
-					"note": map[string]string{"type": "STRING"},
+					"said":      map[string]string{"type": "STRING"},
+					"corrected": map[string]string{"type": "STRING"},
+					"meaning":   map[string]string{"type": "STRING"},
+					"note":      map[string]string{"type": "STRING"},
 				},
 			},
 		},
@@ -46,7 +46,7 @@ var liveReviewSchema = map[string]any{
 						string(domain.LiveNotAsked), string(domain.LiveCorrect), string(domain.LiveHinted),
 						string(domain.LiveWrong), string(domain.LiveRevealed), string(domain.LiveUnclear),
 					}},
-					"direction":    map[string]any{"type": "STRING", "enum": []string{"to_japanese", "to_meaning"}},
+					"direction":    map[string]any{"type": "STRING", "enum": []string{"to_word", "to_meaning"}},
 					"learner_said": map[string]string{"type": "STRING"},
 				},
 			},
@@ -81,10 +81,10 @@ type liveReviewItemView struct {
 
 // liveCorrectionView is a learner line the review suggests practising.
 type liveCorrectionView struct {
-	Said string
-	JA   string
-	ZH   string
-	Note string
+	Said    string
+	Target  string
+	Meaning string
+	Note    string
 }
 
 type liveReviewView struct {
@@ -105,7 +105,7 @@ func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review
 		Items: []liveReviewItemView{}, Corrections: []liveCorrectionView{}, SaveCorrections: h.corrections != nil,
 	}
 	for _, c := range review.Corrections {
-		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, JA: c.Target, ZH: c.Meaning, Note: c.Note})
+		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note})
 	}
 	for i, it := range review.Items {
 		if it.Outcome == domain.LiveNotAsked {
@@ -262,7 +262,12 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 			Direction   string `json:"direction"`
 			LearnerSaid string `json:"learner_said"`
 		} `json:"items"`
-		Corrections []domain.LiveCorrection `json:"corrections"`
+		Corrections []struct {
+			Said      string `json:"said"`
+			Corrected string `json:"corrected"`
+			Meaning   string `json:"meaning"`
+			Note      string `json:"note"`
+		} `json:"corrections"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
 		return domain.LiveReview{}, fmt.Errorf("decode live review: %w", err)
@@ -293,10 +298,11 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 		}
 		*it = domain.CheckLiveAttempt(*it, s.Turns, word)
 	}
-	for i, c := range raw.Corrections {
-		raw.Corrections[i] = domain.LiveCorrection{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Target), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)}
+	corrections := make([]domain.LiveCorrection, 0, len(raw.Corrections))
+	for _, c := range raw.Corrections {
+		corrections = append(corrections, domain.LiveCorrection{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Corrected), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)})
 	}
-	review.Corrections = domain.CheckLiveCorrections(raw.Corrections, s.Turns)
+	review.Corrections = domain.CheckLiveCorrections(corrections, s.Turns)
 	return review, nil
 }
 

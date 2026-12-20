@@ -79,7 +79,9 @@ const LiveMaxCorrections = 5
 // LiveCorrection is a line the learner said in a Live conversation and a
 // more natural version of it.
 type LiveCorrection struct {
-	Said    string `json:"said"`
+	Said string `json:"said"`
+	// Target and Meaning keep their stored names from the Japanese-only
+	// review, so reviews saved before them still load.
 	Target  string `json:"ja"`
 	Meaning string `json:"zh"`
 	Note    string `json:"note"`

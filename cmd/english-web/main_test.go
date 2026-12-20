@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,5 +129,37 @@ func TestStartupCourseOwner(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAIOpensToTheLocalAccount(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		local, dev int64
+		mode       bool
+		want       string
+	}{
+		{"no local account", 0, 0, true, ""},
+		{"local account", 7, 0, false, "7"},
+		{"local and dev accounts", 7, 9, true, "7,9"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			localUserID, devUserID, devMode = tt.local, tt.dev, tt.mode
+			if got := allowedUsers(); got != tt.want {
+				t.Errorf("allowedUsers() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEnglishAILimits(t *testing.T) {
+	dailyExplain, dailyRolePlay = 5, 7
+	limits := englishAILimits()
+	want := map[domain.AIFeature]int{
+		domain.AIExplain: 5, domain.AIRolePlay: 7,
+		domain.AIReading: 0, domain.AIPronounce: 0, domain.AILive: 0, domain.AIMnemonic: 0,
+	}
+	if !maps.Equal(limits, want) {
+		t.Errorf("limits = %v, want %v", limits, want)
 	}
 }

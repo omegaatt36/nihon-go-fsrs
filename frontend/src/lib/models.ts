@@ -559,8 +559,9 @@ export interface LiveReview {
 
 export interface LiveCorrection {
   Said: string;
-  JA: string;
-  ZH: string;
+  /** A more natural version of Said, in the language being learned. */
+  Target: string;
+  Meaning: string;
   Note: string;
 }
 
@@ -588,10 +589,11 @@ export interface RolePlayCourse {
 }
 
 export interface RolePlayHint {
-  Japanese: string;
+  /** The line in the language being learned. */
+  Text: string;
   Reading: string;
   Meaning: string;
-  /** Japanese with each kanji's reading; null when the reading does not fit. */
+  /** Text with each kanji's reading; null when the reading does not fit. */
   Furigana: Segment[] | null;
 }
 

@@ -101,11 +101,11 @@ func (f liveReviewFixture) turns() []domain.LiveTurn {
 // on the first word and an index that is not listed.
 func judgeTurns(words []domain.Word) string {
 	return fmt.Sprintf(`{"items":[
-		{"index":0,"outcome":"correct","direction":"to_japanese","learner_said":%q},
-		{"index":1,"outcome":"revealed","direction":"to_japanese","learner_said":"わかりません"},
-		{"index":2,"outcome":"correct","direction":"to_japanese","learner_said":%q},
-		{"index":0,"outcome":"wrong","direction":"to_japanese","learner_said":"わかりません"},
-		{"index":9,"outcome":"wrong","direction":"to_japanese","learner_said":"わかりません"}
+		{"index":0,"outcome":"correct","direction":"to_word","learner_said":%q},
+		{"index":1,"outcome":"revealed","direction":"to_word","learner_said":"わかりません"},
+		{"index":2,"outcome":"correct","direction":"to_word","learner_said":%q},
+		{"index":0,"outcome":"wrong","direction":"to_word","learner_said":"わかりません"},
+		{"index":9,"outcome":"wrong","direction":"to_word","learner_said":"わかりません"}
 	]}`, words[0].Kana, words[2].Kana)
 }
 
@@ -184,10 +184,10 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 func TestLiveReviewOffersCorrectionsTheTranscriptBacks(t *testing.T) {
 	judge := func(words []domain.Word) string {
 		return `{"items":[],"corrections":[
-			{"said":"私は学生ます","ja":"私は学生です。","zh":"我是學生。","note":"名詞後面用です。"},
-			{"said":"彼は先生です","ja":"彼は先生です。","zh":"他是老師。","note":"沒說過的句子"},
-			{"said":"わかりません","ja":"わかりません。","zh":"我不知道。","note":"沒有要改的地方"},
-			{"said":"私は学生ます","ja":"私は学生です","zh":"我是學生。","note":"同一句"}
+			{"said":"私は学生ます","corrected":"私は学生です。","meaning":"我是學生。","note":"名詞後面用です。"},
+			{"said":"彼は先生です","corrected":"彼は先生です。","meaning":"他是老師。","note":"沒說過的句子"},
+			{"said":"わかりません","corrected":"わかりません。","meaning":"我不知道。","note":"沒有要改的地方"},
+			{"said":"私は学生ます","corrected":"私は学生です","meaning":"我是學生。","note":"同一句"}
 		]}`
 	}
 	f := newLiveReviewFixture(t, http.StatusOK, judge, time.Now())
@@ -197,7 +197,7 @@ func TestLiveReviewOffersCorrectionsTheTranscriptBacks(t *testing.T) {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
 	}
 	got := decodeEnvelope[liveReviewView](t, rec).Data
-	want := liveCorrectionView{Said: "私は学生ます", JA: "私は学生です。", ZH: "我是學生。", Note: "名詞後面用です。"}
+	want := liveCorrectionView{Said: "私は学生ます", Target: "私は学生です。", Meaning: "我是學生。", Note: "名詞後面用です。"}
 	if !got.SaveCorrections || len(got.Corrections) != 1 || got.Corrections[0] != want {
 		t.Fatalf("corrections = %+v (save %v), want only %+v", got.Corrections, got.SaveCorrections, want)
 	}

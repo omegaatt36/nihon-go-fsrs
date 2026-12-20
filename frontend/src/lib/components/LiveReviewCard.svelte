@@ -66,7 +66,7 @@
         await api('/ui/api/corrections/delete', new URLSearchParams({ id: String(saved[i]) }));
         delete saved[i];
       } else {
-        const response = await api('/ui/api/corrections', new URLSearchParams({ said: c.Said, ja: c.JA, zh: c.ZH, note: c.Note }));
+        const response = await api('/ui/api/corrections', new URLSearchParams({ said: c.Said, ja: c.Target, zh: c.Meaning, note: c.Note }));
         if (response.view !== 'correction') throw new Error('unexpected correction reply');
         saved[i] = response.data.ID;
       }
@@ -101,12 +101,12 @@
                 <input type="checkbox" bind:checked={chosen[item.Index]} disabled={applying} />
               {/if}
               <span class="live-review-word">
-                <strong lang="ja">{item.Text}</strong>
+                <strong lang={app.targetLang}>{item.Text}</strong>
                 <span class="hint">{item.Meaning} · {item.ToMeaning ? app.t('liveReview.toMeaning') : app.t('liveReview.toJapanese')}</span>
               </span>
               <span class="live-review-outcome" class:good={item.Writes && item.Correct} class:bad={item.Writes && !item.Correct}>{app.t(`liveReview.outcome.${item.Outcome}` as MessageKey)}</span>
             </label>
-            {#if item.LearnerSaid}<p class="hint" lang="ja">{app.t('liveReview.said', { text: item.LearnerSaid })}</p>{/if}
+            {#if item.LearnerSaid}<p class="hint" lang={app.targetLang}>{app.t('liveReview.said', { text: item.LearnerSaid })}</p>{/if}
           </li>
         {/each}
       </ul>
@@ -123,9 +123,9 @@
       <ul class="live-review-items">
         {#each corrections as c, i (i)}
           <li>
-            <p class="hint" lang="ja">{app.t('liveReview.said', { text: c.Said })}</p>
-            <strong lang="ja">{c.JA}</strong>
-            <p class="hint">{c.ZH}{#if c.Note} · {c.Note}{/if}</p>
+            <p class="hint" lang={app.targetLang}>{app.t('liveReview.said', { text: c.Said })}</p>
+            <strong lang={app.targetLang}>{c.Target}</strong>
+            <p class="hint">{c.Meaning}{#if c.Note} · {c.Note}{/if}</p>
             {#if review.SaveCorrections}
               <button type="button" class="btn" aria-pressed={Boolean(saved[i])} disabled={saving >= 0} onclick={() => toggleSaved(i)}>{saved[i] ? app.t('liveReview.savedCorrection') : app.t('liveReview.saveCorrection')}</button>
             {/if}
