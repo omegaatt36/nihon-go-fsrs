@@ -391,131 +391,61 @@ func TestNextKeyNilRepoFallsBackToRandom(t *testing.T) {
 	}
 }
 
-func TestPickDuePrefersMostOverdueWithinAllowedSet(t *testing.T) {
-	repo := &stubProgressRepository{
-		due: []study.Progress{
-			{ItemKey: "not-in-pool"},
-			{ItemKey: "due1"},
-			{ItemKey: "due2"},
-		},
-	}
-	s := NewScheduler(repo)
-	allowed := map[string]struct{}{"due1": {}, "due2": {}}
-	key, ok := s.pickDue(context.Background(), 1, domain.ItemKana, "forward", allowed, nil, time.Now())
-	if !ok || key != "due1" {
-		t.Errorf("pickDue = (%q, %v), want (due1, true)", key, ok)
-	}
-}
-
-func TestPickDueNoMatchInAllowedSet(t *testing.T) {
-	repo := &stubProgressRepository{due: []study.Progress{{ItemKey: "elsewhere"}}}
-	s := NewScheduler(repo)
-	_, ok := s.pickDue(context.Background(), 1, domain.ItemKana, "forward", map[string]struct{}{"here": {}}, nil, time.Now())
-	if ok {
-		t.Error("pickDue: want ok=false when no due item falls within the allowed set")
-	}
-}
-
-func TestPickDueRepoError(t *testing.T) {
-	repo := &stubProgressRepository{dueErr: errors.New("boom")}
-	s := NewScheduler(repo)
-	_, ok := s.pickDue(context.Background(), 1, domain.ItemKana, "forward", map[string]struct{}{"a": {}}, nil, time.Now())
-	if ok {
-		t.Error("pickDue: want ok=false on repository error")
-	}
-}
-
-func TestPickNew(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	tests := []struct {
-		name       string
-		repo       *stubProgressRepository
-		pool       []string
-		seen       map[string]struct{}
-		want       string
-		wantOK     bool
-		wantSlotOn string
-	}{
-		{"unseen item takes a slot", &stubProgressRepository{}, []string{"a", "b"}, map[string]struct{}{"a": {}}, "b", true, "b"},
-		{"kana start at the top of the table", &stubProgressRepository{}, []string{"あ", "い", "う", "ぞ"}, nil, "あ", true, "あ"},
-		{"kana met elsewhere also follow table order", &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"う": {}, "い": {}}}, []string{"あ", "い", "う"}, nil, "い", true, ""},
-		{"every item seen", &stubProgressRepository{}, []string{"a", "b"}, map[string]struct{}{"a": {}, "b": {}}, "", false, ""},
-		{"no slot left", &stubProgressRepository{noSlots: true}, []string{"a", "b"}, map[string]struct{}{"a": {}}, "", false, ""},
-		{"an item met elsewhere goes first and is free", &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"c": {}}}, []string{"a", "b", "c"}, map[string]struct{}{"a": {}}, "c", true, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := NewScheduler(tt.repo)
-			key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, "forward", tt.pool, tt.seen, now)
-			if key != tt.want || ok != tt.wantOK {
-				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
-			}
-			if tt.wantSlotOn != "" && (len(tt.repo.introducedCalls) != 1 || tt.repo.introducedCalls[0] != tt.wantSlotOn) {
-				t.Errorf("IntroduceItem calls = %v, want [%s]", tt.repo.introducedCalls, tt.wantSlotOn)
-			}
-		})
-	}
-}
-
 // A learner who already practices hundreds of words must not get a listening
-// card for every one of them on the first day: met words start in a rollout
-// direction only a few a day, then new words need a daily-plan slot again.
-func TestPickNewRollsOutListeningToWordAFewADay(t *testing.T) {
+// card for every one of them on the first day: met words start in that
+// direction only ten a day, then new words need a daily-plan slot again.
+func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 	taipei, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 1, 2, 9, 0, 0, 0, taipei)
-	direction := string(domain.WordListeningWord)
-	started := func(n int, at time.Time, dir string) []study.AnswerRecord {
+	listening := string(domain.WordListeningWord)
+	started := func(n int, dir string) []study.AnswerRecord {
 		out := make([]study.AnswerRecord, n)
 		for i := range out {
-			out[i] = study.AnswerRecord{ItemKind: domain.ItemVocab, ItemKey: fmt.Sprintf("w%d", i), Direction: dir, AnsweredAt: at, IsNew: true}
+			out[i] = study.AnswerRecord{ItemKind: domain.ItemVocab, ItemKey: fmt.Sprintf("w%d", i), Direction: dir, AnsweredAt: now, IsNew: true}
 		}
 		return out
 	}
-	met := map[string]struct{}{"met": {}}
 	tests := []struct {
-		name    string
-		answers []study.AnswerRecord
-		want    string
-		wantOK  bool
+		name      string
+		answers   []study.AnswerRecord
+		direction string
+		want      string
 	}{
-		{"a met word starts while today's starts last", started(rolloutDailyStarts-1, now, direction), "met", true},
-		{"spent starts leave only a slotted new word", started(rolloutDailyStarts, now, direction), "", false},
-		{"other directions do not spend the starts", started(rolloutDailyStarts, now, string(domain.WordKanjiReading)), "met", true},
+		{"a met word starts while today's starts last", started(9, listening), listening, "met"},
+		{"spent starts leave only a slotted new word", started(10, listening), listening, ""},
+		{"other directions do not spend the starts", started(10, string(domain.WordKanjiReading)), listening, "met"},
+		{"kanji to reading never rolls out", started(10, string(domain.WordKanjiReading)), string(domain.WordKanjiReading), "met"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &stubProgressRepository{noSlots: true, introduced: met, answers: tt.answers, plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
-			key, ok := NewScheduler(repo).pickNew(context.Background(), 1, domain.ItemVocab, direction, []string{"met", "unmet"}, nil, now)
-			if key != tt.want || ok != tt.wantOK {
-				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			repo := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"met": {}}, answers: tt.answers, plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
+			if got := NewScheduler(repo).NextKey(context.Background(), 1, domain.ItemVocab, tt.direction, []string{"met", "unmet"}, now); got != tt.want {
+				t.Errorf("NextKey = %q, want %q", got, tt.want)
 			}
 		})
-	}
-
-	repo := &stubProgressRepository{noSlots: true, introduced: met, answers: started(rolloutDailyStarts, now, direction), plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
-	if key, ok := NewScheduler(repo).pickNew(context.Background(), 1, domain.ItemVocab, string(domain.WordKanjiReading), []string{"met"}, nil, now); key != "met" || !ok {
-		t.Errorf("kanji → reading pickNew = (%q, %v), want the met word for free", key, ok)
 	}
 }
 
 // Over the real table a beginner meets every seion before any dakuon, yoon or
 // loanword sound, in the order the kana chart teaches them.
-func TestPickNewIntroducesRealKanaInTableOrder(t *testing.T) {
+func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	pool := NewQuiz(domain.All).PoolKeys(domain.SetAll)
-	s := NewScheduler(&stubProgressRepository{})
-	seen := make(map[string]struct{}, len(pool))
+	repo := &stubProgressRepository{}
+	s := NewScheduler(repo)
 	got := make([]string, 0, len(pool))
 	for range pool {
-		key, ok := s.pickNew(context.Background(), 1, domain.ItemKana, "forward", pool, seen, now)
-		if !ok {
-			t.Fatalf("pickNew stopped after %d kana", len(got))
+		key := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", pool, now)
+		if key == "" {
+			t.Fatalf("NextKey stopped after %d kana", len(got))
 		}
 		got = append(got, key)
-		seen[key] = struct{}{}
+		// Answered kana leave the new bucket; the stub's seen set stays empty so
+		// that only new kana can come up.
+		pool = slices.DeleteFunc(pool, func(k string) bool { return k == key })
 	}
 	var want []string
 	for _, k := range domain.All {
@@ -526,6 +456,11 @@ func TestPickNewIntroducesRealKanaInTableOrder(t *testing.T) {
 	}
 	if got[0] != "あ" || got[len(domain.Gojuon)] != domain.Dakuon[0].ItemKey() || got[len(got)-1] != domain.Gaikoku[len(domain.Gaikoku)-1].ItemKey() {
 		t.Errorf("first, first dakuon and last = %s, %s, %s", got[0], got[len(domain.Gojuon)], got[len(got)-1])
+	}
+
+	met := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"う": {}, "い": {}}}
+	if got := NewScheduler(met).NextKey(context.Background(), 1, domain.ItemKana, "forward", []string{"あ", "い", "う"}, now); got != "い" {
+		t.Errorf("kana met elsewhere = %q, want い, the first of them in table order", got)
 	}
 }
 
@@ -811,50 +746,30 @@ func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 
 // Weak items must be picked more often than unmarked due peers:
 // SelectionWeight gives the weak key weight 4 against the peer's 1.
-func TestPickDueWeakPrioritizedOverDuePeers(t *testing.T) {
+func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
 	repo := &stubProgressRepository{
 		due: []study.Progress{
 			{ItemKey: "plain"},
 			{ItemKey: "hard"},
 		},
+		marks:   map[string]string{"hard": domain.MarkWeak},
+		noSlots: true,
 	}
 	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(5, 6)))
-	allowed := map[string]struct{}{"plain": {}, "hard": {}}
-	weak := map[string]struct{}{"hard": {}}
 
 	plain, hard := 0, 0
 	for range 1000 {
-		key, ok := s.pickDue(context.Background(), 1, domain.ItemVocab, "recognition", allowed, weak, time.Now())
-		if !ok {
-			t.Fatal("pickDue ok = false, want true")
-		}
-		switch key {
+		switch s.NextKey(context.Background(), 1, domain.ItemVocab, "recognition", []string{"plain", "hard"}, time.Now()) {
 		case "plain":
 			plain++
 		case "hard":
 			hard++
+		default:
+			t.Fatal("NextKey picked nothing, want a due word")
 		}
 	}
 	if hard <= plain {
 		t.Errorf("weak item picked %d times vs plain %d, want weak prioritized", hard, plain)
-	}
-}
-
-// Without weak marks pickDue stays deterministic: the first allowed row, which is the most overdue.
-func TestPickDueNoWeakKeepsEarliestDue(t *testing.T) {
-	repo := &stubProgressRepository{
-		due: []study.Progress{
-			{ItemKey: "first"},
-			{ItemKey: "second"},
-			{ItemKey: "third"},
-		},
-	}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(5, 6)))
-	allowed := map[string]struct{}{"first": {}, "second": {}, "third": {}}
-
-	key, ok := s.pickDue(context.Background(), 1, domain.ItemVocab, "recognition", allowed, nil, time.Now())
-	if !ok || key != "first" {
-		t.Errorf("pickDue = (%q, %v), want (first, true)", key, ok)
 	}
 }
 
