@@ -303,15 +303,15 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{
+	body := map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).RolePlay}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{
-			"maxOutputTokens":  4096,
+			"maxOutputTokens":  aiOutputTokens,
 			"responseMimeType": "application/json",
 			"responseSchema":   rolePlaySchema,
 		},
-	})
+	}
 	answer, err := tutor.generate(r.Context(), body)
 	var view rolePlayTurnView
 	if err == nil {

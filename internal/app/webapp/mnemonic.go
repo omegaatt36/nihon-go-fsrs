@@ -166,15 +166,15 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{
+	body := map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).Mnemonic}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": mnemonicPrompt(word)}}}},
 		"generationConfig": map[string]any{
-			"maxOutputTokens":  2048,
+			"maxOutputTokens":  aiOutputTokens,
 			"responseMimeType": "application/json",
 			"responseSchema":   mnemonicSchema,
 		},
-	})
+	}
 	answer, err := tutor.generate(r.Context(), body)
 	var m domain.WordMnemonic
 	if err == nil {

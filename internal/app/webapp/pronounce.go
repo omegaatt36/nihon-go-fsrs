@@ -87,20 +87,20 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{
+	body := map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": pronounceInstruction}}},
 		"contents": []map[string]any{{"role": "user", "parts": []map[string]any{
 			{"inlineData": map[string]string{"mimeType": "audio/wav", "data": base64.StdEncoding.EncodeToString(audio)}},
 		}}},
 		"generationConfig": map[string]any{
-			"maxOutputTokens":  1024,
+			"maxOutputTokens":  aiOutputTokens,
 			"responseMimeType": "application/json",
 			"responseSchema": map[string]any{
 				"type": "OBJECT", "required": []string{"heard"},
 				"properties": map[string]any{"heard": map[string]string{"type": "STRING"}},
 			},
 		},
-	})
+	}
 	answer, err := tutor.generate(r.Context(), body)
 	var parsed struct {
 		Heard string `json:"heard"`

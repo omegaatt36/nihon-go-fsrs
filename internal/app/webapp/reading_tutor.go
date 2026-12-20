@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -28,6 +31,8 @@ type readingTutor struct {
 	speakUsers  *rateLimiter
 	speakGlobal *rateLimiter
 	speaking    chan struct{}
+	// noThinking is set once the model rejects the thinking setting.
+	noThinking atomic.Bool
 }
 
 // defaultGeminiTextModel answers text requests when no model is configured.
@@ -146,24 +151,64 @@ func (h *Handler) handleReadingAsk(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// aiOutputTokens caps every text answer. The cap only bounds a runaway
+// answer; a model that spends its budget thinking still stops at it, so the
+// requests also ask for little thinking.
+const aiOutputTokens = 4096
+
+// geminiThinkingLevel asks the model to think little before answering. The
+// answers are short JSON or a few sentences, and the model's default thinking
+// used up the role-play output budget before it wrote the reply. A model that
+// rejects the setting gets every later request without it.
+const geminiThinkingLevel = "low"
+
 // instruct sends one user prompt under a system instruction and returns the
 // model's text answer.
 func (t *readingTutor) instruct(ctx context.Context, instruction, prompt string) (string, error) {
-	body, err := json.Marshal(map[string]any{
+	return t.generate(ctx, map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": instruction}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
-		"generationConfig":  map[string]any{"maxOutputTokens": 2048},
+		"generationConfig":  map[string]any{"maxOutputTokens": aiOutputTokens},
 	})
-	if err != nil {
-		return "", err
-	}
-	return t.generate(ctx, body)
 }
 
-// generate posts one generateContent request and returns its non-thought text.
-func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error) {
-	if len(body) == 0 {
+// errThinkingRejected reports that the model refused the thinking setting.
+var errThinkingRejected = errors.New("model rejected the thinking setting")
+
+// generate posts one generateContent request and returns its non-thought
+// text. payload is the request without its thinking setting, which generate
+// adds until the model rejects it; the first rejection is retried once
+// without it.
+func (t *readingTutor) generate(ctx context.Context, payload map[string]any) (string, error) {
+	if len(payload) == 0 {
 		return "", fmt.Errorf("empty model request")
+	}
+	config, _ := payload["generationConfig"].(map[string]any)
+	if !t.noThinking.Load() {
+		answer, err := t.post(ctx, payload, config, true)
+		if !errors.Is(err, errThinkingRejected) {
+			return answer, err
+		}
+		if t.noThinking.CompareAndSwap(false, true) {
+			slog.WarnContext(ctx, "Gemini text model rejected the thinking setting; sending requests without it")
+		}
+	}
+	return t.post(ctx, payload, config, false)
+}
+
+func (t *readingTutor) post(ctx context.Context, payload, config map[string]any, thinking bool) (string, error) {
+	if config != nil {
+		request := maps.Clone(payload)
+		withThinking := maps.Clone(config)
+		if thinking {
+			withThinking["thinkingConfig"] = map[string]any{"thinkingLevel": geminiThinkingLevel}
+		}
+		request["generationConfig"] = withThinking
+		payload = request
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("encode model request: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.endpoint, bytes.NewReader(body))
 	if err != nil {
@@ -177,6 +222,14 @@ func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		// Gemini names the refused field in a 400's message, such as an
+		// unknown thinkingLevel or thinking that this model cannot turn down.
+		if thinking && resp.StatusCode == http.StatusBadRequest {
+			detail, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+			if strings.Contains(strings.ToLower(string(detail)), "thinking") {
+				return "", errThinkingRejected
+			}
+		}
 		return "", fmt.Errorf("reading model status %d", resp.StatusCode)
 	}
 	var result struct {
@@ -205,7 +258,10 @@ func (t *readingTutor) generate(ctx context.Context, body []byte) (string, error
 			}
 		}
 	}
-	if strings.TrimSpace(answer.String()) == "" {
+	// A JSON answer cut off at the cap cannot be parsed, so report the cap
+	// with the token counts instead of a parse error.
+	cut := finish == "MAX_TOKENS" && config["responseMimeType"] == "application/json"
+	if cut || strings.TrimSpace(answer.String()) == "" {
 		return "", fmt.Errorf("model returned no answer (finishReason=%q blockReason=%q thoughtsTokenCount=%d candidatesTokenCount=%d)",
 			finish, result.PromptFeedback.BlockReason, result.UsageMetadata.ThoughtsTokenCount, result.UsageMetadata.CandidatesTokenCount)
 	}
