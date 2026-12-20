@@ -49,20 +49,40 @@ type drill struct {
 	// againHref starts another round from a round summary, with the settings
 	// the last answered question carried.
 	againHref func(r *http.Request) string
+	// typable reports whether the drill may ask for a typed answer in a
+	// progress direction once the learner's saved settings choose typing for
+	// it; nil keeps the drill to choices.
+	typable func(direction string) bool
+	// label renders an item key on the review page, the mistakes notebook and
+	// round summaries; nil shows the key as it is.
+	label func(h *Handler, key string) string
+	// wordDetail links the drill's items to the word detail page: the drills
+	// that practise catalog words.
+	wordDetail bool
 }
 
-var drills = map[study.ItemKind]drill{
-	domain.ItemKana:      kanaDrill,
-	domain.ItemVocab:     vocabDrill,
-	domain.ItemVerb:      verbDrill,
-	domain.ItemAdjective: adjectiveDrill,
-	domain.ItemParticle:  particleDrill,
-	domain.ItemCloze:     clozeDrill,
-	domain.ItemSentence:  sentenceDrill,
-	domain.ItemGrammar:   grammarDrill,
-	domain.ItemOrder:     orderDrill,
-	domain.ItemCounter:   counterDrill,
-	domain.ItemKanji:     kanjiDrill,
+// drills is the registry, filled in init because the drills' own handlers
+// read it back, for the learner's saved answer modes, and a package-level
+// initializer would make that a cycle.
+var drills map[study.ItemKind]drill
+
+func init() {
+	drills = map[study.ItemKind]drill{
+		domain.ItemKana:      kanaDrill,
+		domain.ItemVocab:     vocabDrill,
+		domain.ItemVerb:      verbDrill,
+		domain.ItemAdjective: adjectiveDrill,
+		domain.ItemParticle:  particleDrill,
+		domain.ItemCloze:     clozeDrill,
+		domain.ItemSentence:  sentenceDrill,
+		domain.ItemGrammar:   grammarDrill,
+		domain.ItemOrder:     orderDrill,
+		domain.ItemCounter:   counterDrill,
+		domain.ItemKanji:     kanjiDrill,
+	}
+	for kind, d := range drills {
+		uiLabels[string(kind)] = d.title
+	}
 }
 
 // drill returns the drill for a kind when this server offers it.

@@ -213,9 +213,12 @@ func scoreAccepted(picked string, accepted []string) bool {
 }
 
 var vocabDrill = drill{
-	kind:    domain.ItemVocab,
-	title:   "單字",
-	titleEN: "Vocabulary",
+	kind:       domain.ItemVocab,
+	title:      "單字",
+	titleEN:    "Vocabulary",
+	typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
+	label:      wordKeyLabel,
+	wordDetail: true,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.wordQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")

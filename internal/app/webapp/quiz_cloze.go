@@ -130,6 +130,8 @@ var clozeDrill = drill{
 	kind:    domain.ItemCloze,
 	title:   "例句",
 	titleEN: "Cloze",
+	typable: func(string) bool { return true },
+	label:   wordKeyLabel,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.clozeQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
@@ -156,7 +158,7 @@ var clozeDrill = drill{
 		}
 		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.FocusClozePicker(due.ItemKey))
 		input := InputChoice
-		if h.loadDrillInputs(r, userID).Cloze == InputType {
+		if h.loadDrillInputs(r, userID).typed(domain.ItemCloze, due.Direction) {
 			input = InputType
 		}
 		if err := h.render(w, r, "cloze_quiz", clozeQuizView{

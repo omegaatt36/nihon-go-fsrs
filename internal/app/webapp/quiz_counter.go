@@ -133,6 +133,7 @@ var counterDrill = drill{
 	kind:    domain.ItemCounter,
 	title:   "數字量詞",
 	titleEN: "Numbers & Counters",
+	label:   counterLabel,
 	// Built from a static table, so always available.
 	enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
 	available: func(*Handler) bool { return true },

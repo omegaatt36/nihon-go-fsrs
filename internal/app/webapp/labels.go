@@ -82,27 +82,19 @@ var appLabelsTable = map[string]any{
 		domain.KanjiPick:  domain.KanjiPick.Label(),
 		domain.KanjiWrite: domain.KanjiWrite.Label(),
 	},
-	// Shared interface labels.
-	"ui": map[string]string{
-		"kana":             kindTitle(domain.ItemKana),
-		"vocab":            kindTitle(domain.ItemVocab),
-		"verb":             kindTitle(domain.ItemVerb),
-		"adjective":        kindTitle(domain.ItemAdjective),
-		"particle":         kindTitle(domain.ItemParticle),
-		"cloze":            kindTitle(domain.ItemCloze),
-		"sentence":         kindTitle(domain.ItemSentence),
-		"grammar":          kindTitle(domain.ItemGrammar),
-		"order":            kindTitle(domain.ItemOrder),
-		"counter":          kindTitle(domain.ItemCounter),
-		"kanji":            kindTitle(domain.ItemKanji),
-		"inputTag":         " · 輸入",
-		"questions":        "題",
-		"streak":           "連對",
-		"sessionEnd":       "結束本回合 →",
-		"netError":         "連線發生錯誤，請再試一次。",
-		"verdictCorrect":   "答對了",
-		"verdictIncorrect": "答錯了",
-	},
+	"ui": uiLabels,
+}
+
+// uiLabels are the shared interface labels. The drill registry adds each
+// drill's title under its kind.
+var uiLabels = map[string]string{
+	"inputTag":         " · 輸入",
+	"questions":        "題",
+	"streak":           "連對",
+	"sessionEnd":       "結束本回合 →",
+	"netError":         "連線發生錯誤，請再試一次。",
+	"verdictCorrect":   "答對了",
+	"verdictIncorrect": "答錯了",
 }
 
 // kanaJSONOnce is the romaji-to-kana table the bootstrap envelope carries.

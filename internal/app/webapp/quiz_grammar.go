@@ -296,6 +296,7 @@ var grammarDrill = drill{
 	kind:    domain.ItemGrammar,
 	title:   "文法",
 	titleEN: "Grammar",
+	label:   grammarLabel,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		// Textbook-free grammar needs no course store.
 		return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)

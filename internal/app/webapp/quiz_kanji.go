@@ -241,6 +241,7 @@ var kanjiDrill = drill{
 	kind:    domain.ItemKanji,
 	title:   "漢字",
 	titleEN: "Kanji",
+	label:   kanjiLabel,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.kanjiQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")

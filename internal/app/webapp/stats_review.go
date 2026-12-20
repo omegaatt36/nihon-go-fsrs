@@ -344,7 +344,7 @@ func (h *Handler) reviewSection(kind study.ItemKind, title string, items []study
 // wordDetailHref links the drills that practice catalog words to the word's
 // detail page.
 func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
-	if kind != domain.ItemVocab && kind != domain.ItemVerb && kind != domain.ItemAdjective {
+	if !drills[kind].wordDetail {
 		return ""
 	}
 	if _, ok := h.catalog.FindWord(itemKey); !ok {
@@ -353,39 +353,48 @@ func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
 	return "/ui/browse/item?key=" + url.QueryEscape(itemKey)
 }
 
-// Renders a word drill's "Kanji\tKana" key as Kanji（Kana）for display; other keys pass through.
+// reviewLabel renders an item for display the way its drill names it; a kind
+// without a label shows the key as it is.
 func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
-	if kind == domain.ItemGrammar {
-		if h != nil && h.catalog != nil {
-			if p, ok := h.catalog.Grammar.PointByKey(itemKey); ok {
-				return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
-			}
-			if title, ok := h.catalog.OpenGrammar.Title(itemKey, ""); ok {
-				return title
-			}
+	if label := drills[kind].label; label != nil {
+		return label(h, itemKey)
+	}
+	return itemKey
+}
+
+func grammarLabel(h *Handler, key string) string {
+	if h != nil && h.catalog != nil {
+		if p, ok := h.catalog.Grammar.PointByKey(key); ok {
+			return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
 		}
-		return itemKey
-	}
-	if kind == domain.ItemCounter {
-		if item, ok := domain.CounterByKey(itemKey); ok {
-			return item.Written + "（" + item.Readings[0] + "）"
+		if title, ok := h.catalog.OpenGrammar.Title(key, ""); ok {
+			return title
 		}
-		return itemKey
 	}
-	if kind == domain.ItemKanji {
-		if h != nil && h.kanjiQuiz != nil {
-			if item, ok := h.kanjiQuiz.Find(itemKey); ok {
-				return item.Char + "（" + strings.Join(item.PrimaryReadings(), "・") + "）"
-			}
+	return key
+}
+
+func counterLabel(_ *Handler, key string) string {
+	if item, ok := domain.CounterByKey(key); ok {
+		return item.Written + "（" + item.Readings[0] + "）"
+	}
+	return key
+}
+
+func kanjiLabel(h *Handler, key string) string {
+	if h != nil && h.kanjiQuiz != nil {
+		if item, ok := h.kanjiQuiz.Find(key); ok {
+			return item.Char + "（" + strings.Join(item.PrimaryReadings(), "・") + "）"
 		}
-		return itemKey
 	}
-	if kind != domain.ItemVocab && kind != domain.ItemVerb && kind != domain.ItemAdjective && kind != domain.ItemParticle && kind != domain.ItemCloze {
-		return itemKey
-	}
-	kanji, kana, ok := strings.Cut(itemKey, "\t")
+	return key
+}
+
+// wordKeyLabel renders a word drill's "Kanji\tKana" key as Kanji（Kana）.
+func wordKeyLabel(_ *Handler, key string) string {
+	kanji, kana, ok := strings.Cut(key, "\t")
 	if !ok {
-		return itemKey
+		return key
 	}
 	return kanji + "（" + kana + "）"
 }
