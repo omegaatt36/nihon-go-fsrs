@@ -32,12 +32,32 @@ func recordAnswer(ctx context.Context, repo study.CardStore, card study.Progress
 			return err
 		}
 	}
+	const maxAttempts = 5
+	for range maxAttempts {
+		err := saveAnswer(ctx, repo, recorder, card, correct, mode, now, attempt, fingerprint)
+		if errors.Is(err, study.ErrStaleProgress) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		// A streak failure cannot undo an answer that already committed.
+		_ = repo.RecordActivityDay(ctx, card.UserID, now)
+		return nil
+	}
+	return fmt.Errorf("record answer after %d attempts: %w", maxAttempts, study.ErrStaleProgress)
+}
+
+func saveAnswer(ctx context.Context, repo study.CardStore, recorder study.AnswerRecorder, card study.Progress, correct bool, mode study.InputMode, now time.Time, attempt study.AnswerAttempt, fingerprint string) error {
 	prev, ok, err := repo.Get(ctx, card.UserID, card.ItemKind, card.Direction, card.ItemKey)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		prev = card
+	} else if now.Before(prev.LastSeen) {
+		// Concurrent submissions can commit in the opposite order to their arrival.
+		now = prev.LastSeen
 	}
 	if ok && correct && prev.DueAt.After(now) {
 		if writer, ok := repo.(practiceWriter); ok {
@@ -61,11 +81,5 @@ func recordAnswer(ctx context.Context, repo study.CardStore, card study.Progress
 			err = repo.Upsert(ctx, next)
 		}
 	}
-	if err != nil {
-		return err
-	}
-
-	// A streak failure cannot undo an answer that already committed.
-	_ = repo.RecordActivityDay(ctx, card.UserID, now)
-	return nil
+	return err
 }

@@ -126,6 +126,9 @@ func TestAnswerHistoryRecallAndIsolation(t *testing.T) {
 	next := p
 	next.LastSeen = now
 	next.Correct = 1
+	if err := s.Upsert(ctx, p); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.RecordAnswer(ctx, p, next, true, study.InputType, false); err != nil {
 		t.Fatal(err)
 	}

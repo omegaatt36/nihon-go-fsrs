@@ -73,8 +73,17 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 			return nil
 		}
 	}
+	queries := s.queries.WithTx(tx)
+	current, found, err := getProgress(ctx, queries, next.UserID, next.ItemKind, next.Direction, next.ItemKey)
+	if err != nil {
+		return err
+	}
+	// Compare the stored representation because SQLite timestamps have second precision.
+	if found == isNew || (found && upsertParams(current) != upsertParams(prev)) {
+		return study.ErrStaleProgress
+	}
 	if scheduled {
-		if err := s.queries.WithTx(tx).UpsertProgress(ctx, upsertParams(next)); err != nil {
+		if err := queries.UpsertProgress(ctx, upsertParams(next)); err != nil {
 			return fmt.Errorf("sqlite: save answer progress: %w", err)
 		}
 	}

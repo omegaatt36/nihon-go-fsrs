@@ -2,6 +2,7 @@ package study
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -140,11 +141,16 @@ type DailyPlanStore interface {
 	IntroducedKeys(ctx context.Context, userID int64, kind ItemKind) (map[string]struct{}, error)
 }
 
+// ErrStaleProgress asks the scheduler to recompute an answer from the latest card.
+var ErrStaleProgress = errors.New("card changed during answer")
+
 // AnswerRecorder supports retries scoped to (userID, requestID). Both writes must
 // check the receipt in the same transaction as the history entry, even after
 // AnswerRecorded returns false. A matching retry succeeds without a second
 // write. A different fingerprint for the same ID must fail. An empty ID
-// skips the receipt and still records history.
+// skips the receipt and still records history. For a fresh submission, both
+// writes must check prev in the transaction and roll back with ErrStaleProgress
+// if the card changed or its existence differs from isNew.
 type AnswerRecorder interface {
 	AnswerRecorded(ctx context.Context, userID int64, requestID, fingerprint string) (bool, error)
 
