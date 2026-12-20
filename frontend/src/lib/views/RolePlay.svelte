@@ -150,7 +150,7 @@
       <button type="button" class="card role-play-scene" onclick={() => start(WEAK_SCENE)}>
         <strong>{sceneText(WEAK_SCENE, 'title')}</strong>
         <span class="hint">{sceneText(WEAK_SCENE, 'goal')}</span>
-        <span class="hint" lang="ja">{data.WeakWords.map((w) => w.Text).join('、')}</span>
+        <span class="hint" lang={app.targetLang}>{data.WeakWords.map((w) => w.Text).join('、')}</span>
       </button>
     {/if}
     {#if scope?.Dialogue}
@@ -176,7 +176,7 @@
       <div class="role-play-targets" role="list" aria-label={app.t('rolePlay.targetsAria')}>
         {#each targets as target (target.Key)}
           {@const done = used.includes(target.Key)}
-          <span class="chip" class:done role="listitem" lang="ja">{done ? '✓ ' : ''}{target.Text}</span>
+          <span class="chip" class:done role="listitem" lang={app.targetLang}>{done ? '✓ ' : ''}{target.Text}</span>
         {/each}
       </div>
     {/if}
@@ -188,16 +188,16 @@
       {#if line.role === 'partner'}
         <div class="model">
           <small>{app.t('rolePlay.partner')}</small>
-          <p lang="ja">{#if line.furigana}<Ruby segments={line.furigana} />{:else}{line.text}{/if} <AudioButton text={line.text} /></p>
-          {#if !line.furigana && line.reading && line.reading !== line.text}<p class="hint" lang="ja">{line.reading}</p>{/if}
+          <p lang={app.targetLang}>{#if line.furigana}<Ruby segments={line.furigana} />{:else}{line.text}{/if} <AudioButton text={line.text} /></p>
+          {#if !line.furigana && line.reading && line.reading !== line.text}<p class="hint" lang={app.targetLang}>{line.reading}</p>{/if}
           {#if showTranslation && line.translation}<p class="hint">{line.translation}</p>{/if}
         </div>
       {:else}
         <div class="user">
           <small>{app.t('rolePlay.you')}</small>
-          <p lang="ja">{line.text}</p>
+          <p lang={app.targetLang}>{line.text}</p>
           {#if line.corrected}
-            <p class="role-play-fix"><span lang="ja">{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if showTranslation && line.correctedTranslation}<br /><span class="hint">{line.correctedTranslation}</span>{/if}{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>
+            <p class="role-play-fix"><span lang={app.targetLang}>{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if showTranslation && line.correctedTranslation}<br /><span class="hint">{line.correctedTranslation}</span>{/if}{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>
             {#if data.SaveCorrections && line.correctedTranslation}
               <button type="button" class="btn role-play-save" aria-pressed={Boolean(line.savedId)} disabled={line.saving} onclick={() => toggleSaved(line)}>{line.savedId ? app.t('rolePlay.savedCorrection') : app.t('rolePlay.saveCorrection')}</button>
             {/if}
@@ -222,15 +222,15 @@
       <div class="role-play-hints" aria-label={app.t('rolePlay.hintsAria')}>
         <span class="hint">{app.t('rolePlay.hints')}</span>
         {#each hints as hint}
-          <button type="button" class="btn role-play-hint" disabled={loading} title={hint.Meaning} onclick={() => { message = hint.Japanese; }}>
-            <span lang="ja">{#if hint.Furigana}<Ruby segments={hint.Furigana} />{:else}{hint.Japanese}{/if}</span>{#if !hint.Furigana && hint.Reading && hint.Reading !== hint.Japanese}<small lang="ja">{hint.Reading}</small>{/if}{#if showTranslation && hint.Meaning}<small>{hint.Meaning}</small>{/if}
+          <button type="button" class="btn role-play-hint" disabled={loading} title={hint.Meaning} onclick={() => { message = hint.Text; }}>
+            <span lang={app.targetLang}>{#if hint.Furigana}<Ruby segments={hint.Furigana} />{:else}{hint.Text}{/if}</span>{#if !hint.Furigana && hint.Reading && hint.Reading !== hint.Text}<small lang={app.targetLang}>{hint.Reading}</small>{/if}{#if showTranslation && hint.Meaning}<small>{hint.Meaning}</small>{/if}
           </button>
         {/each}
       </div>
     {/if}
     <form class="role-play-form" onsubmit={send}>
       <label class="field">{app.t('rolePlay.inputLabel')}
-        <textarea lang="ja" rows="2" maxlength="200" bind:value={message} placeholder={app.t('rolePlay.placeholder')} disabled={loading}></textarea>
+        <textarea lang={app.targetLang} rows="2" maxlength="200" bind:value={message} placeholder={app.t('rolePlay.placeholder')} disabled={loading}></textarea>
       </label>
       <p class="hint">{app.t('rolePlay.turnsLeft', { count: turnsLeft })}</p>
       <div class="role-play-actions">

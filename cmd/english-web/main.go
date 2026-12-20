@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -33,6 +34,10 @@ var (
 	dbPath        string
 	coursesDir    string
 	coursesUserID int64
+	geminiAPIKey  string
+	geminiModel   string
+	dailyExplain  int
+	dailyRolePlay int
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -42,7 +47,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	allowlist := webapp.NewAllowlist("")
+	allowlist := webapp.NewAllowlist(allowedUsers())
 	store, err := sqlite.Open(ctx, dbPath)
 	if err != nil {
 		return fmt.Errorf("open progress database %s: %w", dbPath, err)
@@ -80,11 +85,44 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Corrections:        store,
 		CardSuggestions:    store,
 		LessonChecks:       store,
+		GeminiAPIKey:       geminiAPIKey,
+		GeminiTextModel:    geminiModel,
+		AIUsage:            store,
+		AIDailyLimits:      englishAILimits(),
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
 		Catalog:            catalog,
 	}))
 	return coord.Run(ctx)
+}
+
+// allowedUsers lists the accounts the app serves when one-tap sign-in is on:
+// the local account and, in dev mode, the dev account. The list also opens
+// the AI features to them, which an unrestricted allowlist keeps closed.
+// Empty serves every account and keeps AI to dev mode.
+func allowedUsers() string {
+	if localUserID <= 0 {
+		return ""
+	}
+	ids := []string{strconv.FormatInt(localUserID, 10)}
+	if devMode {
+		ids = append(ids, strconv.FormatInt(devUserID, 10))
+	}
+	return strings.Join(ids, ",")
+}
+
+// englishAILimits offers the AI features that work for English today: answer
+// explanations for the sentence drill and role-play. The others build on
+// Japanese words, readings or audio, so they stay off.
+func englishAILimits() map[domain.AIFeature]int {
+	return map[domain.AIFeature]int{
+		domain.AIExplain:   dailyExplain,
+		domain.AIRolePlay:  dailyRolePlay,
+		domain.AIReading:   0,
+		domain.AIPronounce: 0,
+		domain.AILive:      0,
+		domain.AIMnemonic:  0,
+	}
 }
 
 func loadCourses(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog) error {
@@ -190,6 +228,33 @@ func flags() []cli.Flag {
 			Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 			Destination: &coursesUserID,
 			Usage:       "user ID that owns the imported courses (defaults to the local account, then the dev account)",
+		},
+		&cli.StringFlag{
+			Name:        "gemini-api-key",
+			Sources:     cli.EnvVars("GEMINI_API_KEY"),
+			Destination: &geminiAPIKey,
+			Usage:       "Gemini API key for answer explanations and role-play (empty = AI off; needs --local-user-id or --dev-mode)",
+		},
+		&cli.StringFlag{
+			Name:        "gemini-text-model",
+			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL"),
+			Destination: &geminiModel,
+			Value:       "gemini-4-hydrogen",
+			Usage:       "Gemini text model id used for answer explanations and role-play",
+		},
+		&cli.IntFlag{
+			Name:        "gemini-daily-explain",
+			Sources:     cli.EnvVars("GEMINI_DAILY_EXPLAIN"),
+			Destination: &dailyExplain,
+			Value:       domain.DefaultAIDailyLimit(domain.AIExplain),
+			Usage:       "wrong-answer explanations each learner may request per local day (0 = off)",
+		},
+		&cli.IntFlag{
+			Name:        "gemini-daily-role-play",
+			Sources:     cli.EnvVars("GEMINI_DAILY_ROLE_PLAY"),
+			Destination: &dailyRolePlay,
+			Value:       domain.DefaultAIDailyLimit(domain.AIRolePlay),
+			Usage:       "role-play partner replies each learner may get per local day (0 = off)",
 		},
 		&cli.StringFlag{
 			Name:        "db-path",

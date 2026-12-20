@@ -19,9 +19,9 @@ import (
 
 const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうもんは？","reading":"いらっしゃいませ。ごちゅうもんは？","translation":"歡迎光臨。請問要點什麼？",
 	"corrected":"コーヒーをください。","corrected_translation":"請給我咖啡。","feedback":"「を」比「が」自然。",
-	"hints":[{"japanese":"コーヒーをください。","reading":"こーひーをください。","meaning":"請給我咖啡。"},{"japanese":"","reading":"","meaning":""},
-	{"japanese":"おちゃをください。","reading":"おちゃをください。","meaning":"請給我茶。"},{"japanese":"みずをください。","reading":"みずをください。","meaning":"請給我水。"},
-	{"japanese":"ジュースをください。","reading":"じゅーすをください。","meaning":"請給我果汁。"}],
+	"hints":[{"text":"コーヒーをください。","reading":"こーひーをください。","meaning":"請給我咖啡。"},{"text":"","reading":"","meaning":""},
+	{"text":"おちゃをください。","reading":"おちゃをください。","meaning":"請給我茶。"},{"text":"みずをください。","reading":"みずをください。","meaning":"請給我水。"},
+	{"text":"ジュースをください。","reading":"じゅーすをください。","meaning":"請給我果汁。"}],
 	"goal_met":false}`
 
 func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
@@ -75,7 +75,7 @@ func TestRolePlayTurnReturnsThePartnersLine(t *testing.T) {
 	if got.Reply != "いらっしゃいませ。ごちゅうもんは？" || got.Corrected != "コーヒーをください。" || got.CorrectedTranslation != "請給我咖啡。" || got.Feedback == "" {
 		t.Errorf("view = %+v", got)
 	}
-	if len(got.Hints) != maxRolePlayHints || got.Hints[1].Japanese != "おちゃをください。" {
+	if len(got.Hints) != maxRolePlayHints || got.Hints[1].Text != "おちゃをください。" {
 		t.Errorf("hints = %+v, want the first %d non-empty ones", got.Hints, maxRolePlayHints)
 	}
 	if got.TurnsLeft != domain.RolePlayMaxLearnerTurns-1 || got.Ended {
@@ -195,7 +195,7 @@ func TestRolePlayPageListsScenes(t *testing.T) {
 
 func TestRolePlayFurigana(t *testing.T) {
 	reply := `{"reply":"私は田中です。","reading":"わたしはたなかです。","translation":"我是田中。","corrected":"","feedback":"",
-		"hints":[{"japanese":"学生です。","reading":"がくせいです。","meaning":"我是學生。"},{"japanese":"先生です。","reading":"せんせい","meaning":"我是老師。"}],"goal_met":false}`
+		"hints":[{"text":"学生です。","reading":"がくせいです。","meaning":"我是學生。"},{"text":"先生です。","reading":"せんせい","meaning":"我是老師。"}],"goal_met":false}`
 	h, _, _ := newRolePlayTestHandler(t, http.StatusOK, reply, 120)
 	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: "cafe"})).Data
 	want := []domain.RubySegment{{Text: "私", Reading: "わたし"}, {Text: "は"}, {Text: "田中", Reading: "たなか"}, {Text: "です。"}}

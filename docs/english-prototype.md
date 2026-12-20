@@ -34,15 +34,22 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
   lesson pages, listing only the sentence drill.
+- Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
+  answer and role-play with an English-speaking partner, hints and
+  corrections in Mandarin. They are open to the one-tap local account and, in
+  dev mode, the dev account. The model's answers use the same fields as the
+  Japanese app's, none of them named after a language.
 - Tests that run the English flow on the shared storage contract: an answer
   sent again after a lost response is recorded once, and a saved correction
   comes back through the review queue when it falls due.
 
 ## What it does not have yet
 
-- AI features. The tutor instructions are written, but the prototype takes no
-  Gemini key, and the role-play and Live review answer shapes still use the
-  Japanese app's field names.
+- The other AI features. Memory aids work on Japanese word cards, the reading
+  tutor on the Japanese passages, pronunciation scoring on Japanese speech,
+  and Live grades Japanese words, so these stay off. Role-play scenes are
+  shared with the Japanese app, and one of them is set at a Japanese language
+  school.
 - A vocabulary drill. The word drill is built around Japanese spellings and
   readings, so English words are listed in their lessons but not drilled.
 - English reading. The built-in passages and feeds are Japanese, so the app
@@ -58,6 +65,10 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 | `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the sample course. |
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
 | `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Use a loopback IP address or `localhost`. |
+| `--gemini-api-key` | `GEMINI_API_KEY` | | Gemini API key. Empty turns the AI features off. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-4-hydrogen` | Text model for answer explanations and role-play. |
+| `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
+| `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | Role-play partner replies per learner per day. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |
 | `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | A positive ID overrides the default owner. Otherwise, the local account takes priority over the dev account, including dev account 0. |
 | `--db-path` | `DB_PATH` | `./tmp/english.db` | Path to the SQLite progress database (`:memory:` for a disposable run). |

@@ -38,8 +38,8 @@
       <p class="mnemonic-tip">{aid.Tip}</p>
       {#each aid.Examples ?? [] as example}
         <div class="mnemonic-example">
-          <p lang="ja">{example.Japanese}</p>
-          {#if example.Reading}<p class="hint" lang="ja">{example.Reading}</p>{/if}
+          <p lang={app.targetLang}>{example.Japanese}</p>
+          {#if example.Reading}<p class="hint" lang={app.targetLang}>{example.Reading}</p>{/if}
           {#if example.Meaning}<p class="hint">{example.Meaning}</p>{/if}
         </div>
       {/each}
