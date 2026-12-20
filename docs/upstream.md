@@ -51,6 +51,11 @@ history, any card change and the receipt together. If the transaction fails,
 the client can retry. The same learner can repeat an identical request safely.
 Reusing the ID with different answer data fails. A missing ID disables receipts.
 
+SQLite checks the previous card inside the write transaction, even for extra practice.
+If another answer changed the card, SQLite rolls back and returns `study.ErrStaleProgress`.
+The scheduler reads the card again and recalculates the answer.
+It makes up to five attempts and keeps the answer time at or after the last scheduled review.
+
 Before a module split, verify the English flow in step 7 with the same storage
 contract. Include a retry after a lost response and a correction that becomes due.
 

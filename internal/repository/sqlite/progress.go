@@ -72,7 +72,11 @@ func upsertParams(p study.Progress) sqlitedb.UpsertProgressParams {
 // Get returns the stored progress for the given item and direction.
 // ok is false when the learner has never answered that direction.
 func (s *Store) Get(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
-	row, err := s.queries.GetProgress(ctx, sqlitedb.GetProgressParams{
+	return getProgress(ctx, s.queries, userID, kind, direction, itemKey)
+}
+
+func getProgress(ctx context.Context, queries *sqlitedb.Queries, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
+	row, err := queries.GetProgress(ctx, sqlitedb.GetProgressParams{
 		UserID:    userID,
 		ItemKind:  string(kind),
 		ItemKey:   itemKey,
