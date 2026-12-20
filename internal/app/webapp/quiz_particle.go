@@ -124,6 +124,7 @@ var particleDrill = drill{
 	kind:    domain.ItemParticle,
 	title:   "助詞",
 	titleEN: "Particles",
+	label:   wordKeyLabel,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.particleQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")

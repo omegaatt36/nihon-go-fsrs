@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -266,6 +267,53 @@ func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
 			if strings.Contains(string(raw), field) {
 				t.Errorf("%s schema names %s: %s", name, field, raw)
 			}
+		}
+	}
+}
+
+// A lesson's path offers only the drills the server serves, so a server
+// without the word drill gives a lesson's words no step.
+func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
+	lesson := domain.CourseLesson{Number: 1}
+	for _, w := range []string{"学生\tがくせい", "先生\tせんせい", "本\tほん", "駅\tえき"} {
+		word, reading, _ := strings.Cut(w, "\t")
+		lesson.Entries = append(lesson.Entries, domain.CourseEntry{Word: word, Reading: reading, ItemKey: w})
+	}
+	for _, e := range []string{"学生です。", "先生です。", "本です。", "駅です。"} {
+		lesson.Examples = append(lesson.Examples, domain.CourseExample{Target: e, Meaning: "意思"})
+	}
+	course := domain.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []domain.CourseLesson{lesson}}
+	day := &learningDay{answered: map[study.ItemKind]map[string]bool{}}
+	for _, tt := range []struct {
+		name   string
+		drills []study.ItemKind
+		words  bool
+	}{
+		{"every drill", nil, true},
+		{"sentences only", []study.ItemKind{domain.ItemSentence}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandlerTeaching(t, nil, tt.drills...)
+			var kinds []string
+			for _, step := range h.lessonPath(course, 1, day, false) {
+				kinds = append(kinds, step.Kind)
+			}
+			if !slices.Contains(kinds, "sentences") || slices.Contains(kinds, "words") != tt.words {
+				t.Errorf("lesson steps = %v, want sentences and words %v", kinds, tt.words)
+			}
+		})
+	}
+}
+
+// Every registered drill names itself in the labels the browser receives.
+func TestDrillTitlesReachTheLabels(t *testing.T) {
+	ui, ok := appLabelsTable["ui"].(map[string]string)
+	if !ok {
+		t.Fatalf("ui labels have type %T", appLabelsTable["ui"])
+	}
+	for kind, d := range drills {
+		if ui[string(kind)] != d.title || d.title == "" {
+			t.Errorf("label for %s = %q, want %q", kind, ui[string(kind)], d.title)
 		}
 	}
 }

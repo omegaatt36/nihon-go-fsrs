@@ -217,6 +217,7 @@ var kanaDrill = drill{
 	kind:    domain.ItemKana,
 	title:   "五十音",
 	titleEN: "Kana",
+	typable: func(string) bool { return true },
 	// Built from static tables, so always available.
 	enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
 	available: func(*Handler) bool { return true },
@@ -279,7 +280,7 @@ func (h *Handler) askKana(w http.ResponseWriter, r *http.Request, userID int64, 
 	mode, direction := domain.ParseKanaProgressDirection(due.Direction)
 	q := h.quiz.Generate(mode, direction, domain.SetAll, practice.FocusPicker(due.ItemKey))
 	tmpl := "quiz"
-	if h.loadDrillInputs(r, userID).Kana == InputType && q.Direction != domain.DirectionWriting {
+	if h.loadDrillInputs(r, userID).typed(domain.ItemKana, due.Direction) && q.Direction != domain.DirectionWriting {
 		tmpl = "type_kana"
 	}
 	if err := h.render(w, r, tmpl, quizView{

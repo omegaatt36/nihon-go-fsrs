@@ -18,25 +18,14 @@ type learnerPreferencesView struct {
 	Prefs    json.RawMessage
 }
 
-// drillInputs is the per-drill answer mode the due queue should serve. Only
-// drills that support typed answers can be InputType.
-type drillInputs struct {
-	Kana  InputMode
-	Vocab InputMode
-	Cloze InputMode
-}
+// drillInputs is the answer mode the learner saved for each drill, by kind.
+type drillInputs map[study.ItemKind]InputMode
 
+// typed reports whether a question of kind in direction asks for a typed
+// answer: the learner chose typing and the drill can take it there.
 func (i drillInputs) typed(kind study.ItemKind, direction string) bool {
-	switch kind {
-	case domain.ItemKana:
-		return i.Kana == InputType
-	case domain.ItemVocab:
-		return i.Vocab == InputType && vocabTypeSupported(domain.WordDirection(direction))
-	case domain.ItemCloze:
-		return i.Cloze == InputType
-	default:
-		return false
-	}
+	d, ok := drills[kind]
+	return ok && d.typable != nil && i[kind] == InputType && d.typable(direction)
 }
 
 // loadDrillInputs reads the learner's saved settings, degrading to choice when
@@ -53,26 +42,22 @@ func (h *Handler) loadDrillInputs(r *http.Request, userID int64) drillInputs {
 	if !found {
 		return drillInputs{}
 	}
-	var settings struct {
-		Kana struct {
-			Input string `json:"input"`
-		} `json:"kana"`
-		Vocab struct {
-			Input string `json:"input"`
-		} `json:"vocab"`
-		Cloze struct {
-			Input string `json:"input"`
-		} `json:"cloze"`
+	// The browser keeps each drill's settings under its kind. Other entries
+	// hold settings the server does not read, so they decode into nothing.
+	var settings map[study.ItemKind]struct {
+		Input string `json:"input"`
 	}
 	if err := json.Unmarshal(prefs.Settings, &settings); err != nil {
 		slog.WarnContext(r.Context(), "malformed learner settings", "user_id", userID, "error", err)
 		return drillInputs{}
 	}
-	return drillInputs{
-		Kana:  storedInputMode(settings.Kana.Input),
-		Vocab: storedInputMode(settings.Vocab.Input),
-		Cloze: storedInputMode(settings.Cloze.Input),
+	inputs := drillInputs{}
+	for kind, d := range drills {
+		if d.typable != nil {
+			inputs[kind] = storedInputMode(settings[kind].Input)
+		}
 	}
+	return inputs
 }
 
 func storedInputMode(raw string) InputMode {

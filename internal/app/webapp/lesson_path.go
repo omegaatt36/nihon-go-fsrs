@@ -84,7 +84,7 @@ func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p progress.Word
 func (h *Handler) lessonPath(c domain.Course, lesson int, day *learningDay, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	add := func(kind string, itemKind study.ItemKind, keys []string, minimum, goal int) {
-		if len(keys) < max(minimum, 1) {
+		if _, offered := h.drill(itemKind); !offered || len(keys) < max(minimum, 1) {
 			return
 		}
 		done := 0
