@@ -95,7 +95,7 @@ top.
 | `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | both | Weak-word memory aids per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | both | Role-play partner replies per learner per day. |
 
-Role-play requests allow up to 4,096 output tokens per turn. If Gemini returns no visible text, the warning includes the finish and block reasons and token counts when available. Check for `MAX_TOKENS` before attributing a failed turn to the output limit.
+Every text request allows up to 4,096 output tokens and asks the model to think little (`thinkingLevel: low`), so short answers are not crowded out by thinking. If the text model rejects that setting, the server logs one warning and sends later requests without it until it restarts. If Gemini returns no visible text, or a JSON answer stops at the output limit, the warning includes the finish and block reasons and token counts when available. Check for `MAX_TOKENS` and a large `thoughtsTokenCount` before attributing a failed answer to the output limit.
 
 ## Offline tools
 

@@ -210,17 +210,14 @@ func (h *Handler) judgeLiveSession(r *http.Request, s domain.LiveReviewSession) 
 	if err != nil {
 		return domain.LiveReview{}, err
 	}
-	body, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).LiveReview}}},
 		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
 		"generationConfig": map[string]any{
-			"maxOutputTokens":  4096,
+			"maxOutputTokens":  aiOutputTokens,
 			"responseMimeType": "application/json",
 			"responseSchema":   liveReviewSchema,
 		},
-	})
-	if err != nil {
-		return domain.LiveReview{}, fmt.Errorf("encode live review request: %w", err)
 	}
 	answer, err := h.readingTutor.generate(r.Context(), body)
 	if err != nil {
