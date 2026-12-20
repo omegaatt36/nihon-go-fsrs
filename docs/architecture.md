@@ -125,8 +125,9 @@ in pool order, which directions start a few a day and which kinds rate
 themselves. `practice.Scheduler` wraps it with the Japanese policy (marks on
 vocabulary, kana in table order, listening to a word rolling out ten a day,
 shadowing self-rated) and keeps the drill pickers and progress reads.
-Each app names its own drill kinds: `domain` declares the Japanese ones and
-`domain.ItemKinds`.
+Each app names its own drill kinds: `domain` declares the Japanese ones in
+`domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
+which asks a course's own words in any study language.
 
 Course examples, dialogue lines, corrections, card suggestions and drill
 sentences use `Target` for the text being learned and `Meaning` for its
@@ -164,7 +165,7 @@ a typed answer, and whether its items link to the word detail page. The
 browser saves each drill's answer mode under its kind, and the labels it
 receives name every registered drill. `webapp.Params.Drills` names the drills a server offers, in the
 order the home page, statistics, drill reset, assistant tools and review queue
-list them, and defaults to every Japanese drill in `domain.ItemKinds`. A kind
+list them, and defaults to every Japanese drill in `domain.JapaneseDrills`. A kind
 the server does not offer gets its first drill, kana for Japanese, and a
 lesson's path leaves out the steps of drills it does not offer. Shadowing has
 no drill, since only the reader presents it.

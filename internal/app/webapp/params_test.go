@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -62,7 +63,8 @@ func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
 }
 
 func TestPreferencesView(t *testing.T) {
-	if got := decodeEnvelope[struct{}](t, serve(t, newTestHandler(t).handlePreferences, "/ui/preferences", nil)).View; got != "preferences" {
-		t.Errorf("view = %q, want preferences", got)
+	got := decodeEnvelope[preferencesView](t, serve(t, newTestHandler(t).handlePreferences, "/ui/preferences", nil))
+	if got.View != "preferences" || !slices.Equal(got.Data.Drills, domain.JapaneseDrills) {
+		t.Errorf("view = %q with drills %v, want preferences listing the Japanese drills", got.View, got.Data.Drills)
 	}
 }

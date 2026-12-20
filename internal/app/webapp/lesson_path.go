@@ -96,6 +96,13 @@ func (h *Handler) lessonPath(c domain.Course, lesson int, day *learningDay, role
 		steps = append(steps, lessonStepView{Kind: kind, Count: done, Goal: min(goal, len(keys))})
 	}
 	add("words", domain.ItemVocab, c.CourseKeys(lesson, true), lessonMinWords, lessonWordGoal)
+	if _, vocab := h.drill(domain.ItemVocab); !vocab {
+		var words []string
+		for _, w := range c.Words(lesson, true) {
+			words = append(words, w.ItemKey())
+		}
+		add("lessonWords", domain.ItemLessonWord, words, lessonMinWords, lessonWordGoal)
+	}
 	var keys []string
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
 		keys = append(keys, g.ItemKey())

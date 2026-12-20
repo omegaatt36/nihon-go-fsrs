@@ -1,7 +1,7 @@
 // Shapes of the JSON the Go backend returns, taken from real responses. Every
 // API reply is an envelope: `view` names the screen and `data` is its model.
 
-export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji';
+export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'lesson_word';
 
 export interface Word {
   Kanji: string;
@@ -218,7 +218,7 @@ export interface LessonCanDo {
 
 /** One step of the day's lesson path: today's answers on the lesson's items of that kind, or role-play lines sent. */
 export interface LessonStep {
-  Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
+  Kind: 'words' | 'lessonWords' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
   Count: number;
   Goal: number;
   /** Set on a words step that goes back to an earlier lesson whose words are not all met yet. */
@@ -361,6 +361,8 @@ export interface Result {
   AnswerRuby?: Segment[] | null;
   /** Text to speak when there is no recorded clip, such as a textbook sentence. */
   Speech?: string;
+  /** The lesson word drill's pronunciation as the course writes it, such as IPA. */
+  Reading?: string;
   /** The grammar drill's point, its shape and explanation, shown after each answer. */
   Title?: string;
   Pattern?: string;
@@ -563,6 +565,11 @@ export interface LiveCorrection {
   Target: string;
   Meaning: string;
   Note: string;
+}
+
+/** The preferences page; Drills are the drills this server offers, whose progress it can reset. */
+export interface PreferencesData {
+  Drills: Kind[] | null;
 }
 
 export interface RolePlayData {
@@ -831,8 +838,8 @@ export interface AdminData {
   Users: { UserID: number; TotalDue: number; RemindedToday: boolean }[] | null;
 }
 
-export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz'] as const;
-export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result'] as const;
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'lesson_word_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'lesson_word_result'] as const;
 export type QuestionView = (typeof QUESTION_VIEWS)[number];
 export type ResultView = (typeof RESULT_VIEWS)[number];
 
@@ -852,7 +859,7 @@ export type Envelope =
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }
-  | { view: 'preferences'; data: null }
+  | { view: 'preferences'; data: PreferencesData }
   | { view: 'live'; data: { Missions: Mission[]; Selected: string } }
   | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable'; data: null }
   | { view: QuestionView; data: Question }
@@ -874,6 +881,7 @@ export type Envelope =
 
 /** The drill a view belongs to, from the view names the server uses. */
 export function kindOfView(view: string): Kind {
+  if (view.startsWith('lesson_word')) return 'lesson_word';
   if (view.startsWith('vocab') || view === 'type_vocab') return 'vocab';
   if (view.startsWith('verb')) return 'verb';
   if (view.startsWith('adjective')) return 'adjective';

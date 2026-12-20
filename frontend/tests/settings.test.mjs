@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canType, isListening, courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
+import { canType, isListening, courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
 
 function withStorage(entries, run) {
   const original = globalThis.localStorage;
@@ -73,17 +73,17 @@ test('new learners advance manually unless they explicitly enable automatic adva
 });
 
 test('review covers every drill until the learner leaves one out', () => {
-  withStorage({}, () => assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']));
+  withStorage({}, () => assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word']));
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['verb', 'bogus', 'vocab', 'vocab'] }) }, () => {
     assert.deepEqual(loadPrefs().reviewKinds, ['vocab', 'verb']);
   });
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: [] }) }, () => assert.deepEqual(loadPrefs().reviewKinds, []));
-  withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: 'kana' }) }, () => assert.equal(loadPrefs().reviewKinds.length, 11));
+  withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: 'kana' }) }, () => assert.equal(loadPrefs().reviewKinds.length, 12));
 });
 
 test('a review list saved before newer drills existed takes them in only when it held every drill', () => {
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['kana', 'vocab', 'verb', 'particle', 'cloze'] }) }, () => {
-    assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']);
+    assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word']);
   });
   withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds: ['kana', 'vocab', 'particle', 'cloze'] }) }, () => {
     assert.deepEqual(loadPrefs().reviewKinds, ['kana', 'vocab', 'particle', 'cloze']);
@@ -91,7 +91,7 @@ test('a review list saved before newer drills existed takes them in only when it
 });
 
 test('the review URL names the drills only when some are left out', () => {
-  assert.equal(reviewHref(['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji']), '/ui/quiz?kind=due');
+  assert.equal(reviewHref(['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word']), '/ui/quiz?kind=due');
   assert.equal(reviewHref(['vocab', 'verb']), '/ui/quiz?kind=due&only=vocab&only=verb');
 });
 
@@ -105,6 +105,12 @@ test('courseOrderHref drills a textbook scope\'s word-order sentences', () => {
   assert.equal(courseOrderHref(3, 2), '/ui/quiz?kind=order&course=3&lesson=2');
   assert.equal(courseOrderHref(3, 2, true), '/ui/quiz?kind=order&course=3&lesson=2&scope=only');
   assert.equal(quizHref(normalizeSettings({}), 'order'), '/ui/quiz?kind=order');
+});
+
+test('courseLessonWordHref drills a textbook scope\'s own words', () => {
+  assert.equal(courseLessonWordHref(3, 2), '/ui/quiz?kind=lesson_word&course=3&lesson=2');
+  assert.equal(courseLessonWordHref(3, 2, true), '/ui/quiz?kind=lesson_word&course=3&lesson=2&scope=only');
+  assert.equal(quizHref(normalizeSettings({}), 'lesson_word'), '/ui/quiz?kind=lesson_word');
 });
 
 test('courseSentenceHref drills a textbook scope\'s example sentences', () => {

@@ -187,7 +187,7 @@ type Params struct {
 	// error rather than a quiet fallback to Japanese.
 	Language *domain.StudyLanguage
 	// Drills are the drill kinds this server offers, in the order the pages
-	// list them. Nil offers every Japanese drill in domain.ItemKinds.
+	// list them. Nil offers every drill in domain.JapaneseDrills.
 	Drills []study.ItemKind
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
@@ -261,7 +261,7 @@ func newHandler(p Params) (*Handler, error) {
 	if err := language.Validate(); err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
-	drillKinds := domain.ItemKinds
+	drillKinds := domain.JapaneseDrills
 	if p.Drills != nil {
 		drillKinds = p.Drills
 	}
