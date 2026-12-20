@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -34,7 +35,7 @@ var englishTutorZH = domain.TutorInstructions{
 	LiveMission: func(s domain.RolePlayScenario) string {
 		return "Run a short spoken English role-play. You are " + s.Partner + ".\n"
 	},
-	LiveReview: "You check a recorded English speaking practice. Write zh and note in Traditional Chinese as used in Taiwan.",
+	LiveReview: "You check a recorded English speaking practice. Write meaning and note in Traditional Chinese as used in Taiwan.",
 	RolePlay:   "You play a character in a short English conversation. Write translations in Traditional Chinese as used in Taiwan.",
 }
 
@@ -250,5 +251,21 @@ func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	japanese, _ := newTestHandlerWithStore(t)
 	if !getHome(t, japanese).ReadingAvailable {
 		t.Error("the Japanese app lost its reading")
+	}
+}
+
+// The answer shapes the model fills name no language, so a second study
+// language can use them as they are.
+func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
+	for name, schema := range map[string]any{"role-play": rolePlaySchema, "memory aid": mnemonicSchema, "Live review": liveReviewSchema} {
+		raw, err := json.Marshal(schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{`"japanese"`, `"ja"`, `"zh"`, `"to_japanese"`} {
+			if strings.Contains(string(raw), field) {
+				t.Errorf("%s schema names %s: %s", name, field, raw)
+			}
+		}
 	}
 }

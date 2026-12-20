@@ -38,11 +38,11 @@ var rolePlaySchema = map[string]any{
 			"type": "ARRAY",
 			"items": map[string]any{
 				"type":     "OBJECT",
-				"required": []string{"japanese", "reading", "meaning"},
+				"required": []string{"text", "reading", "meaning"},
 				"properties": map[string]any{
-					"japanese": map[string]string{"type": "STRING"},
-					"reading":  map[string]string{"type": "STRING"},
-					"meaning":  map[string]string{"type": "STRING"},
+					"text":    map[string]string{"type": "STRING"},
+					"reading": map[string]string{"type": "STRING"},
+					"meaning": map[string]string{"type": "STRING"},
 				},
 			},
 		},
@@ -73,11 +73,12 @@ type rolePlayTarget struct {
 }
 
 type rolePlayHint struct {
-	Japanese string
-	Reading  string
-	Meaning  string
-	// Furigana is Japanese split with each kanji's reading; nil when Reading
-	// does not fit it.
+	// Text is the line in the language being learned.
+	Text    string
+	Reading string
+	Meaning string
+	// Furigana is Text split with each kanji's reading; nil when Reading
+	// does not fit it, as for any language without kanji.
 	Furigana []domain.RubySegment
 }
 
@@ -154,9 +155,9 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 		CorrectedTranslation string `json:"corrected_translation"`
 		Feedback             string `json:"feedback"`
 		Hints                []struct {
-			Japanese string `json:"japanese"`
-			Reading  string `json:"reading"`
-			Meaning  string `json:"meaning"`
+			Text    string `json:"text"`
+			Reading string `json:"reading"`
+			Meaning string `json:"meaning"`
 		} `json:"hints"`
 		GoalMet bool `json:"goal_met"`
 	}
@@ -191,12 +192,12 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 		return view, nil
 	}
 	for _, hint := range got.Hints {
-		japanese := strings.TrimSpace(hint.Japanese)
-		if japanese == "" || !domain.ValidRolePlayLine(japanese) {
+		text := strings.TrimSpace(hint.Text)
+		if text == "" || !domain.ValidRolePlayLine(text) {
 			continue
 		}
 		reading := strings.TrimSpace(hint.Reading)
-		view.Hints = append(view.Hints, rolePlayHint{Japanese: japanese, Reading: reading, Meaning: strings.TrimSpace(hint.Meaning), Furigana: furigana(japanese, reading)})
+		view.Hints = append(view.Hints, rolePlayHint{Text: text, Reading: reading, Meaning: strings.TrimSpace(hint.Meaning), Furigana: furigana(text, reading)})
 		if len(view.Hints) == maxRolePlayHints {
 			break
 		}
