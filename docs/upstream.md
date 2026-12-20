@@ -57,8 +57,9 @@ If another answer changed the card, SQLite rolls back and returns `study.ErrStal
 The scheduler reads the card again and recalculates the answer.
 It makes up to five attempts and keeps the answer time at or after the last scheduled review.
 
-Before a module split, verify the English flow in step 7 with the same storage
-contract. Include a retry after a lost response and a correction that becomes due.
+The English flow in step 7 runs on the same storage contract. Its tests send an
+answer again after a lost response and check that it is recorded once, and let a
+saved correction fall due and come back through the review queue.
 
 ## Order of work
 

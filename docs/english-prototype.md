@@ -34,6 +34,9 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
   lesson pages, listing only the sentence drill.
+- Tests that run the English flow on the shared storage contract: an answer
+  sent again after a lost response is recorded once, and a saved correction
+  comes back through the review queue when it falls due.
 
 ## What it does not have yet
 
@@ -42,8 +45,8 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   Japanese app's field names.
 - A vocabulary drill. The word drill is built around Japanese spellings and
   readings, so English words are listed in their lessons but not drilled.
-- English reading. The home page's daily plan still offers the Japanese graded
-  passages for shadowing, and the reading page lists the Japanese sources.
+- English reading. The built-in passages and feeds are Japanese, so the app
+  offers no reading page and its daily plan has no shadowing step.
 - Sign-in through Telegram, the bot, data packs, audio and assistant access.
 
 ## Flags

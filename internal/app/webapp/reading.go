@@ -28,14 +28,14 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source := r.URL.Query().Get("source")
-	if source == "" {
-		source = "n5"
-	}
 	sources := h.reading.Sources()
 	course, hasCourse := h.courseShadowFeed(r.Context(), userID)
 	hasCourse = hasCourse && len(course.Articles) > 0
 	if hasCourse {
 		sources = append(sources, course.Source)
+	}
+	if source == "" && len(sources) > 0 {
+		source = sources[0].ID
 	}
 	var feed reading.Feed
 	var err error
@@ -107,4 +107,15 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if err := h.render(w, r, "reading", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)
 	}
+}
+
+// readingHas reports whether the app offers the reading source id; an app
+// for another study language offers none of the built-in Japanese ones.
+func (h *Handler) readingHas(id string) bool {
+	for _, s := range h.reading.Sources() {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
 }

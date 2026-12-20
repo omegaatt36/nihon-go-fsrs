@@ -192,12 +192,15 @@
   </section>
 {/if}
 
+{#if data.ReadingAvailable || data.LiveAvailable || data.RolePlayAvailable}
 <section aria-labelledby="activities-title">
   <h2 class="section-title" id="activities-title">{app.t('home.activities')}</h2>
   <div class="grouped-list">
-    <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/reading')}>
-      <Icon name="reading" />{app.t('home.tools.reading')}<Icon name="next" />
-    </button>
+    {#if data.ReadingAvailable}
+      <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/reading')}>
+        <Icon name="reading" />{app.t('home.tools.reading')}<Icon name="next" />
+      </button>
+    {/if}
     {#if data.LiveAvailable}
       <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/live')}>
         <Icon name="mic" />{app.t('home.tools.live')}<Icon name="next" />
@@ -210,6 +213,7 @@
     {/if}
   </div>
 </section>
+{/if}
 
 {#snippet drill(card: DrillCard)}
   {@const title = app.kindTitle(card.Kind)}

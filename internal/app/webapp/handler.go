@@ -360,7 +360,7 @@ func newHandler(p Params) (*Handler, error) {
 		catalog:              cat,
 		language:             language,
 		drillKinds:           drillKinds,
-		reading:              reading.New(p.ReadingSources...),
+		reading:              newReader(language, p.ReadingSources),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,
 		audioPackFiles:       p.AudioPackFiles,
@@ -442,4 +442,13 @@ func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
+}
+
+// newReader offers the built-in Japanese reading only to a Japanese app, so
+// another study language's daily plan and reading page never show it.
+func newReader(language domain.StudyLanguage, extra []reading.Source) *reading.Reader {
+	if language.Target != domain.Japanese.Target {
+		return reading.NewFeeds(extra...)
+	}
+	return reading.New(extra...)
 }

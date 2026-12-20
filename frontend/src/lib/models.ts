@@ -268,6 +268,8 @@ export interface HomeData {
   AgentsConfigured: boolean;
   LiveAvailable: boolean;
   RolePlayAvailable: boolean;
+  /** False in an app whose study language has no reading sources. */
+  ReadingAvailable: boolean;
   CoursesAvailable: boolean;
   MockAvailable: boolean;
   Tracks?: Track[] | null;
