@@ -98,6 +98,38 @@ second language as an app, not only a test. It offers the sentence drill alone
 through `webapp.Params.Drills`. Its list of what is missing is the work left
 before step 8.
 
+## Before publishing core
+
+Step 8 waits until a second app runs without changes to the shared packages.
+These checks pass today:
+
+- `core/doc_test.go` keeps `core/` free of this app: its packages import only
+  the standard library, `go-fsrs` and each other.
+- `core/second_app_test.go` builds a small app that is neither Japanese nor
+  this app, using only the public core packages. It keeps its own cards
+  behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
+  back soon, a longer gap after a right answer and a due-order queue.
+- The English prototype runs on the same scheduler, storage and web
+  interface, including a retry after a lost response and a correction that
+  falls due (step 7). It offers no Japanese reading.
+
+A second app in another repository could not yet reuse everything the
+English prototype does, because these packages are still internal and
+depend on the Japanese app:
+
+| Package | Why it cannot move as it is |
+|---|---|
+| `internal/service/practice` | The scheduler uses Japanese word marks, word directions and drill kinds. |
+| `internal/app/webapp` | The shared pages sit beside the Japanese drill views and reading. |
+| `internal/domain` | Courses, study languages and tutor instructions share files with kana, conjugation and furigana rules. |
+| `internal/service/courseimport` | Reads courses through `internal/domain`. |
+
+Publishing `core/` now would give a second app FSRS cards and the storage
+contracts, but each app would write its own scheduler, daily limits and
+answer receipts. Moving the scheduler's general part into `core/study`
+first would let a second app reuse them. Splitting the module stays a
+separate decision.
+
 ## Constraints
 
 Keep the server self-hosted and free of analytics. Use the standard library
