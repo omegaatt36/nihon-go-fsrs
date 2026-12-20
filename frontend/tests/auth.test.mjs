@@ -16,3 +16,7 @@ test('sign-in requests carry the device timezone when the browser reports one', 
   assert.deepEqual(signInHeaders({ A: '1' }, ''), { A: '1' });
   assert.equal(typeof deviceTimezone(), 'string');
 });
+
+test('embedded sign-in reports the frame even without a timezone', () => {
+  assert.deepEqual(signInHeaders({}, '', true), { 'X-Nihongo-Embedded': '1' });
+});

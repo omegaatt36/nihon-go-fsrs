@@ -17,6 +17,7 @@ export function deviceTimezone(): string {
 }
 
 // signInHeaders adds the device zone so a new learner's day starts at their midnight.
-export function signInHeaders(headers: Record<string, string>, zone = deviceTimezone()): Record<string, string> {
+export function signInHeaders(headers: Record<string, string>, zone = deviceTimezone(), embedded = typeof window !== 'undefined' && window.self !== window.top): Record<string, string> {
+  if (embedded) headers = { ...headers, 'X-Nihongo-Embedded': '1' };
   return zone ? { ...headers, 'X-Nihongo-Timezone': zone } : headers;
 }

@@ -536,3 +536,19 @@ test('leaving a short session mid-step reports the steps answered so far', async
   await app.start('/ui/quiz?kind=kana');
   assert.equal(app.sessionSteps, undefined);
 });
+
+test('a consumed OTP without a session stops before loading home', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    requests.push(url);
+    if (url === '/ui/api/auth/otp') return { payload: { authorized: true } };
+    return { payload: { view: 'bootstrap', data: { HasSession: false } } };
+  });
+  app.loggedIn = false;
+  await app.signInWithCode('test-code');
+  assert.deepEqual(requests, ['/ui/api/auth/otp', '/ui/api/bootstrap']);
+  assert.equal(app.loggedIn, false);
+  assert.equal(app.pending, false);
+  assert.equal(app.screen.view, 'login');
+  assert.equal(app.error, app.t('error.auth.cookie'));
+});
