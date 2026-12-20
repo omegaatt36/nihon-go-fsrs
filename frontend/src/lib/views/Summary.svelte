@@ -56,7 +56,11 @@
     </div>
     <div class="feedback">
       {#if data.Total || check}<p><strong>{message}</strong></p>{/if}
-      <p class="hint">{app.t('summary.hint')}</p>
+      {#if steps && data.Total}
+        <p class="hint">{app.t('summary.session.firstAttempts', { correct: data.Correct, missed: data.Total - data.Correct })}</p>
+      {:else}
+        <p class="hint">{app.t('summary.hint')}</p>
+      {/if}
     </div>
   </div>
 

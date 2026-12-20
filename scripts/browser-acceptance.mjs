@@ -224,14 +224,28 @@ try {
   }
   assert.equal(await evaluate('document.querySelectorAll(".day [aria-current=step]").length'), 1, 'expected one next step');
   await waitText('開始短練習');
+  assert.ok(await evaluate('[...document.querySelectorAll(".day .duration button")].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44)'), 'duration touch targets are too small');
+  for (const [index, questions] of [[1, 6], [2, 16], [3, 20]]) {
+    await click(`.day .duration button:nth-of-type(${index})`);
+    await waitText(`開始短練習 · ${questions} 題`);
+    assert.equal(await evaluate('document.querySelectorAll(".day .duration button[aria-pressed=true]").length'), 1);
+  }
+  await click('.day .duration button:last-child');
+  await waitText('開始短練習 · 5 題');
+  await click('.day .duration button:first-of-type');
+  await waitText('開始短練習 · 6 題');
   await click('.day .primary');
   await waitText('我不知道');
   assert.match(await evaluate('document.querySelector(".session-step").textContent'), /第 1\/\d+ 步：基礎練習/, 'a short session should name its step');
-  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*5/);
+  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*6/);
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
   await waitText('答對了');
+  await reload();
+  await waitText('我不知道');
+  assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /1\s*\/\s*6/, 'the resumed session must keep its planned length');
   await click('[aria-label="結束本回合"]');
   await waitText('短練習完成');
+  await waitText('首次作答答對 1 題，答錯 0 題。');
   assert.ok(await evaluate('document.querySelectorAll(".summary .session-steps li").length >= 1'), 'a short session summary should list its steps');
   await until(() => evaluate('!!document.querySelector(".summary .day .primary")'), 'a plan round summary should lead to the plan\'s next step');
   assert.equal(await evaluate('document.querySelectorAll(".summary .primary").length'), 1, 'summary should keep one main button');
