@@ -83,6 +83,9 @@
       <button class="btn block primary" disabled={app.pending} onclick={() => app.advanceLesson(next.Course, next.Lesson)}>{nextLabel}</button>
     {/if}
     {#if !steps}<button class="btn block" class:primary={!planOpen && !check?.Next} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t(check ? 'summary.check.again' : 'summary.again')}</button>{/if}
+    {#if steps && data.Missed.length && today?.RolePlayAvailable}
+      <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/role-play?scene=weak_words')}>{app.t('summary.session.speak')}</button>
+    {/if}
     <button class="btn block" class:ghost={!steps} class:primary={steps && !planOpen} disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 

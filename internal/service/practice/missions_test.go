@@ -1,6 +1,7 @@
 package practice
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -51,5 +52,37 @@ func TestMissionsPreferTextbookWords(t *testing.T) {
 	plans := d.MissionsFor(t.Context(), 1, day, inBook)
 	if top := plans[0]; top.ID != "directions" || len(top.Targets) != 2 {
 		t.Fatalf("with a book, top = %+v, want directions with both book words", top)
+	}
+}
+
+func TestWeakWordsTakesWeakAndMissedWordsOfAnyTopic(t *testing.T) {
+	words := []domain.Word{{Kanji: "傘", Kana: "かさ"}, {Kanji: "猫", Kana: "ねこ"}, {Kanji: "犬", Kana: "いぬ"}, {Kanji: "本", Kana: "ほん"}, {Kanji: "鳥", Kana: "とり"}}
+	repo := &stubProgressRepository{
+		marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[3].ItemKey(): domain.MarkKnown},
+		touched: []study.Progress{
+			{ItemKind: domain.ItemVocab, ItemKey: words[1].ItemKey(), Wrong: 1},
+			{ItemKind: domain.ItemVocab, ItemKey: words[3].ItemKey(), Wrong: 3},
+			{ItemKind: domain.ItemVocab, ItemKey: words[4].ItemKey(), Wrong: 1},
+		},
+		due: []study.Progress{{ItemKey: words[2].ItemKey()}},
+	}
+	d := NewDigester(NewScheduler(repo), words, nil)
+	day := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+	got := d.WeakWords(t.Context(), 1, day, map[string]bool{words[4].ItemKey(): true}, 5)
+	var keys []string
+	for _, target := range got {
+		keys = append(keys, target.Key)
+	}
+	// 傘 is marked weak; 鳥 is in the book; 猫 was only missed. 犬 is due but never missed, and 本 is known.
+	want := []string{words[0].ItemKey(), words[4].ItemKey(), words[1].ItemKey()}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("WeakWords = %q, want %q", keys, want)
+	}
+	if limited := d.WeakWords(t.Context(), 1, day, nil, 1); len(limited) != 1 || limited[0].Key != words[0].ItemKey() {
+		t.Fatalf("WeakWords with limit 1 = %+v", limited)
+	}
+	if cold := NewDigester(nil, words, nil).WeakWords(t.Context(), 0, day, nil, 5); len(cold) != 0 {
+		t.Fatalf("a learner with no misses got %+v", cold)
 	}
 }
