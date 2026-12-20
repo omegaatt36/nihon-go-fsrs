@@ -93,7 +93,16 @@ type Reader struct {
 // sources from a data pack. Extra sources cannot override built-in IDs and are
 // always treated as remote feeds (Graded=false).
 func New(extra ...Source) *Reader {
-	sources := DefaultSources()
+	return newReader(DefaultSources(), extra)
+}
+
+// NewFeeds builds a Reader with only the extra RSS sources, for a study
+// language the built-in Japanese passages and feeds do not fit.
+func NewFeeds(extra ...Source) *Reader {
+	return newReader(nil, extra)
+}
+
+func newReader(sources, extra []Source) *Reader {
 	seen := make(map[string]bool, len(sources)+len(extra))
 	for _, s := range sources {
 		seen[s.ID] = true

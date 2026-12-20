@@ -92,7 +92,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 // pickShadowRound fills day.Article with today's shadowing sentences. With a
 // textbook as the home focus, its example sentences that have clips come
 // first, so shadowing follows the book; the built-in N5 passages fill in when
-// the book has none. An error leaves the step out of the day rather than
+// the book has none and the app offers them. An error leaves the step out of the day rather than
 // failing the page.
 func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, day *learningDay, done map[string]bool) error {
 	seen, err := h.scheduler.IntroducedKeys(r.Context(), userID, domain.ItemShadow)
@@ -108,6 +108,9 @@ func (h *Handler) pickShadowRound(r *http.Request, userID int64, now time.Time, 
 			day.ShadowSource = courseShadowSource
 			return nil
 		}
+	}
+	if !h.readingHas("n5") {
+		return nil
 	}
 	feed, err := h.reading.Load(r.Context(), "n5")
 	if err != nil {

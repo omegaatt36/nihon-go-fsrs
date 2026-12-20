@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -141,5 +142,113 @@ func TestEnglishAppOffersOnlyItsDrills(t *testing.T) {
 	}
 	if _, ok := h.parseKind(string(domain.ItemKana)); ok {
 		t.Error("parseKind accepts kana, which this server does not offer")
+	}
+}
+
+// importEnglishCourse stores englishCourseJSON and returns its course ID.
+func importEnglishCourse(t *testing.T, h *Handler) string {
+	t.Helper()
+	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}}))
+	if imported.View != "course" {
+		t.Fatalf("import = %s, want the English lesson stored", imported.View)
+	}
+	return strconv.FormatInt(imported.Data.ID, 10)
+}
+
+// When the response to an English answer is lost and the app sends it again
+// with the same request ID, the shared store records it once; the ID cannot
+// carry a different answer.
+func TestEnglishAnswerRetryAfterLostResponse(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
+	course := importEnglishCourse(t, h)
+	asked := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=sentence&course="+course+"&lesson=1", nil)).Data
+	wrong := slices.IndexFunc(asked.Options, func(option string) bool { return option != asked.Answer })
+	answer := url.Values{"kind": {"sentence"}, "key": {asked.ItemKey}, "picked": {asked.Options[wrong]}, "request_id": {"lost-response"}}
+
+	first := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", answer)).Data
+	saved, _, err := store.Get(t.Context(), 0, domain.ItemSentence, domain.SentenceCompose, asked.ItemKey)
+	if err != nil || first.Correct || saved.Wrong != 1 {
+		t.Fatalf("first answer = %+v, progress %+v (err %v), want one recorded miss", first, saved, err)
+	}
+
+	replay := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", answer)).Data
+	if replay.Correct != first.Correct || replay.Answer != first.Answer {
+		t.Errorf("retried answer = %+v, want the first result %+v", replay, first)
+	}
+	again, _, err := store.Get(t.Context(), 0, domain.ItemSentence, domain.SentenceCompose, asked.ItemKey)
+	if err != nil || again != saved {
+		t.Errorf("retry changed progress: %+v, want %+v (err %v)", again, saved, err)
+	}
+	history, err := store.AnswersSince(t.Context(), 0, time.Now().Add(-time.Minute))
+	if err != nil || len(history) != 1 {
+		t.Errorf("history = %+v (err %v), want the answer once", history, err)
+	}
+
+	answer.Set("picked", asked.Answer)
+	if rec := serveStatus(h.handleAnswer, "/ui/api/answer", answer); rec.Code != http.StatusConflict {
+		t.Errorf("another answer under the same ID: status %d, want 409", rec.Code)
+	}
+}
+
+// A saved English correction is scheduled like any card: once answered, it
+// waits until its due time and then comes back through the review queue.
+func TestEnglishCorrectionBecomesDue(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
+	importEnglishCourse(t, h)
+	const fixed = "I have a question."
+	saveCorrection(t, h, "I has a question.", fixed, "我有一個問題。")
+
+	answer := url.Values{"kind": {"sentence"}, "key": {fixed}, "picked": {"I has a question."}, "request_id": {"first-try"}}
+	if got := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", answer)).Data; got.Correct {
+		t.Fatalf("answer = %+v, want the learner's own line scored wrong", got)
+	}
+	p, found, err := store.Get(t.Context(), 0, domain.ItemSentence, domain.SentenceCompose, fixed)
+	if err != nil || !found || !p.DueAt.After(p.LastSeen) {
+		t.Fatalf("progress = %+v (found %v, err %v), want the correction scheduled after its answer", p, found, err)
+	}
+	if got := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil)); got.View == "sentence_quiz" && got.Data.Answer == fixed && p.DueAt.After(time.Now()) {
+		t.Fatalf("the correction came back before its due time %v", p.DueAt)
+	}
+
+	// Move the card's last review and due time back together, as if the time
+	// until it falls due had passed.
+	passed := time.Until(p.DueAt) + time.Minute
+	p.LastSeen, p.DueAt = p.LastSeen.Add(-passed), p.DueAt.Add(-passed)
+	if err := store.Upsert(t.Context(), p); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	due := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	if due.View != "sentence_quiz" || due.Data.Answer != fixed || !due.Data.FromDueQueue {
+		t.Fatalf("due = %s %+v, want the correction from the review queue", due.View, due.Data)
+	}
+	review := url.Values{"kind": {"sentence"}, "key": {due.Data.ItemKey}, "picked": {fixed}, "due": {"1"}, "request_id": {"review"}}
+	if got := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", review)).Data; !got.Correct {
+		t.Errorf("review answer = %+v, want it scored correct", got)
+	}
+	reviewed, _, err := store.Get(t.Context(), 0, domain.ItemSentence, domain.SentenceCompose, fixed)
+	if err != nil || !reviewed.DueAt.After(time.Now()) || reviewed.Correct != p.Correct+1 {
+		t.Errorf("after review = %+v (err %v), want it scheduled again with one more correct answer", reviewed, err)
+	}
+}
+
+// The built-in reading is Japanese, so an English app neither offers it on
+// the home page nor puts its passages in the daily plan.
+func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
+	importEnglishCourse(t, h)
+	home := getHome(t, h)
+	if home.ReadingAvailable {
+		t.Error("home offers reading in the English app")
+	}
+	if home.Day != nil && (home.Day.Article != "" || home.Day.ShadowSource != "") {
+		t.Errorf("daily plan shadowing = %q from %q, want none", home.Day.Article, home.Day.ShadowSource)
+	}
+	if rec := serveStatus(h.handleReading, "/ui/reading?source=n5", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("Japanese passages: status %d, want 400", rec.Code)
+	}
+
+	japanese, _ := newTestHandlerWithStore(t)
+	if !getHome(t, japanese).ReadingAvailable {
+		t.Error("the Japanese app lost its reading")
 	}
 }

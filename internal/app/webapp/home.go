@@ -54,6 +54,9 @@ type homeView struct {
 	LiveAvailable bool
 	// RolePlayAvailable gates the scene practice entry the same way.
 	RolePlayAvailable bool
+	// ReadingAvailable gates the reading entry: an app for another study
+	// language has no reading sources.
+	ReadingAvailable bool
 	// CoursesAvailable gates the 我的課本 entry.
 	CoursesAvailable bool
 	// MockAvailable gates the mock test entry.
@@ -165,6 +168,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		AgentsConfigured:   h.accessTokens != nil,
 		LiveAvailable:      h.aiAvailable(userID, domain.AILive),
 		RolePlayAvailable:  h.aiAvailable(userID, domain.AIRolePlay),
+		ReadingAvailable:   len(h.reading.Sources()) > 0,
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,
