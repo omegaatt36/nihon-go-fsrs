@@ -3,20 +3,17 @@
   import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
-  import type { ReviewData } from '../models';
+  import type { ReviewCorrection, ReviewData } from '../models';
 
   let { data }: { data: ReviewData } = $props();
 
-  let removed = $state<number[]>([]);
+  let removed = $state.raw<ReviewCorrection[]>([]);
   let removing = $state(0);
   let error = $state('');
-  const corrections = $derived((data.Corrections ?? []).filter((c) => !removed.includes(c.ID)));
-  // Suggestions the learner answered on this page: added ones stay listed,
-  // marked as added; dismissed ones leave.
-  let added = $state<number[]>([]);
-  let dismissed = $state<number[]>([]);
-  let answering = $state(0);
-  const suggestions = $derived((data.Suggestions ?? []).filter((s) => !dismissed.includes(s.ID)));
+  const corrections = $derived((data.Corrections ?? []).filter((c) => !removed.includes(c)));
+  let added = $state(false);
+  let answering = $state(false);
+  const suggestions = $derived(data.Suggestions ?? []);
   const active = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) > 0));
   const empty = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) === 0));
   const sectionTitle = (section: ReviewData['Sections'][number]) =>
@@ -24,14 +21,15 @@
 
   // Removing takes the sentence out of the drill; its progress stays, so
   // saving it again picks up where it left off.
-  async function remove(id: number): Promise<void> {
-    if (removing) return;
-    removing = id;
+  async function remove(correction: ReviewCorrection): Promise<void> {
+    if (removing || answering) return;
+    removing = correction.ID;
+    added = false;
     error = '';
     try {
-      const response = await api('/ui/api/corrections/delete', new URLSearchParams({ id: String(id) }));
+      const response = await api('/ui/api/corrections/delete', new URLSearchParams({ id: String(correction.ID) }));
       if (response.view !== 'correction') throw new Error('unexpected correction reply');
-      removed = [...removed, id];
+      removed = [...removed, correction];
     } catch (err) {
       error = userMessage(err, app.locale);
     } finally {
@@ -42,18 +40,14 @@
   // Adding is the learner's confirmation: an assistant can only suggest, and
   // the sentence reaches the drill only from here.
   async function answer(id: number, add: boolean): Promise<void> {
-    if (answering) return;
-    answering = id;
+    if (answering || removing) return;
+    answering = true;
+    added = false;
     error = '';
     try {
-      const response = await api(add ? '/ui/api/suggestions/add' : '/ui/api/suggestions/dismiss', new URLSearchParams({ id: String(id) }));
-      if (response.view !== 'suggestion') throw new Error('unexpected suggestion reply');
-      if (add) added = [...added, id];
-      else dismissed = [...dismissed, id];
-    } catch (err) {
-      error = userMessage(err, app.locale);
+      added = await app.answerSuggestion(id, add) && add;
     } finally {
-      answering = 0;
+      answering = false;
     }
   }
 </script>
@@ -64,6 +58,9 @@
 
 <h2>{app.t('review.title')}</h2>
 <p class="muted center small">{app.t('review.subtitle')}</p>
+
+{#if error}<p class="notice bad" role="alert">{error}</p>{/if}
+{#if added}<p class="notice good" role="status">{app.t('review.suggestion.added')}</p>{/if}
 
 {#if suggestions.length > 0}
   <section class="card">
@@ -77,21 +74,17 @@
           <p class="review-correction-ja" lang={app.targetLang}>{s.JA}</p>
           <p class="small">{s.ZH}</p>
           {#if s.Note}<p class="hint small">{s.Note}</p>{/if}
-          {#if added.includes(s.ID)}
-            <p class="notice good" role="status">{app.t('review.suggestion.added')}</p>
-          {:else}
-            <div class="review-correction-actions">
-              <button class="btn" disabled={app.pending || answering === s.ID} onclick={() => answer(s.ID, true)}>{app.t('review.suggestion.add')}</button>
-              <button class="btn ghost" disabled={app.pending || answering === s.ID} onclick={() => answer(s.ID, false)}>{app.t('review.suggestion.dismiss')}</button>
-            </div>
-          {/if}
+          <div class="review-correction-actions">
+            <button class="btn" disabled={app.pending || answering || !!removing} onclick={() => answer(s.ID, true)}>{app.t('review.suggestion.add')}</button>
+            <button class="btn ghost" disabled={app.pending || answering || !!removing} onclick={() => answer(s.ID, false)}>{app.t('review.suggestion.dismiss')}</button>
+          </div>
         </li>
       {/each}
     </ul>
   </section>
 {/if}
 
-{#if active.length === 0 && corrections.length === 0}
+{#if active.length === 0 && corrections.length === 0 && !added && suggestions.length === 0}
   <section class="card center review-none">
     <p class="muted">{app.t('review.empty')}</p>
     <button class="btn primary block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('review.goPractice')}</button>
@@ -100,7 +93,6 @@
   {#if data.PracticeHref && data.PracticeCount}
     <button class="btn primary block" disabled={app.pending} onclick={() => app.startMistakes()}>{app.t('review.practice', { count: data.PracticeCount })}</button>
   {/if}
-  {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
   {#if corrections.length > 0}
     <section class="card">
       <h3>{app.t('review.corrections')}</h3>
@@ -113,7 +105,7 @@
             {#if c.Note}<p class="hint small">{c.Note}</p>{/if}
             <div class="review-correction-actions">
               <button class="btn" disabled={app.pending} onclick={() => app.start(c.RetryHref)}>{app.t('review.correction.practice')}</button>
-              <button class="btn ghost" disabled={app.pending || removing === c.ID} onclick={() => remove(c.ID)}>{app.t('review.correction.remove')}</button>
+              <button class="btn ghost" disabled={app.pending || answering || !!removing} onclick={() => remove(c)}>{app.t('review.correction.remove')}</button>
             </div>
           </li>
         {/each}

@@ -612,6 +612,24 @@ class App {
     await this.post('/ui/course/delete', { id: String(course) });
   }
 
+  async answerSuggestion(id: number, add: boolean): Promise<boolean> {
+    const screen = this.screen;
+    if (this.pending || screen.view !== 'review' || !screen.data.Suggestions?.some(s => s.ID === id)) return false;
+    this.error = '';
+    try {
+      const response = await api(add ? '/ui/api/suggestions/add' : '/ui/api/suggestions/dismiss', new URLSearchParams({ id: String(id) }));
+      if (screen !== this.screen) return false;
+      if (response.view !== 'suggestion') throw new Error('unexpected suggestion reply');
+      const Suggestions = screen.data.Suggestions.filter(s => s.ID !== id);
+      this.screen = { view: 'review', data: { ...screen.data, Suggestions } };
+      if (add) await this.request('/ui/review');
+      return true;
+    } catch (err) {
+      if (screen === this.screen) this.error = userMessage(err, this.locale);
+      return false;
+    }
+  }
+
   startReview(): Promise<void> {
     return this.start(reviewHref(this.prefs.reviewKinds));
   }
