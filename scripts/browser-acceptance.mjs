@@ -223,19 +223,21 @@ try {
     assert.ok(await evaluate('document.querySelector(".day .primary").getBoundingClientRect().bottom < innerHeight'), 'daily action below fold at ' + width);
   }
   assert.equal(await evaluate('document.querySelectorAll(".day [aria-current=step]").length'), 1, 'expected one next step');
-  await waitText('開始基礎練習');
+  await waitText('開始短練習');
   await click('.day .primary');
   await waitText('我不知道');
+  assert.match(await evaluate('document.querySelector(".session-step").textContent'), /第 1\/\d+ 步：基礎練習/, 'a short session should name its step');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*5/);
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
   await waitText('答對了');
   await click('[aria-label="結束本回合"]');
-  await waitText('本回合結算');
+  await waitText('短練習完成');
+  assert.ok(await evaluate('document.querySelectorAll(".summary .session-steps li").length >= 1'), 'a short session summary should list its steps');
   await until(() => evaluate('!!document.querySelector(".summary .day .primary")'), 'a plan round summary should lead to the plan\'s next step');
   assert.equal(await evaluate('document.querySelectorAll(".summary .primary").length'), 1, 'summary should keep one main button');
   await clickText('回首頁');
   await waitText('今日學習計畫');
-  console.log('PASS mobile home widths, five-question daily entry and plan round summary');
+  console.log('PASS mobile home widths, short session entry and its summary');
   // Later steps open several new-item drills on this fresh account. Lift today's
   // limit of five so they never reach it, whatever questions the rounds drew.
   assert.equal(await evaluate(`(async () => {
@@ -706,9 +708,10 @@ try {
     await until(() => evaluate('!!document.querySelector(".track-picker")'), 'home track missing');
     if (i < 2) assert.equal(await selectedTrack(), previousTrack);
   }
-  await waitText('開始本課單字');
+  const lessonSession = () => evaluate('document.querySelector(".day .primary")?.textContent.includes("開始短練習") && document.querySelector(".day .step[aria-current] strong")?.textContent === "本課單字"');
+  await until(lessonSession, 'the lesson plan should start a short session with its words');
   await reload();
-  await waitText('開始本課單字');
+  await until(lessonSession, 'the lesson plan should start a short session with its words after a reload');
   assert.notEqual(await selectedTrack(), previousTrack);
   console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
 
