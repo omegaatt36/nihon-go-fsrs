@@ -158,12 +158,16 @@ and English titles, availability check, question and answer handlers, the due
 items a learner can be asked, a focused question for the review queue in the
 item's progress direction, the review page's retry link, the round summary's
 "again" link, whether this server can serve it and how much of it the learner
-has learned. `webapp.Params.Drills` names the drills a server offers, in the
+has learned. It also supplies how its items are named on the review page,
+mistakes notebook and round summaries, which progress directions may ask for
+a typed answer, and whether its items link to the word detail page. The
+browser saves each drill's answer mode under its kind, and the labels it
+receives name every registered drill. `webapp.Params.Drills` names the drills a server offers, in the
 order the home page, statistics, drill reset, assistant tools and review queue
 list them, and defaults to every Japanese drill in `domain.ItemKinds`. A kind
-the server does not offer gets its first drill, kana for Japanese. Shadowing
-has no drill, since only the reader presents it. The saved answer modes still
-name the kana, vocabulary and cloze drills.
+the server does not offer gets its first drill, kana for Japanese, and a
+lesson's path leaves out the steps of drills it does not offer. Shadowing has
+no drill, since only the reader presents it.
 
 `domain.ParseCourseFor` checks a course file's book, series, volume, lessons,
 words, examples and dialogue the same way for every language, then runs the
@@ -205,8 +209,7 @@ Places where the two are still tangled, and which a split would need to loosen:
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
 - `domain.ItemKinds` is a fixed list.
 - `domain.Catalog` holds every content type in one struct.
-- The web handlers and the frontend have one file or view per drill, and
-  only the sentence and cloze drills are in the web drill registry so far.
+- The web handlers and the frontend have one file or view per drill.
 
 When changing these areas, prefer moves that keep the language-independent
 code free of Japanese-specific types.

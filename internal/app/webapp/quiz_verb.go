@@ -163,9 +163,11 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 }
 
 var verbDrill = drill{
-	kind:    domain.ItemVerb,
-	title:   "動詞",
-	titleEN: "Verbs",
+	kind:       domain.ItemVerb,
+	title:      "動詞",
+	titleEN:    "Verbs",
+	label:      wordKeyLabel,
+	wordDetail: true,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.verbQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")

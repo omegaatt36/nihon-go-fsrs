@@ -165,9 +165,11 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 }
 
 var adjectiveDrill = drill{
-	kind:    domain.ItemAdjective,
-	title:   "形容詞",
-	titleEN: "Adjectives",
+	kind:       domain.ItemAdjective,
+	title:      "形容詞",
+	titleEN:    "Adjectives",
+	label:      wordKeyLabel,
+	wordDetail: true,
 	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
 		if h.adjectiveQuiz == nil {
 			renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
