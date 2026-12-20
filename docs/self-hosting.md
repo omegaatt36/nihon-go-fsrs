@@ -50,6 +50,13 @@ with a one-time code for signing in from a browser. It refreshes its command
 menu every time it starts. `BOT_LOCALE` (`en` or `zh-TW`) is its language for
 users whose Telegram language is neither.
 
+Telegram Web embeds the Mini App in an iframe. Forward the
+`X-Nihongo-Embedded` request header so HTTPS sign-ins in that frame receive
+a partitioned `SameSite=None` cookie. Standalone sign-ins keep `SameSite=Lax`.
+If the browser blocks the cookie, open the HTTPS app URL directly and request
+a fresh code. The bot confirms code consumption before the browser sends
+the cookie back.
+
 Behind a reverse proxy, set `TRUST_FORWARDED_FOR=true` so rate limits use the
 client address from `X-Forwarded-For`. Enable it only when the proxy sets that
 header, because a client could otherwise choose its own address.

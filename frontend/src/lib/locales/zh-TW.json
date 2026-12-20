@@ -237,6 +237,7 @@
   "courses.meta": "{lessons} 課 · {entries} 字（{matched} 字可練習）· 上到第 {current} 課",
   "courses.title": "我的課本",
   "error.auth.boot": "無法載入應用程式，請檢查連線後再試一次。",
+  "error.auth.cookie": "未收到登入 Cookie。請用瀏覽器開啟 HTTPS 網址，允許 Cookie 後再登入。若使用登入碼，請重新取得。",
   "error.auth.expired": "登入已過期，請重新登入。",
   "error.auth.failed": "無法登入，請重新取得登入碼。",
   "error.auth.guest": "無法以訪客開始，請稍後再試。",
