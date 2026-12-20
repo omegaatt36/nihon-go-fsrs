@@ -555,8 +555,10 @@ export interface RolePlayData {
   Courses: RolePlayCourse[] | null;
   /** Whether a correction can be added to the sentence drill. */
   SaveCorrections: boolean;
-  /** A scene to start at once, for a link from a lesson's dialogue. */
+  /** A scene to start at once, for a link from a lesson's dialogue or the weak words scene. */
   Start?: string;
+  /** The words the weak words scene is built around; the scene is offered only when there are some. */
+  WeakWords: { Key: string; Text: string }[] | null;
 }
 
 export interface RolePlayCourse {
@@ -591,6 +593,8 @@ export interface RolePlayTurn {
   GoalMet: boolean;
   TurnsLeft: number;
   Ended: boolean;
+  /** The target words the learner's last line used, in the weak words scene. */
+  UsedTargets: string[] | null;
 }
 
 export type MockSection = 'kanji_reading' | 'orthography' | 'context' | 'grammar';

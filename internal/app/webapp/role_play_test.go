@@ -12,6 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -220,7 +221,7 @@ func TestRolePlayPromptCarriesTheLessonVocabulary(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			prompt, err := rolePlayPrompt(scene, rolePlayRequest{Scenario: "cafe"}, tt.vocabulary)
+			prompt, err := rolePlayPrompt(scene, rolePlayRequest{Scenario: "cafe"}, tt.vocabulary, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -346,5 +347,45 @@ func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
 				t.Error("a scene with no dialogue must not reach Gemini or use the quota")
 			}
 		})
+	}
+}
+
+func TestRolePlayWeakWordsScene(t *testing.T) {
+	h, gemini, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
+	store, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("sqlite.Open: %v", err)
+	}
+	t.Cleanup(func() { store.Close() })
+	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
+		t.Fatalf("Mark: %v", err)
+	}
+	h.live.digester = practice.NewDigester(practice.NewScheduler(store), testutil.Catalog().Words, domain.All)
+
+	rec := httptest.NewRecorder()
+	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))
+	page := decodeEnvelope[rolePlayPageView](t, rec).Data
+	if want := []rolePlayTarget{{Key: "水\tみず", Text: "水（みず）"}}; !reflect.DeepEqual(page.WeakWords, want) || page.Start != domain.WeakWordsScene {
+		t.Fatalf("weak words %+v, start %q, want %+v starting the scene", page.WeakWords, page.Start, want)
+	}
+
+	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: domain.WeakWordsScene, Targets: []string{"水\tみず", "本\tほん"}, Lines: rolePlayLines(0), Message: "お水をください。"})).Data
+	if !reflect.DeepEqual(got.UsedTargets, []string{"水\tみず"}) {
+		t.Errorf("used targets = %q, want only 水", got.UsedTargets)
+	}
+	prompt := modelPrompt(t, gemini)
+	for _, want := range []string{`"TargetWords":["水(みず) = water","本(ほん) = book"]`, "words in TargetWords"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt %s lacks %s", prompt, want)
+		}
+	}
+
+	for name, targets := range map[string][]string{"no targets": nil, "an unknown word": {"猫\tねこ"}, "too many": {"水\tみず", "水\tみず", "水\tみず", "水\tみず", "水\tみず", "水\tみず"}} {
+		if rec := postRolePlay(h, rolePlayRequest{Scenario: domain.WeakWordsScene, Targets: targets}); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d, want 400", name, rec.Code)
+		}
+	}
+	if got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: "cafe", Targets: []string{"水\tみず"}, Lines: rolePlayLines(0), Message: "水をください。"})).Data; got.UsedTargets != nil {
+		t.Errorf("a fixed scene reported targets %q", got.UsedTargets)
 	}
 }

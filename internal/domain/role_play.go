@@ -103,6 +103,22 @@ func DialogueScenario(lines []CourseLine) (RolePlayScenario, bool) {
 	}, true
 }
 
+// WeakWordsScene is the ID of the scene the partner builds around the
+// learner's weak words, sent with the prompt as TargetWords.
+const WeakWordsScene = "weak_words"
+
+// WeakWordsScenario briefs the model to pick an everyday situation in which
+// the target words come up, so words the learner keeps missing are met in a
+// new context instead of the drill sentence they were missed in.
+func WeakWordsScenario() RolePlayScenario {
+	return RolePlayScenario{
+		ID:      WeakWordsScene,
+		Partner: "someone who fits the everyday situation you choose, such as a shop clerk, a classmate or a neighbour",
+		Setting: "An everyday situation you choose so that the words in TargetWords come up naturally. Make the situation clear in your first line.",
+		Goal:    "use each word in TargetWords at least once in their own lines",
+	}
+}
+
 // RolePlayRole says who spoke a line.
 type RolePlayRole string
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -18,6 +19,8 @@ const (
 	maxRolePlayHints = 3
 	// maxRolePlayReplyRunes rejects a partner reply that ignored the brief.
 	maxRolePlayReplyRunes = 400
+	// maxRolePlayTargets caps the weak words one scene is built around.
+	maxRolePlayTargets = 5
 )
 
 // rolePlaySchema makes the model answer in the shape parseRolePlayTurn reads.
@@ -56,8 +59,17 @@ type rolePlayPageView struct {
 	// SaveCorrections is true when a correction can be added to the sentence drill.
 	SaveCorrections bool
 	// Start names a scene the page starts at once, for a link from a lesson's
-	// dialogue; empty lets the learner pick.
+	// dialogue or the weak words scene; empty lets the learner pick.
 	Start string `json:",omitempty"`
+	// WeakWords are the targets of the weak words scene, which is offered
+	// only when there are some.
+	WeakWords []rolePlayTarget
+}
+
+// rolePlayTarget is a word the weak words scene is built around.
+type rolePlayTarget struct {
+	Key  string
+	Text string
 }
 
 type rolePlayHint struct {
@@ -86,6 +98,8 @@ type rolePlayTurnView struct {
 	// TurnsLeft is how many more lines the learner may say in this scene.
 	TurnsLeft int
 	Ended     bool
+	// UsedTargets are the target words the learner's last line used.
+	UsedTargets []string
 }
 
 type rolePlayRequest struct {
@@ -95,9 +109,11 @@ type rolePlayRequest struct {
 	// Course keeps the scene to that textbook's reached lesson and the words
 	// the learner knows; 0 keeps it to N5. The lesson dialogue scene needs one.
 	Course int64 `json:"course"`
+	// Targets are the vocabulary keys the weak words scene is built around.
+	Targets []string `json:"targets"`
 }
 
-func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *rolePlayVocabulary) (string, error) {
+func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *rolePlayVocabulary, targets []string) (string, error) {
 	lines := req.Lines
 	if lines == nil {
 		lines = []domain.RolePlayLine{}
@@ -108,12 +124,14 @@ func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *
 		LearnerSays string
 		LastTurn    bool
 		Vocabulary  *rolePlayVocabulary `json:",omitempty"`
+		TargetWords []string            `json:",omitempty"`
 	}{
 		Scene:       map[string]string{"Partner": s.Partner, "Setting": s.Setting, "Goal": s.Goal},
 		Lines:       lines,
 		LearnerSays: req.Message,
 		LastTurn:    req.Message != "" && rolePlayTurnsLeft(req) == 0,
 		Vocabulary:  vocabulary,
+		TargetWords: targets,
 	})
 	if err != nil {
 		return "", fmt.Errorf("encode role-play prompt: %w", err)
@@ -158,6 +176,11 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 		Hints:       []rolePlayHint{},
 	}
 	view.Furigana = furigana(view.Reply, view.Reading)
+	for _, key := range req.Targets {
+		if req.Message != "" && domain.SaysWord(req.Message, key) {
+			view.UsedTargets = append(view.UsedTargets, key)
+		}
+	}
 	if req.Message != "" {
 		view.Corrected = strings.TrimSpace(got.Corrected)
 		view.CorrectedTranslation = strings.TrimSpace(got.CorrectedTranslation)
@@ -191,8 +214,10 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := rolePlayPageView{MaxTurns: domain.RolePlayMaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID), SaveCorrections: h.corrections != nil}
-	if r.URL.Query().Get("scene") == domain.LessonDialogueScene {
-		view.Start = domain.LessonDialogueScene
+	view.WeakWords = h.rolePlayWeakWords(r, userID)
+	switch scene := r.URL.Query().Get("scene"); {
+	case scene == domain.LessonDialogueScene, scene == domain.WeakWordsScene && len(view.WeakWords) > 0:
+		view.Start = scene
 	}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("course"), 10, 64); err == nil {
 		view.Courses = courseFirst(view.Courses, id)
@@ -227,6 +252,12 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	req.Message = strings.TrimSpace(req.Message)
 	scenario, found := domain.FindRolePlayScenario(req.Scenario)
 	dialogue := req.Scenario == domain.LessonDialogueScene && req.Course != 0
+	targets, targeted := h.rolePlayTargetWords(req)
+	if req.Scenario == domain.WeakWordsScene && targeted {
+		scenario, found = domain.WeakWordsScenario(), true
+	} else {
+		req.Targets = nil
+	}
 	opening := len(req.Lines) == 0 && req.Message == ""
 	if (!found && !dialogue) || (!opening && (!domain.ValidRolePlayHistory(req.Lines) || !domain.ValidRolePlayLine(req.Message))) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "This scene can't continue. Start it again.", "這段對話無法繼續，請重新開始。"))
@@ -253,7 +284,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		}
 		vocabulary = &v
 	}
-	prompt, err := rolePlayPrompt(scenario, req, vocabulary)
+	prompt, err := rolePlayPrompt(scenario, req, vocabulary, targets)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to build role-play prompt", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -320,4 +351,38 @@ func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
 		}
 	}
 	return courses
+}
+
+// rolePlayWeakWords lists the targets of the weak words scene, or none when
+// the learner has no weak or missed words, or Gemini is not configured.
+func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTarget {
+	if h.live == nil {
+		return nil
+	}
+	scope, _ := h.textbookScope(r.Context(), userID)
+	words := h.live.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), scope.Words, maxRolePlayTargets)
+	out := make([]rolePlayTarget, 0, len(words))
+	for _, w := range words {
+		out = append(out, rolePlayTarget{Key: w.Key, Text: w.Text})
+	}
+	return out
+}
+
+// rolePlayTargetWords writes the request's target keys for the model as
+// "漢字(かな) = meaning". ok is false unless every key is a loaded word and
+// there are 1 to maxRolePlayTargets of them. The browser picks the keys, so a
+// crafted list can only change the learner's own scene.
+func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
+	if h.live == nil || len(req.Targets) == 0 || len(req.Targets) > maxRolePlayTargets {
+		return nil, false
+	}
+	out := make([]string, 0, len(req.Targets))
+	for _, key := range req.Targets {
+		_, meaning, ok := h.live.digester.Describe(domain.ItemVocab, key)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, keyLabel(key)+" = "+meaning)
+	}
+	return out, true
 }

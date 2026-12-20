@@ -55,38 +55,10 @@ func (d *Digester) Missions(ctx context.Context, userID int64, now time.Time) []
 // the item keys of the lessons the learner's textbook has reached. Words
 // outside the book still fill a scene, so it never comes up empty.
 func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time, inBook map[string]bool) []Mission {
-	marks := d.scheduler.MarksFor(ctx, userID)
-	due := map[string]bool{}
-	if d.scheduler != nil && d.scheduler.repo != nil {
-		for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
-			rows, err := d.scheduler.repo.Due(ctx, userID, domain.ItemVocab, string(dir), now, 200)
-			if err != nil {
-				continue
-			}
-			for _, row := range rows {
-				due[row.ItemKey] = true
-			}
-		}
-	}
-	misses := map[string]int{}
-	if rows, err := d.scheduler.MostMissed(ctx, userID, domain.ItemVocab, 200); err == nil {
-		for _, row := range rows {
-			misses[row.ItemKey] = max(misses[row.ItemKey], row.Wrong)
-		}
-	}
-	today := map[string]bool{}
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	if rows, err := d.scheduler.TouchedSince(ctx, userID, midnight); err == nil {
-		for _, row := range rows {
-			if row.ItemKind == domain.ItemVocab {
-				today[row.ItemKey] = true
-				misses[row.ItemKey] = max(misses[row.ItemKey], row.Wrong)
-			}
-		}
-	}
+	sig := d.wordSignals(ctx, userID, now)
 	byWord := map[string][]string{}
 	for key, w := range d.words {
-		if marks[key] != domain.MarkKnown {
+		if sig.marks[key] != domain.MarkKnown {
 			byWord[w.Kanji] = append(byWord[w.Kanji], key)
 		}
 	}
@@ -98,31 +70,10 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 		m := Mission{ID: scene.ID, Pattern: topic.pattern, Targets: []MissionTarget{}}
 		for _, word := range strings.Fields(topic.words) {
 			for _, key := range byWord[word] {
-				text, meaning, _ := d.Describe(domain.ItemVocab, key)
-				item := DigestItem{Key: key, Kind: domain.ItemVocab, Text: text, Meaning: meaning, Wrong: misses[key], Weak: marks[key] == domain.MarkWeak}
-				score := min(4, item.Wrong)
-				if item.Weak {
-					score += 8
-				}
-				if due[key] {
-					score += 5
-				}
-				if today[key] {
-					score++
-				}
-				if inBook[key] {
-					score += inBookBonus
-				}
-				m.Targets = append(m.Targets, MissionTarget{DigestItem: item, Due: due[key], score: score})
+				m.Targets = append(m.Targets, d.target(sig, key, inBook))
 			}
 		}
-		sort.Slice(m.Targets, func(i, j int) bool {
-			a, b := m.Targets[i], m.Targets[j]
-			if a.score != b.score {
-				return a.score > b.score
-			}
-			return a.Key < b.Key
-		})
+		rankTargets(m.Targets)
 		m.Targets = m.Targets[:min(5, len(m.Targets))]
 		for _, t := range m.Targets {
 			m.score += t.score
@@ -131,4 +82,90 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 	}
 	sort.SliceStable(plans, func(i, j int) bool { return plans[i].score > plans[j].score })
 	return plans
+}
+
+// wordSignals is what ranks a word as a speaking target: the learner's marks,
+// the words due now, each word's most misses, and the words practised today.
+type wordSignals struct {
+	marks  map[string]string
+	due    map[string]bool
+	misses map[string]int
+	today  map[string]bool
+}
+
+func (d *Digester) wordSignals(ctx context.Context, userID int64, now time.Time) wordSignals {
+	sig := wordSignals{marks: d.scheduler.MarksFor(ctx, userID), due: map[string]bool{}, misses: map[string]int{}, today: map[string]bool{}}
+	if d.scheduler != nil && d.scheduler.repo != nil {
+		for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
+			rows, err := d.scheduler.repo.Due(ctx, userID, domain.ItemVocab, string(dir), now, 200)
+			if err != nil {
+				continue
+			}
+			for _, row := range rows {
+				sig.due[row.ItemKey] = true
+			}
+		}
+	}
+	if rows, err := d.scheduler.MostMissed(ctx, userID, domain.ItemVocab, 200); err == nil {
+		for _, row := range rows {
+			sig.misses[row.ItemKey] = max(sig.misses[row.ItemKey], row.Wrong)
+		}
+	}
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	if rows, err := d.scheduler.TouchedSince(ctx, userID, midnight); err == nil {
+		for _, row := range rows {
+			if row.ItemKind == domain.ItemVocab {
+				sig.today[row.ItemKey] = true
+				sig.misses[row.ItemKey] = max(sig.misses[row.ItemKey], row.Wrong)
+			}
+		}
+	}
+	return sig
+}
+
+func (d *Digester) target(sig wordSignals, key string, inBook map[string]bool) MissionTarget {
+	text, meaning, _ := d.Describe(domain.ItemVocab, key)
+	item := DigestItem{Key: key, Kind: domain.ItemVocab, Text: text, Meaning: meaning, Wrong: sig.misses[key], Weak: sig.marks[key] == domain.MarkWeak}
+	score := min(4, item.Wrong)
+	if item.Weak {
+		score += 8
+	}
+	if sig.due[key] {
+		score += 5
+	}
+	if sig.today[key] {
+		score++
+	}
+	if inBook[key] {
+		score += inBookBonus
+	}
+	return MissionTarget{DigestItem: item, Due: sig.due[key], score: score}
+}
+
+func rankTargets(targets []MissionTarget) {
+	sort.Slice(targets, func(i, j int) bool {
+		a, b := targets[i], targets[j]
+		if a.score != b.score {
+			return a.score > b.score
+		}
+		return a.Key < b.Key
+	})
+}
+
+// WeakWords ranks the learner's weak words for a scene built around them,
+// whatever their topic: words marked weak or missed before, with due,
+// today's and textbook words first, as MissionsFor ranks a scene's targets.
+// A word that is neither weak nor missed never enters, so a learner with no
+// misses gets none and the scene is not offered.
+func (d *Digester) WeakWords(ctx context.Context, userID int64, now time.Time, inBook map[string]bool, limit int) []MissionTarget {
+	sig := d.wordSignals(ctx, userID, now)
+	var targets []MissionTarget
+	for key := range d.words {
+		if sig.marks[key] == domain.MarkKnown || (sig.marks[key] != domain.MarkWeak && sig.misses[key] == 0) {
+			continue
+		}
+		targets = append(targets, d.target(sig, key, inBook))
+	}
+	rankTargets(targets)
+	return targets[:min(limit, len(targets))]
 }

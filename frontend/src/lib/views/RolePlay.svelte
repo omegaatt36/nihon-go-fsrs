@@ -22,6 +22,7 @@
   }
 
   const DIALOGUE_SCENE = 'lesson_dialogue';
+  const WEAK_SCENE = 'weak_words';
 
   let { data }: { data: RolePlayData } = $props();
   let scene = $state<string | null>(null);
@@ -34,6 +35,9 @@
   let loading = $state(false);
   let error = $state('');
   let showTranslation = $state(true);
+  /** The target words the learner has used so far in the weak words scene. */
+  let used = $state<string[]>([]);
+  const targets = $derived(scene === WEAK_SCENE ? data.WeakWords ?? [] : []);
   let course = $state(0);
   $effect.pre(() => { course = data.Courses?.[0]?.ID ?? 0; });
   const scope = $derived<RolePlayCourse | undefined>(data.Courses?.find((c) => c.ID === course));
@@ -43,16 +47,17 @@
   onDestroy(() => { disposed = true; });
 
   const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
-  // A link from a lesson's dialogue opens the scene that replays it.
+  // A link from a lesson's dialogue opens the scene that replays it, and one from a summary the weak words scene.
   let started = false;
   $effect(() => {
-    if (started || data.Start !== DIALOGUE_SCENE || !scope?.Dialogue) return;
+    if (started) return;
+    if (!(data.Start === DIALOGUE_SCENE && scope?.Dialogue) && !(data.Start === WEAK_SCENE && data.WeakWords?.length)) return;
     started = true;
-    void start(DIALOGUE_SCENE);
+    void start(data.Start);
   });
 
   async function request(text: string): Promise<RolePlayTurn | null> {
-    const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text, course };
+    const body = { scenario: scene, lines: lines.map(({ role, text }) => ({ role, text })), message: text, course, targets: targets.map((t) => t.Key) };
     loading = true;
     error = '';
     try {
@@ -83,6 +88,7 @@
     message = '';
     ended = false;
     goalMet = false;
+    used = [];
     turnsLeft = data.MaxTurns;
     const turn = await request('');
     if (turn) show(turn);
@@ -95,6 +101,7 @@
     const turn = await request(text);
     if (!turn) return;
     lines.push({ role: 'learner', text, corrected: turn.Corrected, correctedTranslation: turn.CorrectedTranslation, feedback: turn.Feedback });
+    used = [...new Set([...used, ...(turn.UsedTargets ?? [])])];
     message = '';
     show(turn);
   }
@@ -139,6 +146,13 @@
     </label>
   {/if}
   <div class="role-play-scenes">
+    {#if data.WeakWords?.length}
+      <button type="button" class="card role-play-scene" onclick={() => start(WEAK_SCENE)}>
+        <strong>{sceneText(WEAK_SCENE, 'title')}</strong>
+        <span class="hint">{sceneText(WEAK_SCENE, 'goal')}</span>
+        <span class="hint" lang="ja">{data.WeakWords.map((w) => w.Text).join('、')}</span>
+      </button>
+    {/if}
     {#if scope?.Dialogue}
       <button type="button" class="card role-play-scene" onclick={() => start(DIALOGUE_SCENE)}>
         <strong>{sceneText(DIALOGUE_SCENE, 'title')}</strong>
@@ -158,6 +172,14 @@
     <strong>{sceneText(scene, 'title')}</strong>
     <p class="hint">{app.t('rolePlay.goal', { goal: sceneText(scene, 'goal') })}</p>
     {#if scope}<p class="hint">{app.t('rolePlay.scopeNote', { lesson: lessonName(scope) })}</p>{/if}
+    {#if targets.length}
+      <div class="role-play-targets" role="list" aria-label={app.t('rolePlay.targetsAria')}>
+        {#each targets as target (target.Key)}
+          {@const done = used.includes(target.Key)}
+          <span class="chip" class:done role="listitem" lang="ja">{done ? '✓ ' : ''}{target.Text}</span>
+        {/each}
+      </div>
+    {/if}
     <label class="role-play-toggle"><input type="checkbox" bind:checked={showTranslation} /> {app.t('rolePlay.showTranslation')}</label>
   </section>
 
@@ -190,7 +212,7 @@
   {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
 
   {#if ended}
-    <p class="notice" class:good={goalMet}>{goalMet ? app.t('rolePlay.goalMet') : app.t('rolePlay.outOfTurns')}</p>
+    <p class="notice" class:good={goalMet}>{goalMet ? app.t('rolePlay.goalMet') : app.t('rolePlay.outOfTurns')}{#if targets.length} {app.t('rolePlay.targetsUsed', { used: used.length, total: targets.length })}{/if}</p>
     <div class="role-play-actions">
       <button type="button" class="btn primary" onclick={() => scene && start(scene)}>{app.t('rolePlay.again')}</button>
       <button type="button" class="btn" onclick={leave}>{app.t('rolePlay.otherScene')}</button>
@@ -240,4 +262,6 @@
   .role-play-hint small { color: var(--ink-2); }
   .role-play-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
   .role-play-actions .btn { flex: 1; }
+  .role-play-targets { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .role-play-targets .done { background: var(--good-soft); color: var(--good); }
 </style>
