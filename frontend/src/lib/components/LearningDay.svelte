@@ -4,7 +4,7 @@
   import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
-  import { planSession, type StepCandidate } from '../guided-session';
+  import { defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
 
   // quiet leaves the main button to another action on the screen, such as an unfinished round;
   // open tells the screen whether a step is left, so it can take the main button back once none is.
@@ -15,7 +15,9 @@
   const pace = $derived(day.SecondsPerDrill ?? 0);
   const timed = $derived(timedReviews(due, pace));
   function practiceHref() {
-    if (due) return reviewHref(app.prefs.reviewKinds);
+    return due ? reviewHref(app.prefs.reviewKinds) : drillHref();
+  }
+  function drillHref() {
     if (beginner) return quizHref(defaultSettings, 'kana');
     if (track?.Course?.LessonTotal) return courseHref(app.settings, track.Course.ID, track.Course.CurrentLesson, true);
     if (track?.Words && track.Words.Learned < track.Words.Total) return wordPathHref(app.settings, track.Words.Set);
@@ -106,7 +108,14 @@
   const next = $derived(steps.find(s => s.count < s.goal));
   $effect(() => { open = !!next; });
   // The open drill steps, from the next one on, become one short session; pages such as shadowing stay steps of their own.
-  const session = $derived(next?.drill ? planSession(steps.filter((s) => s.count < s.goal && s.drill).map((s) => ({ name: s.name, ...s.drill! }))) : []);
+  let minutes = $state<typeof sessionMinutes[number]>();
+  const session = $derived.by(() => {
+    if (!next?.drill) return [];
+    const candidates = steps.flatMap(s => s.count < s.goal && s.drill ? [{ name: s.name, ...s.drill }] : []);
+    if (!minutes) return planSession(candidates);
+    const practice = course ? undefined : { name: app.t('home.day.practice'), href: drillHref() };
+    return planTimedSession(candidates, minutes, pace, practice);
+  });
   const sessionQuestions = $derived(session.reduce((sum, step) => sum + step.count, 0));
 </script>
 
@@ -126,6 +135,19 @@
     </button>
   {/each}
   {#if session.length}
+    {#if !quiet && app.screen.view === 'home'}
+      <div class="duration" role="group" aria-label={app.t('home.day.duration')}>
+        <small>{app.t('home.day.duration')}</small>
+        {#each sessionMinutes as size}
+          <button disabled={app.pending} aria-pressed={minutes === size} onclick={() => minutes = minutes === size ? undefined : size}>
+            {app.t('home.day.minutes', { minutes: size })}
+          </button>
+        {/each}
+      </div>
+      {#if minutes}
+        <small class="session-steps" role="status">{app.t('home.day.estimate', { minutes: Math.ceil(sessionQuestions * (pace || defaultSecondsPerAnswer) / 60) })} · {pace ? app.t('home.day.pace') : app.t('home.day.defaultPace', { seconds: defaultSecondsPerAnswer })}</small>
+      {/if}
+    {/if}
     <button class="btn block" class:primary={!quiet} disabled={app.pending} onclick={() => app.startSession(session)}>{app.t('home.day.session', { count: sessionQuestions })}</button>
     {#if session.length > 1}<small class="session-steps">{session.map((step) => step.name).join(' → ')}</small>{/if}
   {:else if next}
@@ -160,6 +182,10 @@
   .extra .heading { flex-basis: 100%; flex-wrap: wrap; }
   .extra .btn { flex: 1 1 auto; width: auto; max-width: 100%; white-space: normal; }
   .day .btn { margin: var(--space-1) 0 0; }
+  .duration { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+  .duration small { margin-right: auto; }
+  .duration button { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: var(--space-1); border: 1px solid transparent; border-radius: var(--radius-control); background: var(--surface-2); color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+  .duration button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
   .session-steps { text-align: center; overflow-wrap: anywhere; }
   .heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
   h2 { margin: 0; font-size: var(--text-heading); }

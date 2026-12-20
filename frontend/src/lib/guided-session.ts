@@ -55,6 +55,23 @@ export function planSession(candidates: readonly StepCandidate[], limit = SESSIO
   return steps;
 }
 
+export const sessionMinutes = [3, 8, 15] as const;
+export const defaultSecondsPerAnswer = 30;
+
+// A time choice changes only this run. Outside a textbook the learner can
+// practise past the daily goal, but an open lesson keeps its own step limits.
+export function planTimedSession(
+  candidates: readonly StepCandidate[],
+  minutes: typeof sessionMinutes[number],
+  pace: number,
+  practice?: Pick<StepCandidate, 'name' | 'href'>,
+): GuideStep[] {
+  const seconds = pace > 0 ? pace : defaultSecondsPerAnswer;
+  const limit = Math.min(SESSION_QUESTIONS, Math.max(1, Math.floor(minutes * 60 / seconds)));
+  if (!practice) return planSession(candidates, limit);
+  return planSession([...candidates.filter(step => step.review), { ...practice, left: limit }], limit);
+}
+
 /** Records the current step's tally and moves on to the next step. */
 export function recordStep(guide: Guide, tally: { correct: number; total: number }, misses: readonly Miss[], skipped = false): Guide {
   const steps = guide.steps.map((step, i) =>
