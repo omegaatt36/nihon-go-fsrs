@@ -144,6 +144,8 @@ type DailyPlanStore interface {
 // ErrStaleProgress asks the scheduler to recompute an answer from the latest card.
 var ErrStaleProgress = errors.New("card changed during answer")
 
+// ErrAnswerConflict reports a request ID that was already saved with a
+// different answer. Retrying the request cannot succeed.
 var ErrAnswerConflict = errors.New("answer request ID reused with different answer")
 
 // AnswerRecorder supports retries scoped to (userID, requestID). Both writes must

@@ -14,6 +14,8 @@ type TextbookScope struct {
 	AdjForms  []domain.AdjForm
 }
 
+// ScopeFor collects the words, kanji and conjugation forms that series has
+// taught up to the learner's position.
 func ScopeFor(series domain.CourseSeries) TextbookScope {
 	scope := TextbookScope{Words: map[string]bool{}, Kanji: map[string]bool{}}
 	for _, r := range series.ReachedLessons() {
