@@ -137,6 +137,9 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 	if !h.recordAnswer(w, r, userID, domain.ItemVerb, string(q.Form), q.Word.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemVerb, string(q.Form), q.Word.ItemKey(), q.Answer)
+	}
 
 	nextHref := verbNextHref(q.Form, set)
 	if fromDueQueue {

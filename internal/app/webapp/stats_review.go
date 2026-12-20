@@ -263,6 +263,8 @@ type reviewView struct {
 	PracticeCount int
 	// MnemonicAvailable says the word detail pages can offer AI memory aids.
 	MnemonicAvailable bool
+	// Recurring are the mistakes the learner keeps making, most frequent first.
+	Recurring []recurringMistakeView `json:",omitempty"`
 }
 
 func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
@@ -279,6 +281,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		CanSaveCorrections: h.corrections != nil,
 		Sections:           make([]reviewSectionView, 0, len(kinds)),
 		MnemonicAvailable:  h.aiAvailable(userID, domain.AIMnemonic),
+		Recurring:          h.recurringMistakes(ctx, userID, inputs, time.Now()),
 	}
 	for _, c := range m.corrections {
 		view.Corrections = append(view.Corrections, reviewCorrectionView{

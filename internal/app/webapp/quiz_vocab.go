@@ -177,6 +177,9 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 	if !h.recordAnswer(w, r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), isCorrect, historyInput(input)) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), q.Answer)
+	}
 
 	nextHref := vocabNextHref(q.Direction, set, input, vocabTypeSupported(q.Direction))
 	if fromDueQueue {

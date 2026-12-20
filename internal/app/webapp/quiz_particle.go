@@ -94,6 +94,9 @@ func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, u
 	if !h.recordAnswer(w, r, userID, domain.ItemParticle, domain.ParticleFill, q.Sentence.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemParticle, domain.ParticleFill, q.Sentence.ItemKey(), q.Answer)
+	}
 
 	nextHref := particleNextHref(set)
 	if fromDueQueue {

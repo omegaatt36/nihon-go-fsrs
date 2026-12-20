@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func renderAnswerConflict(w http.ResponseWriter, r *http.Request, err error) bool {
@@ -42,4 +43,18 @@ func (h *Handler) recordAnswer(w http.ResponseWriter, r *http.Request, userID in
 		return false
 	}
 	return true
+}
+
+// noteMistake keeps a wrong first answer for the mistake coach. An in-round
+// retry or an answer without a request ID is not kept, and a failure only
+// logs, since the answer itself is already saved.
+func (h *Handler) noteMistake(r *http.Request, userID int64, kind study.ItemKind, direction, key, expected string) {
+	requestID := r.PostFormValue("request_id")
+	if h.mistakes == nil || requestID == "" || r.PostFormValue("retry") == "1" || expected == "" {
+		return
+	}
+	m := domain.MistakeRecord{Kind: kind, Key: key, Direction: direction, Expected: expected, Picked: r.PostFormValue("picked"), At: time.Now()}
+	if err := h.mistakes.SaveMistake(r.Context(), userID, requestID, m); err != nil {
+		slog.WarnContext(r.Context(), "failed to keep a mistake", "error", err, "kind", kind)
+	}
 }

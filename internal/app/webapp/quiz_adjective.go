@@ -139,6 +139,9 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 	if !h.recordAnswer(w, r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), q.Answer)
+	}
 
 	nextHref := adjectiveNextHref(q.Form, set)
 	if fromDueQueue {

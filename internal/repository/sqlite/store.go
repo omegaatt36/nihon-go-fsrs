@@ -149,6 +149,11 @@ var migrationCourseDialogue string
 //go:embed migration_card_suggestions.sql
 var migrationCardSuggestions string
 
+// migrationAnswerMistakes keeps recent wrong answers for the mistake coach.
+//
+//go:embed migration_answer_mistakes.sql
+var migrationAnswerMistakes string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -181,6 +186,7 @@ var migrations = []string{
 	migrationLessonChecks,
 	migrationCourseDialogue,
 	migrationCardSuggestions,
+	migrationAnswerMistakes,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

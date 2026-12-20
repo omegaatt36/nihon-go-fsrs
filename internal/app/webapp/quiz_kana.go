@@ -133,6 +133,9 @@ func (h *Handler) handleKanaAnswer(w http.ResponseWriter, r *http.Request, userI
 	if !h.recordAnswer(w, r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, isCorrect, historyInput(input)) {
 		return
 	}
+	if !isCorrect {
+		h.noteMistake(r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, q.Answer)
+	}
 
 	nextHref := kanaNextHref(mode, direction, set, input)
 	if fromDueQueue {
