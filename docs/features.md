@@ -224,8 +224,9 @@ While a textbook is the home focus, its example sentences that have a clip in
 the Data Pack's audio manifest become a reading source of their own, one
 article per reached lesson, and the day's shadowing step uses them first.
 Their ratings are scheduled like the graded passages'. The built-in passages
-fill in when the book has no such sentences. The reading tutor stays with the
-shared feeds.
+fill in when the book has no such sentences. Once the day's three sentences
+are shadowed, the step opens the reading list that holds due sentences, the
+textbook's first. The reading tutor stays with the shared feeds.
 
 ## AI features
 
