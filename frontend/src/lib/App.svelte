@@ -100,7 +100,7 @@
     {:else if screen.view === 'login'}<Login />
     {:else if screen.view === 'home'}<Home data={screen.data} />
     {:else if screen.view === 'params'}<Params data={screen.data} />
-    {:else if screen.view === 'preferences'}<Preferences />
+    {:else if screen.view === 'preferences'}<Preferences data={screen.data} />
     {:else if screen.view === 'question' || screen.view === 'result'}<Quiz {screen} />
     {:else if screen.view === 'summary'}<Summary data={screen.data} />
     {:else if screen.view === 'unavailable'}

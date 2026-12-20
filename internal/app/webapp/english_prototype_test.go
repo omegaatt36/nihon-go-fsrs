@@ -317,3 +317,60 @@ func TestDrillTitlesReachTheLabels(t *testing.T) {
 		}
 	}
 }
+
+// The lesson word drill asks an English course's own words: the meaning as
+// the prompt and four words of the course to choose from. It records the
+// answer under the word and shows its IPA, and the day's lesson path offers
+// it in place of the Japanese vocabulary drill.
+func TestEnglishLessonWords(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemLessonWord, domain.ItemSentence)
+	course := importEnglishCourse(t, h)
+
+	asked := decodeEnvelope[lessonWordQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=lesson_word&course="+course+"&lesson=1", nil))
+	if asked.View != "lesson_word_quiz" || len(asked.Data.Options) != 4 || !slices.Contains(asked.Data.Options, asked.Data.Answer) || asked.Data.Direction != domain.LessonWordRecall {
+		t.Fatalf("question = %s %+v, want four English words to choose from", asked.View, asked.Data)
+	}
+	words := map[string]string{"student": "學生", "teacher": "老師", "station": "車站", "coffee": "咖啡"}
+	if words[asked.Data.Answer] != asked.Data.Prompt {
+		t.Fatalf("prompt %q asks for %q, want the word's meaning", asked.Data.Prompt, asked.Data.Answer)
+	}
+	answer := url.Values{"kind": {"lesson_word"}, "key": {asked.Data.ItemKey}, "picked": {asked.Data.Answer}}
+	got := decodeEnvelope[lessonWordAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", answer))
+	if got.View != "lesson_word_result" || !got.Data.Correct || got.Data.Reading == "" || got.Data.Speech != asked.Data.Answer {
+		t.Fatalf("answer = %s %+v, want the word scored correct with its IPA", got.View, got.Data)
+	}
+	if _, found, err := store.Get(t.Context(), 0, domain.ItemLessonWord, domain.LessonWordRecall, asked.Data.Answer); err != nil || !found {
+		t.Fatalf("progress for %q: found = %v (err %v), want the answer stored under the word", asked.Data.Answer, found, err)
+	}
+
+	seedDueProgress(t, store, domain.ItemLessonWord, domain.LessonWordRecall, "teacher")
+	due := decodeEnvelope[lessonWordQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	if due.View != "lesson_word_quiz" || due.Data.Answer != "teacher" || !due.Data.FromDueQueue {
+		t.Fatalf("due = %s %+v, want the due word from the review queue", due.View, due.Data)
+	}
+
+	home := getHome(t, h)
+	var steps []string
+	for _, track := range home.Tracks {
+		if track.Course != nil {
+			for _, step := range track.Course.Today {
+				steps = append(steps, step.Kind)
+			}
+		}
+	}
+	if !slices.Contains(steps, "lessonWords") || slices.Contains(steps, "words") {
+		t.Errorf("lesson steps = %v, want the lesson word step in place of the vocabulary step", steps)
+	}
+	if !slices.ContainsFunc(home.Cards, func(c homeCardView) bool { return c.Kind == domain.ItemLessonWord }) {
+		t.Errorf("home cards = %+v, want the lesson word drill", home.Cards)
+	}
+}
+
+// The Japanese app drills course words through the vocabulary drill and
+// leaves the lesson word drill out.
+func TestJapaneseAppLeavesOutLessonWords(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	if _, ok := h.drill(domain.ItemLessonWord); ok {
+		t.Error("the Japanese app offers the lesson word drill")
+	}
+}

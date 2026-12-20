@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
-  import { courseGrammarHref, courseHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
+  import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
   import { planSession, type StepCandidate } from '../guided-session';
@@ -43,6 +43,7 @@
     const back = step.CatchUp;
     const hrefs: Record<Exclude<LessonStep['Kind'], 'rolePlay'>, string> = {
       words: back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true),
+      lessonWords: courseLessonWordHref(c.ID, c.CurrentLesson, true),
       grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
       sentences: courseSentenceHref(c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),

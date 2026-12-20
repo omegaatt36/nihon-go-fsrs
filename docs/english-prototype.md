@@ -28,12 +28,16 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 - The study language `englishForMandarin`: English target text, Mandarin
   explanations, IPA readings, the `en-US` speech voice and English tutor
   instructions for every AI feature.
-- One drill, the sentence drill over the learner's courses. Saved
-  corrections become sentence cards and come back through the review queue.
+- Two drills over the learner's courses. The lesson word drill shows a
+  word's Mandarin meaning and asks for the English word among four from the
+  same course, then shows its IPA and reads it aloud. The sentence drill does
+  the same for example sentences, and saved corrections become sentence cards
+  that come back through the review queue.
 - Course import with no Japanese course checks, from the sample, the courses
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
-  lesson pages, listing only the sentence drill.
+  lesson pages, listing only these two drills. A lesson's path starts with
+  its words in the lesson word drill.
 - Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
   answer and role-play with an English-speaking partner, hints and
   corrections in Mandarin. They are open to the one-tap local account and, in
@@ -50,8 +54,9 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   and Live grades Japanese words, so these stay off. Role-play scenes are
   shared with the Japanese app, and one of them is set at a Japanese language
   school.
-- A vocabulary drill. The word drill is built around Japanese spellings and
-  readings, so English words are listed in their lessons but not drilled.
+- Other word drills. The lesson word drill asks from meaning to word only.
+  The Japanese vocabulary drill is built around Japanese spellings and
+  readings, and the English app does not use it.
 - English reading. The built-in passages and feeds are Japanese, so the app
   offers no reading page and its daily plan has no shadowing step.
 - Sign-in through Telegram, the bot, data packs, audio and assistant access.

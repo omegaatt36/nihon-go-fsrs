@@ -1,6 +1,10 @@
 package domain
 
-import "github.com/omegaatt36/nihon-go-fsrs/core/study"
+import (
+	"slices"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+)
 
 const (
 	// ItemKana tracks a kana glyph, keyed by Kana.ItemKey.
@@ -15,7 +19,11 @@ const (
 )
 
 // ItemKinds lists every drill's kind, in the order the learner sees them.
-var ItemKinds = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
+var ItemKinds = append(slices.Clone(JapaneseDrills), ItemLessonWord)
+
+// JapaneseDrills are the drills the Japanese app offers. It drills course
+// words through the vocabulary drill, so the lesson word drill is not one.
+var JapaneseDrills = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
 
 // DrillDue totals the due counts of the kinds in ItemKinds. Shadow cards are
 // left out because only the reader presents them, so counting them as reviews
