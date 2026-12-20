@@ -38,11 +38,18 @@ func RetentionBand(r float64) int {
 	return 0
 }
 
-// memory is the shared FSRS scheduler with the library's default weights, a 90% retention target and
-// short-term steps (a miss comes back in minutes). Fuzz spreads items learned together across
-// neighboring days instead of stacking them on one. Parameters are never mutated after construction.
+// TargetRetention is the share of scheduled reviews the scheduler plans to be
+// answered correctly: it spaces each card so its recall probability falls to
+// this value on the due date.
+const TargetRetention = 0.9
+
+// memory is the shared FSRS scheduler with the library's default weights, the
+// TargetRetention and short-term steps (a miss comes back in minutes). Fuzz
+// spreads items learned together across neighboring days instead of stacking
+// them on one. Parameters are never mutated after construction.
 var memory = func() *fsrs.FSRS {
 	p := fsrs.DefaultParam()
+	p.RequestRetention = TargetRetention
 	p.EnableFuzz = true
 	return fsrs.NewFSRS(p)
 }()

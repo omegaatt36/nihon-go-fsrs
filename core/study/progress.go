@@ -43,9 +43,26 @@ type RecallCount struct {
 	Total   int
 }
 
+// Add counts one answer.
+func (c *RecallCount) Add(correct bool) {
+	c.Total++
+	if correct {
+		c.Correct++
+	}
+}
+
+// RecallReport counts how well learned items are recalled after a gap. NextDay
+// and ThreeDays take each card's first review after a gap of one day or of
+// three days or more in the last 7 days; the Unaided counts take the same
+// reviews answered without options to pick from. Retention takes every
+// scheduled review of the last 30 days, the share the scheduler aims to keep
+// at its target retention.
 type RecallReport struct {
-	NextDay   RecallCount
-	ThreeDays RecallCount
+	NextDay          RecallCount
+	ThreeDays        RecallCount
+	UnaidedNextDay   RecallCount
+	UnaidedThreeDays RecallCount
+	Retention        RecallCount
 }
 
 const (

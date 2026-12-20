@@ -532,6 +532,8 @@ try {
   await goto('/ui/stats');
   await waitText('目前預估記憶率');
   await waitText('累計正確率');
+  await waitText('沒有選項可挑時');
+  await waitText('記住的比例（近 30 天）');
   await goto('/ui/role-play');
   await waitText('情境對話需要');
   assert.ok(!(await text()).includes('無法載入應用程式'));

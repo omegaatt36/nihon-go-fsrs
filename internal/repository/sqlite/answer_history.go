@@ -144,9 +144,17 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 	return out, nil
 }
 
-// RecallReport counts the first eligible answer per item and direction over the last seven days.
+const (
+	// recallWindow is how far back the delayed-recall counts look.
+	recallWindow = 7 * 24 * time.Hour
+	// retentionWindow is how far back the retention count looks.
+	retentionWindow = 30 * 24 * time.Hour
+)
+
+// RecallReport counts the first eligible answer per item and direction over
+// the last seven days, and every scheduled review over the last 30 days.
 func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, formatTime(now.Add(-7*24*time.Hour)), formatTime(now))
+	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, formatTime(now.Add(-retentionWindow)), formatTime(now))
 	if err != nil {
 		return study.RecallReport{}, fmt.Errorf("sqlite: query recall report: %w", err)
 	}
@@ -156,7 +164,8 @@ func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (
 	for rows.Next() {
 		var kind, key, direction, answered, previous string
 		var correct bool
-		if err := rows.Scan(&kind, &key, &direction, &answered, &previous, &correct); err != nil {
+		var mode study.InputMode
+		if err := rows.Scan(&kind, &key, &direction, &answered, &previous, &correct, &mode); err != nil {
 			return result, fmt.Errorf("sqlite: scan recall report: %w", err)
 		}
 		at, err := time.Parse(time.RFC3339Nano, answered)
@@ -167,20 +176,25 @@ func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (
 		if err != nil {
 			return result, err
 		}
+		result.Retention.Add(correct)
+		if at.Before(now.Add(-recallWindow)) {
+			continue
+		}
 		gap := at.Sub(before)
 		identity := kind + "\x00" + key + "\x00" + direction
+		unaided := mode != study.InputChoice
 		if gap >= 24*time.Hour && gap < 48*time.Hour && !seenDay[identity] {
 			seenDay[identity] = true
-			result.NextDay.Total++
-			if correct {
-				result.NextDay.Correct++
+			result.NextDay.Add(correct)
+			if unaided {
+				result.UnaidedNextDay.Add(correct)
 			}
 		}
 		if gap >= 72*time.Hour && !seenThree[identity] {
 			seenThree[identity] = true
-			result.ThreeDays.Total++
-			if correct {
-				result.ThreeDays.Correct++
+			result.ThreeDays.Add(correct)
+			if unaided {
+				result.UnaidedThreeDays.Add(correct)
 			}
 		}
 	}

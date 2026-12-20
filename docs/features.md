@@ -68,6 +68,15 @@ or as a priority. The **stats** page shows the last seven days of answers, a
 The bars group items by the estimated chance of recall now. All-time accuracy
 shows the percentage of past answers that were correct.
 
+The recall check counts each card's first review after a gap of one day, or of
+three days or more, in the last seven days. It also shows the same reviews
+answered **without options**, typed, handwritten or spoken, since recalling a
+word unaided is harder than recognizing it among choices. **Kept in memory**
+counts every scheduled review of the last 30 days and compares the share right
+with the 90% the schedule aims for. Below 85% after at least 20 reviews, it
+suggests fewer new words a day. Extra practice before a card is due counts in
+neither.
+
 The **mistakes notebook** lists the corrections the learner saved from
 role-play or Live voice chat, newest first, and the most-missed items of each
 drill. Each entry opens a drill of that one item, and one button practises a
