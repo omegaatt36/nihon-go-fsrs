@@ -608,7 +608,10 @@ func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	got, ok := s.NextDue(context.Background(), 1, now)
+	got, ok, err := s.NextDue(context.Background(), 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatal("NextDue ok = false, want true")
 	}
@@ -626,8 +629,8 @@ func TestNextDueRequestsABoundedScan(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	if _, ok := s.NextDue(context.Background(), 1, time.Now()); !ok {
-		t.Fatal("NextDue ok = false, want true")
+	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || !ok {
+		t.Fatalf("NextDue = (ok=%v, err=%v), want (true, nil)", ok, err)
 	}
 	if len(repo.dueAcrossLimits) != 1 || repo.dueAcrossLimits[0] < 2 {
 		t.Errorf("DueAcrossKinds called with limits %v, want a single call with limit >= 2", repo.dueAcrossLimits)
@@ -647,7 +650,10 @@ func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 	s := NewScheduler(repo)
 	resolves := func(d DueItem) bool { return d.ItemKey != "ghost-key" }
 
-	got, ok := s.NextDueWhere(context.Background(), 1, now, resolves)
+	got, ok, err := s.NextDueWhere(context.Background(), 1, now, resolves)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatal("NextDueWhere ok = false, want true (the second row is resolvable)")
 	}
@@ -669,36 +675,37 @@ func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	if _, ok := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return false }); ok {
-		t.Error("NextDueWhere ok = true with every row unresolvable, want false")
+	if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return false }); err != nil || ok {
+		t.Errorf("NextDueWhere = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 }
 
 func TestNextDueEmptyListReportsNothingDue(t *testing.T) {
 	s := NewScheduler(&stubProgressRepository{dueAcross: nil})
-	if _, ok := s.NextDue(context.Background(), 1, time.Now()); ok {
-		t.Error("NextDue: want ok=false when nothing is due, not a random pick")
+	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
+		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 }
 
-func TestNextDueRepoErrorReportsNothingDue(t *testing.T) {
-	s := NewScheduler(&stubProgressRepository{dueAcrossErr: errors.New("boom")})
-	if _, ok := s.NextDue(context.Background(), 1, time.Now()); ok {
-		t.Error("NextDue: want ok=false on repository error, not a random pick")
+func TestNextDuePropagatesQueueReadFailure(t *testing.T) {
+	want := errors.New("queue read failed")
+	s := NewScheduler(&stubProgressRepository{dueAcrossErr: want})
+	if _, ok, err := s.NextDue(t.Context(), 1, time.Now()); ok || !errors.Is(err, want) {
+		t.Errorf("NextDue = (ok=%v, err=%v), want (false, %v)", ok, err, want)
 	}
 }
 
 func TestNextDueNilSchedulerReportsNothingDue(t *testing.T) {
 	var s *Scheduler // deliberately nil (no DB configured)
-	if _, ok := s.NextDue(context.Background(), 1, time.Now()); ok {
-		t.Error("NextDue(nil scheduler): want ok=false — no candidate pool exists to fall back to random from")
+	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
+		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 }
 
 func TestNextDueNilRepoReportsNothingDue(t *testing.T) {
 	s := NewScheduler(nil)
-	if _, ok := s.NextDue(context.Background(), 1, time.Now()); ok {
-		t.Error("NextDue(nil repo): want ok=false — no candidate pool exists to fall back to random from")
+	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
+		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 }
 
@@ -864,7 +871,10 @@ func TestNextDueExcludesKnownVocabRow(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	got, ok := s.NextDue(context.Background(), 1, now)
+	got, ok, err := s.NextDue(context.Background(), 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatal("NextDue ok = false, want true")
 	}
@@ -887,7 +897,10 @@ func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	got, ok := s.NextDue(context.Background(), 1, now)
+	got, ok, err := s.NextDue(context.Background(), 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok {
 		t.Fatal("NextDue ok = false, want true")
 	}
@@ -909,7 +922,10 @@ func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	got, ok := s.NextDue(context.Background(), 1, now)
+	got, ok, err := s.NextDue(context.Background(), 1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ok || got.ItemKey != "あ" {
 		t.Errorf("NextDue = (%+v, %v), want the kana row (marks only exclude vocab)", got, ok)
 	}
@@ -977,8 +993,8 @@ func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := NewScheduler(repo)
-			if _, ok := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return true }); !ok {
-				t.Fatal("NextDueWhere ok = false, want true (an unfiltered row remains)")
+			if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return true }); err != nil || !ok {
+				t.Fatalf("NextDueWhere = (ok=%v, err=%v), want (true, nil)", ok, err)
 			}
 			if repo.marksCalls != 1 {
 				t.Errorf("MarksFor called %d times, want exactly 1 per NextDueWhere call", repo.marksCalls)
