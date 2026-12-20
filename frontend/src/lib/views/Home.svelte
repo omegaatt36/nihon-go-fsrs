@@ -3,6 +3,7 @@
   import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
+  import { soFar } from '../guided-session';
   import { localizedTrackShort } from '../i18n';
   import type { CourseTrack, DrillCard, HomeData, Kind } from '../models';
   import { KINDS } from '../settings';
@@ -59,9 +60,9 @@
 
 <!-- An unfinished round takes the one main button; everything else picks up after it. -->
 {#if app.unfinished}
-  {@const round = app.unfinished.session}
+  {@const round = soFar(app.unfinished.guide, app.unfinished.session)}
   <section class="card resume" aria-labelledby="resume-title">
-    <h2 id="resume-title">{app.t('home.resume.title')}</h2>
+    <h2 id="resume-title">{app.t(app.unfinished.guide ? 'home.resume.sessionTitle' : 'home.resume.title')}</h2>
     <p class="hint">{app.t('home.resume.body', { answered: round.total, correct: round.correct })}</p>
     <button class="btn primary block" disabled={app.pending} onclick={() => app.resumeRound()}>{app.t('home.resume.continue')}</button>
     <button class="text-link" disabled={app.pending} onclick={() => app.finishRound()}>{app.t('home.resume.finish')}</button>

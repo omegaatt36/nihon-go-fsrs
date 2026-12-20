@@ -20,6 +20,8 @@
   let planOpen = $state(false);
 
   const previewLimit = 3;
+  // A short session reports each of its steps; a step it did not reach waits in today's plan.
+  const steps = $derived(app.sessionSteps);
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
   const check = $derived(data.Check);
   /** Names the lesson a passed check leads to, as Home does. */
@@ -47,7 +49,7 @@
 </script>
 
 <section class="summary">
-  <h2>{check ? app.t('summary.check.title', { lesson: check.Lesson }) : app.t('summary.title')}</h2>
+  <h2>{check ? app.t('summary.check.title', { lesson: check.Lesson }) : steps ? app.t('summary.session.title') : app.t('summary.title')}</h2>
   <div class="result">
     <div class="score-ring" style:--p="{percent}" role="img" aria-label={app.t('mock.result.score', { correct: data.Correct, total: data.Total, percent })}>
       <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
@@ -57,6 +59,17 @@
       <p class="hint">{app.t('summary.hint')}</p>
     </div>
   </div>
+
+  {#if steps}
+    <ol class="session-steps">
+      {#each steps as step}
+        <li>
+          <span>{step.name}</span>
+          <span class="muted">{step.skipped ? app.t('summary.session.skipped') : step.total ? app.t('summary.session.score', { correct: step.correct, total: step.total }) : app.t('summary.session.notReached')}</span>
+        </li>
+      {/each}
+    </ol>
+  {/if}
 
   {#if today?.Day && plan}
     <div class="today">
@@ -69,8 +82,8 @@
       {@const next = check.Next}
       <button class="btn block primary" disabled={app.pending} onclick={() => app.advanceLesson(next.Course, next.Lesson)}>{nextLabel}</button>
     {/if}
-    <button class="btn block" class:primary={!planOpen && !check?.Next} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t(check ? 'summary.check.again' : 'summary.again')}</button>
-    <button class="btn block ghost" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
+    {#if !steps}<button class="btn block" class:primary={!planOpen && !check?.Next} disabled={app.pending} onclick={() => app.start(data.AgainHref)}>{app.t(check ? 'summary.check.again' : 'summary.again')}</button>{/if}
+    <button class="btn block" class:ghost={!steps} class:primary={steps && !planOpen} disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('summary.home')}</button>
   </div>
 
   {#if data.Missed.length}
@@ -100,5 +113,7 @@
   .score-ring strong { font-size: var(--text-jumbo); }
   .feedback { flex: 1 1 11rem; }
   .today { margin-top: var(--space-4); }
+  .session-steps { display: grid; gap: var(--space-1); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+  .session-steps li { display: flex; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
   .row-btn span { overflow-wrap: anywhere; }
 </style>

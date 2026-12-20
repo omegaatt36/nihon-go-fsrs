@@ -35,6 +35,7 @@ import { navigationState, withNavigationState } from './navigation.ts';
 import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
+import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
 import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
@@ -77,6 +78,10 @@ class App {
   answerToRetry = $state<string | null>(null);
   /** Today's round that was left before its summary, offered on the home screen. */
   unfinished = $state.raw<RoundSnapshot | undefined>();
+  /** The short session in progress, whose rounds run one after another. */
+  guide = $state.raw<Guide | undefined>();
+  /** The steps of the short session the summary on screen reports. */
+  sessionSteps = $state.raw<GuideStep[] | undefined>();
   retryQueued = $state(false);
   private draining = $state(false);
   /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
@@ -524,7 +529,7 @@ class App {
     } else if (this.screen.view === 'reading' && this.screen.data.Article) {
       await this.go(`/ui/reading?source=${encodeURIComponent(this.screen.data.Feed.Source.ID)}`);
     } else if (view === 'question' || view === 'result') {
-      if (this.tally.total > 0) await this.end();
+      if (this.tally.total > 0 || this.guide?.index) await this.end();
       else await this.go(HOME);
     } else if (view === 'browse_item') {
       const origin = navigationState(globalThis.history.state).browseReturn;
@@ -549,16 +554,53 @@ class App {
 
   async start(href: string, history: History = 'push', dailyLimit?: number): Promise<void> {
     if (this.pending) return;
+    this.guide = undefined;
+    this.sessionSteps = undefined;
+    await this.begin(href, history, dailyLimit);
+  }
+
+  private async begin(href: string, history: History, dailyLimit?: number): Promise<boolean> {
     this.dailyLimit = dailyLimit;
     this.fixedRoundTotal = 0;
     this.resetSession(href);
     href = this.sessionHref;
-    if (!(await this.request(href, undefined, history))) return;
+    if (!(await this.request(href, undefined, history))) return false;
     this.noteRoundTotal();
     this.forgetRound();
     const s = this.screen;
     // The server names the URL that serves the next question; retries must not replace it.
     if (s.view === 'question') this.sessionHref = s.data.NextHref || href;
+    return true;
+  }
+
+  /** Runs a short session: the given plan steps one after another, then one summary for all of them. */
+  async startSession(steps: GuideStep[]): Promise<void> {
+    if (this.pending || !steps.length) return;
+    this.sessionSteps = undefined;
+    this.guide = { steps, index: 0 };
+    await this.beginStep('push');
+  }
+
+  /** Starts the short session's current step, passing over steps with nothing to ask, or ends the session after the last. */
+  private async beginStep(history: History): Promise<void> {
+    for (let step = currentStep(this.guide); step; step = currentStep(this.guide)) {
+      if (!(await this.begin(step.href, history, step.count))) return;
+      if (this.screen.view !== 'unavailable') {
+        // Kept before the step's first answer, so closing the app between steps does not lose the earlier ones.
+        this.keepRound();
+        return;
+      }
+      this.guide = recordStep(this.guide!, { correct: 0, total: 0 }, [], true);
+      history = 'replace';
+    }
+    await this.end();
+  }
+
+  /** A round that reached its length ends the session's step, or the round itself when it is not part of one. */
+  private async endRound(): Promise<void> {
+    if (!this.guide) return this.end();
+    this.guide = recordStep(this.guide, this.tally, [...this.session.misses.values()]);
+    await this.beginStep('replace');
   }
 
   startDrill(kind: Kind): Promise<void> {
@@ -678,6 +720,7 @@ class App {
       session: this.session.snapshot(),
       skipped: [...this.dueSkipped],
       day: localDay(),
+      guide: this.guide,
     };
     saveRound(this.account, round);
     this.unfinished = round;
@@ -702,13 +745,15 @@ class App {
     this.sessionHref = round.href;
     this.retrying = false;
     this.draining = false;
+    this.guide = round.guide;
+    this.sessionSteps = undefined;
     return true;
   }
 
   /** Continues the round that was left before its summary; false when there was none to continue. */
   async resumeRound(history: History = 'push'): Promise<boolean> {
     if (this.pending || !this.restoreRound()) return false;
-    if (this.roundDone) await this.end();
+    if (this.roundDone) await this.endRound();
     else await this.next(history);
     return true;
   }
@@ -721,7 +766,7 @@ class App {
 
   async next(history: History = 'replace'): Promise<void> {
     if (this.pending) return;
-    if (this.roundDone) return this.end();
+    if (this.roundDone) return this.endRound();
     // At the round limit, finish pending reinforcement without counting it as new work.
     const retry = this.session.nextRetry(this.firstAttemptsDone);
     const href = retry ? retryHref(retry, this.settings) : this.withDueExclusions(this.sessionHref || '/ui/quiz');
@@ -767,16 +812,24 @@ class App {
 
   async end(): Promise<void> {
     if (this.pending) return;
+    let guide = this.guide;
+    // Leaving mid-step still counts the step's answers so far.
+    if (guide && guide.index < guide.steps.length) guide = recordStep(guide, this.tally, [...this.session.misses.values()]);
+    const tally = guide ? guideTotals(guide) : { ...this.tally, misses: [...this.session.misses.values()] };
     const body = new URLSearchParams(this.sessionHref.split('?')[1] ?? '');
-    body.set('correct', String(this.tally.correct));
-    body.set('total', String(this.tally.total));
-    for (const miss of this.session.misses.values()) {
+    body.set('correct', String(tally.correct));
+    body.set('total', String(tally.total));
+    for (const miss of tally.misses) {
       body.append('miss_kind', miss.kind);
       body.append('miss_key', miss.key);
       body.append('miss_direction', miss.direction);
     }
     this.planRound = this.dailyLimit !== undefined;
-    if (await this.request('/ui/summary', body, 'replace', HOME)) this.forgetRound();
+    this.sessionSteps = guide?.steps;
+    if (await this.request('/ui/summary', body, 'replace', HOME)) {
+      this.guide = undefined;
+      this.forgetRound();
+    }
   }
 
   /** Today's plan as it stands now, for the summary of a plan round; undefined when it cannot be read. */
