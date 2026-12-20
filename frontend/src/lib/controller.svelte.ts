@@ -293,11 +293,15 @@ class App {
     }
     if (!ok || generation !== this.accountGeneration) return;
     this.pending = true;
-    this.loggedIn = true;
-    this.canResume = false;
-    await this.loadPreferences();
+    const authenticated = await this.confirmSession();
     if (generation !== this.accountGeneration) return;
     this.pending = false;
+    if (!authenticated) {
+      this.loggedIn = false;
+      this.showLogin();
+      return;
+    }
+    this.canResume = false;
     if (this.resumeOAuth()) return;
     await this.go(HOME);
   }
@@ -311,16 +315,23 @@ class App {
   }
 
   /** Replaces the local settings with the account's saved ones after a sign-in. */
-  private async loadPreferences(): Promise<void> {
+  private async confirmSession(): Promise<boolean> {
     const generation = this.accountGeneration;
     try {
       const envelope = await api('/ui/api/bootstrap');
-      if (generation !== this.accountGeneration || envelope.view !== 'bootstrap') return;
+      if (generation !== this.accountGeneration) return false;
+      if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
+      if (!envelope.data.HasSession) {
+        this.error = this.t('error.auth.cookie');
+        return false;
+      }
       this.config = envelope.data;
+      this.loggedIn = true;
       this.adoptPreferences(envelope.data);
+      return true;
     } catch {
-      // Without the account identity, saving remotely could cross account boundaries.
-      this.preferenceStatus = 'local';
+      if (generation === this.accountGeneration) this.error = this.t('error.network');
+      return false;
     }
   }
 

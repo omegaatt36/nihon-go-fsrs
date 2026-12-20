@@ -237,6 +237,7 @@
   "courses.meta": "{lessons} lessons · {entries} words ({matched} drillable) · Lesson {current}",
   "courses.title": "My Textbooks",
   "error.auth.boot": "Could not load the app. Check your connection and try again.",
+  "error.auth.cookie": "No session cookie was received. Open the HTTPS link in your browser, allow cookies and request a new code if needed.",
   "error.auth.expired": "Session expired. Please sign in again.",
   "error.auth.failed": "Sign-in failed. Please request a new code.",
   "error.auth.guest": "Could not start a guest session. Please try again later.",

@@ -195,19 +195,10 @@ func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, use
 	if err := h.sessions.Put(r.Context(), sid, userID); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cookieName,
-		Value:    sid,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   !h.devMode,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(sessionMaxAge.Seconds()),
-	})
+	h.setSessionCookie(w, r, sid, sessionMaxAge)
 	return nil
 }
 
-// Cookie flags match issueSessionCookie exactly; the longer MaxAge is the intended difference.
 func (h *Handler) issueGuestSessionCookie(w http.ResponseWriter, r *http.Request, userID int64) error {
 	sid, err := h.sessions.NewID()
 	if err != nil {
@@ -216,16 +207,24 @@ func (h *Handler) issueGuestSessionCookie(w http.ResponseWriter, r *http.Request
 	if err := h.sessions.PutWithTTL(r.Context(), sid, userID, guestSessionMaxAge); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     h.cookieName,
-		Value:    sid,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   !h.devMode,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(guestSessionMaxAge.Seconds()),
-	})
+	h.setSessionCookie(w, r, sid, guestSessionMaxAge)
 	return nil
+}
+
+func (h *Handler) setSessionCookie(w http.ResponseWriter, r *http.Request, sid string, ttl time.Duration) {
+	cookie := &http.Cookie{
+		Name: h.cookieName, Value: sid, Path: "/",
+		HttpOnly: true, Secure: !h.devMode,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   int(ttl.Seconds()),
+	}
+	// Telegram Web embeds the app cross-site. Partition its session by
+	// top-level site while keeping standalone browser sessions first-party.
+	if cookie.Secure && r.Header.Get("X-Nihongo-Embedded") == "1" {
+		cookie.SameSite = http.SameSiteNoneMode
+		cookie.Partitioned = true
+	}
+	http.SetCookie(w, cookie)
 }
 
 func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {

@@ -84,3 +84,32 @@ func TestOTPRejectsDisallowedIdentity(t *testing.T) {
 		t.Fatalf("status = %d, cookies = %v", rec.Code, rec.Result().Cookies())
 	}
 }
+
+func TestEmbeddedOTPSession(t *testing.T) {
+	h := newGuestTestHandler(t, true)
+	h.devMode = false
+	h.otp = otp.New()
+	code, err := h.otp.Issue(42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"code": code})
+	req := httptest.NewRequest(http.MethodPost, "/ui/api/auth/otp", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Nihongo-Embedded", "1")
+	rec := httptest.NewRecorder()
+	h.handleOTP(rec, req)
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("status %d, got %d cookies", rec.Code, len(cookies))
+	}
+	c := cookies[0]
+	if !c.Partitioned || !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteNoneMode || c.Path != "/" {
+		t.Fatal("expected a secure partitioned cross-site session cookie")
+	}
+	home := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
+	home.AddCookie(c)
+	if id, ok := h.sessionUserID(home); !ok || id != 42 {
+		t.Fatalf("session = %d, %v", id, ok)
+	}
+}
