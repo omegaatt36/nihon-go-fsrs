@@ -35,12 +35,18 @@ func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind stud
 }
 
 // Preferences live in browser localStorage rather than server state.
+// preferencesView lists the drills this server offers, the ones whose
+// progress the page can reset.
+type preferencesView struct {
+	Drills []study.ItemKind
+}
+
 func (h *Handler) handlePreferences(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAuth(w, r); !ok {
 		return
 	}
 
-	if err := h.render(w, r, "preferences", nil); err != nil {
+	if err := h.render(w, r, "preferences", preferencesView{Drills: h.drillKinds}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render preferences", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}

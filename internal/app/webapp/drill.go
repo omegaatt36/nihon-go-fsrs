@@ -68,17 +68,18 @@ var drills map[study.ItemKind]drill
 
 func init() {
 	drills = map[study.ItemKind]drill{
-		domain.ItemKana:      kanaDrill,
-		domain.ItemVocab:     vocabDrill,
-		domain.ItemVerb:      verbDrill,
-		domain.ItemAdjective: adjectiveDrill,
-		domain.ItemParticle:  particleDrill,
-		domain.ItemCloze:     clozeDrill,
-		domain.ItemSentence:  sentenceDrill,
-		domain.ItemGrammar:   grammarDrill,
-		domain.ItemOrder:     orderDrill,
-		domain.ItemCounter:   counterDrill,
-		domain.ItemKanji:     kanjiDrill,
+		domain.ItemKana:       kanaDrill,
+		domain.ItemVocab:      vocabDrill,
+		domain.ItemVerb:       verbDrill,
+		domain.ItemAdjective:  adjectiveDrill,
+		domain.ItemParticle:   particleDrill,
+		domain.ItemCloze:      clozeDrill,
+		domain.ItemSentence:   sentenceDrill,
+		domain.ItemGrammar:    grammarDrill,
+		domain.ItemOrder:      orderDrill,
+		domain.ItemCounter:    counterDrill,
+		domain.ItemKanji:      kanjiDrill,
+		domain.ItemLessonWord: lessonWordDrill,
 	}
 	for kind, d := range drills {
 		uiLabels[string(kind)] = d.title

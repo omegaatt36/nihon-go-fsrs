@@ -12,7 +12,7 @@
   let { data }: { data: HomeData } = $props();
 
   // A glyph from the very thing being drilled stands in for an icon.
-  const BADGE: Record<Kind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢' };
+  const BADGE: Record<Kind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', lesson_word: '詞' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
   const reviewKinds = $derived(new Set<Kind>(app.prefs.reviewKinds));

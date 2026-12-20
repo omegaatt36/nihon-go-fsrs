@@ -18,9 +18,11 @@ export interface Settings {
   order: Record<string, never>;
   counter: { group: string };
   kanji: { direction: string; set: string };
+  /** The lesson word drill has no options; it follows each textbook's current lesson. */
+  lesson_word: Record<string, never>;
 }
 
-export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji'];
+export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
 
 // The drills that existed before the adjective drill. A stored review list holding all of
 // them was saved as "every drill", so a drill added later joins it instead of staying out.
@@ -53,6 +55,7 @@ export const defaultSettings: Settings = {
   order: {},
   counter: { group: 'all' },
   kanji: { direction: 'read', set: 'n5' },
+  lesson_word: {},
 };
 
 export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '', locale: '' };
@@ -107,6 +110,7 @@ export function normalizeSettings(stored: unknown): Settings {
     order: {},
     counter: merge(defaultSettings.counter, section('counter')),
     kanji: merge(defaultSettings.kanji, section('kanji')),
+    lesson_word: {},
   };
 }
 
@@ -191,6 +195,13 @@ export function courseHref(settings: Settings, course: number, lesson: number, o
 /** The textbook sentence drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseSentenceHref(course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'sentence', course: String(course), lesson: String(lesson) });
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+/** The lesson word drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+export function courseLessonWordHref(course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'lesson_word', course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }
