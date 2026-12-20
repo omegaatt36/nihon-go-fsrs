@@ -429,6 +429,39 @@ test('a failed refresh cannot resubmit an accepted suggestion', async t => {
   assert.deepEqual(requests, ['/ui/api/suggestions/add', '/ui/api/review']);
 });
 
+test('a page loading at the same time cannot skip the refresh', async t => {
+  const requests = [];
+  const saved = { ID: 9, RetryHref: '/ui/quiz?kind=sentence&focus=hello' };
+  const app = await controller(t, url => {
+    requests.push(url);
+    if (url === '/ui/api/review') return { payload: { view: 'review', data: { Sections: [], Corrections: [saved] } } };
+    if (url === '/ui/api/suggestions/add') return { payload: { view: 'suggestion', data: { ID: 9 } } };
+    return { status: 500, payload: { error: 'Internal Server Error' } };
+  });
+  app.screen = suggestionOnly;
+  const saving = app.answerSuggestion(42, true);
+  const leaving = app.go('/ui/home');
+  assert.equal(await saving, true);
+  await leaving;
+  assert.ok(requests.includes('/ui/api/review'), `requests = ${requests}`);
+  assert.equal(app.screen.view, 'review');
+  assert.deepEqual(app.screen.data.Corrections, [saved]);
+});
+
+test('a refresh that finishes after leaving the notebook keeps the new page', async t => {
+  const app = await controller(t, url => url === '/ui/api/review'
+    ? { payload: { view: 'review', data: { Sections: [], Corrections: [] } } }
+    : url === '/ui/api/home'
+      ? { payload: { view: 'home', data: {} } }
+      : { payload: { view: 'suggestion', data: { ID: 9 } } });
+  app.screen = suggestionOnly;
+  const saving = app.answerSuggestion(42, true);
+  await Promise.resolve();
+  const leaving = app.go('/ui/home');
+  await Promise.all([saving, leaving]);
+  assert.equal(app.screen.view, 'home');
+});
+
 test('dismissing a suggestion removes it without requesting a new practice round', async t => {
   const requests = [];
   const app = await controller(t, url => {

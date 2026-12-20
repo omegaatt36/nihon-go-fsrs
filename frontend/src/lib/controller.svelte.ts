@@ -616,17 +616,25 @@ class App {
     const screen = this.screen;
     if (this.pending || screen.view !== 'review' || !screen.data.Suggestions?.some(s => s.ID === id)) return false;
     this.error = '';
+    let current: Screen = screen;
+    let accepted = false;
     try {
       const response = await api(add ? '/ui/api/suggestions/add' : '/ui/api/suggestions/dismiss', new URLSearchParams({ id: String(id) }));
-      if (screen !== this.screen) return false;
+      if (current !== this.screen) return false;
       if (response.view !== 'suggestion') throw new Error('unexpected suggestion reply');
       const Suggestions = screen.data.Suggestions.filter(s => s.ID !== id);
-      this.screen = { view: 'review', data: { ...screen.data, Suggestions } };
-      if (add) await this.request('/ui/review');
+      current = this.screen = { view: 'review', data: { ...screen.data, Suggestions } };
+      accepted = true;
+      if (add) {
+        // request() skips while another page loads, which would leave the new correction out.
+        const refreshed = await api('/ui/review');
+        if (refreshed.view !== 'review') throw new Error('unexpected review reply');
+        if (current === this.screen) this.screen = refreshed as Plain;
+      }
       return true;
     } catch (err) {
-      if (screen === this.screen) this.error = userMessage(err, this.locale);
-      return false;
+      if (current === this.screen) this.error = userMessage(err, this.locale);
+      return accepted;
     }
   }
 
