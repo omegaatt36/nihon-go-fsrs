@@ -346,6 +346,8 @@ type Lemma struct {
 	Surface string
 	Base    string
 	Reading string
+	// Proper marks a proper noun, such as a person's or a place's name.
+	Proper bool
 }
 
 // Lemmas lists the content words of text in order, leaving out particles,
@@ -361,7 +363,7 @@ func (r *Reader) Lemmas(text string) ([]Lemma, error) {
 		if len(pos) == 0 || skipPOS(pos) {
 			continue
 		}
-		lemma := Lemma{Surface: token.Surface, Base: token.Surface}
+		lemma := Lemma{Surface: token.Surface, Base: token.Surface, Proper: len(pos) > 1 && pos[1] == "固有名詞"}
 		if base, ok := token.BaseForm(); ok && base != "*" {
 			lemma.Base = base
 		}

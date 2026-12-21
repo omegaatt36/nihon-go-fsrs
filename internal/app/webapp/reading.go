@@ -20,6 +20,9 @@ type readingView struct {
 	ShadowDue     map[string][]int
 	ReviewShadow  bool
 	DailyShadow   []int
+	// Known measures the listed articles against the learner's mastered
+	// words, by article ID; the reader of one article leaves it out.
+	Known map[string]knownWordsView `json:",omitempty"`
 }
 
 func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +99,9 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 			article := h.withRuby(r.Context(), *view.Article)
 			view.Article = &article
 		}
+	}
+	if view.Article == nil {
+		view.Known = h.knownWords(r.Context(), userID, feed.Articles)
 	}
 	// Article bodies are only needed for the reader, not the list payload.
 	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)

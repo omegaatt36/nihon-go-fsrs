@@ -92,6 +92,8 @@ export interface ReadingData {
   };
   Article: ReadingArticle | null;
   SentenceAudio?: string[] | null;
+  /** How much of each listed article the learner can already read, by article ID; absent on an article's page. */
+  Known?: Record<string, { Words: number; Known: number; Pct: number; Readable: boolean }>;
   AIAllowed: boolean;
 }
 

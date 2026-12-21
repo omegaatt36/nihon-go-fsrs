@@ -257,6 +257,12 @@ Kagome tokenizer. A Data Pack's `reading-sources.json` can add more `https://`
 RSS feeds. Feeds are cached in memory for 30 minutes. A learner can look up a
 sentence's words against the loaded word list.
 
+The reading list says how much of each article the learner can already read:
+the share of its words they have mastered, counting every occurrence and
+leaving out names of people and places. A word that is not in the word list
+counts as not known. An article of ten words or more where that share reaches
+90% is marked as readable now.
+
 **Shadowing** works on any sentence: listen at normal or slow speed through
 browser speech synthesis, record up to 30 seconds and replay the take.
 Recording needs HTTPS or localhost and a browser with `MediaRecorder`.
