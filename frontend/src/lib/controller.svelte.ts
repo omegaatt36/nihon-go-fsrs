@@ -99,6 +99,8 @@ class App {
   private sessionHref = '';
   private dueSkipped = new Set<string>();
   private answerRequestID = '';
+  /** When the round on screen, or its short session, began. */
+  private startedAt = '';
   /** The question on screen is an in-round retry of a miss. */
   private retrying = $state(false);
   private locationQueued = false;
@@ -567,6 +569,7 @@ class App {
     if (this.pending) return;
     this.guide = undefined;
     this.sessionSteps = undefined;
+    this.startedAt = new Date().toISOString();
     await this.begin(href, history, dailyLimit);
   }
 
@@ -589,6 +592,7 @@ class App {
     if (this.pending || !steps.length) return;
     this.sessionSteps = undefined;
     this.guide = { steps, index: 0 };
+    this.startedAt = new Date().toISOString();
     await this.beginStep('push');
   }
 
@@ -732,6 +736,7 @@ class App {
       skipped: [...this.dueSkipped],
       day: localDay(),
       guide: this.guide,
+      started: this.startedAt || undefined,
     };
     saveRound(this.account, round);
     this.unfinished = round;
@@ -757,6 +762,7 @@ class App {
     this.retrying = false;
     this.draining = false;
     this.guide = round.guide;
+    this.startedAt = round.started ?? '';
     this.sessionSteps = undefined;
     return true;
   }
@@ -830,6 +836,7 @@ class App {
     const body = new URLSearchParams(this.sessionHref.split('?')[1] ?? '');
     body.set('correct', String(tally.correct));
     body.set('total', String(tally.total));
+    if (this.startedAt) body.set('round_started', this.startedAt);
     for (const miss of tally.misses) {
       body.append('miss_kind', miss.kind);
       body.append('miss_key', miss.key);

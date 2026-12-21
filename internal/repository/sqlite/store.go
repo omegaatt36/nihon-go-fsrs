@@ -154,6 +154,11 @@ var migrationCardSuggestions string
 //go:embed migration_answer_mistakes.sql
 var migrationAnswerMistakes string
 
+// migrationAnswerState records the state each answer left its card in.
+//
+//go:embed migration_answer_state.sql
+var migrationAnswerState string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -187,6 +192,7 @@ var migrations = []string{
 	migrationCourseDialogue,
 	migrationCardSuggestions,
 	migrationAnswerMistakes,
+	migrationAnswerState,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

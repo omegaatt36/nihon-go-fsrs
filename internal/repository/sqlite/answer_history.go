@@ -99,7 +99,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 			previous = exposure
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new) VALUES(?,?,?,?,?,?,?,?,?)`, next.UserID, string(next.ItemKind), next.ItemKey, next.Direction, formatTime(next.LastSeen), previous, correct, int(mode), isNew)
+	_, err = tx.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new,state_after) VALUES(?,?,?,?,?,?,?,?,?,?)`, next.UserID, string(next.ItemKind), next.ItemKey, next.Direction, formatTime(next.LastSeen), previous, correct, int(mode), isNew, int(next.State))
 	if err != nil {
 		return fmt.Errorf("sqlite: save answer history: %w", err)
 	}
