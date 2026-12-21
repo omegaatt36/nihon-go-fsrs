@@ -6,8 +6,8 @@ require (
 	github.com/ikawaha/kagome-dict/ipa v1.2.7
 	github.com/ikawaha/kagome/v2 v2.11.1
 	github.com/longbridgeapp/opencc v0.3.13
-	github.com/open-spaced-repetition/go-fsrs/v4 v4.0.0
-	github.com/urfave/cli/v3 v3.14.0
+	github.com/open-spaced-repetition/go-fsrs/v4 v4.1.0
+	github.com/urfave/cli/v3 v3.16.0
 	gopkg.in/telebot.v4 v4.0.1
 	modernc.org/sqlite v1.64.0
 )
@@ -28,7 +28,7 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	mvdan.cc/gofumpt v0.11.0 // indirect
+	mvdan.cc/gofumpt v0.12.0 // indirect
 )
 
 tool mvdan.cc/gofumpt
