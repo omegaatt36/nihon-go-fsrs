@@ -54,6 +54,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Corrections:     store,
 		CardSuggestions: store,
 		LessonChecks:    store,
+		Milestones:      store,
 		Language:        language,
 		Drills:          drills,
 		Catalog:         cat,

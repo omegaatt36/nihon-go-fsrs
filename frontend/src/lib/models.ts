@@ -390,6 +390,20 @@ export interface SummaryData {
   Check?: LessonCheckResult;
   /** What the round added to the learner's progress; absent when the server could not tell. */
   Gains?: SummaryGains;
+  /** Milestones the round reached for the first time. */
+  Milestones?: Milestone[];
+}
+
+/** A point of progress the learner reached: mastered words, a whole word list or a finished lesson. */
+export interface Milestone {
+  Kind: 'words' | 'level' | 'lesson';
+  Count?: number;
+  Level?: string;
+  Lesson?: number;
+  Volume?: number;
+  Book?: string;
+  /** Absent for a milestone reached before milestones were kept. */
+  ReachedAt?: string;
 }
 
 export interface SummaryGains {
@@ -462,6 +476,8 @@ export interface StatsData {
   Daily: DailyAnswer[] | null;
   DailyTotal: number;
   DailyAccuracyPct: number;
+  /** Absent when milestones are off. Next is the next mastered-word count to reach, 0 past the last one. */
+  Milestones?: { Reached: Milestone[]; Words: number; Next: number };
 }
 
 /** A role-play or voice-chat correction the learner saved to the notebook. */

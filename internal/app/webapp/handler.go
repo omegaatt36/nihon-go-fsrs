@@ -59,6 +59,7 @@ type Handler struct {
 	// corrections is set too, as an added suggestion becomes a correction.
 	cardSuggestions domain.CardSuggestionStore
 	lessonChecks    domain.LessonCheckStore
+	milestones      domain.MilestoneStore
 	// mistakes keeps recent wrong answers for the mistake coach; nil turns
 	// the coach off.
 	mistakes domain.MistakeStore
@@ -182,6 +183,8 @@ type Params struct {
 	// Mistakes keeps learners' recent wrong answers, which the mistakes
 	// notebook groups into recurring mistakes; nil turns that off.
 	Mistakes domain.MistakeStore
+	// Milestones keeps the milestones learners reach; nil turns them off.
+	Milestones domain.MilestoneStore
 	// Language is what this deployment teaches; nil means domain.Japanese.
 	// A language that is given must be complete, so a partial one is an
 	// error rather than a quiet fallback to Japanese.
@@ -363,6 +366,7 @@ func newHandler(p Params) (*Handler, error) {
 		corrections:          p.Corrections,
 		lessonChecks:         p.LessonChecks,
 		mistakes:             p.Mistakes,
+		milestones:           p.Milestones,
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,

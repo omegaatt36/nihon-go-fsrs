@@ -159,6 +159,11 @@ var migrationAnswerMistakes string
 //go:embed migration_answer_state.sql
 var migrationAnswerState string
 
+// migrationMilestones adds the milestones each learner has reached.
+//
+//go:embed migration_milestones.sql
+var migrationMilestones string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -193,6 +198,7 @@ var migrations = []string{
 	migrationCardSuggestions,
 	migrationAnswerMistakes,
 	migrationAnswerState,
+	migrationMilestones,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

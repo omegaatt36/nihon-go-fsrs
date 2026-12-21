@@ -74,6 +74,8 @@ type statsView struct {
 	DailyAccuracyPct int
 	// TargetRetentionPct is the share of reviews the scheduler aims to keep right.
 	TargetRetentionPct int
+	// Milestones is nil when milestones are off.
+	Milestones *milestonesView `json:",omitempty"`
 }
 
 func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -107,6 +109,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		DailyTotal:         dailyTotal,
 		DailyAccuracyPct:   dailyAccuracy,
 		TargetRetentionPct: int(math.Round(learning.TargetRetention * 100)),
+		Milestones:         h.milestoneList(r.Context(), userID, now),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render stats", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
