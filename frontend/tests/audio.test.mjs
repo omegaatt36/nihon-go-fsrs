@@ -1,9 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Player, SLOW_RATE, kanaSpeech } from '../src/lib/audio.ts';
+import { Player, SLOW_RATE, SPEECH_START_TIMEOUT, kanaSpeech, matchVoice } from '../src/lib/audio.ts';
 
 function audio() {
   return { src: '', preload: '', pause() {}, play: async () => {} };
+}
+
+// Installs a browser speech engine with the given voices and records what it is asked to say.
+function fakeSpeech(t, voices = []) {
+  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
+  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
+  const engine = { spoken: [], cancelled: 0 };
+  Object.defineProperty(globalThis, 'speechSynthesis', {
+    configurable: true,
+    value: { cancel() { engine.cancelled++; }, speak(value) { engine.spoken.push(value); }, getVoices: () => voices },
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
+  t.after(() => {
+    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
+    else delete globalThis.speechSynthesis;
+    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
+    else delete globalThis.SpeechSynthesisUtterance;
+  });
+  return engine;
 }
 
 test('stored audio reports loading, playing, and completion', () => {
@@ -63,28 +82,92 @@ test('unlocking on the first gesture never replaces a listening clip with silenc
   assert.equal(el.src, '/ui/static/audio/a.mp3');
 });
 
-test('speech fallback reports completion and failure instead of leaving listening locked silently', t => {
-  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
-  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
-  let utterance;
-  Object.defineProperty(globalThis, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(value) { utterance = value; } } });
-  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
-  t.after(() => {
-    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
-    else delete globalThis.speechSynthesis;
-    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
-    else delete globalThis.SpeechSynthesisUtterance;
-  });
+test('speech fallback reports completion, and a failed engine leaves the line without audio', t => {
+  const engine = fakeSpeech(t);
   const states = [];
   const player = new Player((state) => states.push(state), audio());
   player.play('', 'あ');
-  utterance.onstart();
+  engine.spoken.at(-1).onstart();
   assert.equal(states.at(-1).status, 'playing');
-  utterance.onend();
+  engine.spoken.at(-1).onend();
   assert.equal(states.at(-1).status, 'ended');
   player.play('', 'あ');
-  utterance.onerror();
+  engine.spoken.at(-1).onerror({ error: 'synthesis-failed' });
+  assert.equal(states.at(-1).status, 'unavailable');
+});
+
+test('speech cut off by other audio can be retried', t => {
+  const engine = fakeSpeech(t);
+  const states = [];
+  const player = new Player((state) => states.push(state), audio());
+  player.play('', 'あ');
+  engine.spoken.at(-1).onerror({ error: 'interrupted' });
   assert.equal(states.at(-1).status, 'error');
+});
+
+test('a line without a clip is unavailable when the browser has no speech', () => {
+  const states = [];
+  const player = new Player((state) => states.push(state), audio());
+  player.play('', 'あ');
+  assert.equal(states.at(-1).status, 'unavailable');
+});
+
+test('a line without a clip is unavailable when no installed voice speaks the language', t => {
+  const engine = fakeSpeech(t, [{ lang: 'en-US' }, { lang: 'zh-TW' }]);
+  const states = [];
+  const player = new Player((state) => states.push(state), audio());
+  player.play('', 'あ');
+  assert.equal(states.at(-1).status, 'unavailable');
+  assert.equal(engine.spoken.length, 0);
+});
+
+test('speech reads with the installed voice for the language', t => {
+  const japanese = { lang: 'ja_JP' };
+  const engine = fakeSpeech(t, [{ lang: 'en-US' }, japanese]);
+  const player = new Player(() => {}, audio());
+  player.play('', 'あ');
+  assert.equal(engine.spoken.at(-1).voice, japanese);
+  player.stop();
+});
+
+test('speech that never starts gives up and leaves the line without audio', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const engine = fakeSpeech(t);
+  const states = [];
+  const player = new Player((state) => states.push(state), audio());
+  player.play('', 'あ');
+  t.mock.timers.tick(SPEECH_START_TIMEOUT - 1);
+  assert.equal(states.at(-1).status, 'loading');
+  t.mock.timers.tick(1);
+  assert.equal(states.at(-1).status, 'unavailable');
+  assert.equal(engine.cancelled, 2);
+});
+
+test('a started line and the next line are not cut off by an earlier start timeout', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const engine = fakeSpeech(t);
+  const states = [];
+  const player = new Player((state) => states.push(state), audio());
+  player.play('', 'あ');
+  engine.spoken.at(-1).onstart();
+  t.mock.timers.tick(SPEECH_START_TIMEOUT);
+  assert.equal(states.at(-1).status, 'playing');
+  player.play('', 'い');
+  const second = engine.spoken.at(-1);
+  engine.spoken[0].onend();
+  t.mock.timers.tick(SPEECH_START_TIMEOUT - 1);
+  second.onstart();
+  t.mock.timers.tick(SPEECH_START_TIMEOUT);
+  assert.equal(states.at(-1).status, 'playing');
+  assert.equal(states.at(-1).text, 'い');
+});
+
+test('matchVoice prefers the same region and falls back to the language', () => {
+  const voices = [{ lang: 'en-GB' }, { lang: 'en-US' }, { lang: 'ja-JP' }];
+  assert.equal(matchVoice(voices, 'en-US'), voices[1]);
+  assert.equal(matchVoice(voices, 'en-AU'), voices[0]);
+  assert.equal(matchVoice(voices, 'JA-jp'), voices[2]);
+  assert.equal(matchVoice(voices, 'ko-KR'), undefined);
 });
 
 test('slow playback sets the rate on stored audio and reports it', () => {
@@ -103,42 +186,24 @@ test('slow playback sets the rate on stored audio and reports it', () => {
 });
 
 test('slow playback slows the speech fallback too', t => {
-  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
-  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
-  let utterance;
-  Object.defineProperty(globalThis, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(value) { utterance = value; } } });
-  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
-  t.after(() => {
-    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
-    else delete globalThis.speechSynthesis;
-    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
-    else delete globalThis.SpeechSynthesisUtterance;
-  });
+  const engine = fakeSpeech(t);
   const player = new Player(() => {}, audio());
   player.play('', 'あ', SLOW_RATE);
-  assert.equal(utterance.rate, SLOW_RATE);
+  assert.equal(engine.spoken.at(-1).rate, SLOW_RATE);
   player.play('', 'あ');
-  assert.equal(utterance.rate, 1);
+  assert.equal(engine.spoken.at(-1).rate, 1);
+  player.stop();
 });
 
 test('the speech fallback speaks in the deployment voice', t => {
-  const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
-  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');
-  let utterance;
-  Object.defineProperty(globalThis, 'speechSynthesis', { configurable: true, value: { cancel() {}, speak(value) { utterance = value; } } });
-  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
-  t.after(() => {
-    if (originalSpeech) Object.defineProperty(globalThis, 'speechSynthesis', originalSpeech);
-    else delete globalThis.speechSynthesis;
-    if (originalUtterance) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', originalUtterance);
-    else delete globalThis.SpeechSynthesisUtterance;
-  });
+  const engine = fakeSpeech(t);
   const player = new Player(() => {}, audio());
   player.play('', 'あ');
-  assert.equal(utterance.lang, 'ja-JP');
+  assert.equal(engine.spoken.at(-1).lang, 'ja-JP');
   player.voice = 'en-US';
   player.play('', 'apple');
-  assert.equal(utterance.lang, 'en-US');
+  assert.equal(engine.spoken.at(-1).lang, 'en-US');
+  player.stop();
 });
 
 test('kanaSpeech maps particle homographs to katakana and preserves other kana', () => {

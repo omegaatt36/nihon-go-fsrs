@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import AudioButton from './AudioButton.svelte';
   import Icon from './Icon.svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
@@ -38,7 +39,7 @@
       <p class="mnemonic-tip">{aid.Tip}</p>
       {#each aid.Examples ?? [] as example}
         <div class="mnemonic-example">
-          <p lang={app.targetLang}>{example.Japanese}</p>
+          <p lang={app.targetLang}>{example.Japanese} <AudioButton text={example.Japanese} /></p>
           {#if example.Reading}<p class="hint" lang={app.targetLang}>{example.Reading}</p>{/if}
           {#if example.Meaning}<p class="hint">{example.Meaning}</p>{/if}
         </div>

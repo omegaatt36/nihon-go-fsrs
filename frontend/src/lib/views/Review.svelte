@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, userMessage } from '../api';
+  import AudioButton from '../components/AudioButton.svelte';
   import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
@@ -81,7 +82,7 @@
         <li>
           <p class="muted small">{app.t('review.suggestion.from', { source: s.Source })}</p>
           {#if s.Said}{@render said(s.Said)}{/if}
-          <p class="review-correction-ja" lang={app.targetLang}>{s.JA}</p>
+          <p class="review-correction-ja" lang={app.targetLang}>{s.JA} <AudioButton text={s.JA} /></p>
           <p class="small">{s.ZH}</p>
           {#if s.Note}<p class="hint small">{s.Note}</p>{/if}
           <div class="review-correction-actions">
@@ -132,7 +133,7 @@
         {#each corrections as c (c.ID)}
           <li>
             {@render said(c.Said)}
-            <p class="review-correction-ja" lang={app.targetLang}>{c.JA}</p>
+            <p class="review-correction-ja" lang={app.targetLang}>{c.JA} <AudioButton text={c.JA} /></p>
             <p class="small">{c.ZH}</p>
             {#if c.Note}<p class="hint small">{c.Note}</p>{/if}
             <div class="review-correction-actions">

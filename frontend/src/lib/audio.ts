@@ -1,11 +1,34 @@
 // Reusing one element keeps playback unlocked after a gesture in iOS WebViews.
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
-export type AudioStatus = 'idle' | 'loading' | 'playing' | 'ended' | 'error';
+/**
+ * A line plays its recorded clip when it has one and is otherwise read by
+ * browser speech. 'error' is a failure worth retrying; 'unavailable' means the
+ * line has no clip and this device cannot speak it, so only its text is left.
+ */
+export type AudioStatus = 'idle' | 'loading' | 'playing' | 'ended' | 'error' | 'unavailable';
 export interface AudioState { status: AudioStatus; audio: string; text: string; rate: number }
 
 /** The slow-playback speed: slow enough to hear each mora, still natural with pitch kept. */
 export const SLOW_RATE = 0.7;
+
+/**
+ * How long browser speech may take to start, in milliseconds. Some Android
+ * WebViews accept an utterance for a language they have no voice for and never
+ * fire start, end or error; past this the line counts as having no voice.
+ */
+export const SPEECH_START_TIMEOUT = 5000;
+
+function languageTag(tag: string): string {
+  return tag.replace('_', '-').toLowerCase();
+}
+
+/** The installed voice for a BCP 47 tag: the same region first, else any voice of the language. */
+export function matchVoice<V extends { lang: string }>(voices: readonly V[], lang: string): V | undefined {
+  const want = languageTag(lang);
+  const language = want.split('-')[0];
+  return voices.find((v) => languageTag(v.lang) === want) ?? voices.find((v) => languageTag(v.lang).split('-')[0] === language);
+}
 
 /** Maps particle-homograph hiragana so browser speech reads them as syllables ("ha", "he"). */
 export function kanaSpeech(glyph: string): string {
@@ -19,6 +42,7 @@ export class Player {
   voice = 'ja-JP';
   private unlocked = false;
   private generation = 0;
+  private speechTimer?: ReturnType<typeof setTimeout>;
 
   private changed: (state: AudioState) => void;
   private el: HTMLAudioElement;
@@ -54,21 +78,59 @@ export class Player {
       this.el.preservesPitch = true;
       this.el.src = `/ui/static/audio/${audio}`;
       void this.el.play().catch(() => state('error'));
-    } else if (text && 'speechSynthesis' in globalThis) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = this.voice;
-      utterance.rate = rate;
-      utterance.onstart = () => state('playing');
-      utterance.onend = () => state('ended');
-      utterance.onerror = () => state('error');
-      speechSynthesis.speak(utterance);
+    } else if (text) {
+      this.speak(text, rate, state);
     } else {
-      state('error');
+      state('unavailable');
     }
+  }
+
+  private speak(text: string, rate: number, state: (status: AudioStatus) => void): void {
+    if (!('speechSynthesis' in globalThis) || typeof SpeechSynthesisUtterance === 'undefined') {
+      state('unavailable');
+      return;
+    }
+    const synth = speechSynthesis;
+    // Chrome lists voices only once they have loaded, so an empty list proves
+    // nothing; the start timeout covers a browser that then cannot speak.
+    const voices = synth.getVoices?.() ?? [];
+    const voice = matchVoice(voices, this.voice);
+    if (voices.length > 0 && !voice) {
+      state('unavailable');
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = this.voice;
+    // Some engines ignore lang and read with their default voice unless given one.
+    if (voice) utterance.voice = voice;
+    utterance.rate = rate;
+    const generation = this.generation;
+    const timer = setTimeout(() => {
+      if (generation !== this.generation) return;
+      synth.cancel();
+      state('unavailable');
+    }, SPEECH_START_TIMEOUT);
+    this.speechTimer = timer;
+    utterance.onstart = () => {
+      clearTimeout(timer);
+      state('playing');
+    };
+    utterance.onend = () => {
+      clearTimeout(timer);
+      state('ended');
+    };
+    utterance.onerror = (event) => {
+      clearTimeout(timer);
+      // Being cut off by other audio can succeed on retry; any other failure means no voice.
+      const interrupted = event?.error === 'interrupted' || event?.error === 'canceled';
+      state(interrupted ? 'error' : 'unavailable');
+    };
+    synth.speak(utterance);
   }
 
   stop(): void {
     this.generation++;
+    clearTimeout(this.speechTimer);
     this.el.onplaying = null;
     this.el.onended = null;
     this.el.onerror = null;

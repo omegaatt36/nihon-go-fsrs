@@ -102,9 +102,10 @@ files and out of this repository.
 
 `--audio-dir` is served under `/ui/static/audio/`. Only `.mp3` files are
 served; every other file in the folder, including `audio-manifest.json`,
-returns 404. Without the folder, or for a missing clip, the request returns 404
-and the app uses browser speech synthesis where it can. Browser speech reads a
-lone は or へ as the syllable (ha, he), not as the particle.
+returns 404. Without the folder no line has a clip, so the app uses browser
+speech synthesis where it can. A clip that the manifest lists but the folder
+lacks returns 404, and the line offers browser speech instead. Browser speech
+reads a lone は or へ as the syllable (ha, he), not as the particle.
 
 The folder works in one of two ways, and both can be used together:
 
