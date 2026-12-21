@@ -139,6 +139,11 @@ error with a button to read the line with browser speech instead.
 
 The home page keeps one main button: the next step of today's plan.
 
+Above it, the home page counts practice by week rather than by day: the days
+practised this week, Monday to today, and how many weeks in a row had at least
+five of them. Two days off a week never break the run, a week still under way
+never ends it, and no reminder or message mentions a run that ended.
+
 ### Short session
 
 When the plan's next step is a drill, the main button starts a short
