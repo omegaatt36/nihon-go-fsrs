@@ -23,9 +23,8 @@ func WeeklyStreak(days []string, now time.Time) WeekStreak {
 	for _, d := range days {
 		active[d] = struct{}{}
 	}
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	sinceMonday := (int(today.Weekday()) + 6) % 7
-	monday := today.AddDate(0, 0, -sinceMonday)
+	monday := WeekStart(now)
+	sinceMonday := DaysIntoWeek(now)
 	count := func(start time.Time, n int) int {
 		total := 0
 		for i := range n {
@@ -44,4 +43,15 @@ func WeeklyStreak(days []string, now time.Time) WeekStreak {
 		s.Weeks++
 	}
 	return s
+}
+
+// WeekStart is midnight of the Monday that starts t's week, in t's location.
+func WeekStart(t time.Time) time.Time {
+	today := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+	return today.AddDate(0, 0, -DaysIntoWeek(t))
+}
+
+// DaysIntoWeek counts the days from Monday to t: 0 on a Monday, 6 on a Sunday.
+func DaysIntoWeek(t time.Time) int {
+	return (int(t.Weekday()) + 6) % 7
 }

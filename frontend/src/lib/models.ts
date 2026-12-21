@@ -252,7 +252,31 @@ export interface Mission {
   Targets: { Text: string; Weak: boolean; Due: boolean; Wrong: number }[];
 }
 
+/** One Monday-to-Sunday week of practice. */
+export interface WeekSummary {
+  /** The week's Monday, YYYY-MM-DD. */
+  Start: string;
+  Days: number;
+  /** Items answered for the first time. */
+  Met: number;
+  /** Words mastered that week that are still mastered now. */
+  Learned: number;
+  /** Scheduled reviews, and the right ones among them. */
+  Reviews: number;
+  Recalled: number;
+}
+
+/** Last week, looked back on during the first days of a week. */
+export interface WeeklyRecap {
+  Week: WeekSummary;
+  Milestones?: Milestone[];
+  /** A word missed before and recalled last week after a gap. */
+  Comeback?: string;
+}
+
 export interface HomeData {
+  /** Present during the first days of a week that follows a week with practice. */
+  Recap?: WeeklyRecap;
   Day: { Drills: number; SecondsPerDrill?: number; Shadowed: number; ShadowDue: number; ShadowSource: string; Article: string; Title: string; Mission: string; Spoke: boolean } | null;
 	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
 	TodayAnswers: number;
@@ -479,6 +503,8 @@ export interface StatsData {
   DailyAccuracyPct: number;
   /** Absent when milestones are off. Next is the next mastered-word count to reach, 0 past the last one. */
   Milestones?: { Reached: Milestone[]; Words: number; Next: number };
+  /** The last weeks of practice, this one first. */
+  Weeks?: WeekSummary[];
 }
 
 /** A role-play or voice-chat correction the learner saved to the notebook. */

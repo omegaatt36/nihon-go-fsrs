@@ -11,6 +11,9 @@ type AnswerRecord struct {
 	Correct    bool
 	InputMode  InputMode
 	IsNew      bool
+	// PreviousAt is the card's last answer before this one when this answer
+	// was a scheduled review; zero for a new card and for extra practice.
+	PreviousAt time.Time
 }
 
 // DailyAnswerCount is one learner-local calendar day's answer totals.

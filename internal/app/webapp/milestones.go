@@ -141,14 +141,33 @@ func (h *Handler) milestoneList(ctx context.Context, userID int64, now time.Time
 			v.Reached = append(v.Reached, m)
 		}
 	}
-	slices.SortFunc(v.Reached, func(a, b milestoneView) int {
+	sortMilestones(v.Reached)
+	return v
+}
+
+// sortMilestones puts the newest first; those kept without a time list the
+// larger counts and later lessons first.
+func sortMilestones(ms []milestoneView) {
+	slices.SortFunc(ms, func(a, b milestoneView) int {
 		if c := cmp.Compare(reachedUnix(b), reachedUnix(a)); c != 0 {
 			return c
 		}
-		// Milestones kept without a time list the larger counts and later lessons first.
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(b.Volume, a.Volume), cmp.Compare(b.Lesson, a.Lesson))
 	})
-	return v
+}
+
+// courseMap is the learner's courses by id, empty when they cannot be read.
+func (h *Handler) courseMap(ctx context.Context, userID int64) map[int64]domain.Course {
+	list, err := h.loadCourses(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load courses for milestones", "error", err)
+		return map[int64]domain.Course{}
+	}
+	out := make(map[int64]domain.Course, len(list))
+	for _, c := range list {
+		out[c.ID] = c
+	}
+	return out
 }
 
 func reachedUnix(v milestoneView) int64 {

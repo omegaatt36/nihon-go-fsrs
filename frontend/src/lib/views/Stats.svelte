@@ -10,6 +10,11 @@
   const total = (bands: { Count: number }[]) => bands.reduce((sum, band) => sum + band.Count, 0);
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const milestones = $derived(data.Milestones);
+  // A week's Monday is a calendar date, so it is read as one rather than as UTC midnight.
+  const weekDate = (start: string) => {
+    const [year, month, day] = start.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(app.locale, { month: 'numeric', day: 'numeric' });
+  };
 </script>
 
 <h2>{app.t('stats.title')}</h2>
@@ -36,6 +41,21 @@
       <p class="muted small">{app.t('stats.milestones.empty')}</p>
     {/if}
     <p class="hint">{app.t('stats.milestones.hint')}</p>
+  </section>
+{/if}
+
+{#if data.Weeks?.length}
+  <section class="card weeks" aria-labelledby="weeks-title">
+    <h3 id="weeks-title">{app.t('stats.weeks.title')}</h3>
+    <ul class="week-list">
+      {#each data.Weeks as week, index}
+        <li>
+          <strong>{index === 0 ? app.t('stats.weeks.thisWeek') : app.t('stats.weeks.of', { date: weekDate(week.Start) })}</strong>
+          <span class="muted">{week.Days ? app.t('stats.weeks.row', { days: week.Days, met: week.Met, learned: week.Learned }) : app.t('stats.weeks.none')}</span>
+        </li>
+      {/each}
+    </ul>
+    <p class="hint">{app.t('stats.weeks.hint')}</p>
   </section>
 {/if}
 
@@ -126,5 +146,7 @@
 
 <style>
   .milestone-list { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .week-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+  .week-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-2); overflow-wrap: anywhere; }
   .milestone-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-2); overflow-wrap: anywhere; }
 </style>
