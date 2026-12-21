@@ -259,7 +259,8 @@ export interface HomeData {
   Plan?: { NewLimit: number; Timezone: string; Introduced: number };
   PlanAvailable: boolean;
   TotalDue: Counter;
-  Streak: Counter;
+  /** Practice counted by week: active days this week, and the run of weeks with at least WeekGoal of them. */
+  Streak: { Show: boolean; DaysThisWeek: number; Weeks: number; WeekGoal: number };
   Cards: DrillCard[];
   WordPath: WordPath;
   DueAvailable: boolean;

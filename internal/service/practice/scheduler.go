@@ -372,3 +372,22 @@ func (s *Scheduler) LearnedAt(ctx context.Context, userID int64, kind study.Item
 	}
 	return nil, nil
 }
+
+// WeekStreak counts the learner's active days by week in now's location; see
+// domain.WeeklyStreak. A repository that keeps no activity days yields none.
+func (s *Scheduler) WeekStreak(ctx context.Context, userID int64, now time.Time) (domain.WeekStreak, error) {
+	if s == nil || s.repo == nil {
+		return domain.WeekStreak{}, nil
+	}
+	repo, ok := s.repo.(interface {
+		ActivityDays(context.Context, int64) ([]string, error)
+	})
+	if !ok {
+		return domain.WeekStreak{}, nil
+	}
+	days, err := repo.ActivityDays(ctx, userID)
+	if err != nil {
+		return domain.WeekStreak{}, fmt.Errorf("load activity days: %w", err)
+	}
+	return domain.WeeklyStreak(days, now), nil
+}
