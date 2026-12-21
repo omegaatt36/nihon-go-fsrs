@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS answer_history (
     previous_at TEXT,
     correct INTEGER NOT NULL,
     input_mode INTEGER NOT NULL,
-    is_new INTEGER NOT NULL
+    is_new INTEGER NOT NULL,
+    state_after INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_answer_history_user_time ON answer_history(user_id, answered_at);
 CREATE INDEX IF NOT EXISTS idx_answer_history_card ON answer_history(user_id, item_kind, item_key, direction, id);

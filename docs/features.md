@@ -202,6 +202,13 @@ uses the book's example sentences that have clips, and Live speaking missions
 rank scenes with the book's words first (see
 [courses.md](courses.md#drills-that-follow-the-textbook)).
 
+Every round's summary also says what the round added: how many items were
+practised for the first time, which words became mastered (every direction
+the word is drilled in has reached review), and the current lesson's or word
+list's mastered count with the round's share of it. A word that got there
+before this release is not counted, because older answers did not record the
+state they left a card in.
+
 The summary of a round started from the plan shows the plan again with its
 next step as the main button, so the learner can go straight on. The summary lists missed items below the
 round actions. Tap one to try it again. Expand the list to see any misses

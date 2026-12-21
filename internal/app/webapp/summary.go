@@ -23,6 +23,8 @@ type summaryView struct {
 	// Check is the end-of-lesson check this round was, scored from the
 	// answers on record.
 	Check *lessonCheckResultView `json:",omitempty"`
+	// Gains is what the round added, when the form carried its start time.
+	Gains *summaryGainsView `json:",omitempty"`
 }
 
 // handleSummary renders the end-of-session report from one POST. Sessions hold no
@@ -50,6 +52,14 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	if check, ok := h.lessonCheckResult(r, userID); ok {
 		v.Check = check
 		v.Correct, v.Total = check.Correct, check.Total
+	}
+	if since, ok := roundStart(r, time.Now()); ok && h.scheduler != nil {
+		gains, err := h.summaryGains(r.Context(), userID, since)
+		if err != nil {
+			slog.WarnContext(r.Context(), "failed to load what the round added", "error", err)
+		} else {
+			v.Gains = &gains
+		}
 	}
 	if err := h.render(w, r, "summary", v); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render summary", "error", err)

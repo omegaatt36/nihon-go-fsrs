@@ -388,6 +388,30 @@ export interface SummaryData {
   AgainHref: string;
   /** Set when the round was an end-of-lesson check, scored from the answers on record. */
   Check?: LessonCheckResult;
+  /** What the round added to the learner's progress; absent when the server could not tell. */
+  Gains?: SummaryGains;
+}
+
+export interface SummaryGains {
+  /** Items answered for the first time during the round. */
+  Met: number;
+  /** Words that reached review in every direction during the round; Words names the first of them. */
+  Learned: number;
+  Words?: string[];
+  /** Home focuses whose words the round moved on. */
+  Tracks?: TrackGain[];
+}
+
+export interface TrackGain {
+  /** Matches the home screen's track ID. */
+  ID: string;
+  /** A textbook's current lesson and volume; a word list has Level instead. */
+  Lesson?: number;
+  Volume?: number;
+  Level?: string;
+  Learned: number;
+  Total: number;
+  Added: number;
 }
 
 export interface Band {

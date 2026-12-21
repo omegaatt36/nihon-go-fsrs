@@ -251,6 +251,8 @@ test('a lesson check runs past the session length until its questions run out', 
   assert.equal(app.tally.total, 3);
   assert.equal(posted.kind, 'checkpoint');
   assert.equal(posted.since, '1797580000');
+  // The round's own start time goes beside the check's, so the summary can tell what the round added.
+  assert.ok(Math.abs(Date.now() - Date.parse(posted.round_started)) < 60_000, `round_started = ${posted.round_started}`);
   assert.equal(app.fromPlan, false);
 });
 

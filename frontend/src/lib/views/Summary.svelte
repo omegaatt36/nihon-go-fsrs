@@ -2,7 +2,7 @@
   import Icon from '../components/Icon.svelte';
   import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
-  import { localizedReviewLabel } from '../i18n';
+  import { htmlLang, localizedReviewLabel } from '../i18n';
   import type { HomeData, SummaryData } from '../models';
   import { planInputs } from '../tracks';
 
@@ -20,6 +20,16 @@
   let planOpen = $state(false);
 
   const previewLimit = 3;
+  const gains = $derived(data.Gains && (data.Gains.Met || data.Gains.Learned) ? data.Gains : undefined);
+  // The focus the learner studies on Home, or the first focus the round moved on.
+  const trackGain = $derived(gains?.Tracks?.find((t) => t.ID === app.homeTrack) ?? (app.homeTrack ? undefined : gains?.Tracks?.[0]));
+  const trackGainLabel = $derived.by(() => {
+    const g = trackGain;
+    if (!g) return '';
+    const counts = { learned: g.Learned, total: g.Total, added: g.Added };
+    if (g.Level) return app.t('summary.gains.level', { ...counts, level: g.Level });
+    return g.Volume ? app.t('summary.gains.volumeLesson', { ...counts, volume: g.Volume, lesson: g.Lesson ?? 0 }) : app.t('summary.gains.lesson', { ...counts, lesson: g.Lesson ?? 0 });
+  });
   // A short session reports each of its steps; a step it did not reach waits in today's plan.
   const steps = $derived(app.sessionSteps);
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
@@ -75,6 +85,23 @@
     </ol>
   {/if}
 
+  {#if gains}
+    <section class="card gains" aria-labelledby="gains-title">
+      <h3 class="section-title" id="gains-title">{app.t('summary.gains.title')}</h3>
+      {#if trackGain}
+        <p>{trackGainLabel}</p>
+        <div class="bar" role="progressbar" aria-label={trackGainLabel} aria-valuemin="0" aria-valuemax={trackGain.Total} aria-valuenow={trackGain.Learned}>
+          <span style:width="{trackGain.Total ? Math.round((trackGain.Learned / trackGain.Total) * 100) : 0}%"></span>
+        </div>
+      {/if}
+      {#if gains.Learned}
+        <p>{app.t('summary.gains.learned', { count: gains.Learned })}</p>
+        <p class="gain-words" lang={app.targetLang}>{(gains.Words ?? []).map((w) => localizedReviewLabel(w, app.locale)).join(app.t('common.listSep'))}{#if gains.Learned > (gains.Words?.length ?? 0)} <small class="muted" lang={htmlLang(app.locale)}>{app.t('summary.gains.more', { count: gains.Learned - (gains.Words?.length ?? 0) })}</small>{/if}</p>
+      {/if}
+      {#if gains.Met}<p class="hint">{app.t('summary.gains.met', { count: gains.Met })}</p>{/if}
+    </section>
+  {/if}
+
   {#if today?.Day && plan}
     <div class="today">
       <LearningDay day={today.Day} track={plan.track} due={plan.due} beginner={plan.beginner} quiet={!!check?.Next} bind:open={planOpen} />
@@ -120,6 +147,9 @@
   .score-ring strong { font-size: var(--text-jumbo); }
   .feedback { flex: 1 1 11rem; }
   .today { margin-top: var(--space-4); }
+  .gains { margin-top: var(--space-4); }
+  .gains p { margin: var(--space-1) 0; }
+  .gain-words { overflow-wrap: anywhere; }
   .session-steps { display: grid; gap: var(--space-1); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
   .session-steps li { display: flex; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
   .row-btn span { overflow-wrap: anywhere; }
