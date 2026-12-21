@@ -69,6 +69,8 @@ type homeView struct {
 	// textbooks. DefaultTrack is shown until they pick one.
 	Tracks       []trackView
 	DefaultTrack string
+	// Recap looks back on last week during the first days of a week.
+	Recap *weeklyRecapView `json:",omitempty"`
 }
 
 // isAdmin mirrors requireAdmin’s identity check.
@@ -121,6 +123,8 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	recap := h.weeklyRecap(r.Context(), userID, now)
+
 	plan, planAvailable, planErr := h.scheduler.DailyPlan(r.Context(), userID, now)
 	if planErr != nil {
 		slog.WarnContext(r.Context(), "failed to load daily plan", "error", planErr)
@@ -163,6 +167,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		PlanAvailable:      planAvailable,
 		TotalDue:           dueCountView{Show: hasDueRepo, Count: total},
 		Streak:             streak,
+		Recap:              recap,
 		Cards:              cards,
 		WordPath:           path,
 		LearningState:      learningState,

@@ -42,6 +42,9 @@ func TestAnswersSinceReturnsScopedHistory(t *testing.T) {
 	if rows[1].Correct || rows[1].InputMode != study.InputType || rows[1].IsNew {
 		t.Errorf("second row = %+v, want wrong/type/not-new", rows[1])
 	}
+	if !rows[0].PreviousAt.IsZero() || !rows[1].PreviousAt.Equal(early) {
+		t.Errorf("previous answers = %v, %v; want none for the new card, then the first answer", rows[0].PreviousAt, rows[1].PreviousAt)
+	}
 
 	if rows, err := s.AnswersSince(ctx, 1, late.Add(time.Second)); err != nil || len(rows) != 0 {
 		t.Errorf("AnswersSince after cutoff = %+v, %v; want none", rows, err)

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import LearningDay from '../components/LearningDay.svelte';
+  import WeeklyRecap from '../components/WeeklyRecap.svelte';
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
   import { soFar } from '../guided-session';
@@ -106,6 +107,10 @@
     <p class="hint">{app.t('home.progress.unavailableBody')}</p>
     <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('home.progress.reload')}</button>
   </section>
+{/if}
+
+{#if data.Recap && !app.recapClosed(data.Recap.Week.Start)}
+  <WeeklyRecap recap={data.Recap} />
 {/if}
 
 {#if data.CoursesAvailable}
