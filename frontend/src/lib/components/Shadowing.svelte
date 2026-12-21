@@ -107,6 +107,8 @@
     {#if audio && text && !speechFallback && 'speechSynthesis' in globalThis}
       <button type="button" class="btn ghost small" onclick={() => { speechFallback = true; app.play('', text); }}>{app.t('audio.fallbackSpeech')}</button>
     {/if}
+  {:else if sample === 'unavailable'}
+    <span class="hint" role="status">{app.t('audio.unavailable')}</span>
   {/if}
   {#if url && phase === 'idle'}
     <div>{app.t('shadowing.mine')}

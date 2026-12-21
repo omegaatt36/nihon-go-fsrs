@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { SLOW_RATE } from '../audio.ts';
+  import { SLOW_RATE, type AudioStatus } from '../audio.ts';
   import { app } from '../controller.svelte';
+  import type { MessageKey } from '../i18n';
   import Icon from './Icon.svelte';
 
   let { audio = '', text = '', big = false }: { audio?: string; text?: string; big?: boolean } = $props();
@@ -14,17 +15,16 @@
   const mine = $derived(app.audioState.audio === activeAudio && app.audioState.text === text);
   const status = $derived(mine ? app.audioState.status : 'idle');
   const slow = $derived(mine && app.audioState.rate < 1);
-  const message = $derived(
-    status === 'loading'
-      ? app.t('audio.loading')
-      : status === 'playing'
-        ? (slow ? app.t('audio.playingSlow') : app.t('audio.playing'))
-        : status === 'error'
-          ? app.t('audio.error')
-          : status === 'ended'
-            ? app.t('audio.ended')
-            : '',
-  );
+  const messages: Record<AudioStatus, MessageKey | ''> = {
+    idle: '',
+    loading: 'audio.loading',
+    playing: 'audio.playing',
+    ended: 'audio.ended',
+    error: 'audio.error',
+    unavailable: 'audio.unavailable',
+  };
+  const key = $derived(status === 'playing' && slow ? 'audio.playingSlow' : messages[status]);
+  const message = $derived(key ? app.t(key) : '');
 </script>
 
 <span class="audio-control">

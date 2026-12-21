@@ -110,6 +110,7 @@
   "audio.slowAria": "慢速播放發音",
   "audio.slowButton": "慢",
   "audio.slowTitle": "慢速播放",
+  "audio.unavailable": "這句沒有錄音，這台裝置也沒有可用的朗讀聲音，請看文字",
   "browse.allBands": "全部",
   "browse.allLevels": "全級",
   "browse.empty": "沒有符合條件的單字。",

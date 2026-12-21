@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
+  import AudioButton from './AudioButton.svelte';
   import type { MessageKey } from '../i18n';
   import type { LiveTurn } from '../live';
   import type { LiveReview } from '../models';
@@ -124,7 +125,7 @@
         {#each corrections as c, i (i)}
           <li>
             <p class="hint" lang={app.targetLang}>{app.t('liveReview.said', { text: c.Said })}</p>
-            <strong lang={app.targetLang}>{c.Target}</strong>
+            <strong lang={app.targetLang}>{c.Target}</strong> <AudioButton text={c.Target} />
             <p class="hint">{c.Meaning}{#if c.Note} · {c.Note}{/if}</p>
             {#if review.SaveCorrections}
               <button type="button" class="btn" aria-pressed={Boolean(saved[i])} disabled={saving >= 0} onclick={() => toggleSaved(i)}>{saved[i] ? app.t('liveReview.savedCorrection') : app.t('liveReview.saveCorrection')}</button>

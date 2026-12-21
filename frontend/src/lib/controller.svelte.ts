@@ -107,7 +107,7 @@ class App {
     this.audioState = state;
     if (this.screen.view === 'question' && isListening(this.screen.data.Direction)) {
       if (state.status === 'ended') this.listeningReady = true;
-      else if (state.status === 'error') this.listeningReady = false;
+      else if (state.status === 'error' || state.status === 'unavailable') this.listeningReady = false;
     }
   });
   private accountGeneration = 0;
