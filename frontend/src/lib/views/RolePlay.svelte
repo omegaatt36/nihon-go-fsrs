@@ -197,7 +197,7 @@
           <small>{app.t('rolePlay.you')}</small>
           <p lang={app.targetLang}>{line.text}</p>
           {#if line.corrected}
-            <p class="role-play-fix"><span lang={app.targetLang}>{app.t('rolePlay.corrected', { text: line.corrected })}</span>{#if showTranslation && line.correctedTranslation}<br /><span class="hint">{line.correctedTranslation}</span>{/if}{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>
+            <p class="role-play-fix"><span lang={app.targetLang}>{app.t('rolePlay.corrected', { text: line.corrected })}</span> <AudioButton text={line.corrected} />{#if showTranslation && line.correctedTranslation}<br /><span class="hint">{line.correctedTranslation}</span>{/if}{#if line.feedback}<br /><span class="hint">{line.feedback}</span>{/if}</p>
             {#if data.SaveCorrections && line.correctedTranslation}
               <button type="button" class="btn role-play-save" aria-pressed={Boolean(line.savedId)} disabled={line.saving} onclick={() => toggleSaved(line)}>{line.savedId ? app.t('rolePlay.savedCorrection') : app.t('rolePlay.saveCorrection')}</button>
             {/if}

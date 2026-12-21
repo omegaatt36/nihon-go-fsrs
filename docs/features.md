@@ -115,9 +115,15 @@ With an [audio folder](data-pack.md#audio-folder), words, example sentences,
 sentence, word-order, counter, particle, cloze and grammar questions, graded
 reading and shadowing, textbook words and examples, and the word detail page
 play recorded clips. Some words also have a second clip that says them with a
-following particle, such as 花が, so their pitch accent can be heard. Anything
-without a clip falls back to browser speech synthesis where the browser has a
-Japanese voice.
+following particle, such as 花が, so their pitch accent can be heard.
+
+Anything without a clip is read by browser speech synthesis with an installed
+voice for the study language. That covers AI-written lines too: role-play
+replies and corrections, memory-aid examples, mistake-notebook corrections and
+the Live coach's corrections. When the browser has no such voice, or its speech
+fails or does not start within five seconds, the line keeps its text and says
+that it has no audio on this device. A clip that fails to load shows a playback
+error with a button to read the line with browser speech instead.
 
 ## Daily plan
 

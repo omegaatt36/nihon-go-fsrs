@@ -110,6 +110,7 @@
   "audio.slowAria": "Play audio slowly",
   "audio.slowButton": "0.7×",
   "audio.slowTitle": "Play slowly",
+  "audio.unavailable": "No recording for this line and no voice on this device to read it",
   "browse.allBands": "All",
   "browse.allLevels": "All levels",
   "browse.empty": "No words match those filters.",
