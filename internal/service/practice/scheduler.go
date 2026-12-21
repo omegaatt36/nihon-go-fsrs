@@ -358,3 +358,17 @@ func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) 
 	}
 	return s.repo.Due(ctx, userID, domain.ItemShadow, "repeat", now, study.DueScanLimit)
 }
+
+// LearnedAt maps each item of kind whose every direction is in review to the
+// time it got there, when the repository's answer history can tell.
+func (s *Scheduler) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error) {
+	if s == nil || s.repo == nil {
+		return nil, nil
+	}
+	if repo, ok := s.repo.(interface {
+		LearnedAt(context.Context, int64, study.ItemKind) (map[string]time.Time, error)
+	}); ok {
+		return repo.LearnedAt(ctx, userID, kind)
+	}
+	return nil, nil
+}

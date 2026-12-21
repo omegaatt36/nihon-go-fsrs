@@ -20,6 +20,8 @@ export interface RoundSnapshot {
   day: string;
   /** Set when the round is one step of a short session. */
   guide?: Guide;
+  /** When the round, or its short session, began, so its summary can tell what it added. */
+  started?: string;
 }
 
 const PREFIX = 'nihongo_round_v1:';
@@ -72,6 +74,7 @@ function isRound(value: unknown): value is RoundSnapshot {
   if (value.limit !== undefined && !isCount(value.limit)) return false;
   if (value.url !== undefined && typeof value.url !== 'string') return false;
   if (value.guide !== undefined && !isGuide(value.guide)) return false;
+  if (value.started !== undefined && typeof value.started !== 'string') return false;
   if (!isStrings(value.skipped)) return false;
   const s = value.session;
   if (!isRecord(s) || !isCount(s.total) || !isCount(s.correct) || !isCount(s.streak) || !isCount(s.answers) || s.correct > s.total) return false;

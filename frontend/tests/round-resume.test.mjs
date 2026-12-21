@@ -29,8 +29,8 @@ const round = (overrides = {}) => ({
 
 test('a saved round comes back for the same account on the same day', () => {
   withStorage(memoryStorage(), () => {
-    saveRound('42', round());
-    assert.deepEqual(loadRound('42', '2026-12-17'), round());
+    saveRound('42', round({ started: '2026-12-17T01:00:00.000Z' }));
+    assert.deepEqual(loadRound('42', '2026-12-17'), round({ started: '2026-12-17T01:00:00.000Z' }));
     assert.equal(loadRound('7', '2026-12-17'), undefined);
     clearRound('42');
     assert.equal(loadRound('42', '2026-12-17'), undefined);
@@ -47,6 +47,8 @@ test('a round from an earlier day, an empty round or a damaged entry is not offe
     saveRound('42', round({ href: 'https://example.com/ui/quiz' }));
     assert.equal(loadRound('42', '2026-12-17'), undefined);
     saveRound('42', round({ session: { ...round().session, correct: 9 } }));
+    assert.equal(loadRound('42', '2026-12-17'), undefined);
+    saveRound('42', round({ started: 1797580000 }));
     assert.equal(loadRound('42', '2026-12-17'), undefined);
     storage.entries.set('nihongo_round_v1:42', '{not json');
     assert.equal(loadRound('42', '2026-12-17'), undefined);
