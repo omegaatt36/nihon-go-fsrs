@@ -76,6 +76,8 @@ type statsView struct {
 	TargetRetentionPct int
 	// Milestones is nil when milestones are off.
 	Milestones *milestonesView `json:",omitempty"`
+	// Weeks are the last weeks of practice, this one first.
+	Weeks []weekView `json:",omitempty"`
 }
 
 func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +102,14 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var weeks []weekView
+	if h.scheduler != nil {
+		var err error
+		if weeks, err = h.recentWeeks(r.Context(), userID, now, weeksShown); err != nil {
+			slog.WarnContext(r.Context(), "failed to load practice by week", "error", err)
+		}
+	}
+
 	if err := h.render(w, r, "stats", statsView{
 		Sections:           sections,
 		Forecast:           forecast,
@@ -110,6 +120,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		DailyAccuracyPct:   dailyAccuracy,
 		TargetRetentionPct: int(math.Round(learning.TargetRetention * 100)),
 		Milestones:         h.milestoneList(r.Context(), userID, now),
+		Weeks:              weeks,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render stats", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

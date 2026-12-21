@@ -34,6 +34,7 @@ import {
 import { navigationState, withNavigationState } from './navigation.ts';
 import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
+import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
@@ -183,6 +184,19 @@ class App {
 
   private get account(): string {
     return this.config?.UserID ?? '';
+  }
+
+  /** The week whose recap was closed during this visit, so Home hides it at once. */
+  private recapClosedNow = $state('');
+
+  /** Whether the learner closed the recap of the week that starts on week. */
+  recapClosed(week: string): boolean {
+    return this.recapClosedNow === week || closedRecap(this.account) === week;
+  }
+
+  closeRecap(week: string): void {
+    closeRecap(this.account, week);
+    this.recapClosedNow = week;
   }
 
   stopAudio = (): void => this.player.stop();

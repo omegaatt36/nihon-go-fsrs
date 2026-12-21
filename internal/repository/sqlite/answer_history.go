@@ -111,7 +111,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 
 // AnswersSince returns every answer recorded at or after since, oldest first.
 func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, formatTime(since))
+	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, formatTime(since))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query answer history: %w", err)
 	}
@@ -120,13 +120,20 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 	var out []study.AnswerRecord
 	for rows.Next() {
 		var kind, key, direction, answered string
+		var previous sql.NullString
 		var correct, inputMode, isNew int
-		if err := rows.Scan(&kind, &key, &direction, &answered, &correct, &inputMode, &isNew); err != nil {
+		if err := rows.Scan(&kind, &key, &direction, &answered, &previous, &correct, &inputMode, &isNew); err != nil {
 			return nil, fmt.Errorf("sqlite: scan answer history: %w", err)
 		}
 		at, err := parseTime(answered)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: parse answer time %q: %w", answered, err)
+		}
+		var previousAt time.Time
+		if previous.Valid {
+			if previousAt, err = parseTime(previous.String); err != nil {
+				return nil, fmt.Errorf("sqlite: parse previous answer time %q: %w", previous.String, err)
+			}
 		}
 		out = append(out, study.AnswerRecord{
 			ItemKind:   study.ItemKind(kind),
@@ -136,6 +143,7 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 			Correct:    correct == 1,
 			InputMode:  study.InputMode(inputMode),
 			IsNew:      isNew == 1,
+			PreviousAt: previousAt,
 		})
 	}
 	if err := rows.Err(); err != nil {

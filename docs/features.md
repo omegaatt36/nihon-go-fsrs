@@ -87,6 +87,16 @@ page lists every milestone with the day it was reached and how many words the
 next one needs. Milestones a learner had already reached when this feature
 arrived are listed as reached earlier, without a date, and are not announced.
 
+On Monday to Wednesday, after a week with practice, the home page **looks
+back on last week**: the days practised, the items met and words mastered,
+the share of due reviews answered right when there were at least ten, the
+milestones reached and one word that was missed before and still remembered
+after a gap of three days or more. Closing the card hides it until the next
+week. The stats page lists the last eight weeks the same way. Words count
+toward the week they were mastered in only while they stay mastered, and
+only from this release on, because older answers did not record the state
+they left a card in.
+
 The **mistakes notebook** lists the corrections the learner saved from
 role-play or Live voice chat, newest first, and the most-missed items of each
 drill. Each entry opens a drill of that one item, and one button practises a
