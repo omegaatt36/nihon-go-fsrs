@@ -145,6 +145,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Corrections:          store,
 		CardSuggestions:      store,
 		LessonChecks:         store,
+		Milestones:           store,
 		Mistakes:             store,
 		Catalog:              loaded.Catalog,
 		ReadingSources:       loaded.ReadingSources,

@@ -77,6 +77,16 @@ with the 90% the schedule aims for. Below 85% after at least 20 reviews, it
 suggests fewer new words a day. Extra practice before a card is due counts in
 neither.
 
+**Milestones** mark real progress: 10, 25, 50, 100 words mastered and so on
+up to 2,000, every word of the N5 or N4 list mastered, and each textbook
+lesson finished, by passing its end-of-lesson check or by mastering all of
+its words and sentences. Mastered words are counted the way the schedule sees
+them, so words marked as known do not count toward a milestone. A round's
+summary announces a milestone the first time it is reached, and the stats
+page lists every milestone with the day it was reached and how many words the
+next one needs. Milestones a learner had already reached when this feature
+arrived are listed as reached earlier, without a date, and are not announced.
+
 The **mistakes notebook** lists the corrections the learner saved from
 role-play or Live voice chat, newest first, and the most-missed items of each
 drill. Each entry opens a drill of that one item, and one button practises a
