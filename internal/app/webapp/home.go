@@ -21,12 +21,16 @@ type homeCardView struct {
 	Started bool
 }
 
-// streakView carries the learner's current consecutive active-day count.
-// Show distinguishes a real count (including 0) from "no data source", so a
-// missing database omits the figure instead of rendering a fake zero.
+// streakView counts the learner's practice by week, so a day off never breaks
+// it; see domain.WeeklyStreak. Show distinguishes real counts (including 0)
+// from "no data source", so a missing database omits the figures instead of
+// rendering fake zeros.
 type streakView struct {
-	Show  bool
-	Count int
+	Show         bool
+	DaysThisWeek int
+	Weeks        int
+	// WeekGoal is how many active days count a week toward Weeks.
+	WeekGoal int
 }
 
 type homeView struct {
@@ -103,16 +107,17 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	// Repository errors fold into the same omit state instead of failing the page.
 	hasDueRepo := err == nil && dueCounts != nil
 
-	// Streak degrades like DueCounts: a nil scheduler omits the figure
-	// entirely; a configured database always shows the count, including 0
-	// — an inactive learner sees a truthful 0, never a nonzero guess.
+	// Streak degrades like DueCounts: a nil scheduler omits the figures
+	// entirely; a configured database always shows the counts, including 0
+	// — an inactive learner sees a truthful 0, never a nonzero guess. Activity
+	// days are recorded on the server's calendar, so they are counted on it too.
 	streak := streakView{}
 	if h.scheduler != nil {
-		count, err := h.scheduler.Streak(r.Context(), userID, now)
+		week, err := h.scheduler.WeekStreak(r.Context(), userID, now)
 		if err != nil {
-			slog.WarnContext(r.Context(), "failed to load streak", "error", err)
+			slog.WarnContext(r.Context(), "failed to load week streak", "error", err)
 		} else {
-			streak = streakView{Show: true, Count: count}
+			streak = streakView{Show: true, DaysThisWeek: week.DaysThisWeek, Weeks: week.Weeks, WeekGoal: domain.ActiveDaysPerWeek}
 		}
 	}
 
