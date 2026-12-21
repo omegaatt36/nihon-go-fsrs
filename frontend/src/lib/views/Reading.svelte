@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../components/Icon.svelte';
   import { app } from '../controller.svelte';
   import { localizedFeedWarning, localizedReadingSource } from '../i18n';
   import type { ReadingData } from '../models';
@@ -27,6 +28,7 @@
     {/each}
   </nav>
   <p class="hint">{currentSource.notice}</p>
+  {#if data.Known && Object.keys(data.Known).length}<p class="hint">{app.t('reading.knownHint')}</p>{/if}
   {#if !graded}
     <label class="field">{app.t('reading.topic')}
       <select bind:value={category}><option value="all">{app.t('reading.topicAll')}</option><option value="science">{app.t('reading.topicScience')}</option></select>
@@ -39,6 +41,11 @@
       <span class="hint">{article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : date(article.Published)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</span>
       <strong lang="ja">{article.Title}</strong>
       <span class="hint">{categories.slice(0, 3).join(' · ')}</span>
+      {#if data.Known?.[article.ID]}
+        {@const known = data.Known[article.ID]}
+        {#if known.Readable}<span class="chip good known"><Icon name="check" />{app.t('reading.known.readable', { pct: known.Pct })}</span>
+        {:else}<span class="hint">{app.t('reading.known.share', { pct: known.Pct })}</span>{/if}
+      {/if}
     </button>
     {#if due}
       <button class="btn" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}&shadow=due`)}>{app.t('shadowing.due', { n: due })}</button>
@@ -60,4 +67,5 @@
   .article-link { display: grid; gap: var(--space-2); width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
   .article-link strong { font-size: var(--text-heading); line-height: 1.8; overflow-wrap: anywhere; }
   .empty { padding: var(--space-6) 0; }
+  .known { justify-self: start; --icon-size: 1rem; gap: var(--space-1); }
 </style>
