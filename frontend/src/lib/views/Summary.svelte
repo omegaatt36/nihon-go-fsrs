@@ -3,6 +3,7 @@
   import LearningDay from '../components/LearningDay.svelte';
   import { app } from '../controller.svelte';
   import { htmlLang, localizedReviewLabel } from '../i18n';
+  import { milestoneLabel } from '../milestones';
   import type { HomeData, SummaryData } from '../models';
   import { planInputs } from '../tracks';
 
@@ -60,6 +61,15 @@
 
 <section class="summary">
   <h2>{check ? app.t('summary.check.title', { lesson: check.Lesson }) : steps ? app.t('summary.session.title') : app.t('summary.title')}</h2>
+  {#if data.Milestones?.length}
+    <section class="card milestones-new" aria-labelledby="milestones-title">
+      <h3 id="milestones-title"><Icon name="target" />{app.t('summary.milestones.title')}</h3>
+      <ul>
+        {#each data.Milestones as milestone}<li>{milestoneLabel(milestone, app.locale)}</li>{/each}
+      </ul>
+    </section>
+  {/if}
+
   <div class="result">
     <div class="score-ring" style:--p="{percent}" role="img" aria-label={app.t('mock.result.score', { correct: data.Correct, total: data.Total, percent })}>
       <div><strong>{data.Correct}</strong><span>/ {data.Total}</span></div>
@@ -148,6 +158,9 @@
   .feedback { flex: 1 1 11rem; }
   .today { margin-top: var(--space-4); }
   .gains { margin-top: var(--space-4); }
+  .milestones-new { margin-bottom: var(--space-4); border-color: var(--accent); }
+  .milestones-new h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); color: var(--accent); }
+  .milestones-new ul { margin: 0; padding-inline-start: 1.2em; }
   .gains p { margin: var(--space-1) 0; }
   .gain-words { overflow-wrap: anywhere; }
   .session-steps { display: grid; gap: var(--space-1); margin: var(--space-4) 0 0; padding: 0; list-style: none; }

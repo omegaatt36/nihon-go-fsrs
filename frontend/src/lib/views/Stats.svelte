@@ -1,17 +1,42 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
   import { localizedWeekday } from '../i18n';
+  import { milestoneLabel } from '../milestones';
   import type { StatsData } from '../models';
 
   let { data }: { data: StatsData } = $props();
 
   // The server lists bands from weakest to strongest recall, so index maps straight to a colour.
   const total = (bands: { Count: number }[]) => bands.reduce((sum, band) => sum + band.Count, 0);
+  const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
+  const milestones = $derived(data.Milestones);
 </script>
 
 <h2>{app.t('stats.title')}</h2>
 {#if data.Sections.some(section => total(section.Bands) > 0)}
   <p class="hint">{app.t('stats.metricsHint')}</p>
+{/if}
+
+{#if milestones}
+  <section class="card milestones" aria-labelledby="milestones-title">
+    <h3 id="milestones-title">{app.t('stats.milestones.title')}</h3>
+    {#if milestones.Next}
+      <p>{app.t('stats.milestones.next', { next: milestones.Next, words: milestones.Words })}</p>
+      <div class="bar" role="progressbar" aria-label={app.t('stats.milestones.next', { next: milestones.Next, words: milestones.Words })} aria-valuemin="0" aria-valuemax={milestones.Next} aria-valuenow={milestones.Words}>
+        <span style:width="{Math.round((milestones.Words / milestones.Next) * 100)}%"></span>
+      </div>
+    {/if}
+    {#if milestones.Reached.length}
+      <ul class="milestone-list">
+        {#each milestones.Reached as milestone}
+          <li><span>{milestoneLabel(milestone, app.locale)}</span><span class="muted">{milestone.ReachedAt ? date(milestone.ReachedAt) : app.t('stats.milestones.earlier')}</span></li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="muted small">{app.t('stats.milestones.empty')}</p>
+    {/if}
+    <p class="hint">{app.t('stats.milestones.hint')}</p>
+  </section>
 {/if}
 
 {#each data.Sections as section}
@@ -98,3 +123,8 @@
     <p class="hint center">{app.t('stats.forecastSummary', { total: data.Forecast30Days })}</p>
   </section>
 {/if}
+
+<style>
+  .milestone-list { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .milestone-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-2); overflow-wrap: anywhere; }
+</style>

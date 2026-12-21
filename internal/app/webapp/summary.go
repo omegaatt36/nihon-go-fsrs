@@ -25,6 +25,8 @@ type summaryView struct {
 	Check *lessonCheckResultView `json:",omitempty"`
 	// Gains is what the round added, when the form carried its start time.
 	Gains *summaryGainsView `json:",omitempty"`
+	// Milestones are those the round reached for the first time.
+	Milestones []milestoneView `json:",omitempty"`
 }
 
 // handleSummary renders the end-of-session report from one POST. Sessions hold no
@@ -53,7 +55,9 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 		v.Check = check
 		v.Correct, v.Total = check.Correct, check.Total
 	}
-	if since, ok := roundStart(r, time.Now()); ok && h.scheduler != nil {
+	now := time.Now()
+	v.Milestones = h.reachMilestones(r.Context(), userID, now)
+	if since, ok := roundStart(r, now); ok && h.scheduler != nil {
 		gains, err := h.summaryGains(r.Context(), userID, since)
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to load what the round added", "error", err)

@@ -254,3 +254,10 @@ CREATE TABLE IF NOT EXISTS answer_mistakes (
     PRIMARY KEY (user_id, request_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_answer_mistakes_user_time ON answer_mistakes(user_id, answered_at);
+
+CREATE TABLE IF NOT EXISTS milestones (
+    user_id    INTEGER NOT NULL,
+    milestone  TEXT    NOT NULL,
+    reached_at TEXT,
+    PRIMARY KEY (user_id, milestone)
+) WITHOUT ROWID;
