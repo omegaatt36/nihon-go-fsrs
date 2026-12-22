@@ -1,0 +1,91 @@
+# 自架
+
+nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者怎麼登入、怎麼放在 Telegram 和 HTTPS 後面、資料存在哪裡，以及怎麼保護這些資料。這裡提到的每一項設定都列在[設定](configuration.md)。
+
+## 該用哪個執行檔
+
+| 執行檔 | 用途 |
+|---|---|
+| `cmd/bot` | 正式部署。執行網頁 app，設定了 `BOT_TOKEN` 時也執行 Telegram bot。容器映像檔裡的就是這一個。 |
+| `cmd/web` | 本機開發。只執行網頁 app，另外提供 `--dev-mode`，從終端機取得登入碼。 |
+
+兩者都在 `UI_LISTEN`（預設 `:7003`）的 `/ui/` 底下提供 app，健康檢查用 `GET /ui/health`。bot 使用 long polling，所以不需要對外開放 webhook。
+
+## 誰可以登入
+
+如果設定的結果是沒有人能登入，`cmd/bot` 會拒絕啟動。
+
+| 設定 | 誰可以登入 |
+|---|---|
+| `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。 |
+| `BOT_TOKEN` 和 `WEB_APP_URL` | Telegram 使用者，可以在 Mini App 裡登入，也可以在瀏覽器輸入 bot 的 `/otp` 指令給的登入碼。 |
+| 有設定 `ALLOWED_TELEGRAM_IDS` | 只有名單上的 Telegram ID，不論從 bot 或網頁登入都一樣。 |
+| `ALLOWED_TELEGRAM_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
+
+訪客的登入狀態保留 7 天，之後訪客的進度會清除，也不能轉移到帳號。每個用戶端建立新訪客的頻率有上限。
+
+同時設定 `LOCAL_USER_ID` 和 `ALLOWED_TELEGRAM_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_TELEGRAM_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。
+
+## 搭配 Telegram 執行
+
+1. 用 [@BotFather](https://t.me/BotFather) 建立一個 bot，並保管好它的 token。
+2. 用公開網址以 HTTPS 提供 app，因為 Telegram 只會透過 HTTPS 開啟 Mini App。把反向代理指向 `UI_LISTEN`。
+3. 設定 `BOT_TOKEN`，並把 `WEB_APP_URL` 設成 app 的公開網址，要包含 `/ui/` 路徑，例如 `https://nihongo.example.com/ui/`。
+4. 把 `ALLOWED_TELEGRAM_IDS` 設成可以使用的 Telegram 使用者 ID，用逗號分隔。只有真的要開放訪客使用時才留空。
+5. 需要的話，把 `ADMIN_TELEGRAM_ID` 設成你自己的 ID。
+
+bot 收到 `/start` 會回覆一個開啟 Mini App 的按鈕，收到 `/otp` 會給一組從瀏覽器登入用的一次性登入碼。每次啟動時都會更新指令選單。使用者的 Telegram 語言不是英文也不是繁體中文時，bot 會用 `BOT_LOCALE`（`en` 或 `zh-TW`）指定的語言。
+
+Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embedded` 這個請求標頭，這樣在 iframe 裡用 HTTPS 登入時，才會收到 `SameSite=None` 的分區 cookie；直接開啟時的登入則維持 `SameSite=Lax`。如果瀏覽器擋下 cookie，請直接打開 app 的 HTTPS 網址，再要一組新的登入碼。bot 會先顯示登入碼已使用，之後瀏覽器才會送回 cookie。
+
+放在反向代理後面時，設定 `TRUST_FORWARDED_FOR=true`，頻率限制就會用 `X-Forwarded-For` 裡的用戶端位址計算。只有反向代理會設定這個標頭時才能開啟，否則用戶端可以自己填位址。
+
+### 管理者
+
+`ADMIN_TELEGRAM_ID` 會為這一個帳號開啟管理功能：查看最近的 Live 語音對話紀錄、查看提醒狀態，以及手動傳送提醒。管理者就算沒有允許名單也能使用 AI 功能，Live 對話也沒有每日上限。留空或格式錯誤時，管理功能會維持關閉，只在日誌裡留下紀錄。
+
+### 提醒
+
+`REMINDER_ENABLED=true` 會啟動每日提醒。學習者要先在 app 的設定裡開啟提醒，而且帳號沒有被允許名單擋下，才會收到提醒。
+
+## AI 功能
+
+設定 `GEMINI_API_KEY` 就會開啟。管理者可以使用；設定了 `ALLOWED_TELEGRAM_IDS` 時，已登入的學習者也可以使用；訪客一律不能使用。`cmd/web --dev-mode` 會提供給開發用的使用者。如果是用 `LOCAL_USER_ID` 的個人伺服器，把同一個 ID 也填進 `ALLOWED_TELEGRAM_IDS`（或 `ADMIN_TELEGRAM_ID`）就能使用。每項功能都有每人每日上限，設成 `0` 會關閉那項功能。詳見[功能](features.md#ai-功能)和[隱私與資料流向](privacy.md)。
+
+## 資料存放
+
+| 內容 | 位置 | 說明 |
+|---|---|---|
+| 學習進度資料庫 | `DB_PATH`（預設 `./tmp/nihon-go.db`） | WAL 模式的 SQLite。啟動時會執行資料庫遷移，請把檔案放在會保留的 volume 上。 |
+| 資料包 | `NIHONGO_DATA_DIR` | 唯讀的 JSON 檔，啟動時讀取一次。見[資料包](data-pack.md)。 |
+| 音檔 | `NIHONGO_AUDIO_DIR` | 每次請求時從磁碟讀取，不會內嵌在執行檔裡。 |
+| 課本檔案 | `NIHONGO_COURSES_DIR` | 每次啟動時匯入到一個帳號。見[匯入課本](courses.md)。 |
+
+資料庫裡有學習者的 FSRS 進度、作答紀錄、偏好設定、匯入的課本、存下的訂正、AI 用量計數，以及 Live 語音對話的逐字稿。請把它當成個人資料保護。
+
+### 備份
+
+資料庫使用 WAL 模式，所以 app 執行中只複製 `.db` 檔，可能會漏掉最近寫入的內容。請先停止 app，再把 `.db`、`-wal` 和 `-shm` 三個檔案一起複製；或是用 `sqlite3` 指令在執行中備份：
+
+```sh
+sqlite3 /data/nihon-go.db ".backup '/backup/nihon-go-$(date +%F).db'"
+```
+
+## 容器範例
+
+```sh
+docker run -d --name nihon-go \
+  -p 127.0.0.1:7003:7003 \
+  -e BOT_TOKEN=... \
+  -e WEB_APP_URL=https://nihongo.example.com/ui/ \
+  -e ALLOWED_TELEGRAM_IDS=123456789 \
+  -e ADMIN_TELEGRAM_ID=123456789 \
+  -e TRUST_FORWARDED_FOR=true \
+  -e DB_PATH=/data/nihon-go.db \
+  -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \
+  -e TZ=Asia/Taipei \
+  -v nihon-go-data:/data -v /srv/open-pack:/pack:ro -v /srv/audio:/audio:ro \
+  ghcr.io/omegaatt36/nihon-go-fsrs:v0.1.3
+```
+
+在伺服器上請固定使用某個版本標籤，不要用 `latest`，這樣什麼時候升級由你決定。7003 連接埠前面要放一個處理 TLS 的反向代理。

@@ -23,6 +23,8 @@ example kanji to reading, and reading to meaning).
 | Textbook sentences | A textbook sentence's translation to the Japanese sentence | Your [imported courses](courses.md), plus role-play corrections you saved |
 | Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
 
+### New items are shown first
+
 **New words are shown first.** The first time a vocabulary or lesson word
 comes up, before it was answered in any direction, the question screen shows
 the word first: its writing, reading, meaning, example and audio. "Got it, ask
@@ -51,6 +53,8 @@ or mastered the point. A search box filters them by pattern or meaning.
 "Practise this point" asks three questions of that point; a point without
 pack sentences cannot be practised yet.
 
+### Vocabulary directions
+
 **Reading first** is a vocabulary direction for learners who already read
 Chinese characters. A word with kanji asks for its reading, which can be typed
 in romaji; a word written only in kana asks for its meaning. Each word is only
@@ -65,6 +69,8 @@ kanji and a recording are asked, and words that sound the same, such as 橋 and
 箸, are never options together. Words already practiced in another direction
 start here at most ten a day, so the first day does not start hundreds of
 cards and flood the reviews after it.
+
+### Help for readers of Chinese
 
 **Mandarin hints** follow a miss in the kanji drill. The result shows the
 kanji's Mandarin reading in pinyin and any rule that links it to the on'yomi:
@@ -81,6 +87,8 @@ or Chinese. About twenty common N5 and N4 ones are built in, and a pack's
 `words.json` can mark more. In the reading-first direction a false friend is
 asked for its meaning as well as its reading.
 
+### Ways to answer
+
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
 choice. **Well-known readings are typed.** A word's kanji-to-reading card that
 is in review with a stability of 14 days or more is asked as a typed reading,
@@ -90,12 +98,15 @@ still reveals the answer, and the answer counts as one without options in the
 stats. A miss puts the card back into relearning, so it is picked again until
 it is stable. Meaning to word stays a choice, as its answer needs a Japanese
 keyboard. On short screens, Submit appears beside the answer field.
+
 Handwriting shows a stroke guide and then the standard glyph for
 self-grading. After an answer, a correct answer written in kanji shows its
 reading as furigana: a word from its own reading, a textbook or word-order
 sentence from the built-in dictionary that also annotates graded reading.
 A drill whose data is missing is left out of the home page,
 the queues and the settings.
+
+### Word list and stats
 
 The **word list** lets a learner browse the loaded words and mark one as known
 or as a priority. The **stats** page shows the last seven days of answers, a
@@ -111,6 +122,8 @@ counts every scheduled review of the last 30 days and compares the share right
 with the 90% the schedule aims for. Below 85% after at least 20 reviews, it
 suggests fewer new words a day. Extra practice before a card is due counts in
 neither.
+
+### Milestones and the look back
 
 **Milestones** mark real progress: 10, 25, 50, 100 words mastered and so on
 up to 2,000, every word of the N5 or N4 list mastered, and each textbook
@@ -131,6 +144,8 @@ week. The stats page lists the last eight weeks the same way. Words count
 toward the week they were mastered in only while they stay mastered, and
 only from this release on, because older answers did not record the state
 they left a card in.
+
+### Mistakes notebook
 
 The **mistakes notebook** lists the corrections the learner saved from
 role-play or Live voice chat, newest first, and the most-missed items of each
