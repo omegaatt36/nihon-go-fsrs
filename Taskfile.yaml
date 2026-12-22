@@ -52,10 +52,21 @@ tasks:
       - node scripts/browser-acceptance.mjs
 
   screenshots:
-    desc: Walk a fresh install's first session in English and save screenshots to tmp/screenshots (requires Chrome or CHROME_BIN)
+    desc: Walk a fresh install's first session and save screenshots to tmp/screenshots, in English or with `-- zh-TW` in Traditional Chinese (requires Chrome or CHROME_BIN)
     deps: [build]
     cmds:
-      - node scripts/screenshots.mjs tmp/screenshots
+      - node scripts/screenshots.mjs tmp/screenshots {{.CLI_ARGS}}
+
+  site:
+    desc: Build the introduction website into tmp/site and check its strings and links
+    cmds:
+      - node scripts/build-site.mjs tmp/site
+
+  site-acceptance:
+    desc: Check the built website in headless Chrome and save screenshots to tmp/site-screenshots (requires Chrome or CHROME_BIN)
+    deps: [site]
+    cmds:
+      - node scripts/site-acceptance.mjs tmp/site tmp/site-screenshots
 
   fmt:
     cmds:

@@ -1,9 +1,9 @@
-// Walks a fresh install's first session in English and saves phone-sized
+// Walks a fresh install's first session and saves phone-sized
 // screenshots of it. The server runs with no Data Pack, no Gemini key and no
 // textbook, so every screen shows only built-in, original content; the
 // pictures are safe to publish in the README. No npm dependencies.
 //
-//   node scripts/screenshots.mjs [output directory]   (default: tmp/screenshots)
+//   node scripts/screenshots.mjs [output directory] [en|zh-TW]   (default: tmp/screenshots en)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,8 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 
 const out = resolve(process.argv[2] ?? 'tmp/screenshots');
+const languages = { en: ['en-US', 'en'], 'zh-TW': ['zh-TW', 'zh'] }[process.argv[3] ?? 'en'];
+assert.ok(languages, 'The language must be en or zh-TW');
 const chrome = process.env.CHROME_BIN ?? [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
@@ -36,7 +38,7 @@ try {
   // Dev mode only drops the Secure cookie flag so plain http works; it shows nothing on these screens.
   server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=1', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'screenshots.db')}`], { stdio: 'ignore', env: { ...process.env, GEMINI_API_KEY: '', TZ: 'UTC' } });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'server did not start');
-  browser = spawn(chrome, ['--headless=new', '--lang=en-US', '--hide-scrollbars', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  browser = spawn(chrome, ['--headless=new', `--lang=${languages[0]}`, '--hide-scrollbars', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
   await until(() => browser.exitCode === null && existsSync(activePort), 'Chrome did not start', 400);
   const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
@@ -93,8 +95,8 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
-    Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['en-US', 'en'] });
-    Object.defineProperty(navigator, 'language', { configurable: true, get: () => 'en-US' });
+    Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ${JSON.stringify(languages)} });
+    Object.defineProperty(navigator, 'language', { configurable: true, get: () => ${JSON.stringify(languages[0])} });
     const originalFetch = window.fetch.bind(window);
     window.fetch = async (...args) => {
       const response = await originalFetch(...args);
