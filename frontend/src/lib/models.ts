@@ -331,6 +331,8 @@ export interface Question {
   FromDueQueue?: boolean;
   /** The learner has never answered this item, so it is shown before it is asked. */
   First?: boolean;
+  /** A well-known reading asked typed, though the learner answers this drill by choice. */
+  Recall?: boolean;
   /** The lesson word drill's pronunciation, sent only with First. */
   Reading?: string;
   /** A new textbook sentence with readings over its kanji, sent only with First. */

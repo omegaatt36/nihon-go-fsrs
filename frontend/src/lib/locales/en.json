@@ -694,6 +694,7 @@
   "quiz.promptAudioKana": "Listen and choose the kana",
   "quiz.promptAudioVocab": "Listen and choose the meaning",
   "quiz.promptAudioWord": "Listen and choose how it is written",
+  "quiz.recall.hint": "You know this word well, so type its reading this time.",
   "quiz.retryNotice": "Answer was not saved yet. Retry submitting the same answer: {picked}",
   "quiz.retrySubmit": "Retry submitting answer",
   "quiz.sentenceHint": "Choose the matching Japanese sentence",

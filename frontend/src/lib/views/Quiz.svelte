@@ -165,7 +165,10 @@
   {/if}
 
   {#if screen.typed}
-    {#if !result}<TypedAnswer {q} />{/if}
+    {#if !result}
+      {#if q.Recall}<p class="hint recall" lang={htmlLang(app.locale)}>{app.t('quiz.recall.hint')}</p>{/if}
+      <TypedAnswer {q} />
+    {/if}
   {:else if kind === 'order'}
     {#if !result}{#key q.ItemKey}<OrderAnswer {q} />{/key}{/if}
   {:else if writing}

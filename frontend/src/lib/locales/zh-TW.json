@@ -694,6 +694,7 @@
   "quiz.promptAudioKana": "聽發音，選出假名",
   "quiz.promptAudioVocab": "聽發音，選出意思",
   "quiz.promptAudioWord": "聽發音，選出寫法",
+  "quiz.recall.hint": "這個字你已經很熟了，這次直接打出讀音。",
   "quiz.retryNotice": "答案尚未確認儲存，請重試送出相同答案：{picked}",
   "quiz.retrySubmit": "重試送出答案",
   "quiz.sentenceHint": "選出意思相同的日文句子",
