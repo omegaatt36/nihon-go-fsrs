@@ -221,7 +221,7 @@ func flags() []cli.Flag {
 			Aliases:     []string{"gemini-reading-model"},
 			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL", "GEMINI_READING_MODEL"),
 			Destination: &geminiTextModel,
-			Value:       "gemini-4-hydrogen",
+			Value:       "gemini-helium",
 			Usage:       "Gemini text model id used for reading questions, pronunciation scoring, answer explanations and word memory aids",
 		},
 		&cli.IntFlag{

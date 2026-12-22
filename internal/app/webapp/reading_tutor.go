@@ -36,7 +36,7 @@ type readingTutor struct {
 }
 
 // defaultGeminiTextModel answers text requests when no model is configured.
-const defaultGeminiTextModel = "gemini-4-hydrogen"
+const defaultGeminiTextModel = "gemini-helium"
 
 func newReadingTutor(key, model string) *readingTutor {
 	if model == "" {

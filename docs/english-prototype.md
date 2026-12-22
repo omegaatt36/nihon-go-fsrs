@@ -71,7 +71,7 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
 | `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Use a loopback IP address or `localhost`. |
 | `--gemini-api-key` | `GEMINI_API_KEY` | | Gemini API key. Empty turns the AI features off. |
-| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-4-hydrogen` | Text model for answer explanations and role-play. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations and role-play. |
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | Role-play partner replies per learner per day. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |
