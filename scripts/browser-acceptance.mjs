@@ -67,6 +67,9 @@ try {
   };
   const text = () => evaluate('document.body?.innerText ?? ""');
   const waitText = value => until(async () => (await text()).includes(value), `missing UI text: ${value}`);
+  // A word met for the first time opens on its learn card, and the question waits behind its button.
+  const passLearnCard = () => evaluate(`(() => { const b = document.querySelector('.learn .btn.primary'); if (b && !b.disabled) b.click(); return true; })()`);
+  const waitQuestion = value => until(async () => { await passLearnCard(); return (await text()).includes(value); }, `missing question: ${value}`);
   const click = async selector => {
     assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.click(); return true; })()`), `missing ${selector}`);
   };
@@ -235,13 +238,13 @@ try {
   await click('.day .duration button:first-of-type');
   await waitText('開始短練習 · 6 題');
   await click('.day .primary');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   assert.match(await evaluate('document.querySelector(".session-step").textContent'), /第 1\/\d+ 步：基礎練習/, 'a short session should name its step');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /0\s*\/\s*6/);
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
   await waitText('答對了');
   await reload();
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /1\s*\/\s*6/, 'the resumed session must keep its planned length');
   await click('[aria-label="結束本回合"]');
   await waitText('短練習完成');
@@ -460,7 +463,7 @@ try {
   await click('.review-none .primary');
   await waitText('訓練主題');
   await clickText('五十音');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   assert.equal(await evaluate('document.querySelector(".round-auto input").checked'), false, 'new account must default to manual advancement');
   await clickText('我不知道');
   await waitText('先記起來');
@@ -495,7 +498,7 @@ try {
       slow.left - play.right >= 6 && document.documentElement.scrollWidth <= innerWidth;
   })()`), 'zh-TW audio touch targets must reach 44x44 without overflow');
   await clickText('下一題');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => !e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('wrong option missing'); option.click(); })()`);
   await waitText('答錯了');
   assert.ok(await evaluate(`(() => {
@@ -505,7 +508,7 @@ try {
       getComputedStyle(verdict).borderTopStyle === 'solid' && verdict.textContent.includes('×');
   })()`), 'wrong state should show strikethrough and solid bad verdict');
   await clickText('下一題');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   await click('.round-auto input');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await evaluate(`(() => { const option = [...document.querySelectorAll('.opt')].find(e => e.textContent.trim().endsWith(window.lastQuestion.Answer)); if (!option) throw new Error('answer option missing'); option.click(); })()`);
@@ -515,14 +518,14 @@ try {
     return !!verdict && getComputedStyle(verdict).borderTopStyle === 'solid' && verdict.textContent.includes('✓');
   })()`), 'correct state should show solid good verdict');
   await waitText('正確答案');
-  await until(async () => (await text()).includes('我不知道'), 'reduced-motion auto-next stalled');
+  await waitQuestion('我不知道');
   await click('[aria-label="結束本回合"]');
   await waitText('本回合結算');
   await waitText('再練習一次');
   assert.ok(await evaluate(`document.querySelector('.summary .score-ring').getAttribute('aria-label').includes('%')`), 'score should include an accessible percentage');
   assert.ok(await evaluate(`document.querySelector('.summary .dock').compareDocumentPosition(document.querySelector('.summary .list')) & Node.DOCUMENT_POSITION_FOLLOWING`), 'next actions should precede retries');
   await click('.list .row-btn');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   await clickText('我不知道');
   await waitText('先記起來');
   await click('[aria-label="結束本回合"]');
@@ -620,7 +623,7 @@ try {
   await checkHomeNavigation();
   await evaluate('sessionStorage.removeItem("noConversation")');
   await goto('/ui/quiz?mode=hiragana&direction=forward&set=seion');
-  await waitText("I don't know");
+  await waitQuestion("I don't know");
   await clickText("I don't know");
   await waitText('Save to remember');
   await evaluate('document.querySelector(".kana-card .audio-buttons").scrollIntoView({ block: "center" })');
@@ -716,7 +719,9 @@ try {
           slow.left - play.right >= 6 && document.documentElement.scrollWidth <= innerWidth;
       })()`), 'course table audio touch targets must reach 44x44 without overflow');
       await click('.current + p + button');
-      await waitText('我不知道');
+      await waitText('記住了，考考我');
+      assert.ok(await evaluate('!!document.querySelector(".learn .word-detail") && !document.querySelector(".opts")'), 'a new textbook word should be shown before its question');
+      await waitQuestion('我不知道');
       await click('[aria-label="結束本回合"]');
     } else {
       await click(i === 1 ? '.keep-track' : '.use-course');
@@ -753,7 +758,7 @@ try {
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
   for (let tries = 0; ; tries++) {
     assert.ok(tries < 10, 'no kanji headword in ten meaning-to-word questions');
-    await waitText('我不知道');
+    await waitQuestion('我不知道');
     const answer = await evaluate('window.lastQuestion?.Answer ?? ""');
     const hasKanji = /\p{Script=Han}/u.test(answer);
     await clickText('我不知道');
@@ -774,18 +779,18 @@ try {
   console.log('PASS furigana on a kanji correction');
 
   await goto('/ui/quiz?kind=kana&mode=hiragana&direction=forward&set=seion&input=choice');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   await clickText('我不知道');
   await waitText('先記起來');
   await reload();
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /^1\s*\/\s*10$/, 'reloading mid-round should continue the round');
   await goto('/ui/home');
   await waitText('接著上次的練習');
   assert.equal(await evaluate('[...document.querySelectorAll("main .primary")].filter(e => e.checkVisibility()).length'), 1, 'an unfinished round should hold the only main button');
   assert.ok(await evaluate('document.querySelector(".resume .primary") !== null && document.querySelector(".day .primary") === null'), 'the plan should give way to the unfinished round');
   await click('.resume .primary');
-  await waitText('我不知道');
+  await waitQuestion('我不知道');
   assert.match(await evaluate('document.querySelector(".roundbar .count").textContent'), /^1\s*\/\s*10$/, 'resumed round lost its tally');
   await click('[aria-label="結束本回合"]');
   await waitText('本回合結算');
