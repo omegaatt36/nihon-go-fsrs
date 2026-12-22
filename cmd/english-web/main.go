@@ -240,7 +240,7 @@ func flags() []cli.Flag {
 			Name:        "gemini-text-model",
 			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL"),
 			Destination: &geminiModel,
-			Value:       "gemini-4-hydrogen",
+			Value:       "gemini-helium",
 			Usage:       "Gemini text model id used for answer explanations and role-play",
 		},
 		&cli.IntFlag{
