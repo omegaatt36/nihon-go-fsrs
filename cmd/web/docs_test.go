@@ -7,5 +7,7 @@ import (
 )
 
 func TestFlagsDocumented(t *testing.T) {
-	testutil.AssertFlagsDocumented(t, "../../docs/configuration.md", flags())
+	for _, page := range []string{"../../docs/configuration.md", "../../docs/zh-TW/configuration.md"} {
+		testutil.AssertFlagsDocumented(t, page, flags())
+	}
 }
