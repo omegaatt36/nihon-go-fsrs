@@ -674,6 +674,8 @@
   "quiz.kicker.due": "今日複習",
   "quiz.kicker.lesson": "第 {lesson} 課",
   "quiz.kicker.retry": "錯題重試（不計分）",
+  "quiz.learn.grammarHint": "第一次學這個文法。先看句型和例句，接著用它填空。",
+  "quiz.learn.grammarTitle": "新文法",
   "quiz.learn.hint": "第一次見到這個字。先看讀音和意思，接著就考你。",
   "quiz.learn.ready": "記住了，考考我",
   "quiz.learn.title": "新字",

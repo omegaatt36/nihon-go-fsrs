@@ -31,6 +31,7 @@ import {
   isResultView,
   kindOfView,
 } from './models.ts';
+import { learnClip } from './learn.ts';
 import { navigationState, withNavigationState } from './navigation.ts';
 import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
@@ -513,6 +514,9 @@ class App {
         const text = s.data.Glyph || s.data.Word?.Kana || s.data.Speech || (s.kind === 'counter' ? s.question.Answer : '');
         this.play(s.data.Audio || s.data.Word?.Audio || '', s.kind === 'kana' ? kanaSpeech(text) : text);
       }
+    } else if (s.view === 'question' && this.learning) {
+      const clip = learnClip(s.kind, s.data);
+      if (clip.text) this.play(clip.audio, clip.text);
     } else if (s.view === 'question' && s.data.PromptAudio) {
       const text = s.data.Word?.Kana || s.data.Glyph || '';
       this.play(s.data.Word?.Audio || s.data.Audio || '', s.kind === 'kana' ? kanaSpeech(text) : text);

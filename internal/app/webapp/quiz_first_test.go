@@ -41,3 +41,26 @@ func TestLessonWordQuizShowsTheReadingOnlyAtFirstSight(t *testing.T) {
 		t.Errorf("due question = %+v, want the word asked without its reading", due.Data)
 	}
 }
+
+func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
+	h := newOpenGrammarHandler(t)
+	const target = "/ui/quiz?kind=grammar&focus=open-n5-masu"
+
+	asked := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	if !asked.First || asked.Pattern != "V-ます" || asked.Note == "" {
+		t.Fatalf("question = %+v, want the point taught before it is asked", asked)
+	}
+	sentence := asked.Sentence.Prefix + asked.Sentence.Answer + asked.Sentence.Suffix
+	if asked.Example == nil || asked.Example.JA == sentence || asked.Example.ZH == "" {
+		t.Errorf("example = %+v, want the point's other sentence, not %q", asked.Example, sentence)
+	}
+
+	form := url.Values{"kind": {"grammar"}, "key": {asked.ItemKey}, "prefix": {asked.Sentence.Prefix}, "suffix": {asked.Sentence.Suffix}, "zh": {asked.Sentence.Translation}, "picked": {asked.Answer}}
+	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).View; got != "grammar_result" {
+		t.Fatalf("answer view = %q, want grammar_result", got)
+	}
+	again := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	if again.First || again.Pattern != "" || again.Example != nil {
+		t.Errorf("second question = %+v, want the point asked straight away", again)
+	}
+}

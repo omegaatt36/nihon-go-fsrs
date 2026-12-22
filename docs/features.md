@@ -29,6 +29,15 @@ the word first: its writing, reading, meaning, example and audio. "Got it, ask
 me" then asks the question as usual, graded as usual. Words seen before, and
 every due review, are asked straight away.
 
+**New grammar is taught first** the same way. The first time a grammar point
+comes up, the question screen shows its name, pattern and explanation, and one
+other sentence of the point with its translation, so the card does not show
+the sentence about to be asked. A point with only one sentence is taught
+without an example.
+
+With automatic audio on, a learn card reads its item aloud as it opens: the
+word, or the grammar point's example sentence.
+
 **N5 grammar**, a link at the foot of the home page, lists the 34 built-in
 points with their pattern and original explanation, up to two of the pack's
 sentences for each with their Tatoeba number, and whether you have practised

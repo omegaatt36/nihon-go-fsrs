@@ -31,12 +31,21 @@ type grammarQuizView struct {
 	Options   []string
 	ItemKey   string
 	Lesson    int
-	// Title names the grammar point; the explanation waits for the result.
+	// Title names the grammar point; the explanation waits for the result,
+	// unless the learner meets the point for the first time.
 	Title    string
 	Sentence grammarSentenceView
 	NextHref string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
+	// First is set when the learner has never answered the point, so the app
+	// teaches it before it asks. Pattern, Note and Example come only with it.
+	First   bool
+	Pattern string
+	Note    string
+	// Example is another sentence of the point than the one asked, so the
+	// lesson does not give the answer away; nil when the point has no other.
+	Example *courseExampleView
 }
 
 type grammarAnswerView struct {
@@ -175,10 +184,10 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 		renderError(w, r, http.StatusNotFound, "no grammar to practise")
 		return
 	}
-	h.renderGrammarQuestion(w, r, pool, pick, grammarNextHref(scope, scoped), false)
+	h.renderGrammarQuestion(w, r, userID, pool, pick, grammarNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, pool []domain.CourseGrammar, pick practice.GrammarPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.GrammarPickFunc, nextHref string, fromDueQueue bool) {
 	i := pick(pool)
 	ok := i >= 0 && i < len(pool)
 	var q practice.GrammarQuestion
@@ -194,7 +203,7 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	e := q.Example
-	if err := h.render(w, r, "grammar_quiz", grammarQuizView{
+	view := grammarQuizView{
 		Direction: domain.GrammarFill,
 		Prompt:    e.Before + "（　）" + e.After,
 		Answer:    q.Answer,
@@ -211,10 +220,26 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 		},
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
-	}); err != nil {
+	}
+	if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
+		view.First, view.Pattern, view.Note = true, q.Point.Pattern, q.Point.Note
+		view.Example = h.grammarLessonExample(pool[i], e)
+	}
+	if err := h.render(w, r, "grammar_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render grammar quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+// grammarLessonExample returns a sentence of g other than the one asked, to
+// show while the point is taught.
+func (h *Handler) grammarLessonExample(g domain.CourseGrammar, asked domain.GrammarBlank) *courseExampleView {
+	for _, e := range g.Examples {
+		if e.Target != asked.Target {
+			return &courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)}
+		}
+	}
+	return nil
 }
 
 // handleGrammarAnswer scores the pick against the sentence the question showed,
@@ -319,7 +344,7 @@ var grammarDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderGrammarQuestion(w, r, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
+		h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
