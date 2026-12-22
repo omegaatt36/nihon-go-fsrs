@@ -145,6 +145,9 @@ try {
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
   for (let tries = 0; ; tries++) {
     assert.ok(tries < 15, 'no kanji headword in fifteen questions');
+    // A word met for the first time opens on its learn card before the question.
+    await waitFor('.opt, .learn');
+    if (await has('.learn')) await click('.learn .btn.primary');
     await waitFor('.opt');
     const kanji = /\p{Script=Han}/u.test(await evaluate('window.lastQuestion?.Answer ?? ""'));
     if (kanji) await click('.skip');
