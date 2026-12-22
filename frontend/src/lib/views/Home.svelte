@@ -282,6 +282,7 @@
 
   <nav class="links">
     <button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>
+    {#if data.Cards.some((card) => card.Kind === 'grammar')}<button onclick={() => app.go('/ui/grammar')}>{app.t('home.links.grammar')}</button>{/if}
     {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
     {#if data.AgentsConfigured}<button onclick={() => app.go('/ui/agents')}>{app.t('home.links.agents')}</button>{/if}
     {#if data.IsAdmin}<button onclick={() => app.go('/ui/admin')}>{app.t('home.links.admin')}</button>{/if}

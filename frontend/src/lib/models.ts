@@ -724,6 +724,27 @@ export interface MockResultData {
   }[] | null;
 }
 
+/** The built-in N5 grammar points, with the learner's progress on each. */
+export interface GrammarListData {
+  Points: GrammarListPoint[] | null;
+  Learned: number;
+  Started: number;
+}
+
+export interface GrammarListPoint {
+  Key: string;
+  Pattern: string;
+  Title: string;
+  Meaning: string;
+  Connection: string;
+  /** Data pack sentences; Tatoeba is the sentence's number there, zero for another source. */
+  Examples: { JA: string; Meaning: string; Audio: string; Tatoeba: number }[] | null;
+  /** The pack gave the point sentences to practise with. */
+  Drillable: boolean;
+  Learned: boolean;
+  Started: boolean;
+}
+
 export interface ExamPlanData {
   Set: string;
   Date: string;
@@ -957,6 +978,7 @@ export type Envelope =
   | { view: 'browse'; data: BrowseData }
   | { view: 'browse_item'; data: BrowseItemData }
   | { view: 'exam_plan'; data: ExamPlanData }
+  | { view: 'grammar_list'; data: GrammarListData }
   | { view: 'about'; data: AboutData }
   | { view: 'mock'; data: MockExamData }
   | { view: 'mock_result'; data: MockResultData }
