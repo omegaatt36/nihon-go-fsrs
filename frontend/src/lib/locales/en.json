@@ -674,6 +674,8 @@
   "quiz.kicker.due": "Review",
   "quiz.kicker.lesson": "Lesson {lesson}",
   "quiz.kicker.retry": "Retry (ungraded)",
+  "quiz.learn.grammarHint": "First time with this grammar. Read the pattern and the example, then fill a sentence with it.",
+  "quiz.learn.grammarTitle": "New grammar",
   "quiz.learn.hint": "First time with this word. Look at its reading and meaning, then answer a question about it.",
   "quiz.learn.ready": "Got it, ask me",
   "quiz.learn.title": "New word",
