@@ -554,3 +554,24 @@ test('a consumed OTP without a session stops before loading home', async t => {
   assert.equal(app.screen.view, 'login');
   assert.equal(app.error, app.t('error.auth.cookie'));
 });
+
+test('a word met for the first time is shown before digits can answer it', async t => {
+  const answers = [];
+  const app = await controller(t, (url, body) => {
+    if (url === '/ui/api/answer') { answers.push(body.get('picked')); return { payload: result(true, body.get('picked')) }; }
+    return { payload: { view: 'quiz', data: { ...question, First: true } } };
+  });
+  if (!('HTMLElement' in globalThis)) {
+    globalThis.HTMLElement = class {};
+    t.after(() => { delete globalThis.HTMLElement; });
+  }
+  await app.start('/ui/quiz?kind=kana');
+  assert.equal(app.learning, true);
+  app.handleKey({ key: '1', target: null });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(answers, []);
+  app.learning = false;
+  app.handleKey({ key: '1', target: null });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(answers, ['あ']);
+});

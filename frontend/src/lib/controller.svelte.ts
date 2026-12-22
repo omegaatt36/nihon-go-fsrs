@@ -84,6 +84,8 @@ class App {
   /** The steps of the short session the summary on screen reports. */
   sessionSteps = $state.raw<GuideStep[] | undefined>();
   retryQueued = $state(false);
+  /** The question on screen is a word met for the first time, shown before it is asked. */
+  learning = $state(false);
   private draining = $state(false);
   /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
   composing = false;
@@ -480,6 +482,7 @@ class App {
       this.answerRequestID = crypto.randomUUID();
       this.answerToRetry = null;
       this.retryQueued = false;
+      this.learning = !!data.First;
       const typed = view === 'type_kana' || view === 'type_vocab' || (view === 'cloze_quiz' && data.Input === 'type');
       this.screen = { view: 'question', kind: kindOfView(view), typed, data };
     } else if (isResultView(view)) {
@@ -937,7 +940,7 @@ class App {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || this.pending) return;
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, a')) return;
     const s = this.screen;
-    if (s.view === 'question' && !s.typed && s.kind !== 'order' && s.data.Direction !== 'writing' && !(s.kind === 'kanji' && s.data.Direction === 'write') && /^[1-4]$/.test(event.key)) {
+    if (s.view === 'question' && !this.learning && !s.typed && s.kind !== 'order' && s.data.Direction !== 'writing' && !(s.kind === 'kanji' && s.data.Direction === 'write') && /^[1-4]$/.test(event.key)) {
       const option = s.data.Options[Number(event.key) - 1];
       if (option !== undefined) void this.answer(option);
     } else if (s.view === 'result' && event.key === 'Enter') {
