@@ -11,7 +11,7 @@ export interface StepCandidate {
   href: string;
   /** Questions the step still needs to reach its goal. */
   left: number;
-  /** Due reviews have no goal of their own, so they take only a short slice. */
+  /** Due reviews come before the day's new steps; see reviewRoom. */
   review?: boolean;
 }
 
@@ -35,19 +35,33 @@ export interface Guide {
 
 /** First attempts one short session asks at most, so a beginner finishes in a few minutes. */
 export const SESSION_QUESTIONS = 20;
-/** Due reviews one short session takes, however many are due. */
-export const SESSION_REVIEWS = 5;
+/**
+ * Due reviews from this many on are a backlog: a short session then gives
+ * them most of its questions, so fewer new items come in until it shrinks.
+ */
+export const REVIEW_BACKLOG = 30;
 
 /**
- * Picks the steps of a short session in plan order. Each step asks what it
- * still needs, cut to what is left of the session; a step that would get
- * nothing waits for the next session.
+ * Questions a short session of limit gives due reviews when new steps wait
+ * after them: half, or three quarters of a backlog. With no new step left the
+ * reviews take the whole session.
+ */
+export function reviewRoom(due: number, limit: number): number {
+  return Math.min(due, Math.ceil(limit * (due >= REVIEW_BACKLOG ? 3 / 4 : 1 / 2)));
+}
+
+/**
+ * Picks the steps of a short session: due reviews first, then the new steps
+ * in plan order. Each step asks what it still needs, cut to what is left of
+ * the session; a step that would get nothing waits for the next session.
  */
 export function planSession(candidates: readonly StepCandidate[], limit = SESSION_QUESTIONS): GuideStep[] {
   const steps: GuideStep[] = [];
+  const ordered = [...candidates.filter(c => c.review), ...candidates.filter(c => !c.review)];
+  const newWaits = ordered.some(c => !c.review && c.left > 0);
   let room = limit;
-  for (const candidate of candidates) {
-    const count = Math.min(candidate.left, room, candidate.review ? SESSION_REVIEWS : Infinity);
+  for (const candidate of ordered) {
+    const count = Math.min(candidate.left, room, candidate.review && newWaits ? reviewRoom(candidate.left, limit) : Infinity);
     if (count < 1) continue;
     steps.push({ name: candidate.name, href: candidate.href, count, correct: 0, total: 0, misses: [] });
     room -= count;

@@ -4,7 +4,7 @@
   import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
-  import { defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
+  import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
 
   // quiet leaves the main button to another action on the screen, such as an unfinished round;
   // open tells the screen whether a step is left, so it can take the main button back once none is.
@@ -70,10 +70,12 @@
       : app.t('home.day.lesson.catchUpDetail', { lesson: back.Lesson, count: back.Unmet });
   }
 
-  // Review closes a lesson day; cards that came due during it are counted too.
+  // Review opens a lesson day, so old cards are kept before new ones come in;
+  // cards that come due during the day reopen it.
   function reviewStep(): Step {
+    const detail = !due ? 'home.day.reviewClear' : due >= REVIEW_BACKLOG ? 'home.day.reviewBacklog' : 'home.day.reviewLeft';
     return {
-      name: app.t('home.day.review'), detail: due ? app.t('home.day.reviewLeft', { count: due }) : app.t('home.day.reviewClear'),
+      name: app.t('home.day.review'), detail: app.t(detail, { count: due }),
       count: due ? 0 : 1, goal: 1, countText: due ? String(due) : '✓',
       run: () => app.start(reviewHref(app.prefs.reviewKinds)),
       drill: { href: reviewHref(app.prefs.reviewKinds), left: due, review: true },
@@ -83,7 +85,7 @@
   const recording = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const steps = $derived.by(() => {
     const list: Step[] = course
-      ? [...(course.Today ?? []).map((step) => lessonStep(course, step)), reviewStep()]
+      ? [reviewStep(), ...(course.Today ?? []).map((step) => lessonStep(course, step))]
       : [{
         name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
         detail: due ? app.t('home.day.reviewLeft', { count: due }) : beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
