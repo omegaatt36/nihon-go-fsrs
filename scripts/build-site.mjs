@@ -1,13 +1,16 @@
-// Builds the introduction website (site/) into static files for GitHub Pages:
-// one page per file in site/locales, from the shared site/page.html. No npm
-// dependencies. It fails on a string only one language has, an unknown
-// placeholder, a link to a missing file or anchor, and anything the page would
+// Builds the website into static files for GitHub Pages, in every language of
+// site/locales: the introduction page from site/page.html, and the user
+// documentation from docs/ (English) and docs/zh-TW/. No npm dependencies. It
+// fails on a string only one language has, an unknown placeholder, Markdown it
+// cannot show, a link to a missing file or anchor, and anything a page would
 // load from another host.
 //
 //   node scripts/build-site.mjs [output directory]   (default: tmp/site)
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pages as docs, pairHeadings, stale } from './doc-translations.mjs';
+import { inline, parse, render as renderMarkdown } from './markdown.mjs';
 
 const repo = 'https://github.com/omegaatt36/nihon-go-fsrs';
 const home = 'https://omegaatt36.github.io/nihon-go-fsrs/';
@@ -42,59 +45,167 @@ const stamps = reviews.slice(1).map(([day]) => `<b class="stamp" data-stamp="${a
 const rows = ['あかさたなはまやらわん', 'いきしちにひみ　り　　', 'うくすつぬふむゆる　　', 'えけせてねへめ　れ　　', 'おこそとのほもよろを　'];
 const kana = rows.flatMap((row, y) => [...row].map((char, x) => char === '　' ? '<i></i>' : `<span style="--i:${x + y}">${char}</span>`)).join('');
 
-function render(template, strings, values) {
-  const used = new Set();
-  const fill = text => text.replace(/\{\{(t|v)\.([\w.]+)\}\}/g, (_, source, key) => {
+const out = resolve(process.argv[2] ?? join(root, 'tmp/site'));
+const site = join(root, 'site');
+const read = file => readFileSync(join(root, file), 'utf8');
+const locales = readdirSync(join(site, 'locales')).map(file => JSON.parse(read(`site/locales/${file}`)));
+const templates = Object.fromEntries(['page', 'docs', 'side', 'head', 'header', 'footer'].map(name => [name, read(`site/${name}.html`)]));
+
+// Fills {{t.…}} from the language's strings and {{v.…}} from the page's values,
+// which may hold placeholders of their own, and notes the strings it used.
+function filler(strings, values, used) {
+  const fill = text => text.replace(/\{\{(t|v)\.([\w.-]+)\}\}/g, (_, source, key) => {
     if (source === 't') used.add(key);
     const value = (source === 't' ? strings : values)[key];
     if (value === undefined) throw new Error(`${strings.lang}: no value for ${source}.${key}`);
     return fill(value);
   });
-  const html = fill(template);
-  const unused = Object.keys(strings).filter(key => !used.has(key) && key !== 'path');
-  if (unused.length) throw new Error(`${strings.lang}: unused strings ${unused.join(', ')}`);
-  return html;
+  return fill;
 }
 
-function checkPage(name, html, dir) {
-  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+// The values every page has. `path` is the page's own path, without the language.
+function shared(strings, path) {
+  const here = strings.path + path;
+  const up = '../'.repeat(here.split('/').length - 1) || './';
+  const other = locales.find(locale => locale !== strings);
+  return {
+    repo, home, path,
+    url: home + here,
+    root: up,
+    start: path ? up + strings.path : '',
+    docs: `${up}${strings.path}docs/`,
+    other: up + other.path + path,
+    head: templates.head, header: templates.header, footer: templates.footer,
+  };
+}
+
+// Reads one document and resolves its links: to the page of another document,
+// to the published JSON Schema, or to GitHub for everything the site does not hold.
+function readDoc(name, strings) {
+  const file = `docs/${strings.path}${name}.md`;
+  const blocks = parse(read(file));
+  const ids = strings.path
+    ? pairHeadings(parse(read(`docs/${name}.md`)), blocks, name)
+    : new Map(blocks.filter(block => block.type === 'heading').map(block => [block.slug, block.slug]));
+  return { name, file, blocks, ids, title: blocks[0].text };
+}
+
+function linker(doc, all, values) {
+  const anchor = (target, hash) => {
+    if (!hash) return '';
+    const id = target.ids.get(decodeURIComponent(hash));
+    if (!id) throw new Error(`${doc.file} links to missing ${target.file}#${hash}`);
+    return `#${id}`;
+  };
+  return url => {
+    if (/^https?:/.test(url)) return url;
+    const [path, hash] = url.split('#');
+    if (!path) return anchor(doc, hash);
+    const file = posix.join(posix.dirname(doc.file), path);
+    const target = all.find(other => other.file === file);
+    if (target) return `${values.docs}${target.name}/${anchor(target, hash)}`;
+    if (docs.some(name => file === `docs/${name}.md`)) throw new Error(`${doc.file} links to the English ${file}`);
+    if (!existsSync(join(root, file))) throw new Error(`${doc.file} links to missing ${file}`);
+    if (file.startsWith('docs/schema/')) return values.root + file.slice('docs/'.length);
+    if (hash && !parse(read(file)).some(block => block.slug === hash)) throw new Error(`${doc.file} links to missing ${file}#${hash}`);
+    return `${repo}/blob/main/${file}${hash ? `#${hash}` : ''}`;
+  };
+}
+
+const copyButton = id => `<button type="button" class="copy" data-copy="${id}" data-done="{{t.run.copied}}" hidden>{{t.run.copy}}</button>`;
+
+function menu(all, current, values, link) {
+  return all.map(doc => {
+    const title = inline(doc.title, link);
+    if (doc !== current) return `<li><a href="${values.docs}${doc.name}/">${title}</a></li>`;
+    const parts = doc.blocks.filter(block => block.type === 'heading' && block.level === 2).map(block => `<li><a href="#${doc.ids.get(block.slug)}">${inline(block.text, link)}</a></li>`);
+    return `<li><a href="${values.docs}${doc.name}/" aria-current="page">${title}</a>\n<ul>\n${parts.join('\n')}\n</ul></li>`;
+  }).join('\n');
+}
+
+function docPage(doc, all, strings, fill) {
+  const values = shared(strings, `docs/${doc.name}/`);
+  const link = linker(doc, all, values);
+  const at = all.indexOf(doc);
+  const turn = (to, rel) => to ? `<a rel="${rel}" href="${values.docs}${to.name}/"><small>{{t.docs.${rel}}}</small>${inline(to.title, link)}</a>` : '';
+  const notice = `<p class="warn">${fill('{{t.docs.stale}}').replace('{url}', `${values.root}docs/${doc.name}/`)}</p>\n`;
+  return {
+    ...values,
+    title: `${doc.title} · nihon-go-fsrs`,
+    description: `{{t.docs.${doc.name}}}`,
+    side: templates.side,
+    menu: menu(all, doc, values, link),
+    notice: strings.path && stale(doc.name).length ? notice : '',
+    body: renderMarkdown(doc.blocks, { ids: doc.ids, link, copy: copyButton }),
+    after: `<nav class="turn" aria-label="{{t.docs.turn}}">${turn(all[at - 1], 'prev')}${turn(all[at + 1], 'next')}</nav>\n<p class="source"><a href="${repo}/blob/main/${doc.file}">{{t.docs.source}}</a></p>`,
+  };
+}
+
+function docIndex(all, strings) {
+  const values = shared(strings, 'docs/');
+  const entries = all.map(doc => `<li><a href="${doc.name}/">${inline(doc.title)}</a><p>{{t.docs.${doc.name}}}</p></li>`);
+  return {
+    ...values,
+    title: '{{t.docs.title}} · nihon-go-fsrs',
+    description: '{{t.docs.lead}}',
+    side: '',
+    notice: '',
+    body: `<h1>{{t.docs.title}}</h1>\n<p>{{t.docs.lead}}</p>\n<ul class="shelf">\n${entries.join('\n')}\n</ul>\n<p>{{t.docs.contribute}}</p>`,
+    after: '',
+  };
+}
+
+function build(strings) {
+  const used = new Set(['lang', 'path']);
+  const make = (path, template, values) => ({ path: strings.path + path, html: filler(strings, values, used)(template) });
+  const all = docs.map(name => readDoc(name, strings));
+  const landing = {
+    ...shared(strings, ''),
+    title: '{{t.title}}', description: '{{t.description}}',
+    curve: curve(), stamps, kana,
+    ninety: down(0.9).toFixed(2),
+    last_day: strings['curve.day']?.replace('{n}', String(lastDay)),
+  };
+  const made = [
+    make('', templates.page, landing),
+    make('docs/', templates.docs, docIndex(all, strings)),
+    ...all.map(doc => make(`docs/${doc.name}/`, templates.docs, docPage(doc, all, strings, filler(strings, {}, used)))),
+  ];
+  const unused = Object.keys(strings).filter(key => !used.has(key));
+  if (unused.length) throw new Error(`${strings.lang}: unused strings ${unused.join(', ')}`);
+  return made;
+}
+
+const anchors = html => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]));
+
+function checkPage({ path, html }, all) {
+  const fail = problem => { throw new Error(`/${path} ${problem}`); };
+  if (html.includes('{{')) fail('has an unfilled placeholder');
   for (const [tag, attribute, url] of html.matchAll(/<[^>]*?\s(href|src)="([^"]*)"[^>]*>/g)) {
     const loads = attribute === 'src' || /rel="(stylesheet|icon)"/.test(tag);
     if (/^https?:/.test(url)) {
-      if (loads) throw new Error(`${name} loads ${url} from another host`);
-      const file = url.match(/\/blob\/main\/([^#]+)/)?.[1];
-      if (file && !existsSync(join(root, file))) throw new Error(`${name} links to missing ${file}`);
-    } else if (url.startsWith('#')) {
-      if (!ids.includes(url.slice(1))) throw new Error(`${name} links to missing ${url}`);
-    } else if (!existsSync(join(dir, url, url === '' || url.endsWith('/') ? 'index.html' : ''))) throw new Error(`${name} links to missing ${url}`);
+      if (loads) fail(`loads ${url} from another host`);
+      const file = url.startsWith(repo) && url.match(/\/blob\/main\/([^#]+)/)?.[1];
+      if (file && !existsSync(join(root, file))) fail(`links to missing ${file}`);
+      continue;
+    }
+    const [target, hash] = url.split('#');
+    const to = target ? posix.join('/', path, target) : `/${path}`;
+    const page = all.find(other => `/${other.path}` === to);
+    if (!page && (to.endsWith('/') || !existsSync(join(out, to)))) fail(`links to missing ${url}`);
+    if (hash && !anchors(page.html).has(hash)) fail(`links to missing ${url}`);
   }
 }
-
-const out = resolve(process.argv[2] ?? join(root, 'tmp/site'));
-const site = join(root, 'site');
-const template = readFileSync(join(site, 'page.html'), 'utf8');
-const locales = readdirSync(join(site, 'locales')).map(file => JSON.parse(readFileSync(join(site, 'locales', file), 'utf8')));
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const file of ['style.css', 'motion.js', 'favicon.svg']) cpSync(join(site, file), join(out, file));
-cpSync(join(root, 'docs/screenshots'), join(out, 'screenshots'), { recursive: true });
+for (const folder of ['screenshots', 'schema']) cpSync(join(root, 'docs', folder), join(out, folder), { recursive: true });
 
-const pages = locales.map(strings => {
-  const html = render(template, strings, {
-    repo, home,
-    docs: `${repo}/blob/main/docs/`,
-    url: home + strings.path,
-    root: strings.path ? '../' : './',
-    curve: curve(),
-    ninety: down(0.9).toFixed(2),
-    stamps, kana,
-    last_day: strings['curve.day']?.replace('{n}', String(lastDay)),
-  });
-  const dir = join(out, strings.path);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), html);
-  return [strings.lang, html, dir];
-});
-for (const page of pages) checkPage(...page);
-console.log(`built ${pages.length} pages in ${out}`);
+const built = locales.flatMap(build);
+for (const { path, html } of built) {
+  mkdirSync(join(out, path), { recursive: true });
+  writeFileSync(join(out, path, 'index.html'), html);
+}
+for (const page of built) checkPage(page, built);
+console.log(`built ${built.length} pages in ${out}`);

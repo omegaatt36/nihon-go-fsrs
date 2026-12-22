@@ -96,7 +96,8 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Builds the website (site/) and opens it in the runner's Chrome.
+  # Builds the website (site/ and the pages of docs/) and opens it in the
+  # runner's Chrome.
   site:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -109,8 +110,15 @@ jobs:
         with:
           node-version: "26"
 
+      - name: Test the Markdown converter
+        run: node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs
+
       - name: Build website
         run: node scripts/build-site.mjs tmp/site
+
+      - name: Chinese documentation matches the English
+        if: ${{ !cancelled() }}
+        run: node scripts/doc-translations.mjs
 
       - name: Website acceptance
         run: node scripts/site-acceptance.mjs tmp/site tmp/site-screenshots

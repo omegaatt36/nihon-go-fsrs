@@ -1,14 +1,14 @@
 // Opens the built website in headless Chrome and checks what a visitor needs:
 // no sideways scrolling, no script errors, nothing loaded from another host,
-// every animation ending with all content visible, and the whole page shown at
-// once with reduced motion. Saves screenshots for a person to look at. No npm
+// every animation ending with all content visible, the whole page shown at
+// once with reduced motion, and documentation whose menu and Copy buttons work. Saves screenshots for a person to look at. No npm
 // dependencies.
 //
 //   node scripts/site-acceptance.mjs [site directory] [screenshot directory]
 //   (default: tmp/site tmp/site-screenshots)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
@@ -127,6 +127,24 @@ try {
         await shoot(`${name}-section-${section + 1}`);
       }
       clean(name);
+    }
+  }
+  for (const [language, path] of [['en', '/'], ['zh-TW', '/zh-TW/']]) {
+    const names = readdirSync(join(site, path, 'docs'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => `${entry.name}/`);
+    assert.ok(names.length, `${language}: no documentation`);
+    for (const [size, screen] of [['phone', { width: 390, height: 844 }], ['narrow', { width: 320, height: 640 }], ['tablet', { width: 820, height: 1100, scheme: 'dark' }], ['desktop', { width: 1366, height: 860 }]]) {
+      for (const page of ['', ...names]) {
+        const name = `${language}-docs-${page.slice(0, -1) || 'index'}-${size}`;
+        await open(`${path}docs/${page}`, screen);
+        await fits(name);
+        assert.deepEqual(await hidden(), [], `${name}: text hidden`);
+        if (page) {
+          assert.equal(await evaluate(`document.querySelector('.side details').open`), screen.width >= 960, `${name}: the menu should be open only beside the page`);
+          assert.equal(await evaluate(`[...document.querySelectorAll('.copy')].every(button => !button.hidden)`), true, `${name}: a Copy button is missing`);
+        }
+        await shoot(name);
+        clean(name);
+      }
     }
   }
   console.log(`website checks passed; screenshots in ${out}`);

@@ -174,6 +174,70 @@ dd { color: var(--ink-2); }
 .sides ul { display: grid; gap: .875rem; margin-top: 1rem; }
 .sides li { padding-top: .875rem; border-top: 1px solid var(--ink-2); }
 
+/* ───────── Documentation: the menu beside the page, or above it on a phone ───────── */
+.docs { padding-block: 1rem 4rem; }
+.side summary { min-height: 2.75rem; padding-block: .5rem; font-weight: 700; cursor: pointer; }
+.side ul { display: grid; }
+.side a { display: block; padding: .375rem .75rem; border-radius: .5rem; color: var(--ink-2); font-size: .9375rem; line-height: 1.45; text-decoration: none; }
+.side a:hover { color: var(--accent); }
+.side [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.side ul ul { margin: .25rem 0 .5rem .75rem; border-left: 1px solid var(--line); }
+.side ul ul a { padding-block: .25rem; font-size: .875rem; }
+.side details[open] { margin-bottom: 1.5rem; }
+.docs .warn { margin: 0 0 2rem; max-width: none; }
+.doc { overflow-wrap: break-word; }
+.doc > * + * { margin-top: 1.125rem; }
+.doc h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
+.doc h2 { margin-top: 3.25rem; font-size: clamp(1.5rem, 2.6vw, 1.875rem); }
+.doc h3 { margin-top: 2.25rem; font-size: 1.25rem; }
+.doc :is(h2, h3) { scroll-margin-top: 1.5rem; }
+.doc :is(h2, h3) a { color: inherit; text-decoration: none; }
+.doc :is(h2, h3) a:hover { color: var(--accent); }
+.doc :is(ul, ol) { display: grid; gap: .5rem; padding-left: 1.5rem; }
+.doc ul { list-style: disc; }
+.doc ol { list-style: decimal; }
+.doc li::marker { color: var(--bad); font-weight: 700; }
+.doc pre { font-size: .9375rem; }
+.doc a[href^="https:"]::after { content: "\2197" / ""; margin-left: .1em; font-size: .8em; }
+.doc table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; }
+.doc :is(th, td) { padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+/* Whole names set the column widths instead of being cut to fit. */
+.doc table code { overflow-wrap: break-word; }
+.doc td:first-child { word-break: keep-all; }
+.doc th { border-color: var(--ink-2); white-space: nowrap; }
+.doc .shelf { gap: 0; padding: 0; list-style: none; }
+.shelf li { padding-block: 1rem; border-bottom: 1px solid var(--line); }
+.shelf a { font-size: 1.125rem; font-weight: 700; }
+.shelf p { color: var(--ink-2); }
+.turn { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.turn a { font-weight: 700; }
+.turn small { display: block; color: var(--ink-2); font-weight: 400; }
+.turn [rel=next] { margin-left: auto; text-align: right; }
+.source { margin-top: 1.5rem; font-size: .875rem; }
+
+@media (min-width: 60rem) {
+  .docs:has(.side) { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); padding-block: 1.5rem 6rem; }
+  .side { position: sticky; top: 0; align-self: start; max-height: 100vh; padding-block: .5rem; overflow-y: auto; }
+  .doc > :is(p, ul, ol) { max-width: 46rem; }
+}
+@media (min-width: 48rem) {
+  /* The settings: names side by side, so they stay whole, and what they do below. */
+  .doc .cols-5 tr { display: grid; grid-template-columns: 5fr 6fr 5fr 2fr; column-gap: 1rem; padding-block: .75rem; border-bottom: 1px solid var(--line); }
+  .doc .cols-5 :is(th, td) { padding: 0; border: 0; }
+  .doc .cols-5 :is(th, td):last-child { grid-column: 1 / -1; padding-top: .375rem; }
+  .doc .cols-5 th:last-child { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 47.99rem) {
+  /* A row becomes a block, each cell under the name of its column. */
+  .doc thead { position: absolute; clip-path: inset(50%); }
+  .doc :is(table, tbody, tr, td) { display: block; }
+  .doc tr { padding-block: .875rem; border-bottom: 1px solid var(--line); }
+  .doc td { padding: 0; border: 0; }
+  .doc td:empty { display: none; }
+  .doc td + td { margin-top: .375rem; }
+  .doc td + td::before { content: attr(data-label); display: block; font-size: .8125rem; color: var(--ink-2); }
+}
+
 footer { background: var(--field); color: var(--field-ink-2); padding-block: 2.5rem; font-size: .9375rem; }
 footer a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-right: 1.5rem; color: var(--field-ink); }
 

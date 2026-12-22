@@ -49,7 +49,8 @@ task frontend-verify  # the committed build output matches the sources
 - When a change alters something the [documentation](docs/README.md)
   describes, update the page in the same pull request. Tests check that
   `docs/configuration.md` lists every flag and that the examples in
-  `docs/courses.md` import.
+  `docs/courses.md` import. Pages with a version in `docs/zh-TW/` need that one
+  updated too; `task site` lists what is behind.
 
 ## Tests
 
@@ -73,5 +74,5 @@ About page.
 
 Interface strings live in `frontend/src/lib/locales/en.json` and `zh-TW.json`.
 Add every new key to both files and keep the keys sorted. The i18n test checks
-both. [docs/translation.md](docs/translation.md) covers Weblate and adding a
-language.
+both. [docs/translation.md](docs/translation.md) covers Weblate, the Chinese
+documentation and adding a language.
