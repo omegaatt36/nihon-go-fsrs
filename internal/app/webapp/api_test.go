@@ -113,7 +113,7 @@ func TestAPIProtectedRoutesRejectAnonymous(t *testing.T) {
 	h := newTestHandler(t)
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
-	for _, route := range []string{"GET home", "GET params", "GET preferences", "POST preferences", "GET exam-plan", "GET reminder", "GET quiz", "POST answer", "GET stats", "GET browse", "GET browse/item", "POST browse/item/mark", "GET review", "POST summary", "POST daily-plan", "POST reminder"} {
+	for _, route := range []string{"GET home", "GET params", "GET preferences", "POST preferences", "GET exam-plan", "GET grammar", "GET reminder", "GET quiz", "POST answer", "GET stats", "GET browse", "GET browse/item", "POST browse/item/mark", "GET review", "POST summary", "POST daily-plan", "POST reminder"} {
 		t.Run(route, func(t *testing.T) {
 			parts := strings.SplitN(route, " ", 2)
 			req := httptest.NewRequest(parts[0], "/ui/api/"+parts[1], nil)
