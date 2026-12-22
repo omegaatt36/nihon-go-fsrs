@@ -309,6 +309,11 @@ saved only when the learner adds it.
 
 With `REMINDER_ENABLED`, the Telegram bot sends a daily reminder with a button
 that opens the app, to learners who turned reminders on in the app's settings.
+It counts the same reviews Home does: only the drills the learner reviews, and
+shadowing apart from them. With nothing due in those, no reminder is sent. The
+message changes with the day and adds how the week stands, such as one more
+day to reach five or weeks in a row on goal; a week with no practice yet is
+not mentioned.
 
 ## Interface languages
 

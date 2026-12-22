@@ -25,6 +25,11 @@ type DueCounter interface {
 	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 }
 
+// WeekStreaker counts a learner's practice by week, as Home shows it.
+type WeekStreaker interface {
+	WeekStreak(ctx context.Context, userID int64, now time.Time) (domain.WeekStreak, error)
+}
+
 // ReminderSender delivers one reminder message with a Mini App button labeled
 // button to a single user proactively.
 type ReminderSender interface {
@@ -63,7 +68,9 @@ type ReminderDeps struct {
 	// their data pack was removed. Their due rows stay out of the reminder,
 	// matching the home page, which shows no card for them.
 	Disabled []study.ItemKind
-	Dedup    ReminderDedup
+	// Streak, when set, adds the week's practice days to the message.
+	Streak WeekStreaker
+	Dedup  ReminderDedup
 	// Settings must be non-nil: it decides whether each user receives
 	// reminders at all — a user without an enabled settings row is never
 	// messaged. A nil store is a programming error and runCycle
@@ -180,26 +187,39 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 		slog.Warn("query due counts failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true}
 	}
+	prefs := readPrefs(ctx, deps.Preferences, id)
 	counts = maps.Clone(counts)
 	for _, kind := range deps.Disabled {
 		delete(counts, kind)
+	}
+	// The review count must match Home's, which counts only the drills the
+	// learner reviews and leaves shadow cards to the reader; a shadow-only day
+	// gets its own message.
+	if prefs.Reviews != nil {
+		for kind := range counts {
+			if kind != domain.ItemShadow && !prefs.Reviews[kind] {
+				delete(counts, kind)
+			}
+		}
 	}
 	total := 0
 	for _, n := range counts {
 		total += n
 	}
-	text := textFor(storedLocale(ctx, deps.Preferences, id), deps.DefaultLocale)
-	// The review count must match the home page's, which leaves shadow cards
-	// to the reader; a shadow-only day gets its own message.
-	var message string
-	switch drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]; {
-	case drills > 0:
-		message = fmt.Sprintf(text.Reminder, drills)
-	case shadow > 0:
-		message = fmt.Sprintf(text.ShadowReminder, shadow)
-	default:
+	drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]
+	if drills == 0 && shadow == 0 {
 		return userOutcome{Skipped: "nothing_due"} // nothing due today stays silent
 	}
+	var week domain.WeekStreak
+	if deps.Streak != nil {
+		// Home counts weeks in server-local time, as activity days are stored.
+		if week, err = deps.Streak.WeekStreak(ctx, id, deps.Now()); err != nil {
+			slog.Warn("reminder week streak read failed; sending without it", "user_id", id, "error", err)
+			week = domain.WeekStreak{}
+		}
+	}
+	text := textFor(prefs.Locale, deps.DefaultLocale)
+	message := reminderMessage(text, drills, shadow, day, week, deps.Now())
 	if err := deps.Sender.SendReminder(ctx, id, message, text.OpenButton); err != nil {
 		slog.Warn("send reminder failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true, TotalDue: total}
@@ -209,6 +229,35 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 		slog.Error("mark reminder sent failed", "user_id", id, "day", day.Format("2006-01-02"), "error", err)
 	}
 	return userOutcome{Sent: true, TotalDue: total}
+}
+
+// reminderMessage words one reminder: a line picked by day for the due
+// drills, or for due shadowing when no drill is due, then how this week's
+// practice stands. A week with no practice yet says nothing about it.
+func reminderMessage(text botText, drills, shadow int, day time.Time, week domain.WeekStreak, now time.Time) string {
+	pick := day.YearDay()
+	var line string
+	if drills > 0 {
+		line = fmt.Sprintf(text.Reminder[pick%len(text.Reminder)], drills)
+	} else {
+		line = fmt.Sprintf(text.ShadowReminder[pick%len(text.ShadowReminder)], shadow)
+	}
+	var weekLine string
+	switch days := week.DaysThisWeek; {
+	case days == 0:
+	case days >= domain.ActiveDaysPerWeek && week.Weeks >= 2:
+		weekLine = fmt.Sprintf(text.WeekRun, days, week.Weeks)
+	case days >= domain.ActiveDaysPerWeek:
+		weekLine = fmt.Sprintf(text.WeekReached, days)
+	case days == domain.ActiveDaysPerWeek-1 && domain.DaysIntoWeek(now) < 6:
+		weekLine = text.WeekOneMore
+	default:
+		weekLine = fmt.Sprintf(text.WeekSoFar, days)
+	}
+	if weekLine == "" {
+		return line
+	}
+	return line + "\n" + weekLine
 }
 
 // runCycle performs one reminder scan against every known user at the given
