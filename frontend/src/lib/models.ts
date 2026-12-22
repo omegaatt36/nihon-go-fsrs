@@ -329,6 +329,10 @@ export interface Question {
   StemOnly?: boolean;
   PromptAudio?: boolean;
   FromDueQueue?: boolean;
+  /** The learner has never answered this word, so it is shown before it is asked. */
+  First?: boolean;
+  /** The lesson word drill's pronunciation, sent only with First. */
+  Reading?: string;
   /** The textbook sentence drill's progress key: the sentence itself. */
   ItemKey?: string;
   /** The textbook lesson a sentence comes from. */

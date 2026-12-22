@@ -12,6 +12,7 @@
   import ResultDetail from './ResultDetail.svelte';
   import OrderAnswer from './OrderAnswer.svelte';
   import TypedAnswer from './TypedAnswer.svelte';
+  import WordDetail from '../components/WordDetail.svelte';
   import WriteAnswer from './WriteAnswer.svelte';
 
   // One screen for both phases: the question stays visible after the answer, so
@@ -76,6 +77,24 @@
     <input type="checkbox" checked={app.prefs.autoNext} onchange={(event) => app.setPrefs({ autoNext: event.currentTarget.checked })} />
   </label>
 
+  {#if app.learning && !result}
+    <section class="learn" aria-labelledby="learn-title">
+      <p class="chip accent" id="learn-title">{app.t('quiz.learn.title')}</p>
+      {#if kind === 'vocab' && q.Word}
+        <WordDetail word={q.Word} />
+      {:else}
+        <div class="card learn-word">
+          <p class="learn-text" lang={app.targetLang}>{q.Answer} <AudioButton text={q.Answer} /></p>
+          {#if q.Reading}<p class="hint reading" lang={app.targetLang}>{q.Reading}</p>{/if}
+          <p lang={htmlLang(app.locale)}>{q.Prompt}</p>
+        </div>
+      {/if}
+      <p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.learn.hint')}</p>
+      <div class="dock">
+        <button class="btn primary block" onclick={() => app.learning = false}>{app.t('quiz.learn.ready')}</button>
+      </div>
+    </section>
+  {:else}
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : 'ja'} aria-live="polite">
     {#if q.PromptAudio && listening}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana ?? q.Glyph ?? '')} big />
@@ -174,4 +193,11 @@
       <NextButton label={app.roundDone ? app.t('quiz.next.done') : app.firstAttemptsDone ? app.t('quiz.next.retry') : app.t('quiz.next.next')} auto={result.Correct && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
     </div>
   {/if}
+  {/if}
 </div>
+
+<style>
+  .learn { display: grid; gap: var(--space-2); }
+  .learn .chip { justify-self: start; margin: 0; }
+  .learn-text { font-size: var(--text-heading); margin: 0; }
+</style>

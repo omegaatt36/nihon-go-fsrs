@@ -23,6 +23,12 @@ example kanji to reading, and reading to meaning).
 | Textbook sentences | A textbook sentence's translation to the Japanese sentence | Your [imported courses](courses.md), plus role-play corrections you saved |
 | Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
 
+**New words are shown first.** The first time a vocabulary or lesson word
+comes up, before it was answered in any direction, the question screen shows
+the word first: its writing, reading, meaning, example and audio. "Got it, ask
+me" then asks the question as usual, graded as usual. Words seen before, and
+every due review, are asked straight away.
+
 **Reading first** is a vocabulary direction for learners who already read
 Chinese characters. A word with kanji asks for its reading, which can be typed
 in romaji; a word written only in kana asks for its meaning. Each word is only
