@@ -78,7 +78,7 @@ described in [Self-hosting](self-hosting.md#ai-features).
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|
 | `--gemini-api-key` | `GEMINI_API_KEY` | | both | Gemini API key. Empty turns every AI feature off. |
-| `--gemini-text-model` | `GEMINI_TEXT_MODEL`, `GEMINI_READING_MODEL`, alias `--gemini-reading-model` | `gemini-4-hydrogen` | both | Text model for reading questions, pronunciation scoring, explanations, memory aids, role-play and the Live review. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL`, `GEMINI_READING_MODEL`, alias `--gemini-reading-model` | `gemini-helium` | both | Text model for reading questions, pronunciation scoring, explanations, memory aids, role-play and the Live review. |
 | `--gemini-live-model` | `GEMINI_LIVE_MODEL` | `gemini-4-live` | both | Model for Live voice chat. |
 
 Each learner has a daily quota per feature, counted per local day in SQLite,
