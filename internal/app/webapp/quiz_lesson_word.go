@@ -23,6 +23,11 @@ type lessonWordQuizView struct {
 	NextHref  string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
+	// First and Reading: see vocabQuizView.First. Reading, the word's
+	// pronunciation, is sent only with First, as the question would give it
+	// away.
+	First   bool
+	Reading string
 }
 
 type lessonWordAnswerView struct {
@@ -133,10 +138,10 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusNotFound, "no words to practise")
 		return
 	}
-	h.renderLessonWordQuestion(w, r, words, pool, pick, lessonWordNextHref(scope, scoped), false)
+	h.renderLessonWordQuestion(w, r, userID, words, pool, pick, lessonWordNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, words learnerWords, pool []domain.CourseWord, pick practice.LessonWordPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []domain.CourseWord, pick practice.LessonWordPickFunc, nextHref string, fromDueQueue bool) {
 	i := pick(pool)
 	ok := i >= 0 && i < len(pool)
 	var q practice.LessonWordQuestion
@@ -151,7 +156,7 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
-	if err := h.render(w, r, "lesson_word_quiz", lessonWordQuizView{
+	view := lessonWordQuizView{
 		Direction:    domain.LessonWordRecall,
 		Prompt:       q.Prompt,
 		Answer:       q.Answer,
@@ -160,7 +165,11 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		Lesson:       q.Word.Lesson,
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
-	}); err != nil {
+	}
+	if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
+		view.First, view.Reading = true, q.Word.Reading
+	}
+	if err := h.render(w, r, "lesson_word_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render lesson word quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
@@ -269,7 +278,7 @@ var lessonWordDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderLessonWordQuestion(w, r, words, words.all(), practice.FocusLessonWordPicker(due.ItemKey), nextHref, queue)
+		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.FocusLessonWordPicker(due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)

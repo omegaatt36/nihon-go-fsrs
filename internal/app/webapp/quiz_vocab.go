@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -29,6 +30,9 @@ type vocabQuizView struct {
 	PromptAudio bool
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
+	// First is set when the learner has never answered the word in any
+	// direction, so the app shows the word before it asks.
+	First bool
 }
 
 // The pre-answer clip pronounces the word, so it leaks the answer unless the prompt is the
@@ -112,10 +116,23 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		Affixes:     wq.Affixes,
 		StemOnly:    wq.StemOnly,
 		PromptAudio: promptAudioAllowed(wq.Direction),
+		First:       h.neverAnswered(r.Context(), userID, domain.ItemVocab, wq.Word.ItemKey()),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+// neverAnswered reports whether the learner has no progress on the item in
+// any direction. A failed read counts as answered, so the question is asked
+// as usual.
+func (h *Handler) neverAnswered(ctx context.Context, userID int64, kind study.ItemKind, key string) bool {
+	rows, err := h.scheduler.ItemProgress(ctx, userID, kind, key)
+	if err != nil {
+		slog.WarnContext(ctx, "item progress read failed; asking without the word first", "kind", kind, "error", err)
+		return false
+	}
+	return len(rows) == 0
 }
 
 // renderVocabUnavailable shows the vocab drill's "nothing to select" state:
