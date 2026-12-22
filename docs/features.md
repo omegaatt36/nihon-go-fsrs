@@ -82,7 +82,14 @@ or Chinese. About twenty common N5 and N4 ones are built in, and a pack's
 asked for its meaning as well as its reading.
 
 Kana, vocabulary and sentence cloze accept typed answers as well as multiple
-choice. On short screens, Submit appears beside the answer field.
+choice. **Well-known readings are typed.** A word's kanji-to-reading card that
+is in review with a stability of 14 days or more is asked as a typed reading,
+even when the learner answers the drill by choice, since picking among four
+readings can pass on recognition alone. The question says why, "I don't know"
+still reveals the answer, and the answer counts as one without options in the
+stats. A miss puts the card back into relearning, so it is picked again until
+it is stable. Meaning to word stays a choice, as its answer needs a Japanese
+keyboard. On short screens, Submit appears beside the answer field.
 Handwriting shows a stroke guide and then the standard glyph for
 self-grading. After an answer, a correct answer written in kanji shows its
 reading as furigana: a word from its own reading, a textbook or word-order
