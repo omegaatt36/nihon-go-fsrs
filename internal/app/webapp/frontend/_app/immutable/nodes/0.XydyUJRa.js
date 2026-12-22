@@ -1,0 +1,1 @@
+import{C as e,O as t,k as n,z as r}from"../chunks/CXOCQLl9.js";var i=Object.defineProperty,a=((e,t)=>{let n=Object.setPrototypeOf({},null);for(var r in e)i(n,r,{get:e[r],enumerable:!0});return i(n,Symbol.toStringTag,{value:`Module`}),Object.preventExtensions(n)})({ssr:()=>!1});function o(i,a){var o=n(),s=r(o);e(s,()=>a.children),t(i,o)}export{o as component,a as universal};
