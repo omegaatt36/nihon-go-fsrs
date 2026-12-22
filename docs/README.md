@@ -1,5 +1,11 @@
 # nihon-go-fsrs documentation
 
+The pages under the first two headings are published
+[on the website](https://omegaatt36.github.io/nihon-go-fsrs/docs/), in English and
+[Traditional Chinese](https://omegaatt36.github.io/nihon-go-fsrs/zh-TW/docs/). They are
+written here: English in this folder, Traditional Chinese in [zh-TW/](zh-TW).
+The pages for contributors are only here, in English.
+
 ## Using and running it
 
 - [Getting started](getting-started.md): run it locally from the container
@@ -32,14 +38,16 @@
   that plan.
 - [Translation](translation.md): Weblate and interface strings.
 - [Releasing](releasing.md): how versions and container images are published.
-- [Website](website.md): the introduction page on GitHub Pages.
+- [Website](website.md): how the introduction and these pages reach GitHub Pages.
 - [Frontend design system](../frontend/DESIGN.md).
 
 ## Keeping these pages true
 
-Two tests hold parts of these pages to the code: `go test ./cmd/...` checks
-that [Configuration](configuration.md) lists every flag with its environment
-variables, aliases and default, and `go test ./internal/service/courseimport`
-imports every JSON and CSV example in [Textbook courses](courses.md). When you
-change behaviour that a page describes, update the page in the same pull
-request.
+Two tests hold parts of these pages to the code, in both languages:
+`go test ./cmd/...` checks that [Configuration](configuration.md) lists every
+flag with its environment variables, aliases and default, and
+`go test ./internal/service/courseimport` imports every JSON and CSV example in
+[Textbook courses](courses.md). When you change behaviour that a page describes,
+update the page in the same pull request, and its Chinese version as
+[Translation](translation.md#documentation) describes. CI fails while a Chinese
+section is behind its English one.

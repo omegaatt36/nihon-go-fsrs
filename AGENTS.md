@@ -28,6 +28,7 @@ work is done:
 | `task frontend` | npm ci, Svelte/TS check, tests, static build |
 | `task frontend-verify` | rebuild and compare all committed frontend output |
 | `task run-web` | dev-mode Mini App on :7003, no bot/Telegram needed |
+| `task site` | build the website, `docs/` included, and check its links and translations |
 | `task sqlc` | regenerate `internal/repository/sqlite/sqlitedb` after editing `queries.sql`/`schema.sql` |
 | `task pack-open` / `pack-jmdict` | download open JMdict + Tatoeba + JLPT CSVs and generate `./tmp/open-pack` |
 | `task pack-anki` / `gen-particles` / `gen-cloze` / `gen-kana-audio` | build external Data Pack JSONs and audio clips into `--data-dir` / `--audio-dir` |
@@ -99,6 +100,10 @@ Rules:
   changes. A new or changed flag goes in `docs/configuration.md` (checked by
   `go test ./cmd/...`), and examples in `docs/courses.md` must import
   (checked by `go test ./internal/service/courseimport`).
+- The user pages of `docs/` have a Traditional Chinese version in `docs/zh-TW/`,
+  and the website publishes both. When you change an English section, change the
+  Chinese one too, in Taiwan wording, then run `task docs-translated -- <page>`
+  ([how](docs/translation.md#documentation)). CI fails while a section is behind.
 - Embedding is enumerated in `internal/app/webapp/embed.go` (`all:frontend`).
   Audio clips are served from disk (`NIHONGO_AUDIO_DIR`), never embedded.
 - Adding a drill starts with a question engine in `internal/service/practice`

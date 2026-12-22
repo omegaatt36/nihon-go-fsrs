@@ -1,0 +1,10 @@
+<nav class="side" aria-label="{{t.docs.title}}">
+<details>
+<summary>{{t.docs.title}}</summary>
+<ul>
+{{v.menu}}
+</ul>
+</details>
+<!-- Closed for a phone, open beside the page where there is room. -->
+<script>if (matchMedia('(min-width: 60rem)').matches) document.querySelector('.side details').open = true;</script>
+</nav>

@@ -1,37 +1,12 @@
 <!doctype html>
 <html lang="{{t.lang}}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>{{t.title}}</title>
-<meta name="description" content="{{t.description}}">
-<meta property="og:title" content="{{t.title}}">
-<meta property="og:description" content="{{t.description}}">
-<meta property="og:type" content="website">
-<meta property="og:url" content="{{v.url}}">
-<link rel="canonical" href="{{v.url}}">
-<link rel="alternate" hreflang="en" href="{{v.home}}">
-<link rel="alternate" hreflang="zh-TW" href="{{v.home}}zh-TW/">
-<link rel="alternate" hreflang="x-default" href="{{v.home}}">
-<link rel="icon" href="{{v.root}}favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{v.root}}style.css">
-<!-- Without this class nothing on the page is hidden or moves, so it reads the same with scripts off or reduced motion on. -->
+{{v.head}}<!-- Without this class nothing on the page is hidden or moves, so it reads the same with scripts off or reduced motion on. -->
 <script>if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('motion');</script>
 <script defer src="{{v.root}}motion.js" onerror="document.documentElement.classList.remove('motion')"></script>
 </head>
 <body>
-<a class="skip" href="#main">{{t.skip}}</a>
-<header class="top wrap">
-  <a class="mark" href="#main">nihon<b>-go-fsrs</b></a>
-  <nav aria-label="{{t.nav.label}}">
-    <a class="wide" href="#loop">{{t.nav.loop}}</a>
-    <a class="wide" href="#run">{{t.nav.run}}</a>
-    <a href="{{t.nav.other_href}}" hreflang="{{t.nav.other_lang}}" lang="{{t.nav.other_lang}}">{{t.nav.other}}</a>
-    <a href="{{v.repo}}">GitHub</a>
-  </nav>
-</header>
-
+{{v.header}}
 <main id="main">
 <section class="hero" data-hero>
   <div class="wrap hero-top">
@@ -71,7 +46,7 @@
     <p class="intro rise">{{t.loop.intro}}</p>
     <ol class="deck">
       <li class="scene book">
-        <div class="say"><h3>{{t.loop.book.title}}</h3><p>{{t.loop.book.text}}</p><p class="more"><a href="{{v.docs}}courses.md">{{t.loop.book.link}}</a></p></div>
+        <div class="say"><h3>{{t.loop.book.title}}</h3><p>{{t.loop.book.text}}</p><p class="more"><a href="{{v.docs}}courses/">{{t.loop.book.link}}</a></p></div>
         <div class="fig" aria-hidden="true">
           <pre class="file">book,lesson,ja,kana,zh
 My Notes,1,駅,えき,車站
@@ -85,7 +60,7 @@ My Notes,1,電車,でんしゃ,電車</pre>
         </div>
       </li>
       <li class="scene drill">
-        <div class="say"><h3>{{t.loop.drill.title}}</h3><p>{{t.loop.drill.text}}</p><p class="more"><a href="{{v.docs}}features.md#drills">{{t.loop.drill.link}}</a></p></div>
+        <div class="say"><h3>{{t.loop.drill.title}}</h3><p>{{t.loop.drill.text}}</p><p class="more"><a href="{{v.docs}}features/#drills">{{t.loop.drill.link}}</a></p></div>
         <div class="fig" aria-hidden="true">
           <p class="ask" lang="ja">切符</p>
           <div class="opts" lang="ja"><span>えき</span><span class="right">きっぷ</span><span>でんしゃ</span><span>ちず</span></div>
@@ -93,7 +68,7 @@ My Notes,1,電車,でんしゃ,電車</pre>
         </div>
       </li>
       <li class="scene talk">
-        <div class="say"><h3>{{t.loop.talk.title}}</h3><p>{{t.loop.talk.text}}</p><p class="more"><a href="{{v.docs}}features.md#ai-features">{{t.loop.talk.link}}</a></p></div>
+        <div class="say"><h3>{{t.loop.talk.title}}</h3><p>{{t.loop.talk.text}}</p><p class="more"><a href="{{v.docs}}features/#ai-features">{{t.loop.talk.link}}</a></p></div>
         <div class="fig" aria-hidden="true">
           <p class="bubble them" lang="ja">どこへ行きますか。</p>
           <p class="bubble me" lang="ja">京都を行きます。</p>
@@ -101,7 +76,7 @@ My Notes,1,電車,でんしゃ,電車</pre>
         </div>
       </li>
       <li class="scene back">
-        <div class="say"><h3>{{t.loop.back.title}}</h3><p>{{t.loop.back.text}}</p><p class="more"><a href="{{v.docs}}features.md#drills">{{t.loop.back.link}}</a></p></div>
+        <div class="say"><h3>{{t.loop.back.title}}</h3><p>{{t.loop.back.text}}</p><p class="more"><a href="{{v.docs}}features/#mistakes-notebook">{{t.loop.back.link}}</a></p></div>
         <div class="fig" aria-hidden="true">
           <div class="pile"><i></i><i></i><p class="saved" lang="ja">京都へ行きます。</p></div>
           <p class="cue">{{t.loop.back.cue}}</p>
@@ -181,16 +156,10 @@ My Notes,1,電車,でんしゃ,電車</pre>
       <div class="rise"><h3>{{t.data.stays}}</h3><ul><li>{{t.data.stays_db}}</li><li>{{t.data.stays_voice}}</li><li>{{t.data.stays_none}}</li></ul></div>
       <div class="rise"><h3>{{t.data.leaves}}</h3><ul><li>{{t.data.leaves_telegram}}</li><li>{{t.data.leaves_ai}}</li><li>{{t.data.leaves_speech}}</li></ul></div>
     </div>
-    <p><a href="{{v.docs}}privacy.md">{{t.data.link}}</a></p>
+    <p><a href="{{v.docs}}privacy/">{{t.data.link}}</a></p>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>{{t.foot.licence}}</p>
-    <p><a href="{{v.repo}}">GitHub</a> <a href="{{v.docs}}README.md">{{t.foot.docs}}</a> <a href="{{v.repo}}/issues">{{t.foot.issues}}</a> <a href="{{v.repo}}/blob/main/THIRD_PARTY_NOTICES.md">{{t.foot.credits}}</a></p>
-  </div>
-</footer>
-</body>
+{{v.footer}}</body>
 </html>

@@ -1,0 +1,93 @@
+{
+  "getting-started": {
+    "getting-started": "9c61b78b602f",
+    "run-the-container-image": "1e7c9934e87c",
+    "build-from-source": "b69ae1000db8",
+    "development-server": "ec6bfb91ddd9",
+    "what-you-get-out-of-the-box": "987097298b0e",
+    "next-steps": "bcfb61fad144"
+  },
+  "self-hosting": {
+    "self-hosting": "7833209d2446",
+    "which-binary": "6e1467d36ac0",
+    "who-can-sign-in": "33ede66017bb",
+    "running-with-telegram": "4c20f88c522a",
+    "admin": "aed61c82e9ec",
+    "reminders": "a6728f40a7f5",
+    "ai-features": "83fb27ab9423",
+    "storage": "21cfda72ad6f",
+    "backups": "a7a79e0afa20",
+    "container-example": "ede9ac06cc90"
+  },
+  "configuration": {
+    "configuration": "b64ea5b2c33a",
+    "server-and-storage": "e73a678a7a3c",
+    "prometheus-metrics": "90b60811289d",
+    "sign-in-and-telegram": "a21cbab8fad6",
+    "ai-assistants": "05a96caa480b",
+    "ai-features": "acd27d82e04a",
+    "offline-tools": "b3d60a31da5c"
+  },
+  "features": {
+    "features": "46fd1598f19f",
+    "drills": "6627be49536f",
+    "new-items-are-shown-first": "edb647e4183c",
+    "vocabulary-directions": "dc2fbcb08f97",
+    "help-for-readers-of-chinese": "0b2886229807",
+    "ways-to-answer": "3c1fb631fc5e",
+    "word-list-and-stats": "912de06f1b57",
+    "milestones-and-the-look-back": "f501017d7534",
+    "mistakes-notebook": "f0e86e7cdd3a",
+    "mock-test": "e4cbc53ae080",
+    "audio": "93150bb8aa23",
+    "daily-plan": "7670bd2621cf",
+    "short-session": "df056d1edeac",
+    "reading-and-shadowing": "92059e0041c9",
+    "ai-features": "cdf2548c29cb",
+    "reminders": "a9418fcbad3c",
+    "interface-languages": "f75b95c17edf",
+    "telegram-mini-app": "ab8b8e0e1a77"
+  },
+  "agents": {
+    "ai-assistants": "68362e5a65d9",
+    "what-an-assistant-can-read": "803da4f01943",
+    "suggesting-cards": "62ac02484f5b",
+    "connecting-an-app-with-sign-in": "1de3f01f6808",
+    "connecting-a-tool-with-a-personal-token": "06b6be67a28b",
+    "what-the-server-keeps": "d3ad27d4fe18"
+  },
+  "courses": {
+    "textbook-courses": "f6ee5f418425",
+    "importing": "00818ac8cd20",
+    "file-formats": "c6fc607dc1f5",
+    "one-lesson": "c71fff5472f6",
+    "a-whole-book": "5a9f07cba46c",
+    "several-lessons": "9cd72a96dad9",
+    "csv-or-tsv": "28c80920c8bb",
+    "fields": "34a2cd9ab3d4",
+    "volumes-of-one-series": "bfc3e0972a95",
+    "textbook-map": "1d11e3f2b848",
+    "lesson-dialogue": "4d93d4692c3f",
+    "end-of-lesson-check": "25bc7140ac6b",
+    "drills-that-follow-the-textbook": "2550cc29a5b0",
+    "how-words-are-matched": "377252609041",
+    "textbook-grammar-rules": "42933c1bbc52"
+  },
+  "data-pack": {
+    "data-packs": "0fbb54a6a72a",
+    "pack-files": "1496c715e0f9",
+    "words": "96e40336b6ae",
+    "grammar-rules": "ac6335825ba3",
+    "audio-folder": "8a181e92709a",
+    "building-an-open-data-pack": "834380841edc",
+    "building-a-pack-from-your-own-anki-decks": "8a0f0752f64e",
+    "generating-an-audio-pack-with-voicevox-nemo": "9f17b24b5e42",
+    "kana-clips-with-voicevox": "a3be172a927c"
+  },
+  "privacy": {
+    "privacy-and-data-flow": "bf0f5ffcade8",
+    "what-the-server-stores": "272a705a3eb9",
+    "what-leaves-the-server-or-the-browser": "b6d3e8d00953",
+    "content-in-this-repository": "813f92c2aa9e"
+  }
+}

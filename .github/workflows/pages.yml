@@ -1,6 +1,6 @@
 name: Deploy website
 
-# Publishes site/ to GitHub Pages. Settings > Pages > Source must be set to
+# Publishes site/ and the pages of docs/ to GitHub Pages. Settings > Pages > Source must be set to
 # "GitHub Actions" once; until then the Configure Pages step fails and nothing
 # is published. Afterwards, run this workflow by hand or push another change.
 on:
@@ -8,8 +8,10 @@ on:
     branches: [main]
     paths:
       - "site/**"
-      - "docs/screenshots/**"
+      - "docs/**"
       - "scripts/build-site.mjs"
+      - "scripts/doc-translations.mjs"
+      - "scripts/markdown.mjs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

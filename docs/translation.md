@@ -9,6 +9,8 @@ Traditional Chinese (`zh-TW`).
 |---|---|---|
 | Web interface | `frontend/src/lib/locales/en.json`, `zh-TW.json` | [Hosted Weblate](https://hosted.weblate.org/projects/nihon-go-fsrs/), component "Web UI" |
 | Telegram bot messages | `internal/app/bot/text.go` | Pull requests only |
+| User documentation | `docs/*.md`, `docs/zh-TW/*.md` | Pull requests only |
+| Website | `site/locales/en.json`, `zh-TW.json` | Pull requests only |
 | Server error messages | Go handlers in `internal/app/webapp` | Pull requests only |
 | Built-in word meanings (`Simple` in Chinese, `SimpleEN` in English) | `internal/domain/starter_words.go` | Pull requests only |
 
@@ -35,6 +37,41 @@ request before merging.
 Add the key to both `en.json` and `zh-TW.json`, keep the keys sorted, and run
 `task frontend`. If you cannot write the Chinese text, open the pull request
 with your best attempt and say so; it can be corrected on Weblate.
+
+## Documentation
+
+The pages the [website](website.md) shows are English in `docs/` and Traditional
+Chinese under the same file names in `docs/zh-TW/`. After changing an English
+page:
+
+1. Update the same sections of the Chinese page. A page and its translation have
+   the same headings in the same order, because the website gives both the
+   English anchors.
+2. Run `task docs-translated -- features`, with the names of the pages you
+   changed. It records in `docs/zh-TW/sources.json` which English text each
+   Chinese section now matches. Run it too when an English edit needs no change
+   in the Chinese, such as a typo.
+
+`task site` and CI list every English section that changed since then. Until it is
+settled, the Chinese page on the website says that the English one is newer.
+If you cannot write the Chinese text, open the pull request with your best attempt
+and say so.
+
+How to write the Chinese:
+
+- Use the wording of Taiwan, not of mainland China: 伺服器, 資料庫, 設定, 預設 and
+  程式, not 服務器, 數據庫, 設置, 默認 and 程序.
+  [OpenCC](https://github.com/longbridge/opencc) is a useful check: convert the
+  page to simplified with `tw2s` and back with `s2twp`, and look at every
+  difference. Do not paste its output, since it also changes correct words, such
+  as 文件 into 檔案.
+- Call things what the interface calls them in `zh-TW.json`, such as 錯誤本, 跟讀,
+  情境對話 and 資料包.
+- Keep each paragraph and list item on one line. A line break inside a Chinese
+  sentence shows as a space, and the website build refuses it.
+- Keep punctuation outside bold text, as in `**新文法**。`. GitHub shows the
+  asterisks otherwise, and the build refuses that too.
+- Leave flags, commands, file names and Japanese examples as they are.
 
 ## Adding a language
 
