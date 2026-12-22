@@ -328,6 +328,7 @@
   "home.day.pace": "依今天的答題速度估算",
   "home.day.practice": "基礎練習",
   "home.day.review": "到期複習",
+  "home.day.reviewBacklog": "{count} 張到期，短練習會先多複習一些",
   "home.day.reviewBatch": "複習 {count} 題",
   "home.day.reviewClear": "沒有到期的卡片",
   "home.day.reviewLeft": "{count} 張到期",

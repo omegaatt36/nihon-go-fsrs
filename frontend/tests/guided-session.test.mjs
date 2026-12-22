@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SESSION_QUESTIONS, SESSION_REVIEWS, guideTotals, isGuide, planSession, planTimedSession, recordStep, soFar } from '../src/lib/guided-session.ts';
+import { REVIEW_BACKLOG, SESSION_QUESTIONS, guideTotals, isGuide, planSession, planTimedSession, recordStep, soFar } from '../src/lib/guided-session.ts';
 
 const lessonDay = [
   { name: 'Words', href: '/ui/quiz?kind=vocab', left: 5 },
@@ -10,14 +10,25 @@ const lessonDay = [
   { name: 'Review', href: '/ui/quiz?kind=due', left: 40, review: true },
 ];
 
-test('a short session keeps plan order and takes only a slice of the due reviews', () => {
-  const steps = planSession(lessonDay);
-  assert.deepEqual(steps.map((s) => [s.name, s.count]), [['Words', 5], ['Grammar', 3], ['Sentences', 3], ['Order', 3], ['Review', SESSION_REVIEWS]]);
-  assert.ok(steps.reduce((sum, s) => sum + s.count, 0) <= SESSION_QUESTIONS);
+const withReviews = (left) => lessonDay.map((step) => step.review ? { ...step, left } : step);
+
+test('a short session reviews first, then keeps plan order for the new steps', () => {
+  const steps = planSession(withReviews(8));
+  assert.deepEqual(steps.map((s) => [s.name, s.count]), [['Review', 8], ['Words', 5], ['Grammar', 3], ['Sentences', 3], ['Order', 1]]);
+  assert.equal(steps.reduce((sum, s) => sum + s.count, 0), SESSION_QUESTIONS);
+});
+
+test('due reviews take half a session, or three quarters of a backlog', () => {
+  assert.deepEqual(planSession(withReviews(REVIEW_BACKLOG - 1)).map((s) => [s.name, s.count]), [['Review', 10], ['Words', 5], ['Grammar', 3], ['Sentences', 2]]);
+  assert.deepEqual(planSession(withReviews(REVIEW_BACKLOG)).map((s) => [s.name, s.count]), [['Review', 15], ['Words', 5]]);
+});
+
+test('with no new step left the reviews take the whole session', () => {
+  assert.deepEqual(planSession([{ name: 'Words', href: '/ui/quiz', left: 0 }, { name: 'Review', href: '/ui/quiz?kind=due', left: 40, review: true }]).map((s) => s.count), [SESSION_QUESTIONS]);
 });
 
 test('steps past the session length wait for the next session', () => {
-  const steps = planSession(lessonDay, 9);
+  const steps = planSession(lessonDay.slice(0, 4), 9);
   assert.deepEqual(steps.map((s) => [s.name, s.count]), [['Words', 5], ['Grammar', 3], ['Sentences', 1]]);
 });
 
@@ -59,9 +70,9 @@ test('time choices use today’s pace or the 30-second estimate and keep the ses
   assert.equal(planSession([practice])[0].count, 5, 'time choices must not change the daily step');
 });
 
-test('a timed lesson respects the remaining work and review cap, including after resume', () => {
+test('a timed lesson respects the remaining work and review share, including after resume', () => {
   const steps = planTimedSession(lessonDay, 8, 40);
-  assert.deepEqual(steps.map(s => s.count), [5, 3, 3, 1]);
+  assert.deepEqual(steps.map(s => [s.name, s.count]), [['Review', 9], ['Words', 3]]);
   const resumed = JSON.parse(JSON.stringify({ steps, index: 1 }));
   assert.ok(isGuide(resumed));
   assert.deepEqual(resumed.steps, steps);
@@ -72,6 +83,6 @@ test('extra practice follows a short review step without duplicating reviews', (
   const practice = { name: 'Practice', href: '/ui/quiz?kind=kana' };
   const review = { name: 'Review', href: '/ui/quiz?kind=due', left: 12, review: true };
   const steps = planTimedSession([review], 3, 30, practice);
-  assert.deepEqual(steps.map(s => [s.href, s.count]), [[review.href, SESSION_REVIEWS], [practice.href, 1]]);
-  assert.deepEqual(planTimedSession([review], 3, 60, practice).map(s => s.count), [3]);
+  assert.deepEqual(steps.map(s => [s.href, s.count]), [[review.href, 3], [practice.href, 3]]);
+  assert.deepEqual(planTimedSession([review], 3, 60, practice).map(s => s.count), [2, 1]);
 });

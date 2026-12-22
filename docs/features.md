@@ -158,17 +158,20 @@ never ends it, and no reminder or message mentions a run that ended.
 
 When the plan's next step is a drill, the main button starts a short
 session. It runs the plan's open drill steps one after another without a stop
-on the home page: with a textbook, the lesson's words, grammar, sentences and
-word order, then up to five due reviews. A session asks at most 20 first
+on the home page: due reviews first, then, with a textbook, the lesson's
+words, grammar, sentences and word order. A session asks at most 20 first
 attempts, so a beginner finishes in a few minutes; a step that does not fit
-waits for the next session. The question screen names the step, such as
+waits for the next session. While new steps wait, due reviews take up to half
+the session, and from 30 due cards on up to three quarters, so a backlog
+shrinks before more new items come in; with no new step left they take the
+whole session. A lesson day lists its review step first too. The question screen names the step, such as
 "Step 2 of 4: Grammar". A step with nothing to ask when it comes up is passed
 over.
 
 On the home page, you can choose 3, 8 or 15 minutes before you start.
 The app estimates the question count from today's pace. Until it has enough
-answers, it uses 30 seconds per question. The estimate includes up to five
-due reviews and up to 20 questions in total. A short lesson can finish sooner.
+answers, it uses 30 seconds per question. Due reviews take the same share of
+the shorter session, and it asks up to 20 questions in total. A short lesson can finish sooner.
 Without a textbook, a timed session can include extra practice after the
 daily goal. Tap the selected time again to return to the original plan.
 The choice sets no timer and does not change the daily goal or FSRS.
