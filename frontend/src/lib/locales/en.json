@@ -328,6 +328,7 @@
   "home.day.pace": "Based on your pace today",
   "home.day.practice": "Practice",
   "home.day.review": "Due reviews",
+  "home.day.reviewBacklog": "{count} cards due, so a short session reviews more first",
   "home.day.reviewBatch": "Review {count}",
   "home.day.reviewClear": "Nothing due",
   "home.day.reviewLeft": "{count} cards due",
