@@ -32,6 +32,7 @@
   that plan.
 - [Translation](translation.md): Weblate and interface strings.
 - [Releasing](releasing.md): how versions and container images are published.
+- [Website](website.md): the introduction page on GitHub Pages.
 - [Frontend design system](../frontend/DESIGN.md).
 
 ## Keeping these pages true

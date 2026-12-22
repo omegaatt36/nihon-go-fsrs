@@ -96,6 +96,36 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # Builds the website (site/) and opens it in the runner's Chrome.
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: Build website
+        run: node scripts/build-site.mjs tmp/site
+
+      - name: Website acceptance
+        run: node scripts/site-acceptance.mjs tmp/site tmp/site-screenshots
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+
+      - name: Upload website screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-screenshots
+          path: tmp/site-screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+
   lint:
     runs-on: ubuntu-24.04
     env:

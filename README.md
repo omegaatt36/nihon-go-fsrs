@@ -5,6 +5,9 @@ A self-hosted Japanese study app for beginners. It schedules every drill with
 Mini App or a plain local web app, and ships as one static Go binary with the
 web frontend embedded and a single SQLite file for progress.
 
+[Website](https://omegaatt36.github.io/nihon-go-fsrs/) ·
+[繁體中文網站](https://omegaatt36.github.io/nihon-go-fsrs/zh-TW/)
+
 ## Why
 
 Most beginners already follow a textbook. nihon-go-fsrs is built around a loop
@@ -97,6 +100,7 @@ To build from source, or to run it with Telegram, see
 | [Privacy and data flow](docs/privacy.md) | What is stored and what leaves the server |
 | [Architecture](docs/architecture.md) | Packages, scheduling, storage, and the planned upstream split |
 | [Translation](docs/translation.md) | Weblate and interface strings |
+| [Website](docs/website.md) | The introduction page on GitHub Pages |
 | [Releasing](docs/releasing.md) | How versions and container images are published |
 
 Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first.
