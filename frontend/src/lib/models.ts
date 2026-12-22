@@ -799,6 +799,20 @@ export interface CourseSummary {
   Lessons: number;
   Entries: number;
   Matched: number;
+  /** Each lesson's cell on the textbook's map, in lesson order. */
+  Map: LessonMapCell[] | null;
+  /** Lessons whose State is done. */
+  Done: number;
+}
+
+/** One lesson on a textbook's map; done follows the lesson milestone's rule. */
+export interface LessonMapCell {
+  Number: number;
+  Title: string;
+  Words: number;
+  Known: number;
+  State: 'done' | 'started' | 'ahead';
+  Current: boolean;
 }
 
 export interface CoursesData {
