@@ -20,7 +20,7 @@ import (
 
 // coursesView lists the learner's imported textbooks and holds the import form.
 type coursesView struct {
-	Courses []domain.CourseSummary
+	Courses []courseSummaryView
 	// Error explains why an import was refused; Data echoes the pasted text so
 	// the learner can fix it in place.
 	Error string
@@ -145,12 +145,20 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 			}
 		}
 	}
-	for i, c := range courses {
+	maps := h.courseMaps(r.Context(), userID, full)
+	v.Courses = make([]courseSummaryView, 0, len(courses))
+	for _, c := range courses {
 		if n, ok := drillable[c.ID]; ok {
-			courses[i].Matched = n
+			c.Matched = n
 		}
+		sv := courseSummaryView{CourseSummary: c, Map: maps[c.ID]}
+		for _, cell := range sv.Map {
+			if cell.State == lessonDone {
+				sv.Done++
+			}
+		}
+		v.Courses = append(v.Courses, sv)
 	}
-	v.Courses = courses
 	v.Guest = userID < 0
 	if err := h.render(w, r, "courses", v); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render courses", "error", err)

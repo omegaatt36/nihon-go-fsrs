@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
+  import type { MessageKey } from '../i18n';
   import type { CoursesData } from '../models';
 
   let { data }: { data: CoursesData } = $props();
@@ -54,6 +55,17 @@
       <span class="word-meta">
         <small class="muted">{app.t('courses.meta', { lessons: course.Lessons, entries: course.Entries, matched: course.Matched, current: course.CurrentLesson })}</small>
       </span>
+      {#if course.Map?.length}
+        <span class="map-head"><small>{app.t('courses.map.summary', { done: course.Done, total: course.Map.length })}</small></span>
+        <span class="map" role="list" aria-label={app.t('courses.map.aria', { title: course.Title })}>
+          {#each course.Map as cell}
+            <span role="listitem" class="cell {cell.State}" class:current={cell.Current}
+              style:--known={cell.Words ? cell.Known / cell.Words : 0}
+              aria-label={app.t('courses.map.cell', { lesson: cell.Number, state: app.t(`courses.map.state.${cell.State}` as MessageKey), known: cell.Known, words: cell.Words }) + (cell.Current ? app.t('courses.map.currentSuffix') : '')}
+              title={cell.Title || undefined}>{cell.State === 'done' ? '✓' : cell.Number}</span>
+          {/each}
+        </span>
+      {/if}
     </button>
   {:else}
     <p class="muted">{app.t('courses.empty')}</p>
@@ -88,3 +100,12 @@
   <h3>TSV</h3>
   <pre class="code">{tableExample('\t')}</pre>
 </details>
+
+<style>
+  .map-head { display: flex; justify-content: space-between; color: var(--ink-2); }
+  .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr)); gap: var(--space-1); }
+  .cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-control); font-size: var(--text-caption); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--surface-2); }
+  .cell.started { background: linear-gradient(to top, var(--accent-soft) calc(var(--known) * 100%), var(--surface-2) 0); color: inherit; }
+  .cell.done { background: var(--good-soft); color: var(--good); }
+  .cell.current { outline: 2px solid var(--accent); outline-offset: -2px; color: inherit; }
+</style>

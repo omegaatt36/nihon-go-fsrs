@@ -174,6 +174,15 @@ The volume you are in is the one whose lesson you set most recently. Each
 volume keeps its own current lesson, so switching between volumes in
 **My Textbooks** loses nothing.
 
+## Textbook map
+
+**My Textbooks** shows a map under each book: one cell per lesson, and how
+many lessons are done. A lesson is done once its end-of-lesson check is passed
+or all its drillable words and translated example sentences are in hand, the
+same rule as the lesson milestone. A lesson with some of its words mastered or
+marked known fills up with them; the others wait. The book's current lesson
+is outlined.
+
 ## Lesson dialogue
 
 A lesson with a `dialogue` shows it on its page in **My Textbooks**, each line
