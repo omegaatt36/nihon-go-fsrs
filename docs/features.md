@@ -29,6 +29,13 @@ the word first: its writing, reading, meaning, example and audio. "Got it, ask
 me" then asks the question as usual, graded as usual. Words seen before, and
 every due review, are asked straight away.
 
+**N5 grammar**, a link at the foot of the home page, lists the 34 built-in
+points with their pattern and original explanation, up to two of the pack's
+sentences for each with their Tatoeba number, and whether you have practised
+or mastered the point. A search box filters them by pattern or meaning.
+"Practise this point" asks three questions of that point; a point without
+pack sentences cannot be practised yet.
+
 **Reading first** is a vocabulary direction for learners who already read
 Chinese characters. A word with kanji asks for its reading, which can be typed
 in romaji; a word written only in kana asks for its meaning. Each word is only
