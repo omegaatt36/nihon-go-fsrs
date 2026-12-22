@@ -33,6 +33,9 @@ type vocabQuizView struct {
 	// First is set when the learner has never answered the word in any
 	// direction, so the app shows the word before it asks.
 	First bool
+	// Recall is set when a well-known reading is typed although the learner
+	// answers this drill by choice; see recallTyped.
+	Recall bool
 }
 
 // The pre-answer clip pronounces the word, so it leaks the answer unless the prompt is the
@@ -93,9 +96,11 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		return
 	}
 
-	tmpl := "vocab_quiz"
+	tmpl, recall := "vocab_quiz", false
 	if input == InputType && vocabTypeSupported(wq.Direction) {
 		tmpl = "type_vocab"
+	} else if h.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
+		tmpl, recall = "type_vocab", true
 	}
 	// By shape, the next question keeps the mode and the learner's input
 	// choice, even when this one asks a meaning and so offers choices.
@@ -117,6 +122,7 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		StemOnly:    wq.StemOnly,
 		PromptAudio: promptAudioAllowed(wq.Direction),
 		First:       h.neverAnswered(r.Context(), userID, domain.ItemVocab, wq.Word.ItemKey()),
+		Recall:      recall,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -299,9 +305,11 @@ func (h *Handler) askVocab(w http.ResponseWriter, r *http.Request, userID int64,
 		h.renderDueUnavailable(w, r)
 		return
 	}
-	tmpl := "vocab_quiz"
+	tmpl, recall := "vocab_quiz", false
 	if h.loadDrillInputs(r, userID).typed(domain.ItemVocab, string(wq.Direction)) {
 		tmpl = "type_vocab"
+	} else if h.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
+		tmpl, recall = "type_vocab", true
 	}
 	if err := h.render(w, r, tmpl, vocabQuizView{
 		Direction:    wq.Direction,
@@ -316,6 +324,7 @@ func (h *Handler) askVocab(w http.ResponseWriter, r *http.Request, userID int64,
 		StemOnly:     wq.StemOnly,
 		PromptAudio:  promptAudioAllowed(wq.Direction),
 		FromDueQueue: queue,
+		Recall:       recall,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (vocab)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
