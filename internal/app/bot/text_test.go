@@ -3,6 +3,7 @@ package telegrambot
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -39,8 +40,8 @@ func TestBotTextsAreComplete(t *testing.T) {
 		fields := map[string]string{
 			"OpenButton": text.OpenButton, "Welcome": text.Welcome, "TapButton": text.TapButton,
 			"NotAllowed": text.NotAllowed, "OTPCooldown": text.OTPCooldown, "OTPFailed": text.OTPFailed,
-			"LoginCode": text.LoginCode, "LoginUsed": text.LoginUsed, "Reminder": text.Reminder,
-			"ShadowReminder": text.ShadowReminder, "CmdStart": text.CmdStart, "CmdOTP": text.CmdOTP,
+			"LoginCode": text.LoginCode, "LoginUsed": text.LoginUsed, "CmdStart": text.CmdStart, "CmdOTP": text.CmdOTP,
+			"WeekOneMore": text.WeekOneMore,
 		}
 		for name, value := range fields {
 			if strings.TrimSpace(value) == "" {
@@ -50,11 +51,20 @@ func TestBotTextsAreComplete(t *testing.T) {
 		if strings.Count(text.LoginCode, "%s") != 1 {
 			t.Errorf("%s LoginCode must hold one %%s verb: %q", locale, text.LoginCode)
 		}
-		if strings.Count(text.Reminder, "%d") != 1 {
-			t.Errorf("%s Reminder must hold one %%d verb: %q", locale, text.Reminder)
+		verbs := map[string]int{"WeekSoFar": 1, "WeekReached": 1, "WeekRun": 2}
+		values := map[string]string{"WeekSoFar": text.WeekSoFar, "WeekReached": text.WeekReached, "WeekRun": text.WeekRun}
+		for i, line := range text.Reminder {
+			name := fmt.Sprintf("Reminder[%d]", i)
+			verbs[name], values[name] = 1, line
 		}
-		if strings.Count(text.ShadowReminder, "%d") != 1 {
-			t.Errorf("%s ShadowReminder must hold one %%d verb: %q", locale, text.ShadowReminder)
+		for i, line := range text.ShadowReminder {
+			name := fmt.Sprintf("ShadowReminder[%d]", i)
+			verbs[name], values[name] = 1, line
+		}
+		for name, want := range verbs {
+			if got := strings.Count(values[name], "%d"); got != want || strings.TrimSpace(values[name]) == "" {
+				t.Errorf("%s %s must hold %d %%d verbs: %q", locale, name, want, values[name])
+			}
 		}
 	}
 }
@@ -131,7 +141,7 @@ func TestReminderUsesLearnerLanguage(t *testing.T) {
 			if err := runOnce(context.Background(), deps, now); err != nil {
 				t.Fatalf("runOnce: %v", err)
 			}
-			want := strings.Replace(botTexts[tt.want].Reminder, "%d", "3", 1)
+			want := reminderMessage(botTexts[tt.want], 3, 0, now, domain.WeekStreak{}, now)
 			if sender.sent[1] != want {
 				t.Errorf("reminder = %q, want %q", sender.sent[1], want)
 			}

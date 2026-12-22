@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -788,8 +787,8 @@ func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 	}
 	en := botTexts[localeEN]
 	want := map[int64]string{
-		1: fmt.Sprintf(en.Reminder, 2),
-		2: fmt.Sprintf(en.ShadowReminder, 4),
+		1: reminderMessage(en, 2, 5, now, domain.WeekStreak{}, now),
+		2: reminderMessage(en, 0, 4, now, domain.WeekStreak{}, now),
 	}
 	for id, text := range want {
 		if sender.sent[id] != text {
@@ -811,7 +810,7 @@ func TestRunOnceLeavesDisabledDrillsOut(t *testing.T) {
 	if err := runOnce(context.Background(), deps, now); err != nil {
 		t.Fatalf("runOnce: %v", err)
 	}
-	if want := fmt.Sprintf(botTexts[localeEN].Reminder, 2); sender.sent[1] != want {
+	if want := reminderMessage(botTexts[localeEN], 2, 0, now, domain.WeekStreak{}, now); sender.sent[1] != want {
 		t.Errorf("user 1 reminder = %q, want %q", sender.sent[1], want)
 	}
 	if text, ok := sender.sent[2]; ok {

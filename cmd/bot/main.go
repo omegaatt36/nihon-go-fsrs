@@ -104,6 +104,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
 			Disabled:      quizzes.Disabled(),
+			Streak:        scheduler,
 			Dedup:         telegrambot.SQLiteDedup{Store: store},
 			Settings:      settings,
 			Preferences:   store,
