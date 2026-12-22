@@ -64,3 +64,37 @@ func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
 		t.Errorf("second question = %+v, want the point asked straight away", again)
 	}
 }
+
+func TestSentenceQuizShowsANewSentenceFirst(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	importSampleCourse(t, h)
+	const key = "私は友達に写真をもらいました。"
+	sentence := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+	order := "/ui/quiz?kind=order&focus=" + url.QueryEscape(key)
+
+	asked := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, sentence, nil)).Data
+	if asked.ItemKey != key || !asked.First || len(asked.Ruby) == 0 {
+		t.Fatalf("question = %+v, want %q shown first with its readings", asked, key)
+	}
+	form := url.Values{"kind": {"sentence"}, "key": {key}, "picked": {key}}
+	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).View; got != "sentence_result" {
+		t.Fatalf("answer view = %q, want sentence_result", got)
+	}
+	// Once answered in one drill, the sentence is no first sight in the other.
+	for _, target := range []string{sentence, order} {
+		again := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+		if again.ItemKey != key || again.First || again.Ruby != nil {
+			t.Errorf("%s: question = %+v, want it asked straight away", target, again)
+		}
+	}
+}
+
+func TestOrderQuizShowsANewSentenceFirst(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	importSampleCourse(t, h)
+	const key = "私は友達に写真をもらいました。"
+	asked := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
+	if asked.ItemKey != key || !asked.First {
+		t.Errorf("question = %+v, want %q shown first", asked, key)
+	}
+}

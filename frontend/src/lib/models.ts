@@ -333,6 +333,8 @@ export interface Question {
   First?: boolean;
   /** The lesson word drill's pronunciation, sent only with First. */
   Reading?: string;
+  /** A new textbook sentence with readings over its kanji, sent only with First. */
+  Ruby?: Segment[] | null;
   /** The textbook sentence drill's progress key: the sentence itself. */
   ItemKey?: string;
   /** The textbook lesson a sentence comes from. */

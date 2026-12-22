@@ -35,8 +35,14 @@ other sentence of the point with its translation, so the card does not show
 the sentence about to be asked. A point with only one sentence is taught
 without an example.
 
+**New textbook sentences are shown first** too. The first time a textbook
+sentence comes up in the sentence or word-order drill, before it was answered
+in either, the question screen shows it with readings over its kanji, its
+audio and its translation, then asks it. A saved correction is the learner's
+own sentence and is asked straight away.
+
 With automatic audio on, a learn card reads its item aloud as it opens: the
-word, or the grammar point's example sentence.
+word, the grammar point's example sentence, or the textbook sentence.
 
 **N5 grammar**, a link at the foot of the home page, lists the 34 built-in
 points with their pattern and original explanation, up to two of the pack's

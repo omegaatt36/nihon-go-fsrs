@@ -26,6 +26,7 @@ type orderQuizView struct {
 	NextHref string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
+	sentencePreview
 }
 
 type orderAnswerView struct {
@@ -130,10 +131,10 @@ func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID
 		renderError(w, r, http.StatusNotFound, "no sentences to arrange")
 		return
 	}
-	h.renderOrderQuestion(w, r, pool, pick, orderNextHref(scope, scoped), false)
+	h.renderOrderQuestion(w, r, userID, pool, pick, orderNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, pool []domain.CourseOrder, pick practice.OrderPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.OrderPickFunc, nextHref string, fromDueQueue bool) {
 	i := pick(pool)
 	ok := i >= 0 && i < len(pool)
 	var q practice.OrderQuestion
@@ -150,14 +151,15 @@ func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, po
 	}
 	s := q.Sentence
 	if err := h.render(w, r, "order_quiz", orderQuizView{
-		Direction:    domain.OrderArrange,
-		Prompt:       s.Meaning,
-		Answer:       s.Target,
-		Options:      q.Chunks,
-		ItemKey:      s.ItemKey(),
-		Lesson:       s.Lesson,
-		NextHref:     nextHref,
-		FromDueQueue: fromDueQueue,
+		Direction:       domain.OrderArrange,
+		Prompt:          s.Meaning,
+		Answer:          s.Target,
+		Options:         q.Chunks,
+		ItemKey:         s.ItemKey(),
+		Lesson:          s.Lesson,
+		NextHref:        nextHref,
+		FromDueQueue:    fromDueQueue,
+		sentencePreview: h.previewSentence(r.Context(), userID, s.CourseSentence, fromDueQueue),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render word-order quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -233,7 +235,7 @@ var orderDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderOrderQuestion(w, r, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
+		h.renderOrderQuestion(w, r, userID, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
