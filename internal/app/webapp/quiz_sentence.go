@@ -24,6 +24,29 @@ type sentenceQuizView struct {
 	NextHref  string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
+	sentencePreview
+}
+
+// sentencePreview shows a textbook sentence the learner has never answered,
+// in the sentence or the word-order drill, before it is asked: First is set,
+// and Ruby and Audio come only with it.
+type sentencePreview struct {
+	First bool
+	// Ruby is the sentence with dictionary readings over its kanji words.
+	Ruby  []domain.RubySegment
+	Audio string
+}
+
+// previewSentence returns the preview of s when the learner has never
+// answered it in either drill. A saved correction is the learner's own
+// sentence, so it needs none.
+func (h *Handler) previewSentence(ctx context.Context, userID int64, s domain.CourseSentence, fromDueQueue bool) sentencePreview {
+	if fromDueQueue || s.Wrong != "" ||
+		!h.neverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
+		!h.neverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
+		return sentencePreview{}
+	}
+	return sentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.catalog.ExampleAudio(s.Target)}
 }
 
 type sentenceAnswerView struct {
@@ -184,10 +207,10 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		renderError(w, r, http.StatusNotFound, "no sentences to practise")
 		return
 	}
-	h.renderSentenceQuestion(w, r, sentences, pool, pick, sentenceNextHref(scope, scoped), false)
+	h.renderSentenceQuestion(w, r, userID, sentences, pool, pick, sentenceNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, sentences learnerSentences, pool []domain.CourseSentence, pick practice.SentencePickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, pick practice.SentencePickFunc, nextHref string, fromDueQueue bool) {
 	i := pick(pool)
 	ok := i >= 0 && i < len(pool)
 	var q practice.SentenceQuestion
@@ -203,14 +226,15 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if err := h.render(w, r, "sentence_quiz", sentenceQuizView{
-		Direction:    domain.SentenceCompose,
-		Prompt:       q.Prompt,
-		Answer:       q.Answer,
-		Options:      q.Options,
-		ItemKey:      q.Sentence.ItemKey(),
-		Lesson:       q.Sentence.Lesson,
-		NextHref:     nextHref,
-		FromDueQueue: fromDueQueue,
+		Direction:       domain.SentenceCompose,
+		Prompt:          q.Prompt,
+		Answer:          q.Answer,
+		Options:         q.Options,
+		ItemKey:         q.Sentence.ItemKey(),
+		Lesson:          q.Sentence.Lesson,
+		NextHref:        nextHref,
+		FromDueQueue:    fromDueQueue,
+		sentencePreview: h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -285,7 +309,7 @@ var sentenceDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderSentenceQuestion(w, r, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
+		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)

@@ -2,7 +2,7 @@
   import { app, type Screen } from '../controller.svelte';
   import { kanaSpeech } from '../audio';
   import { isListening } from '../settings';
-  import { falseFriendNote, htmlLang, kanjiPromptMeaning, localizedCounterMeaning } from '../i18n';
+  import { falseFriendNote, htmlLang, kanjiPromptMeaning, localizedCounterMeaning, type MessageKey } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import ExplainWrong from '../components/ExplainWrong.svelte';
   import Gloss from '../components/Gloss.svelte';
@@ -54,6 +54,11 @@
   );
   const listeningBlocked = $derived(!result && listening && !app.listeningReady);
   const autoDelay = $derived(kind === 'kana' ? 900 : 2600);
+  const learnLabels = $derived<{ title: MessageKey; hint: MessageKey }>(
+    kind === 'grammar' ? { title: 'quiz.learn.grammarTitle', hint: 'quiz.learn.grammarHint' }
+      : kind === 'sentence' || kind === 'order' ? { title: 'quiz.learn.sentenceTitle', hint: kind === 'order' ? 'quiz.learn.orderHint' : 'quiz.learn.sentenceHint' }
+        : { title: 'quiz.learn.title', hint: 'quiz.learn.hint' },
+  );
 </script>
 
 {#snippet verdictBlock()}
@@ -79,7 +84,7 @@
 
   {#if app.learning && !result}
     <section class="learn" aria-labelledby="learn-title">
-      <p class="chip accent" id="learn-title">{app.t(kind === 'grammar' ? 'quiz.learn.grammarTitle' : 'quiz.learn.title')}</p>
+      <p class="chip accent" id="learn-title">{app.t(learnLabels.title)}</p>
       {#if kind === 'vocab' && q.Word}
         <WordDetail word={q.Word} />
       {:else if kind === 'grammar'}
@@ -92,6 +97,11 @@
             <p class="hint" lang={htmlLang(app.locale)}>{q.Example.ZH}</p>
           {/if}
         </div>
+      {:else if kind === 'sentence' || kind === 'order'}
+        <div class="card learn-sentence">
+          <p class="learn-example" lang={app.targetLang}>{#if q.Ruby?.length}<Ruby segments={q.Ruby} />{:else}{q.Answer}{/if} <AudioButton audio={q.Audio ?? ''} text={q.Answer} /></p>
+          <p lang={htmlLang(app.locale)}>{q.Prompt}</p>
+        </div>
       {:else}
         <div class="card learn-word">
           <p class="learn-text" lang={app.targetLang}>{q.Answer} <AudioButton text={q.Answer} /></p>
@@ -99,7 +109,7 @@
           <p lang={htmlLang(app.locale)}>{q.Prompt}</p>
         </div>
       {/if}
-      <p class="hint" lang={htmlLang(app.locale)}>{app.t(kind === 'grammar' ? 'quiz.learn.grammarHint' : 'quiz.learn.hint')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{app.t(learnLabels.hint)}</p>
       <div class="dock">
         <button class="btn primary block" onclick={() => app.learning = false}>{app.t('quiz.learn.ready')}</button>
       </div>

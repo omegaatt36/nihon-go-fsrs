@@ -10,6 +10,9 @@ test('a learn card reads the item it teaches', () => {
   const word = { Prompt: '', Answer: 'たべる', Options: [], NextHref: '', Word: { Kana: 'たべる', Audio: '' } };
   assert.deepEqual(learnClip('vocab', word), { audio: '', text: 'たべる' });
 
+  const sentence = { Prompt: '我收到了朋友的照片。', Answer: '私は友達に写真をもらいました。', Options: [], NextHref: '', Audio: '/audio/s.mp3' };
+  assert.deepEqual(learnClip('order', sentence), { audio: '/audio/s.mp3', text: '私は友達に写真をもらいました。' });
+
   const lesson = { Prompt: '老師', Answer: 'teacher', Options: [], NextHref: '' };
   assert.deepEqual(learnClip('lesson_word', lesson), { audio: '', text: 'teacher' });
 });
