@@ -79,9 +79,19 @@
 
   {#if app.learning && !result}
     <section class="learn" aria-labelledby="learn-title">
-      <p class="chip accent" id="learn-title">{app.t('quiz.learn.title')}</p>
+      <p class="chip accent" id="learn-title">{app.t(kind === 'grammar' ? 'quiz.learn.grammarTitle' : 'quiz.learn.title')}</p>
       {#if kind === 'vocab' && q.Word}
         <WordDetail word={q.Word} />
+      {:else if kind === 'grammar'}
+        <div class="card learn-grammar">
+          <p class="learn-text">{q.Title}</p>
+          {#if q.Pattern}<p class="pattern" lang="ja">{q.Pattern}</p>{/if}
+          {#if q.Note}<p>{q.Note}</p>{/if}
+          {#if q.Example}
+            <p class="learn-example" lang="ja">{q.Example.JA} <AudioButton audio={q.Example.Audio ?? ''} text={q.Example.JA} /></p>
+            <p class="hint" lang={htmlLang(app.locale)}>{q.Example.ZH}</p>
+          {/if}
+        </div>
       {:else}
         <div class="card learn-word">
           <p class="learn-text" lang={app.targetLang}>{q.Answer} <AudioButton text={q.Answer} /></p>
@@ -89,7 +99,7 @@
           <p lang={htmlLang(app.locale)}>{q.Prompt}</p>
         </div>
       {/if}
-      <p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.learn.hint')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{app.t(kind === 'grammar' ? 'quiz.learn.grammarHint' : 'quiz.learn.hint')}</p>
       <div class="dock">
         <button class="btn primary block" onclick={() => app.learning = false}>{app.t('quiz.learn.ready')}</button>
       </div>
@@ -200,4 +210,6 @@
   .learn { display: grid; gap: var(--space-2); }
   .learn .chip { justify-self: start; margin: 0; }
   .learn-text { font-size: var(--text-heading); margin: 0; }
+  .learn-grammar .pattern { font-size: var(--text-title); font-weight: 600; }
+  .learn-example { font-size: var(--text-title); }
 </style>

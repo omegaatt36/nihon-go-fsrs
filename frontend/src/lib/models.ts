@@ -329,7 +329,7 @@ export interface Question {
   StemOnly?: boolean;
   PromptAudio?: boolean;
   FromDueQueue?: boolean;
-  /** The learner has never answered this word, so it is shown before it is asked. */
+  /** The learner has never answered this item, so it is shown before it is asked. */
   First?: boolean;
   /** The lesson word drill's pronunciation, sent only with First. */
   Reading?: string;
@@ -339,6 +339,10 @@ export interface Question {
   Lesson?: number;
   /** The grammar drill's point, named above the sentence. */
   Title?: string;
+  /** The grammar drill's shape, explanation and another sentence of the point, sent only with First. */
+  Pattern?: string;
+  Note?: string;
+  Example?: { JA: string; ZH: string; Audio?: string } | null;
   /** The numbers-and-counters drill's group, counter stem, and what the counter counts. */
   Group?: string;
   Counter?: string;
