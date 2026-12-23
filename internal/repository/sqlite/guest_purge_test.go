@@ -2,6 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -73,5 +75,96 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	}
 	if days, err := s.ActivityDays(ctx, 12345); err != nil || len(days) != 1 {
 		t.Errorf("telegram user activity days = %v (err %v), want 1 kept", days, err)
+	}
+}
+
+// Every table with a user_id either loses a departed guest's rows or is
+// explained here, so docs/privacy.md stays true when a table is added.
+func TestGuestPurgeCoversEveryTable(t *testing.T) {
+	kept := map[string]string{
+		"progress":           "purged by age, which decides who has departed",
+		"sessions":           "purged when they expire",
+		"push_subscriptions": "deleted with their session",
+		"access_events":      "the admin's record of accounts",
+		"access_tokens":      "guests cannot connect AI assistants",
+		"accounts":           "guests are not accounts",
+		"card_suggestions":   "written by AI assistants, which guests cannot connect",
+		"courses":            "guests cannot import textbooks",
+		"identities":         "guests cannot link an outside account",
+		"oauth_grants":       "guests cannot connect AI assistants",
+		"sign_in_codes":      "guests cannot get a sign-in code",
+	}
+	s := openTestStore(t)
+	rows, err := s.db.QueryContext(t.Context(), `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'user_id' ORDER BY m.name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var tables []string
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			t.Fatal(err)
+		}
+		tables = append(tables, table)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(tables) < len(guestTables)+len(kept) {
+		t.Fatalf("found only %d tables with a user_id: %v", len(tables), tables)
+	}
+	for _, table := range tables {
+		if purged := slices.Contains(guestTables, table); purged == (kept[table] != "") {
+			t.Errorf("table %s: purged %v, kept for %q; want exactly one", table, purged, kept[table])
+		}
+	}
+}
+
+func TestGuestPurgeDeletesMilestonesAndReminders(t *testing.T) {
+	const departed, practising, signedIn, member = -5, -6, -7, 42
+	ctx := t.Context()
+	s := openTestStore(t)
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	users := []int64{departed, practising, signedIn, member}
+	for _, id := range users {
+		if _, err := s.ReachMilestones(ctx, id, []string{"words:10"}, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.UpsertReminderSettings(ctx, id, true, 480, "Asia/Taipei"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.MarkReminderSent(ctx, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Upsert(ctx, study.Progress{UserID: departed, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -8)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Upsert(ctx, study.Progress{UserID: practising, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -6)}); err != nil {
+		t.Fatal(err)
+	}
+	// A guest who has just arrived has settings before their first answer.
+	if err := s.PutSession(ctx, domain.Session{ID: "device", UserID: signedIn, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.AddDate(0, 0, 7)}, "hash"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DeleteGuestProgressBefore(ctx, now.AddDate(0, 0, -7)); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"milestones", "reminder_settings", "reminder_dedup"} {
+		var left []int64
+		for _, id := range users {
+			var n int
+			if err := s.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE user_id = ?`, table), id).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n > 0 {
+				left = append(left, id)
+			}
+		}
+		if want := []int64{practising, signedIn, member}; !slices.Equal(left, want) {
+			t.Errorf("%s left for %v, want only the departed guest's rows gone: %v", table, left, want)
+		}
 	}
 }

@@ -411,11 +411,33 @@ func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time)
 	return out, nil
 }
 
+// guestTables hold what a guest can store beside their progress. A new table
+// with a user_id column belongs here unless guests cannot write to it or it is
+// purged some other way; TestGuestPurgeCoversEveryTable lists those.
+var guestTables = []string{
+	"ai_usage",
+	"answer_history",
+	"answer_mistakes",
+	"answer_receipts",
+	"corrections",
+	"daily_activity",
+	"daily_plan_introductions",
+	"daily_plan_settings",
+	"learner_preferences",
+	"lesson_checks",
+	"live_sessions",
+	"milestones",
+	"reminder_dedup",
+	"reminder_settings",
+	"word_mark",
+	"word_mnemonics",
+}
+
 // DeleteGuestProgressBefore purges guest rows with negative user_id whose
-// last_seen predates before, then deletes the word marks of guest users left
-// with no progress rows. Both steps run in one transaction, so a guest is
-// never left with half its data purged. Positive Telegram user_id values are
-// never touched.
+// last_seen predates before, then everything else kept for guests who have
+// neither progress left nor a session to come back with. Both steps run in one
+// transaction, so a guest is never left with half its data purged. Positive
+// user_id values are never touched.
 func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -423,18 +445,11 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	q := s.queries.WithTx(tx)
-	if err := q.DeleteGuestProgressBefore(ctx, formatTime(before)); err != nil {
+	if err := s.queries.WithTx(tx).DeleteGuestProgressBefore(ctx, formatTime(before)); err != nil {
 		return fmt.Errorf("sqlite: delete guest progress before: %w", err)
 	}
-	if err := q.DeleteGuestWordMarks(ctx); err != nil {
-		return fmt.Errorf("sqlite: delete guest word marks: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM answer_history WHERE user_id < 0 AND user_id NOT IN (SELECT user_id FROM progress)`); err != nil {
-		return fmt.Errorf("sqlite: delete guest answer history: %w", err)
-	}
-	for _, table := range []string{"daily_activity", "daily_plan_settings", "daily_plan_introductions", "learner_preferences", "answer_receipts", "word_mnemonics", "corrections", "lesson_checks", "answer_mistakes"} {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id < 0 AND user_id NOT IN (SELECT user_id FROM progress)`); err != nil {
+	for _, table := range guestTables {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id < 0 AND user_id NOT IN (SELECT user_id FROM progress) AND user_id NOT IN (SELECT user_id FROM sessions)`); err != nil {
 			return fmt.Errorf("sqlite: delete guest %s: %w", table, err)
 		}
 	}

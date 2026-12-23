@@ -148,15 +148,6 @@ SELECT item_key, mark
 FROM word_mark
 WHERE user_id = ?;
 
--- Runs in the same transaction as DeleteGuestProgressBefore, after it, so a
--- guest whose progress was fully purged loses its marks too. Guests with any
--- surviving (fresh) progress keep their marks; positive user_id values are
--- never touched.
--- name: DeleteGuestWordMarks :exec
-DELETE FROM word_mark
-WHERE user_id < 0
-  AND user_id NOT IN (SELECT user_id FROM progress);
-
 -- name: KnownUsers :many
 SELECT DISTINCT user_id
 FROM progress

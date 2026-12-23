@@ -54,21 +54,6 @@ func (q *Queries) DeleteGuestProgressBefore(ctx context.Context, lastSeen string
 	return err
 }
 
-const deleteGuestWordMarks = `-- name: DeleteGuestWordMarks :exec
-DELETE FROM word_mark
-WHERE user_id < 0
-  AND user_id NOT IN (SELECT user_id FROM progress)
-`
-
-// Runs in the same transaction as DeleteGuestProgressBefore, after it, so a
-// guest whose progress was fully purged loses its marks too. Guests with any
-// surviving (fresh) progress keep their marks; positive user_id values are
-// never touched.
-func (q *Queries) DeleteGuestWordMarks(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, deleteGuestWordMarks)
-	return err
-}
-
 const deleteWordMark = `-- name: DeleteWordMark :exec
 DELETE FROM word_mark
 WHERE user_id = ? AND item_key = ?
