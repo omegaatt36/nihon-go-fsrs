@@ -249,7 +249,7 @@ func gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
 		result.Missed = append(result.Missed, mockMissView{
 			Section: item.Section, Prompt: item.Prompt, Choice: choice, Answer: item.Answer,
 			Spelling: item.Spelling, Reading: item.Reading, Gloss: item.Gloss,
-			RetryHref: reviewRetryHref(study.ItemKind(item.Kind), item.Key, item.Direction, false),
+			RetryHref: builtinDrills[study.ItemKind(item.Kind)].retryHref(item.Key, item.Direction, false),
 		})
 	}
 	return result

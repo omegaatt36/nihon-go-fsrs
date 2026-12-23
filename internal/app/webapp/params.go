@@ -23,12 +23,12 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 		d = h.defaultDrill()
 	}
 	if d.enabled(h, w, r) {
-		h.renderParams(w, r, d.kind)
+		h.renderParams(w, r, d)
 	}
 }
 
-func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, kind study.ItemKind) {
-	if err := h.render(w, r, "params", paramsView{Kind: kind, Title: kindTitle(kind)}); err != nil {
+func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, d drill) {
+	if err := h.render(w, r, "params", paramsView{Kind: d.kind, Title: d.title}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render params", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}

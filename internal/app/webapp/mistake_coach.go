@@ -69,7 +69,7 @@ func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs dr
 			order = append(order, id)
 		}
 		g.Count++
-		href := reviewRetryHref(m.Kind, m.Key, m.Direction, inputs.typed(m.Kind, m.Direction))
+		href := h.reviewRetryHref(m.Kind, m.Key, m.Direction, inputs.typed(m.Kind, m.Direction))
 		if len(g.Items) < maxCoachItems && !slices.ContainsFunc(g.Items, func(it recurringItemView) bool { return it.RetryHref == href }) {
 			g.Items = append(g.Items, recurringItemView{Label: h.reviewLabel(m.Kind, m.Key), Expected: m.Expected, Picked: m.Picked, RetryHref: href})
 		}

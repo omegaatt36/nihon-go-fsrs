@@ -56,7 +56,7 @@ func TestOrderQuizFollowsTheReachedLesson(t *testing.T) {
 	if q.ItemKey != key || q.Lesson != 3 {
 		t.Errorf("focus question = %+v", q)
 	}
-	if href := reviewRetryHref(domain.ItemOrder, key, domain.OrderArrange, false); !strings.Contains(href, "kind=order") || !strings.Contains(href, "focus=") {
+	if href := h.reviewRetryHref(domain.ItemOrder, key, domain.OrderArrange, false); !strings.Contains(href, "kind=order") || !strings.Contains(href, "focus=") {
 		t.Errorf("retry href = %q", href)
 	}
 }

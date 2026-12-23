@@ -1,7 +1,10 @@
 // Shapes of the JSON the Go backend returns, taken from real responses. Every
 // API reply is an envelope: `view` names the screen and `data` is its model.
 
-export type Kind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'lesson_word';
+/** The drills the web app has screens and texts for. */
+export type BuiltinKind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'lesson_word';
+/** Any drill, including those a study app brings itself, which arrive in Bootstrap.Drills. */
+export type Kind = BuiltinKind | (string & {});
 
 export interface Word {
   Kanji: string;
@@ -131,8 +134,14 @@ export interface Bootstrap {
   Drills?: OfferedDrill[];
 }
 
+/** One drill; the texts come only with a drill the study app brought, as the built-in ones have theirs here. */
 export interface OfferedDrill {
   Kind: Kind;
+  Title?: string;
+  TitleEN?: string;
+  Hint?: string;
+  HintEN?: string;
+  Badge?: string;
 }
 
 /** What the deployment teaches, as the server was started with. Tags are BCP 47. */
@@ -324,6 +333,8 @@ export interface ParamsData {
 
 /** A question to answer. The server sends the superset; each drill fills its own part. */
 export interface Question {
+  /** Set by drills the study app brought, which all share one question view. */
+  Kind?: Kind;
   Mode?: string;
   Direction?: string;
   Set?: string;
@@ -349,7 +360,7 @@ export interface Question {
   First?: boolean;
   /** A well-known reading asked typed, though the learner answers this drill by choice. */
   Recall?: boolean;
-  /** The lesson word drill's pronunciation, sent only with First. */
+  /** The pronunciation of a course's word or an app's own answer, sent only with First. */
   Reading?: string;
   /** A new textbook sentence with readings over its kanji, sent only with First. */
   Ruby?: Segment[] | null;
@@ -416,7 +427,7 @@ export interface Result {
   AnswerRuby?: Segment[] | null;
   /** Text to speak when there is no recorded clip, such as a textbook sentence. */
   Speech?: string;
-  /** The lesson word drill's pronunciation as the course writes it, such as IPA. */
+  /** The answer's pronunciation as the course or the app writes it, such as IPA. */
   Reading?: string;
   /** The grammar drill's point, its shape and explanation, shown after each answer. */
   Title?: string;
@@ -1020,8 +1031,8 @@ export interface AdminAccount {
 
 export type AccessAction = 'approve' | 'decline' | 'suspend' | 'restore' | 'sign_out' | 'ai_on' | 'ai_off' | 'audio_on' | 'audio_off';
 
-export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'lesson_word_quiz'] as const;
-export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'lesson_word_result'] as const;
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'lesson_word_quiz', 'choice_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'lesson_word_result', 'choice_result'] as const;
 export type QuestionView = (typeof QUESTION_VIEWS)[number];
 export type ResultView = (typeof RESULT_VIEWS)[number];
 
@@ -1063,8 +1074,9 @@ export type Envelope =
   | { view: 'courses'; data: CoursesData }
   | { view: 'course'; data: CourseData };
 
-/** The drill a view belongs to, from the view names the server uses. */
-export function kindOfView(view: string): Kind {
+/** The drill a question belongs to: the one it names, else from the view names the server uses. */
+export function kindOfQuestion(view: string, question: Question): Kind {
+  if (question.Kind) return question.Kind;
   if (view.startsWith('lesson_word')) return 'lesson_word';
   if (view.startsWith('vocab') || view === 'type_vocab') return 'vocab';
   if (view.startsWith('verb')) return 'verb';

@@ -99,7 +99,7 @@ func (h *Handler) summaryMissedEntries(r *http.Request, inputs drillInputs) []su
 		seen[id] = struct{}{}
 		entries = append(entries, summaryEntryView{
 			Label:     h.reviewLabel(kind, key),
-			RetryHref: reviewRetryHref(kind, key, direction, inputs.typed(kind, direction)),
+			RetryHref: h.reviewRetryHref(kind, key, direction, inputs.typed(kind, direction)),
 		})
 	}
 	return entries

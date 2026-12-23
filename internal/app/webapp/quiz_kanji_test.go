@@ -75,7 +75,7 @@ func TestKanjiFocusRetryAndLabels(t *testing.T) {
 	if q.Data.ItemKey != "山" || q.Data.Set != domain.SetAllWords {
 		t.Errorf("focus question = %+v, want 山 over every level", q.Data)
 	}
-	if href := reviewRetryHref(domain.ItemKanji, "山", string(domain.KanjiWrite), false); !strings.Contains(href, "kind=kanji") || !strings.Contains(href, "direction=write") || !strings.Contains(href, "focus=") {
+	if href := h.reviewRetryHref(domain.ItemKanji, "山", string(domain.KanjiWrite), false); !strings.Contains(href, "kind=kanji") || !strings.Contains(href, "direction=write") || !strings.Contains(href, "focus=") {
 		t.Errorf("retry href = %q", href)
 	}
 	if label := h.reviewLabel(domain.ItemKanji, "山"); label != "山（サン・やま）" {

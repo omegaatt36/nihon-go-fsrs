@@ -311,7 +311,7 @@ func TestDrillTitlesReachTheLabels(t *testing.T) {
 	if !ok {
 		t.Fatalf("ui labels have type %T", appLabelsTable["ui"])
 	}
-	for kind, d := range drills {
+	for kind, d := range builtinDrills {
 		if ui[string(kind)] != d.title || d.title == "" {
 			t.Errorf("label for %s = %q, want %q", kind, ui[string(kind)], d.title)
 		}

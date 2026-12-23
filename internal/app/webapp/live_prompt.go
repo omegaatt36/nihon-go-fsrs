@@ -9,8 +9,17 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
+// kindTitle names a drill in the study log, which only lists items of the
+// built-in drills.
+func kindTitle(kind study.ItemKind) string {
+	if d, ok := builtinDrills[kind]; ok {
+		return d.title
+	}
+	return kanaDrill.title
+}
+
 func kindTitleEN(kind study.ItemKind) string {
-	if d, ok := drills[kind]; ok {
+	if d, ok := builtinDrills[kind]; ok {
 		return d.titleEN
 	}
 	return kanaDrill.titleEN

@@ -19,12 +19,13 @@ type learnerPreferencesView struct {
 }
 
 // drillInputs is the answer mode the learner saved for each drill, by kind.
+// Only built-in drills take typed answers.
 type drillInputs map[study.ItemKind]InputMode
 
 // typed reports whether a question of kind in direction asks for a typed
 // answer: the learner chose typing and the drill can take it there.
 func (i drillInputs) typed(kind study.ItemKind, direction string) bool {
-	d, ok := drills[kind]
+	d, ok := builtinDrills[kind]
 	return ok && d.typable != nil && i[kind] == InputType && d.typable(direction)
 }
 
@@ -52,7 +53,7 @@ func (h *Handler) loadDrillInputs(r *http.Request, userID int64) drillInputs {
 		return drillInputs{}
 	}
 	inputs := drillInputs{}
-	for kind, d := range drills {
+	for kind, d := range builtinDrills {
 		if d.typable != nil {
 			inputs[kind] = storedInputMode(settings[kind].Input)
 		}

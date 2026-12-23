@@ -78,7 +78,7 @@ func TestKanaScriptsKeepIndependentProgressAndDueQuestions(t *testing.T) {
 			if err != nil || len(rows) != 2 {
 				t.Fatalf("scripts merged: %+v, %v", rows, err)
 			}
-			href := reviewRetryHref(domain.ItemKana, "あ", want, false)
+			href := h.reviewRetryHref(domain.ItemKana, "あ", want, false)
 			u, err := url.Parse(href)
 			if err != nil || u.Query().Get("mode") != "katakana" || u.Query().Get("direction") != string(direction) {
 				t.Fatalf("retry href = %s, %v", href, err)

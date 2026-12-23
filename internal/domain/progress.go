@@ -18,20 +18,23 @@ const (
 	ItemVerb study.ItemKind = "verb"
 )
 
-// ItemKinds lists every drill's kind, in the order the learner sees them.
+// ItemKinds lists every built-in drill's kind, in the order the learner sees them.
 var ItemKinds = append(slices.Clone(JapaneseDrills), ItemLessonWord)
 
 // JapaneseDrills are the drills the Japanese app offers. It drills course
 // words through the vocabulary drill, so the lesson word drill is not one.
 var JapaneseDrills = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
 
-// DrillDue totals the due counts of the kinds in ItemKinds. Shadow cards are
-// left out because only the reader presents them, so counting them as reviews
-// would promise a review the mixed queue cannot start.
+// DrillDue totals the due counts of every drill, those an app brought itself
+// included. Shadow cards are left out because only the reader presents them,
+// so counting them as reviews would promise a review the mixed queue cannot
+// start.
 func DrillDue(counts map[study.ItemKind]int) int {
 	total := 0
-	for _, kind := range ItemKinds {
-		total += counts[kind]
+	for kind, n := range counts {
+		if kind != ItemShadow {
+			total += n
+		}
 	}
 	return total
 }

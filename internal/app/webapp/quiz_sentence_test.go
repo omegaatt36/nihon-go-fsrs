@@ -215,13 +215,13 @@ func TestSentenceListeningCardStaysListening(t *testing.T) {
 	const key = "陳さんは先生ですか。"
 	seedProgressDue(t, store, domain.ItemSentence, domain.SentenceListening, key, time.Now().Add(-time.Hour))
 
-	for _, path := range []string{"/ui/quiz?kind=due", reviewRetryHref(domain.ItemSentence, key, domain.SentenceListening, false)} {
+	for _, path := range []string{"/ui/quiz?kind=due", h.reviewRetryHref(domain.ItemSentence, key, domain.SentenceListening, false)} {
 		q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, path, nil)).Data
 		if q.ItemKey != key || q.Direction != domain.SentenceListening || !q.PromptAudio {
 			t.Errorf("%s asked %+v, want the sentence played", path, q)
 		}
 	}
-	if q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, reviewRetryHref(domain.ItemSentence, key, domain.SentenceCompose, false), nil)).Data; q.Direction != domain.SentenceCompose {
+	if q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, h.reviewRetryHref(domain.ItemSentence, key, domain.SentenceCompose, false), nil)).Data; q.Direction != domain.SentenceCompose {
 		t.Errorf("a translation miss is retried as %q", q.Direction)
 	}
 }

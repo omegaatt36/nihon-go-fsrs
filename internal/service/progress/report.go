@@ -72,8 +72,8 @@ func (r *Reporter) Today(ctx context.Context, userID int64, now time.Time) (Toda
 	if err != nil {
 		return Today{}, fmt.Errorf("load due counts: %w", err)
 	}
-	for _, kind := range domain.ItemKinds {
-		if n := counts[kind]; n > 0 {
+	for kind, n := range counts {
+		if n > 0 && kind != domain.ItemShadow {
 			t.Due[kind] = n
 		}
 	}

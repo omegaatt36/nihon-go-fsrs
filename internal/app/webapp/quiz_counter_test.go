@@ -54,7 +54,7 @@ func TestCounterQuizFocusAndRetry(t *testing.T) {
 	if q.Data.ItemKey != "6本" || q.Data.Answer != "ろっぽん" {
 		t.Errorf("focus question = %+v, want 6本 even outside the chosen group", q.Data)
 	}
-	if href := reviewRetryHref(domain.ItemCounter, "6本", domain.CounterRead, false); !strings.Contains(href, "kind=counter") || !strings.Contains(href, "focus=6") {
+	if href := h.reviewRetryHref(domain.ItemCounter, "6本", domain.CounterRead, false); !strings.Contains(href, "kind=counter") || !strings.Contains(href, "focus=6") {
 		t.Errorf("retry href = %q", href)
 	}
 	if label := h.reviewLabel(domain.ItemCounter, "6本"); label != "6本（ろっぽん）" {
