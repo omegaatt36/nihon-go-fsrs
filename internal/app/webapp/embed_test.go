@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -59,5 +60,53 @@ func TestEmbeddedFrontendAssetsAreServed(t *testing.T) {
 	}
 	if scripts == 0 || styles == 0 || worklets == 0 {
 		t.Fatalf("missing generated output: scripts=%d styles=%d worklets=%d", scripts, styles, worklets)
+	}
+}
+
+// A phone installs the app only when the manifest and every icon it names load
+// without a session, and an update reaches it only when the service worker is
+// revalidated.
+func TestInstallableAppFilesAreServed(t *testing.T) {
+	mux := http.NewServeMux()
+	serveFrontendAssets(mux)
+	get := func(t *testing.T, path, contentType string) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d, want 200", path, rec.Code)
+		}
+		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, contentType) {
+			t.Errorf("GET %s content type = %q, want %q", path, got, contentType)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+			t.Errorf("GET %s cache control = %q, want no-cache", path, got)
+		}
+		return rec
+	}
+
+	get(t, "/ui/service-worker.js", "text/javascript")
+	get(t, "/ui/icons/apple-touch-icon.png", "image/png")
+	var manifest struct {
+		StartURL string `json:"start_url"`
+		Scope    string `json:"scope"`
+		Display  string `json:"display"`
+		Icons    []struct {
+			Src  string `json:"src"`
+			Type string `json:"type"`
+		} `json:"icons"`
+	}
+	rec := get(t, "/ui/manifest.webmanifest", "application/manifest+json")
+	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.StartURL != "/ui/" || manifest.Scope != "/ui/" || manifest.Display != "standalone" {
+		t.Errorf("manifest = %+v, want a standalone app under /ui/", manifest)
+	}
+	if len(manifest.Icons) == 0 {
+		t.Error("manifest names no icons")
+	}
+	for _, icon := range manifest.Icons {
+		get(t, "/ui/"+icon.Src, icon.Type)
 	}
 }

@@ -375,6 +375,21 @@ the learner's choice, then Telegram's language, then the browser, and is kept
 across sessions. Built-in words show their English meaning in the English
 interface; a pack word shows the meaning the pack wrote. See [Translation](translation.md).
 
+## On the home screen
+
+Served over HTTPS, the app can be installed and then opens in a window of its
+own, like any other app.
+
+- **Android**: in Chrome, open the menu and choose **Install app** or **Add to
+  Home screen**.
+- **iPhone and iPad**: in Safari, tap **Share**, then **Add to Home Screen**.
+  Sign in first: iOS 17.2 and later copies the sign-in to the new icon once,
+  and from then on Safari and the installed app sign in separately.
+
+The installed app still needs the server, which picks the questions, grades the
+answers and keeps the progress. The device keeps a copy of the app's own files,
+so without a connection it opens and offers to try again.
+
 ## Telegram Mini App
 
 Inside Telegram the app follows the Telegram theme and uses Telegram's Back
