@@ -29,7 +29,7 @@ in memory or in the database only as long as they are valid.
 
 | Connection | When | What is sent |
 |---|---|---|
-| `telegram.org` | Every page load | The browser loads Telegram's Mini App script, also outside Telegram. |
+| `telegram.org` | Telegram opens the app | The browser loads Telegram's Mini App script. Opened in a browser, the app never contacts Telegram. |
 | Telegram Bot API | `BOT_TOKEN` is set | Bot replies, sign-in codes and reminders to learners who use the bot. |
 | Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
 | Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |

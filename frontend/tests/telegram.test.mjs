@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initTelegram, onBackground, setBackButton } from '../src/lib/telegram.ts';
+import { initTelegram, launchedByTelegram, loadTelegram, onBackground, setBackButton } from '../src/lib/telegram.ts';
 
 function shell(t) {
   const events = new Map();
@@ -64,4 +64,46 @@ test('background signals release media and foregrounding never restarts it', t =
   assert.equal(events.size, 0);
   window.dispatchEvent(new Event('pagehide'));
   assert.equal(stop.mock.callCount(), 3);
+});
+
+function page(t, { hash = '', proxy = false, storage = new Map(), outcome = 'onload' } = {}) {
+  const requested = [];
+  globalThis.window = proxy ? { TelegramWebviewProxy: {} } : {};
+  globalThis.location = { hash };
+  globalThis.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+  globalThis.document = {
+    createElement: () => ({}),
+    head: { append(script) { requested.push(script.src); queueMicrotask(() => script[outcome]()); } },
+  };
+  t.after(() => { delete globalThis.window; delete globalThis.location; delete globalThis.sessionStorage; delete globalThis.document; });
+  return { requested, storage };
+}
+
+test('a browser never requests the Telegram script', async t => {
+  const { requested } = page(t, { hash: '#section' });
+  await loadTelegram();
+  assert.deepEqual(requested, []);
+});
+
+test('a Mini App launch loads the script, and so does a reload that lost the hash', async t => {
+  const { requested, storage } = page(t, { hash: '#tgWebAppData=x&tgWebAppVersion=8.0&tgWebAppPlatform=web' });
+  await loadTelegram();
+  assert.deepEqual(requested, ['https://telegram.org/js/telegram-web-app.js']);
+  const reloaded = page(t, { storage });
+  await loadTelegram();
+  assert.equal(reloaded.requested.length, 1);
+});
+
+test('a native WebView counts as Telegram without a hash or storage', t => {
+  page(t, { proxy: true });
+  globalThis.sessionStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  assert.equal(launchedByTelegram(), true);
+  delete globalThis.window.TelegramWebviewProxy;
+  assert.equal(launchedByTelegram(), false);
+});
+
+test('an unreachable telegram.org does not keep the app from starting', async t => {
+  const { requested } = page(t, { hash: '#tgWebAppPlatform=ios', outcome: 'onerror' });
+  await loadTelegram();
+  assert.equal(requested.length, 1);
 });

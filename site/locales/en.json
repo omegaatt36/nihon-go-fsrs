@@ -86,7 +86,7 @@
   "data.stays_voice": "Shadowing recordings stay in the browser, unless you ask for AI pronunciation feedback.",
   "data.stays_none": "The app has no analytics or tracking code. Neither does this page.",
   "data.leaves": "Leaves your server or browser",
-  "data.leaves_telegram": "The app loads Telegram’s Mini App script from telegram.org, also outside Telegram.",
+  "data.leaves_telegram": "Inside Telegram, the app loads Telegram’s Mini App script from telegram.org. In a browser it does not.",
   "data.leaves_ai": "With a Gemini key, whatever you use an AI feature on is sent to Google, such as your role-play lines and the lesson dialogue behind them.",
   "data.leaves_speech": "Some browsers use an online service for their Japanese voice.",
   "data.link": "The full list of connections",

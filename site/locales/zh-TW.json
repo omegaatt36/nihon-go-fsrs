@@ -86,7 +86,7 @@
   "data.stays_voice": "跟讀錄音只留在瀏覽器，除非你使用 AI 跟讀評分。",
   "data.stays_none": "app 沒有任何分析或追蹤程式，這個網頁也沒有。",
   "data.leaves": "會離開你的伺服器或瀏覽器",
-  "data.leaves_telegram": "app 會從 telegram.org 載入 Mini App 程式，不在 Telegram 裡開也一樣。",
+  "data.leaves_telegram": "從 Telegram 開啟時，app 會從 telegram.org 載入 Mini App 程式；直接用瀏覽器開啟就不會。",
   "data.leaves_ai": "填了 Gemini 金鑰後，使用 AI 功能時的內容會傳給 Google，例如情境對話裡你寫的句子和那一課的會話。",
   "data.leaves_speech": "有些瀏覽器的日文語音會用到線上服務。",
   "data.link": "完整的連線清單",

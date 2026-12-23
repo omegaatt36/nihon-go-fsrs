@@ -102,9 +102,9 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 The frontend is a static SvelteKit app served from the binary under `/ui/`.
 Its build output is committed so the Go build needs no Node.js; CI rebuilds it
 and fails if the committed output differs. Interface strings are in
-`frontend/src/lib/locales/` ([Translation](translation.md)). Inside Telegram it
-uses the Mini App SDK; in a browser it signs in with a code, a local account or
-as a guest.
+`frontend/src/lib/locales/` ([Translation](translation.md)). When Telegram opens
+it, it loads the Mini App SDK first; in a browser it signs in with a code, a
+local account or as a guest, and contacts no other host to start.
 
 ## Toward a reusable core
 

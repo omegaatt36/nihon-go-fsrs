@@ -21,7 +21,7 @@ nihon-go-fsrs 沒有任何分析、遙測或追蹤程式。這一頁列出伺服
 
 | 連線 | 時機 | 傳送的內容 |
 |---|---|---|
-| `telegram.org` | 每次載入頁面 | 瀏覽器會載入 Telegram 的 Mini App 程式，不在 Telegram 裡開也一樣。 |
+| `telegram.org` | 從 Telegram 開啟 app | 瀏覽器會載入 Telegram 的 Mini App 程式。直接用瀏覽器開啟時，app 不會連到 Telegram。 |
 | Telegram Bot API | 設定了 `BOT_TOKEN` | bot 的回覆、登入碼，以及傳給 bot 使用者的提醒。 |
 | 閱讀來源 | 學習者打開某個來源 | 伺服器會抓取 Global Voices 日本語，以及 `reading-sources.json` 裡的來源。不會傳送學習者的資料。 |
 | Gemini API（Google） | 設定了 `GEMINI_API_KEY`，而且學習者使用 AI 功能 | 該次請求的文字：閱讀時的提問和那一句、答錯的題目和答案、弱點單字、情境對話裡的句子（課文會話的情境還包含那一課的會話），或要整理的 Live 逐字稿。跟讀評分會傳送錄音。 |
