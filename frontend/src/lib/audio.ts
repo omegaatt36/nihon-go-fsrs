@@ -40,6 +40,8 @@ export function kanaSpeech(glyph: string): string {
 export class Player {
   /** The voice browser speech uses when a line has no recorded clip. */
   voice = 'ja-JP';
+  /** False when the account may not play the server's clips, so speech reads every line. */
+  clips = true;
   private unlocked = false;
   private generation = 0;
   private speechTimer?: ReturnType<typeof setTimeout>;
@@ -64,6 +66,7 @@ export class Player {
   play(audio: string, text = '', rate = 1): void {
     this.stop();
     const generation = this.generation;
+    if (!this.clips && text) audio = '';
     const state = (status: AudioStatus) => {
       if (generation === this.generation) this.changed({ status, audio, text, rate });
     };

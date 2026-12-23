@@ -113,12 +113,16 @@ export interface Bootstrap {
   BotSignIn: boolean;
   /** Provider to sign in with, such as Google; empty when there is none. */
   ExternalSignIn: string;
+  /** Visitors may ask for an account with that provider. */
+  JoinRequests: boolean;
   LocalSignIn: boolean;
   HasSession: boolean;
   UserID?: string;
   AdminEnabled: boolean;
   LiveEnabled: boolean;
   SpeakEnabled?: boolean;
+  /** False when browser speech replaces the server's audio clips for this account. */
+  ClipsEnabled?: boolean;
   Labels: Labels;
   Kana: KanaEntry[];
   Preferences?: { Settings: unknown; Prefs: unknown } | null;
@@ -985,7 +989,28 @@ export interface AdminData {
   HasLast: boolean;
   Last?: Cycle;
   Users: { UserID: number; TotalDue: number; RemindedToday: boolean }[] | null;
+  RequestsOpen: boolean;
+  Requests: { ID: number; Email: string; EmailVerified: boolean; RequestedAt: string }[] | null;
+  Accounts: AdminAccount[] | null;
+  Events: { At: string; Action: AccessAction; UserID: string; Label: string }[] | null;
+  AccessError: string;
 }
+
+export interface AdminAccount {
+  ID: string;
+  /** Email addresses of the outside sign-ins linked to it. */
+  Labels: string[] | null;
+  Admin: boolean;
+  /** The server's settings let it in, rather than an approved request. */
+  Listed: boolean;
+  Suspended: boolean;
+  AI: boolean;
+  Audio: boolean;
+  Devices: number;
+  LastUsedAt?: string;
+}
+
+export type AccessAction = 'approve' | 'decline' | 'suspend' | 'restore' | 'sign_out' | 'ai_on' | 'ai_off' | 'audio_on' | 'audio_off';
 
 export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'lesson_word_quiz'] as const;
 export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'lesson_word_result'] as const;

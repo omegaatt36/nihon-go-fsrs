@@ -24,13 +24,21 @@
     {/each}
   </div>
   <p class="muted center">{app.t('login.subtitle')}</p>
+  {#if app.joinOutcome}
+    <p class="notice" class:good={app.joinOutcome === 'login.join.requested'} class:bad={app.joinOutcome === 'login.join.declined'} role="status">{app.t(app.joinOutcome)}</p>
+  {/if}
   {#if app.config?.LocalSignIn}
     <button class="btn primary block" disabled={app.pending} onclick={() => app.signInLocally()}>{app.t('login.localButton')}</button>
     <p class="hint center">{app.t('login.localNote')}</p>
   {/if}
   {#if app.config?.ExternalSignIn && !app.inTelegram}
-    <button class="btn block" class:primary={!app.config.LocalSignIn} disabled={app.pending} onclick={() => app.openProvider(false)}>{app.t('login.externalButton', { provider: app.config.ExternalSignIn })}</button>
-    <p class="hint center">{app.t('login.externalNote')}</p>
+    <button class="btn block" class:primary={!app.config.LocalSignIn} disabled={app.pending} onclick={() => app.openProvider('sign-in')}>{app.t('login.externalButton', { provider: app.config.ExternalSignIn })}</button>
+    {#if app.config.JoinRequests}
+      <button class="btn block" disabled={app.pending} onclick={() => app.openProvider('join')}>{app.t('login.join.button', { provider: app.config.ExternalSignIn })}</button>
+      <p class="hint center">{app.t('login.join.note')}</p>
+    {:else}
+      <p class="hint center">{app.t('login.externalNote')}</p>
+    {/if}
   {/if}
   {#if app.config?.CodeSignIn}
     <form class="card" onsubmit={submit}>

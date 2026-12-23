@@ -75,7 +75,7 @@
       </ul>
     {/if}
     {#if data.Provider && !app.inTelegram}
-      <button class="btn block" disabled={app.pending} onclick={() => app.openProvider(true)}>{app.t('devices.external.link', { provider: data.Provider })}</button>
+      <button class="btn block" disabled={app.pending} onclick={() => app.openProvider('link')}>{app.t('devices.external.link', { provider: data.Provider })}</button>
     {/if}
   </section>
 {/if}
