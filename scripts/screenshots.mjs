@@ -115,7 +115,8 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const colors = scheme => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await colors('light');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ${JSON.stringify(languages)} });
     Object.defineProperty(navigator, 'language', { configurable: true, get: () => ${JSON.stringify(languages[0])} });
@@ -183,6 +184,16 @@ try {
   await click('.track .btn');
   await waitFor('.learn .btn.primary');
   await shoot('first-day-word', ['.kicker', '.learn .btn.primary']);
+
+  // The word on the website's forgetting curve, being asked.
+  await goto('/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&focus=' + encodeURIComponent('始まる\tはじまる'));
+  await waitFor('.learn .btn.primary');
+  await click('.learn .btn.primary');
+  await waitFor('.opt');
+  await shoot('ask');
+  await colors('dark');
+  await shoot('ask-dark');
+  await colors('light');
 
   // A missed word whose answer is written in kanji shows its reading.
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');

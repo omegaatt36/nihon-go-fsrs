@@ -52,7 +52,8 @@ summary as `docs.<name>` in `site/locales/`.
   comes from `docs/screenshots/`. `task screenshots` takes the `first-day-*` and `tour-*`
   ones, cut to the part the text is about. The numbered dots on the `tour-*` ones are
   drawn by the script and explained by the numbered list under the picture. Copy
-  both languages when the app changes.
+  both languages when the app changes. `ask` and `ask-dark` are the phone at the top
+  of the introduction page, asking for the word on its forgetting curve.
 - The pages follow `main`, so they can describe a change before it is released.
 
 ## Publishing
