@@ -566,10 +566,10 @@ func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domai
 }
 
 // learnedSentences reports whether the learner has learned a course example
-// sentence, by item key, in the sentence drill. A history that cannot load
+// sentence, by item key, from its translation. A history that cannot load
 // counts none learned.
 func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key string) bool {
-	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemSentence)
+	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load learned course sentences", "error", err)
 	}

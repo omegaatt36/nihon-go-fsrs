@@ -65,6 +65,12 @@ WHERE user_id = ? AND item_kind = ?
 GROUP BY item_key
 HAVING MIN(state) = 2 AND MAX(state) = 2;
 
+-- name: LearnedItemKeysIn :many
+-- Items in the review state (2) in one direction, whatever their others are in.
+SELECT item_key
+FROM progress
+WHERE user_id = ? AND item_kind = ? AND direction = ? AND state = 2;
+
 -- name: ItemProgressRows :many
 -- Every direction's progress row for one item, for the browse detail page's
 -- per-direction progress table.

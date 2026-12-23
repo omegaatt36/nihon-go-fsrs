@@ -10,6 +10,7 @@
   const s = app.settings;
   const typable = $derived(canType(data.Kind, data.Kind === 'vocab' ? s.vocab.direction : data.Kind === 'kana' ? s.kana.direction : undefined));
   const INPUTS = $derived<[string, string][]>([['choice', app.t('labels.input.choice')], ['type', app.t('labels.input.type')]]);
+  const SENTENCE_DIRECTIONS = $derived<[string, string][]>([['mixed', app.t('params.sentence.mixed')], ['zh_ja', app.t('params.sentence.compose')]]);
   const save = () => app.persistSettings();
 </script>
 
@@ -41,7 +42,9 @@
 {:else if data.Kind === 'order'}
   <p class="hint">{app.t('params.order.hint')}</p>
 {:else if data.Kind === 'sentence'}
+  <Choice legend={app.t('params.sentence.direction')} options={SENTENCE_DIRECTIONS} bind:value={s.sentence.direction} onchange={save} stacked />
   <p class="hint">{app.t('params.sentence.hint')}</p>
+  {#if s.sentence.direction === 'mixed'}<p class="hint">{app.t('params.sentence.listeningHint')}</p>{/if}
 {:else if data.Kind === 'counter'}
   <Choice legend={app.t('params.common.scope')} options={optionsOf(labels, 'cgroup')} bind:value={s.counter.group} onchange={save} />
   <p class="hint">{app.t('params.counter.hint')}</p>

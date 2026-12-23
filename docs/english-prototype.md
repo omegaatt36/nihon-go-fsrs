@@ -31,8 +31,9 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 - Two drills over the learner's courses. The lesson word drill shows a
   word's Mandarin meaning and asks for the English word among four from the
   same course, then shows its IPA and reads it aloud. The sentence drill does
-  the same for example sentences, and saved corrections become sentence cards
-  that come back through the review queue.
+  the same for example sentences, plays the learned ones for their meaning, and
+  turns saved corrections into sentence cards that come back through the review
+  queue.
 - Course import with no Japanese course checks, from the sample, the courses
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and

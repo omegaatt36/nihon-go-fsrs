@@ -41,7 +41,7 @@ import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
-import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -587,7 +587,7 @@ class App {
       const clip = learnClip(s.kind, s.data);
       if (clip.text) this.play(clip.audio, clip.text);
     } else if (s.view === 'question' && s.data.PromptAudio) {
-      const text = s.data.Word?.Kana || s.data.Glyph || '';
+      const text = s.data.Word?.Kana || s.data.Speech || s.data.Glyph || '';
       this.play(s.data.Word?.Audio || s.data.Audio || '', s.kind === 'kana' ? kanaSpeech(text) : text);
     }
   }
@@ -737,7 +737,7 @@ class App {
   }
 
   startCourseSentences(course: number, lesson: number, only = false): Promise<void> {
-    return this.start(courseSentenceHref(course, lesson, only));
+    return this.start(courseSentenceHref(this.settings, course, lesson, only));
   }
 
   startCourseGrammar(course: number, lesson: number, only = false): Promise<void> {
@@ -913,6 +913,8 @@ class App {
         if ((this.screen as Screen).view === 'summary') this.error = this.t('error.skipLimit', { count: 100 });
         return;
       }
+    } else {
+      this.sessionHref = withoutListening(this.sessionHref);
     }
     await this.next();
   }

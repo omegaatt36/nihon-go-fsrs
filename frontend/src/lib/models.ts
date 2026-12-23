@@ -336,6 +336,8 @@ export interface Question {
   Affixes?: { Prefix: string; Stem: string; Suffix: string; Reading: string };
   StemOnly?: boolean;
   PromptAudio?: boolean;
+  /** The sentence a listening question plays, to speak when Audio is empty. */
+  Speech?: string;
   FromDueQueue?: boolean;
   /** The learner has never answered this item, so it is shown before it is asked. */
   First?: boolean;
@@ -404,7 +406,7 @@ export interface Result {
   /** The adjective drill's い/な pattern key & name, shown above the forms. */
   Class?: string;
   ClassLabel?: string;
-  /** The correct answer with readings over its kanji, when it has any. */
+  /** The correct answer with readings over its kanji, when it has any; in a sentence listening result, the sentence that was played. */
   AnswerRuby?: Segment[] | null;
   /** Text to speak when there is no recorded clip, such as a textbook sentence. */
   Speech?: string;

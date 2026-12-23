@@ -96,8 +96,10 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   already-seen 15%. An empty bucket falls through to the others, and new items
   are capped per day across drills. An item already met in another direction
   starts in a new direction for free, except in a direction that rolls out
-  gradually (listening to the written word), where only ten such items start
-  each learner-local day, counted from the answer history.
+  gradually (listening to a word or a textbook sentence), where only ten such
+  items start each learner-local day, counted from the answer history.
+- A textbook sentence starts in listening once its translation card is in
+  review, and only that card decides whether the sentence counts as learned.
 - Answers go through `practice.Scheduler.RecordAnswer`, which is also how the
   Live review writes to the schedule. Saved role-play and Live corrections
   are stored on their own and drilled by the sentence drill.
@@ -141,8 +143,8 @@ language changes the scheduler only through `study.Policy`: which kinds take
 word marks and how much a weak mark weighs, which kinds introduce new items
 in pool order, which directions start a few a day and which kinds rate
 themselves. `practice.Scheduler` wraps it with the Japanese policy (marks on
-vocabulary, kana in table order, listening to a word rolling out ten a day,
-shadowing self-rated) and keeps the drill pickers and progress reads.
+vocabulary, kana in table order, listening to words and sentences rolling out
+ten a day, shadowing self-rated) and keeps the drill pickers and progress reads.
 Each app names its own drill kinds: `domain` declares the Japanese ones in
 `domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
 which asks a course's own words in any study language.

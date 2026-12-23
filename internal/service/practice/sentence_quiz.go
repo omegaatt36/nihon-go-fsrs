@@ -3,6 +3,7 @@ package practice
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -13,17 +14,36 @@ import (
 )
 
 // SentenceQuestion asks for the Japanese sentence that says a textbook
-// translation. Options are Japanese sentences from the same course.
+// translation, or for the translation of a sentence that is played. Options
+// come from the same course.
 type SentenceQuestion struct {
 	Sentence domain.CourseSentence
-	Prompt   string
-	Answer   string
-	Options  []string
+	// Prompt is the translation, or the sentence to play.
+	Prompt  string
+	Answer  string
+	Options []string
 }
 
 // SentencePicker asks the scheduler which sentence to quiz next.
 func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseSentence] {
 	return poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
+}
+
+// ListeningPicker asks the scheduler which sentence to play next, among those
+// learned from their translation: a sentence the learner cannot read yet is
+// not one to catch by ear.
+func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseSentence] {
+	return func(pool []domain.CourseSentence) (int, error) {
+		learned, err := s.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
+		if err != nil {
+			return -1, fmt.Errorf("load learned sentences: %w", err)
+		}
+		keep := func(c domain.CourseSentence) bool {
+			_, ok := learned[c.ItemKey()]
+			return ok
+		}
+		return onlyPick(keep, poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceListening, now))(pool)
+	}
 }
 
 // sentenceShortlist is how many of the most similar sentences the three
@@ -39,13 +59,22 @@ const sentenceShortlist = 6
 // which nouns appear. ok is false when there are fewer than three usable
 // distractors.
 func GenerateSentence(answer domain.CourseSentence, course []domain.CourseSentence) (SentenceQuestion, bool) {
-	distractors := sentenceDistractors(answer, course)
-	if len(distractors) < distractorCount {
-		return SentenceQuestion{}, false
+	target := func(c domain.CourseSentence) string { return c.Target }
+	var wrong []string
+	if core := sentenceCore(answer.Wrong); core != "" && core != sentenceCore(answer.Target) {
+		wrong = append(wrong, answer.Wrong)
 	}
-	options := append(distractors[:distractorCount:distractorCount], answer.Target)
-	shuffleStrings(options)
-	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, true
+	options, ok := sentenceOptions(answer, course, target, wrong...)
+	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, ok
+}
+
+// GenerateListening builds a question that plays answer and asks for its
+// translation. The other options are the translations of the sentences
+// GenerateSentence would offer, so similar sounds have to be told apart.
+func GenerateListening(answer domain.CourseSentence, course []domain.CourseSentence) (SentenceQuestion, bool) {
+	meaning := func(c domain.CourseSentence) string { return c.Meaning }
+	options, ok := sentenceOptions(answer, course, meaning)
+	return SentenceQuestion{Sentence: answer, Prompt: answer.Target, Answer: answer.Meaning, Options: options}, ok
 }
 
 type scoredSentence struct {
@@ -53,34 +82,40 @@ type scoredSentence struct {
 	score float64
 }
 
-func sentenceDistractors(answer domain.CourseSentence, course []domain.CourseSentence) []string {
+// sentenceOptions shuffles answer's text among three distractors: those given,
+// then the texts of course's other sentences. ok is false when there are too few.
+func sentenceOptions(answer domain.CourseSentence, course []domain.CourseSentence, text func(domain.CourseSentence) string, distractors ...string) ([]string, bool) {
 	target := sentenceCore(answer.Target)
-	seen := map[string]bool{target: true}
-	var out []string
-	if wrong := sentenceCore(answer.Wrong); wrong != "" && !seen[wrong] {
-		seen[wrong] = true
-		out = append(out, answer.Wrong)
+	seen := map[string]bool{sentenceCore(text(answer)): true}
+	for _, d := range distractors {
+		seen[sentenceCore(d)] = true
 	}
 	var earlier, later []scoredSentence
 	for _, s := range course {
-		core := sentenceCore(s.Target)
+		core, shown := sentenceCore(s.Target), sentenceCore(text(s))
 		// A sentence with the same translation could be a correct answer too.
-		if seen[core] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
+		if core == target || seen[shown] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
 			continue
 		}
-		seen[core] = true
-		c := scoredSentence{text: s.Target, score: bigramSimilarity(target, core)}
+		seen[shown] = true
+		c := scoredSentence{text: text(s), score: bigramSimilarity(target, core)}
 		if s.Lesson <= answer.Lesson {
 			earlier = append(earlier, c)
 		} else {
 			later = append(later, c)
 		}
 	}
-	out = append(out, pickSimilar(earlier, distractorCount-len(out))...)
-	if len(out) < distractorCount {
-		out = append(out, pickSimilar(later, distractorCount-len(out))...)
+	for _, candidates := range [][]scoredSentence{earlier, later} {
+		if missing := distractorCount - len(distractors); missing > 0 {
+			distractors = append(distractors, pickSimilar(candidates, missing)...)
+		}
 	}
-	return out
+	if len(distractors) < distractorCount {
+		return nil, false
+	}
+	options := append(distractors[:distractorCount:distractorCount], text(answer))
+	shuffleStrings(options)
+	return options, true
 }
 
 // pickSimilar draws n texts at random from the sentenceShortlist most similar candidates.

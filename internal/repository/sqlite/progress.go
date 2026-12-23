@@ -166,6 +166,19 @@ func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind study.ItemKi
 	return out, nil
 }
 
+// LearnedKeysIn implements practice.ProgressRepository.
+func (s *Store) LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error) {
+	keys, err := s.queries.LearnedItemKeysIn(ctx, sqlitedb.LearnedItemKeysInParams{UserID: userID, ItemKind: string(kind), Direction: direction})
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: learned item keys in %s: %w", direction, err)
+	}
+	out := make(map[string]struct{}, len(keys))
+	for _, k := range keys {
+		out[k] = struct{}{}
+	}
+	return out, nil
+}
+
 // kindProgress loads every progress row of one kind, across all directions.
 func (s *Store) kindProgress(ctx context.Context, userID int64, kind study.ItemKind) ([]study.Progress, error) {
 	rows, err := s.queries.KindProgressRows(ctx, sqlitedb.KindProgressRowsParams{UserID: userID, ItemKind: string(kind)})

@@ -47,7 +47,7 @@
       words: back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true),
       lessonWords: courseLessonWordHref(c.ID, c.CurrentLesson, true),
       grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
-      sentences: courseSentenceHref(c.ID, c.CurrentLesson, true),
+      sentences: courseSentenceHref(app.settings, c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),
     };
     const href = step.Kind === 'rolePlay' ? '' : hrefs[step.Kind];

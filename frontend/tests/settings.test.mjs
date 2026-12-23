@@ -114,9 +114,9 @@ test('courseLessonWordHref drills a textbook scope\'s own words', () => {
 });
 
 test('courseSentenceHref drills a textbook scope\'s example sentences', () => {
-  assert.equal(courseSentenceHref(3, 2), '/ui/quiz?kind=sentence&course=3&lesson=2');
-  assert.equal(courseSentenceHref(3, 2, true), '/ui/quiz?kind=sentence&course=3&lesson=2&scope=only');
-  assert.equal(quizHref(normalizeSettings({}), 'sentence'), '/ui/quiz?kind=sentence');
+  assert.equal(courseSentenceHref(defaultSettings, 3, 2), '/ui/quiz?kind=sentence&direction=mixed&course=3&lesson=2');
+  assert.equal(courseSentenceHref(normalizeSettings({ sentence: { direction: 'zh_ja' } }), 3, 2, true), '/ui/quiz?kind=sentence&direction=zh_ja&course=3&lesson=2&scope=only');
+  assert.equal(quizHref(normalizeSettings({ sentence: {} }), 'sentence'), '/ui/quiz?kind=sentence&direction=mixed');
 });
 
 test('wordPathHref drills one level with the saved direction and leaves the settings alone', () => {

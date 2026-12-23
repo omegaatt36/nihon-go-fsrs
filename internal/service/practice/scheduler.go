@@ -21,8 +21,12 @@ var japanesePolicy = study.Policy{
 	// Kana follow the pool's table order (あいうえお before dakuon, yoon and
 	// loanword sounds) because beginners learn them in that sequence.
 	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true},
-	// Listening to a word was added after learners knew words by the hundred.
-	RolloutDirections:  map[study.ItemKind]map[string]bool{domain.ItemVocab: {string(domain.WordListeningWord): true}},
+	// Both kinds of listening were added after learners knew words and
+	// sentences by the hundred.
+	RolloutDirections: map[study.ItemKind]map[string]bool{
+		domain.ItemVocab:    {string(domain.WordListeningWord): true},
+		domain.ItemSentence: {domain.SentenceListening: true},
+	},
 	RolloutDailyStarts: 10,
 	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},
 }
@@ -134,6 +138,15 @@ func (s *Scheduler) LearnedKeys(ctx context.Context, userID int64, kind study.It
 		return nil, nil
 	}
 	return s.repo.LearnedKeys(ctx, userID, kind)
+}
+
+// LearnedKeysIn returns the ItemKeys of kind in review in one direction. A nil
+// Scheduler returns nil and no error.
+func (s *Scheduler) LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error) {
+	if s == nil || s.repo == nil {
+		return nil, nil
+	}
+	return s.repo.LearnedKeysIn(ctx, userID, kind, direction)
 }
 
 // IntroducedKeys returns the ItemKeys of kind the learner has met: answered in any

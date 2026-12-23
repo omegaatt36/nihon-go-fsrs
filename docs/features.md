@@ -20,7 +20,7 @@ example kanji to reading, and reading to meaning).
 | Particles | A sentence with one particle blanked | *Data Pack* `particles.json` |
 | Sentence cloze | A sentence with its headword blanked | *Data Pack* `cloze.json` |
 | Grammar | A sentence with a grammar point blanked, then a short explanation | 34 built-in N5 points with original English and Chinese explanations, filled with *Data Pack* sentences from `grammar-examples.json`. A pack's `grammar/*.json` adds rules for an imported textbook. |
-| Textbook sentences | A textbook sentence's translation to the Japanese sentence | Your [imported courses](courses.md), plus role-play corrections you saved |
+| Textbook sentences | A textbook sentence's translation to the Japanese sentence, or a played sentence to its translation (see below) | Your [imported courses](courses.md), plus role-play corrections you saved |
 | Word order | A translation and shuffled chunks, put back in order | Your imported courses' example sentences, cut into 3 to 7 chunks |
 
 ### New items are shown first
@@ -69,6 +69,24 @@ kanji and a recording are asked, and words that sound the same, such as 橋 and
 箸, are never options together. Words already practiced in another direction
 start here at most ten a day, so the first day does not start hundreds of
 cards and flood the reviews after it.
+
+### Textbook sentences by ear
+
+The textbook sentence drill also plays sentences: listen, then pick the
+translation among four from the same textbook. The sentence shows only with the
+result, with readings over its kanji. A sentence starts here once it is learned
+from its translation, at most ten a day, and then keeps a review schedule of its
+own. About one question in three is a played one, as long as there is a
+sentence to play.
+
+Listening comes on top. A sentence counts as understood, and a lesson as
+finished, from its translation alone, so a missed listening question never
+reopens a finished lesson.
+
+A sentence without a recording is read by browser speech. When the device can
+play neither, skip the question: it is not graded, and the rest of the round
+asks translations. The drill's settings can turn listening off, and sentences
+that already started keep their reviews.
 
 ### Help for readers of Chinese
 
