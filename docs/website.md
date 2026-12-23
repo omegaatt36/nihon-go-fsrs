@@ -45,8 +45,11 @@ its one-line summary as `docs.<name>` in `site/locales/`.
   another page into one on the website, publishes the JSON Schema, and sends the
   rest to GitHub.
 - Only the Markdown these pages need is supported: headings, paragraphs, flat
-  lists, tables, fenced code, links, code, bold and italics. The build fails on
-  anything else instead of showing it wrongly.
+  lists, tables, fenced code, links, code, bold, italics and pictures. The build
+  fails on anything else instead of showing it wrongly.
+- A picture is `![what it shows](screenshots/name.png)` in a paragraph of its own, and
+  comes from `docs/screenshots/`. `task screenshots` takes the `first-day-*` ones,
+  cut to the part the text is about; copy both languages when the app changes.
 - The pages follow `main`, so they can describe a change before it is released.
 
 ## Publishing

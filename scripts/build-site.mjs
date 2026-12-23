@@ -112,6 +112,18 @@ function linker(doc, all, values) {
   };
 }
 
+// Finds a screenshot a document shows and its size. They are taken at two pixels
+// per CSS pixel.
+function pictures(doc, values) {
+  return url => {
+    const file = posix.join(posix.dirname(doc.file), url);
+    if (!/^docs\/screenshots\/.+\.png$/.test(file)) throw new Error(`${doc.file} shows ${url}, which is not a PNG in docs/screenshots`);
+    if (!existsSync(join(root, file))) throw new Error(`${doc.file} shows missing ${file}`);
+    const png = readFileSync(join(root, file));
+    return { src: values.root + file.slice('docs/'.length), width: png.readUInt32BE(16) / 2, height: png.readUInt32BE(20) / 2 };
+  };
+}
+
 const copyButton = id => `<button type="button" class="copy" data-copy="${id}" data-done="{{t.run.copied}}" hidden>{{t.run.copy}}</button>`;
 
 function menu(all, current, values, link) {
@@ -136,7 +148,7 @@ function docPage(doc, all, strings, fill) {
     side: templates.side,
     menu: menu(all, doc, values, link),
     notice: strings.path && stale(doc.name).length ? notice : '',
-    body: renderMarkdown(doc.blocks, { ids: doc.ids, link, copy: copyButton }),
+    body: renderMarkdown(doc.blocks, { ids: doc.ids, link, picture: pictures(doc, values), copy: copyButton }),
     after: `<nav class="turn" aria-label="{{t.docs.turn}}">${turn(all[at - 1], 'prev')}${turn(all[at + 1], 'next')}</nav>\n<p class="source"><a href="${repo}/blob/main/${doc.file}">{{t.docs.source}}</a></p>`,
   };
 }
