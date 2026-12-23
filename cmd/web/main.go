@@ -73,12 +73,13 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	defer store.Close()
 	scheduler := practice.NewScheduler(store)
 
-	otpStore := otp.New()
+	var otpStore *otp.Store
 	if devMode {
 		if devUserID < 0 || !allowlist.IsAuthorized(devUserID) {
 			return fmt.Errorf("dev user ID must be non-negative and allowed")
 		}
-		if err := otp.StartDevConsole(otpStore, devUserID); err != nil {
+		otpStore = otp.New()
+		if err := otp.StartDevConsole(ctx, otpStore, devUserID); err != nil {
 			return fmt.Errorf("start dev login console: %w", err)
 		}
 	}
@@ -121,7 +122,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		BotToken:             botToken,
 		Allowlist:            allowlist,
 		OTP:                  otpStore,
-		CodeSignIn:           devMode,
 		LocalUserID:          localUserID,
 		DevMode:              devMode,
 		AudioDir:             audioDir,

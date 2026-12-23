@@ -169,6 +169,11 @@ var migrationMilestones string
 //go:embed migration_session_devices.sql
 var migrationSessionDevices string
 
+// migrationSignInCodes adds pending one-time sign-in codes.
+//
+//go:embed migration_sign_in_codes.sql
+var migrationSignInCodes string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -205,6 +210,7 @@ var migrations = []string{
 	migrationAnswerState,
 	migrationMilestones,
 	migrationSessionDevices,
+	migrationSignInCodes,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

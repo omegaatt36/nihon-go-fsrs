@@ -6,6 +6,7 @@
 
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const devices = $derived(data.Devices ?? []);
+  const address = `${location.host}/ui/`;
 </script>
 
 <h2>{app.t('devices.title')}</h2>
@@ -36,11 +37,36 @@
   {/if}
 </section>
 
+{#if data.CanAdd}
+  <section class="card" aria-live="polite">
+    <h3>{app.t('devices.add.title')}</h3>
+    {#if data.NewCode}
+      <p>{app.t('devices.add.steps', { address })}</p>
+      <output class="new-code">{data.NewCode}</output>
+      <p class="hint">{app.t('devices.add.once')}</p>
+    {:else}
+      <p class="hint">{app.t('devices.add.hint')}</p>
+    {/if}
+    <form onsubmit={(event) => app.submitForm(event, '/ui/devices')}>
+      <input type="hidden" name="action" value="add" />
+      <button class="btn block" disabled={app.pending}>{app.t(data.NewCode ? 'devices.add.again' : 'devices.add.button')}</button>
+    </form>
+  </section>
+{/if}
+
 {#if !app.inTelegram}
   <button class="btn block" disabled={app.pending} onclick={() => app.signOut(data.Guest)}>{app.t('devices.signOut')}</button>
 {/if}
 
 <style>
+  .new-code {
+    display: block;
+    margin-block: var(--space-3);
+    font-family: ui-monospace, monospace;
+    font-size: var(--text-jumbo);
+    text-align: center;
+    user-select: all;
+  }
   .devices {
     list-style: none;
     padding: 0;

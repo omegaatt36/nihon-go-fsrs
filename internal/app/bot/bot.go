@@ -34,7 +34,7 @@ type Config struct {
 }
 
 type otpIssuer interface {
-	Issue(int64) (string, error)
+	Issue(ctx context.Context, userID int64) (string, error)
 	loginCodeWatcher
 }
 
@@ -170,7 +170,7 @@ func (s *BotServer) Start(ctx context.Context) error {
 		if !s.otpCooldown.allow(userID, time.Now()) {
 			return c.Send(text.OTPCooldown)
 		}
-		code, err := s.cfg.OTP.Issue(userID)
+		code, err := s.cfg.OTP.Issue(ctx, userID)
 		if err != nil {
 			slog.Error("failed to issue login code", "error", err)
 			return c.Send(text.OTPFailed)

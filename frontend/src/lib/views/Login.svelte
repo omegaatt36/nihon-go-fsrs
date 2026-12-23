@@ -30,11 +30,11 @@
   {/if}
   {#if app.config?.CodeSignIn}
     <form class="card" onsubmit={submit}>
-      <p>{app.t('login.otpBefore')}<code>/otp</code>{app.t('login.otpAfter')}</p>
-      {#if app.config?.DevMode}<p class="hint">{app.t('login.otpDevHint')}</p>{/if}
       <label class="field">{app.t('login.otpLabel')}
-        <input bind:value={code} autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
+        <input class="code" bind:value={code} autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required />
       </label>
+      <p class="hint">{app.t('login.otpDevice')}{#if app.config?.BotSignIn}{app.t('login.otpBot')}{/if}</p>
+      {#if app.config?.DevMode}<p class="hint">{app.t('login.otpDevHint')}</p>{/if}
       <button class="btn primary block" disabled={app.pending}>{app.t('login.submit')}</button>
     </form>
   {/if}

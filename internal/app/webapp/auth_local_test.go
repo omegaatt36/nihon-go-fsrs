@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -84,7 +85,7 @@ func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
 func TestBootstrapReportsSignInOptions(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	h.localUserID = 7
-	h.codeSignIn = true
+	h.otp = otp.New()
 	rec := httptest.NewRecorder()
 	h.handleBootstrap(rec, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
 	var env struct {

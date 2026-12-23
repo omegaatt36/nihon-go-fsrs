@@ -37,7 +37,7 @@ type Handler struct {
 	sessions     *SessionStore
 	cookieName   string
 	otp          *otp.Store
-	codeSignIn   bool
+	botSignIn    bool
 	localUserID  int64
 	audio        *audioHandler
 	adminStatus  AdminReminderStatusSource
@@ -93,6 +93,7 @@ type Handler struct {
 	aiLimits map[domain.AIFeature]int
 
 	guestLimit        *rateLimiter
+	codeLimit         *rateLimiter
 	trustForwardedFor bool
 
 	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
@@ -142,10 +143,11 @@ type Params struct {
 	SessionCookieName string
 	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
 	TrustForwardedFor bool
-	OTP               *otp.Store
-	// CodeSignIn says a login code can be obtained (from the bot or the dev
-	// console), so the sign-in page offers the code form.
-	CodeSignIn bool
+	// OTP signs learners in with one-time codes; nil turns codes off.
+	OTP *otp.Store
+	// BotSignIn says the Telegram bot hands out codes too, so the sign-in page
+	// mentions its command.
+	BotSignIn bool
 	// LocalUserID signs every visitor into this account with one tap; 0 turns
 	// it off. Anyone who can reach the server gets in, so pair it with a
 	// localhost-only listen address or a sign-in in front of the app.
@@ -351,7 +353,7 @@ func newHandler(p Params) (*Handler, error) {
 		sessions:             p.Sessions,
 		cookieName:           p.SessionCookieName,
 		otp:                  p.OTP,
-		codeSignIn:           p.CodeSignIn,
+		botSignIn:            p.BotSignIn,
 		localUserID:          p.LocalUserID,
 		audio:                newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
 		adminStatus:          p.AdminReminderStatus,
@@ -382,6 +384,7 @@ func newHandler(p Params) (*Handler, error) {
 		aiUsage:              p.AIUsage,
 		aiLimits:             p.AIDailyLimits,
 		mnemonics:            p.WordMnemonics,
+		codeLimit:            newRateLimiter(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
 		guestLimit:           newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		trustForwardedFor:    p.TrustForwardedFor,
 		kanaPoolKeys:         kanaPoolKeys,

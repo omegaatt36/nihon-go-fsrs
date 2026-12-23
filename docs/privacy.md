@@ -25,8 +25,9 @@ Everything is in the one SQLite file at `DB_PATH`:
 - Live voice-chat sessions: the instruction the coach ran with and the text
   transcript the browser reports. The admin account can read recent ones.
 
-Guest progress is deleted after 7 days. Sign-in codes and sessions are kept
-in memory or in the database only as long as they are valid.
+Guest progress is deleted after 7 days. Sessions are kept in
+the database only as long as they are valid. Sign-in codes are kept there as
+hashes, at most one for each learner, until they are used or replaced.
 
 ## What leaves the server or the browser
 

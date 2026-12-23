@@ -40,7 +40,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 
 | 參數 | 環境變數 | 預設值 | 執行檔 | 說明 |
 |---|---|---|---|---|
-| `--bot-token` | `BOT_TOKEN` | | 兩者 | Telegram bot 的 token。在 `cmd/bot` 裡設定後也會啟動 bot，留空則只執行網頁 app。在 `cmd/web` 裡只用來驗證 Mini App 的登入。 |
+| `--bot-token` | `BOT_TOKEN` | | 兩者 | Telegram bot 的 token。在 `cmd/bot` 裡設定後也會啟動 bot，留空則只執行網頁 app，學習者用[一次性登入碼](self-hosting.md#一次性登入碼)登入。在 `cmd/web` 裡只用來驗證 Mini App 的登入。 |
 | `--web-app-url` | `WEB_APP_URL` | | bot | app 的公開 HTTPS 網址，要包含 `/ui/`。設定 `BOT_TOKEN` 時必填。 |
 | `--allowed-telegram-ids` | `ALLOWED_TELEGRAM_IDS` | | 兩者 | 可以登入的 Telegram ID，用逗號分隔。設定之後，音檔也要登入才能取得，已登入的學習者可以使用 AI 功能。留空表示任何人都能使用，包括訪客。 |
 | `--admin-telegram-id` | `ADMIN_TELEGRAM_ID` | | bot | 可以使用管理功能和 AI 功能的帳號。留空或格式錯誤時，管理功能維持關閉。 |
@@ -50,6 +50,8 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | `--verbose` | `VERBOSE` | `false` | bot | 輸出詳細的 Telegram 用戶端日誌。 |
 | `--dev-mode` | `DEV_MODE` | `false` | web | 本機開發用：在終端機印出登入碼（輸入 `otp` 可以再拿一個），並讓開發用的使用者能用 AI 功能。 |
 | `--dev-user-id` | `DEV_USER_ID` | | web | 開發用登入碼對應的帳號。 |
+
+`cmd/bot sign-in-code` 會印出這台伺服器的一次性登入碼，然後結束。用 `--user-id` 指定要登入的帳號。詳見[自架](self-hosting.md#一次性登入碼)。
 
 ## AI 助理
 

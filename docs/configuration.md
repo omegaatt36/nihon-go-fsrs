@@ -51,7 +51,7 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|
-| `--bot-token` | `BOT_TOKEN` | | both | Telegram bot token. In `cmd/bot` it also starts the bot; empty runs the web app alone. In `cmd/web` it only validates Mini App sign-ins. |
+| `--bot-token` | `BOT_TOKEN` | | both | Telegram bot token. In `cmd/bot` it also starts the bot; empty runs the web app alone, and learners sign in with [one-time codes](self-hosting.md#one-time-codes). In `cmd/web` it only validates Mini App sign-ins. |
 | `--web-app-url` | `WEB_APP_URL` | | bot | Public HTTPS URL of the app, including `/ui/`. Required with `BOT_TOKEN`. |
 | `--allowed-telegram-ids` | `ALLOWED_TELEGRAM_IDS` | | both | Comma-separated Telegram IDs allowed to sign in. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
 | `--admin-telegram-id` | `ADMIN_TELEGRAM_ID` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
@@ -61,6 +61,10 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 | `--verbose` | `VERBOSE` | `false` | bot | Verbose Telegram client logging. |
 | `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
 | `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |
+
+`cmd/bot sign-in-code` prints a one-time code for this server and exits. It
+takes `--user-id`, the account to sign in to. See
+[Self-hosting](self-hosting.md#one-time-codes).
 
 ## AI assistants
 
