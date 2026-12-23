@@ -24,7 +24,7 @@ needs no inbound webhook.
 | None needed | Anyone with a [one-time code](#one-time-codes), as the account the code was made for. |
 | `OIDC_CLIENT_ID` set | Also learners who linked their [Google account](#sign-in-with-google), or one at another provider. |
 | `BOT_TOKEN` and `WEB_APP_URL` | Also Telegram users, inside the Mini App. The bot's `/otp` command gives codes too. |
-| `ALLOWED_USER_IDS` set | Only those account IDs. Every way of signing in needs one of them. |
+| `ALLOWED_USER_IDS` set | Only those account IDs, and accounts [the admin approved](#let-people-ask-to-join). Every way of signing in needs one of them. |
 | `ALLOWED_USER_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
 
 A browser or installed app that signs in stays signed in until 90 days after it
@@ -71,10 +71,47 @@ Google needs no app verification and no list of test users.
 
 A Google account opens nothing by itself. A learner signs in another way first
 and links it under **Settings > Signed-in devices**. An account nobody linked
-is refused, and the allowlist still applies. The button does not appear inside
+is refused unless you [let people ask to join](#let-people-ask-to-join), and
+the allowlist still applies. The button does not appear inside
 Telegram, where Google refuses to run.
 
 Any other OpenID Connect provider works too: set `OIDC_ISSUER` to its address.
+
+### Let people ask to join
+
+`JOIN_REQUESTS_ENABLED=true` adds a button to the sign-in page with which
+someone who has no account asks for one, using their Google account. You decide
+about each person. It is off by default, and the server refuses to start with
+it unless all of these are set:
+
+- [Sign in with Google](#sign-in-with-google), or another provider;
+- `ALLOWED_USER_IDS`, because without it anyone could come in as a guest;
+- `ADMIN_USER_ID`, which must be on that list.
+
+1. The person presses the button and signs in at Google. The server stores
+   their Google identifier and email address, and nothing else: they get no
+   account, no session and none of the content.
+2. You open the **Admin** link on the home page and approve or decline. The page warns you when
+   the provider has not verified the email address, because anyone could have
+   typed it. The app does not notify you of new requests.
+3. After approval the person signs in with the normal button. Their account
+   starts without AI features and audio clips; switch on what you want to give.
+
+A client may ask 5 times an hour and 20 requests can wait at once. A request
+you leave alone is deleted after 14 days, and someone you declined cannot ask
+again for 30 days.
+
+**Approval and the allowlist** add up:
+
+| Account | Can sign in | AI and audio |
+|---|---|---|
+| On `ALLOWED_USER_IDS` | Yes, as before | On, until you switch them off |
+| Approved on the admin page | Yes | Off, until you switch them on |
+| Both | Yes, also after you remove it from either one | As set on the admin page |
+| Suspended | No, even when it is on `ALLOWED_USER_IDS` | None |
+
+Turning `JOIN_REQUESTS_ENABLED` off only stops new requests. People you
+approved keep their accounts until you suspend them.
 
 ### Guests
 
@@ -121,17 +158,25 @@ If the browser blocks the cookie, open the HTTPS app URL directly and request
 a fresh code. The bot confirms code consumption before the browser sends
 the cookie back.
 
-Behind a reverse proxy, set `TRUST_FORWARDED_FOR=true` so rate limits use the
-client address from `X-Forwarded-For`. Enable it only when the proxy sets that
-header, because a client could otherwise choose its own address.
-
 ### Admin
 
-`ADMIN_USER_ID` turns on the admin endpoints for that one account:
-reading recent Live voice-chat logs, and the reminder status and manual
-trigger. The admin may also use the AI features without an allowlist and has
-no daily cap on Live sessions. An empty or malformed value leaves the admin
-features off and is only logged.
+`ADMIN_USER_ID` gives that one account an **Admin** link on its home page. Only this setting makes an admin; nothing in the app can. There
+the admin can:
+
+- approve or decline [requests to join](#let-people-ask-to-join);
+- see each account, how many devices it has and when it was last used;
+- switch AI features and audio clips on or off for an account;
+- sign an account out of all its devices, which it can sign in to again;
+- suspend an account. Its devices, notifications, sign-in codes and connected
+  AI assistants stop working at once, and its progress is kept for when you
+  restore it;
+- see the reminder status and send reminders by hand.
+
+What the admin decided about accounts is listed on the page for a year. Recent
+Live voice-chat logs are available to the admin over the API. The admin may
+also use the AI features without an allowlist and has no daily cap on Live
+sessions. An empty or malformed value leaves the admin features off and is only
+logged.
 
 ### Reminders
 
@@ -143,10 +188,31 @@ makers' push services on the internet. A learner gets a
 reminder only after turning reminders on in the app's settings, and only if
 the allowlist admits them.
 
+## Behind a reverse proxy
+
+Rate limits and the [security log](security.md#the-security-log) need to know
+who the client is. Behind a proxy every connection comes from the proxy, so
+without one of these settings all visitors share one limit:
+
+| In front of the app | Setting |
+|---|---|
+| Nothing | None. |
+| One proxy that sets `X-Forwarded-For` | `TRUST_FORWARDED_FOR=true` |
+| Several, such as a CDN and then an ingress | `TRUSTED_PROXIES`, with the addresses and networks of every one of them |
+
+`TRUSTED_PROXIES` reads `X-Forwarded-For` from the end and takes the first
+address that is not on the list. For a CDN in front of a Kubernetes ingress,
+list the pod network the ingress connects from and the networks the CDN
+publishes. Make sure the proxies cannot be bypassed, and list nothing else:
+whoever connects from a listed address can claim any client address.
+
+Before opening the server to the internet, read [Security](security.md).
+
 ## AI features
 
 Set `GEMINI_API_KEY` to turn them on. They are offered to the admin, and to
-signed-in learners when `ALLOWED_USER_IDS` is set; guests never get them.
+signed-in learners when `ALLOWED_USER_IDS` is set, except accounts for which
+the admin has them off; guests never get them.
 `cmd/web --dev-mode` offers them to the dev user. On a personal server with
 `LOCAL_USER_ID`, put that same ID in `ALLOWED_USER_IDS` (or
 `ADMIN_USER_ID`) to get them. Each feature has a

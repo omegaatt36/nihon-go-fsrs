@@ -94,6 +94,7 @@
   "docs.lead": "怎麼把 nihon-go-fsrs 跑起來、完成設定，並放進你自己的課本和音檔。",
   "docs.getting-started": "在自己的電腦上執行，可以用容器映像檔，也可以從原始碼編譯。",
   "docs.self-hosting": "登入方式、Telegram、HTTPS、管理者帳號、提醒、資料存放和備份。",
+  "docs.security": "伺服器會擋下什麼、你要負責什麼，以及給 CrowdSec 讀的紀錄。",
   "docs.configuration": "所有參數和環境變數，以及各自的預設值。",
   "docs.features": "各種練習、每日計畫、閱讀與跟讀，以及 AI 功能。",
   "docs.agents": "讓 Claude、ChatGPT 和寫程式的工具讀取你的學習進度，並建議句子卡片。",

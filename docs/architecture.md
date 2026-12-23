@@ -36,6 +36,7 @@ core/oidc                     ── sign-in with Google or another OpenID Conne
 internal/service/progress     ── where a learner stands: today, textbook lesson, weak items
 internal/service/reminder     ── the daily reminder: who is due, when, and what it says
 internal/service/push         ── browser notifications to the devices that asked for them
+internal/service/access       ── who may use the server and what for, requests to join, the admin's decisions
 internal/service/accesstoken  ── tokens AI assistants read progress with
 internal/service/oauth        ── OAuth sign-in that hands AI apps those tokens
       │
@@ -62,6 +63,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
+| `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
 | `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the drill pickers and the Japanese policy for `study.Scheduler`, the daily plan, the mock test and Live mission ranking |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |

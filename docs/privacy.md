@@ -20,6 +20,12 @@ Everything is in the one SQLite file at `DB_PATH`:
   opened the app;
 - for each Google or other outside account a learner linked, its identifier and
   email address there, until the learner removes the link;
+- for each person who [asked to join](self-hosting.md#let-people-ask-to-join),
+  their identifier and email address at the provider and when they asked, for 14
+  days or until the admin decides, and for 30 days after the admin declined;
+- for each account the admin approved, limited or suspended, those decisions;
+- for a year, what the admin decided and when, with the account or the email
+  address it was about;
 - for each device with notifications on, the address and keys its browser gave
   for them, until they are turned off or the device signs out;
 - hashes of the tokens AI assistants use, with their names, scope, the app's
@@ -33,13 +39,18 @@ Guest progress is deleted after 7 days. Sessions are kept in
 the database only as long as they are valid. Sign-in codes are kept there as
 hashes, at most one for each learner, until they are used or replaced.
 
+The log on standard output has one line for each failed sign-in, exceeded limit
+and request to join, with the client's IP address but no name, email address,
+account or code. How long those lines are kept is up to whatever collects them.
+See [Security](security.md#the-security-log).
+
 ## What leaves the server or the browser
 
 | Connection | When | What is sent |
 |---|---|---|
 | `telegram.org` | Telegram opens the app | The browser loads Telegram's Mini App script. Opened in a browser, the app never contacts Telegram. |
 | Telegram Bot API | `BOT_TOKEN` is set | Bot replies, sign-in codes and reminders to learners who use the bot. |
-| Google, or the provider in `OIDC_ISSUER` | `OIDC_CLIENT_ID` is set and a learner links or signs in with that account | The browser opens the provider's sign-in page, so the provider learns that the person uses this server. The server receives the account's identifier and email address, and no access to anything else in it. |
+| Google, or the provider in `OIDC_ISSUER` | `OIDC_CLIENT_ID` is set and someone links that account, signs in with it or asks to join with it | The browser opens the provider's sign-in page, so the provider learns that the person uses this server. The server receives the account's identifier and email address, and no access to anything else in it. |
 | The browser maker's push service, such as Google, Apple or Mozilla | A learner turned on notifications on a device | The reminder, encrypted so that only that browser can read it, and the server's public address. The service sees when a notification is sent and to which device. |
 | Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
 | Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |

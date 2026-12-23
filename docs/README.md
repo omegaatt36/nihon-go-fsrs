@@ -12,6 +12,8 @@ The pages for contributors are only here, in English.
   image or from source.
 - [Self-hosting](self-hosting.md): sign-in modes, Telegram, HTTPS, the admin
   account, reminders, storage and backups.
+- [Security](security.md): what the server protects against, what is left to you,
+  and the log lines tools like CrowdSec can act on.
 - [Configuration](configuration.md): every flag and environment variable.
 - [Features](features.md): the drills, the daily plan, reading and shadowing,
   and the AI features.
