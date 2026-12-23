@@ -36,12 +36,14 @@ const maxAnswerAttempts = 5
 // daily limit on starting a new direction.
 type Policy struct {
 	// MarkedKinds are the kinds the learner's item marks apply to: an item
-	// marked KnownMark is left out, and one marked WeakMark is likelier
-	// among the due items by WeakWeight.
+	// marked KnownMark is left out, one marked WeakMark is likelier among
+	// the due items by WeakWeight, and one marked NextMark is introduced
+	// before the other new items.
 	MarkedKinds map[ItemKind]bool
 	KnownMark   string
 	WeakMark    string
 	WeakWeight  float64
+	NextMark    string
 	// OrderedKinds introduce new items in the pool's order, a teaching
 	// order, instead of at random.
 	OrderedKinds map[ItemKind]bool
@@ -120,9 +122,10 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 // NextKey returns the ItemKey to ask next from the caller's pool, or "" when
 // nothing in it is eligible: nothing is due or was seen before in direction,
 // and the daily plan has no new-item slot left. direction scopes the due and
-// seen lookups. For a marked kind, known items leave the pool and weak items
-// weigh more among the due ones. An error means that progress could not
-// be read and nothing else was found, so "" does not say the pool is spent.
+// seen lookups. For a marked kind, known items leave the pool, weak items weigh
+// more among the due ones and items marked next lead the new ones. An error
+// means that progress could not be read and nothing else was found, so "" does
+// not say the pool is spent.
 func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
 	if len(allKeys) == 0 {
 		return "", nil
@@ -131,7 +134,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 		return allKeys[rand.IntN(len(allKeys))], nil
 	}
 
-	var weak map[string]struct{}
+	var weak, next map[string]struct{}
 	if s.policy.MarkedKinds[kind] {
 		marks := s.marks(ctx, userID)
 		kept := make([]string, 0, len(allKeys))
@@ -145,6 +148,11 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 					weak = make(map[string]struct{})
 				}
 				weak[k] = struct{}{}
+			case s.policy.NextMark:
+				if next == nil {
+					next = make(map[string]struct{})
+				}
+				next[k] = struct{}{}
 			}
 			kept = append(kept, k)
 		}
@@ -164,7 +172,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 	}
 
 	due := func() (string, error) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
-	fresh := func() (string, error) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, now) }
+	fresh := func() (string, error) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, next, now) }
 	again := func() (string, error) { return s.pickSeen(allKeys, seen), nil }
 	var order [3]func() (string, error)
 	switch roll := s.randFloat64(); {
@@ -241,9 +249,11 @@ func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, di
 // pickNew returns an item never answered in this direction. An item the learner
 // already met (another direction, or reserved earlier) costs no daily slot and
 // goes first, unless the direction rolls out gradually and today's starts are
-// spent; otherwise one unseen item must win a slot from the daily plan.
+// spent; otherwise one unseen item must win a slot from the daily plan. An
+// unseen item in next comes before both while a slot is left, and one already
+// reserved comes before the other met items.
 // It returns "" when every item is seen or no slot is left.
-func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, error) {
+func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen, next map[string]struct{}, now time.Time) (string, error) {
 	introduced, err := s.store.IntroducedKeys(ctx, userID, kind)
 	if err != nil {
 		return "", fmt.Errorf("load introduced items: %w", err)
@@ -259,19 +269,34 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, di
 			unmet = append(unmet, k)
 		}
 	}
+	if asked := keysIn(unmet, next); len(asked) > 0 {
+		key, err := s.introduceOne(ctx, userID, kind, asked, now)
+		if err != nil || key != "" {
+			return key, err
+		}
+	}
 	if len(met) > 0 {
 		left, err := s.rolloutLeft(ctx, userID, kind, direction, now)
 		if err != nil {
 			return "", err
 		}
 		if left {
+			if reserved := keysIn(met, next); len(reserved) > 0 {
+				met = reserved
+			}
 			return s.pickIntro(kind, met), nil
 		}
 	}
 	if len(unmet) == 0 {
 		return "", nil
 	}
-	key := s.pickIntro(kind, unmet)
+	return s.introduceOne(ctx, userID, kind, unmet, now)
+}
+
+// introduceOne picks one of keys to start and returns it once it has a slot
+// from the daily plan, or "" when none is left.
+func (s *Scheduler) introduceOne(ctx context.Context, userID int64, kind ItemKind, keys []string, now time.Time) (string, error) {
+	key := s.pickIntro(kind, keys)
 	ok, err := s.store.IntroduceItem(ctx, userID, kind, key, now)
 	if err != nil {
 		return "", fmt.Errorf("introduce item: %w", err)
@@ -280,6 +305,17 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, di
 		return "", nil
 	}
 	return key, nil
+}
+
+// keysIn returns the keys that are in set, in their order.
+func keysIn(keys []string, set map[string]struct{}) []string {
+	var out []string
+	for _, k := range keys {
+		if _, ok := set[k]; ok {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // rolloutLeft reports whether direction may start one more met item today.

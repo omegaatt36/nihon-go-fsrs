@@ -85,10 +85,10 @@ type ProgressReports interface {
 }
 
 // MarkReader reads the marks learners put on items. A Scheduler whose store
-// implements it applies the policy's known and weak marks.
+// implements it applies the policy's known, weak and next marks.
 type MarkReader interface {
 	// MarksFor returns every word mark the learner holds, keyed by item
-	// key. Selection-time callers derive the known set and weak set by
+	// key. Selection-time callers derive the set each mark names by
 	// filtering on the mark values.
 	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
 }

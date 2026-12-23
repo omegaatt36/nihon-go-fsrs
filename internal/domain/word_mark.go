@@ -16,11 +16,15 @@ const (
 	// MarkWeak means the learner keeps forgetting the item and wants it
 	// weighted more heavily during selection.
 	MarkWeak = "weak"
+	// MarkNext means the learner asked to learn an item they have not met
+	// yet, so it is introduced before other new items. It says nothing once
+	// the item is met.
+	MarkNext = "next"
 )
 
 // ValidMark reports whether mark is one of the supported word marks.
 func ValidMark(mark string) bool {
-	return mark == MarkKnown || mark == MarkWeak
+	return mark == MarkKnown || mark == MarkWeak || mark == MarkNext
 }
 
 // KnownExcludes reports whether a known mark keeps an item out of selection

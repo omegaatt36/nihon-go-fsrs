@@ -42,7 +42,7 @@ implements it, and an app adds one when it needs what it gives.
 | `CardStore`, `QueueReader`, `NewItemStore` | Always, as `SchedulerStore`: cards, the review queue and the daily limit on new items |
 | `AnswerRecorder` | Answers that can be sent again safely after a lost response |
 | `AnswerHistory` | Answer counts by day, and directions that start a few items a day |
-| `MarkReader` | A policy with known and weak marks |
+| `MarkReader` | A policy with known, weak and next marks |
 | `MarkStore`, `DailyPlanStore` | Pages where learners change marks and their daily plan |
 | `ProgressReports` | Pages with summaries, streaks, forecasts and item details |
 
