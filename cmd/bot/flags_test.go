@@ -22,7 +22,7 @@ func TestAccountSettingsKeepTheirTelegramNames(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Cleanup(func() { allowedUserIDs, adminUserID = "", "" })
+			t.Cleanup(func() { config.AllowedUserIDs, adminUserID = "", "" })
 			for name, value := range tt.env {
 				t.Setenv(name, value)
 			}
@@ -30,8 +30,8 @@ func TestAccountSettingsKeepTheirTelegramNames(t *testing.T) {
 			if err := command.Run(t.Context(), append([]string{"bot"}, tt.args...)); err != nil {
 				t.Fatal(err)
 			}
-			if allowedUserIDs != "5,6" || adminUserID != "5" {
-				t.Errorf("allowed = %q, admin = %q, want 5,6 and 5", allowedUserIDs, adminUserID)
+			if config.AllowedUserIDs != "5,6" || adminUserID != "5" {
+				t.Errorf("allowed = %q, admin = %q, want 5,6 and 5", config.AllowedUserIDs, adminUserID)
 			}
 		})
 	}

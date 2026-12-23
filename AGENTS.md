@@ -54,7 +54,8 @@ Pragmatic clean layering; dependency direction points inward only:
 
 - `cmd/web`, `cmd/bot` — binaries (web-only vs web + Telegram launch bot);
   each loads the optional `--data-dir` Data Pack (`datapack.Load`) and wires the
-  SQLite store into `practice.ProgressRepository`.
+  SQLite store into `practice.ProgressRepository`. `cmd/internal/server` holds
+  the flags and wiring they share.
 - `cmd/pack-jmdict`, `cmd/pack-anki`, `cmd/gen-particles`, `cmd/gen-cloze`,
   `cmd/gen-kana-audio`, `cmd/check-reading` — standalone offline tools for
   building open-licensed or user-supplied external Data Packs and verifying

@@ -15,6 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
+	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
@@ -191,26 +192,16 @@ func importSample(ctx context.Context, store domain.CourseStore, catalog *domain
 }
 
 func flags() []cli.Flag {
-	return []cli.Flag{
+	return append(server.DevFlags(&devMode, &devUserID),
 		bootstrap.MetricsFlag(&metricsListen),
+		server.DailyLimitFlag(domain.AIExplain, &dailyExplain),
+		server.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
 		&cli.StringFlag{
 			Name:        "ui-listen",
 			Sources:     cli.EnvVars("UI_LISTEN"),
 			Destination: &uiListen,
 			Value:       "127.0.0.1:7004",
 			Usage:       "local address the web app binds to",
-		},
-		&cli.BoolFlag{
-			Name:        "dev-mode",
-			Sources:     cli.EnvVars("DEV_MODE"),
-			Destination: &devMode,
-			Usage:       "enable local development settings and issue a login code",
-		},
-		&cli.Int64Flag{
-			Name:        "dev-user-id",
-			Sources:     cli.EnvVars("DEV_USER_ID"),
-			Destination: &devUserID,
-			Usage:       "user ID for the dev login code (default 0)",
 		},
 		&cli.Int64Flag{
 			Name:        "local-user-id",
@@ -243,20 +234,6 @@ func flags() []cli.Flag {
 			Value:       "gemini-helium",
 			Usage:       "Gemini text model id used for answer explanations and role-play",
 		},
-		&cli.IntFlag{
-			Name:        "gemini-daily-explain",
-			Sources:     cli.EnvVars("GEMINI_DAILY_EXPLAIN"),
-			Destination: &dailyExplain,
-			Value:       domain.DefaultAIDailyLimit(domain.AIExplain),
-			Usage:       "wrong-answer explanations each learner may request per local day (0 = off)",
-		},
-		&cli.IntFlag{
-			Name:        "gemini-daily-role-play",
-			Sources:     cli.EnvVars("GEMINI_DAILY_ROLE_PLAY"),
-			Destination: &dailyRolePlay,
-			Value:       domain.DefaultAIDailyLimit(domain.AIRolePlay),
-			Usage:       "role-play partner replies each learner may get per local day (0 = off)",
-		},
 		&cli.StringFlag{
 			Name:        "db-path",
 			Sources:     cli.EnvVars("DB_PATH"),
@@ -264,7 +241,7 @@ func flags() []cli.Flag {
 			Value:       "./tmp/english.db",
 			Usage:       "path to the SQLite progress database (\":memory:\" for a disposable run)",
 		},
-	}
+	)
 }
 
 func main() {

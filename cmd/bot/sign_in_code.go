@@ -34,9 +34,9 @@ func signInCodeCommand() *cli.Command {
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			store, err := sqlite.Open(ctx, dbPath)
+			store, err := sqlite.Open(ctx, config.DBPath)
 			if err != nil {
-				return fmt.Errorf("open progress database %s: %w", dbPath, err)
+				return fmt.Errorf("open progress database %s: %w", config.DBPath, err)
 			}
 			defer store.Close()
 			learners, err := store.KnownUsers(ctx)
@@ -44,13 +44,13 @@ func signInCodeCommand() *cli.Command {
 				return fmt.Errorf("list learners: %w", err)
 			}
 			adminID, _ := webapp.ParseAdminUserID(adminUserID)
-			allowlist := webapp.NewAllowlist(allowedUserIDs)
+			allowlist := webapp.NewAllowlist(config.AllowedUserIDs)
 			accounts, err := access.New(access.Options{Allowlist: allowlist, Store: store, AdminID: adminID})
 			if err != nil {
 				return err
 			}
 			allowed := func(id int64) bool { return accounts.Allowed(ctx, id) }
-			account, err := signInAccount(userID, []int64{adminID, localUserID}, allowlist, allowed, learners)
+			account, err := signInAccount(userID, []int64{adminID, config.LocalUserID}, allowlist, allowed, learners)
 			if err != nil {
 				return err
 			}

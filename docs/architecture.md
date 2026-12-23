@@ -54,6 +54,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 |---|---|
 | `cmd/web` | Web app alone, with `--dev-mode` for local work |
 | `cmd/bot` | Web app plus the Telegram bot; the container image runs this |
+| `cmd/internal/server` | Flags and wiring that `cmd/web` and `cmd/bot` share |
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
