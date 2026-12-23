@@ -41,8 +41,6 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,
 		Sessions:     NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey: "secret-key",
-		AIUsage:      newFakeAIUsage(),
 		LiveSessions: store,
 		LiveReviews:  store,
 		Corrections:  store,
@@ -54,8 +52,7 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 	putSession(t, h.sessions, "test-session", 0)
 	words := liveReviewWords(t)
 	gemini := newFakeGemini(t, status, geminiTextReply(t, judgement(words)))
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
+	h.ai = testAI(t, gemini, newFakeAIUsage(), nil)
 
 	id, err := store.StartLiveSession(context.Background(), 0, startedAt, "live-model", "prompt")
 	if err != nil {
@@ -173,8 +170,7 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 	}
 
 	// The review is kept: asking again needs no model and gives the same answer.
-	f.h.readingTutor.endpoint = "https://gemini.invalid/broken"
-	f.h.readingTutor.client = newFakeGemini(t, http.StatusInternalServerError, "").client
+	f.h.ai = testAI(t, newFakeGemini(t, http.StatusInternalServerError, ""), newFakeAIUsage(), nil)
 	again := f.review(t, nil)
 	if again.Code != http.StatusOK || decodeEnvelope[liveReviewView](t, again).Data.Items[0].Outcome != domain.LiveCorrect {
 		t.Errorf("second review: status %d, body %s", again.Code, again.Body.String())

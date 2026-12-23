@@ -1,14 +1,15 @@
-package webapp
+// Package ratelimit counts requests per key in fixed windows.
+package ratelimit
 
 import (
 	"sync"
 	"time"
 )
 
-// rateLimiter is a fixed-window counter per key with a bounded key set. When
+// Limiter is a fixed-window counter per key with a bounded key set. When
 // the set is full of live windows it denies new keys rather than growing, so a
 // flood of distinct keys can neither exhaust memory nor evict honest ones.
-type rateLimiter struct {
+type Limiter struct {
 	mu      sync.Mutex
 	limit   int
 	window  time.Duration
@@ -21,11 +22,13 @@ type windowCount struct {
 	n     int
 }
 
-func newRateLimiter(limit int, window time.Duration, maxKeys int) *rateLimiter {
-	return &rateLimiter{limit: limit, window: window, maxKeys: maxKeys, hits: make(map[string]windowCount)}
+// New allows limit hits per key and window, for at most maxKeys keys at once.
+func New(limit int, window time.Duration, maxKeys int) *Limiter {
+	return &Limiter{limit: limit, window: window, maxKeys: maxKeys, hits: make(map[string]windowCount)}
 }
 
-func (l *rateLimiter) allow(key string, now time.Time) bool {
+// Allow counts one hit for key, or reports that its window is used up.
+func (l *Limiter) Allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	c, ok := l.hits[key]

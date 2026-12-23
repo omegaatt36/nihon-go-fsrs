@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 // maxMnemonicExamples caps what is kept from the model, whatever it returns.
@@ -153,37 +154,12 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("記憶法只提供給弱點卡：你標成不熟，或至少答錯 %d 次的單字。", domain.WeakWordMisses)))
 		return
 	}
-	tutor := h.readingTutor
-	select {
-	case tutor.active <- struct{}{}:
-		defer func() { <-tutor.active }()
-	default:
-		w.Header().Set("Retry-After", "20")
-		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "AI is answering another question right now. Please try again shortly.", "AI 正在回答其他問題，請稍後重試。"))
-		return
-	}
-	release, ok := h.reserveAIUse(w, r, userID, domain.AIMnemonic)
-	if !ok {
-		return
-	}
-	body := map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).Mnemonic}}},
-		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": mnemonicPrompt(word)}}}},
-		"generationConfig": map[string]any{
-			"maxOutputTokens":  aiOutputTokens,
-			"responseMimeType": "application/json",
-			"responseSchema":   mnemonicSchema,
-		},
-	}
-	answer, err := tutor.generate(r.Context(), body)
 	var m domain.WordMnemonic
-	if err == nil {
+	prompt := ai.Prompt{Instruction: h.tutor(r).Mnemonic, Text: mnemonicPrompt(word), Schema: mnemonicSchema}
+	if !h.ask(w, r, userID, domain.AIMnemonic, prompt, func(answer string) (err error) {
 		m, err = parseMnemonic(answer, time.Now())
-	}
-	if err != nil {
-		release()
-		slog.WarnContext(r.Context(), "mnemonic model failed", "error", err)
-		renderUserError(w, r, http.StatusBadGateway, localeText(r, "AI could not write a memory aid right now. Please try again later.", "AI 暫時無法產生記憶法，請稍後重試。"))
+		return err
+	}) {
 		return
 	}
 	if h.mnemonics != nil {

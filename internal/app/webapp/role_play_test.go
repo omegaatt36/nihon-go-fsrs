@@ -28,13 +28,10 @@ func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (
 	t.Helper()
 	usage := newFakeAIUsage()
 	h, err := newHandler(Params{
-		Catalog:       testutil.Catalog(),
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey:  "secret-key",
-		AIUsage:       usage,
-		AIDailyLimits: map[domain.AIFeature]int{domain.AIRolePlay: limit},
+		Catalog:   testutil.Catalog(),
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -42,8 +39,7 @@ func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
 	gemini := newFakeGemini(t, status, geminiTextReply(t, reply))
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
+	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIRolePlay: limit})
 	return h, gemini, usage
 }
 
@@ -360,7 +356,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	h.live.digester = practice.NewDigester(practice.NewScheduler(store), testutil.Catalog().Words, domain.All)
+	h.digester = practice.NewDigester(practice.NewScheduler(store), testutil.Catalog().Words, domain.All)
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))

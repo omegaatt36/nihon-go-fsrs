@@ -71,6 +71,8 @@ Pragmatic clean layering; dependency direction points inward only:
   `NIHONGO_COURSES_DIR`; its tests fail if a course file is committed outside
   `testdata/`.
 - `internal/service/reading` — built-in graded passages and RSS feeds.
+- `internal/service/ai` — every call to Gemini, with its busy check, hourly
+  limits and daily quotas; the webapp writes the prompts and reads the answers.
 - `internal/domain` — kana tables, `StarterWords`, verb/adjective/counter
   rules, `Catalog`, `GrammarCatalog`, `OpenGrammar` (textbook-free N5 points in
   `StarterGrammar`, sentences from a pack's `grammar-examples.json`) and the

@@ -8,7 +8,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestLearningDay(t *testing.T) {
@@ -74,7 +73,7 @@ func TestHomeCountsShadowingApartFromReviews(t *testing.T) {
 
 func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	h.live = newLiveEndpoint("test", "test", practice.NewDigester(h.scheduler, nil, nil))
+	h.ai = testAI(t, newFakeGemini(t, http.StatusOK, `{}`), newFakeAIUsage(), nil)
 	h.liveSessions = store
 	h.missions = store
 	ctx := t.Context()

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,15 +17,15 @@ import (
 
 // fakeGemini stands in for the auth_tokens endpoint and records the request it served.
 type fakeGemini struct {
-	client  *http.Client
-	gotKey  string
-	gotBody map[string]any
+	transport http.RoundTripper
+	gotKey    string
+	gotBody   map[string]any
 }
 
 func newFakeGemini(t *testing.T, status int, reply string) *fakeGemini {
 	t.Helper()
 	f := &fakeGemini{}
-	f.client = &http.Client{Transport: liveTransportFunc(func(r *http.Request) (*http.Response, error) {
+	f.transport = liveTransportFunc(func(r *http.Request) (*http.Response, error) {
 		w := httptest.NewRecorder()
 		f.gotKey = r.Header.Get("x-goog-api-key")
 		if r.Method != http.MethodPost {
@@ -36,26 +37,22 @@ func newFakeGemini(t *testing.T, status int, reply string) *fakeGemini {
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(reply))
 		return w.Result(), nil
-	})}
+	})
 	return f
 }
 
 func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fakeGemini) *Handler {
 	t.Helper()
 	h, err := newHandler(Params{
-		Allowlist:       NewAllowlist(allowed),
-		DevMode:         devMode,
-		Sessions:        NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey:    "secret-key",
-		GeminiLiveModel: "live-model",
-		AIUsage:         newFakeAIUsage(),
+		Allowlist: NewAllowlist(allowed),
+		DevMode:   devMode,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
+		AI:        testAI(t, gemini, newFakeAIUsage(), nil),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
 	t.Cleanup(h.sessions.Close)
-	h.live.tokenURL = "https://gemini.invalid/auth_tokens"
-	h.live.client = gemini.client
 	return h
 }
 
@@ -98,8 +95,8 @@ func TestLiveTokenMintsLockedSingleUseToken(t *testing.T) {
 	if rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("Cache-Control = %q, want no-store", rec.Header().Get("Cache-Control"))
 	}
-	if ttl := time.Until(got.ExpiresAt); ttl <= 0 || ttl > liveSessionTTL {
-		t.Errorf("ExpiresAt is %v away, want within (0, %v]", ttl, liveSessionTTL)
+	if ttl := time.Until(got.ExpiresAt); ttl <= 0 || ttl > 15*time.Minute {
+		t.Errorf("ExpiresAt is %v away, want within (0, %v]", ttl, 15*time.Minute)
 	}
 
 	if gemini.gotKey != "secret-key" {
@@ -138,10 +135,10 @@ func TestLiveTokenUpstreamFailure(t *testing.T) {
 			if rec := postLiveToken(h, 0); rec.Code != http.StatusBadGateway {
 				t.Errorf("status = %d, want 502", rec.Code)
 			}
-			if h.live.pending != 0 || len(h.live.issued) != 0 || !h.live.users[0].activeUntil.IsZero() {
-				t.Error("upstream failure retained a session or issuance reservation")
-			}
-			if rec := postLiveToken(h, 0); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+			// Only the short pause between tries is left, not a whole session.
+			rec := postLiveToken(h, 0)
+			seconds, _ := strconv.Atoi(rec.Header().Get("Retry-After"))
+			if rec.Code != http.StatusTooManyRequests || seconds < 1 || seconds > 30 {
 				t.Errorf("retry status = %d, Retry-After = %q", rec.Code, rec.Header().Get("Retry-After"))
 			}
 		})
@@ -236,37 +233,8 @@ func TestHomeLiveEntry(t *testing.T) {
 
 func TestLiveDisabledWithoutAPIKey(t *testing.T) {
 	h := newTestHandler(t)
-	if h.live != nil {
+	if h.ai.Enabled() {
 		t.Error("live endpoint exists without a Gemini API key")
-	}
-}
-
-func TestLiveEmptyModelUsesDefault(t *testing.T) {
-	gemini := newFakeGemini(t, http.StatusOK, `{"name":"auth_tokens/default"}`)
-	h, err := newHandler(Params{
-		Allowlist:    NewAllowlist(""),
-		DevMode:      true,
-		Sessions:     NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey: "secret-key",
-		AIUsage:      newFakeAIUsage(),
-	})
-	if err != nil {
-		t.Fatalf("newHandler: %v", err)
-	}
-	t.Cleanup(h.sessions.Close)
-	h.live.tokenURL = "https://gemini.invalid/auth_tokens"
-	h.live.client = gemini.client
-
-	rec := postLiveToken(h, 0)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
-	}
-	var got liveTokenResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got.Model != "models/"+defaultGeminiLiveModel {
-		t.Errorf("Model = %q, want models/%s", got.Model, defaultGeminiLiveModel)
 	}
 }
 
@@ -374,13 +342,10 @@ func TestLiveTokenStoreFailureStillStartsConversation(t *testing.T) {
 func TestLiveAdminSkipsReservation(t *testing.T) {
 	h := newLiveTestHandler(t, false, "", newFakeGemini(t, http.StatusOK, `{"name":"t"}`))
 	h.adminID = 42
-	for i := range liveIssuanceLimit + 1 {
+	for i := range 21 {
 		if rec := postLiveToken(h, 42); rec.Code != http.StatusOK {
 			t.Fatalf("admin token %d status = %d, want 200", i, rec.Code)
 		}
-	}
-	if len(h.live.users) != 0 || len(h.live.issued) != 0 {
-		t.Errorf("admin consumed reservations: users %d, issued %d", len(h.live.users), len(h.live.issued))
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const (
@@ -291,37 +292,11 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	tutor := h.readingTutor
-	select {
-	case tutor.active <- struct{}{}:
-		defer func() { <-tutor.active }()
-	default:
-		w.Header().Set("Retry-After", "20")
-		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "AI is answering another question right now. Please try again shortly.", "AI 正在回答其他問題，請稍後重試。"))
-		return
-	}
-	release, ok := h.reserveAIUse(w, r, userID, domain.AIRolePlay)
-	if !ok {
-		return
-	}
-	body := map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).RolePlay}}},
-		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
-		"generationConfig": map[string]any{
-			"maxOutputTokens":  aiOutputTokens,
-			"responseMimeType": "application/json",
-			"responseSchema":   rolePlaySchema,
-		},
-	}
-	answer, err := tutor.generate(r.Context(), body)
 	var view rolePlayTurnView
-	if err == nil {
+	if !h.ask(w, r, userID, domain.AIRolePlay, ai.Prompt{Instruction: h.tutor(r).RolePlay, Text: prompt, Schema: rolePlaySchema}, func(answer string) (err error) {
 		view, err = parseRolePlayTurn(answer, req)
-	}
-	if err != nil {
-		release()
-		slog.WarnContext(r.Context(), "role-play model failed", "error", err)
-		renderUserError(w, r, http.StatusBadGateway, localeText(r, "AI could not reply right now. Please try again.", "AI 暫時無法回應，請再試一次。"))
+		return err
+	}) {
 		return
 	}
 	if err := h.render(w, r, "role_play_turn", view); err != nil {
@@ -357,11 +332,11 @@ func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
 // rolePlayWeakWords lists the targets of the weak words scene, or none when
 // the learner has no weak or missed words, or Gemini is not configured.
 func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTarget {
-	if h.live == nil {
+	if !h.ai.Enabled() {
 		return nil
 	}
 	scope, _ := h.textbookScope(r.Context(), userID)
-	words := h.live.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), scope.Words, maxRolePlayTargets)
+	words := h.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), scope.Words, maxRolePlayTargets)
 	out := make([]rolePlayTarget, 0, len(words))
 	for _, w := range words {
 		out = append(out, rolePlayTarget{Key: w.Key, Text: w.Text})
@@ -374,12 +349,12 @@ func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTar
 // there are 1 to maxRolePlayTargets of them. The browser picks the keys, so a
 // crafted list can only change the learner's own scene.
 func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
-	if h.live == nil || len(req.Targets) == 0 || len(req.Targets) > maxRolePlayTargets {
+	if !h.ai.Enabled() || len(req.Targets) == 0 || len(req.Targets) > maxRolePlayTargets {
 		return nil, false
 	}
 	out := make([]string, 0, len(req.Targets))
 	for _, key := range req.Targets {
-		_, meaning, ok := h.live.digester.Describe(domain.ItemVocab, key)
+		_, meaning, ok := h.digester.Describe(domain.ItemVocab, key)
 		if !ok {
 			return nil, false
 		}

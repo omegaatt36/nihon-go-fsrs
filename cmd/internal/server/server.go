@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -52,6 +53,13 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open progress database %s: %w", c.DBPath, err)
 	}
+	assistant, err := ai.New(ai.Options{
+		APIKey: c.GeminiAPIKey, TextModel: c.GeminiTextModel, LiveModel: c.GeminiLiveModel, Usage: store, DailyLimits: c.aiLimits(),
+	})
+	if err != nil {
+		_ = store.Close()
+		return nil, fmt.Errorf("set up AI features: %w", err)
+	}
 	tokens, grants, err := c.agentAccess(store)
 	if err != nil {
 		_ = store.Close()
@@ -74,11 +82,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		Identities:           store,
 		LocalUserID:          c.LocalUserID,
 		AudioDir:             c.AudioDir,
-		GeminiAPIKey:         c.GeminiAPIKey,
-		GeminiLiveModel:      c.GeminiLiveModel,
-		GeminiTextModel:      c.GeminiTextModel,
-		AIUsage:              store,
-		AIDailyLimits:        c.aiLimits(),
+		AI:                   assistant,
 		WordMnemonics:        store,
 		LearnerPreferences:   store,
 		LiveSessions:         store,

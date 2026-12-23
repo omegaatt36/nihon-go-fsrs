@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
 // mcpPath is where AI assistants reach the learner's progress.
@@ -71,7 +72,7 @@ func mcpSource(ctx context.Context) string {
 type tokenAuthenticator struct {
 	tokens *accesstoken.Service
 	access *access.Service
-	limit  *rateLimiter
+	limit  *ratelimit.Limiter
 }
 
 func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (context.Context, error) {
@@ -89,7 +90,7 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 	if !accesstoken.HasScope(token.Scope, domain.ScopeProgressRead) {
 		return nil, mcp.ErrInsufficientScope
 	}
-	if !a.limit.allow(strconv.FormatInt(token.UserID, 10), now) {
+	if !a.limit.Allow(strconv.FormatInt(token.UserID, 10), now) {
 		return nil, mcp.ErrRateLimited
 	}
 	ctx = context.WithValue(ctx, mcpUserKey{}, token.UserID)
@@ -115,7 +116,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 		Instructions: instructions,
 		Auth: tokenAuthenticator{
 			tokens: h.accessTokens, access: h.access,
-			limit: newRateLimiter(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
+			limit: ratelimit.New(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
 		},
 		Scope:            domain.ScopeProgressRead,
 		ResourceMetadata: resourceMetadata,

@@ -10,6 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -81,8 +82,8 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 			day.Spoke = spoke
 		}
 	}
-	if h.aiAvailable(ctx, userID, domain.AIRolePlay) && h.aiUsage != nil {
-		lines, err := h.aiUsage.AIUses(ctx, userID, domain.AIRolePlay, now.Format(time.DateOnly))
+	if h.aiAvailable(ctx, userID, domain.AIRolePlay) {
+		lines, err := h.ai.Uses(ctx, ai.Call{UserID: userID, Now: now}, domain.AIRolePlay)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load today's role-play use", "error", err)
 		}

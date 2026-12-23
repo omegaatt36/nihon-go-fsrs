@@ -10,8 +10,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -53,7 +55,8 @@ type Handler struct {
 	// nil keeps the frontend local-only and the due queue on choice answers.
 	preferences domain.LearnerPreferencesStore
 	// live is nil unless a Gemini API key is configured; the route then stays unregistered.
-	live         *liveEndpoint
+	ai           *ai.Service
+	digester     *practice.Digester
 	liveSessions domain.LiveSessionStore
 	liveReviews  domain.LiveReviewStore
 	missions     MissionHistory
@@ -89,16 +92,11 @@ type Handler struct {
 	audioPackAttribution string
 	audioPackClips       int
 	readingIdx           *readingCatalogIndex
-	readingTutor         *readingTutor
-	aiUsage              domain.AIUsageStore
 	mnemonics            domain.WordMnemonicStore
-	// aiLimits holds the deployment's daily quotas; a missing feature uses
-	// domain.DefaultAIDailyLimit.
-	aiLimits map[domain.AIFeature]int
 
-	guestLimit *rateLimiter
-	codeLimit  *rateLimiter
-	joinLimit  *rateLimiter
+	guestLimit *ratelimit.Limiter
+	codeLimit  *ratelimit.Limiter
+	joinLimit  *ratelimit.Limiter
 	proxies    Proxies
 
 	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
@@ -224,18 +222,8 @@ type Params struct {
 	AudioPackFiles       []string
 	AudioPackAttribution string
 	AudioPackClips       int
-	// GeminiAPIKey enables the AI features; empty keeps all of them off.
-	GeminiAPIKey string
-	// GeminiLiveModel is the Live API model id, without the "models/" prefix.
-	GeminiLiveModel string
-	// GeminiTextModel answers every text request: reading questions, answer
-	// explanations, word memory aids and pronunciation transcription.
-	GeminiTextModel string
-	// AIUsage counts each learner's daily AI calls; required with GeminiAPIKey.
-	AIUsage domain.AIUsageStore
-	// AIDailyLimits caps each learner's calls per feature and local day; 0
-	// turns a feature off, and a missing feature uses its default.
-	AIDailyLimits map[domain.AIFeature]int
+	// AI runs the AI features; nil turns all of them off.
+	AI *ai.Service
 	// WordMnemonics keeps the memory aids learners asked for; nil keeps none,
 	// so every visit has to ask again.
 	WordMnemonics domain.WordMnemonicStore
@@ -279,14 +267,6 @@ func newHandler(p Params) (*Handler, error) {
 			return nil, fmt.Errorf("join requests need OIDC_CLIENT_ID: people ask with their Google or other outside account")
 		case p.LocalUserID != 0:
 			return nil, fmt.Errorf("join requests cannot be combined with LOCAL_USER_ID, which signs every visitor in")
-		}
-	}
-	if p.GeminiAPIKey != "" && p.AIUsage == nil {
-		return nil, fmt.Errorf("newHandler: ai usage store must not be nil with a Gemini API key")
-	}
-	for feature, limit := range p.AIDailyLimits {
-		if limit < 0 {
-			return nil, fmt.Errorf("newHandler: daily limit for %s must not be negative", feature)
 		}
 	}
 	language := domain.Japanese
@@ -359,11 +339,6 @@ func newHandler(p Params) (*Handler, error) {
 		mockExams = practice.NewMockExamBuilder(p.WordQuiz, p.ClozeQuiz, p.ParticleQuiz, cat.Kanji)
 	}
 
-	var live *liveEndpoint
-	if p.GeminiAPIKey != "" {
-		live = newLiveEndpoint(p.GeminiAPIKey, p.GeminiLiveModel, practice.NewDigester(p.Scheduler, cat.Words, domain.All))
-	}
-
 	h := &Handler{
 		quiz:                 p.Quiz,
 		wordQuiz:             p.WordQuiz,
@@ -393,7 +368,8 @@ func newHandler(p Params) (*Handler, error) {
 		reminderSettings:     p.ReminderSettings,
 		push:                 p.Push,
 		preferences:          p.LearnerPreferences,
-		live:                 live,
+		ai:                   p.AI,
+		digester:             practice.NewDigester(p.Scheduler, cat.Words, domain.All),
 		liveSessions:         p.LiveSessions,
 		missions:             p.MissionHistory,
 		liveReviews:          p.LiveReviews,
@@ -413,13 +389,10 @@ func newHandler(p Params) (*Handler, error) {
 		audioPackAttribution: p.AudioPackAttribution,
 		audioPackClips:       p.AudioPackClips,
 		readingIdx:           newReadingCatalogIndex(cat.Words),
-		readingTutor:         newReadingTutor(p.GeminiAPIKey, p.GeminiTextModel),
-		aiUsage:              p.AIUsage,
-		aiLimits:             p.AIDailyLimits,
 		mnemonics:            p.WordMnemonics,
-		codeLimit:            newRateLimiter(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
-		guestLimit:           newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
-		joinLimit:            newRateLimiter(joinsPerWindow, joinWindow, guestLimiterKeys),
+		codeLimit:            ratelimit.New(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
+		guestLimit:           ratelimit.New(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
+		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),
 		proxies:              p.Proxies,
 		kanaPoolKeys:         kanaPoolKeys,
 		vocabPoolKeys:        vocabPoolKeys,
