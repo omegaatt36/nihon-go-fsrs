@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -164,12 +165,14 @@ func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
 		ticket.Issued = time.Now().Unix()
 		token, err := h.sealMockTicket(ticket)
 		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to seal a mock test ticket", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
 		view.Token = token
 	}
 	if err := h.render(w, r, "mock", view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render a mock test", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
@@ -219,6 +222,7 @@ func (h *Handler) handleMockGrade(w http.ResponseWriter, r *http.Request) {
 	choices := r.PostForm["choice"]
 	seconds, _ := strconv.Atoi(r.PostForm.Get("seconds"))
 	if err := h.render(w, r, "mock_result", gradeMock(ticket, choices, seconds)); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render a mock test result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

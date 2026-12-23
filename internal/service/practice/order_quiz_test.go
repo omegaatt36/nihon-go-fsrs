@@ -9,8 +9,8 @@ import (
 
 func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
 	o := domain.CourseOrder{
-		CourseSentence: domain.CourseSentence{Target: "私はバスで学校へ行きます。", Meaning: "我搭公車去學校。", Lesson: 5},
-		Chunks:         []string{"私は", "バスで", "学校へ", "行きます。"},
+		Target: "私はバスで学校へ行きます。", Meaning: "我搭公車去學校。", Lesson: 5,
+		Chunks: []string{"私は", "バスで", "学校へ", "行きます。"},
 	}
 	for range 200 {
 		q, ok := GenerateOrder(o)

@@ -25,7 +25,7 @@ func TestRepoHoldsNoCourseFiles(t *testing.T) {
 	if err != nil {
 		t.Skipf("git ls-files: %v", err)
 	}
-	for _, p := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
+	for p := range strings.SplitSeq(strings.TrimRight(string(out), "\x00"), "\x00") {
 		if !courseFile(p) || slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "testdata") {
 			continue
 		}

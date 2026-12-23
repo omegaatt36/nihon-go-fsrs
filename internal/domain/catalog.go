@@ -2,6 +2,7 @@ package domain
 
 import (
 	"cmp"
+	"maps"
 	"strings"
 )
 
@@ -31,9 +32,7 @@ func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentenc
 	var audio map[string]string
 	if len(kanaAudio) > 0 {
 		audio = make(map[string]string, len(kanaAudio))
-		for k, v := range kanaAudio {
-			audio[k] = v
-		}
+		maps.Copy(audio, kanaAudio)
 	}
 	return &Catalog{
 		Words:          words,

@@ -140,8 +140,8 @@ func newMockNemo(t *testing.T) *mockNemo {
 		clean := strings.ReplaceAll(strings.ReplaceAll(text, "'", ""), "/", "")
 		moras := buildMockMoras(clean)
 		acc := 1
-		if idx := strings.Index(text, "'"); idx >= 0 {
-			prefixMoras := len(buildMockMoras(strings.ReplaceAll(text[:idx], "/", "")))
+		if before, _, ok := strings.Cut(text, "'"); ok {
+			prefixMoras := len(buildMockMoras(strings.ReplaceAll(before, "/", "")))
 			if prefixMoras >= 1 {
 				acc = prefixMoras
 			}

@@ -68,7 +68,7 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 		scene := scenes[(i+now.YearDay()-1)%len(scenes)]
 		topic := missionTopics[scene.ID]
 		m := Mission{ID: scene.ID, Pattern: topic.pattern, Targets: []MissionTarget{}}
-		for _, word := range strings.Fields(topic.words) {
+		for word := range strings.FieldsSeq(topic.words) {
 			for _, key := range byWord[word] {
 				m.Targets = append(m.Targets, d.target(sig, key, inBook))
 			}

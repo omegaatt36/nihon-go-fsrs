@@ -32,10 +32,7 @@ func examPlan(total, learned, days, minutes int) examPlanView {
 	}
 	remaining := total - learned
 	reserve := (days + 4) / 5
-	studyDays := days - reserve
-	if studyDays < 1 {
-		studyDays = 1
-	}
+	studyDays := max(days-reserve, 1)
 	needed := (remaining + studyDays - 1) / studyDays
 	// Estimate every remaining word as one minute of study and two 30-second reviews.
 	capacity := studyDays * minutes / 2

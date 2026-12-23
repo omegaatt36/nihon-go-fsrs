@@ -149,8 +149,7 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte, ttl
 // redact drops the address from err: whoever knows an endpoint can address the
 // device, so it stays out of logs.
 func redact(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
 		return urlErr.Err
 	}
 	return err

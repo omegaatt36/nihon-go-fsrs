@@ -72,6 +72,7 @@ func (h *Handler) handleReadingAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	feed, err := h.reading.Load(r.Context(), r.PostForm.Get("source"))
 	if err != nil && len(feed.Articles) == 0 {
+		slog.WarnContext(r.Context(), "reading source unavailable", "source", r.PostForm.Get("source"), "error", err)
 		renderUserError(w, r, http.StatusBadGateway, localeText(r, "Could not load articles right now. Please try again later.", "目前無法取得文章，請稍後重試。"))
 		return
 	}

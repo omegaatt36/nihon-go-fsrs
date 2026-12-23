@@ -145,15 +145,13 @@ func TestAudioHandlerConcurrentMissingLogsOnce(t *testing.T) {
 	logs := captureLogs(t, func() {
 		var wg sync.WaitGroup
 		for range 20 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				rec := httptest.NewRecorder()
 				h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/gone.mp3", nil))
 				if rec.Code != http.StatusNotFound {
 					t.Errorf("concurrent miss: got %d", rec.Code)
 				}
-			}()
+			})
 		}
 		wg.Wait()
 	})

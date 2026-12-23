@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -70,6 +71,7 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 		view.Reading = append(view.Reading, aboutCredit{Name: s.Name, URL: s.URL, License: s.License})
 	}
 	if err := h.render(w, r, "about", view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render the about page", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to load about page")
 	}
 }

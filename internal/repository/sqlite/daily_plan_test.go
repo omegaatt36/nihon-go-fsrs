@@ -117,13 +117,11 @@ func TestDailyPlanReservations(t *testing.T) {
 	results := make(chan bool, 2)
 	errs := make(chan error, 2)
 	for _, key := range []string{"a", "b"} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, key, now)
 			results <- ok
 			errs <- err
-		}()
+		})
 	}
 	wg.Wait()
 	close(results)

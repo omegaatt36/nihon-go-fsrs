@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -180,12 +181,7 @@ func (p OpenGrammarPoint) Blank(ja string) (before, blank, after string, ok bool
 
 // HasOption reports whether form is one of the point's options.
 func (p OpenGrammarPoint) HasOption(form string) bool {
-	for _, o := range p.Def.Options {
-		if o == form {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.Def.Options, form)
 }
 
 // Grammar returns the points that have sentences as drill items, explained in

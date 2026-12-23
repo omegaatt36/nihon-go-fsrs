@@ -143,10 +143,8 @@ func TestStarterKanjiWellFormed(t *testing.T) {
 			}
 		}
 	}
-	for _, kind := range ItemKinds {
-		if kind == ItemKanji {
-			return
-		}
+	if slices.Contains(ItemKinds, ItemKanji) {
+		return
 	}
 	t.Error("ItemKinds lacks ItemKanji")
 }
