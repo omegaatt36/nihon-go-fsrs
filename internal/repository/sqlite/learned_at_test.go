@@ -26,7 +26,7 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 		}
 		next := prev
 		next.State, next.LastSeen, next.DueAt = state, at, at
-		if err := s.RecordAnswer(ctx, prev, next, state != fsrs.Relearning, study.InputChoice, !seen); err != nil {
+		if err := s.RecordAnswerOnce(ctx, prev, next, state != fsrs.Relearning, study.InputChoice, !seen, "", ""); err != nil {
 			t.Fatal(err)
 		}
 		cards[id] = next

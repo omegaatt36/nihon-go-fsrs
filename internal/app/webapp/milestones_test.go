@@ -18,7 +18,7 @@ func TestSummaryAnnouncesAMilestoneOnceAndStatsListIt(t *testing.T) {
 	for i := range 10 {
 		key := fmt.Sprintf("語%d\tご%d", i, i)
 		next := study.Progress{ItemKind: domain.ItemVocab, ItemKey: key, Direction: "kanji_to_reading", State: fsrs.Review, LastSeen: now, DueAt: now.Add(24 * time.Hour), Correct: 1}
-		if err := store.RecordAnswer(ctx, study.Progress{}, next, true, study.InputChoice, true); err != nil {
+		if err := store.RecordAnswerOnce(ctx, study.Progress{}, next, true, study.InputChoice, true, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

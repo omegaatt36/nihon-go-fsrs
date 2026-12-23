@@ -38,7 +38,7 @@ func TestHomeLearningGuidance(t *testing.T) {
 				if tc.due {
 					p.DueAt = now.Add(-time.Hour)
 				}
-				if err := store.RecordAnswer(context.Background(), study.Progress{}, p, true, study.InputChoice, true); err != nil {
+				if err := store.RecordAnswerOnce(context.Background(), study.Progress{}, p, true, study.InputChoice, true, "", ""); err != nil {
 					t.Fatal(err)
 				}
 			}

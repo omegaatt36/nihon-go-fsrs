@@ -56,31 +56,13 @@ type Policy struct {
 	SelfRatedKinds map[ItemKind]bool
 }
 
-// MarkReader reads the learner's item marks.
-type MarkReader interface {
-	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
-}
-
-// SchedulerStore is what the scheduler reads and writes. A store that also
-// implements AnswerRecorder keeps answers with request IDs exactly once; one
-// that implements the answer history methods keeps the history.
+// SchedulerStore is what every Scheduler reads and writes. A store can offer
+// more by also implementing AnswerRecorder, which keeps answers with request
+// IDs exactly once, AnswerHistory or MarkReader.
 type SchedulerStore interface {
 	CardStore
 	QueueReader
-	DailyPlanStore
-	MarkReader
-}
-
-type historyWriter interface {
-	RecordAnswer(ctx context.Context, prev, next Progress, correct bool, mode InputMode, isNew bool) error
-}
-
-type practiceWriter interface {
-	RecordPractice(ctx context.Context, prev Progress, mode InputMode, now time.Time, requestID, fingerprint string) error
-}
-
-type answerHistoryReader interface {
-	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]AnswerRecord, error)
+	NewItemStore
 }
 
 // Scheduler picks which item to ask next, biased toward due and never-seen
@@ -120,10 +102,14 @@ func (s *Scheduler) ready() bool {
 	return s != nil && s.store != nil
 }
 
-// marks returns the learner's marks, degrading to none on error so a marks
-// hiccup never blocks practice.
+// marks returns the learner's marks, or none when the store keeps none. A
+// failed read degrades to none too, so it never blocks practice.
 func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
-	marks, err := s.store.MarksFor(ctx, userID)
+	reader, ok := s.store.(MarkReader)
+	if !ok {
+		return nil
+	}
+	marks, err := reader.MarksFor(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load item marks; picking without them", "error", err)
 		return nil
@@ -493,8 +479,8 @@ func (s *Scheduler) saveAnswer(ctx context.Context, recorder AnswerRecorder, car
 		now = prev.LastSeen
 	}
 	if ok && correct && prev.DueAt.After(now) {
-		if writer, ok := s.store.(practiceWriter); ok {
-			return writer.RecordPractice(ctx, prev, mode, now, attempt.ID, fingerprint)
+		if recorder != nil {
+			return recorder.RecordPractice(ctx, prev, mode, now, attempt.ID, fingerprint)
 		}
 		return nil
 	}
@@ -510,9 +496,6 @@ func (s *Scheduler) saveAnswer(ctx context.Context, recorder AnswerRecorder, car
 	if recorder != nil {
 		return recorder.RecordAnswerOnce(ctx, prev, next, correct, mode, !ok, attempt.ID, fingerprint)
 	}
-	if writer, ok := s.store.(historyWriter); ok {
-		return writer.RecordAnswer(ctx, prev, next, correct, mode, !ok)
-	}
 	return s.store.Upsert(ctx, next)
 }
 
@@ -522,7 +505,7 @@ func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.T
 	if !s.ready() {
 		return nil, nil
 	}
-	history, ok := s.store.(answerHistoryReader)
+	history, ok := s.store.(AnswerHistory)
 	if !ok {
 		return nil, nil
 	}

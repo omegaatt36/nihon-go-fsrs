@@ -19,13 +19,13 @@ func TestAnswersSinceReturnsScopedHistory(t *testing.T) {
 	first := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", LastSeen: early, DueAt: early}
 	firstNext := first
 	firstNext.Correct = 1
-	if err := s.RecordAnswer(ctx, first, firstNext, true, study.InputChoice, true); err != nil {
+	if err := s.RecordAnswerOnce(ctx, first, firstNext, true, study.InputChoice, true, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	second := firstNext
 	second.LastSeen = late
 	second.Wrong = 1
-	if err := s.RecordAnswer(ctx, firstNext, second, false, study.InputType, false); err != nil {
+	if err := s.RecordAnswerOnce(ctx, firstNext, second, false, study.InputType, false, "", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -116,7 +116,7 @@ func TestRecallBaselineIncludesExtraPractice(t *testing.T) {
 	next := prev
 	next.LastSeen = now
 	next.Correct = 1
-	if err := s.RecordAnswer(ctx, prev, next, true, study.InputChoice, false); err != nil {
+	if err := s.RecordAnswerOnce(ctx, prev, next, true, study.InputChoice, false, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	report, err := s.RecallReport(ctx, 1, now)
@@ -136,7 +136,7 @@ func TestAnswerHistoryRecallAndIsolation(t *testing.T) {
 	if err := s.Upsert(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RecordAnswer(ctx, p, next, true, study.InputType, false); err != nil {
+	if err := s.RecordAnswerOnce(ctx, p, next, true, study.InputType, false, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	report, err := s.RecallReport(ctx, 1, now)
@@ -167,7 +167,7 @@ func TestRecallReportSplitsUnaidedRecallAndCountsRetention(t *testing.T) {
 		}
 		next := prev
 		next.LastSeen = at
-		if err := s.RecordAnswer(ctx, prev, next, correct, mode, false); err != nil {
+		if err := s.RecordAnswerOnce(ctx, prev, next, correct, mode, false, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

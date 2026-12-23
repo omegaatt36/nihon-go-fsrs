@@ -25,7 +25,14 @@ func parseTime(s string) (time.Time, error) {
 	return time.Parse(timeLayout, s)
 }
 
-var _ study.ProgressRepository = (*Store)(nil)
+var (
+	_ study.SchedulerStore  = (*Store)(nil)
+	_ study.DailyPlanStore  = (*Store)(nil)
+	_ study.MarkStore       = (*Store)(nil)
+	_ study.AnswerHistory   = (*Store)(nil)
+	_ study.AnswerRecorder  = (*Store)(nil)
+	_ study.ProgressReports = (*Store)(nil)
+)
 
 func rowToProgress(row sqlitedb.Progress) (study.Progress, error) {
 	dueAt, err := parseTime(row.DueAt)

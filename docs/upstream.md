@@ -32,17 +32,22 @@ Connect provider), `core/webpush` (browser notifications), `core/publicnet`
 
 ## Storage contracts
 
-`study.ProgressRepository` keeps its existing methods for the app. The
-scheduler needs only `study.SchedulerStore`: `CardStore`, `QueueReader`,
-`DailyPlanStore` and `MarksFor`. Smaller consumers can use these contracts.
+A second app writes a store with nine methods, `study.SchedulerStore`, and the
+scheduler can choose items and record answers. `core/second_app_test.go` is
+such an app. The rest is optional: the scheduler uses a contract when the store
+implements it, and an app adds one when it needs what it gives.
 
-| Consumer | Contract |
+| Contract | Needed for |
 |---|---|
-| Answer processing | `CardStore` reads and updates cards and records activity days. |
-| Item selection and review | `QueueReader` returns due cards and previously seen keys. |
-| Progress views | `ProgressReports` returns summaries, streaks, forecasts and item details. |
-| Mark commands | `MarkStore` saves marks and related card resets in one transaction. |
-| Daily limits | `DailyPlanStore` saves settings and reserves new items. |
+| `CardStore`, `QueueReader`, `NewItemStore` | Always, as `SchedulerStore`: cards, the review queue and the daily limit on new items |
+| `AnswerRecorder` | Answers that can be sent again safely after a lost response |
+| `AnswerHistory` | Answer counts by day, and directions that start a few items a day |
+| `MarkReader` | A policy with known and weak marks |
+| `MarkStore`, `DailyPlanStore` | Pages where learners change marks and their daily plan |
+| `ProgressReports` | Pages with summaries, streaks, forecasts and item details |
+
+`practice.ProgressRepository` puts these together for this app and adds what
+only it needs, such as resetting a drill and purging guests.
 
 For answers without request IDs, the scheduler can use the basic
 `CardStore` methods of an alternate repository. These methods do not guarantee history.
