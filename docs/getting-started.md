@@ -81,3 +81,4 @@ one from open data with `task pack-open`.
 - [Import a textbook](courses.md) so the home page follows your lesson.
 - [Turn on AI features](features.md#ai-features) with your own Gemini API key.
 - [Put it on a server](self-hosting.md) to use it on your phone, or with others.
+- [Look up a message](troubleshooting.md) when something does not work.

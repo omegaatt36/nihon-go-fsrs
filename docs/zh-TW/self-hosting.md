@@ -174,7 +174,7 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 ## 提醒
 
-`REMINDER_ENABLED=true` 會啟動每日提醒，有沒有 Telegram bot 都可以。瀏覽器通知只需要 HTTPS，不用另外設定：伺服器第一次啟動時會產生自己的金鑰，存在資料庫裡，所以還原備份後，每台裝置仍然收得到通知。伺服器必須能連到網路上各家瀏覽器的推播服務。學習者要先在 app 的設定裡開啟提醒，而且帳號沒有被允許名單擋下，才會收到提醒。
+`REMINDER_ENABLED=true` 會啟動每日提醒，有沒有 Telegram bot 都可以。瀏覽器通知只需要 HTTPS，不用另外設定：伺服器第一次啟動時會產生自己的金鑰，存在資料庫裡，所以還原備份後，每台裝置仍然收得到通知。伺服器必須能連到網路上各家瀏覽器的推播服務。學習者要先在 app 的設定裡開啟提醒，而且帳號沒有被允許名單擋下，才會收到提醒。想知道某台裝置收不收得到，可以[傳送測試通知](troubleshooting.md#確認通知能不能用)。
 
 ## 放在反向代理後面
 
@@ -205,7 +205,7 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 docker compose pull && docker compose up -d
 ```
 
-用 `docker compose logs --tail=20` 可以看到有沒有成功啟動。新版本第一次啟動時會更新資料庫。
+用 `docker compose logs --tail=20` 可以看到有沒有成功啟動，沒有的話請看[疑難排解](troubleshooting.md#伺服器沒有啟動)。新版本第一次啟動時會更新資料庫。
 
 `compose.yaml` 會使用最新的發布版本，但只有在你執行 `pull` 時才會更新。想固定在某個版本，就在 `.env` 裡設定，例如 `NIHON_GO_VERSION=v0.1.18`。
 

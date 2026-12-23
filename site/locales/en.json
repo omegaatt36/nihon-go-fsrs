@@ -96,6 +96,7 @@
   "docs.self-hosting": "Docker Compose, HTTPS, sign-in, the admin account, reminders, upgrades and backups.",
   "docs.security": "What the server protects against, what is left to you, and log lines for CrowdSec.",
   "docs.configuration": "Every flag and environment variable, with its default.",
+  "docs.troubleshooting": "What to do about the messages you may meet, in the app and in the server's log.",
   "docs.features": "The drills, the daily plan, reading and shadowing, and the AI features.",
   "docs.agents": "Let Claude, ChatGPT and coding tools read your progress and suggest sentence cards.",
   "docs.courses": "Import your own textbook as JSON, CSV or TSV, and what the app does with it.",

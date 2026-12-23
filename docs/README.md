@@ -15,6 +15,8 @@ The pages for contributors are only here, in English.
 - [Security](security.md): what the server protects against, what is left to you,
   and the log lines tools like CrowdSec can act on.
 - [Configuration](configuration.md): every flag and environment variable.
+- [Troubleshooting](troubleshooting.md): what to do about the messages in the
+  app and in the server's log.
 - [Features](features.md): the drills, the daily plan, reading and shadowing,
   and the AI features.
 - [AI assistants](agents.md): let Claude, ChatGPT and coding tools read a
@@ -45,11 +47,13 @@ The pages for contributors are only here, in English.
 
 ## Keeping these pages true
 
-Two tests hold parts of these pages to the code, in both languages:
-`go test ./cmd/...` checks that [Configuration](configuration.md) lists every
-flag with its environment variables, aliases and default, and
-`go test ./internal/service/courseimport` imports every JSON and CSV example in
-[Textbook courses](courses.md). When you change behaviour that a page describes,
+Tests hold parts of these pages to the code, in both languages. `go test ./cmd/...`
+checks that [Configuration](configuration.md) lists every flag with its
+environment variables, aliases and default, and that the setup examples set only
+what the server reads. `go test ./internal/service/courseimport` imports every
+JSON and CSV example in [Textbook courses](courses.md). `task site` checks that
+the headings of [Troubleshooting](troubleshooting.md) still quote the interface
+and the log. When you change behaviour that a page describes,
 update the page in the same pull request, and its Chinese version as
 [Translation](translation.md#documentation) describes. CI fails while a Chinese
 section is behind its English one.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { changed, pairHeadings, sections } from './doc-translations.mjs';
 import { parse } from './markdown.mjs';
@@ -21,4 +22,36 @@ test('pairs headings and refuses a different outline', () => {
   assert.throws(() => pairHeadings(english, parse('# 頁\n\n## 一'), 'page'), /should translate "Two", found nothing/);
   assert.throws(() => pairHeadings(english, parse('# 頁\n\n## 一\n\n### 二'), 'page'), /should translate "Two"/);
   assert.throws(() => pairHeadings(english, parse('# 頁\n\n## 一\n\n## 二\n\n## 三'), 'page'), /"三" is not in the English page/);
+});
+
+test('the troubleshooting page quotes the messages people see', () => {
+  const shown = {
+    'no-session-cookie-was-received': 'error.auth.cookie',
+    'invalid-or-expired-sign-in-code': 'error.auth.otp',
+    'too-many-requests': 'error.rateLimit',
+    'unknown-device': 'devices.unknown',
+    'this-browser-cannot-show-notifications': 'reminder.push.unsupported',
+    'notifications-are-blocked': 'reminder.push.denied',
+    'no-recording-for-this-line-and-no-voice-on-this-device-to-read-it': 'audio.unavailable',
+    'the-data-pack-has-no-sentences-for-this-point-yet': 'grammar.noSentences',
+    'could-not-access-microphone': 'live.msgMicDenied',
+  };
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const english = parse(read('docs/troubleshooting.md'));
+  const chinese = parse(read('docs/zh-TW/troubleshooting.md'));
+  const anchors = pairHeadings(english, chinese, 'troubleshooting');
+  for (const [language, blocks] of [['en', english], ['zh-TW', chinese]]) {
+    const messages = JSON.parse(read(`frontend/src/lib/locales/${language}.json`));
+    const headings = new Map(blocks.filter(block => block.type === 'heading').map(block => [anchors.get(block.slug) ?? block.slug, block.text]));
+    for (const [anchor, key] of Object.entries(shown)) {
+      assert.ok(headings.has(anchor), `no heading #${anchor}`);
+      assert.ok(messages[key].startsWith(headings.get(anchor)), `${language}: "${headings.get(anchor)}" is not how the app words ${key}: "${messages[key]}"`);
+    }
+  }
+
+  const go = ['cmd', 'internal'].flatMap(folder => readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })
+    .filter(file => file.endsWith('.go') && !file.endsWith('_test.go')).map(file => read(`${folder}/${file}`))).join('\n');
+  const logged = english.filter(block => block.type === 'table').flatMap(table => table.rows.map(row => row[0].replaceAll('`', '')));
+  assert.ok(logged.length);
+  for (const line of logged) assert.ok(go.includes(`"${line}`), `the server never logs "${line}"`);
 });
