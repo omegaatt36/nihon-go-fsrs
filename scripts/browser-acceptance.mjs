@@ -57,9 +57,10 @@ try {
   browser.stderr.on('data', chunk => { chromeLog = (chromeLog + chunk).slice(-4000); });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
   // A cold CI runner can take well over the usual 8 seconds to start Chrome.
-  await until(() => browser.exitCode === null && existsSync(activePort), 'Chrome did not start', 400)
+  // Chrome creates the file before it writes the port, so wait for a whole line.
+  let debugPort;
+  await until(() => browser.exitCode === null && existsSync(activePort) && (debugPort = readFileSync(activePort, 'utf8').match(/^(\d+)\n/)?.[1]), 'Chrome did not start', 400)
     .catch(error => { throw new Error(`${error.message} (exit ${browser.exitCode}):\n${chromeLog}`); });
-  const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
   const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
   ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });

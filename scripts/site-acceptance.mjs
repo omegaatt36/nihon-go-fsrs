@@ -40,8 +40,9 @@ let browser, ws;
 try {
   browser = spawn(chrome, ['--headless=new', '--hide-scrollbars', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
   const activePort = join(dir, 'DevToolsActivePort');
-  await until(() => browser.exitCode === null && existsSync(activePort), 'Chrome did not start', 400);
-  const debugPort = readFileSync(activePort, 'utf8').split('\n')[0];
+  // Chrome creates the file before it writes the port, so wait for a whole line.
+  let debugPort;
+  await until(() => browser.exitCode === null && existsSync(activePort) && (debugPort = readFileSync(activePort, 'utf8').match(/^(\d+)\n/)?.[1]), 'Chrome did not start', 400);
   const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
   ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
