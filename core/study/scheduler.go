@@ -135,13 +135,14 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 // nothing in it is eligible: nothing is due or was seen before in direction,
 // and the daily plan has no new-item slot left. direction scopes the due and
 // seen lookups. For a marked kind, known items leave the pool and weak items
-// weigh more among the due ones.
-func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) string {
+// weigh more among the due ones. An error means that progress could not
+// be read and nothing else was found, so "" does not say the pool is spent.
+func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
 	if len(allKeys) == 0 {
-		return ""
+		return "", nil
 	}
 	if !s.ready() {
-		return allKeys[rand.IntN(len(allKeys))]
+		return allKeys[rand.IntN(len(allKeys))], nil
 	}
 
 	var weak map[string]struct{}
@@ -162,7 +163,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 			kept = append(kept, k)
 		}
 		if len(kept) == 0 {
-			return ""
+			return "", nil
 		}
 		allKeys = kept
 	}
@@ -173,37 +174,46 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 	}
 	seen, err := s.store.SeenKeys(ctx, userID, kind, direction)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("load seen items: %w", err)
 	}
 
-	due := func() (string, bool) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
-	fresh := func() (string, bool) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, now) }
-	again := func() (string, bool) { return s.pickSeen(allKeys, seen) }
-	var order [3]func() (string, bool)
+	due := func() (string, error) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
+	fresh := func() (string, error) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, now) }
+	again := func() (string, error) { return s.pickSeen(allKeys, seen), nil }
+	var order [3]func() (string, error)
 	switch roll := s.randFloat64(); {
 	case roll < dueWeight:
-		order = [3]func() (string, bool){due, fresh, again}
+		order = [3]func() (string, error){due, fresh, again}
 	case roll < dueWeight+newWeight:
-		order = [3]func() (string, bool){fresh, again, due}
+		order = [3]func() (string, error){fresh, again, due}
 	default:
-		order = [3]func() (string, bool){again, due, fresh}
+		order = [3]func() (string, error){again, due, fresh}
 	}
+	var failed error
 	for _, pick := range order {
-		if key, ok := pick(); ok {
-			return key
+		key, err := pick()
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		if key != "" {
+			if failed != nil {
+				slog.WarnContext(ctx, "picked an item without reading every source", "kind", kind, "error", failed)
+			}
+			return key, nil
 		}
 	}
-	return ""
+	return "", failed
 }
 
 // pickDue returns the most overdue item in direction that also sits in
-// allowed (Due spans the whole kind). ok=false on a store error or no
-// overlap. When any due candidate is weak, weak keys are likelier among
-// their due peers; otherwise the most overdue row wins outright.
-func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, bool) {
+// allowed (Due spans the whole kind), or "" when none does. When any due
+// candidate is weak, weak keys are likelier among their due peers; otherwise
+// the most overdue row wins outright.
+func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, error) {
 	due, err := s.store.Due(ctx, userID, kind, direction, now, DueScanLimit)
 	if err != nil {
-		return "", false
+		return "", fmt.Errorf("load due items: %w", err)
 	}
 	var candidates []string
 	anyWeak := false
@@ -217,10 +227,10 @@ func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, di
 		}
 	}
 	if len(candidates) == 0 {
-		return "", false
+		return "", nil
 	}
 	if !anyWeak || len(candidates) == 1 {
-		return candidates[0], true
+		return candidates[0], nil
 	}
 	weight := func(key string) float64 {
 		if _, ok := weak[key]; ok {
@@ -236,21 +246,21 @@ func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, di
 	for _, k := range candidates {
 		r -= weight(k)
 		if r < 0 {
-			return k, true
+			return k, nil
 		}
 	}
-	return candidates[len(candidates)-1], true
+	return candidates[len(candidates)-1], nil
 }
 
 // pickNew returns an item never answered in this direction. An item the learner
 // already met (another direction, or reserved earlier) costs no daily slot and
 // goes first, unless the direction rolls out gradually and today's starts are
 // spent; otherwise one unseen item must win a slot from the daily plan.
-// ok=false on a store error, when every item is seen, or when no slot is left.
-func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, bool) {
+// It returns "" when every item is seen or no slot is left.
+func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen map[string]struct{}, now time.Time) (string, error) {
 	introduced, err := s.store.IntroducedKeys(ctx, userID, kind)
 	if err != nil {
-		return "", false
+		return "", fmt.Errorf("load introduced items: %w", err)
 	}
 	var met, unmet []string
 	for _, k := range allKeys {
@@ -263,38 +273,48 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, di
 			unmet = append(unmet, k)
 		}
 	}
-	if len(met) > 0 && s.rolloutLeft(ctx, userID, kind, direction, now) {
-		return s.pickIntro(kind, met), true
+	if len(met) > 0 {
+		left, err := s.rolloutLeft(ctx, userID, kind, direction, now)
+		if err != nil {
+			return "", err
+		}
+		if left {
+			return s.pickIntro(kind, met), nil
+		}
 	}
 	if len(unmet) == 0 {
-		return "", false
+		return "", nil
 	}
 	key := s.pickIntro(kind, unmet)
-	if ok, err := s.store.IntroduceItem(ctx, userID, kind, key, now); err != nil || !ok {
-		return "", false
+	ok, err := s.store.IntroduceItem(ctx, userID, kind, key, now)
+	if err != nil {
+		return "", fmt.Errorf("introduce item: %w", err)
 	}
-	return key, true
+	if !ok {
+		return "", nil
+	}
+	return key, nil
 }
 
 // rolloutLeft reports whether direction may start one more met item today.
 // Directions that do not roll out always may. Starts are counted from the
 // answer history, so a store without history never limits them.
-func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind ItemKind, direction string, now time.Time) bool {
+func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind ItemKind, direction string, now time.Time) (bool, error) {
 	if !s.policy.RolloutDirections[kind][direction] {
-		return true
+		return true, nil
 	}
 	plan, err := s.store.DailyPlan(ctx, userID, now)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("load daily plan: %w", err)
 	}
 	loc, err := ParseTimezone(plan.Timezone)
 	if err != nil {
-		return false
+		return false, err
 	}
 	local := now.In(loc)
 	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc))
 	if err != nil {
-		return false
+		return false, fmt.Errorf("load today's answers: %w", err)
 	}
 	started := make(map[string]bool)
 	for _, a := range answers {
@@ -302,7 +322,7 @@ func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind ItemKind
 			started[a.ItemKey] = true
 		}
 	}
-	return len(started) < s.policy.RolloutDailyStarts
+	return len(started) < s.policy.RolloutDailyStarts, nil
 }
 
 func (s *Scheduler) pickIntro(kind ItemKind, keys []string) string {
@@ -313,8 +333,8 @@ func (s *Scheduler) pickIntro(kind ItemKind, keys []string) string {
 }
 
 // pickSeen returns a uniformly random item already answered in this direction:
-// extra practice that never introduces anything new.
-func (s *Scheduler) pickSeen(allKeys []string, seen map[string]struct{}) (string, bool) {
+// extra practice that never introduces anything new. It returns "" when none was.
+func (s *Scheduler) pickSeen(allKeys []string, seen map[string]struct{}) string {
 	candidates := make([]string, 0, len(seen))
 	for _, k := range allKeys {
 		if _, ok := seen[k]; ok {
@@ -322,9 +342,9 @@ func (s *Scheduler) pickSeen(allKeys []string, seen map[string]struct{}) (string
 		}
 	}
 	if len(candidates) == 0 {
-		return "", false
+		return ""
 	}
-	return candidates[s.randIntN(len(candidates))], true
+	return candidates[s.randIntN(len(candidates))]
 }
 
 // DueItem identifies one (kind, direction, item) triple picked for the mixed
@@ -339,14 +359,16 @@ type DueItem struct {
 // NextDue returns the single most overdue item across every drill and direction.
 // An empty queue returns ok=false and a nil error. There is no random fallback.
 func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (DueItem, bool, error) {
-	return s.NextDueWhere(ctx, userID, now, func(DueItem) bool { return true })
+	return s.NextDueWhere(ctx, userID, now, func(DueItem) (bool, error) { return true, nil })
 }
 
 // NextDueWhere returns the most overdue row for which resolves reports true,
-// scanning past stale or excluded rows. Exclusions apply only to this round and
-// never change the learner's progress. A known item of a marked kind is
-// skipped; a weak one keeps its place, as marking it weak already made it due.
-func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) bool, excluded ...DueItem) (DueItem, bool, error) {
+// scanning past stale or excluded rows. An error from resolves ends the scan:
+// a row nobody could check is not a stale one. Exclusions apply only to this
+// round and never change the learner's progress. A known item of a marked kind
+// is skipped; a weak one keeps its place, as marking it weak already made it
+// due.
+func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) (bool, error), excluded ...DueItem) (DueItem, bool, error) {
 	if !s.ready() || resolves == nil {
 		return DueItem{}, false, nil
 	}
@@ -371,7 +393,14 @@ func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Tim
 				continue
 			}
 			item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
-			if !skipped[item] && resolves(item) {
+			if skipped[item] {
+				continue
+			}
+			ok, err := resolves(item)
+			if err != nil {
+				return DueItem{}, false, fmt.Errorf("check a due %s item: %w", item.Kind, err)
+			}
+			if ok {
 				return item, true, nil
 			}
 		}
@@ -425,7 +454,9 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind ItemKin
 			return err
 		}
 		// A streak failure cannot undo an answer that already committed.
-		_ = s.store.RecordActivityDay(ctx, card.UserID, now)
+		if err := s.store.RecordActivityDay(ctx, card.UserID, now); err != nil {
+			slog.WarnContext(ctx, "failed to record an activity day", "user_id", card.UserID, "error", err)
+		}
 		return nil
 	}
 	return fmt.Errorf("record answer after %d attempts: %w", maxAnswerAttempts, ErrStaleProgress)

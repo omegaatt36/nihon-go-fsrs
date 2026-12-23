@@ -163,9 +163,9 @@ func TestKanaDrillSkipsHiraganaLoanwordRows(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := resolves(practice.DueItem{Kind: domain.ItemKana, Direction: tt.direction, ItemKey: tt.key})
-			if got != tt.want {
-				t.Errorf("resolves = %v, want %v", got, tt.want)
+			got, err := resolves(practice.DueItem{Kind: domain.ItemKana, Direction: tt.direction, ItemKey: tt.key})
+			if err != nil || got != tt.want {
+				t.Errorf("resolves = (%v, %v), want %v", got, err, tt.want)
 			}
 		})
 	}

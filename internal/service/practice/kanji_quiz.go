@@ -35,7 +35,7 @@ type KanjiQuiz struct {
 
 // KanjiPickFunc selects, from the filtered pool, the index of the kanji to ask.
 // Out of range means nothing eligible.
-type KanjiPickFunc func(pool []domain.Kanji) int
+type KanjiPickFunc func(pool []domain.Kanji) (int, error)
 
 // minKanjiPool is the fewest kanji with readings that still yields four choices.
 const minKanjiPool = optionCount
@@ -90,13 +90,13 @@ func (q *KanjiQuiz) PoolKeys(set domain.WordSet) []string {
 // FocusKanjiPicker returns a KanjiPickFunc selecting the kanji whose ItemKey
 // equals key, or -1 when the pool lacks it.
 func FocusKanjiPicker(key string) KanjiPickFunc {
-	return func(pool []domain.Kanji) int {
+	return func(pool []domain.Kanji) (int, error) {
 		for i, k := range pool {
 			if k.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -107,18 +107,21 @@ func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction dom
 
 // Generate builds a question in direction for the kanji pick selects from
 // set's pool; ok is false when pick selects nothing.
-func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick KanjiPickFunc) (KanjiQuestion, bool) {
+func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick KanjiPickFunc) (KanjiQuestion, bool, error) {
 	direction = direction.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
 	pool := q.Pool(set)
 	if pick == nil || len(pool) == 0 {
-		return KanjiQuestion{}, false
+		return KanjiQuestion{}, false, nil
 	}
-	i := pick(pool)
+	i, err := pick(pool)
+	if err != nil {
+		return KanjiQuestion{}, false, err
+	}
 	if i < 0 || i >= len(pool) {
-		return KanjiQuestion{}, false
+		return KanjiQuestion{}, false, nil
 	}
 	item := pool[i]
 	out := KanjiQuestion{Item: item, Direction: direction, Set: set}
@@ -139,7 +142,7 @@ func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet
 			shuffleStrings(out.Options)
 		}
 	}
-	return out, true
+	return out, true, nil
 }
 
 // readingDistractors returns three readings of other kanji that sound unlike

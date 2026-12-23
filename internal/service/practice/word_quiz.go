@@ -36,7 +36,7 @@ type WordQuiz struct {
 
 // WordPickFunc selects, from Generate's filtered pool, the index that becomes
 // the correct answer (see Scheduler.WordPicker). Out of range falls back to random.
-type WordPickFunc func(pool []domain.Word) int
+type WordPickFunc func(pool []domain.Word) (int, error)
 
 // WordFilter narrows a vocab pool before question assembly. GenerateFiltered
 // applies it after the set/direction filters; Scheduler.VocabFilter builds the
@@ -46,13 +46,13 @@ type WordFilter func(pool []domain.Word) []domain.Word
 // FocusWordPicker returns a WordPickFunc selecting the item whose ItemKey equals
 // key, falling back to random when absent. Used by /ui/review's retry links.
 func FocusWordPicker(key string) WordPickFunc {
-	return func(pool []domain.Word) int {
+	return func(pool []domain.Word) (int, error) {
 		for i, w := range pool {
 			if w.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -98,7 +98,9 @@ func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, 
 		pool = q.words
 	}
 
-	return q.question(pool, set, direction, resolveForced(pool, pick))
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	forced, _ := resolveForced(pool, pick)
+	return q.question(pool, set, direction, forced)
 }
 
 // directionPool keeps the words direction can ask: a reading question needs
@@ -119,7 +121,9 @@ func (q *WordQuiz) directionPool(pool []domain.Word, direction domain.WordDirect
 // filtered pool holds fewer than four words it reports ok=false — "nothing to
 // select" — instead of resurrecting filtered-out words from the full table.
 func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick ...WordPickFunc) (WordQuestion, bool) {
-	return q.generateFiltered(direction, set, filter, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, ok, _ := q.generateFiltered(direction, set, filter, false, pick...)
+	return question, ok
 }
 
 // GenerateByShape asks a word the way its written shape calls for: a word
@@ -131,7 +135,7 @@ func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.W
 // of the pool; the other shape is tried when the first has nothing eligible.
 // Distractors widen to the whole table when the pool is short, so a small
 // textbook lesson still gets four options.
-func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFor func(domain.WordDirection) WordPickFunc) (WordQuestion, bool) {
+func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFor func(domain.WordDirection) WordPickFunc) (WordQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -158,7 +162,10 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 		if len(sh.words) == 0 {
 			continue
 		}
-		i := pickFor(sh.direction)(sh.words)
+		i, err := pickFor(sh.direction)(sh.words)
+		if err != nil {
+			return WordQuestion{}, false, err
+		}
 		if i < 0 || i >= len(sh.words) {
 			continue
 		}
@@ -167,9 +174,9 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 			continue
 		}
 		// The shape's words lead questionPool, so i still indexes the pick.
-		return q.question(questionPool, set, sh.direction, i), true
+		return q.question(questionPool, set, sh.direction, i), true, nil
 	}
-	return WordQuestion{}, false
+	return WordQuestion{}, false, nil
 }
 
 // widenPool returns words followed by the words of more that it lacks. It
@@ -196,11 +203,11 @@ func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
 }
 
 // GeneratePlanned requires the picker to select an eligible answer.
-func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick WordPickFunc) (WordQuestion, bool) {
+func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick WordPickFunc) (WordQuestion, bool, error) {
 	return q.generateFiltered(direction, set, filter, true, pick)
 }
 
-func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, requirePick bool, pick ...WordPickFunc) (WordQuestion, bool) {
+func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, requirePick bool, pick ...WordPickFunc) (WordQuestion, bool, error) {
 	if !direction.Valid() {
 		direction = domain.WordKanjiReading
 	}
@@ -213,23 +220,26 @@ func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.W
 		pool = filter(pool)
 	}
 	if len(pool) < 4 {
-		return WordQuestion{}, false
+		return WordQuestion{}, false, nil
 	}
 
-	forced := resolveForced(pool, pick)
-	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return WordQuestion{}, false
+	forced, err := resolveForced(pool, pick)
+	if err != nil {
+		return WordQuestion{}, false, err
 	}
-	return q.question(pool, set, direction, forced), true
+	if requirePick && (forced < 0 || forced >= len(pool)) {
+		return WordQuestion{}, false, nil
+	}
+	return q.question(pool, set, direction, forced), true, nil
 }
 
 // resolveForced applies the optional pick func to pool, mirroring Generate's
 // forced-index resolution.
-func resolveForced(pool []domain.Word, pick []WordPickFunc) int {
+func resolveForced(pool []domain.Word, pick []WordPickFunc) (int, error) {
 	if len(pick) > 0 && pick[0] != nil {
 		return pick[0](pool)
 	}
-	return -1
+	return -1, nil
 }
 
 // question assembles the WordQuestion from a ready pool: the kanji-reading

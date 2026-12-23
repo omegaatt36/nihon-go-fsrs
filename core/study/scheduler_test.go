@@ -55,6 +55,10 @@ type stubSchedulerStore struct {
 	plan            DailyPlan
 	marks           map[string]string
 	activeDays      int
+	planErr         error
+	seenErr         error
+	introducedErr   error
+	introduceErr    error
 }
 
 var _ SchedulerStore = (*stubSchedulerStore)(nil)
@@ -83,7 +87,7 @@ func (s *stubSchedulerStore) Due(context.Context, int64, ItemKind, string, time.
 }
 
 func (s *stubSchedulerStore) SeenKeys(context.Context, int64, ItemKind, string) (map[string]struct{}, error) {
-	return s.seen, nil
+	return s.seen, s.seenErr
 }
 
 func (s *stubSchedulerStore) DueAcrossKinds(_ context.Context, _ int64, _ time.Time, limit int) ([]Progress, error) {
@@ -91,7 +95,7 @@ func (s *stubSchedulerStore) DueAcrossKinds(_ context.Context, _ int64, _ time.T
 }
 
 func (s *stubSchedulerStore) DailyPlan(context.Context, int64, time.Time) (DailyPlan, error) {
-	return s.plan, nil
+	return s.plan, s.planErr
 }
 
 func (s *stubSchedulerStore) SaveDailyPlan(context.Context, int64, DailyPlan) error { return nil }
@@ -99,15 +103,15 @@ func (s *stubSchedulerStore) SaveDailyPlan(context.Context, int64, DailyPlan) er
 func (s *stubSchedulerStore) InitializeDailyPlan(context.Context, int64, string) error { return nil }
 
 func (s *stubSchedulerStore) IntroduceItem(_ context.Context, _ int64, _ ItemKind, itemKey string, _ time.Time) (bool, error) {
-	if s.noSlots {
-		return false, nil
+	if s.noSlots || s.introduceErr != nil {
+		return false, s.introduceErr
 	}
 	s.introducedCalls = append(s.introducedCalls, itemKey)
 	return true, nil
 }
 
 func (s *stubSchedulerStore) IntroducedKeys(context.Context, int64, ItemKind) (map[string]struct{}, error) {
-	return s.introduced, nil
+	return s.introduced, s.introducedErr
 }
 
 func (s *stubSchedulerStore) MarksFor(context.Context, int64) (map[string]string, error) {
@@ -132,8 +136,8 @@ func TestNilSchedulerPicksFromThePool(t *testing.T) {
 	keys := []string{"a", "b", "c"}
 	var nilScheduler *Scheduler
 	for name, s := range map[string]*Scheduler{"nil scheduler": nilScheduler, "no store": NewScheduler(nil, testPolicy)} {
-		if got := s.NextKey(t.Context(), 1, plainKind, "forward", keys, testNow); !slices.Contains(keys, got) {
-			t.Errorf("%s: NextKey = %q, want one of %v", name, got, keys)
+		if got, err := s.NextKey(t.Context(), 1, plainKind, "forward", keys, testNow); err != nil || !slices.Contains(keys, got) {
+			t.Errorf("%s: NextKey = (%q, %v), want one of %v", name, got, err, keys)
 		}
 		if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "a", true, InputChoice, testNow, AnswerAttempt{}); err != nil {
 			t.Errorf("%s: RecordAnswer = %v, want no error", name, err)
@@ -147,20 +151,18 @@ func TestNilSchedulerPicksFromThePool(t *testing.T) {
 func TestPickDue(t *testing.T) {
 	allowed := map[string]struct{}{"due1": {}, "due2": {}}
 	tests := []struct {
-		name   string
-		store  *stubSchedulerStore
-		want   string
-		wantOK bool
+		name  string
+		store *stubSchedulerStore
+		want  string
 	}{
-		{"most overdue inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}, {ItemKey: "due1"}, {ItemKey: "due2"}}}, "due1", true},
-		{"nothing due inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}}}, "", false},
-		{"store error", &stubSchedulerStore{dueErr: errors.New("boom")}, "", false},
+		{"most overdue inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}, {ItemKey: "due1"}, {ItemKey: "due2"}}}, "due1"},
+		{"nothing due inside the pool", &stubSchedulerStore{due: []Progress{{ItemKey: "elsewhere"}}}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			key, ok := seededScheduler(tt.store).pickDue(t.Context(), 1, plainKind, "forward", allowed, nil, testNow)
-			if key != tt.want || ok != tt.wantOK {
-				t.Errorf("pickDue = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			key, err := seededScheduler(tt.store).pickDue(t.Context(), 1, plainKind, "forward", allowed, nil, testNow)
+			if err != nil || key != tt.want {
+				t.Errorf("pickDue = (%q, %v), want %q", key, err, tt.want)
 			}
 		})
 	}
@@ -173,14 +175,60 @@ func TestPickDueFavorsWeakItems(t *testing.T) {
 	weak := map[string]struct{}{"hard": {}}
 	picks := map[string]int{}
 	for range 1000 {
-		key, ok := s.pickDue(t.Context(), 1, markedKind, "forward", allowed, weak, testNow)
-		if !ok {
-			t.Fatal("pickDue ok = false, want true")
+		key, err := s.pickDue(t.Context(), 1, markedKind, "forward", allowed, weak, testNow)
+		if err != nil || key == "" {
+			t.Fatalf("pickDue = (%q, %v), want a due item", key, err)
 		}
 		picks[key]++
 	}
 	if picks["hard"] < 2*picks["plain"] {
 		t.Errorf("weak item picked %d times against %d, want it well ahead", picks["hard"], picks["plain"])
+	}
+}
+
+// A failed read must not pass for a pool with nothing left to ask, which the
+// learner is told means the daily plan is spent.
+func TestNextKeyReportsFailedReads(t *testing.T) {
+	boom := errors.New("boom")
+	met := map[string]struct{}{"a": {}}
+	tests := []struct {
+		name      string
+		store     *stubSchedulerStore
+		direction string
+	}{
+		{"seen items", &stubSchedulerStore{seenErr: boom}, "forward"},
+		{"due items", &stubSchedulerStore{dueErr: boom, noSlots: true}, "forward"},
+		{"introduced items", &stubSchedulerStore{introducedErr: boom}, "forward"},
+		{"taking a slot", &stubSchedulerStore{introduceErr: boom}, "forward"},
+		{"the plan of a gradual rollout", &stubSchedulerStore{introduced: met, planErr: boom, noSlots: true}, "rollout"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key, err := seededScheduler(tt.store).NextKey(t.Context(), 1, plainKind, tt.direction, []string{"a", "b"}, testNow)
+			if key != "" || !errors.Is(err, boom) {
+				t.Errorf("NextKey = (%q, %v), want no key and the store's error", key, err)
+			}
+		})
+	}
+}
+
+// One failed source does not stop practice while another has an item to ask.
+func TestNextKeyAsksFromTheSourcesItCanRead(t *testing.T) {
+	store := &stubSchedulerStore{seen: map[string]struct{}{"a": {}}, dueErr: errors.New("boom"), introducedErr: errors.New("boom")}
+	s := seededScheduler(store)
+	for range 20 {
+		if key, err := s.NextKey(t.Context(), 1, plainKind, "forward", []string{"a", "b"}, testNow); key != "a" || err != nil {
+			t.Fatalf("NextKey = (%q, %v), want the seen item a", key, err)
+		}
+	}
+}
+
+func TestNextDueWhereReportsAFailedCheck(t *testing.T) {
+	boom := errors.New("boom")
+	s := seededScheduler(&stubSchedulerStore{dueAcross: []Progress{{ItemKind: plainKind, Direction: "forward", ItemKey: "a"}}})
+	_, ok, err := s.NextDueWhere(t.Context(), 1, testNow, func(DueItem) (bool, error) { return false, boom })
+	if ok || !errors.Is(err, boom) {
+		t.Errorf("NextDueWhere = ok %v, err %v, want the check's error", ok, err)
 	}
 }
 
@@ -192,21 +240,20 @@ func TestPickNew(t *testing.T) {
 		pool       []string
 		seen       map[string]struct{}
 		want       string
-		wantOK     bool
 		wantSlotOn string
 	}{
-		{"an unseen item takes a slot", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "b", true, "b"},
-		{"an ordered kind starts at the top", &stubSchedulerStore{}, orderedKind, []string{"1", "2", "3"}, nil, "1", true, "1"},
-		{"met items of an ordered kind keep the order", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"3": {}, "2": {}}}, orderedKind, []string{"1", "2", "3"}, nil, "2", true, ""},
-		{"every item seen", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}, "b": {}}, "", false, ""},
-		{"no slot left", &stubSchedulerStore{noSlots: true}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "", false, ""},
-		{"a met item goes first and is free", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"c": {}}}, plainKind, []string{"a", "b", "c"}, map[string]struct{}{"a": {}}, "c", true, ""},
+		{"an unseen item takes a slot", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "b", "b"},
+		{"an ordered kind starts at the top", &stubSchedulerStore{}, orderedKind, []string{"1", "2", "3"}, nil, "1", "1"},
+		{"met items of an ordered kind keep the order", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"3": {}, "2": {}}}, orderedKind, []string{"1", "2", "3"}, nil, "2", ""},
+		{"every item seen", &stubSchedulerStore{}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}, "b": {}}, "", ""},
+		{"no slot left", &stubSchedulerStore{noSlots: true}, plainKind, []string{"a", "b"}, map[string]struct{}{"a": {}}, "", ""},
+		{"a met item goes first and is free", &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"c": {}}}, plainKind, []string{"a", "b", "c"}, map[string]struct{}{"a": {}}, "c", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			key, ok := seededScheduler(tt.store).pickNew(t.Context(), 1, tt.kind, "forward", tt.pool, tt.seen, testNow)
-			if key != tt.want || ok != tt.wantOK {
-				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			key, err := seededScheduler(tt.store).pickNew(t.Context(), 1, tt.kind, "forward", tt.pool, tt.seen, testNow)
+			if err != nil || key != tt.want {
+				t.Errorf("pickNew = (%q, %v), want %q", key, err, tt.want)
 			}
 			if tt.wantSlotOn != "" && !slices.Equal(tt.store.introducedCalls, []string{tt.wantSlotOn}) {
 				t.Errorf("IntroduceItem calls = %v, want [%s]", tt.store.introducedCalls, tt.wantSlotOn)
@@ -235,12 +282,11 @@ func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 		answers   []AnswerRecord
 		direction string
 		want      string
-		wantOK    bool
 	}{
-		{"a met item starts while today's starts last", started(testPolicy.RolloutDailyStarts-1, "rollout"), "rollout", "met", true},
-		{"spent starts leave only a slotted new item", started(testPolicy.RolloutDailyStarts, "rollout"), "rollout", "", false},
-		{"other directions do not spend the starts", started(testPolicy.RolloutDailyStarts, "other"), "rollout", "met", true},
-		{"a direction without a rollout is never limited", started(testPolicy.RolloutDailyStarts, "forward"), "forward", "met", true},
+		{"a met item starts while today's starts last", started(testPolicy.RolloutDailyStarts-1, "rollout"), "rollout", "met"},
+		{"spent starts leave only a slotted new item", started(testPolicy.RolloutDailyStarts, "rollout"), "rollout", ""},
+		{"other directions do not spend the starts", started(testPolicy.RolloutDailyStarts, "other"), "rollout", "met"},
+		{"a direction without a rollout is never limited", started(testPolicy.RolloutDailyStarts, "forward"), "forward", "met"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -248,9 +294,9 @@ func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 				stubSchedulerStore: &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"met": {}}, plan: DailyPlan{Timezone: "Asia/Taipei"}},
 				answers:            tt.answers,
 			}
-			key, ok := seededScheduler(store).pickNew(t.Context(), 1, plainKind, tt.direction, []string{"met", "unmet"}, nil, now)
-			if key != tt.want || ok != tt.wantOK {
-				t.Errorf("pickNew = (%q, %v), want (%q, %v)", key, ok, tt.want, tt.wantOK)
+			key, err := seededScheduler(store).pickNew(t.Context(), 1, plainKind, tt.direction, []string{"met", "unmet"}, nil, now)
+			if err != nil || key != tt.want {
+				t.Errorf("pickNew = (%q, %v), want %q", key, err, tt.want)
 			}
 		})
 	}
@@ -261,12 +307,12 @@ func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 func TestKnownMarksApplyOnlyToMarkedKinds(t *testing.T) {
 	store := &stubSchedulerStore{marks: map[string]string{"k": "known"}}
 	s := seededScheduler(store)
-	if got := s.NextKey(t.Context(), 1, markedKind, "forward", []string{"k"}, testNow); got != "" {
-		t.Errorf("NextKey(marked kind, known item) = %q, want nothing", got)
+	if got, err := s.NextKey(t.Context(), 1, markedKind, "forward", []string{"k"}, testNow); got != "" || err != nil {
+		t.Errorf("NextKey(marked kind, known item) = (%q, %v), want nothing", got, err)
 	}
 	store.seen = map[string]struct{}{"k": {}}
-	if got := s.NextKey(t.Context(), 1, plainKind, "forward", []string{"k"}, testNow); got != "k" {
-		t.Errorf("NextKey(plain kind, known item) = %q, want k", got)
+	if got, err := s.NextKey(t.Context(), 1, plainKind, "forward", []string{"k"}, testNow); got != "k" || err != nil {
+		t.Errorf("NextKey(plain kind, known item) = (%q, %v), want k", got, err)
 	}
 
 	store.dueAcross = []Progress{

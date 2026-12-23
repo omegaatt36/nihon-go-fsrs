@@ -59,7 +59,10 @@ func TestGenerateGrammarNeedsASentence(t *testing.T) {
 
 func TestFocusGrammarPicker(t *testing.T) {
 	pool := []domain.CourseGrammar{grammarFixture()}
-	if FocusGrammarPicker("sample-02-kore")(pool) != 0 || FocusGrammarPicker("nope")(pool) != -1 {
-		t.Error("FocusGrammarPicker picked wrongly")
+	if got := pickIndex(t, FocusGrammarPicker("sample-02-kore"), pool); got != 0 {
+		t.Errorf("picked %d, want 0", got)
+	}
+	if got := pickIndex(t, FocusGrammarPicker("nope"), pool); got != -1 {
+		t.Errorf("picked %d for a missing key, want -1", got)
 	}
 }

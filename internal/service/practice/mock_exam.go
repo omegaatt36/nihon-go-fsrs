@@ -118,8 +118,9 @@ func (b *MockExamBuilder) Build(set domain.WordSet) MockExam {
 }
 
 // unusedWordPicker picks a random pool word whose key is not in used, or -1.
+// Like the exam's other pickers it reads no progress, so it never fails.
 func unusedWordPicker(used map[string]bool) WordPickFunc {
-	return func(pool []domain.Word) int {
+	return func(pool []domain.Word) (int, error) {
 		free := make([]int, 0, len(pool))
 		for i, w := range pool {
 			if !used[w.ItemKey()] {
@@ -127,9 +128,9 @@ func unusedWordPicker(used map[string]bool) WordPickFunc {
 			}
 		}
 		if len(free) == 0 {
-			return -1
+			return -1, nil
 		}
-		return free[rand.IntN(len(free))]
+		return free[rand.IntN(len(free))], nil
 	}
 }
 
@@ -143,7 +144,7 @@ func (b *MockExamBuilder) kanjiReading(set domain.WordSet, n int, used map[strin
 	}
 	out := make([]MockQuestion, 0, n)
 	for len(out) < n {
-		q, ok := b.words.GeneratePlanned(domain.WordKanjiReading, set, nil, unusedWordPicker(tried))
+		q, ok, _ := b.words.GeneratePlanned(domain.WordKanjiReading, set, nil, unusedWordPicker(tried))
 		if !ok {
 			break
 		}
@@ -273,7 +274,7 @@ func (b *MockExamBuilder) context(set domain.WordSet, n int) []MockQuestion {
 	used := map[string]bool{}
 	out := make([]MockQuestion, 0, n)
 	for len(out) < n {
-		q, ok := b.cloze.GeneratePlanned(set, func(pool []domain.ClozeSentence) int {
+		q, ok, _ := b.cloze.GeneratePlanned(set, func(pool []domain.ClozeSentence) (int, error) {
 			free := make([]int, 0, len(pool))
 			for i, s := range pool {
 				if !used[s.Prompt()] {
@@ -281,9 +282,9 @@ func (b *MockExamBuilder) context(set domain.WordSet, n int) []MockQuestion {
 				}
 			}
 			if len(free) == 0 {
-				return -1
+				return -1, nil
 			}
-			return free[rand.IntN(len(free))]
+			return free[rand.IntN(len(free))], nil
 		})
 		if !ok {
 			break
@@ -308,7 +309,7 @@ func (b *MockExamBuilder) grammar(set domain.WordSet, n int) []MockQuestion {
 	used := map[string]bool{}
 	out := make([]MockQuestion, 0, n)
 	for len(out) < n {
-		q, ok := b.particles.GeneratePlanned(set, func(pool []domain.ParticleSentence) int {
+		q, ok, _ := b.particles.GeneratePlanned(set, func(pool []domain.ParticleSentence) (int, error) {
 			free := make([]int, 0, len(pool))
 			for i, s := range pool {
 				if !used[s.Prompt()] {
@@ -316,9 +317,9 @@ func (b *MockExamBuilder) grammar(set domain.WordSet, n int) []MockQuestion {
 				}
 			}
 			if len(free) == 0 {
-				return -1
+				return -1, nil
 			}
-			return free[rand.IntN(len(free))]
+			return free[rand.IntN(len(free))], nil
 		})
 		if !ok {
 			break

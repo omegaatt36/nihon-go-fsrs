@@ -80,19 +80,20 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	}
 	var wq practice.WordQuestion
 	var ok bool
+	var err error
 	if requested == domain.WordByShape {
-		wq, ok = h.learnerWordQuiz(r, userID).GenerateByShape(set, filter, pickFor)
+		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(set, filter, pickFor)
 	} else {
-		wq, ok = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pickFor(direction))
+		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pickFor(direction))
+	}
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
 	}
 	if !ok {
 		// Nothing eligible: either today's new-item slots are spent, or known
 		// marks emptied the pool. Never a random pick over excluded words.
-		if h.planSpent(r, userID, now) {
-			h.renderPlanUnavailable(w, r)
-		} else {
-			h.renderVocabUnavailable(w, r)
-		}
+		h.renderNothingToAsk(w, r, userID, now, h.renderVocabUnavailable)
 		return
 	}
 
@@ -275,20 +276,24 @@ var vocabDrill = drill{
 
 // vocabAskable admits the built-in words and the words of the learner's own
 // courses, which are loaded only when a key is not built in.
-func (h *Handler) vocabAskable(ctx context.Context, userID int64) func(practice.DueItem) bool {
+func (h *Handler) vocabAskable(ctx context.Context, userID int64) askableFunc {
 	var own map[string]struct{}
-	return func(d practice.DueItem) bool {
+	return func(d practice.DueItem) (bool, error) {
 		if _, ok := h.vocabKeys[d.ItemKey]; ok {
-			return true
+			return true, nil
 		}
 		if own == nil {
-			own = map[string]struct{}{}
-			for _, w := range h.ownWords(ctx, userID) {
+			words, err := h.loadOwnWords(ctx, userID)
+			if err != nil {
+				return false, err
+			}
+			own = make(map[string]struct{}, len(words))
+			for _, w := range words {
 				own[w.ItemKey()] = struct{}{}
 			}
 		}
 		_, ok := own[d.ItemKey]
-		return ok
+		return ok, nil
 	}
 }
 

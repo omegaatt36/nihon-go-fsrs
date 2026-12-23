@@ -208,13 +208,13 @@ func TestWordQuizInvalidSetFallsBackToAll(t *testing.T) {
 func TestWordQuizGenerateHonorsPickerForcedIndex(t *testing.T) {
 	q := NewWordQuiz(wordPool)
 	want := wordPool[3] // 金: HasKanji() holds, so it is valid for kanji_to_reading
-	pick := func(pool []domain.Word) int {
+	pick := func(pool []domain.Word) (int, error) {
 		for i, w := range pool {
 			if w.Kanji == want.Kanji {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 
 	got := q.Generate(domain.WordKanjiReading, domain.SetAllWords, pick)
@@ -228,7 +228,7 @@ func TestWordQuizGenerateHonorsPickerForcedIndex(t *testing.T) {
 
 func TestWordQuizGenerateWithPickerOutOfRangeFallsBackToRandom(t *testing.T) {
 	q := NewWordQuiz(wordPool)
-	pick := func([]domain.Word) int { return -1 }
+	pick := func([]domain.Word) (int, error) { return -1, nil }
 	got := q.Generate(domain.WordKanjiReading, domain.SetAllWords, pick)
 	if len(got.Options) != 4 {
 		t.Fatalf("Options has %d entries, want 4", len(got.Options))
@@ -763,11 +763,11 @@ func TestWordQuizGenerateByShapeAsksEachWordItsOwnWay(t *testing.T) {
 		{Kanji: "ここ", Kana: "ここ", Romaji: "koko", Simple: "here", Level: domain.LevelN5},
 	})
 	q := NewWordQuiz(pool)
-	first := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) int { return 0 } }
+	first := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) (int, error) { return 0, nil } }
 	shapes := map[domain.WordDirection]bool{}
 	for range 100 {
-		got, ok := q.GenerateByShape(domain.SetN5, nil, first)
-		if !ok {
+		got, ok, err := q.GenerateByShape(domain.SetN5, nil, first)
+		if err != nil || !ok {
 			t.Fatal("GenerateByShape found nothing")
 		}
 		shapes[got.Direction] = true
@@ -794,24 +794,24 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 	var asked []domain.WordDirection
 	onlyKana := func(d domain.WordDirection) WordPickFunc {
 		asked = append(asked, d)
-		return func([]domain.Word) int {
+		return func([]domain.Word) (int, error) {
 			if d == domain.WordKanjiReading {
-				return -1
+				return -1, nil
 			}
-			return 0
+			return 0, nil
 		}
 	}
 	for range 20 {
-		got, ok := q.GenerateByShape(domain.SetN5, nil, onlyKana)
-		if !ok || got.Word.Kana != "あれ" || got.Direction != domain.WordReadingMeaning {
+		got, ok, err := q.GenerateByShape(domain.SetN5, nil, onlyKana)
+		if err != nil || !ok || got.Word.Kana != "あれ" || got.Direction != domain.WordReadingMeaning {
 			t.Fatalf("got %+v ok=%v, want あれ asked for its meaning", got, ok)
 		}
 	}
 	if !slices.Contains(asked, domain.WordKanjiReading) {
 		t.Error("the kanji shape was never tried")
 	}
-	none := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) int { return -1 } }
-	if _, ok := q.GenerateByShape(domain.SetN5, nil, none); ok {
+	none := func(domain.WordDirection) WordPickFunc { return func([]domain.Word) (int, error) { return -1, nil } }
+	if _, ok, err := q.GenerateByShape(domain.SetN5, nil, none); ok || err != nil {
 		t.Error("GenerateByShape returned a question with nothing eligible")
 	}
 }
@@ -820,8 +820,8 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	friend := domain.Word{Kanji: "手紙", Kana: "てがみ", Romaji: "tegami", Simple: "letter", Level: domain.LevelN5, FalseFriend: "not toilet paper"}
 	q := NewWordQuiz(slices.Concat(wordPool[:4], []domain.Word{friend}))
 	pickFriend := func(domain.WordDirection) WordPickFunc {
-		return func(pool []domain.Word) int {
-			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" })
+		return func(pool []domain.Word) (int, error) {
+			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" }), nil
 		}
 	}
 	// The meaning shape goes first with odds 1 in 6 here (one meaning word
@@ -829,8 +829,8 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	// runs; 300 tries make a miss vanishingly rare.
 	asked := map[domain.WordDirection]bool{}
 	for range 300 {
-		got, ok := q.GenerateByShape(domain.SetN5, nil, pickFriend)
-		if !ok || got.Word.Kanji != "手紙" {
+		got, ok, err := q.GenerateByShape(domain.SetN5, nil, pickFriend)
+		if err != nil || !ok || got.Word.Kanji != "手紙" {
 			t.Fatalf("got %+v ok=%v, want 手紙", got, ok)
 		}
 		asked[got.Direction] = true
@@ -857,8 +857,8 @@ func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
 	}
 	q := NewWordQuiz(words)
 	for range 50 {
-		question, ok := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("橋\tはし"))
-		if !ok {
+		question, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("橋\tはし"))
+		if err != nil || !ok {
 			t.Fatal("GeneratePlanned: no question for 橋")
 		}
 		if question.Prompt != "" || question.Answer != "橋" || question.Word.Kanji != "橋" {
@@ -876,7 +876,7 @@ func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
 			}
 		}
 	}
-	if _, ok := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("空\tそら")); ok {
+	if _, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, FocusWordPicker("空\tそら")); ok || err != nil {
 		t.Error("GeneratePlanned asked 空, which has no clip")
 	}
 }

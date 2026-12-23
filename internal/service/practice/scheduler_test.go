@@ -368,7 +368,7 @@ func TestRecordAnswerActivityDayErrorDoesNotFailAnswer(t *testing.T) {
 
 func TestNextKeyEmptyPoolReturnsEmptyWithoutPanic(t *testing.T) {
 	s := NewScheduler(&stubProgressRepository{})
-	if got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", nil, time.Now()); got != "" {
+	if got := nextKey(t, s, domain.ItemKana, "forward", nil, time.Now()); got != "" {
 		t.Errorf("NextKey(empty pool) = %q, want empty string", got)
 	}
 }
@@ -376,7 +376,7 @@ func TestNextKeyEmptyPoolReturnsEmptyWithoutPanic(t *testing.T) {
 func TestNextKeyNilSchedulerFallsBackToRandom(t *testing.T) {
 	var s *Scheduler // deliberately nil (no DB configured)
 	keys := []string{"a", "b", "c"}
-	got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", keys, time.Now())
+	got := nextKey(t, s, domain.ItemKana, "forward", keys, time.Now())
 	if !slices.Contains(keys, got) {
 		t.Errorf("NextKey(nil scheduler) = %q, want one of %v", got, keys)
 	}
@@ -385,7 +385,7 @@ func TestNextKeyNilSchedulerFallsBackToRandom(t *testing.T) {
 func TestNextKeyNilRepoFallsBackToRandom(t *testing.T) {
 	s := NewScheduler(nil)
 	keys := []string{"a", "b", "c"}
-	got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", keys, time.Now())
+	got := nextKey(t, s, domain.ItemKana, "forward", keys, time.Now())
 	if !slices.Contains(keys, got) {
 		t.Errorf("NextKey(nil repo) = %q, want one of %v", got, keys)
 	}
@@ -422,7 +422,7 @@ func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"met": {}}, answers: tt.answers, plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
-			if got := NewScheduler(repo).NextKey(context.Background(), 1, domain.ItemVocab, tt.direction, []string{"met", "unmet"}, now); got != tt.want {
+			if got := nextKey(t, NewScheduler(repo), domain.ItemVocab, tt.direction, []string{"met", "unmet"}, now); got != tt.want {
 				t.Errorf("NextKey = %q, want %q", got, tt.want)
 			}
 		})
@@ -438,7 +438,7 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	s := NewScheduler(repo)
 	got := make([]string, 0, len(pool))
 	for range pool {
-		key := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", pool, now)
+		key := nextKey(t, s, domain.ItemKana, "forward", pool, now)
 		if key == "" {
 			t.Fatalf("NextKey stopped after %d kana", len(got))
 		}
@@ -459,7 +459,7 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	}
 
 	met := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"う": {}, "い": {}}}
-	if got := NewScheduler(met).NextKey(context.Background(), 1, domain.ItemKana, "forward", []string{"あ", "い", "う"}, now); got != "い" {
+	if got := nextKey(t, NewScheduler(met), domain.ItemKana, "forward", []string{"あ", "い", "う"}, now); got != "い" {
 		t.Errorf("kana met elsewhere = %q, want い, the first of them in table order", got)
 	}
 }
@@ -481,7 +481,7 @@ func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 			repo := &stubProgressRepository{seen: tt.seen, noSlots: true}
 			s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(5, 6)))
 			for range 200 {
-				if got := s.NextKey(context.Background(), 1, domain.ItemCloze, "fill", []string{"a", "b", "c"}, now); !tt.want[got] {
+				if got := nextKey(t, s, domain.ItemCloze, "fill", []string{"a", "b", "c"}, now); !tt.want[got] {
 					t.Fatalf("NextKey = %q, want one of %v", got, tt.want)
 				}
 			}
@@ -489,11 +489,21 @@ func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 	}
 }
 
-func TestNextKeySeenLookupErrorReturnsEmpty(t *testing.T) {
-	repo := &stubProgressRepository{seenErr: errors.New("boom")}
-	s := NewScheduler(repo)
-	if got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", []string{"a", "b"}, time.Now()); got != "" {
-		t.Errorf("NextKey = %q, want empty on repository error", got)
+// nextKey asks s for a key and fails the test when it cannot choose.
+func nextKey(t *testing.T, s *Scheduler, kind study.ItemKind, direction string, keys []string, now time.Time) string {
+	t.Helper()
+	key, err := s.NextKey(t.Context(), 1, kind, direction, keys, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func TestNextKeyReturnsReadErrors(t *testing.T) {
+	want := errors.New("boom")
+	s := NewScheduler(&stubProgressRepository{seenErr: want})
+	if got, err := s.NextKey(t.Context(), 1, domain.ItemKana, "forward", []string{"a", "b"}, time.Now()); got != "" || !errors.Is(err, want) {
+		t.Errorf("NextKey = (%q, %v), want no key and the store's error", got, err)
 	}
 }
 
@@ -509,7 +519,7 @@ func TestNextKeyAllBranchesReachable(t *testing.T) {
 
 	sawDue, sawNew, sawSeen := false, false, false
 	for range 1000 {
-		switch got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", allKeys, time.Now()); got {
+		switch got := nextKey(t, s, domain.ItemKana, "forward", allKeys, time.Now()); got {
 		case "due1":
 			sawDue = true
 		case "new1", "new2":
@@ -583,7 +593,7 @@ func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 		},
 	}
 	s := NewScheduler(repo)
-	resolves := func(d DueItem) bool { return d.ItemKey != "ghost-key" }
+	resolves := func(d DueItem) (bool, error) { return d.ItemKey != "ghost-key", nil }
 
 	got, ok, err := s.NextDueWhere(context.Background(), 1, now, resolves)
 	if err != nil {
@@ -610,7 +620,7 @@ func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 	}
 	s := NewScheduler(repo)
 
-	if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return false }); err != nil || ok {
+	if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) (bool, error) { return false, nil }); err != nil || ok {
 		t.Errorf("NextDueWhere = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 }
@@ -716,7 +726,7 @@ func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
 	pool := []string{"known-key", "other"}
 
 	for range 500 {
-		if got := s.NextKey(context.Background(), 1, domain.ItemVocab, "recognition", pool, now); got == "known-key" {
+		if got := nextKey(t, s, domain.ItemVocab, "recognition", pool, now); got == "known-key" {
 			t.Fatal("NextKey returned known-marked vocab key from some bucket")
 		}
 	}
@@ -728,7 +738,7 @@ func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
 	repo := &stubProgressRepository{marks: map[string]string{"a": domain.MarkKnown, "b": domain.MarkKnown}}
 	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
 
-	if got := s.NextKey(context.Background(), 1, domain.ItemVocab, "recognition", []string{"a", "b"}, now); got != "" {
+	if got := nextKey(t, s, domain.ItemVocab, "recognition", []string{"a", "b"}, now); got != "" {
 		t.Errorf("NextKey(all known) = %q, want empty string", got)
 	}
 }
@@ -739,7 +749,7 @@ func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 	repo := &stubProgressRepository{marks: map[string]string{"あ": domain.MarkKnown}}
 	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
 
-	if got := s.NextKey(context.Background(), 1, domain.ItemKana, "forward", []string{"あ"}, now); got != "あ" {
+	if got := nextKey(t, s, domain.ItemKana, "forward", []string{"あ"}, now); got != "あ" {
 		t.Errorf("NextKey(kana, known-marked key) = %q, want あ (marks only exclude vocab)", got)
 	}
 }
@@ -759,7 +769,7 @@ func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
 
 	plain, hard := 0, 0
 	for range 1000 {
-		switch s.NextKey(context.Background(), 1, domain.ItemVocab, "recognition", []string{"plain", "hard"}, time.Now()) {
+		switch nextKey(t, s, domain.ItemVocab, "recognition", []string{"plain", "hard"}, time.Now()) {
 		case "plain":
 			plain++
 		case "hard":
@@ -877,7 +887,7 @@ func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
 
 	sawB := false
 	for range 500 {
-		got := s.NextKey(context.Background(), 1, domain.ItemVocab, "recognition", pool, now)
+		got := nextKey(t, s, domain.ItemVocab, "recognition", pool, now)
 		if got != "a" && got != "b" {
 			t.Fatalf("NextKey returned unexpected key %q", got)
 		}
@@ -908,7 +918,7 @@ func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := NewScheduler(repo)
-			if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) bool { return true }); err != nil || !ok {
+			if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) (bool, error) { return true, nil }); err != nil || !ok {
 				t.Fatalf("NextDueWhere = (ok=%v, err=%v), want (true, nil)", ok, err)
 			}
 			if repo.marksCalls != 1 {

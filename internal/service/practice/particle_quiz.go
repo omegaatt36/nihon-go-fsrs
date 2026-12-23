@@ -21,18 +21,18 @@ type ParticleQuestion struct {
 
 // ParticlePickFunc selects, from Generate's filtered pool, the index that becomes
 // the correct answer (see Scheduler.ParticlePicker). Out of range falls back to random.
-type ParticlePickFunc func(pool []domain.ParticleSentence) int
+type ParticlePickFunc func(pool []domain.ParticleSentence) (int, error)
 
 // FocusParticlePicker returns a ParticlePickFunc selecting the sentence whose
 // ItemKey equals key, falling back to random when absent. Used by retry links.
 func FocusParticlePicker(key string) ParticlePickFunc {
-	return func(pool []domain.ParticleSentence) int {
+	return func(pool []domain.ParticleSentence) (int, error) {
 		for i, s := range pool {
 			if s.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -62,17 +62,18 @@ func NewParticleQuiz(sentences []domain.ParticleSentence, words []domain.Word) *
 // Generate returns one randomized particle question for the requested JLPT set, with the SetAllWords
 // fallback and sub-four pool widening the other quizzes use. Options come from domain.ParticleOptions minus the answer.
 func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...ParticlePickFunc) ParticleQuestion {
-	question, _ := q.generate(set, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick ParticlePickFunc) (ParticleQuestion, bool) {
+func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick ParticlePickFunc) (ParticleQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...ParticlePickFunc) (ParticleQuestion, bool) {
+func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...ParticlePickFunc) (ParticleQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -83,10 +84,13 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pa
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
-		forced = pick[0](pool)
+		var err error
+		if forced, err = pick[0](pool); err != nil {
+			return ParticleQuestion{}, false, err
+		}
 	}
 	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return ParticleQuestion{}, false
+		return ParticleQuestion{}, false, nil
 	}
 
 	correct := pool[resolveCorrect(len(pool), forced)]
@@ -113,7 +117,7 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pa
 		Options:  options,
 		Word:     q.words[correct.Key],
 		Accepted: []string{answer},
-	}, true
+	}, true, nil
 }
 
 // filterBySet returns the sentences whose source word's level belongs to s,

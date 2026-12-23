@@ -68,7 +68,11 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
-	aq, ok := h.adjectiveQuiz.GeneratePlanned(form, poolSet, pick)
+	aq, ok, err := h.adjectiveQuiz.GeneratePlanned(form, poolSet, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -183,11 +187,8 @@ var adjectiveDrill = drill{
 	},
 	quiz:   (*Handler).handleAdjectiveQuiz,
 	answer: (*Handler).handleAdjectiveAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
-			_, ok := h.adjectiveKeys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
+		return askableIn(h.adjectiveKeys, nil)
 	},
 	ask: (*Handler).askAdjective,
 	retryHref: func(key, direction string, _ bool) string {

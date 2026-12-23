@@ -294,7 +294,10 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	inputs := h.loadDrillInputs(r, userID)
 	kinds := h.reviewKinds()
-	m := h.loadMistakes(ctx, userID, kinds)
+	m, err := h.loadMistakes(ctx, userID, kinds)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load part of the mistakes notebook", "error", err)
+	}
 	view := reviewView{
 		Corrections:        make([]reviewCorrectionView, 0, len(m.corrections)),
 		CanSaveCorrections: h.corrections != nil,
@@ -318,7 +321,11 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	for _, kind := range kinds {
 		view.Sections = append(view.Sections, h.reviewSection(kind, kindTitle(kind), m.missed[kind], inputs))
 	}
-	if n := len(h.mistakeRound(ctx, userID, m)); n > 0 {
+	round, err := h.mistakeRound(ctx, userID, m)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to build a mistakes round", "error", err)
+	}
+	if n := len(round); n > 0 {
 		view.PracticeHref, view.PracticeCount = mistakesHref(time.Time{}), min(n, mistakesRoundSize)
 	}
 	if err := h.render(w, r, "review", view); err != nil {

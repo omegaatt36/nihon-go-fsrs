@@ -30,11 +30,15 @@ func TestMistakesRoundOrder(t *testing.T) {
 			domain.ItemSentence: {{ItemKind: domain.ItemSentence, ItemKey: "古い文です。", Wrong: 3, LastSeen: now}},
 		},
 	}
-	resolves := func(d practice.DueItem) bool { return d.ItemKey != "ん" }
+	resolves := func(d practice.DueItem) (bool, error) { return d.ItemKey != "ん", nil }
 	marks := map[string]string{"鳥\tとり": domain.MarkKnown}
 
+	items, err := m.round(resolves, marks)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []string
-	for _, it := range m.round(resolves, marks) {
+	for _, it := range items {
 		got = append(got, string(it.Kind)+":"+it.ItemKey+":"+it.Direction)
 	}
 	want := []string{

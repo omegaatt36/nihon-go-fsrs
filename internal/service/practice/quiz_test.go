@@ -227,9 +227,9 @@ func TestGenerateLoanwordSoundsUseKatakana(t *testing.T) {
 	for _, tt := range tests {
 		for _, direction := range directions {
 			t.Run(tt.name+" "+string(direction), func(t *testing.T) {
-				q, ok := quiz.GeneratePlanned(tt.mode, direction, tt.set, FocusPicker(loanword))
-				if ok != tt.wantOK {
-					t.Fatalf("ok = %v, want %v", ok, tt.wantOK)
+				q, ok, err := quiz.GeneratePlanned(tt.mode, direction, tt.set, FocusPicker(loanword))
+				if err != nil || ok != tt.wantOK {
+					t.Fatalf("ok = %v, err = %v, want ok %v", ok, err, tt.wantOK)
 				}
 				if ok && q.Mode != tt.wantMode {
 					t.Errorf("Mode = %q, want %q", q.Mode, tt.wantMode)
@@ -357,13 +357,13 @@ func TestGenerateHonorsPickerForcedIndex(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	pool := filterPool(domain.All, seionPool)
 	want := pool[3]
-	pick := func(p []domain.Kana) int {
+	pick := func(p []domain.Kana) (int, error) {
 		for i, k := range p {
 			if k.Hiragana == want.Hiragana {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 
 	q := quiz.Generate(domain.ModeHiragana, domain.DirectionForward, seionPool, pick)
@@ -377,7 +377,7 @@ func TestGenerateHonorsPickerForcedIndex(t *testing.T) {
 
 func TestGenerateWithPickerOutOfRangeFallsBackToRandom(t *testing.T) {
 	quiz := NewQuiz(domain.All)
-	pick := func([]domain.Kana) int { return -1 }
+	pick := func([]domain.Kana) (int, error) { return -1, nil }
 	q := quiz.Generate(domain.ModeHiragana, domain.DirectionForward, seionPool, pick)
 	if len(q.Options) != 4 {
 		t.Fatalf("Options has %d entries, want 4", len(q.Options))

@@ -20,18 +20,18 @@ type CounterQuestion struct {
 
 // CounterPickFunc selects, from the filtered pool, the index of the item to ask.
 // Out of range means nothing eligible.
-type CounterPickFunc func(pool []domain.CounterItem) int
+type CounterPickFunc func(pool []domain.CounterItem) (int, error)
 
 // FocusCounterPicker returns a CounterPickFunc selecting the item whose ItemKey
 // equals key, or -1 when the pool lacks it. Used by retry links and the due queue.
 func FocusCounterPicker(key string) CounterPickFunc {
-	return func(pool []domain.CounterItem) int {
+	return func(pool []domain.CounterItem) (int, error) {
 		for i, c := range pool {
 			if c.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -63,14 +63,17 @@ func CounterPoolKeys(group domain.CounterGroup) []string {
 
 // GenerateCounter builds a four-choice question for the item pick selects
 // from group's pool; ok is false when pick selects nothing.
-func GenerateCounter(group domain.CounterGroup, pick CounterPickFunc) (CounterQuestion, bool) {
+func GenerateCounter(group domain.CounterGroup, pick CounterPickFunc) (CounterQuestion, bool, error) {
 	pool := CounterPool(group)
 	if pick == nil {
-		return CounterQuestion{}, false
+		return CounterQuestion{}, false, nil
 	}
-	i := pick(pool)
+	i, err := pick(pool)
+	if err != nil {
+		return CounterQuestion{}, false, err
+	}
 	if i < 0 || i >= len(pool) {
-		return CounterQuestion{}, false
+		return CounterQuestion{}, false, nil
 	}
 	item := pool[i]
 	options := append(counterDistractors(item), item.Readings[0])
@@ -80,7 +83,7 @@ func GenerateCounter(group domain.CounterGroup, pick CounterPickFunc) (CounterQu
 		Prompt:  item.Written,
 		Answer:  item.Readings[0],
 		Options: options,
-	}, true
+	}, true, nil
 }
 
 // counterSwaps are the sound changes learners mix up. Each group's spellings

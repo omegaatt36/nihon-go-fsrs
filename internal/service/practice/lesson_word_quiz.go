@@ -20,18 +20,18 @@ type LessonWordQuestion struct {
 
 // LessonWordPickFunc selects, from the pool, the index of the word to ask.
 // Out of range means nothing is eligible.
-type LessonWordPickFunc func(pool []domain.CourseWord) int
+type LessonWordPickFunc func(pool []domain.CourseWord) (int, error)
 
 // FocusLessonWordPicker selects the word whose ItemKey equals key. Used by
 // retry links and the review queue.
 func FocusLessonWordPicker(key string) LessonWordPickFunc {
-	return func(pool []domain.CourseWord) int {
+	return func(pool []domain.CourseWord) (int, error) {
 		for i, w := range pool {
 			if w.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 

@@ -12,6 +12,19 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
+// askableFunc reports whether the learner can be asked a due item now. An
+// error means the drill's content could not be read, not that the item is gone.
+type askableFunc func(practice.DueItem) (bool, error)
+
+// askableIn allows the items whose key is in keys, or fails with the error met
+// while loading them.
+func askableIn(keys map[string]struct{}, err error) askableFunc {
+	return func(d practice.DueItem) (bool, error) {
+		_, ok := keys[d.ItemKey]
+		return ok, err
+	}
+}
+
 // drill is the server side of one practice drill. It owns the drill's
 // content: the routes, the review queue and the review page reach it by kind
 // and pass only item keys and progress directions. A kind with no drill, such
@@ -38,7 +51,7 @@ type drill struct {
 	// askable returns which due items the learner can be asked now. Content
 	// that lives in the learner's own rows is loaded once per call; built-in
 	// content is indexed once at startup.
-	askable func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool
+	askable func(h *Handler, ctx context.Context, userID int64) askableFunc
 	// ask renders the question for one due item in its progress direction,
 	// linking on to nextHref.
 	ask func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool)

@@ -186,7 +186,10 @@ func TestASecondAppSchedulesWithTheCore(t *testing.T) {
 	var asked []string
 	for range flags {
 		pool := slices.DeleteFunc(slices.Clone(flags), func(k string) bool { return slices.Contains(asked, k) })
-		key := scheduler.NextKey(ctx, 1, flagKind, "to_country", pool, start)
+		key, err := scheduler.NextKey(ctx, 1, flagKind, "to_country", pool, start)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if key == "" {
 			break
 		}

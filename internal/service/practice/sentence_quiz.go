@@ -23,18 +23,18 @@ type SentenceQuestion struct {
 
 // SentencePickFunc selects, from the pool, the index of the sentence to ask.
 // Out of range means nothing is eligible.
-type SentencePickFunc func(pool []domain.CourseSentence) int
+type SentencePickFunc func(pool []domain.CourseSentence) (int, error)
 
 // FocusSentencePicker selects the sentence whose ItemKey equals key. Used by
 // retry links and the review queue.
 func FocusSentencePicker(key string) SentencePickFunc {
-	return func(pool []domain.CourseSentence) int {
+	return func(pool []domain.CourseSentence) (int, error) {
 		for i, s := range pool {
 			if s.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 

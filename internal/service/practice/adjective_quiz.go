@@ -46,17 +46,18 @@ func NewAdjectiveQuiz(words []domain.Word) *AdjectiveQuiz {
 // Generate returns one randomized question for form and set, falling back to every
 // adjective when the set has none.
 func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...WordPickFunc) AdjectiveQuestion {
-	question, _ := q.generate(form, set, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
 // GeneratePlanned requires the picker to select an eligible adjective: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick WordPickFunc) (AdjectiveQuestion, bool) {
+func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick WordPickFunc) (AdjectiveQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (AdjectiveQuestion, bool) {
+func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (AdjectiveQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -67,12 +68,15 @@ func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requir
 	}
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
-		forced = pick[0](pool)
+		var err error
+		if forced, err = pick[0](pool); err != nil {
+			return AdjectiveQuestion{}, false, err
+		}
 	}
 	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return AdjectiveQuestion{}, false
+		return AdjectiveQuestion{}, false, nil
 	}
-	return q.question(pool[resolveCorrect(len(pool), forced)], form, set, true), true
+	return q.question(pool[resolveCorrect(len(pool), forced)], form, set, true), true, nil
 }
 
 // question builds the prompt for w; options are left out when only the answer key is needed.

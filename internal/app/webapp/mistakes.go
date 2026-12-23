@@ -3,7 +3,8 @@ package webapp
 import (
 	"cmp"
 	"context"
-	"log/slog"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -34,13 +35,14 @@ type mistakes struct {
 }
 
 // loadMistakes reads the notebook for the drills in kinds. A failed read
-// leaves its part out rather than failing the page or the round.
-func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.ItemKind) mistakes {
+// leaves its part out and joins the error, so the page can show the rest.
+func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.ItemKind) (mistakes, error) {
+	var failed error
 	m := mistakes{missed: make(map[study.ItemKind][]study.Progress, len(kinds))}
 	if h.corrections != nil {
 		saved, err := h.corrections.Corrections(ctx, userID)
 		if err != nil {
-			slog.WarnContext(ctx, "failed to load corrections", "error", err)
+			failed = errors.Join(failed, fmt.Errorf("load corrections: %w", err))
 		}
 		slices.Reverse(saved)
 		m.corrections = saved
@@ -48,19 +50,19 @@ func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.
 	for _, kind := range kinds {
 		rows, err := h.scheduler.MostMissed(ctx, userID, kind, reviewMissedLimit)
 		if err != nil {
-			slog.WarnContext(ctx, "failed to load most-missed items", "error", err, "kind", kind)
+			failed = errors.Join(failed, fmt.Errorf("load most-missed %s items: %w", kind, err))
 			continue
 		}
 		m.missed[kind] = rows
 	}
-	return m
+	return m, failed
 }
 
 // round orders the notebook into a practice round: corrections and missed
 // items take turns, so a round mixes both, and missed items of every drill
 // come most-missed first. Items the learner marked known, or that no drill
 // can ask now, are left out.
-func (m mistakes) round(resolves func(practice.DueItem) bool, marks map[string]string) []practice.DueItem {
+func (m mistakes) round(resolves askableFunc, marks map[string]string) ([]practice.DueItem, error) {
 	var missed []study.Progress
 	for _, rows := range m.missed {
 		missed = append(missed, rows...)
@@ -68,18 +70,28 @@ func (m mistakes) round(resolves func(practice.DueItem) bool, marks map[string]s
 	slices.SortStableFunc(missed, func(a, b study.Progress) int {
 		return cmp.Or(cmp.Compare(b.Wrong, a.Wrong), b.LastSeen.Compare(a.LastSeen), cmp.Compare(a.ItemKind, b.ItemKind), cmp.Compare(a.ItemKey, b.ItemKey))
 	})
-	askable := func(item practice.DueItem) bool {
-		return marks[item.ItemKey] != domain.MarkKnown && resolves(item)
-	}
 	var corrections, others []practice.DueItem
+	addAskable := func(items *[]practice.DueItem, item practice.DueItem) error {
+		if marks[item.ItemKey] == domain.MarkKnown {
+			return nil
+		}
+		ok, err := resolves(item)
+		if err != nil {
+			return fmt.Errorf("check a missed %s item: %w", item.Kind, err)
+		}
+		if ok {
+			*items = append(*items, item)
+		}
+		return nil
+	}
 	for _, c := range m.corrections {
-		if item := (practice.DueItem{Kind: domain.ItemSentence, ItemKey: c.Sentence().ItemKey()}); askable(item) {
-			corrections = append(corrections, item)
+		if err := addAskable(&corrections, practice.DueItem{Kind: domain.ItemSentence, ItemKey: c.Sentence().ItemKey()}); err != nil {
+			return nil, err
 		}
 	}
 	for _, p := range missed {
-		if item := (practice.DueItem{Kind: p.ItemKind, ItemKey: p.ItemKey, Direction: p.Direction}); askable(item) {
-			others = append(others, item)
+		if err := addAskable(&others, practice.DueItem{Kind: p.ItemKind, ItemKey: p.ItemKey, Direction: p.Direction}); err != nil {
+			return nil, err
 		}
 	}
 	var out []practice.DueItem
@@ -98,11 +110,11 @@ func (m mistakes) round(resolves func(practice.DueItem) bool, marks map[string]s
 			add(others[i])
 		}
 	}
-	return out
+	return out, nil
 }
 
 // mistakeRound is the learner's practice round over m.
-func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) []practice.DueItem {
+func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) ([]practice.DueItem, error) {
 	return m.round(h.itemResolver(ctx, userID, nil), h.scheduler.MarksFor(ctx, userID))
 }
 
@@ -112,6 +124,15 @@ func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) []
 func (h *Handler) handleMistakesQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
 	ctx := r.Context()
 	since := parseRoundStart(r.URL.Query(), time.Now())
-	items := h.mistakeRound(ctx, userID, h.loadMistakes(ctx, userID, h.reviewKinds()))
+	m, err := h.loadMistakes(ctx, userID, h.reviewKinds())
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to load mistakes", err)
+		return
+	}
+	items, err := h.mistakeRound(ctx, userID, m)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to build a mistakes round", err)
+		return
+	}
 	h.askNextUnanswered(w, r, userID, items, since, mistakesRoundSize, mistakesHref(since), nil)
 }

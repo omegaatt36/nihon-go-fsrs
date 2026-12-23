@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -142,7 +143,11 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 }
 
 func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []domain.CourseWord, pick practice.LessonWordPickFunc, nextHref string, fromDueQueue bool) {
-	i := pick(pool)
+	i, err := pick(pool)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	ok := i >= 0 && i < len(pool)
 	var q practice.LessonWordQuestion
 	if ok {
@@ -245,6 +250,19 @@ func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (progres
 	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemLessonWord, keys)), true
 }
 
+// lessonWordKeys returns the progress keys of every course word a learner can be asked.
+func (h *Handler) lessonWordKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
+	words, err := h.loadLearnerWords(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("load course words: %w", err)
+	}
+	keys := map[string]struct{}{}
+	for _, word := range words.all() {
+		keys[word.ItemKey()] = struct{}{}
+	}
+	return keys, nil
+}
+
 var lessonWordDrill = drill{
 	kind:    domain.ItemLessonWord,
 	title:   "課本單字",
@@ -256,20 +274,8 @@ var lessonWordDrill = drill{
 	coverage:  (*Handler).lessonWordProgress,
 	quiz:      (*Handler).handleLessonWordQuiz,
 	answer:    (*Handler).handleLessonWordAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
-		words, err := h.loadLearnerWords(ctx, userID)
-		if err != nil {
-			slog.WarnContext(ctx, "failed to load course words", "error", err)
-			return func(practice.DueItem) bool { return false }
-		}
-		keys := map[string]struct{}{}
-		for _, word := range words.all() {
-			keys[word.ItemKey()] = struct{}{}
-		}
-		return func(d practice.DueItem) bool {
-			_, ok := keys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
+		return askableIn(h.lessonWordKeys(ctx, userID))
 	},
 	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 		words, err := h.loadLearnerWords(r.Context(), userID)

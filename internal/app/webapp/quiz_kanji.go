@@ -146,13 +146,13 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 		poolSet = domain.SetAllWords
 		pick = practice.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
 	}
-	q, ok := h.kanjiQuiz.Generate(direction, poolSet, pick)
+	q, ok, err := h.kanjiQuiz.Generate(direction, poolSet, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
-		if h.planSpent(r, userID, now) {
-			h.renderPlanUnavailable(w, r)
-		} else {
-			h.renderKanjiUnavailable(w, r)
-		}
+		h.renderNothingToAsk(w, r, userID, now, h.renderKanjiUnavailable)
 		return
 	}
 	view := kanjiQuestionView(q, kanjiNextHref(direction, set), false)
@@ -255,11 +255,8 @@ var kanjiDrill = drill{
 	},
 	quiz:   (*Handler).handleKanjiQuiz,
 	answer: (*Handler).handleKanjiAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
-			_, ok := h.kanjiKeys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
+		return askableIn(h.kanjiKeys, nil)
 	},
 	ask: (*Handler).askKanji,
 	retryHref: func(key, direction string, _ bool) string {
@@ -275,8 +272,9 @@ func (h *Handler) askKanji(w http.ResponseWriter, r *http.Request, _ int64, due 
 		renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
 		return
 	}
-	kq, ok := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
-	if !ok {
+	kq, ok, err := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
+	if err != nil || !ok {
+		slog.ErrorContext(r.Context(), "failed to build due quiz (kanji)", "item_key", due.ItemKey, "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}

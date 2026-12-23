@@ -179,7 +179,11 @@ func (h *Handler) handleKanaQuiz(w http.ResponseWriter, r *http.Request, userID 
 		// /ui/review retry links target one missed item.
 		pick = practice.FocusPicker(focus)
 	}
-	q, ok := h.quiz.GeneratePlanned(mode, direction, set, pick)
+	q, ok, err := h.quiz.GeneratePlanned(mode, direction, set, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -226,7 +230,7 @@ var kanaDrill = drill{
 	},
 	quiz:    (*Handler).handleKanaQuiz,
 	answer:  (*Handler).handleKanaAnswer,
-	askable: func(*Handler, context.Context, int64) func(practice.DueItem) bool { return kanaAskable },
+	askable: func(*Handler, context.Context, int64) askableFunc { return kanaAskable },
 	ask:     (*Handler).askKana,
 	retryHref: func(key, direction string, typed bool) string {
 		mode, dir := domain.ParseKanaProgressDirection(direction)
@@ -266,14 +270,14 @@ var kanaKeys = func() map[string]struct{} {
 	return keys
 }()
 
-func kanaAskable(d practice.DueItem) bool {
+func kanaAskable(d practice.DueItem) (bool, error) {
 	if _, ok := kanaKeys[d.ItemKey]; !ok {
-		return false
+		return false, nil
 	}
 	// Loanword sounds are practised and recorded in katakana only; a hiragana
 	// row for one is a leftover the hiragana pool can no longer ask.
 	mode, _ := domain.ParseKanaProgressDirection(d.Direction)
-	return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey)
+	return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey), nil
 }
 
 func (h *Handler) askKana(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {

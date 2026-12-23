@@ -33,18 +33,18 @@ type Quiz struct {
 
 // CorrectPickFunc selects, from Generate's filtered pool, the index that becomes the
 // correct answer (the hook scheduling biases through). Out of range falls back to random.
-type CorrectPickFunc func(pool []domain.Kana) int
+type CorrectPickFunc func(pool []domain.Kana) (int, error)
 
 // FocusPicker returns a CorrectPickFunc selecting the item whose ItemKey equals
 // key, falling back to random when absent. Used by /ui/review's retry links.
 func FocusPicker(key string) CorrectPickFunc {
-	return func(pool []domain.Kana) int {
+	return func(pool []domain.Kana) (int, error) {
 		for i, k := range pool {
 			if k.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -80,17 +80,18 @@ func (q *Quiz) kanaAudioFile(hiragana string) string {
 // Generate returns one randomized question for the requested mode, direction, and set. Invalid values fall back to
 // safe defaults, and a sub-four pool widens to SetAll so practice never dead-ends. Optional pick pins the correct answer.
 func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...CorrectPickFunc) Question {
-	question, _ := q.generate(mode, direction, set, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, _, _ := q.generate(mode, direction, set, false, pick...)
 	return question
 }
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick CorrectPickFunc) (Question, bool) {
+func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick CorrectPickFunc) (Question, bool, error) {
 	return q.generate(mode, direction, set, true, pick)
 }
 
-func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...CorrectPickFunc) (Question, bool) {
+func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...CorrectPickFunc) (Question, bool, error) {
 	if !mode.Valid() {
 		mode = domain.ModeHiragana
 	}
@@ -106,10 +107,13 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
-		forced = pick[0](pool)
+		var err error
+		if forced, err = pick[0](pool); err != nil {
+			return Question{}, false, err
+		}
 	}
 	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return Question{}, false
+		return Question{}, false, nil
 	}
 
 	picked := pickDistinctOptions(pool, direction, mode, forced)
@@ -153,7 +157,7 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 		Options:   options,
 		Hiragana:  correct.ItemKey(),
 		Audio:     q.kanaAudioFile(correct.ItemKey()),
-	}, true
+	}, true, nil
 }
 
 func kanaPromptAnswer(k domain.Kana, mode domain.Mode, direction domain.Direction) (string, string) {

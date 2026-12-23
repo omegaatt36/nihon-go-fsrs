@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -112,17 +113,16 @@ func (h *Handler) loadLearnerGrammar(r *http.Request, userID int64) (learnerSent
 }
 
 // grammarKeys returns the progress keys of every grammar point a learner can be asked.
-func (h *Handler) grammarKeys(ctx context.Context, userID int64) map[string]struct{} {
+func (h *Handler) grammarKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
-		slog.WarnContext(ctx, "failed to load course grammar", "error", err)
-		return map[string]struct{}{}
+		return nil, fmt.Errorf("load course grammar: %w", err)
 	}
 	keys := map[string]struct{}{}
 	for _, g := range sentences.grammarAll() {
 		keys[g.ItemKey()] = struct{}{}
 	}
-	return keys
+	return keys, nil
 }
 
 // grammarNotes lists a lesson's grammar points for the course page.
@@ -188,7 +188,11 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 }
 
 func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.GrammarPickFunc, nextHref string, fromDueQueue bool) {
-	i := pick(pool)
+	i, err := pick(pool)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	ok := i >= 0 && i < len(pool)
 	var q practice.GrammarQuestion
 	if ok {
@@ -330,12 +334,8 @@ var grammarDrill = drill{
 	coverage:  (*Handler).grammarProgress,
 	quiz:      (*Handler).handleGrammarQuiz,
 	answer:    (*Handler).handleGrammarAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
-		keys := h.grammarKeys(ctx, userID)
-		return func(d practice.DueItem) bool {
-			_, ok := keys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
+		return askableIn(h.grammarKeys(ctx, userID))
 	},
 	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 		sentences, err := h.loadLearnerGrammar(r, userID)
