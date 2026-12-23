@@ -199,6 +199,7 @@ dd { color: var(--ink-2); }
 .doc ul { list-style: disc; }
 .doc ol { list-style: decimal; }
 .doc li::marker { color: var(--bad); font-weight: 700; }
+.doc .picture img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 1rem; }
 .doc pre { font-size: .9375rem; }
 .doc a[href^="https:"]::after { content: "\2197" / ""; margin-left: .1em; font-size: .8em; }
 .doc table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; }

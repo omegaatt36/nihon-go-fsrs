@@ -39,6 +39,7 @@ export function parse(markdown) {
     const heading = line.match(/^(#{1,4}) (.+)$/);
     const fence = line.match(/^```(\w*)$/);
     const item = line.match(listItem);
+    const image = line.match(/^!\[([^\]]+)\]\(([^()\s]+)\)$/);
     if (heading) {
       const base = slug(heading[2]);
       const repeats = seen.get(base) ?? 0;
@@ -56,6 +57,9 @@ export function parse(markdown) {
       while (lines[i + 1]?.startsWith('|')) rows.push(cells(lines[++i]));
       for (const row of [cells(lines[i - rows.length]), ...rows]) if (row.length !== head.length) throw new Error(`a table row has ${row.length} cells, not ${head.length}: ${row.join(' | ')}`);
       blocks.push({ type: 'table', head, rows });
+    } else if (image) {
+      if (lines[i + 1]?.trim()) throw new Error(`a picture needs an empty line after it: ${line}`);
+      blocks.push({ type: 'image', alt: image[1], url: image[2] });
     } else if (item) {
       const ordered = Boolean(item[2]);
       if (ordered && item[2] !== '1') throw new Error(`a numbered list starts at 1: ${line}`);
@@ -96,6 +100,7 @@ export function inline(source, link) {
   for (const match of source.matchAll(span)) {
     const [whole, , code, auto, label, url, bold, italic] = match;
     const end = match.index + whole.length;
+    if (label && source[match.index - 1] === '!') throw new Error(`a picture needs a line and a paragraph of its own: ${whole}`);
     plain(source.slice(from, match.index));
     if (code) html += `<code>${escape(code)}</code>`;
     else if (auto) html += `<a href="${escape(auto)}">${escape(auto)}</a>`;
@@ -111,8 +116,9 @@ export function inline(source, link) {
 }
 
 // Renders blocks. `ids` gives each heading its id, `link` turns a link's target
-// into an address, and `copy` returns what follows a code block with that id.
-export function render(blocks, { ids, link, copy }) {
+// into an address, `picture` gives a picture's address and size in CSS pixels, and
+// `copy` returns what follows a code block with that id.
+export function render(blocks, { ids, link, picture, copy }) {
   const say = text => inline(text, link);
   let codes = 0;
   return blocks.map(block => {
@@ -125,6 +131,10 @@ export function render(blocks, { ids, link, copy }) {
       case 'code': {
         const id = `code-${++codes}`;
         return `<div class="code"><pre tabindex="0"><code id="${id}">${escape(block.text)}</code></pre>${copy(id)}</div>`;
+      }
+      case 'image': {
+        const { src, width, height } = picture(block.url);
+        return `<p class="picture"><img src="${escape(src)}" width="${width}" height="${height}" loading="lazy" alt="${escape(block.alt)}"></p>`;
       }
       case 'table': {
         const label = block.head.map(cell => escape(cell.replace(/[`*]/g, '')));

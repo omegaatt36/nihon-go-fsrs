@@ -5,7 +5,7 @@ import { inline, parse, render, slug } from './markdown.mjs';
 const html = markdown => {
   const blocks = parse(markdown);
   const ids = new Map(blocks.filter(block => block.type === 'heading').map(block => [block.slug, block.slug]));
-  return render(blocks, { ids, link: url => url, copy: id => `<!--${id}-->` });
+  return render(blocks, { ids, link: url => url, picture: src => ({ src, width: 390, height: 200 }), copy: id => `<!--${id}-->` });
 };
 
 test('anchors follow GitHub', () => {
@@ -20,6 +20,7 @@ test('renders the blocks the documents use', () => {
     ['## Audio folder', '<h2 id="audio-folder"><a href="#audio-folder">Audio folder</a></h2>'],
     ['two\nlines', '<p>two\nlines</p>'],
     ['- one\n  more\n- two', '<ul>\n<li>one\nmore</li>\n<li>two</li>\n</ul>'],
+    ['![A "home" page](a.png)\n\ntext', '<p class="picture"><img src="a.png" width="390" height="200" loading="lazy" alt="A &quot;home&quot; page"></p>\n<p>text</p>'],
     ['1. one\n2. two', '<ol>\n<li>one</li>\n<li>two</li>\n</ol>'],
     ['```sh\na < b "{{t.x}}"\n\nc\n```', '<div class="code"><pre tabindex="0"><code id="code-1">a &lt; b &quot;&#123;&#123;t.x}}&quot;\n\nc</code></pre><!--code-1--></div>'],
     ['| A | B |\n|---|---|\n| `x` | |', '<table class="cols-2"><thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody>\n<tr><td data-label="A"><div><code>x</code></div></td><td></td></tr>\n</tbody></table>'],
@@ -40,7 +41,10 @@ test('refuses what would look different on GitHub or be lost', () => {
     ['| A | B |\n|---|---|\n| one |', /1 cells, not 2/],
     ['- one\n  - nested', /unsupported/],
     ['> quoted', /unsupported/],
-    ['![picture](a.png)', /unsupported/],
+    ['text ![picture](a.png)', /line and a paragraph of its own/],
+    ['text\n![picture](a.png)', /line and a paragraph of its own/],
+    ['![picture](a.png)\ntext', /empty line after/],
+    ['![](a.png)', /unsupported/],
     ['<b>html</b>', /unsupported/],
     ['an unclosed ** mark', /unsupported/],
     ['```sh\nno end', /unclosed/],
