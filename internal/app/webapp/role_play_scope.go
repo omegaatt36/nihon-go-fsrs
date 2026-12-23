@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
@@ -60,7 +61,7 @@ func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayC
 // rolePlayScope builds the vocabulary for courseID and returns the reached
 // lesson's dialogue; found is false when the learner has no such course with
 // lessons.
-func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, []domain.CourseLine, bool, error) {
+func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, []course.Line, bool, error) {
 	if h.courses == nil {
 		return rolePlayVocabulary{}, nil, false, nil
 	}
@@ -74,7 +75,7 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 
 // dialogueLines writes a dialogue for the model, one "speaker: line" each,
 // or the line alone when the book names no speaker.
-func dialogueLines(lines []domain.CourseLine) []string {
+func dialogueLines(lines []course.Line) []string {
 	out := make([]string, len(lines))
 	for i, l := range lines {
 		out[i] = l.Target
@@ -85,11 +86,11 @@ func dialogueLines(lines []domain.CourseLine) []string {
 	return out
 }
 
-func courseVocabulary(c domain.Course, p progress.Words) rolePlayVocabulary {
+func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
 	lesson := c.Reached()
 	var v rolePlayVocabulary
 	inLesson := map[string]bool{}
-	for _, key := range c.CourseKeys(lesson.Number, true) {
+	for _, key := range c.Keys(lesson.Number, true, domain.CourseEntryKey) {
 		inLesson[key] = true
 		v.LessonWords = append(v.LessonWords, keyLabel(key))
 	}
@@ -109,7 +110,7 @@ func courseVocabulary(c domain.Course, p progress.Words) rolePlayVocabulary {
 		known[key] = true
 		v.KnownWords = append(v.KnownWords, keyLabel(key))
 	}
-	for _, key := range c.CourseKeys(lesson.Number, false) {
+	for _, key := range c.Keys(lesson.Number, false, domain.CourseEntryKey) {
 		add(key)
 	}
 	var practised []string

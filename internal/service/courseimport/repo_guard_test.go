@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -33,14 +34,14 @@ func TestRepoHoldsNoCourseFiles(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		if _, err := domain.ParseCourse(bytes.NewReader(raw)); err == nil {
+		if _, err := course.Parse(bytes.NewReader(raw), domain.JapaneseLessonRules); err == nil {
 			t.Errorf("%s parses as a textbook course; keep course files out of the repository, or put a self-written fixture under testdata/", p)
 		}
 	}
 }
 
 func TestSampleCourseImports(t *testing.T) {
-	store := &memStore{courses: map[string]domain.Course{}, current: map[string]int{}}
+	store := &memStore{courses: map[string]course.Course{}, current: map[string]int{}}
 	res, err := ImportDir(t.Context(), store, testutil.Catalog(), 7, "testdata")
 	if err != nil {
 		t.Fatal(err)

@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -450,11 +451,11 @@ func buildPlan(ctx context.Context, cfg planConfig) ([]PlanRecord, PlanSummary, 
 
 	if kinds["course_word"] {
 		vocabIdx := loaded.Catalog.VocabIndex()
-		for _, course := range courses {
-			for _, lesson := range course.Lessons {
+		for _, book := range courses {
+			for _, lesson := range book.Lessons {
 				for _, w := range lesson.Words {
-					courseReading := cmp.Or(w.Kana, w.JA)
-					if matched, ok := vocabIdx.MatchCourseWord(w.JA, w.Kana, w.POS, w.ZH); ok && domain.SameSpokenKana(courseReading, matched.Kana) {
+					courseReading := cmp.Or(w.Reading, w.Target)
+					if matched, ok := vocabIdx.MatchCourseWord(w.Target, w.Reading, w.POS, w.Meaning); ok && domain.SameSpokenKana(courseReading, matched.Kana) {
 						summary.ReusedFromCatalog++
 						rec := buildCatalogWordRecord(matched, extWordKeys[matched.ItemKey()])
 						if addItem(rec) {
@@ -472,10 +473,10 @@ func buildPlan(ctx context.Context, cfg planConfig) ([]PlanRecord, PlanSummary, 
 	}
 
 	if kinds["course_example"] {
-		for _, course := range courses {
-			for _, lesson := range course.Lessons {
+		for _, book := range courses {
+			for _, lesson := range book.Lessons {
 				for _, ex := range lesson.Examples {
-					if rec, ok := buildExampleRecord(ex.JA, "user_course"); ok {
+					if rec, ok := buildExampleRecord(ex.Target, "user_course"); ok {
 						if addItem(rec) {
 							summary.CourseExamples++
 						}
@@ -592,12 +593,12 @@ func buildCatalogWordRecord(w domain.Word, external bool) PlanRecord {
 	}
 }
 
-func buildCourseWordRecord(w domain.CourseFileWord) PlanRecord {
-	kanji, kana := canonicalWordPair(w.JA, w.Kana)
-	id := domain.AudioWordID(w.JA, w.Kana, nil)
-	tts := wordTTSText(w.Kana)
+func buildCourseWordRecord(w course.FileWord) PlanRecord {
+	kanji, kana := canonicalWordPair(w.Target, w.Reading)
+	id := domain.AudioWordID(w.Target, w.Reading, nil)
+	tts := wordTTSText(w.Reading)
 	if tts == "" {
-		tts = wordTTSText(w.JA)
+		tts = wordTTSText(w.Target)
 	}
 	if tts == "" {
 		tts = kanji
@@ -691,12 +692,12 @@ func grammarLicenseSource(src string) string {
 
 type loadedCourseSource struct {
 	path   string
-	parsed domain.CourseImport
+	parsed course.Import
 }
 
 type dedupBook struct {
 	Book    string
-	Lessons []domain.CourseFileLesson
+	Lessons []course.FileLesson
 }
 
 func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, lessonFilter map[int]bool) ([]dedupBook, int, error) {
@@ -757,7 +758,7 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 		book   string
 		lesson int
 	}
-	byBook := make(map[string]map[int]domain.CourseFileLesson)
+	byBook := make(map[string]map[int]course.FileLesson)
 	seenLessons := make(map[lessonKey]bool)
 	dedupCount := 0
 
@@ -767,7 +768,7 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 		}
 		lessonsMap := byBook[src.parsed.Book]
 		if lessonsMap == nil {
-			lessonsMap = make(map[int]domain.CourseFileLesson)
+			lessonsMap = make(map[int]course.FileLesson)
 			byBook[src.parsed.Book] = lessonsMap
 		}
 		for _, l := range src.parsed.Lessons {
@@ -789,7 +790,7 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 
 	for _, name := range bookNames {
 		lmap := byBook[name]
-		var lessons []domain.CourseFileLesson
+		var lessons []course.FileLesson
 		for _, l := range lmap {
 			if len(lessonFilter) > 0 && !lessonFilter[l.Lesson] {
 				continue
@@ -799,7 +800,7 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 		if len(lessons) == 0 {
 			continue
 		}
-		slices.SortFunc(lessons, func(a, b domain.CourseFileLesson) int {
+		slices.SortFunc(lessons, func(a, b course.FileLesson) int {
 			return cmp.Compare(a.Lesson, b.Lesson)
 		})
 		books = append(books, dedupBook{Book: name, Lessons: lessons})
@@ -808,15 +809,15 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 	return books, dedupCount, nil
 }
 
-func parseCourseFile(path string) (domain.CourseImport, error) {
+func parseCourseFile(path string) (course.Import, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return domain.CourseImport{}, fmt.Errorf("open course file %s: %w", path, err)
+		return course.Import{}, fmt.Errorf("open course file %s: %w", path, err)
 	}
 	defer f.Close()
-	parsed, err := domain.ParseCourse(f)
+	parsed, err := course.Parse(f, domain.JapaneseLessonRules)
 	if err != nil {
-		return domain.CourseImport{}, fmt.Errorf("parse course file %s: %w", path, err)
+		return course.Import{}, fmt.Errorf("parse course file %s: %w", path, err)
 	}
 	return parsed, nil
 }

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -46,7 +47,7 @@ type lessonWordAnswerView struct {
 // learnerWords holds the words of a learner's courses, with the lesson each
 // course has reached.
 type learnerWords struct {
-	courses []domain.Course
+	courses []course.Course
 }
 
 func (h *Handler) loadLearnerWords(ctx context.Context, userID int64) (learnerWords, error) {
@@ -58,8 +59,8 @@ func (h *Handler) loadLearnerWords(ctx context.Context, userID int64) (learnerWo
 }
 
 // reached returns the words of every course up to the lesson it has reached.
-func (l learnerWords) reached() []domain.CourseWord {
-	var out []domain.CourseWord
+func (l learnerWords) reached() []course.Word {
+	var out []course.Word
 	for _, c := range l.courses {
 		out = append(out, c.Words(c.CurrentLesson, false)...)
 	}
@@ -67,8 +68,8 @@ func (l learnerWords) reached() []domain.CourseWord {
 }
 
 // all returns every word of every course, reached or not.
-func (l learnerWords) all() []domain.CourseWord {
-	var out []domain.CourseWord
+func (l learnerWords) all() []course.Word {
+	var out []course.Word
 	for _, c := range l.courses {
 		out = append(out, c.Words(maxLesson(c), false)...)
 	}
@@ -77,7 +78,7 @@ func (l learnerWords) all() []domain.CourseWord {
 
 // course returns every word of the course with the given ID, the pool a
 // question's wrong options come from.
-func (l learnerWords) course(id int64) []domain.CourseWord {
+func (l learnerWords) course(id int64) []course.Word {
 	for _, c := range l.courses {
 		if c.ID == id {
 			return c.Words(maxLesson(c), false)
@@ -86,13 +87,13 @@ func (l learnerWords) course(id int64) []domain.CourseWord {
 	return nil
 }
 
-func (l learnerWords) find(key string) (domain.CourseWord, bool) {
+func (l learnerWords) find(key string) (course.Word, bool) {
 	for _, w := range l.all() {
 		if w.ItemKey() == key {
 			return w, true
 		}
 	}
-	return domain.CourseWord{}, false
+	return course.Word{}, false
 }
 
 func lessonWordNextHref(scope courseScope, scoped bool) string {
@@ -113,7 +114,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	}
 	query := r.URL.Query()
 	scope, scoped := parseCourseScope(query)
-	var pool []domain.CourseWord
+	var pool []course.Word
 	if scoped {
 		found := false
 		for _, c := range words.courses {
@@ -130,7 +131,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	}
 	pick := h.scheduler.LessonWordPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[domain.CourseWord](focus)
+		pick = practice.Focus[course.Word](focus)
 		if !scoped {
 			pool = words.all()
 		}
@@ -142,7 +143,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	h.renderLessonWordQuestion(w, r, userID, words, pool, pick, lessonWordNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []domain.CourseWord, pick practice.PickFunc[domain.CourseWord], nextHref string, fromDueQueue bool) {
+func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, pick practice.PickFunc[course.Word], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -284,7 +285,7 @@ var lessonWordDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.Focus[domain.CourseWord](due.ItemKey), nextHref, queue)
+		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.Focus[course.Word](due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)

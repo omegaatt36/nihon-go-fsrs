@@ -1,7 +1,6 @@
-package domain
+package course
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -41,10 +40,13 @@ func TestSeriesOfPrefersTheCourseFile(t *testing.T) {
 	}
 }
 
+// matchedKey drills only the entries the word list matched.
+func matchedKey(e Entry) string { return e.ItemKey }
+
 func seriesCourse(id int64, title string, lessons ...int) Course {
 	c := Course{ID: id, Title: title, CurrentLesson: lessons[0]}
 	for _, n := range lessons {
-		c.Lessons = append(c.Lessons, CourseLesson{Number: n, Entries: []CourseEntry{{Word: title, ItemKey: title + "\t" + string(rune('a'+n))}}})
+		c.Lessons = append(c.Lessons, Lesson{Number: n, Entries: []Entry{{Word: title, ItemKey: title + "\t" + string(rune('a'+n))}}})
 	}
 	return c
 }
@@ -67,7 +69,7 @@ func TestGroupSeriesJoinsVolumesInOrder(t *testing.T) {
 	if got[0].Active != 0 {
 		t.Errorf("Active = %d, want the first volume before any lesson is set", got[0].Active)
 	}
-	if n := len(got[0].AllKeys()); n != 4 {
+	if n := len(got[0].AllKeys(matchedKey)); n != 4 {
 		t.Errorf("AllKeys = %d keys, want 4", n)
 	}
 }
@@ -97,16 +99,16 @@ func TestSeriesFollowsTheLessonSetLast(t *testing.T) {
 	}
 }
 
-func TestParseCourseSeriesFields(t *testing.T) {
-	in, err := ParseCourse(strings.NewReader(`{"book":"Workbook","series":"Primer","volume":2,"lessons":[{"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`))
+func TestParseSeriesFields(t *testing.T) {
+	in, err := Parse(strings.NewReader(`{"book":"Workbook","series":"Primer","volume":2,"lessons":[{"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`), nil)
 	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
+		t.Fatalf("Parse: %v", err)
 	}
 	if in.Series != "Primer" || in.Volume != 2 {
 		t.Errorf("series = %q volume %d, want Primer 2", in.Series, in.Volume)
 	}
 
-	in, err = ParseCourse(strings.NewReader(`[{"book":"Workbook","series":"Primer","volume":2,"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]},{"book":"Workbook","series":"Primer","volume":2,"lesson":2,"title":"Two","words":[{"ja":"山","kana":"やま","zh":"山"}]}]`))
+	in, err = Parse(strings.NewReader(`[{"book":"Workbook","series":"Primer","volume":2,"lesson":1,"title":"One","words":[{"ja":"本","kana":"ほん","zh":"書"}]},{"book":"Workbook","series":"Primer","volume":2,"lesson":2,"title":"Two","words":[{"ja":"山","kana":"やま","zh":"山"}]}]`), nil)
 	if err != nil || in.Series != "Primer" || in.Volume != 2 || in.Lessons[1].Series != "" {
 		t.Errorf("lesson array = %+v (err %v), want the shared series lifted off the lessons", in, err)
 	}
@@ -117,8 +119,8 @@ func TestParseCourseSeriesFields(t *testing.T) {
 		"negative volume":     `{"book":"W","volume":-1,"lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]}`,
 		"volume out of range": `{"book":"W","volume":1000,"lesson":1,"title":"A","words":[{"ja":"本","kana":"ほん","zh":"書"}]}`,
 	} {
-		if _, err := ParseCourse(strings.NewReader(file)); err == nil {
-			t.Errorf("%s: ParseCourse accepted it", name)
+		if _, err := Parse(strings.NewReader(file), nil); err == nil {
+			t.Errorf("%s: Parse accepted it", name)
 		}
 	}
 }
@@ -132,39 +134,20 @@ func TestFirstUnmetSearchesEarlierVolumesFirst(t *testing.T) {
 		met[l.Entries[0].ItemKey] = true
 	}
 
-	c, l, unmet, ok := s.FirstUnmet(func(key string) bool { return met[key] })
+	c, l, unmet, ok := s.FirstUnmet(matchedKey, func(key string) bool { return met[key] })
 	if !ok || c.ID != 2 || l.Number != 3 || unmet != 1 {
 		t.Errorf("FirstUnmet = %d lesson %d, %d unmet (%v); want volume 2 lesson 3", c.ID, l.Number, unmet, ok)
 	}
 
 	delete(met, one.Lessons[1].Entries[0].ItemKey)
-	if c, l, _, _ := s.FirstUnmet(func(key string) bool { return met[key] }); c.ID != 1 || l.Number != 2 {
+	if c, l, _, _ := s.FirstUnmet(matchedKey, func(key string) bool { return met[key] }); c.ID != 1 || l.Number != 2 {
 		t.Errorf("FirstUnmet = %d lesson %d, want volume 1 lesson 2 before the current volume", c.ID, l.Number)
 	}
 
 	met[one.Lessons[1].Entries[0].ItemKey] = true
 	met[two.Lessons[0].Entries[0].ItemKey] = true
-	if _, _, _, ok := s.FirstUnmet(func(key string) bool { return met[key] }); ok {
+	if _, _, _, ok := s.FirstUnmet(matchedKey, func(key string) bool { return met[key] }); ok {
 		t.Error("FirstUnmet looked past the reached lesson")
-	}
-}
-
-func TestParseCourseLessonForms(t *testing.T) {
-	in, err := ParseCourse(strings.NewReader(`{"book":"W","lessons":[{"lesson":1,"title":"A","verb_forms":[" te ","nai"],"adjective_forms":["past"],"words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`))
-	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
-	}
-	c := (*VocabIndex)(nil).BuildCourse(in)
-	if l := c.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[0] != FormTe || l.VerbForms[1] != FormNai || len(l.AdjForms) != 1 || l.AdjForms[0] != AdjPast {
-		t.Errorf("lesson forms = %v and %v, want te, nai and past", l.VerbForms, l.AdjForms)
-	}
-	table, err := ParseCourse(strings.NewReader("book,lesson,ja,kana,zh,verb_forms\nW,1,本,ほん,書,masu te\nW,1,山,やま,山,\n"))
-	if err != nil || len(table.Lessons[0].VerbForms) != 2 {
-		t.Errorf("table forms = %+v (err %v), want masu and te from the first row", table.Lessons, err)
-	}
-	var fieldErr *CourseFieldError
-	if _, err := ParseCourse(strings.NewReader(`{"book":"W","lesson":1,"title":"A","verb_forms":["teh"],"words":[]}`)); !errors.As(err, &fieldErr) || fieldErr.Field != "verb_forms" {
-		t.Errorf("unknown form: err = %v, want a verb_forms field error", err)
 	}
 }
 

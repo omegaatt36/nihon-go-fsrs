@@ -3,6 +3,7 @@ package domain_test
 import (
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -144,29 +145,29 @@ func TestAudioManifestLookupsAndCatalogCourseEntryAudio(t *testing.T) {
 	}, nil, nil, nil, nil).WithAudioManifest(m)
 
 	t.Run("masu form does not borrow dictionary audio", func(t *testing.T) {
-		a, _, _ := cat.CourseEntryAudio(domain.CourseEntry{Word: "教えます", Reading: "おしえます", ItemKey: "教える\tおしえる"})
+		a, _, _ := cat.CourseEntryAudio(course.Entry{Word: "教えます", Reading: "おしえます", ItemKey: "教える\tおしえる"})
 		if a != "words/1234567890abcdef.mp3?v=4444dddd" {
 			t.Errorf("got %q, want masu-form clip", a)
 		}
-		b, _, _ := cat.CourseEntryAudio(domain.CourseEntry{Word: "書きます", Reading: "かきます", ItemKey: "教える\tおしえる"})
+		b, _, _ := cat.CourseEntryAudio(course.Entry{Word: "書きます", Reading: "かきます", ItemKey: "教える\tおしえる"})
 		if b != "" {
 			t.Errorf("different reading borrowed catalog clip %q, want empty", b)
 		}
 	})
 
 	t.Run("matched same spoken reading inherits catalog and pitch demo", func(t *testing.T) {
-		a, demoA, demoT := cat.CourseEntryAudio(domain.CourseEntry{Word: "花", Reading: "はな", ItemKey: "花\tはな"})
+		a, demoA, demoT := cat.CourseEntryAudio(course.Entry{Word: "花", Reading: "はな", ItemKey: "花\tはな"})
 		if a != "words/aaaabbbbccccdddd.mp3?v=2222bbbb" || demoA != "words/eeeeffff00001111.mp3?v=3333cccc" || demoT != "花が" {
 			t.Errorf("got (%q, %q, %q)", a, demoA, demoT)
 		}
-		k, _, _ := cat.CourseEntryAudio(domain.CourseEntry{Word: "きれい（な）", Reading: "きれい（な）", ItemKey: "綺麗\tきれい"})
+		k, _, _ := cat.CourseEntryAudio(course.Entry{Word: "きれい（な）", Reading: "きれい（な）", ItemKey: "綺麗\tきれい"})
 		if k != "dict-kirei.mp3" {
 			t.Errorf("annotated matched word got %q, want dict-kirei.mp3", k)
 		}
 	})
 
 	t.Run("unmatched course-unique entry gets manifest clip", func(t *testing.T) {
-		u, _, _ := cat.CourseEntryAudio(domain.CourseEntry{Word: "独自語", Reading: "どくじご"})
+		u, _, _ := cat.CourseEntryAudio(course.Entry{Word: "独自語", Reading: "どくじご"})
 		if u != "words/fedcba0987654321.mp3?v=5555eeee" {
 			t.Errorf("unmatched entry got %q", u)
 		}

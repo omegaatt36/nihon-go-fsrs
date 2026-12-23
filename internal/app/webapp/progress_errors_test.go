@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -45,9 +46,9 @@ func (s stubProgressReads) MostMissed(ctx context.Context, userID int64, kind st
 }
 
 // stubFailingCourses cannot list any courses.
-type stubFailingCourses struct{ domain.CourseStore }
+type stubFailingCourses struct{ course.Store }
 
-func (stubFailingCourses) Courses(context.Context, int64) ([]domain.CourseSummary, error) {
+func (stubFailingCourses) Courses(context.Context, int64) ([]course.Summary, error) {
 	return nil, errStubRead
 }
 

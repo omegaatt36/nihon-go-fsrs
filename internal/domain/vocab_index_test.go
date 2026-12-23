@@ -1,87 +1,12 @@
 package domain
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
-
-func TestParseCourseWholeBook(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader(`{"book":" 課本 ","lessons":[
-		{"lesson":2,"words":[{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}]},
-		{"lesson":1,"title":" 第一課 ","words":[{"ja":" 私 ","kana":"わたし","zh":"我"}],"examples":[{"ja":" 私は学生です。 ","zh":"我是學生。"}]}]}`))
-	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
-	}
-	if c.Book != "課本" || c.Partial || c.Lessons[0].Lesson != 1 || c.Lessons[0].Title != "第一課" || c.Lessons[0].Words[0].JA != "私" {
-		t.Errorf("course = %+v, want trimmed and sorted by lesson", c)
-	}
-	if c.Lessons[0].Examples[0].JA != "私は学生です。" || c.Lessons[1].Words[0].POS != "名詞" {
-		t.Errorf("course = %+v, want examples and pos kept", c)
-	}
-}
-
-func TestParseCourseOneLesson(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader(`{"book":"課本","lesson":3,"title":"第三課","words":[{"ja":"テレビ","kana":"テレビ","zh":"電視","pos":"名詞"}],"examples":[{"ja":"テレビを見ます。","zh":"看電視。"}]}`))
-	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
-	}
-	if c.Book != "課本" || !c.Partial || len(c.Lessons) != 1 || c.Lessons[0].Lesson != 3 || c.Lessons[0].Book != "" {
-		t.Errorf("course = %+v, want one partial lesson 3 of 課本", c)
-	}
-}
-
-func TestParseCourseDialogue(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader(`{"book":"課本","lesson":1,"title":"","words":[],"dialogue":[
-		{"speaker":" A ","ja":" こんにちは。 ","zh":"午安。"},
-		{"ja":"こんにちは。"}]}`))
-	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
-	}
-	want := []CourseFileLine{{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}, {JA: "こんにちは。"}}
-	if !slices.Equal(c.Lessons[0].Dialogue, want) {
-		t.Errorf("dialogue = %+v, want %+v trimmed and in order", c.Lessons[0].Dialogue, want)
-	}
-	built := (*VocabIndex)(nil).BuildCourse(c)
-	if got := built.Lessons[0].Dialogue; len(got) != 2 || got[0] != (CourseLine{Speaker: "A", Target: "こんにちは。", Meaning: "午安。"}) {
-		t.Errorf("built dialogue = %+v, want the parsed lines", got)
-	}
-}
-
-func TestParseCourseLessonArray(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader(`[{"book":"課本","lesson":2,"title":"","words":[]},{"book":"課本","lesson":1,"title":"","words":[]}]`))
-	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
-	}
-	if c.Book != "課本" || !c.Partial || c.Lessons[0].Lesson != 1 {
-		t.Errorf("course = %+v, want partial lessons sorted", c)
-	}
-}
-
-func TestParseCourseRejects(t *testing.T) {
-	for name, body := range map[string]string{
-		"not json":         `book: x`,
-		"no book":          `{"book":"","lessons":[{"lesson":1,"words":[]}]}`,
-		"lesson no book":   `{"lesson":1,"words":[]}`,
-		"no lessons":       `{"book":"x","lessons":[]}`,
-		"zero lesson":      `{"book":"x","lessons":[{"lesson":0,"words":[]}]}`,
-		"duplicate lesson": `{"book":"x","lessons":[{"lesson":1},{"lesson":1}]}`,
-		"empty word":       `{"book":"x","lesson":1,"words":[{"zh":"我"}]}`,
-		"empty example":    `{"book":"x","lesson":1,"examples":[{"zh":"我"}]}`,
-		"empty dialogue":   `{"book":"x","lesson":1,"dialogue":[{"speaker":"A","zh":"我"}]}`,
-		"long speaker":     `{"book":"x","lesson":1,"dialogue":[{"speaker":"` + strings.Repeat("あ", 31) + `","ja":"はい。"}]}`,
-		"long dialogue":    `{"book":"x","lesson":1,"dialogue":[` + strings.TrimSuffix(strings.Repeat(`{"ja":"はい。"},`, 101), ",") + `]}`,
-		"unknown field":    `{"book":"x","lesson":1,"word":[]}`,
-		"old field names":  `{"title":"x","lessons":[{"number":1}]}`,
-		"mixed books":      `[{"book":"a","lesson":1},{"book":"b","lesson":2}]`,
-		"trailing data":    `{"book":"x","lessons":[{"lesson":1}]} {}`,
-	} {
-		if _, err := ParseCourse(strings.NewReader(body)); !errors.Is(err, ErrCourseInvalid) {
-			t.Errorf("%s: err = %v, want ErrCourseInvalid", name, err)
-		}
-	}
-}
 
 func TestMatchCatalogWord(t *testing.T) {
 	idx := NewVocabIndex(testFixtureWords())
@@ -120,22 +45,22 @@ func TestMatchCatalogWordSkipsAmbiguousReadings(t *testing.T) {
 
 func TestBuildCourseAndKeys(t *testing.T) {
 	idx := NewVocabIndex(testFixtureWords())
-	c := idx.BuildCourse(CourseImport{Book: "x", Lessons: []CourseFileLesson{
-		{Lesson: 1, Words: []CourseFileWord{{JA: "私", Kana: "わたし", POS: "代名詞"}, {JA: "ぬえぽ"}}, Examples: []CourseFileExample{{JA: "私です。", ZH: "是我。"}}},
-		{Lesson: 2, Words: []CourseFileWord{{JA: "学生", Kana: "がくせい"}, {JA: "私", Kana: "わたし"}}},
-		{Lesson: 3, Words: []CourseFileWord{{JA: "テレビ"}}},
+	c := idx.BuildCourse(course.Import{Book: "x", Lessons: []course.FileLesson{
+		{Lesson: 1, Words: []course.FileWord{{Target: "私", Reading: "わたし", POS: "代名詞"}, {Target: "ぬえぽ"}}, Examples: []course.FileExample{{Target: "私です。", Meaning: "是我。"}}},
+		{Lesson: 2, Words: []course.FileWord{{Target: "学生", Reading: "がくせい"}, {Target: "私", Reading: "わたし"}}},
+		{Lesson: 3, Words: []course.FileWord{{Target: "テレビ"}}},
 	}})
 	if c.Title != "x" || c.CurrentLesson != 1 || c.Lessons[0].Entries[1].ItemKey != "" {
 		t.Fatalf("course = %+v, want lesson 1 current and the unknown word unmatched", c)
 	}
-	if c.Lessons[0].Entries[0].POS != "代名詞" || c.Lessons[0].Examples[0] != (CourseExample{Target: "私です。", Meaning: "是我。"}) {
+	if c.Lessons[0].Entries[0].POS != "代名詞" || c.Lessons[0].Examples[0] != (course.Example{Target: "私です。", Meaning: "是我。"}) {
 		t.Errorf("lesson 1 = %+v, want pos and examples kept", c.Lessons[0])
 	}
-	if got, want := c.CourseKeys(2, false), []string{"私\tわたし", "ぬえぽ\tぬえぽ", "学生\tがくせい"}; !slices.Equal(got, want) {
-		t.Errorf("CourseKeys(2) = %q, want %q", got, want)
+	if got, want := c.Keys(2, false, CourseEntryKey), []string{"私\tわたし", "ぬえぽ\tぬえぽ", "学生\tがくせい"}; !slices.Equal(got, want) {
+		t.Errorf("Keys(2) = %q, want %q", got, want)
 	}
-	if got, want := c.CourseKeys(2, true), []string{"学生\tがくせい", "私\tわたし"}; !slices.Equal(got, want) {
-		t.Errorf("CourseKeys(2, only) = %q, want %q", got, want)
+	if got, want := c.Keys(2, true, CourseEntryKey), []string{"学生\tがくせい", "私\tわたし"}; !slices.Equal(got, want) {
+		t.Errorf("Keys(2, only) = %q, want %q", got, want)
 	}
 }
 
@@ -265,24 +190,5 @@ func TestExtraVerbsConjugate(t *testing.T) {
 		if got := Conjugate(w.Kanji, w.Kana, class, FormTe); got != tc.te {
 			t.Errorf("%s て form = %q, want %q", tc.kanji, got, tc.te)
 		}
-	}
-}
-
-func TestCourseSentences(t *testing.T) {
-	c := Course{ID: 7, Lessons: []CourseLesson{
-		{Number: 1, Examples: []CourseExample{{Target: "私は学生です。", Meaning: "我是學生。"}, {Target: "はい。", Meaning: ""}, {Target: " 私は学生です。 ", Meaning: "重複"}}},
-		{Number: 2, Examples: []CourseExample{{Target: "これは本です。", Meaning: "這是書。"}}},
-		{Number: 3, Examples: []CourseExample{{Target: "あれは雑誌です。", Meaning: "那是雜誌。"}}},
-	}}
-	got := c.Sentences(2, false)
-	want := []CourseSentence{
-		{Target: "私は学生です。", Meaning: "我是學生。", Course: 7, Lesson: 1},
-		{Target: "これは本です。", Meaning: "這是書。", Course: 7, Lesson: 2},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("Sentences(2) = %v, want %v", got, want)
-	}
-	if got := c.Sentences(3, true); len(got) != 1 || got[0].ItemKey() != "あれは雑誌です。" {
-		t.Errorf("Sentences(3, only) = %v, want lesson 3's sentence", got)
 	}
 }

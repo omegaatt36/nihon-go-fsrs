@@ -1,6 +1,10 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+)
 
 func testFixtureWords() []Word {
 	base := []Word{
@@ -125,8 +129,8 @@ func testSampleCourseJSON() string {
 }`
 }
 
-func testSampleCourse(idx *VocabIndex) Course {
-	in, err := ParseCourse(strings.NewReader(testSampleCourseJSON()))
+func testSampleCourse(idx *VocabIndex) course.Course {
+	in, err := course.Parse(strings.NewReader(testSampleCourseJSON()), JapaneseLessonRules)
 	if err != nil {
 		panic(err)
 	}

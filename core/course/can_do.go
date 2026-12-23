@@ -1,4 +1,4 @@
-package domain
+package course
 
 // LessonCanDo is what a learner can already do with one lesson: the share of
 // its example sentences they understand and of its words they know.
@@ -18,9 +18,9 @@ type LessonCanDo struct {
 
 // CanDo measures lesson of c with knowsWord and knowsSentence, which report
 // whether the learner has a word or a sentence (by item key) in hand.
-func (c Course) CanDo(lesson int, knowsWord, knowsSentence func(key string) bool) LessonCanDo {
+func (c Course) CanDo(lesson int, keyOf EntryKey, knowsWord, knowsSentence func(key string) bool) LessonCanDo {
 	var d LessonCanDo
-	for _, key := range c.CourseKeys(lesson, true) {
+	for _, key := range c.Keys(lesson, true, keyOf) {
 		d.Words++
 		if knowsWord(key) {
 			d.Known++

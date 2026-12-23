@@ -25,10 +25,12 @@ the Zed repository. Its packages are public and may import only the standard
 library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
 moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
-history, the daily plan, the scheduler and the progress store interface), `core/mcp` (the
-MCP server), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
-Connect provider), `core/webpush` (browser notifications), `core/publicnet`
-(requests to public addresses only) and `core/coordinator` (server lifecycle).
+history, the daily plan, the scheduler and the progress store interface),
+`core/course` (course files, lessons, series, lesson progress and the course
+store interface), `core/mcp` (the MCP server), `core/otp` (sign-in codes),
+`core/oidc` (sign-in with an OpenID Connect provider), `core/webpush` (browser
+notifications), `core/publicnet` (requests to public addresses only) and
+`core/coordinator` (server lifecycle).
 
 ## Storage contracts
 
@@ -87,7 +89,9 @@ course files and public API fields throughout the work.
    so the scheduler only needs item keys.
 4. **Course import.** Separate validation of the series, volumes, lessons,
    examples and dialogues from validation of readings and conjugation forms.
-   Keep the Japanese JSON, CSV and TSV formats compatible.
+   Keep the Japanese JSON, CSV and TSV formats compatible. The format and the
+   course model are in `core/course`; the Japanese checks, word matching and
+   progress keys stay in `internal/domain`.
 5. **Language settings.** Supply the target language, supported learner
    languages, reading format, speech voice and prompt language at startup.
    A course for English learners could use IPA where Japanese uses furigana.
@@ -154,7 +158,8 @@ These checks pass today:
   behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
   back soon, a longer gap after a right answer and a due-order queue. It also
   lets `study.Scheduler` pick its questions, with new cards held to its daily
-  plan and a missed card back in the review queue.
+  plan and a missed card back in the review queue, and it imports a course file
+  with its own progress keys.
 - The English prototype runs on the same scheduler, storage and web
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
@@ -167,13 +172,14 @@ depend on the Japanese app:
 |---|---|
 | `internal/service/practice` | The question engines and drill pickers build Japanese questions. The scheduler itself is in `core/study`. |
 | `internal/app/webapp` | The shared pages sit beside the Japanese drill views and reading. |
-| `internal/domain` | Courses, study languages and tutor instructions share files with kana, conjugation and furigana rules. |
-| `internal/service/courseimport` | Reads courses through `internal/domain`. |
+| `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
+| `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
+| `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
-contracts and the scheduler with its daily limits and answer receipts. Each
-app would still write its own web interface and SQLite store. Splitting the
-module stays a separate decision.
+contracts, the scheduler with its daily limits and answer receipts, and course
+files. Each app would still write its own web interface and SQLite store.
+Splitting the module stays a separate decision.
 
 ## Constraints
 

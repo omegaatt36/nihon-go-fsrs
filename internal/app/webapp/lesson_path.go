@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -49,25 +50,25 @@ const (
 // stay as they are when the current lesson still has a word to meet, when
 // every reached word is met, or when that lesson's volume has too few words
 // up to it for a drill.
-func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p progress.Words, day *learningDay) []lessonStepView {
+func catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
 	current := s.Current()
-	for _, key := range current.CourseKeys(current.Reached().Number, true) {
+	for _, key := range current.Keys(current.Reached().Number, true, domain.CourseEntryKey) {
 		if !p.Met(key) {
 			return steps
 		}
 	}
-	c, l, unmet, ok := s.FirstUnmet(p.Met)
-	if !ok || len(c.CourseKeys(l.Number, false)) < lessonMinWords {
+	c, l, unmet, ok := s.FirstUnmet(domain.CourseEntryKey, p.Met)
+	if !ok || len(c.Keys(l.Number, false, domain.CourseEntryKey)) < lessonMinWords {
 		return steps
 	}
-	keys := c.CourseKeys(l.Number, true)
+	keys := c.Keys(l.Number, true, domain.CourseEntryKey)
 	done := 0
 	for _, key := range keys {
 		if day.answered[domain.ItemVocab][key] {
 			done++
 		}
 	}
-	_, volume := domain.SeriesOf(c)
+	_, volume := course.SeriesOf(c)
 	step := lessonStepView{Kind: "words", Count: done, Goal: min(lessonWordGoal, len(keys)), CatchUp: &catchUpView{Course: c.ID, Lesson: l.Number, Volume: volume, Unmet: unmet}}
 	if len(steps) > 0 && steps[0].Kind == "words" {
 		steps[0] = step
@@ -81,7 +82,7 @@ func catchUpWords(steps []lessonStepView, s domain.CourseSeries, p progress.Word
 // conversation. A step the lesson has too little for is left out, and so is
 // role-play when it is unavailable. Review is the client's last step, since
 // the due count is already on the page.
-func (h *Handler) lessonPath(c domain.Course, lesson int, day *learningDay, rolePlay bool) []lessonStepView {
+func (h *Handler) lessonPath(c course.Course, lesson int, day *learningDay, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	add := func(kind string, itemKind study.ItemKind, keys []string, minimum, goal int) {
 		if _, offered := h.drill(itemKind); !offered || len(keys) < max(minimum, 1) {
@@ -95,7 +96,7 @@ func (h *Handler) lessonPath(c domain.Course, lesson int, day *learningDay, role
 		}
 		steps = append(steps, lessonStepView{Kind: kind, Count: done, Goal: min(goal, len(keys))})
 	}
-	add("words", domain.ItemVocab, c.CourseKeys(lesson, true), lessonMinWords, lessonWordGoal)
+	add("words", domain.ItemVocab, c.Keys(lesson, true, domain.CourseEntryKey), lessonMinWords, lessonWordGoal)
 	if _, vocab := h.drill(domain.ItemVocab); !vocab {
 		var words []string
 		for _, w := range c.Words(lesson, true) {

@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
@@ -130,7 +131,7 @@ func englishAILimits() map[domain.AIFeature]int {
 	}
 }
 
-func loadCourses(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog) error {
+func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalog) error {
 	owner, ok := sampleOwner()
 	if ok {
 		if err := importSample(ctx, store, catalog, owner); err != nil {
@@ -183,8 +184,8 @@ func sampleOwner() (int64, bool) {
 
 // importSample stores the sample course for userID, replacing its earlier
 // copy, so every start gives the learner the same lessons.
-func importSample(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64) error {
-	parsed, err := domain.ParseCourseFor(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
+func importSample(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64) error {
+	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
 	if err != nil {
 		return fmt.Errorf("parse sample course: %w", err)
 	}

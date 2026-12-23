@@ -1,12 +1,16 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+)
 
 // OwnWord returns the drill word for an entry the word list has no match for,
 // built from the textbook's own spelling, reading and meaning, so every word
 // a learner imports can be drilled. ok is false for a matched entry and for
 // one whose reading, after textbook notation is read, is not all kana.
-func (e CourseEntry) OwnWord() (Word, bool) {
+func OwnWord(e course.Entry) (Word, bool) {
 	if e.ItemKey != "" {
 		return Word{}, false
 	}
@@ -33,13 +37,13 @@ func (e CourseEntry) OwnWord() (Word, bool) {
 	}, true
 }
 
-// Key is the progress key the entry drills under: the matched item's key, or
+// CourseEntryKey is the progress key a Japanese entry drills under: the matched item's key, or
 // its own word's. Empty when the entry cannot be drilled at all.
-func (e CourseEntry) Key() string {
+func CourseEntryKey(e course.Entry) string {
 	if e.ItemKey != "" {
 		return e.ItemKey
 	}
-	if w, ok := e.OwnWord(); ok {
+	if w, ok := OwnWord(e); ok {
 		return w.ItemKey()
 	}
 	return ""
@@ -47,13 +51,13 @@ func (e CourseEntry) Key() string {
 
 // OwnWords returns the distinct own words of the courses' entries, in course
 // and lesson order. The first entry wins when two share a key.
-func OwnWords(courses []Course) []Word {
+func OwnWords(courses []course.Course) []Word {
 	seen := map[string]bool{}
 	var out []Word
 	for _, c := range courses {
 		for _, l := range c.Lessons {
 			for _, e := range l.Entries {
-				w, ok := e.OwnWord()
+				w, ok := OwnWord(e)
 				if !ok || seen[w.ItemKey()] {
 					continue
 				}

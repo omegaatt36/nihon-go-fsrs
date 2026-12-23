@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -202,7 +203,7 @@ func (h *Handler) milestonesBetween(ctx context.Context, userID int64, start, en
 		slog.WarnContext(ctx, "failed to load milestones", "error", err)
 		return nil
 	}
-	var courses map[int64]domain.Course
+	var courses map[int64]course.Course
 	var out []milestoneView
 	for id, at := range stored {
 		if at.Before(start) || !at.Before(end) {

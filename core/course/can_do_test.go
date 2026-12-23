@@ -1,15 +1,21 @@
-package domain
+package course
 
 import "testing"
 
 func TestCourseCanDo(t *testing.T) {
-	c := Course{Lessons: []CourseLesson{
-		{Number: 1, Entries: []CourseEntry{{Word: "ねこ", Reading: "ねこ"}, {Word: "いぬ", Reading: "いぬ"}, {Word: "猫", Reading: ""}}, Examples: []CourseExample{
+	c := Course{Lessons: []Lesson{
+		{Number: 1, Entries: []Entry{{Word: "ねこ", Reading: "ねこ"}, {Word: "いぬ", Reading: "いぬ"}, {Word: "猫", Reading: ""}}, Examples: []Example{
 			{Target: "ねこです。", Meaning: "是貓。"}, {Target: "いぬです。", Meaning: "是狗。"}, {Target: "ねこです。", Meaning: "是貓。"}, {Target: "とりです。"},
 		}},
-		{Number: 2, Entries: []CourseEntry{{Word: "とり", Reading: "とり"}}},
+		{Number: 2, Entries: []Entry{{Word: "とり", Reading: "とり"}}},
 		{Number: 3},
 	}}
+	spokenKey := func(e Entry) string {
+		if e.Reading == "" {
+			return ""
+		}
+		return e.Word + "\t" + e.Reading
+	}
 	set := func(keys ...string) func(string) bool {
 		m := map[string]bool{}
 		for _, k := range keys {
@@ -31,7 +37,7 @@ func TestCourseCanDo(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := c.CanDo(tt.lesson, tt.words, tt.sentences)
+			got := c.CanDo(tt.lesson, spokenKey, tt.words, tt.sentences)
 			if got != tt.want {
 				t.Errorf("CanDo = %+v, want %+v", got, tt.want)
 			}

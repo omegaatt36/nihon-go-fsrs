@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -212,12 +213,12 @@ func (gc *GrammarCatalog) PointByKey(key string) (GrammarPoint, bool) {
 // CourseGrammar returns the course's grammar points for every lesson up to
 // through, or that lesson alone when only is set, each with the lesson's
 // translated example sentences that use it.
-func (gc *GrammarCatalog) CourseGrammar(c Course, through int, only bool) []CourseGrammar {
+func (gc *GrammarCatalog) CourseGrammar(c course.Course, through int, only bool) []CourseGrammar {
 	points := gc.PointsFor(c.Title)
 	if len(points) == 0 {
 		return nil
 	}
-	lessons := make(map[int]CourseLesson, len(c.Lessons))
+	lessons := make(map[int]course.Lesson, len(c.Lessons))
 	for _, l := range c.Lessons {
 		lessons[l.Number] = l
 	}

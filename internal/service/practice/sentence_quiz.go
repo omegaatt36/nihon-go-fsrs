@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -17,7 +18,7 @@ import (
 // translation, or for the translation of a sentence that is played. Options
 // come from the same course.
 type SentenceQuestion struct {
-	Sentence domain.CourseSentence
+	Sentence course.Sentence
 	// Prompt is the translation, or the sentence to play.
 	Prompt  string
 	Answer  string
@@ -25,24 +26,24 @@ type SentenceQuestion struct {
 }
 
 // SentencePicker asks the scheduler which sentence to quiz next.
-func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseSentence] {
-	return poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
+func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
+	return poolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
 }
 
 // ListeningPicker asks the scheduler which sentence to play next, among those
 // learned from their translation: a sentence the learner cannot read yet is
 // not one to catch by ear.
-func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseSentence] {
-	return func(pool []domain.CourseSentence) (int, error) {
+func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
+	return func(pool []course.Sentence) (int, error) {
 		learned, err := s.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
 		if err != nil {
 			return -1, fmt.Errorf("load learned sentences: %w", err)
 		}
-		keep := func(c domain.CourseSentence) bool {
+		keep := func(c course.Sentence) bool {
 			_, ok := learned[c.ItemKey()]
 			return ok
 		}
-		return onlyPick(keep, poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceListening, now))(pool)
+		return onlyPick(keep, poolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceListening, now))(pool)
 	}
 }
 
@@ -53,27 +54,27 @@ const sentenceShortlist = 6
 
 // GenerateSentence builds a question for answer. A saved correction's Wrong,
 // what the learner once said, is always an option. The other distractors come
-// from course, the sentences of the answer's own textbook (any sentence for a
+// from book, the sentences of the answer's own textbook (any sentence for a
 // correction, whose Course is 0): those from its lesson or earlier first, most
 // similar to the answer first, so the choice turns on grammar rather than on
 // which nouns appear. ok is false when there are fewer than three usable
 // distractors.
-func GenerateSentence(answer domain.CourseSentence, course []domain.CourseSentence) (SentenceQuestion, bool) {
-	target := func(c domain.CourseSentence) string { return c.Target }
+func GenerateSentence(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
+	target := func(c course.Sentence) string { return c.Target }
 	var wrong []string
 	if core := sentenceCore(answer.Wrong); core != "" && core != sentenceCore(answer.Target) {
 		wrong = append(wrong, answer.Wrong)
 	}
-	options, ok := sentenceOptions(answer, course, target, wrong...)
+	options, ok := sentenceOptions(answer, book, target, wrong...)
 	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, ok
 }
 
 // GenerateListening builds a question that plays answer and asks for its
 // translation. The other options are the translations of the sentences
 // GenerateSentence would offer, so similar sounds have to be told apart.
-func GenerateListening(answer domain.CourseSentence, course []domain.CourseSentence) (SentenceQuestion, bool) {
-	meaning := func(c domain.CourseSentence) string { return c.Meaning }
-	options, ok := sentenceOptions(answer, course, meaning)
+func GenerateListening(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
+	meaning := func(c course.Sentence) string { return c.Meaning }
+	options, ok := sentenceOptions(answer, book, meaning)
 	return SentenceQuestion{Sentence: answer, Prompt: answer.Target, Answer: answer.Meaning, Options: options}, ok
 }
 
@@ -83,15 +84,15 @@ type scoredSentence struct {
 }
 
 // sentenceOptions shuffles answer's text among three distractors: those given,
-// then the texts of course's other sentences. ok is false when there are too few.
-func sentenceOptions(answer domain.CourseSentence, course []domain.CourseSentence, text func(domain.CourseSentence) string, distractors ...string) ([]string, bool) {
+// then the texts of book's other sentences. ok is false when there are too few.
+func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(course.Sentence) string, distractors ...string) ([]string, bool) {
 	target := sentenceCore(answer.Target)
 	seen := map[string]bool{sentenceCore(text(answer)): true}
 	for _, d := range distractors {
 		seen[sentenceCore(d)] = true
 	}
 	var earlier, later []scoredSentence
-	for _, s := range course {
+	for _, s := range book {
 		core, shown := sentenceCore(s.Target), sentenceCore(text(s))
 		// A sentence with the same translation could be a correct answer too.
 		if core == target || seen[shown] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {

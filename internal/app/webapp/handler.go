@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
@@ -60,7 +61,7 @@ type Handler struct {
 	liveSessions domain.LiveSessionStore
 	liveReviews  domain.LiveReviewStore
 	missions     MissionHistory
-	courses      domain.CourseStore
+	courses      course.Store
 	corrections  domain.CorrectionStore
 	// cardSuggestions keeps the cards AI assistants suggest; nil unless
 	// corrections is set too, as an added suggestion becomes a correction.
@@ -187,7 +188,7 @@ type Params struct {
 	// the schedule after the learner confirms them; nil turns that off.
 	LiveReviews domain.LiveReviewStore
 	// Courses stores learner-imported textbooks; nil turns the feature off.
-	Courses domain.CourseStore
+	Courses course.Store
 	// Corrections keeps the role-play corrections learners save for the
 	// sentence drill; nil keeps none.
 	Corrections domain.CorrectionStore

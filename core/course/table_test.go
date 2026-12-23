@@ -1,4 +1,4 @@
-package domain
+package course
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestParseCourseTable(t *testing.T) {
+func TestParseTable(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
@@ -26,41 +26,41 @@ func TestParseCourseTable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, err := ParseCourse(strings.NewReader(tt.body))
+			c, err := Parse(strings.NewReader(tt.body), nil)
 			if err != nil {
-				t.Fatalf("ParseCourse: %v", err)
+				t.Fatalf("Parse: %v", err)
 			}
 			if c.Book != "課本" || !c.Partial || len(c.Lessons) != 2 {
 				t.Fatalf("course = %+v, want two partial lessons of 課本", c)
 			}
 			l1, l2 := c.Lessons[0], c.Lessons[1]
-			if l1.Lesson != 1 || l1.Title != "第一課" || l1.Words[0].JA != "私" || l1.Words[0].ZH != "我" {
+			if l1.Lesson != 1 || l1.Title != "第一課" || l1.Words[0].Target != "私" || l1.Words[0].Meaning != "我" {
 				t.Errorf("lesson 1 = %+v, want 私 under 第一課", l1)
 			}
-			if len(l1.Examples) != 1 || l1.Examples[0].JA != "私は学生です。" || l1.Examples[0].ZH != "我是學生。" {
+			if len(l1.Examples) != 1 || l1.Examples[0].Target != "私は学生です。" || l1.Examples[0].Meaning != "我是學生。" {
 				t.Errorf("lesson 1 examples = %+v, want the example row", l1.Examples)
 			}
-			if l2.Lesson != 2 || l2.Words[0].Kana != "がくせい" {
+			if l2.Lesson != 2 || l2.Words[0].Reading != "がくせい" {
 				t.Errorf("lesson 2 = %+v, want 学生", l2)
 			}
 		})
 	}
 }
 
-func TestParseCourseTableDialogue(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader("book,lesson,type,speaker,ja,zh\n" +
-		"課本,1,dialogue,A,こんにちは。,午安。\n" +
-		"課本,1,dialogue,B,こんにちは。,\n"))
+func TestParseTableDialogue(t *testing.T) {
+	c, err := Parse(strings.NewReader("book,lesson,type,speaker,ja,zh\n"+
+		"課本,1,dialogue,A,こんにちは。,午安。\n"+
+		"課本,1,dialogue,B,こんにちは。,\n"), nil)
 	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
+		t.Fatalf("Parse: %v", err)
 	}
-	want := []CourseFileLine{{Speaker: "A", JA: "こんにちは。", ZH: "午安。"}, {Speaker: "B", JA: "こんにちは。"}}
+	want := []FileLine{{Speaker: "A", Target: "こんにちは。", Meaning: "午安。"}, {Speaker: "B", Target: "こんにちは。"}}
 	if got := c.Lessons[0].Dialogue; len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("dialogue = %+v, want %+v", got, want)
 	}
 }
 
-func TestParseCourseTableRejects(t *testing.T) {
+func TestParseTableRejects(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
@@ -77,19 +77,19 @@ func TestParseCourseTableRejects(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := ParseCourse(strings.NewReader(tt.body)); !errors.Is(err, ErrCourseInvalid) {
-				t.Errorf("err = %v, want ErrCourseInvalid", err)
+			if _, err := Parse(strings.NewReader(tt.body), nil); !errors.Is(err, ErrInvalid) {
+				t.Errorf("err = %v, want ErrInvalid", err)
 			}
 		})
 	}
 }
 
-func TestParseCourseTableSeries(t *testing.T) {
-	c, err := ParseCourse(strings.NewReader("book,series,volume,lesson,ja,kana,zh\n" +
-		"Workbook,Primer,2,1,本,ほん,書\n" +
-		"Workbook,,,2,山,やま,山\n"))
+func TestParseTableSeries(t *testing.T) {
+	c, err := Parse(strings.NewReader("book,series,volume,lesson,ja,kana,zh\n"+
+		"Workbook,Primer,2,1,本,ほん,書\n"+
+		"Workbook,,,2,山,やま,山\n"), nil)
 	if err != nil {
-		t.Fatalf("ParseCourse: %v", err)
+		t.Fatalf("Parse: %v", err)
 	}
 	if c.Series != "Primer" || c.Volume != 2 {
 		t.Errorf("series = %q volume %d, want Primer 2 from the first row that names them", c.Series, c.Volume)
@@ -98,8 +98,8 @@ func TestParseCourseTableSeries(t *testing.T) {
 		"two series":        "book,series,lesson,ja,kana,zh\nW,A,1,本,ほん,書\nW,B,2,山,やま,山\n",
 		"unreadable volume": "book,volume,lesson,ja,kana,zh\nW,two,1,本,ほん,書\n",
 	} {
-		if _, err := ParseCourse(strings.NewReader(body)); err == nil {
-			t.Errorf("%s: ParseCourse accepted it", name)
+		if _, err := Parse(strings.NewReader(body), nil); err == nil {
+			t.Errorf("%s: Parse accepted it", name)
 		}
 	}
 }

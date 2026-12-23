@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
@@ -27,11 +27,11 @@ func (h *Handler) textbooks() *progress.Textbooks {
 // focusedSeries returns the textbook series that is the learner's home
 // focus; ok is false when the focus is a word list, the learner has no
 // textbook or it cannot be read.
-func (h *Handler) focusedSeries(ctx context.Context, userID int64) (domain.CourseSeries, bool) {
+func (h *Handler) focusedSeries(ctx context.Context, userID int64) (course.Series, bool) {
 	series, ok, err := h.textbooks().FocusedSeries(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load courses for the focused textbook", "error", err)
-		return domain.CourseSeries{}, false
+		return course.Series{}, false
 	}
 	return series, ok
 }

@@ -3,6 +3,7 @@ package progress
 import (
 	"slices"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -16,7 +17,7 @@ type TextbookScope struct {
 
 // ScopeFor collects the words, kanji and conjugation forms that series has
 // taught up to the learner's position.
-func ScopeFor(series domain.CourseSeries) TextbookScope {
+func ScopeFor(series course.Series) TextbookScope {
 	scope := TextbookScope{Words: map[string]bool{}, Kanji: map[string]bool{}}
 	for _, r := range series.ReachedLessons() {
 		l := r.Lesson
@@ -36,10 +37,10 @@ func ScopeFor(series domain.CourseSeries) TextbookScope {
 	return scope
 }
 
-func appendNew[T comparable](list []T, items ...T) []T {
-	for _, item := range items {
-		if !slices.Contains(list, item) {
-			list = append(list, item)
+func appendNew[F ~string](list []F, names ...string) []F {
+	for _, name := range names {
+		if form := F(name); !slices.Contains(list, form) {
+			list = append(list, form)
 		}
 	}
 	return list

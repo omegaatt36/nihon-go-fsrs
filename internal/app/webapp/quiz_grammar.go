@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -126,7 +127,7 @@ func (h *Handler) grammarKeys(ctx context.Context, userID int64) (map[string]str
 }
 
 // grammarNotes lists a lesson's grammar points for the course page.
-func (h *Handler) grammarNotes(c domain.Course, lesson int) []grammarNoteView {
+func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	var out []grammarNoteView
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
 		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}

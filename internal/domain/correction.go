@@ -6,6 +6,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 // CorrectionMaxRunes caps each text of a saved correction.
@@ -36,8 +38,8 @@ func (c Correction) Valid() bool {
 
 // Sentence is the correction as a sentence card. It belongs to no course, so
 // its Course is 0, and its progress key is the corrected Japanese.
-func (c Correction) Sentence() CourseSentence {
-	return CourseSentence{Target: c.Target, Meaning: c.Meaning, Wrong: c.Said}
+func (c Correction) Sentence() course.Sentence {
+	return course.Sentence{Target: c.Target, Meaning: c.Meaning, Wrong: c.Said}
 }
 
 // sentenceText drops punctuation, symbols and spaces, so 「です。」 and 「です」 compare equal.

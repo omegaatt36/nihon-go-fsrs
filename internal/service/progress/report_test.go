@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 var testNow = time.Date(2026, 3, 4, 20, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
 
-func newTestReporter(t *testing.T, schedule stubSchedule, courses ...domain.Course) *Reporter {
+func newTestReporter(t *testing.T, schedule stubSchedule, courses ...course.Course) *Reporter {
 	t.Helper()
 	r, err := NewReporter(schedule, NewTextbooks(stubCourses{courses: courses}, nil), nil)
 	if err != nil {
@@ -52,7 +53,7 @@ func TestToday(t *testing.T) {
 }
 
 func TestPosition(t *testing.T) {
-	book := course(1, "Primer 1", 2,
+	book := textbook(1, "Primer 1", 2,
 		[]string{"一\tいち", "二\tに"},
 		[]string{"三\tさん", "四\tよん", "五\tご"},
 		[]string{"六\tろく"},

@@ -10,6 +10,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -44,7 +45,7 @@ func TestIrregularPastDrillIsComplete(t *testing.T) {
 
 // The sample course has two lessons of words, examples and a dialogue.
 func TestSampleCourseImports(t *testing.T) {
-	parsed, err := domain.ParseCourseFor(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
+	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
 	if err != nil {
 		t.Fatalf("ParseCourseFor: %v", err)
 	}

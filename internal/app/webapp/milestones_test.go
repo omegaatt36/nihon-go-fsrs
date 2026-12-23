@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -39,7 +40,7 @@ func TestSummaryAnnouncesAMilestoneOnceAndStatsListIt(t *testing.T) {
 }
 
 func TestMilestonesNameAFinishedLessonUntilItsCourseIsRemoved(t *testing.T) {
-	courses := map[int64]domain.Course{7: {ID: 7, Title: "初級日語 2", Series: "初級日語", Volume: 2}}
+	courses := map[int64]course.Course{7: {ID: 7, Title: "初級日語 2", Series: "初級日語", Volume: 2}}
 	at := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	v, ok := describeMilestone(domain.LessonMilestone(7, 3).ID, at, courses)
 	if !ok || v.Lesson != 3 || v.Volume != 2 || v.Book != "初級日語" || v.ReachedAt == nil || !v.ReachedAt.Equal(at) {

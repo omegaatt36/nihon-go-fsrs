@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -48,7 +49,7 @@ type sentencePreview struct {
 // previewSentence returns the preview of s when the learner has never
 // answered it in either drill. A saved correction is the learner's own
 // sentence, so it needs none.
-func (h *Handler) previewSentence(ctx context.Context, userID int64, s domain.CourseSentence, fromDueQueue bool) sentencePreview {
+func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) sentencePreview {
 	if fromDueQueue || s.Wrong != "" ||
 		!h.neverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
 		!h.neverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
@@ -76,8 +77,8 @@ type sentenceAnswerView struct {
 // courses, grouped by course, with the lesson each course has reached, and
 // the corrections they saved.
 type learnerSentences struct {
-	courses     []domain.Course
-	corrections []domain.CourseSentence
+	courses     []course.Course
+	corrections []course.Sentence
 	catalog     *domain.Catalog
 	// locale picks the language of the textbook-free grammar points; it only
 	// matters to handlers that show or score a question.
@@ -104,8 +105,8 @@ func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learn
 
 // reached returns the sentences of every course up to the lesson it has
 // reached, then the saved corrections.
-func (l learnerSentences) reached() []domain.CourseSentence {
-	var out []domain.CourseSentence
+func (l learnerSentences) reached() []course.Sentence {
+	var out []course.Sentence
 	for _, c := range l.courses {
 		out = append(out, c.Sentences(c.CurrentLesson, false)...)
 	}
@@ -114,12 +115,12 @@ func (l learnerSentences) reached() []domain.CourseSentence {
 
 // all returns every sentence of every course, reached or not, then the saved
 // corrections.
-func (l learnerSentences) all() []domain.CourseSentence {
+func (l learnerSentences) all() []course.Sentence {
 	return append(l.textbook(), l.corrections...)
 }
 
-func (l learnerSentences) textbook() []domain.CourseSentence {
-	var out []domain.CourseSentence
+func (l learnerSentences) textbook() []course.Sentence {
+	var out []course.Sentence
 	for _, c := range l.courses {
 		out = append(out, c.Sentences(maxLesson(c), false)...)
 	}
@@ -128,7 +129,7 @@ func (l learnerSentences) textbook() []domain.CourseSentence {
 
 // course returns all sentences of the course with the given ID. A correction
 // belongs to course 0 and may meet any sentence as a distractor.
-func (l learnerSentences) course(id int64) []domain.CourseSentence {
+func (l learnerSentences) course(id int64) []course.Sentence {
 	if id == 0 {
 		return append(slices.Clone(l.corrections), l.textbook()...)
 	}
@@ -141,16 +142,16 @@ func (l learnerSentences) course(id int64) []domain.CourseSentence {
 }
 
 // find returns the sentence with the given progress key.
-func (l learnerSentences) find(key string) (domain.CourseSentence, bool) {
+func (l learnerSentences) find(key string) (course.Sentence, bool) {
 	for _, s := range l.all() {
 		if s.ItemKey() == key {
 			return s, true
 		}
 	}
-	return domain.CourseSentence{}, false
+	return course.Sentence{}, false
 }
 
-func maxLesson(c domain.Course) int {
+func maxLesson(c course.Course) int {
 	n := 0
 	for _, l := range c.Lessons {
 		n = max(n, l.Number)
@@ -188,7 +189,7 @@ const listeningShare = 3
 // sentenceAsk is one direction a sentence question can be asked in.
 type sentenceAsk struct {
 	direction string
-	pick      practice.PickFunc[domain.CourseSentence]
+	pick      practice.PickFunc[course.Sentence]
 }
 
 // sentenceAsks returns the directions to try for the next question, in order.
@@ -210,7 +211,7 @@ func focusSentence(key, direction string) []sentenceAsk {
 	if direction != domain.SentenceListening {
 		direction = domain.SentenceCompose
 	}
-	return []sentenceAsk{{direction, practice.Focus[domain.CourseSentence](key)}}
+	return []sentenceAsk{{direction, practice.Focus[course.Sentence](key)}}
 }
 
 // handleSentenceQuiz serves a sentence question from one course's lessons when
@@ -227,7 +228,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 	}
 	query := r.URL.Query()
 	scope, scoped := parseCourseScope(query)
-	var pool []domain.CourseSentence
+	var pool []course.Sentence
 	if scoped {
 		found := false
 		for _, c := range sentences.courses {
@@ -262,7 +263,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 
 // nextSentence returns the first question the asks find in pool, and its
 // direction; ok is false when none does.
-func nextSentence(sentences learnerSentences, pool []domain.CourseSentence, asks []sentenceAsk) (q practice.SentenceQuestion, direction string, ok bool, err error) {
+func nextSentence(sentences learnerSentences, pool []course.Sentence, asks []sentenceAsk) (q practice.SentenceQuestion, direction string, ok bool, err error) {
 	for _, ask := range asks {
 		i, err := ask.pick(pool)
 		if err != nil {
@@ -282,7 +283,7 @@ func nextSentence(sentences learnerSentences, pool []domain.CourseSentence, asks
 	return practice.SentenceQuestion{}, "", false, nil
 }
 
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, asks []sentenceAsk, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []sentenceAsk, nextHref string, fromDueQueue bool) {
 	q, direction, ok, err := nextSentence(sentences, pool, asks)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
