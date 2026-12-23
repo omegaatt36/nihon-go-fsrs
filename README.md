@@ -1,9 +1,9 @@
 # nihon-go-fsrs
 
 A self-hosted Japanese study app for beginners. It schedules every drill with
-[FSRS-6](https://github.com/open-spaced-repetition/go-fsrs), runs as a Telegram
-Mini App or a plain local web app, and ships as one static Go binary with the
-web frontend embedded and a single SQLite file for progress.
+[FSRS-6](https://github.com/open-spaced-repetition/go-fsrs), runs in a browser
+or installed on a phone, with Telegram as an option, and ships as one static Go
+binary with the web frontend embedded and a single SQLite file for progress.
 
 **[Website and documentation](https://omegaatt36.github.io/nihon-go-fsrs/)** ·
 **[繁體中文網站與文件](https://omegaatt36.github.io/nihon-go-fsrs/zh-TW/)**
@@ -44,7 +44,7 @@ reach the port, so keep the port bound to `127.0.0.1`.
 
 To build it from source, see
 [Getting started](https://omegaatt36.github.io/nihon-go-fsrs/docs/getting-started/).
-For Telegram, HTTPS and backups, see
+For signing in from a phone, reminders, HTTPS, Telegram and backups, see
 [Self-hosting](https://omegaatt36.github.io/nihon-go-fsrs/docs/self-hosting/).
 
 ## Documentation

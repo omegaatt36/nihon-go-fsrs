@@ -77,7 +77,7 @@
   "run.three_text": "Your progress is kept in the <code>nihon-go-data</code> volume, so it survives restarts and upgrades.",
   "run.warn": "<code>LOCAL_USER_ID</code> signs in anyone who can reach the port. Keep it bound to <code>127.0.0.1</code>.",
   "run.further": "Going further",
-  "run.further_telegram": "<a href=\"{{v.docs}}self-hosting/\">Put it on a server</a>, as a Telegram Mini App or behind HTTPS, with an allowlist, reminders and backups.",
+  "run.further_telegram": "<a href=\"{{v.docs}}self-hosting/\">Put it on a server</a> behind HTTPS and install it on your phone, with an allowlist, reminders and backups. Telegram is optional.",
   "run.further_source": "<a href=\"{{v.docs}}getting-started/#build-from-source\">Build it from source</a> into one static Go binary.",
   "run.further_config": "<a href=\"{{v.docs}}configuration/\">Look up every setting</a> as a flag or an environment variable.",
   "data.title": "Where your study data goes",
