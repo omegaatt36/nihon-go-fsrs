@@ -803,6 +803,8 @@ try {
   assert.match(await evaluate('document.querySelector(".compare .ours").textContent'), /這是桌上的新書。/);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'listening result overflow');
   console.log('PASS textbook sentence listening question and result');
+  await goto('/ui/');
+  await until(() => evaluate('!!document.querySelector(".track-picker")'), 'home track missing');
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 360, deviceScaleFactor: 1, mobile: true });
   await click('.more summary');
