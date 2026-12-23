@@ -117,7 +117,7 @@ type MarkStore interface {
 
 // NewItemStore limits how many new items a learner meets in a day.
 type NewItemStore interface {
-	// DailyPlan returns the learner's plan with today's introductions and effective cap.
+	// DailyPlan returns the learner's plan with today's introductions and extra items.
 	DailyPlan(ctx context.Context, userID int64, now time.Time) (DailyPlan, error)
 
 	// IntroduceItem reports whether itemKey may be shown as a new item now. An
@@ -136,6 +136,11 @@ type DailyPlanStore interface {
 
 	// SaveDailyPlan stores the learner's plan settings.
 	SaveDailyPlan(ctx context.Context, userID int64, p DailyPlan) error
+
+	// AllowMoreToday makes room for count more new items on the learner's
+	// current day and leaves the saved limit alone. It does nothing while today
+	// still has room, so a repeated request adds nothing.
+	AllowMoreToday(ctx context.Context, userID int64, count int, now time.Time) error
 
 	// InitializeDailyPlan inserts defaults with the given timezone if the learner has no plan.
 	InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error

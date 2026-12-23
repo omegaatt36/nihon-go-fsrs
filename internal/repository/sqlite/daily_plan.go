@@ -27,23 +27,33 @@ func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (stu
 }
 
 func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (study.DailyPlan, error) {
+	p, _, err := dailyPlanOn(ctx, q, userID, now)
+	return p, err
+}
+
+// dailyPlanOn also returns the learner's local date at now, which the plan's
+// rows are kept under.
+func dailyPlanOn(ctx context.Context, q queryer, userID int64, now time.Time) (study.DailyPlan, string, error) {
 	p := defaultDailyPlan()
 	err := q.QueryRowContext(ctx, `SELECT new_limit, timezone FROM daily_plan_settings WHERE user_id=?`, userID).Scan(&p.NewLimit, &p.Timezone)
 	switch {
 	case err == nil:
 		p.Saved = true
 	case !errors.Is(err, sql.ErrNoRows):
-		return p, err
+		return p, "", err
 	}
 	loc, err := domain.ParseTimezone(p.Timezone)
 	if err != nil {
-		return p, err
+		return p, "", err
 	}
 	day := now.In(loc).Format(time.DateOnly)
 	if err := q.QueryRowContext(ctx, `SELECT count(*) FROM daily_plan_introductions WHERE user_id=? AND day=?`, userID, day).Scan(&p.Introduced); err != nil {
-		return p, err
+		return p, "", err
 	}
-	return p, nil
+	if err := q.QueryRowContext(ctx, `SELECT extra FROM daily_plan_extras WHERE user_id=? AND day=?`, userID, day).Scan(&p.ExtraToday); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return p, "", err
+	}
+	return p, day, nil
 }
 
 func defaultDailyPlan() study.DailyPlan {
@@ -59,6 +69,36 @@ func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p study.DailyPl
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET new_limit=excluded.new_limit,timezone=excluded.timezone`, userID, p.NewLimit, p.Timezone)
 	return err
+}
+
+// AllowMoreToday keeps one row per learner: another day's row no longer
+// counts, so it is replaced.
+func (s *Store) AllowMoreToday(ctx context.Context, userID int64, count int, now time.Time) error {
+	if count <= 0 {
+		return fmt.Errorf("sqlite: allow %d more new items", count)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: begin allow more new items: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	p, day, err := dailyPlanOn(ctx, tx, userID, now)
+	if err != nil {
+		return fmt.Errorf("sqlite: load daily plan: %w", err)
+	}
+	if !p.Spent() {
+		return nil
+	}
+	// Counted from what today brought in, which a lowered limit can leave
+	// above the limit: the learner still gets count more.
+	extra := p.Introduced + count - p.NewLimit
+	if _, err := tx.ExecContext(ctx, `INSERT INTO daily_plan_extras(user_id,day,extra) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET day=excluded.day,extra=excluded.extra`, userID, day, extra); err != nil {
+		return fmt.Errorf("sqlite: save extra new items: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: commit extra new items: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error {
@@ -84,18 +124,14 @@ func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind study.Item
 	if known != 0 {
 		return true, tx.Commit()
 	}
-	p, err := dailyPlan(ctx, tx, userID, now)
+	p, day, err := dailyPlanOn(ctx, tx, userID, now)
 	if err != nil {
 		return false, err
 	}
-	if p.Introduced >= p.NewLimit {
+	if p.Spent() {
 		return false, nil
 	}
-	loc, err := domain.ParseTimezone(p.Timezone)
-	if err != nil {
-		return false, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO daily_plan_introductions(user_id,item_kind,item_key,day) VALUES(?,?,?,?)`, userID, string(kind), key, now.In(loc).Format(time.DateOnly)); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO daily_plan_introductions(user_id,item_kind,item_key,day) VALUES(?,?,?,?)`, userID, string(kind), key, day); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
