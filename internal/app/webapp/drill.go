@@ -117,6 +117,19 @@ func (h *Handler) defaultDrill() drill {
 	return drills[h.drillKinds[0]]
 }
 
+// offeredDrillView is one drill as the browser learns of it at startup.
+type offeredDrillView struct {
+	Kind study.ItemKind
+}
+
+func (h *Handler) offeredDrills() []offeredDrillView {
+	views := make([]offeredDrillView, len(h.drillKinds))
+	for i, kind := range h.drillKinds {
+		views[i] = offeredDrillView{Kind: kind}
+	}
+	return views
+}
+
 func keySet(keys []string) map[string]struct{} {
 	set := make(map[string]struct{}, len(keys))
 	for _, key := range keys {

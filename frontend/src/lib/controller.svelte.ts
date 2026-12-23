@@ -41,7 +41,7 @@ import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
-import { type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -142,6 +142,15 @@ class App {
   kindTitle = (kind: Kind): string => {
     return this.t(`kind.${kind}` as MessageKey);
   };
+
+  /** The drills this server offers, in the order its pages list them. */
+  get drillKinds(): readonly Kind[] {
+    return this.config?.Drills?.map((drill) => drill.Kind) ?? KINDS;
+  }
+
+  get reviewHref(): string {
+    return reviewHref(this.drillKinds, this.prefs.reviewOff);
+  }
 
   /** The language being learned, for lang attributes on its text. */
   get targetLang(): string {
@@ -786,7 +795,7 @@ class App {
   }
 
   startReview(): Promise<void> {
-    return this.start(reviewHref(this.prefs.reviewKinds));
+    return this.start(this.reviewHref);
   }
 
   /** Erases one drill's progress and history after the learner confirms; the reply is the refreshed home screen. */

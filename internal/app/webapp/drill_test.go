@@ -1,9 +1,13 @@
 package webapp
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -32,5 +36,36 @@ func TestEveryDrillKindIsRegistered(t *testing.T) {
 		if _, ok := drills[kind]; !ok {
 			t.Errorf("drill kind %q is not registered", kind)
 		}
+	}
+}
+
+// The review queue refuses the name of a drill this server lacks, so the
+// browser names the others from the bootstrap response when one is left out.
+func TestBootstrapNamesTheDrillsReviewAccepts(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		drills []study.ItemKind
+		want   []study.ItemKind
+	}{
+		{"Japanese app", nil, domain.JapaneseDrills},
+		{"English app", []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}, []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandlerTeaching(t, nil, tt.drills...)
+			boot := httptest.NewRecorder()
+			h.handleBootstrap(boot, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
+			params := url.Values{"kind": {"due"}}
+			var got []study.ItemKind
+			for _, d := range decodeEnvelope[struct{ Drills []offeredDrillView }](t, boot).Data.Drills {
+				got = append(got, d.Kind)
+				params.Add("only", string(d.Kind))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("bootstrap drills = %v, want %v", got, tt.want)
+			}
+			if view := decodeEnvelope[any](t, serve(t, h.handleQuiz, "/ui/quiz?"+params.Encode(), nil)).View; view != "due_unavailable" {
+				t.Errorf("review over every offered drill = %q, want the empty queue", view)
+			}
+		})
 	}
 }

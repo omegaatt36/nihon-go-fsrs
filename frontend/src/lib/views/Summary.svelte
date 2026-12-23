@@ -17,7 +17,7 @@
     void app.planToday().then((home) => { if (current) today = home; });
     return () => { current = false; };
   });
-  const plan = $derived(today ? planInputs(today, app.prefs.reviewKinds, app.prefs.focus) : undefined);
+  const plan = $derived(today ? planInputs(today, app.prefs.reviewOff, app.prefs.focus) : undefined);
   let planOpen = $state(false);
 
   const previewLimit = 3;

@@ -30,7 +30,7 @@ test('lesson range names the lessons a cumulative review covers', () => {
   assert.equal(lessonRange(4), '1–4');
 });
 
-test('the plan counts due cards only in the kinds the learner reviews', () => {
+test('the plan counts due cards outside the kinds the learner left out', () => {
   const home = {
     Cards: [
       { Kind: 'kana', Due: { Show: true, Count: 4 } },
@@ -41,5 +41,5 @@ test('the plan counts due cards only in the kinds the learner reviews', () => {
     DefaultTrack: 'n4',
     LearningState: 'new',
   };
-  assert.deepEqual(planInputs(home, ['vocab', 'kanji'], ''), { track: { ID: 'n4' }, due: 3, beginner: true });
+  assert.deepEqual(planInputs(home, ['kana'], ''), { track: { ID: 'n4' }, due: 3, beginner: true });
 });
