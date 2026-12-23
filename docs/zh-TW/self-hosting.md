@@ -1,15 +1,79 @@
 # 自架
 
-nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者怎麼登入、怎麼用 HTTPS 提供（搭不搭配 Telegram 都可以）、資料存在哪裡，以及怎麼保護這些資料。這裡提到的每一項設定都列在[設定](configuration.md)。
+nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁先把它架到別人連得到的伺服器上，再說明誰可以登入、怎麼升級，以及怎麼備份。這裡提到的每一項設定都列在[設定](configuration.md)。
 
-## 該用哪個執行檔
+## 用 Docker Compose 安裝
 
-| 執行檔 | 用途 |
-|---|---|
-| `cmd/bot` | 正式部署。執行網頁 app，設定了 `BOT_TOKEN` 時也執行 Telegram bot。容器映像檔裡的就是這一個。 |
-| `cmd/web` | 本機開發。只執行網頁 app，另外提供 `--dev-mode`，從終端機取得登入碼。 |
+你需要一台裝好 Docker Compose 的伺服器，以及一個指向它的網域。
 
-兩者都在 `UI_LISTEN`（預設 `:7003`）的 `/ui/` 底下提供 app，健康檢查用 `GET /ui/health`。bot 使用 long polling，所以不需要對外開放 webhook。
+### 寫好兩個檔案
+
+開一個新資料夾，把下面的內容存成 `compose.yaml`：
+
+```yaml
+services:
+  nihon-go:
+    image: ghcr.io/omegaatt36/nihon-go-fsrs:${NIHON_GO_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7003:7003"
+    env_file: .env
+    environment:
+      DB_PATH: /data/nihon-go.db
+    volumes:
+      - ./data:/data
+```
+
+再把設定存成同一個資料夾裡的 `.env`：
+
+```sh
+# 可以登入的帳號。留空的話，任何人都能用訪客身分進來。
+ALLOWED_USER_IDS=1
+# 看得到管理後台的帳號。
+ADMIN_USER_ID=1
+# app 前面有一層反向代理。
+TRUST_FORWARDED_FOR=true
+REMINDER_ENABLED=true
+TZ=Asia/Taipei
+```
+
+### 啟動並登入
+
+1. 在那個資料夾執行 `docker compose up -d`。學習進度會存在 `data/`。
+2. 在 7003 連接埠前面放一個提供 HTTPS 的反向代理，因為瀏覽器只有在 HTTPS 或 `localhost` 上才會保留登入狀態。下面是 [Caddy](https://caddyserver.com/) 的完整設定，它也會自動取得憑證。
+3. 執行 `docker compose exec nihon-go /nihon-go-fsrs sign-in-code`。
+4. 打開 `https://nihongo.example.com/ui/`（換成你的網域），在 5 分鐘內輸入登入碼。
+
+```text
+nihongo.example.com {
+	reverse_proxy 127.0.0.1:7003
+}
+```
+
+如果代理也在 Docker 裡執行，它連不到伺服器的 `127.0.0.1`。請讓兩者使用同一個 Docker 網路，把代理指向 `nihon-go:7003`，並拿掉 `ports`。
+
+你現在是帳號 1，也是管理者。要給另一個人帳號，先在 `ALLOWED_USER_IDS` 加上一個還沒有人用的數字，執行 `docker compose up -d`，再把 `sign-in-code --user-id=2` 印出的登入碼傳給對方。每個人都可以把 app [裝到手機上](features.md#放到主畫面)。
+
+### 帶著試用時的進度過來
+
+[開始使用](getting-started.md)把進度存在 Docker volume 裡，用的也是帳號 1。想在這裡接著用，請先停止那個容器，並在第一次執行 `docker compose up -d` 之前把 volume 複製過來：
+
+```sh
+docker run --rm -v nihon-go-data:/from:ro -v "$PWD/data:/to" alpine cp -a /from/. /to/
+```
+
+### 加上你需要的
+
+把設定寫進 `.env`，資料夾加到 `volumes` 底下，再執行一次 `docker compose up -d`。
+
+| 想加的 | `.env` 裡 | `volumes` 底下 |
+|---|---|---|
+| [資料包](data-pack.md) | `NIHONGO_DATA_DIR=/pack` | `./pack:/pack:ro` |
+| [音檔](data-pack.md#音檔資料夾) | `NIHONGO_AUDIO_DIR=/audio` | `./audio:/audio:ro` |
+| [你的課本](courses.md) | `NIHONGO_COURSES_DIR=/courses` | `./courses:/courses:ro` |
+| [AI 功能](#ai-功能) | `GEMINI_API_KEY` | |
+| [用 Google 登入](#用-google-登入) | `PUBLIC_URL`、`OIDC_CLIENT_ID` 和 `OIDC_CLIENT_SECRET` | |
+| [Telegram](#搭配-telegram-執行) | `BOT_TOKEN` 和 `WEB_APP_URL` | |
 
 ## 誰可以登入
 
@@ -33,7 +97,7 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 - **Telegram bot**，有執行時傳送 `/otp`。
 
 ```sh
-docker exec <container> /nihon-go-fsrs sign-in-code
+docker compose exec nihon-go /nihon-go-fsrs sign-in-code
 ```
 
 指令會打開和伺服器相同的 `DB_PATH`，伺服器不用停止。登入碼對應的帳號依序是 `ADMIN_USER_ID`、`LOCAL_USER_ID`，都沒有設定時就是唯一的那個帳號；有好幾個帳號時，請加上 `--user-id=<id>`。伺服器還沒有任何帳號時，會使用帳號 1。每個用戶端每分鐘最多可以嘗試 30 次登入碼。
@@ -83,18 +147,10 @@ app 只向 Google 要求帳號的識別碼和電子郵件地址，所以不需�
 
 同時設定 `LOCAL_USER_ID` 和 `ALLOWED_USER_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_USER_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。
 
-## 不搭配 Telegram 執行
-
-1. `BOT_TOKEN` 留空，用 HTTPS 提供 app，把反向代理指向 `UI_LISTEN`。瀏覽器只有在 HTTPS 或 `localhost` 上才會保留登入狀態。
-2. 在伺服器上執行 `sign-in-code`，打開 `/ui/` 輸入登入碼。
-3. 把 `ALLOWED_USER_IDS` 設成可以使用的帳號 ID，例如 `1`。只有真的要開放訪客使用時才留空。
-
-要給另一個人自己的帳號，執行 `sign-in-code --user-id=<id>`，填一個還沒有人用的正整數。學習者可以把 app [裝到手機上](features.md#放到主畫面)。
-
 ## 搭配 Telegram 執行
 
 1. 用 [@BotFather](https://t.me/BotFather) 建立一個 bot，並保管好它的 token。
-2. 用公開網址以 HTTPS 提供 app，因為 Telegram 只會透過 HTTPS 開啟 Mini App。把反向代理指向 `UI_LISTEN`。
+2. 照[上面的步驟](#啟動並登入)用公開網址以 HTTPS 提供 app，因為 Telegram 只會透過 HTTPS 開啟 Mini App。
 3. 設定 `BOT_TOKEN`，並把 `WEB_APP_URL` 設成 app 的公開網址，要包含 `/ui/` 路徑，例如 `https://nihongo.example.com/ui/`。
 4. 把 `ALLOWED_USER_IDS` 設成可以使用的 Telegram 使用者 ID，用逗號分隔。只有真的要開放訪客使用時才留空。
 5. 需要的話，把 `ADMIN_USER_ID` 設成你自己的 ID。
@@ -103,7 +159,7 @@ bot 收到 `/start` 會回覆一個開啟 Mini App 的按鈕，收到 `/otp` 會
 
 Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embedded` 這個請求標頭，這樣在 iframe 裡用 HTTPS 登入時，才會收到 `SameSite=None` 的分區 cookie；直接開啟時的登入則維持 `SameSite=Lax`。如果瀏覽器擋下 cookie，請直接打開 app 的 HTTPS 網址，再要一組新的登入碼。bot 會先顯示登入碼已使用，之後瀏覽器才會送回 cookie。
 
-### 管理者
+## 管理者
 
 `ADMIN_USER_ID` 會讓這一個帳號的首頁出現**管理**連結。誰是管理者只由這項設定決定，在 app 裡無法指定。管理者可以：
 
@@ -116,7 +172,7 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 管理者對帳號做過的處理會在頁面上保留一年。最近的 Live 語音對話紀錄可以透過 API 查看。管理者就算沒有允許名單也能使用 AI 功能，Live 對話也沒有每日上限。留空或格式錯誤時，管理功能會維持關閉，只在日誌裡留下紀錄。
 
-### 提醒
+## 提醒
 
 `REMINDER_ENABLED=true` 會啟動每日提醒，有沒有 Telegram bot 都可以。瀏覽器通知只需要 HTTPS，不用另外設定：伺服器第一次啟動時會產生自己的金鑰，存在資料庫裡，所以還原備份後，每台裝置仍然收得到通知。伺服器必須能連到網路上各家瀏覽器的推播服務。學習者要先在 app 的設定裡開啟提醒，而且帳號沒有被允許名單擋下，才會收到提醒。
 
@@ -138,6 +194,23 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 設定 `GEMINI_API_KEY` 就會開啟。管理者可以使用；設定了 `ALLOWED_USER_IDS` 時，已登入的學習者也可以使用，除非管理者關掉了那個帳號的 AI；訪客一律不能使用。`cmd/web --dev-mode` 會提供給開發用的使用者。如果是用 `LOCAL_USER_ID` 的個人伺服器，把同一個 ID 也填進 `ALLOWED_USER_IDS`（或 `ADMIN_USER_ID`）就能使用。每項功能都有每人每日上限，設成 `0` 會關閉那項功能。詳見[功能](features.md#ai-功能)和[隱私與資料流向](privacy.md)。
 
+## 升級
+
+1. 看看你的版本之後，每一次[發布](https://github.com/omegaatt36/nihon-go-fsrs/releases)改了什麼。
+2. [備份資料庫](#備份)。
+3. 如果 `.env` 裡有設定 `NIHON_GO_VERSION`，改成新的版本。
+4. 下載新的映像檔並重新啟動：
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+用 `docker compose logs --tail=20` 可以看到有沒有成功啟動。新版本第一次啟動時會更新資料庫。
+
+`compose.yaml` 會使用最新的發布版本，但只有在你執行 `pull` 時才會更新。想固定在某個版本，就在 `.env` 裡設定，例如 `NIHON_GO_VERSION=v0.1.18`。
+
+**沒有備份就回不去舊版本**。舊版本不會復原新版本對資料庫做的修改，也不會提醒你。要回到舊版本，請把 `NIHON_GO_VERSION` 設成舊的版本，再[還原升級前的備份](#還原備份)。
+
 ## 資料存放
 
 | 內容 | 位置 | 說明 |
@@ -151,27 +224,34 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 ### 備份
 
-資料庫使用 WAL 模式，所以 app 執行中只複製 `.db` 檔，可能會漏掉最近寫入的內容。請先停止 app，再把 `.db`、`-wal` 和 `-shm` 三個檔案一起複製；或是用 `sqlite3` 指令在執行中備份：
+app 執行中只複製 `nihon-go.db`，可能會漏掉最近的作答，因為 SQLite 會先把它們放在另一個檔案裡（WAL 模式）。請用 `sqlite3` 指令備份，app 不用停止：
 
 ```sh
-sqlite3 /data/nihon-go.db ".backup '/backup/nihon-go-$(date +%F).db'"
+mkdir -p backup
+sudo sqlite3 data/nihon-go.db ".backup 'backup/nihon-go-$(date +%F).db'"
 ```
 
-## 容器範例
+沒有 `sqlite3` 的話，先執行 `docker compose stop`，複製整個 `data/` 資料夾，再執行 `docker compose start`。`compose.yaml`、`.env`，以及你自己的資料包、音檔和課本資料夾，也請和備份一起存到另一台機器上。`.env` 裡有你的金鑰，備份的那一份也要保護好。
+
+### 還原備份
+
+這會用備份裡的進度取代伺服器上的進度。如果是新的伺服器，請先寫好那兩個檔案、建立 `data/`，再從 `cp` 那一行開始。
 
 ```sh
-docker run -d --name nihon-go \
-  -p 127.0.0.1:7003:7003 \
-  -e BOT_TOKEN=... \
-  -e WEB_APP_URL=https://nihongo.example.com/ui/ \
-  -e ALLOWED_USER_IDS=123456789 \
-  -e ADMIN_USER_ID=123456789 \
-  -e TRUST_FORWARDED_FOR=true \
-  -e DB_PATH=/data/nihon-go.db \
-  -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \
-  -e TZ=Asia/Taipei \
-  -v nihon-go-data:/data -v /srv/open-pack:/pack:ro -v /srv/audio:/audio:ro \
-  ghcr.io/omegaatt36/nihon-go-fsrs:v0.1.3
+docker compose stop
+mkdir replaced
+sudo mv data/nihon-go.db* replaced/
+sudo cp backup/nihon-go-2026-12-01.db data/nihon-go.db
+docker compose up -d
 ```
 
-在伺服器上請固定使用某個版本標籤，不要用 `latest`，這樣什麼時候升級由你決定。7003 連接埠前面要放一個處理 TLS 的反向代理。
+`*` 不能省略：留下來的 `-wal` 或 `-shm` 檔屬於舊的資料庫，可能會弄壞還原後的資料庫。打開 app 確認進度沒問題之後，再刪除 `replaced/`。
+
+## 該用哪個執行檔
+
+| 執行檔 | 用途 |
+|---|---|
+| `cmd/bot` | 正式部署。執行網頁 app，設定了 `BOT_TOKEN` 時也執行 Telegram bot。容器映像檔裡的就是這一個。 |
+| `cmd/web` | 本機開發。只執行網頁 app，另外提供 `--dev-mode`，從終端機取得登入碼。 |
+
+兩者都在 `UI_LISTEN`（預設 `:7003`）的 `/ui/` 底下提供 app，健康檢查用 `GET /ui/health`。bot 使用 long polling，所以不需要對外開放 webhook。

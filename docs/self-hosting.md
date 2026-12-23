@@ -1,20 +1,93 @@
 # Self-hosting
 
-nihon-go-fsrs is one process and one SQLite file. This page covers how people
-sign in, running it over HTTPS with or without Telegram, where its data lives, and how
-to keep that data safe. Every setting named here is listed in
-[Configuration](configuration.md).
+nihon-go-fsrs is one process and one SQLite file. This page sets it up on a
+server that others can reach, then covers who can sign in, upgrades, and backups.
+Every setting named here is listed in [Configuration](configuration.md).
 
-## Which binary
+## Install with Docker Compose
 
-| Binary | Use it for |
-|---|---|
-| `cmd/bot` | Deployments. Runs the web app, and also the Telegram bot when `BOT_TOKEN` is set. This is the binary in the container image. |
-| `cmd/web` | Local development. Runs the web app alone and adds `--dev-mode` with a terminal sign-in code. |
+You need a server with Docker Compose, and a domain name that points to it.
 
-Both serve the app under `/ui/` on `UI_LISTEN` (default `:7003`), and
-`GET /ui/health` answers for health checks. The bot uses long polling, so it
-needs no inbound webhook.
+### Write two files
+
+In a new folder, save this as `compose.yaml`:
+
+```yaml
+services:
+  nihon-go:
+    image: ghcr.io/omegaatt36/nihon-go-fsrs:${NIHON_GO_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7003:7003"
+    env_file: .env
+    environment:
+      DB_PATH: /data/nihon-go.db
+    volumes:
+      - ./data:/data
+```
+
+Next to it, save your settings as `.env`:
+
+```sh
+# The accounts that may sign in. Left empty, anyone can come in as a guest.
+ALLOWED_USER_IDS=1
+# The account that sees the admin page.
+ADMIN_USER_ID=1
+# One reverse proxy stands in front of the app.
+TRUST_FORWARDED_FOR=true
+REMINDER_ENABLED=true
+TZ=Asia/Tokyo
+```
+
+### Start it and sign in
+
+1. Run `docker compose up -d` in that folder. Progress is kept in `data/`.
+2. Put a reverse proxy with HTTPS in front of port 7003, because browsers keep
+   the sign-in only over HTTPS or on `localhost`. The example below is a whole
+   configuration for [Caddy](https://caddyserver.com/), which also gets the
+   certificate.
+3. Run `docker compose exec nihon-go /nihon-go-fsrs sign-in-code`.
+4. Open `https://nihongo.example.com/ui/` with your own domain, and enter the
+   code within 5 minutes.
+
+```text
+nihongo.example.com {
+	reverse_proxy 127.0.0.1:7003
+}
+```
+
+If the proxy runs in Docker too, it cannot reach `127.0.0.1` of the server. Put
+it on the same Docker network, point it at `nihon-go:7003`, and remove `ports`.
+
+You are now account 1, the admin. To give someone else an account, add a
+number nobody has to `ALLOWED_USER_IDS`, run `docker compose up -d`, and send
+them the code from `sign-in-code --user-id=2`. Everyone can
+[install the app](features.md#on-the-home-screen) on their phone.
+
+### Bring progress from a first try
+
+[Getting started](getting-started.md) keeps progress in a Docker volume and uses
+account 1 as well. To go on with it here, stop that container, and copy the
+volume before the first `docker compose up -d`:
+
+```sh
+docker run --rm -v nihon-go-data:/from:ro -v "$PWD/data:/to" alpine cp -a /from/. /to/
+```
+
+### Add what you need
+
+Put the settings in `.env`, add folders under `volumes`, and run
+`docker compose up -d` again.
+
+| To add | In `.env` | Under `volumes` |
+|---|---|---|
+| [A Data Pack](data-pack.md) | `NIHONGO_DATA_DIR=/pack` | `./pack:/pack:ro` |
+| [Recordings](data-pack.md#audio-folder) | `NIHONGO_AUDIO_DIR=/audio` | `./audio:/audio:ro` |
+| [Your textbooks](courses.md) | `NIHONGO_COURSES_DIR=/courses` | `./courses:/courses:ro` |
+| [AI features](#ai-features) | `GEMINI_API_KEY` | |
+| [Google sign-in](#sign-in-with-google) | `PUBLIC_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` | |
+| [Telegram](#running-with-telegram) | `BOT_TOKEN` and `WEB_APP_URL` | |
+
 
 ## Who can sign in
 
@@ -44,7 +117,7 @@ and for 5 minutes, and signs in to the account that made it. A code comes from:
 - **The Telegram bot**, when it runs: send `/otp`.
 
 ```sh
-docker exec <container> /nihon-go-fsrs sign-in-code
+docker compose exec nihon-go /nihon-go-fsrs sign-in-code
 ```
 
 The command opens the same `DB_PATH` as the server, which can keep running. The
@@ -122,24 +195,11 @@ With `LOCAL_USER_ID` and a non-empty `ALLOWED_USER_IDS`, the local ID must
 be on the list. When `ALLOWED_USER_IDS` is set, audio clips under
 `/ui/static/audio/` are served only to signed-in sessions too.
 
-## Running without Telegram
-
-1. Leave `BOT_TOKEN` empty and serve the app over HTTPS. Point your reverse
-   proxy at `UI_LISTEN`. Browsers keep the session only over HTTPS or on
-   `localhost`.
-2. Run `sign-in-code` on the server, open `/ui/` and enter the code.
-3. Set `ALLOWED_USER_IDS` to the account IDs that may use it, for example
-   `1`, unless you mean to offer guest access.
-
-Another person gets an account of their own with `sign-in-code --user-id=<id>`
-and any positive number that is not taken. Learners can
-[install the app](features.md#on-the-home-screen) on their phones.
-
 ## Running with Telegram
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and keep its token.
-2. Serve the app over HTTPS at a public address. Telegram opens Mini Apps only
-   over HTTPS. Point your reverse proxy at `UI_LISTEN`.
+2. Serve the app over HTTPS at a public address, as
+   [above](#start-it-and-sign-in). Telegram opens Mini Apps only over HTTPS.
 3. Set `BOT_TOKEN`, and `WEB_APP_URL` to the public URL of the app, including
    the `/ui/` path, for example `https://nihongo.example.com/ui/`.
 4. Set `ALLOWED_USER_IDS` to the Telegram user IDs that may use it,
@@ -158,10 +218,10 @@ If the browser blocks the cookie, open the HTTPS app URL directly and request
 a fresh code. The bot confirms code consumption before the browser sends
 the cookie back.
 
-### Admin
+## Admin
 
-`ADMIN_USER_ID` gives that one account an **Admin** link on its home page. Only this setting makes an admin; nothing in the app can. There
-the admin can:
+`ADMIN_USER_ID` gives that one account an **Admin** link on its home page. Only this
+setting makes an admin; nothing in the app can. There the admin can:
 
 - approve or decline [requests to join](#let-people-ask-to-join);
 - see each account, how many devices it has and when it was last used;
@@ -178,7 +238,7 @@ also use the AI features without an allowlist and has no daily cap on Live
 sessions. An empty or malformed value leaves the admin features off and is only
 logged.
 
-### Reminders
+## Reminders
 
 `REMINDER_ENABLED=true` starts the daily reminder loop, with or without the
 Telegram bot. Browser notifications need HTTPS and nothing else to set up: the
@@ -219,6 +279,29 @@ the admin has them off; guests never get them.
 per-learner daily quota, and `0` turns a feature off. See
 [Features](features.md#ai-features) and [Privacy and data flow](privacy.md).
 
+## Upgrading
+
+1. Read what changed in every
+   [release](https://github.com/omegaatt36/nihon-go-fsrs/releases) since yours.
+2. [Back up the database](#backups).
+3. If `.env` sets `NIHON_GO_VERSION`, change it to the new version.
+4. Pull the image and restart:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+`docker compose logs --tail=20` shows whether it started. The database is
+updated at the first start of a new version.
+
+`compose.yaml` takes the newest release, but only when you run `pull`. To stay
+on one version, set it in `.env`, for example `NIHON_GO_VERSION=v0.1.18`.
+
+**There is no way back without a backup.** An older version does not undo what
+a newer one did to the database, and it does not warn you. To go back, set
+`NIHON_GO_VERSION` to the older version and
+[restore the backup](#restoring-a-backup) you made before the upgrade.
+
 ## Storage
 
 | What | Where | Notes |
@@ -234,31 +317,44 @@ Treat it as personal data.
 
 ### Backups
 
-Because the database runs in WAL mode, copying the `.db` file alone while the
-app runs can miss recent writes. Either stop the app and copy the `.db`,
-`-wal` and `-shm` files together, or take an online copy with the `sqlite3`
-CLI:
+Copying `nihon-go.db` alone while the app runs can miss recent answers, which
+SQLite keeps in a second file for a while (WAL mode). Let the `sqlite3` command
+make the copy; the app can keep running:
 
 ```sh
-sqlite3 /data/nihon-go.db ".backup '/backup/nihon-go-$(date +%F).db'"
+mkdir -p backup
+sudo sqlite3 data/nihon-go.db ".backup 'backup/nihon-go-$(date +%F).db'"
 ```
 
-## Container example
+Without `sqlite3`, run `docker compose stop`, copy the whole `data/` folder, and
+run `docker compose start`. Keep `compose.yaml`, `.env` and your own pack, audio
+and textbook folders with the backup, on another machine. `.env` holds your keys,
+so protect the copy as well as the original.
+
+### Restoring a backup
+
+This replaces the progress on the server with the backup's. On a new server,
+write the two files and create `data/` first, then start at the `cp` line.
 
 ```sh
-docker run -d --name nihon-go \
-  -p 127.0.0.1:7003:7003 \
-  -e BOT_TOKEN=... \
-  -e WEB_APP_URL=https://nihongo.example.com/ui/ \
-  -e ALLOWED_USER_IDS=123456789 \
-  -e ADMIN_USER_ID=123456789 \
-  -e TRUST_FORWARDED_FOR=true \
-  -e DB_PATH=/data/nihon-go.db \
-  -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \
-  -e TZ=Asia/Tokyo \
-  -v nihon-go-data:/data -v /srv/open-pack:/pack:ro -v /srv/audio:/audio:ro \
-  ghcr.io/omegaatt36/nihon-go-fsrs:v0.1.3
+docker compose stop
+mkdir replaced
+sudo mv data/nihon-go.db* replaced/
+sudo cp backup/nihon-go-2026-12-01.db data/nihon-go.db
+docker compose up -d
 ```
 
-Pin a release tag rather than `latest` on a server, so an upgrade is a choice.
-Put a TLS-terminating reverse proxy in front of port 7003.
+The `*` matters: a `-wal` or `-shm` file left behind belongs to the old database
+and can damage the restored one. Open the app, check your progress, and delete
+`replaced/` when you are sure.
+
+## Which binary
+
+| Binary | Use it for |
+|---|---|
+| `cmd/bot` | Deployments. Runs the web app, and also the Telegram bot when `BOT_TOKEN` is set. This is the binary in the container image. |
+| `cmd/web` | Local development. Runs the web app alone and adds `--dev-mode` with a terminal sign-in code. |
+
+Both serve the app under `/ui/` on `UI_LISTEN` (default `:7003`), and
+`GET /ui/health` answers for health checks. The bot uses long polling, so it
+needs no inbound webhook.

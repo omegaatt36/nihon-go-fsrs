@@ -10,8 +10,8 @@ The pages for contributors are only here, in English.
 
 - [Getting started](getting-started.md): run it locally from the container
   image or from source.
-- [Self-hosting](self-hosting.md): sign-in modes, Telegram, HTTPS, the admin
-  account, reminders, storage and backups.
+- [Self-hosting](self-hosting.md): Docker Compose, HTTPS, sign-in, the admin
+  account, reminders, upgrades and backups.
 - [Security](security.md): what the server protects against, what is left to you,
   and the log lines tools like CrowdSec can act on.
 - [Configuration](configuration.md): every flag and environment variable.

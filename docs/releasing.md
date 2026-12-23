@@ -32,6 +32,6 @@ No Data Pack, audio or textbook content is ever part of a release.
    settings.
 4. Check that the image for the tag appears in the package registry.
 
-Servers that pin a version upgrade by changing the image tag. Database
-migrations run when the new version starts, so back up the database first
-([Self-hosting](self-hosting.md#backups)).
+People who run a server upgrade as
+[Self-hosting](self-hosting.md#upgrading) describes. Database migrations run
+when the new version starts, and an older version does not undo them.
