@@ -78,6 +78,8 @@ export interface ReadingWord {
   Summary: string;
   Level: string;
   DetailHref: string;
+  /** Whether the learner can still ask to learn the word next; missing when their progress is unknown. */
+  State?: 'new' | 'next' | 'met';
 }
 
 export interface ReadingData {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -44,6 +45,29 @@ func TestReadingWordsMatchesCatalog(t *testing.T) {
 	for _, w := range got.Data.Words {
 		if w.Kana == "は" || w.Kana == "を" || w.Kana == "へ" || w.Kana == "ます" || w.Kana == "た" {
 			t.Errorf("particle or auxiliary listed: %+v", w)
+		}
+	}
+}
+
+func TestReadingWordsSayWhatCanBeLearnedNext(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	h.reading = reading.New()
+	if err := store.Mark(t.Context(), 0, "新聞\tしんぶん", domain.MarkNext); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Mark(t.Context(), 0, "学校\tがっこう", domain.MarkKnown); err != nil {
+		t.Fatal(err)
+	}
+	seedVocabProgress(t, store, "読む\tよむ", domain.WordReadingMeaning)
+
+	got := decodeEnvelope[readingWordsView](t, serve(t, h.handleReadingWords, "/ui/reading/words?text="+url.QueryEscape("毎朝、新聞を読んで学校へ行きました。"), nil)).Data
+	states := map[string]readingWordState{}
+	for _, w := range got.Words {
+		states[w.Kanji] = w.State
+	}
+	for kanji, want := range map[string]readingWordState{"新聞": readingWordNext, "学校": readingWordMet, "読む": readingWordMet, "行く": readingWordNew} {
+		if states[kanji] != want {
+			t.Errorf("%s state = %q, want %q", kanji, states[kanji], want)
 		}
 	}
 }

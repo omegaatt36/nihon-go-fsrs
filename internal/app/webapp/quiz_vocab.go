@@ -3,6 +3,7 @@ package webapp
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"time"
@@ -53,6 +54,9 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	requested := domain.WordDirection(r.URL.Query().Get("direction"))
 	direction := requested.Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
+	if !set.Valid() {
+		set = domain.SetAllWords
+	}
 	input := InputMode(r.URL.Query().Get("input"))
 
 	now := time.Now()
@@ -78,13 +82,17 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		}
 		filter, set = courseFilter, domain.SetAllWords
 	}
+	poolSet := set
+	if next := h.nextWords(r.Context(), userID); focus == "" && len(next) > 0 {
+		poolSet, filter = domain.SetAllWords, addNextWords(set, filter, next)
+	}
 	var wq practice.WordQuestion
 	var ok bool
 	var err error
 	if requested == domain.WordByShape {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(set, filter, pickFor)
+		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(poolSet, filter, pickFor)
 	} else {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, set, filter, pickFor(direction))
+		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, poolSet, filter, pickFor(direction))
 	}
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -105,14 +113,14 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	}
 	// By shape, the next question keeps the mode and the learner's input
 	// choice, even when this one asks a meaning and so offers choices.
-	next := vocabNextHref(wq.Direction, wq.Set, input, vocabTypeSupported(wq.Direction))
+	next := vocabNextHref(wq.Direction, set, input, vocabTypeSupported(wq.Direction))
 	if requested == domain.WordByShape {
-		next = vocabNextHref(domain.WordByShape, wq.Set, input, true)
+		next = vocabNextHref(domain.WordByShape, set, input, true)
 	}
 
 	if err := h.render(w, r, tmpl, vocabQuizView{
 		Direction:   wq.Direction,
-		Set:         wq.Set,
+		Set:         set,
 		Prompt:      wq.Prompt,
 		Answer:      wq.Answer,
 		Options:     wq.Options,
@@ -127,6 +135,52 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// nextWords returns the item keys of the words the learner asked to learn next
+// and has not answered yet. A failed read leaves them out of this question.
+func (h *Handler) nextWords(ctx context.Context, userID int64) map[string]bool {
+	next := map[string]bool{}
+	for key, mark := range h.scheduler.MarksFor(ctx, userID) {
+		if mark == domain.MarkNext {
+			next[key] = true
+		}
+	}
+	if len(next) == 0 {
+		return nil
+	}
+	answered, err := h.scheduler.RetrievabilityFor(ctx, userID, domain.ItemVocab, time.Now())
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load answered words; asking without the words to learn next", "error", err)
+		return nil
+	}
+	maps.DeleteFunc(next, func(key string, _ bool) bool {
+		_, ok := answered[key]
+		return ok
+	})
+	return next
+}
+
+// addNextWords narrows a pool of every word to set and filter, then adds the
+// words of next, so a word met while reading is taught even when the round is
+// about another level or a textbook lesson.
+func addNextWords(set domain.WordSet, filter practice.WordFilter, next map[string]bool) practice.WordFilter {
+	return func(pool []domain.Word) []domain.Word {
+		kept := make([]domain.Word, 0, len(pool))
+		var asked []domain.Word
+		for _, w := range pool {
+			switch {
+			case next[w.ItemKey()]:
+				asked = append(asked, w)
+			case set.Matches(w.Level):
+				kept = append(kept, w)
+			}
+		}
+		if filter != nil {
+			kept = filter(kept)
+		}
+		return append(kept, asked...)
 	}
 }
 

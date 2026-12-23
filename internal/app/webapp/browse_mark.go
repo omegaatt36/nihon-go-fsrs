@@ -8,7 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// markUnmark is the form value that clears a word's mark; known/weak ride
+// markUnmark is the form value that clears a word's mark; the others ride
 // domain's own constants.
 const (
 	markUnmark    = "unmark"
@@ -41,7 +41,7 @@ func (h *Handler) handleBrowseItemMark(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-	case domain.MarkKnown, domain.MarkWeak:
+	case domain.MarkKnown, domain.MarkWeak, domain.MarkNext:
 		if view.Mark != mark {
 			if err := h.scheduler.Mark(ctx, userID, key, mark); err != nil {
 				slog.ErrorContext(ctx, "failed to mark word", "error", err, "item_key", key)

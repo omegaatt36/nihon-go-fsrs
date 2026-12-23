@@ -86,6 +86,7 @@
   let words = $state<Record<number, ReadingWord[]>>({});
   let lookingUp = $state<number | null>(null);
   let wordsError = $state('');
+  let marking = $state(false);
   let account = '';
   let mounted = false;
   let disposed = false;
@@ -135,6 +136,27 @@
       if (!disposed && selected === index) wordsError = userMessage(err, app.locale);
     }
     finally { if (!disposed) lookingUp = null; }
+  }
+
+  /** Asks for a word to come before the other new words, or takes that back. */
+  async function learnNext(word: ReadingWord): Promise<void> {
+    if (marking) return;
+    marking = true;
+    wordsError = '';
+    const index = selected;
+    const add = word.State === 'new';
+    try {
+      const response = await api('/ui/browse/item/mark', new URLSearchParams({ key: `${word.Kanji}\t${word.Kana}`, mark: add ? 'next' : 'unmark' }));
+      if (disposed) return;
+      if (response.view !== 'browse_item') throw new Error('unexpected mark response');
+      // The word can stand in several of the sentences looked up so far.
+      for (const same of Object.values(words).flat()) {
+        if (same.Kanji === word.Kanji && same.Kana === word.Kana) same.State = add ? 'next' : 'new';
+      }
+    } catch (err) {
+      if (!disposed && selected === index) wordsError = userMessage(err, app.locale);
+    }
+    finally { if (!disposed) marking = false; }
   }
 
   async function ask(value = question): Promise<void> {
@@ -250,6 +272,7 @@
       <p class="hint">{app.t('reading.lookup.found', { n: selected + 1 })}</p>
       <div class="list">
         {#each words[selected] as word}
+          <div class="lookup-word">
           <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>
             <span class="word-main">
               <strong lang="ja">{word.Kanji || word.Kana}</strong>
@@ -257,8 +280,12 @@
               {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
             </span>
             <span class="word-sum"><Gloss text={word.Summary} inline /></span>
-            <span class="word-meta"><span class="chip">{word.Level}</span></span>
+            <span class="word-meta"><span class="chip">{word.Level}</span>{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
           </button>
+          {#if word.State === 'new' || word.State === 'next'}
+            <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Kanji || word.Kana })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
+          {/if}
+          </div>
         {/each}
       </div>
     {:else}
@@ -318,6 +345,9 @@
   .reading-actions .btn { flex: 1; }
   .tutor, .lookup { margin-top: 1rem; }
   .lookup .list { margin-top: .75rem; }
+  .lookup-word { display: flex; align-items: stretch; gap: var(--space-2); }
+  .lookup-word .word-row { flex: 1; min-width: 0; }
+  .lookup-word .btn { flex: none; }
   blockquote { margin: .75rem 0; padding-left: .75rem; border-left: 3px solid var(--accent); overflow-wrap: anywhere; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; padding: .6rem; resize: vertical; }
   .tutor-answer { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: 1rem; overflow-wrap: anywhere; }
