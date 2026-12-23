@@ -828,6 +828,29 @@ try {
   await send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
   console.log('PASS 200% text on home, weak spots and furigana at 320px');
 
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 680, deviceScaleFactor: 1, mobile: true });
+  // Without the cookie, each of these is another device of the same account.
+  await evaluate(`Promise.all([1, 2, 3].map(() => fetch('/ui/api/auth?local=true', { method: 'POST', credentials: 'omit' }))).then(() => true)`);
+  await goto('/ui/preferences');
+  await waitText('自動播放語音');
+  await clickText('已登入的裝置');
+  await waitText('這台裝置');
+  const deviceCount = () => evaluate('document.querySelectorAll(".devices li").length');
+  assert.equal(await deviceCount(), 4, 'every signed-in device should be listed');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'devices page overflow at 320');
+  await click('.devices form button');
+  await until(async () => await deviceCount() === 3, 'signing one device out did not remove it');
+  await evaluate('window.confirm = () => true');
+  await clickText('登出其他所有裝置');
+  await until(async () => await deviceCount() === 1, 'signing the others out did not leave one device');
+  await clickText('登出這台裝置');
+  await waitText('開始學習');
+  await goto('/ui/home');
+  await waitText('開始學習');
+  await click('.login .primary');
+  await waitText('訓練主題');
+  console.log('PASS signed-in devices, signing others out and signing out');
+
   assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
   await evaluate('navigator.serviceWorker.ready.then(() => true)');
   await reload();

@@ -9,6 +9,7 @@
   import BrowseItem from './views/BrowseItem.svelte';
   import Course from './views/Course.svelte';
   import Courses from './views/Courses.svelte';
+  import Devices from './views/Devices.svelte';
   import ExamPlan from './views/ExamPlan.svelte';
   import GrammarList from './views/GrammarList.svelte';
   import MockExam from './views/MockExam.svelte';
@@ -123,6 +124,7 @@
     {:else if screen.view === 'course'}<Course data={screen.data} />
     {:else if screen.view === 'reminder'}<Reminder data={screen.data} />
     {:else if screen.view === 'agents'}<Agents data={screen.data} />
+    {:else if screen.view === 'devices'}<Devices data={screen.data} />
     {:else if screen.view === 'admin'}<Admin data={screen.data} />
     {:else if screen.view === 'about'}<About data={screen.data} />
     {:else if screen.view === 'live'}<Live data={screen.data} />

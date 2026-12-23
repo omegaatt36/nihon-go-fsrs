@@ -190,7 +190,7 @@ func TestAIQuotaDayFollowsLearnerZone(t *testing.T) {
 
 func TestNewHandlerAIConfig(t *testing.T) {
 	base := func() Params {
-		return Params{Allowlist: NewAllowlist(""), Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)}
+		return Params{Allowlist: NewAllowlist(""), Sessions: NewSessionStore(newMemorySessionRepo())}
 	}
 	tests := []struct {
 		name    string

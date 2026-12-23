@@ -45,7 +45,7 @@ func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fake
 	h, err := newHandler(Params{
 		Allowlist:       NewAllowlist(allowed),
 		DevMode:         devMode,
-		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:        NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey:    "secret-key",
 		GeminiLiveModel: "live-model",
 		AIUsage:         newFakeAIUsage(),
@@ -61,8 +61,8 @@ func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fake
 
 // signIn attaches a fresh session for userID; dev mode needs one too since browser sign-in.
 func signIn(h *Handler, req *http.Request, userID int64) {
-	sid, _ := h.sessions.NewID()
-	if err := h.sessions.Put(req.Context(), sid, userID); err != nil {
+	sid, err := h.sessions.Issue(req.Context(), userID, "", deviceSession)
+	if err != nil {
 		panic(err)
 	}
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sid})
@@ -246,7 +246,7 @@ func TestLiveEmptyModelUsesDefault(t *testing.T) {
 	h, err := newHandler(Params{
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,
-		Sessions:     NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:     NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey: "secret-key",
 		AIUsage:      newFakeAIUsage(),
 	})

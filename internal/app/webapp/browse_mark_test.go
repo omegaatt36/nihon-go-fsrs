@@ -254,7 +254,7 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 		WordQuiz:  practice.NewWordQuiz(testutil.Words()),
 		Scheduler: practice.NewScheduler(failingApplyRepo{store}),
 		Allowlist: NewAllowlist(""), DevMode: true,
-		Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions: NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

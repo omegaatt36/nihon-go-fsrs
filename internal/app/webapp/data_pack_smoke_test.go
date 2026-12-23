@@ -79,7 +79,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 		t.Fatalf("sqlite.Open(:memory:): %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	sessions := NewSessionStore(store, sessionMaxAge)
+	sessions := NewSessionStore(store)
 	t.Cleanup(sessions.Close)
 
 	quizzes := practice.BuildQuizzes(cat)

@@ -47,7 +47,7 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Fatalf("seed due kana row: %v", err)
 	}
 
-	sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+	sessions := NewSessionStore(newMemorySessionRepo())
 	t.Cleanup(sessions.Close)
 	handler, err := newHTTPHandler(Params{
 		Quiz:      practice.NewQuiz(domain.All),
@@ -91,7 +91,7 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Fatal("cookie jar holds nothing after login; the Set-Cookie never reached the client")
 	}
 	sess := sessionCookieFrom(t, authResp)
-	if sess.Path != "/" || !sess.HttpOnly || !sess.Secure || sess.SameSite != http.SameSiteLaxMode || sess.MaxAge != int(sessionMaxAge.Seconds()) {
+	if sess.Path != "/" || !sess.HttpOnly || !sess.Secure || sess.SameSite != http.SameSiteLaxMode || sess.MaxAge != int(telegramSession.length.Seconds()) {
 		t.Errorf("session cookie flags = path %q httpOnly %v secure %v sameSite %v maxAge %d, want the shipped defaults",
 			sess.Path, sess.HttpOnly, sess.Secure, sess.SameSite, sess.MaxAge)
 	}

@@ -15,6 +15,9 @@ Everything is in the one SQLite file at `DB_PATH`:
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
 - weak or known word marks and saved memory aids;
 - AI usage counters per day;
+- for each signed-in device, a hash of its session cookie, the browser and
+  system it named (such as "Chrome · Android"), and when it signed in and last
+  opened the app;
 - hashes of the tokens AI assistants use, with their names, scope, the app's
   host and when they were created and last used;
 - sentence cards an AI assistant suggested, with the assistant's name, until

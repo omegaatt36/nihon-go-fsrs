@@ -801,6 +801,21 @@ export interface AgentsData {
   Suggest: boolean;
 }
 
+export interface DeviceData {
+  ID: string;
+  /** Empty when the browser did not say what it is. */
+  Name: string;
+  CreatedAt: string;
+  LastUsedAt: string;
+  Current: boolean;
+}
+
+export interface DevicesData {
+  Devices: DeviceData[] | null;
+  Error: string;
+  Guest: boolean;
+}
+
 export interface ReminderData {
   Enabled: boolean;
   Time: string;
@@ -992,6 +1007,7 @@ export type Envelope =
   | { view: 'mock_result'; data: MockResultData }
   | { view: 'reminder'; data: ReminderData }
   | { view: 'agents'; data: AgentsData }
+  | { view: 'devices'; data: DevicesData }
   | { view: 'admin'; data: AdminData }
   | { view: 'courses'; data: CoursesData }
   | { view: 'course'; data: CourseData };

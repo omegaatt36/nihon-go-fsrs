@@ -17,7 +17,7 @@ func TestServerReleasesJanitorOnHandlerFailure(t *testing.T) {
 }
 
 func TestServerStopLeavesInjectedSessionsOpen(t *testing.T) {
-	sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+	sessions := NewSessionStore(newMemorySessionRepo())
 	defer sessions.Close()
 	s := NewServer("", Params{Sessions: sessions})
 	s.srv = &http.Server{}

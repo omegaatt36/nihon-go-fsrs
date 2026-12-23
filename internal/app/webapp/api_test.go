@@ -256,7 +256,7 @@ func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+			sessions := NewSessionStore(newMemorySessionRepo())
 			t.Cleanup(sessions.Close)
 			if _, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Drills: tt.drills}); err == nil || !strings.Contains(err.Error(), "drill") {
 				t.Errorf("newHandler error = %v, want the drills rejected", err)
@@ -279,7 +279,7 @@ func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 	}
 	start := func(t *testing.T, lang *domain.StudyLanguage) error {
 		t.Helper()
-		sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
 		_, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
 		return err

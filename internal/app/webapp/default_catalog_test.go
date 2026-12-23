@@ -45,7 +45,7 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 		Catalog:   emptyCat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
-		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("empty newHandler: %v", err)
@@ -85,7 +85,7 @@ func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:      NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

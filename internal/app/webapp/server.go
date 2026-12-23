@@ -31,7 +31,7 @@ func NewServer(listen string, params Params) *Server {
 func (s *Server) Start(ctx context.Context) error {
 	params := s.params
 	if params.Sessions == nil && params.SessionRepo != nil {
-		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, sessionMaxAge, janitorInterval, janitorTasks(
+		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, janitorInterval, janitorTasks(
 			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
 			buildAccessTokenPurgeCallback(params.AccessTokens),
 			buildOAuthPurgeCallback(params.OAuth),

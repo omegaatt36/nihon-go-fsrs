@@ -22,6 +22,8 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 | 有設定 `ALLOWED_TELEGRAM_IDS` | 只有名單上的 Telegram ID，不論從 bot 或網頁登入都一樣。 |
 | `ALLOWED_TELEGRAM_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
 
+瀏覽器或安裝好的 app 登入後，會保持登入到最後一次開啟 app 的 90 天後。學習者可以在「設定 > 已登入的裝置」看到自己的裝置，並逐台登出，馬上生效。從 Telegram 開啟的登入只保留一天，因為每次打開 Mini App，Telegram 都會重新登入。
+
 訪客的登入狀態保留 7 天，之後訪客的進度會清除，也不能轉移到帳號。每個用戶端建立新訪客的頻率有上限。
 
 同時設定 `LOCAL_USER_ID` 和 `ALLOWED_TELEGRAM_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_TELEGRAM_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。

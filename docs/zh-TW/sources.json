@@ -10,7 +10,7 @@
   "self-hosting": {
     "self-hosting": "7833209d2446",
     "which-binary": "6e1467d36ac0",
-    "who-can-sign-in": "33ede66017bb",
+    "who-can-sign-in": "eb8af2d1038d",
     "running-with-telegram": "4c20f88c522a",
     "admin": "aed61c82e9ec",
     "reminders": "a6728f40a7f5",
@@ -87,7 +87,7 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "272a705a3eb9",
+    "what-the-server-stores": "f03e96b23039",
     "what-leaves-the-server-or-the-browser": "ac126a94be12",
     "content-in-this-repository": "813f92c2aa9e"
   }

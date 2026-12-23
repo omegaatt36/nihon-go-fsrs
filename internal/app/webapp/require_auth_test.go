@@ -18,7 +18,7 @@ func newGuestTestHandler(t *testing.T, guestEnabled bool) *Handler {
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newHandler(Params{Quiz: quiz, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+	h, err := newHandler(Params{Quiz: quiz, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -32,11 +32,7 @@ func newGuestTestHandler(t *testing.T, guestEnabled bool) *Handler {
 
 func seedGuestSession(t *testing.T, h *Handler, userID int64) string {
 	t.Helper()
-	sid, err := h.sessions.NewID()
-	if err != nil {
-		t.Fatalf("sessions.NewID: %v", err)
-	}
-	putSession(t, h.sessions, sid, userID)
+	sid := startSession(t, h.sessions, userID)
 	return sid
 }
 

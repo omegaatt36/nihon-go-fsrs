@@ -20,7 +20,7 @@ func newAudioAuthHandler(t *testing.T, allowed string) *Handler {
 	h, err := newHandler(Params{
 		Quiz:      practice.NewQuiz(domain.All),
 		Allowlist: NewAllowlist(allowed),
-		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 		AudioDir:  dir,
 	})
 	if err != nil {

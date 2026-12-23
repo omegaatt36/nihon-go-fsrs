@@ -84,9 +84,16 @@ CREATE INDEX IF NOT EXISTS idx_daily_plan_introductions_day ON daily_plan_introd
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT    PRIMARY KEY,
     user_id    INTEGER NOT NULL,
-    expires_at TEXT    NOT NULL -- RFC3339 UTC
+    expires_at TEXT    NOT NULL, -- RFC3339 UTC
+    id           TEXT    NOT NULL DEFAULT '', -- names the session in lists; not the cookie
+    name         TEXT    NOT NULL DEFAULT '', -- the device, as its browser described itself
+    created_at   TEXT    NOT NULL DEFAULT '', -- RFC3339 UTC
+    last_used_at TEXT    NOT NULL DEFAULT '', -- RFC3339 UTC
+    idle_seconds INTEGER NOT NULL DEFAULT 0   -- how long it outlives its last use; 0 has a fixed end
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_id ON sessions(id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
 CREATE TABLE IF NOT EXISTS learner_preferences (
     user_id    INTEGER PRIMARY KEY,

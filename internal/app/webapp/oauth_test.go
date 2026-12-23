@@ -299,11 +299,7 @@ func TestOAuthAuthorizeRefuses(t *testing.T) {
 	})
 	t.Run("guest", func(t *testing.T) {
 		h, routes, _ := newOAuthTestHandler(t)
-		sid, err := h.sessions.NewID()
-		if err != nil {
-			t.Fatal(err)
-		}
-		putSession(t, h.sessions, sid, -5)
+		sid := startSession(t, h.sessions, -5)
 		req := httptest.NewRequest(http.MethodGet, oauthAuthorizePath+"?"+authorizeQuery(nil).Encode(), nil)
 		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sid})
 		rec := httptest.NewRecorder()

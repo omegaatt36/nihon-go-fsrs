@@ -33,7 +33,7 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:      NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey:  "secret-key",
 		AIUsage:       usage,
 		AIDailyLimits: map[domain.AIFeature]int{domain.AIExplain: limit},

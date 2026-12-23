@@ -12,12 +12,20 @@ import (
 )
 
 const (
-	initDataMaxAge = 24 * time.Hour
-	sessionMaxAge  = 24 * time.Hour
-	// guestSessionMaxAge matches on both the server-side entry and the cookie,
-	// so a tampered client cannot tell them apart by headers alone.
+	initDataMaxAge    = 24 * time.Hour
+	sessionCookieName = "nihongo_session"
+	// guestSessionMaxAge is also when a guest's progress is purged.
 	guestSessionMaxAge = 7 * 24 * time.Hour
-	sessionCookieName  = "nihongo_session"
+)
+
+var (
+	// deviceSession keeps a browser or installed app signed in for as long as
+	// it is opened now and then. The learner can end it from another device.
+	deviceSession = sessionTerms{length: 90 * 24 * time.Hour, renews: true}
+	// telegramSession stays short, because Telegram signs the learner in again
+	// every time it opens the Mini App.
+	telegramSession = sessionTerms{length: 24 * time.Hour}
+	guestSession    = sessionTerms{length: guestSessionMaxAge}
 )
 
 // timezoneHeader carries the browser's IANA zone at sign-in, so a learner
@@ -102,7 +110,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 
 	if initData := r.Header.Get(initDataHeader); initData == "" {
 		if h.localUserID > 0 && r.URL.Query().Get("local") == "true" {
-			h.signIn(w, r, h.localUserID, "local")
+			h.signIn(w, r, h.localUserID, "local", deviceName(r.UserAgent()), deviceSession)
 			return
 		}
 		if h.allowlist.Unrestricted() && r.URL.Query().Get("guest") == "true" {
@@ -117,13 +125,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 				renderError(w, r, http.StatusInternalServerError, "failed to issue session")
 				return
 			}
-			if err := h.issueGuestSessionCookie(w, r, userID); err != nil {
-				slog.Error("failed to issue guest session cookie", "error", err)
-				renderError(w, r, http.StatusInternalServerError, "failed to issue session")
-				return
-			}
-			h.adoptDeviceTimezone(r, userID)
-			writeAuthJSON(w, AuthResponse{Authorized: true, Nickname: "guest"})
+			h.signIn(w, r, userID, "guest", deviceName(r.UserAgent()), guestSession)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)
@@ -153,13 +155,13 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 		nickname = strconv.FormatInt(telegramData.UserID, 10)
 	}
 
-	h.signIn(w, r, telegramData.UserID, nickname)
+	h.signIn(w, r, telegramData.UserID, nickname, "Telegram", telegramSession)
 }
 
-// signIn issues the session cookie for an authenticated user and answers the
+// signIn starts a session on device for an authenticated user and answers the
 // auth request.
-func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, nickname string) {
-	if err := h.issueSessionCookie(w, r, userID); err != nil {
+func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, nickname, device string, terms sessionTerms) {
+	if err := h.issueSessionCookie(w, r, userID, device, terms); err != nil {
 		slog.Error("failed to issue session cookie", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to issue session")
 		return
@@ -187,28 +189,44 @@ func writeAuthJSON(w http.ResponseWriter, resp AuthResponse) {
 	}
 }
 
-func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, userID int64) error {
-	sid, err := h.sessions.NewID()
+// issueSessionCookie starts a session and ends the one this browser held
+// before, which no cookie could reach any more.
+func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, userID int64, device string, terms sessionTerms) error {
+	cookie, err := h.sessions.Issue(r.Context(), userID, device, terms)
 	if err != nil {
 		return err
 	}
-	if err := h.sessions.Put(r.Context(), sid, userID); err != nil {
-		return err
+	if replaced, ok := h.sessions.Session(r.Context(), h.readSessionCookie(r)); ok {
+		if _, err := h.sessions.Revoke(r.Context(), replaced.UserID, replaced.ID); err != nil {
+			slog.WarnContext(r.Context(), "failed to end the replaced session", "user_id", replaced.UserID, "error", err)
+		}
 	}
-	h.setSessionCookie(w, r, sid, sessionMaxAge)
+	h.setSessionCookie(w, r, cookie, terms.length)
 	return nil
 }
 
-func (h *Handler) issueGuestSessionCookie(w http.ResponseWriter, r *http.Request, userID int64) error {
-	sid, err := h.sessions.NewID()
-	if err != nil {
-		return err
+// touchSession records that the app was opened on this device, which keeps a
+// renewing session and its cookie alive.
+func (h *Handler) touchSession(w http.ResponseWriter, r *http.Request) {
+	cookie := h.readSessionCookie(r)
+	session, ok := h.sessions.Session(r.Context(), cookie)
+	if ok && h.sessions.Touch(r.Context(), session) {
+		h.setSessionCookie(w, r, cookie, session.IdleLimit)
 	}
-	if err := h.sessions.PutWithTTL(r.Context(), sid, userID, guestSessionMaxAge); err != nil {
-		return err
+}
+
+// handleSignOut ends the session of the browser that asks.
+func (h *Handler) handleSignOut(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if session, ok := h.sessions.Session(r.Context(), h.readSessionCookie(r)); ok {
+		if _, err := h.sessions.Revoke(r.Context(), session.UserID, session.ID); err != nil {
+			slog.ErrorContext(r.Context(), "failed to sign out", "user_id", session.UserID, "error", err)
+			renderError(w, r, http.StatusInternalServerError, "failed to sign out")
+			return
+		}
 	}
-	h.setSessionCookie(w, r, sid, guestSessionMaxAge)
-	return nil
+	h.setSessionCookie(w, r, "", -time.Second)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) setSessionCookie(w http.ResponseWriter, r *http.Request, sid string, ttl time.Duration) {
@@ -249,7 +267,7 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, AuthResponse{Error: "invalid authentication"})
 		return
 	}
-	if err := h.issueSessionCookie(w, r, userID); err != nil {
+	if err := h.issueSessionCookie(w, r, userID, deviceName(r.UserAgent()), deviceSession); err != nil {
 		slog.Error("failed to issue session cookie", "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		writeAuthJSON(w, AuthResponse{Error: "failed to issue session"})

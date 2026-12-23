@@ -46,7 +46,7 @@ func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
 }
 
 func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
-	h, err := newHandler(Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+	h, err := newHandler(Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

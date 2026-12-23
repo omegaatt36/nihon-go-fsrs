@@ -1,0 +1,117 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// devicesView is the page where a learner sees where their account is signed
+// in and signs devices out.
+type devicesView struct {
+	Devices []deviceView
+	Error   string
+	// Guest is set for a guest account, which lives on one device only.
+	Guest  bool
+	status int
+}
+
+type deviceView struct {
+	ID         string
+	Name       string
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	// Current marks the device that shows the page.
+	Current bool
+}
+
+func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	h.renderDevices(w, r, userID, devicesView{})
+}
+
+// handleDevicesSave signs out one device (action=revoke) or every device but
+// this one (action=revoke_others), then shows the page again.
+func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		renderError(w, r, http.StatusBadRequest, "invalid form")
+		return
+	}
+	view := devicesView{}
+	switch r.Form.Get("action") {
+	case "revoke":
+		revoked, err := h.sessions.Revoke(r.Context(), userID, r.Form.Get("id"))
+		switch {
+		case err != nil:
+			slog.ErrorContext(r.Context(), "failed to sign out a device", "user_id", userID, "error", err)
+			view.Error, view.status = localeText(r, "Could not sign the device out. Please try again.", "無法登出這台裝置，請再試一次。"), http.StatusInternalServerError
+		case !revoked:
+			view.Error, view.status = localeText(r, "That device is already signed out.", "這台裝置已經登出了。"), http.StatusNotFound
+		default:
+			slog.InfoContext(r.Context(), "device signed out", "user_id", userID, "session_id", r.Form.Get("id"))
+		}
+	case "revoke_others":
+		if err := h.sessions.RevokeOthers(r.Context(), userID, h.currentSessionID(r)); err != nil {
+			slog.ErrorContext(r.Context(), "failed to sign out other devices", "user_id", userID, "error", err)
+			view.Error, view.status = localeText(r, "Could not sign the other devices out. Please try again.", "無法登出其他裝置，請再試一次。"), http.StatusInternalServerError
+		} else {
+			slog.InfoContext(r.Context(), "other devices signed out", "user_id", userID)
+		}
+	default:
+		renderError(w, r, http.StatusBadRequest, "unknown action")
+		return
+	}
+	h.renderDevices(w, r, userID, view)
+}
+
+func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID int64, view devicesView) {
+	view.Guest = userID < 0
+	sessions, err := h.sessions.List(r.Context(), userID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to list sessions", "user_id", userID, "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+	current := h.currentSessionID(r)
+	for _, s := range sessions {
+		view.Devices = append(view.Devices, deviceView{ID: s.ID, Name: s.Name, CreatedAt: s.CreatedAt, LastUsedAt: s.LastUsedAt, Current: s.ID == current})
+	}
+	if err := h.render(w, r, "devices", view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render devices page", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
+// currentSessionID is empty for a Mini App request that signs itself with
+// initData and carries no cookie.
+func (h *Handler) currentSessionID(r *http.Request) string {
+	session, _ := h.sessions.Session(r.Context(), h.readSessionCookie(r))
+	return session.ID
+}
+
+// deviceName turns a User-Agent into a name a learner recognizes in the list,
+// such as "Chrome · Android". Parts it does not know are left out.
+func deviceName(userAgent string) string {
+	var parts []string
+	for _, tokens := range [][][2]string{
+		// Browsers name the ones they imitate too, so the imitated come last.
+		{{"EdgiOS/", "Edge"}, {"EdgA/", "Edge"}, {"Edg/", "Edge"}, {"SamsungBrowser/", "Samsung Internet"}, {"OPR/", "Opera"}, {"FxiOS/", "Firefox"}, {"Firefox/", "Firefox"}, {"CriOS/", "Chrome"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"}},
+		{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"CrOS", "ChromeOS"}, {"Windows", "Windows"}, {"Macintosh", "Mac"}, {"Linux", "Linux"}},
+	} {
+		for _, token := range tokens {
+			if strings.Contains(userAgent, token[0]) {
+				parts = append(parts, token[1])
+				break
+			}
+		}
+	}
+	return strings.Join(parts, " · ")
+}

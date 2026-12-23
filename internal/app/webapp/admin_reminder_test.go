@@ -55,7 +55,7 @@ func newAdminReminderHandler(t *testing.T, adminID int64, devMode bool, src Admi
 		Allowlist:            NewAllowlist(""),
 		AdminTelegramID:      adminID,
 		DevMode:              devMode,
-		Sessions:             NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:             NewSessionStore(newMemorySessionRepo()),
 		AdminReminderStatus:  src,
 		AdminReminderTrigger: trig,
 	})

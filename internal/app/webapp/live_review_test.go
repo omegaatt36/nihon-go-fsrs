@@ -40,7 +40,7 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 		Catalog:      cat,
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,
-		Sessions:     NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:     NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey: "secret-key",
 		AIUsage:      newFakeAIUsage(),
 		LiveSessions: store,

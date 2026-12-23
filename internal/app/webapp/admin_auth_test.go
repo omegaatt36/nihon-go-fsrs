@@ -21,7 +21,7 @@ func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devM
 		Allowlist:       allowlist,
 		AdminTelegramID: adminID,
 		DevMode:         devMode,
-		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -34,11 +34,7 @@ func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devM
 
 func adminRequestWithSession(t *testing.T, h *Handler, userID int64) (*httptest.ResponseRecorder, *http.Request) {
 	t.Helper()
-	sid, err := h.sessions.NewID()
-	if err != nil {
-		t.Fatalf("sessions.NewID: %v", err)
-	}
-	putSession(t, h.sessions, sid, userID)
+	sid := startSession(t, h.sessions, userID)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/ui/admin/overview", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sid})
@@ -101,11 +97,7 @@ func TestRequireAdminUnrestrictedDoesNotGrantAnyone(t *testing.T) {
 	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
 
 	const someone int64 = 999
-	sid, err := h.sessions.NewID()
-	if err != nil {
-		t.Fatalf("sessions.NewID: %v", err)
-	}
-	putSession(t, h.sessions, sid, someone)
+	sid := startSession(t, h.sessions, someone)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/ui/admin/overview", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: sid})
@@ -240,7 +232,7 @@ func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
 		Allowlist:       NewAllowlist(""),
 		AdminTelegramID: 42,
 		DevMode:         true,
-		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
