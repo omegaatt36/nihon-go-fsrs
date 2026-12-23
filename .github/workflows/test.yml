@@ -74,8 +74,10 @@ jobs:
         with:
           node-version: "26"
 
-      - name: Build web binary
-        run: CGO_ENABLED=0 go build -o build/web ./cmd/web
+      - name: Build binaries
+        run: |
+          CGO_ENABLED=0 go build -o build/web ./cmd/web
+          CGO_ENABLED=0 go build -o build/bot ./cmd/bot
 
       - name: Browser acceptance
         run: node scripts/browser-acceptance.mjs
