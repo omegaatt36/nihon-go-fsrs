@@ -40,7 +40,7 @@ func TestReminderSettingsStoreRoundtrip(t *testing.T) {
 		t.Fatalf("absent user settings = %+v, want defaults %+v", got, defaults)
 	}
 
-	want := domain.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns"}
+	want := domain.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns", Telegram: false}
 	if err := adapter.Save(ctx, 42, want); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}

@@ -17,7 +17,7 @@
     "running-without-telegram": "57fef38a9f6d",
     "running-with-telegram": "4f9dbc54c1fd",
     "admin": "1608464ca160",
-    "reminders": "a6728f40a7f5",
+    "reminders": "46ccf6e3e391",
     "ai-features": "6e62808e9d50",
     "storage": "21cfda72ad6f",
     "backups": "a7a79e0afa20",
@@ -27,7 +27,7 @@
     "configuration": "b64ea5b2c33a",
     "server-and-storage": "acee427a75bc",
     "prometheus-metrics": "90b60811289d",
-    "sign-in-and-telegram": "3d84d004d614",
+    "sign-in-and-telegram": "e14b05816bb8",
     "ai-assistants": "dd35fa42b686",
     "ai-features": "acd27d82e04a",
     "offline-tools": "b3d60a31da5c"
@@ -48,7 +48,7 @@
     "short-session": "df056d1edeac",
     "reading-and-shadowing": "92059e0041c9",
     "ai-features": "cdf2548c29cb",
-    "reminders": "a9418fcbad3c",
+    "reminders": "50964a57215b",
     "interface-languages": "f75b95c17edf",
     "on-the-home-screen": "a3808b986597",
     "telegram-mini-app": "ab8b8e0e1a77"
@@ -91,8 +91,8 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "87be149dd69b",
-    "what-leaves-the-server-or-the-browser": "2c763e6894df",
+    "what-the-server-stores": "e31fc0a5bcc9",
+    "what-leaves-the-server-or-the-browser": "6c18b9e7c0aa",
     "content-in-this-repository": "813f92c2aa9e"
   }
 }

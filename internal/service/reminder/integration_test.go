@@ -40,7 +40,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	}
 	// User 1 opts in at 00:00 UTC; user 2 stays on the disabled default.
 	settings := sqlite.ReminderSettingsStore{Store: store1}
-	if err := settings.Save(ctx, 1, domain.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC"}); err != nil {
+	if err := settings.Save(ctx, 1, domain.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC", Telegram: true}); err != nil {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 
@@ -50,7 +50,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		Dues:     practice.NewScheduler(store1),
 		Dedup:    store1,
 		Settings: settings,
-		Sender:   first,
+		Telegram: first,
 		Now:      fixedClock(now),
 	}
 	if err := runOnce(ctx, deps1, now); err != nil {
@@ -75,7 +75,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		Dues:     practice.NewScheduler(store2),
 		Dedup:    store2,
 		Settings: sqlite.ReminderSettingsStore{Store: store2},
-		Sender:   second,
+		Telegram: second,
 		Now:      fixedClock(now),
 	}
 	if err := runOnce(ctx, deps2, now); err != nil {

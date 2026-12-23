@@ -46,7 +46,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | `--admin-user-id` | `ADMIN_USER_ID`、`ADMIN_TELEGRAM_ID`，別名 `--admin-telegram-id` | | bot | 可以使用管理功能和 AI 功能的帳號。留空或格式錯誤時，管理功能維持關閉。 |
 | `--local-user-id` | `LOCAL_USER_ID` | | 兩者 | 讓每個訪客按一下就登入這個帳號，不需要 Telegram。`0` 表示關閉。連得到伺服器的人都進得去，所以請綁在 localhost，或在前面加上你自己的登入機制。有設定 `ALLOWED_USER_IDS` 時，這個 ID 必須在名單上。 |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | bot 的語言（`en` 或 `zh-TW`），用於 Telegram 語言不是這兩種的使用者，以及 app 語言設為自動的學習者收到的提醒。 |
-| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | 執行每日提醒。學習者仍然要在 app 的設定裡自己開啟。 |
+| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | 執行每日提醒，用瀏覽器通知傳送，有設定 `BOT_TOKEN` 時也用 Telegram。學習者仍然要在 app 的設定裡自己開啟。 |
 | `--verbose` | `VERBOSE` | `false` | bot | 輸出詳細的 Telegram 用戶端日誌。 |
 | `--dev-mode` | `DEV_MODE` | `false` | web | 本機開發用：在終端機印出登入碼（輸入 `otp` 可以再拿一個），並讓開發用的使用者能用 AI 功能。 |
 | `--dev-user-id` | `DEV_USER_ID` | | web | 開發用登入碼對應的帳號。 |

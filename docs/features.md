@@ -360,8 +360,11 @@ saved only when the learner adds it.
 
 ## Reminders
 
-With `REMINDER_ENABLED`, the Telegram bot sends a daily reminder with a button
-that opens the app, to learners who turned reminders on in the app's settings.
+With `REMINDER_ENABLED`, learners can turn on a daily reminder at a time of
+their choice in the app's settings. It arrives as a notification on each device
+where they turned notifications on, on Telegram if the server runs the bot, or
+on both; tapping it opens the app. On an iPhone or iPad, notifications work only
+in the app [on the Home Screen](#on-the-home-screen).
 It counts the same reviews Home does: only the drills the learner reviews, and
 shadowing apart from them. With nothing due in those, no reminder is sent. The
 message changes with the day and adds how the week stands, such as one more

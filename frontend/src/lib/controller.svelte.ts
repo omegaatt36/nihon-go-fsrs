@@ -34,6 +34,7 @@ import {
 import { learnClip } from './learn.ts';
 import { navigationState, withNavigationState } from './navigation.ts';
 import { rememberOAuthResume, takeOAuthResume } from './oauth-resume.ts';
+import { subscribePush, unsubscribePush } from './push.ts';
 import { PreferenceSync, type SyncStatus } from './preference-sync.ts';
 import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
@@ -941,6 +942,32 @@ class App {
     const body = new URLSearchParams(new FormData(event.currentTarget as HTMLFormElement) as unknown as Record<string, string>);
     if (method === 'GET') await this.go(`${path}?${body}`);
     else await this.request(path, body);
+  }
+
+  /** Turns reminders as notifications on for this device, asking the browser first. */
+  async turnOnPush(key: string): Promise<void> {
+    if (this.pending) return;
+    this.pending = true;
+    this.error = '';
+    let subscription: Record<string, string> | undefined;
+    try {
+      subscription = await subscribePush(key);
+      if (!subscription) this.error = this.t('reminder.push.denied');
+    } catch {
+      this.error = this.t('reminder.push.failed');
+    }
+    this.pending = false;
+    if (subscription) await this.request('/ui/reminder/push', new URLSearchParams({ action: 'subscribe', ...subscription }));
+  }
+
+  async turnOffPush(): Promise<void> {
+    // The server stops sending even if the browser keeps its subscription.
+    await unsubscribePush().catch(() => {});
+    await this.request('/ui/reminder/push', new URLSearchParams({ action: 'unsubscribe' }));
+  }
+
+  async testPush(): Promise<void> {
+    await this.request('/ui/reminder/push', new URLSearchParams({ action: 'test' }));
   }
 
   async mark(item: BrowseItemData, mark: string): Promise<void> {

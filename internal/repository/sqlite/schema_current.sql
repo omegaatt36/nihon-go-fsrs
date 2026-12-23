@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS reminder_settings (
     user_id            INTEGER PRIMARY KEY,
     enabled            INTEGER NOT NULL DEFAULT 0, -- 0/1 boolean
     minute_of_day      INTEGER NOT NULL DEFAULT 330, -- 05:30
-    timezone           TEXT    NOT NULL DEFAULT 'Asia/Taipei' -- IANA zone name
+    timezone           TEXT    NOT NULL DEFAULT 'Asia/Taipei', -- IANA zone name
+    telegram           INTEGER NOT NULL DEFAULT 1 -- 0/1 boolean
 );
 
 CREATE TABLE IF NOT EXISTS word_mark (
@@ -287,3 +288,24 @@ CREATE TABLE IF NOT EXISTS identities (
     UNIQUE (issuer, subject)
 );
 CREATE INDEX IF NOT EXISTS idx_identities_user ON identities(user_id);
+-- Browser notifications. A subscription belongs to the signed-in device that
+-- asked for it, and goes when that session ends, however it ends.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    session_id TEXT    PRIMARY KEY, -- sessions.id
+    user_id    INTEGER NOT NULL,
+    endpoint   TEXT    NOT NULL UNIQUE,
+    p256dh     BLOB    NOT NULL,
+    auth       BLOB    NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
+CREATE TRIGGER IF NOT EXISTS push_subscriptions_end AFTER DELETE ON sessions
+BEGIN
+    DELETE FROM push_subscriptions WHERE session_id = OLD.id;
+END;
+
+-- The private key that identifies this server to push services. Subscriptions
+-- are tied to it, so it is made once and kept.
+CREATE TABLE IF NOT EXISTS push_key (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    private_key BLOB    NOT NULL
+);

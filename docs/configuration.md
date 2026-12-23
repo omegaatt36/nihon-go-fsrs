@@ -57,7 +57,7 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 | `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
 | `--local-user-id` | `LOCAL_USER_ID` | | both | Signs every visitor into this account with one tap, no Telegram needed. `0` is off. Anyone who reaches the server gets in, so bind to localhost or put your own sign-in in front. Must be on `ALLOWED_USER_IDS` when that is set. |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | Bot language (`en` or `zh-TW`) for users whose Telegram language is neither, and for reminders to learners whose app language is automatic. |
-| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | Runs the reminder loop. Learners still opt in from the app's settings. |
+| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | Runs the reminder loop, over browser notifications and, with `BOT_TOKEN`, Telegram. Learners still opt in from the app's settings. |
 | `--verbose` | `VERBOSE` | `false` | bot | Verbose Telegram client logging. |
 | `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
 | `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |

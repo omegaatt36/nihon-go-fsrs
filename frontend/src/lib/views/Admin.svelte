@@ -19,6 +19,7 @@
     already_sent: app.t('admin.reason.already_sent'),
     nothing_due: app.t('admin.reason.nothing_due'),
     disabled: app.t('admin.reason.disabled'),
+    no_channel: app.t('admin.reason.no_channel'),
   });
 </script>
 

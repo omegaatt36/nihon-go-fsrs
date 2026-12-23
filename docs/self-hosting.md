@@ -135,7 +135,11 @@ features off and is only logged.
 
 ### Reminders
 
-`REMINDER_ENABLED=true` starts the daily reminder loop. A learner gets a
+`REMINDER_ENABLED=true` starts the daily reminder loop, with or without the
+Telegram bot. Browser notifications need HTTPS and nothing else to set up: the
+server makes its own key on first start and keeps it in the database, so a
+restored backup keeps every device subscribed. It has to reach the browser
+makers' push services on the internet. A learner gets a
 reminder only after turning reminders on in the app's settings, and only if
 the allowlist admits them.
 

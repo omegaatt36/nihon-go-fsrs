@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
@@ -23,6 +25,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/push"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
@@ -109,7 +112,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		DefaultLocale: botLocale,
 	})
 	var reminders *reminder.Deps
-	if reminderEnabled && botToken != "" {
+	var notifications *push.Service
+	if reminderEnabled {
+		if notifications, err = push.New(ctx, store, pushContact(), publicnet.NewClient(10*time.Second)); err != nil {
+			return fmt.Errorf("set up browser notifications: %w", err)
+		}
 		reminders = &reminder.Deps{
 			Users:         reminder.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
@@ -117,10 +124,13 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			Streak:        scheduler,
 			Dedup:         store,
 			Settings:      settings,
-			Sender:        bot,
+			Browser:       notifications,
 			Preferences:   store,
 			DefaultLocale: botLocale,
 			Now:           time.Now,
+		}
+		if botToken != "" {
+			reminders.Telegram = bot
 		}
 	}
 	aiLimits := map[domain.AIFeature]int{
@@ -181,8 +191,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AIDailyLimits:        aiLimits,
 		WordMnemonics:        store,
 	}
-	if botToken != "" {
+	if botToken != "" || reminderEnabled {
 		params.ReminderSettings = settings
+	}
+	if notifications != nil {
+		params.Push = notifications
 	}
 	if mcpEnabled {
 		if params.AccessTokens, err = accesstoken.New(store); err != nil {
@@ -211,13 +224,22 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	coord.Register(webapp.NewServer(uiListen, params))
 	if botToken == "" {
 		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot; the sign-in-code command signs in the first device")
-		return coord.Run(ctx)
+	} else {
+		coord.Register(bot)
 	}
-	coord.Register(bot)
 	if reminders != nil {
 		coord.Register(reminder.NewServer(reminders))
 	}
 	return coord.Run(ctx)
+}
+
+// pushContact is what push services see as the server's operator. Apple's takes
+// only a public https address or a mailto.
+func pushContact() string {
+	if u, err := url.Parse(publicURL); err == nil && u.Scheme == "https" {
+		return publicURL
+	}
+	return "https://github.com/omegaatt36/nihon-go-fsrs"
 }
 
 func flags() []cli.Flag {
@@ -348,7 +370,7 @@ func flags() []cli.Flag {
 			Name:        "reminder-enabled",
 			Sources:     cli.EnvVars("REMINDER_ENABLED"),
 			Destination: &reminderEnabled,
-			Usage:       "enable the reminder loop; per-user opt-in settings govern who receives reminders (off by default)",
+			Usage:       "enable daily reminders, as browser notifications and over the bot; per-user opt-in settings govern who receives reminders (off by default)",
 		},
 		&cli.BoolFlag{
 			Name:        "trust-forwarded-for",

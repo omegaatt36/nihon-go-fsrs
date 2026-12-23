@@ -833,6 +833,13 @@ export interface ReminderData {
   Timezone: string;
   Error: string;
   Saved: boolean;
+  Telegram: boolean;
+  HasTelegram: boolean;
+  /** The server's key for browser notifications; empty when it sends none. */
+  PushKey: string;
+  PushOn: boolean;
+  PushDevices: number;
+  Notice: string;
 }
 
 export interface Cycle {

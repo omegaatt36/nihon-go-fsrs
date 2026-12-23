@@ -17,13 +17,16 @@ type ReminderSettings struct {
 	// Timezone is the user's IANA zone name (e.g. "Asia/Taipei"), so daylight
 	// saving is followed without the user touching the setting.
 	Timezone string
+	// Telegram also sends the reminder over the Telegram bot, if this server
+	// runs one. Browser notifications are chosen on each device instead.
+	Telegram bool
 }
 
 // DefaultReminderSettings are the settings assumed for a user with no stored
-// row: reminders off, 05:30, in the process time zone. It is a function because
+// row: reminders off, 05:30, in the process time zone, over Telegram. It is a function because
 // that zone is only known once the binary has started.
 func DefaultReminderSettings() ReminderSettings {
-	return ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: DefaultTimezone()}
+	return ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: DefaultTimezone(), Telegram: true}
 }
 
 // ReminderSettingsStore persists per-user reminder settings.

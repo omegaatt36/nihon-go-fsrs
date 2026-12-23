@@ -20,6 +20,8 @@ Everything is in the one SQLite file at `DB_PATH`:
   opened the app;
 - for each Google or other outside account a learner linked, its identifier and
   email address there, until the learner removes the link;
+- for each device with notifications on, the address and keys its browser gave
+  for them, until they are turned off or the device signs out;
 - hashes of the tokens AI assistants use, with their names, scope, the app's
   host and when they were created and last used;
 - sentence cards an AI assistant suggested, with the assistant's name, until
@@ -38,6 +40,7 @@ hashes, at most one for each learner, until they are used or replaced.
 | `telegram.org` | Telegram opens the app | The browser loads Telegram's Mini App script. Opened in a browser, the app never contacts Telegram. |
 | Telegram Bot API | `BOT_TOKEN` is set | Bot replies, sign-in codes and reminders to learners who use the bot. |
 | Google, or the provider in `OIDC_ISSUER` | `OIDC_CLIENT_ID` is set and a learner links or signs in with that account | The browser opens the provider's sign-in page, so the provider learns that the person uses this server. The server receives the account's identifier and email address, and no access to anything else in it. |
+| The browser maker's push service, such as Google, Apple or Mozilla | A learner turned on notifications on a device | The reminder, encrypted so that only that browser can read it, and the server's public address. The service sees when a notification is sent and to which device. |
 | Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
 | Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |
 | Gemini Live (Google) | A learner starts Live voice chat | The browser streams microphone audio straight to Google with a short-lived token minted by the server; the API key never reaches the browser. |

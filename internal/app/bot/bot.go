@@ -3,6 +3,7 @@ package telegrambot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"gopkg.in/telebot.v4"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 // Config configures the launch bot.
@@ -221,6 +224,11 @@ func (s *BotServer) SendReminder(_ context.Context, userID int64, text, button s
 		return errors.New("the Telegram bot is not connected yet")
 	}
 	_, err := bot.Send(&telebot.User{ID: userID}, text, openButton(button, s.cfg.WebAppURL))
+	for _, final := range []error{telebot.ErrChatNotFound, telebot.ErrNotStartedByUser, telebot.ErrBlockedByUser, telebot.ErrUserIsDeactivated} {
+		if errors.Is(err, final) {
+			return fmt.Errorf("%w: %w", reminder.ErrUnreachable, err)
+		}
+	}
 	return err
 }
 

@@ -4,6 +4,7 @@ package reminder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -35,6 +36,15 @@ type Sender interface {
 	SendReminder(ctx context.Context, userID int64, text, button string) error
 }
 
+var (
+	// ErrNoDevice means the learner set nothing up on a channel, so there was
+	// nothing to try.
+	ErrNoDevice = errors.New("reminder: no device to send to")
+	// ErrUnreachable means a channel cannot reach the learner and trying again
+	// will not help, such as a bot they blocked.
+	ErrUnreachable = errors.New("reminder: learner cannot be reached")
+)
+
 // Dedup records, per learner and local calendar date, whether a reminder was
 // already sent, so that it never fires twice on the same day.
 type Dedup interface {
@@ -60,7 +70,10 @@ type Deps struct {
 	// messaged. A nil store is a programming error and runCycle
 	// reports it instead of guessing a default.
 	Settings domain.ReminderSettingsStore
-	Sender   Sender
+	// Telegram and Browser are the channels this server has; nil leaves one
+	// out. A learner gets the reminder on every one they turned on.
+	Telegram Sender
+	Browser  Sender
 	// Preferences, when set, supplies the language each learner picked in the
 	// app; learners on automatic get DefaultLocale (English when empty).
 	Preferences   domain.LearnerPreferencesStore
@@ -83,7 +96,7 @@ type CycleResult struct {
 	Failed  int
 	// SkippedDedup, SkippedSilent and SkippedOptedOut count users the cycle
 	// deliberately left alone: already reminded today, nothing due, or
-	// reminders disabled.
+	// reminders turned off or on for no channel.
 	SkippedDedup    int
 	SkippedSilent   int
 	SkippedOptedOut int
@@ -153,7 +166,7 @@ func userLocalFrame(now time.Time, timezone string) (local, day time.Time, err e
 // cycle loop and the admin's single-user send.
 type userOutcome struct {
 	Sent     bool
-	Skipped  string // "already_sent", "nothing_due", or "" when sent/failed
+	Skipped  string // "already_sent", "nothing_due", "no_channel", or "" when sent/failed
 	Failed   bool
 	TotalDue int
 }
@@ -162,7 +175,7 @@ type userOutcome struct {
 // user. now and day must already be in the user's local frame (see
 // userLocalFrame). Failures degrade to a Failed outcome instead of an error,
 // mirroring the cycle's per-user error isolation.
-func sendToUser(ctx context.Context, deps Deps, id int64, now, day time.Time) userOutcome {
+func sendToUser(ctx context.Context, deps Deps, id int64, settings domain.ReminderSettings, now, day time.Time) userOutcome {
 	marked, err := deps.Dedup.ReminderSent(ctx, id, day)
 	if err != nil {
 		slog.Warn("reminder dedup read failed; treating user as already sent", "user_id", id, "error", err)
@@ -209,15 +222,66 @@ func sendToUser(ctx context.Context, deps Deps, id int64, now, day time.Time) us
 	}
 	text := textFor(prefs.Locale, deps.DefaultLocale)
 	message := reminderMessage(text, drills, shadow, day, week, deps.Now())
-	if err := deps.Sender.SendReminder(ctx, id, message, text.OpenButton); err != nil {
-		slog.Warn("send reminder failed", "user_id", id, "error", err)
-		return userOutcome{Failed: true, TotalDue: total}
+	outcome := userOutcome{TotalDue: total}
+	switch deliver(ctx, deps, id, settings, message, text.OpenButton) {
+	case notTried:
+		outcome.Skipped = "no_channel"
+		return outcome
+	case tryAgain:
+		outcome.Failed = true
+		return outcome
+	case giveUp:
+		outcome.Failed = true
+	case delivered:
+		outcome.Sent = true
 	}
-	// Only a delivered message may claim the day, so a later retry can still send.
+	// A failure worth trying again must not claim the day.
 	if err := deps.Dedup.MarkReminderSent(ctx, id, day); err != nil {
 		slog.Error("mark reminder sent failed", "user_id", id, "day", day.Format("2006-01-02"), "error", err)
 	}
-	return userOutcome{Sent: true, TotalDue: total}
+	return outcome
+}
+
+// delivery is how sending one reminder over every channel went.
+type delivery int
+
+const (
+	notTried  delivery = iota // the learner has no channel
+	tryAgain                  // a later scan may succeed
+	giveUp                    // no channel will reach them today
+	delivered                 // at least one channel got through
+)
+
+// deliver sends message over each channel the learner turned on. One that gets
+// through is enough: trying the others again would remind the learner twice.
+func deliver(ctx context.Context, deps Deps, id int64, settings domain.ReminderSettings, message, button string) delivery {
+	channels := map[string]Sender{}
+	if deps.Telegram != nil && settings.Telegram {
+		channels["telegram"] = deps.Telegram
+	}
+	if deps.Browser != nil {
+		channels["browser"] = deps.Browser
+	}
+	result := notTried
+	for name, channel := range channels {
+		err := channel.SendReminder(ctx, id, message, button)
+		switch {
+		case err == nil:
+			result = delivered
+		case errors.Is(err, ErrNoDevice):
+		case errors.Is(err, ErrUnreachable):
+			slog.Warn("learner cannot be reached", "user_id", id, "channel", name, "error", err)
+			if result == notTried {
+				result = giveUp
+			}
+		default:
+			slog.Warn("send reminder failed", "user_id", id, "channel", name, "error", err)
+			if result != delivered {
+				result = tryAgain
+			}
+		}
+	}
+	return result
 }
 
 // reminderMessage words one reminder: a line picked by day for the due
@@ -303,7 +367,7 @@ func runCycle(ctx context.Context, deps Deps, now time.Time) (res CycleResult, c
 			res.SkippedWaiting++ // not yet the user's local reminder time
 			continue
 		}
-		outcome := sendToUser(ctx, deps, id, local, day)
+		outcome := sendToUser(ctx, deps, id, settings, local, day)
 		switch {
 		case outcome.Failed:
 			res.Failed++
@@ -311,6 +375,8 @@ func runCycle(ctx context.Context, deps Deps, now time.Time) (res CycleResult, c
 			res.SkippedDedup++
 		case outcome.Skipped == "nothing_due":
 			res.SkippedSilent++
+		case outcome.Skipped == "no_channel":
+			res.SkippedOptedOut++
 		default:
 			res.Sent++
 		}

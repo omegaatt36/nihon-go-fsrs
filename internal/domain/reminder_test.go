@@ -58,7 +58,7 @@ func TestDefaultReminderSettings(t *testing.T) {
 	time.Local = mustLoadLocation(t, "Asia/Tokyo")
 
 	// 330 minutes past midnight is 05:30 local.
-	want := ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: "Asia/Tokyo"}
+	want := ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: "Asia/Tokyo", Telegram: true}
 	got := DefaultReminderSettings()
 	if got != want {
 		t.Fatalf("DefaultReminderSettings() = %+v, want %+v", got, want)

@@ -98,7 +98,7 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2, 3, 4, 5, 6}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(now),
@@ -265,7 +265,7 @@ func (s *settingsFake) Save(_ context.Context, userID int64, settings domain.Rem
 // enabledSettings returns an enabled settings row in the given IANA zone and
 // local minute of day.
 func enabledSettings(minuteOfDay int, timezone string) domain.ReminderSettings {
-	return domain.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone}
+	return domain.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: true}
 }
 
 func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) Deps {
@@ -277,7 +277,7 @@ func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *de
 	return Deps{
 		Users:    &listerStub{users: users},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(now),
@@ -424,7 +424,7 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
@@ -477,7 +477,7 @@ func TestRunOnceListErrorAbortsCycle(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{err: errors.New("db down")},
 		Dues:     &counterStub{},
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    newDedupFake(),
 		Settings: newSettingsFake(),
 		Now:      fixedClock(now),
@@ -583,7 +583,7 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
@@ -628,7 +628,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      stepClock(time.Date(2026, 8, 26, 21, 29, 30, 0, time.UTC), time.Minute),
@@ -661,7 +661,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
@@ -758,7 +758,7 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    newDedupFake(),
 		Settings: settings,
 		Now:      fixedClock(now),

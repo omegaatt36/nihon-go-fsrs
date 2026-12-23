@@ -68,6 +68,7 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/api/mock", h.handleMockGrade)
 	mux.HandleFunc("GET /ui/api/reminder", h.handleReminderSettings)
 	mux.HandleFunc("POST /ui/api/reminder", h.handleReminderSettingsSave)
+	mux.HandleFunc("POST /ui/api/reminder/push", h.handleReminderPush)
 	mux.HandleFunc("GET /ui/api/quiz", h.handleQuiz)
 	mux.HandleFunc("POST /ui/api/answer", h.handleAnswer)
 	mux.HandleFunc("GET /ui/api/stats", h.handleStats)

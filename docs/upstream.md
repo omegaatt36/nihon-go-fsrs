@@ -27,7 +27,8 @@ moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
 history, the daily plan, the scheduler and the progress store interface), `core/mcp` (the
 MCP server), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
-Connect provider) and `core/coordinator` (server lifecycle).
+Connect provider), `core/webpush` (browser notifications), `core/publicnet`
+(requests to public addresses only) and `core/coordinator` (server lifecycle).
 
 ## Storage contracts
 

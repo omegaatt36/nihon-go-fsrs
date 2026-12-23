@@ -47,6 +47,7 @@ type Handler struct {
 	// reminderSettings persists per-user reminder preferences; nil disables
 	// saving (GET still renders the defaults).
 	reminderSettings domain.ReminderSettingsStore
+	push             PushNotifier
 	// preferences stores the browser-owned drill settings and study prefs;
 	// nil keeps the frontend local-only and the due queue on choice answers.
 	preferences domain.LearnerPreferencesStore
@@ -165,6 +166,8 @@ type Params struct {
 	AdminReminderTrigger AdminReminderTrigger
 	// ReminderSettings persists per-user reminder preferences; nil disables the settings page.
 	ReminderSettings domain.ReminderSettingsStore
+	// Push offers reminders as browser notifications; nil turns them off.
+	Push PushNotifier
 	// LearnerPreferences persists drill settings and study prefs so they
 	// survive a device change; nil keeps them in browser storage only.
 	LearnerPreferences domain.LearnerPreferencesStore
@@ -367,6 +370,7 @@ func newHandler(p Params) (*Handler, error) {
 		adminStatus:          p.AdminReminderStatus,
 		adminTrigger:         p.AdminReminderTrigger,
 		reminderSettings:     p.ReminderSettings,
+		push:                 p.Push,
 		preferences:          p.LearnerPreferences,
 		live:                 live,
 		liveSessions:         p.LiveSessions,
