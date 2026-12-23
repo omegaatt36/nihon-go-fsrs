@@ -75,6 +75,9 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		visibility = "private"
 	}
 	w.Header().Set("Cache-Control", visibility+", max-age=31536000, immutable")
+	// The container image has no MIME table, and browsers told not to sniff
+	// need the type spelled out.
+	w.Header().Set("Content-Type", "audio/mpeg")
 	http.StripPrefix(audioURLPrefix, http.FileServerFS(h.root)).ServeHTTP(w, r)
 }
 

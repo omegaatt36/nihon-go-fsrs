@@ -95,7 +95,18 @@ func newHTTPHandler(params Params) (http.Handler, error) {
 func (h *Handler) serve(metrics *observability.Metrics) http.Handler {
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
-	return requestLogging(recoverPanics(rejectCrossOrigin(mux)), h.cookieName, metrics)
+	return requestLogging(secureHeaders(recoverPanics(rejectCrossOrigin(mux))), h.cookieName, metrics)
+}
+
+// secureHeaders lets only Telegram Web, which embeds the Mini App, put the app
+// in a frame, so another site cannot lay its own page over the admin's
+// buttons. The consent page sets a stricter policy of its own.
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self' https://*.telegram.org; object-src 'none'; base-uri 'self'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Recover at the HTTP boundary so failures retain an honest status and response format.
