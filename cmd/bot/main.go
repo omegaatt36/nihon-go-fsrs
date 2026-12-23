@@ -48,6 +48,7 @@ var (
 	reminderEnabled   bool
 	geminiAPIKey      string
 	trustForwardedFor bool
+	trustedProxies    string
 	geminiLiveModel   string
 	geminiTextModel   string
 	dailyReading      int
@@ -69,6 +70,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 
 	allowlist := webapp.NewAllowlist(allowedUserIDs)
 	if err := allowlist.ValidateLocalUserID(localUserID); err != nil {
+		return err
+	}
+
+	proxies, err := clientProxies()
+	if err != nil {
 		return err
 	}
 
@@ -158,7 +164,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		KanjiQuiz:            quizzes.Kanji,
 		Scheduler:            scheduler,
 		SessionRepo:          store,
-		TrustForwardedFor:    trustForwardedFor,
+		Proxies:              proxies,
 		BotToken:             botToken,
 		OTP:                  loginCodes,
 		External:             externalSignIn,
@@ -240,6 +246,15 @@ func pushContact() string {
 		return publicURL
 	}
 	return "https://github.com/omegaatt36/nihon-go-fsrs"
+}
+
+// clientProxies says where the client's address comes from behind a proxy.
+func clientProxies() (webapp.Proxies, error) {
+	trusted, err := webapp.ParseTrustedProxies(trustedProxies)
+	if err != nil {
+		return webapp.Proxies{}, fmt.Errorf("check TRUSTED_PROXIES: %w", err)
+	}
+	return webapp.Proxies{Trusted: trusted, TrustLast: trustForwardedFor}, nil
 }
 
 func flags() []cli.Flag {
@@ -376,7 +391,13 @@ func flags() []cli.Flag {
 			Name:        "trust-forwarded-for",
 			Sources:     cli.EnvVars("TRUST_FORWARDED_FOR"),
 			Destination: &trustForwardedFor,
-			Usage:       "rate-limit clients by the last X-Forwarded-For entry; enable only behind a reverse proxy that sets it",
+			Usage:       "take the client address from the last X-Forwarded-For entry; enable only behind exactly one reverse proxy that sets it, else use --trusted-proxies",
+		},
+		&cli.StringFlag{
+			Name:        "trusted-proxies",
+			Sources:     cli.EnvVars("TRUSTED_PROXIES"),
+			Destination: &trustedProxies,
+			Usage:       "comma-separated addresses and networks of the reverse proxies in front of the server; the client is the last X-Forwarded-For entry that is not one of them",
 		},
 		&cli.StringFlag{
 			Name:        "courses-dir",

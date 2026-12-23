@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -50,6 +51,15 @@ const (
 	codeTryWindow      = time.Minute
 )
 
+// admit counts a request against the caller's limit.
+func (h *Handler) admit(r *http.Request, limit *rateLimiter, reason string) bool {
+	if limit.allow(h.proxies.limiterKey(r), time.Now()) {
+		return true
+	}
+	h.proxies.logSecurity(r, eventRateLimited, reason)
+	return false
+}
+
 func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	userID, hasSession := h.sessionUserID(r)
 	if hasSession {
@@ -67,7 +77,7 @@ func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bo
 		return 0, false
 	}
 
-	telegramData, err := ValidateTelegramInitData(initData, h.botToken, initDataMaxAge)
+	telegramData, err := h.verifyInitData(r, initData)
 	if err != nil {
 		renderError(w, r, credentialStatus, "invalid authentication")
 		return 0, false
@@ -78,6 +88,16 @@ func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bo
 		return 0, false
 	}
 	return telegramData.UserID, true
+}
+
+// verifyInitData checks what Telegram signed. A forgery is worth a line in the
+// security log; a Mini App left open for a day is not.
+func (h *Handler) verifyInitData(r *http.Request, initData string) (*TelegramInitData, error) {
+	data, err := ValidateTelegramInitData(initData, h.botToken, initDataMaxAge)
+	if err != nil && !errors.Is(err, ErrExpiredInitData) {
+		h.proxies.logSecurity(r, eventSignInFailed, reasonTelegram)
+	}
+	return data, err
 }
 
 // sessionUserID resolves the session cookie to a user still permitted by the
@@ -121,7 +141,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if h.allowlist.Unrestricted() && r.URL.Query().Get("guest") == "true" {
-			if !h.guestLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()) {
+			if !h.admit(r, h.guestLimit, reasonGuest) {
 				w.WriteHeader(http.StatusTooManyRequests)
 				writeAuthJSON(w, AuthResponse{Error: "too many guest sessions, try again later"})
 				return
@@ -141,7 +161,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	initData := r.Header.Get(initDataHeader)
-	telegramData, err := ValidateTelegramInitData(initData, h.botToken, initDataMaxAge)
+	telegramData, err := h.verifyInitData(r, initData)
 	if err != nil {
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Authorized: false, Error: "invalid authentication"})
@@ -149,6 +169,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !h.allowlist.IsAuthorized(telegramData.UserID) {
+		h.proxies.logSecurity(r, eventSignInFailed, reasonNotAllowed)
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Authorized: false, Error: "unauthorized"})
 		return
@@ -268,7 +289,7 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, AuthResponse{Error: "invalid request"})
 		return
 	}
-	if !h.codeLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()) {
+	if !h.admit(r, h.codeLimit, reasonCode) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		writeAuthJSON(w, AuthResponse{Error: "too many attempts, try again later"})
 		return
@@ -281,6 +302,7 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok || !h.allowlist.IsAuthorized(userID) {
+		h.proxies.logSecurity(r, eventSignInFailed, reasonCode)
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Error: "invalid authentication"})
 		return

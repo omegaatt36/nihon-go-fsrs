@@ -74,13 +74,11 @@ type oauthServer struct {
 	formKey []byte
 	limit   *rateLimiter
 	// replay remembers the jti of each private_key_jwt assertion.
-	replay *assertionReplay
-	// trustForwardedFor keys the rate limit on X-Forwarded-For, as the rest
-	// of the app does behind a reverse proxy.
-	trustForwardedFor bool
+	replay  *assertionReplay
+	proxies Proxies
 }
 
-func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []string, trustForwardedFor bool) (*oauthServer, error) {
+func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []string, proxies Proxies) (*oauthServer, error) {
 	resource, err := MCPResource(publicURL)
 	if err != nil {
 		return nil, err
@@ -104,9 +102,17 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 		formKey: newMockKey(),
 		limit:   newRateLimiter(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
 		replay:  newAssertionReplay(),
-
-		trustForwardedFor: trustForwardedFor,
+		proxies: proxies,
 	}, nil
+}
+
+// admit counts a request against the caller's limit.
+func (o *oauthServer) admit(r *http.Request) bool {
+	if o.limit.allow(o.proxies.limiterKey(r), time.Now()) {
+		return true
+	}
+	o.proxies.logSecurity(r, eventRateLimited, reasonOAuth)
+	return false
 }
 
 // resourceMetadataURL is where the MCP endpoint's 401 points clients.
@@ -262,7 +268,7 @@ func (o *oauthServer) refuse(w http.ResponseWriter, r *http.Request, req authori
 // in first.
 func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	o := h.oauth
-	if !o.limit.allow(clientKey(r, o.trustForwardedFor), time.Now()) {
+	if !o.admit(r) {
 		renderOAuthMessage(w, r, http.StatusTooManyRequests, oauthText(r, "Too many attempts. Please wait a minute.", "嘗試太多次，請稍候一分鐘。"))
 		return
 	}
@@ -342,7 +348,7 @@ func (o *oauthServer) formToken(sessionID string, req authorizeRequest) string {
 func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	if !o.limit.allow(clientKey(r, o.trustForwardedFor), time.Now()) {
+	if !o.admit(r) {
 		writeOAuthError(w, http.StatusTooManyRequests, "slow_down", "too many requests")
 		return
 	}
@@ -411,7 +417,7 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 // client sends one.
 func (o *oauthServer) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !o.limit.allow(clientKey(r, o.trustForwardedFor), time.Now()) {
+	if !o.admit(r) {
 		writeOAuthError(w, http.StatusTooManyRequests, "slow_down", "too many requests")
 		return
 	}

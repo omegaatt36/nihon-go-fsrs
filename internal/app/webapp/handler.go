@@ -95,9 +95,9 @@ type Handler struct {
 	// domain.DefaultAIDailyLimit.
 	aiLimits map[domain.AIFeature]int
 
-	guestLimit        *rateLimiter
-	codeLimit         *rateLimiter
-	trustForwardedFor bool
+	guestLimit *rateLimiter
+	codeLimit  *rateLimiter
+	proxies    Proxies
 
 	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
 	// Vocab and verb keys are disjoint and share one set; particle keys overlap and keep their own.
@@ -144,8 +144,9 @@ type Params struct {
 	SessionRepo SessionRepository
 	// Browsers share cookies across ports on the same host.
 	SessionCookieName string
-	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
-	TrustForwardedFor bool
+	// Proxies says where rate limits and the security log take the client's
+	// address from.
+	Proxies Proxies
 	// External signs learners in with an OpenID Connect provider; nil turns
 	// it off. Identities keeps which learner linked which sign-in there.
 	External   *ExternalSignIn
@@ -398,7 +399,7 @@ func newHandler(p Params) (*Handler, error) {
 		mnemonics:            p.WordMnemonics,
 		codeLimit:            newRateLimiter(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
 		guestLimit:           newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
-		trustForwardedFor:    p.TrustForwardedFor,
+		proxies:              p.Proxies,
 		kanaPoolKeys:         kanaPoolKeys,
 		vocabPoolKeys:        vocabPoolKeys,
 		verbPoolKeys:         verbPoolKeys,
@@ -420,7 +421,7 @@ func newHandler(p Params) (*Handler, error) {
 		if p.AccessTokens == nil {
 			return nil, fmt.Errorf("newHandler: oauth needs access tokens")
 		}
-		oauthServer, err := newOAuthServer(p.OAuth, p.PublicURL, p.OAuthClientHosts, p.TrustForwardedFor)
+		oauthServer, err := newOAuthServer(p.OAuth, p.PublicURL, p.OAuthClientHosts, p.Proxies)
 		if err != nil {
 			return nil, fmt.Errorf("newHandler: %w", err)
 		}

@@ -22,7 +22,8 @@ It binds to `127.0.0.1:7004` by default. One-tap sign-in requires a loopback add
 | `--audio-dir` | `NIHONGO_AUDIO_DIR` | | both | Folder of mp3 clips served under `/ui/static/audio/`. Empty means audio requests return 404 and the app falls back to browser speech synthesis. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | both | Folder of [textbook course](courses.md) files imported at every start. Off when empty. |
 | `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | both | Account that owns the imported courses. Defaults to `ADMIN_USER_ID` in `cmd/bot` and `DEV_USER_ID` in `cmd/web --dev-mode`. |
-| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | both | Rate-limit clients by the last `X-Forwarded-For` entry. Enable only behind a reverse proxy that sets it. |
+| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | both | Take the client's address from the last `X-Forwarded-For` entry, for rate limits and the [security log](security.md#the-security-log). Enable only behind exactly one reverse proxy that sets it. |
+| `--trusted-proxies` | `TRUSTED_PROXIES` | | both | Comma-separated addresses and networks of your reverse proxies, such as `10.0.0.0/8,192.0.2.7`. The client is the last `X-Forwarded-For` entry that is not one of them, so it also works [behind a CDN and an ingress](self-hosting.md#behind-a-reverse-proxy). Wins over `TRUST_FORWARDED_FOR`. |
 
 `TZ` is read as an environment variable only. It is the day boundary for
 learners whose browser has not reported a time zone. When it is unset the host

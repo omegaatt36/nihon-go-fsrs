@@ -121,7 +121,7 @@ func (h *Handler) handleReminderPush(w http.ResponseWriter, r *http.Request) {
 			view.Error, view.status = localeText(r, "Could not turn off notifications. Please try again.", "無法關閉通知，請再試一次。"), http.StatusInternalServerError
 		}
 	case "test":
-		if !h.codeLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()) {
+		if !h.codeLimit.allow(h.proxies.limiterKey(r), time.Now()) {
 			renderError(w, r, http.StatusTooManyRequests, "too many attempts, try again later")
 			return
 		}

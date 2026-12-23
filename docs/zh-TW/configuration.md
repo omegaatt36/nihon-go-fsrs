@@ -17,7 +17,8 @@
 | `--audio-dir` | `NIHONGO_AUDIO_DIR` | | 兩者 | 放 mp3 音檔的資料夾，在 `/ui/static/audio/` 底下提供。留空時，音檔請求會回傳 404，app 改用瀏覽器語音合成。 |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | 兩者 | 放[課本](courses.md)檔案的資料夾，每次啟動時匯入。留空就關閉。 |
 | `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | 兩者 | 匯入的課本屬於哪個帳號。`cmd/bot` 預設用 `ADMIN_USER_ID`，`cmd/web --dev-mode` 預設用 `DEV_USER_ID`。 |
-| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | 兩者 | 用 `X-Forwarded-For` 的最後一筆位址計算用戶端的頻率限制。只有放在會設定這個標頭的反向代理後面時才能開啟。 |
+| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | 兩者 | 用 `X-Forwarded-For` 的最後一筆位址當作用戶端位址，用於頻率限制和[安全紀錄](security.md#安全紀錄)。只有前面剛好有一層會設定這個標頭的反向代理時才能開啟。 |
+| `--trusted-proxies` | `TRUSTED_PROXIES` | | 兩者 | 你的反向代理的位址和網段，用逗號分隔，例如 `10.0.0.0/8,192.0.2.7`。`X-Forwarded-For` 裡最後一筆不在名單上的位址就是用戶端，所以[前面有 CDN 又有 ingress](self-hosting.md#放在反向代理後面) 時也適用。優先於 `TRUST_FORWARDED_FOR`。 |
 
 `TZ` 只能用環境變數指定。瀏覽器還沒回報時區的學習者，會用它決定一天從什麼時候開始算。沒有設定時，會使用主機 `/etc/localtime` 連結到的時區；如果看不出時區名稱，就用 UTC。
 
