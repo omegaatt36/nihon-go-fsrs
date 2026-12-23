@@ -6,11 +6,14 @@
 // load from another host.
 //
 //   node scripts/build-site.mjs [output directory]   (default: tmp/site)
+//
+// RELEASE names the latest release, such as v0.1.18, for the version the pages
+// show. Without it they show none.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { groups, pages as docs, pairHeadings, stale } from './doc-translations.mjs';
-import { inline, parse, render as renderMarkdown } from './markdown.mjs';
+import { inline, parse, render as renderMarkdown, words } from './markdown.mjs';
 
 const repo = 'https://github.com/omegaatt36/nihon-go-fsrs';
 const home = 'https://omegaatt36.github.io/nihon-go-fsrs/';
@@ -49,7 +52,11 @@ const out = resolve(process.argv[2] ?? join(root, 'tmp/site'));
 const site = join(root, 'site');
 const read = file => readFileSync(join(root, file), 'utf8');
 const locales = readdirSync(join(site, 'locales')).map(file => JSON.parse(read(`site/locales/${file}`)));
-const templates = Object.fromEntries(['page', 'docs', 'side', 'head', 'header', 'footer'].map(name => [name, read(`site/${name}.html`)]));
+const templates = Object.fromEntries(['page', 'docs', 'side', 'search', 'head', 'header', 'footer'].map(name => [name, read(`site/${name}.html`)]));
+
+const release = process.env.RELEASE ?? '';
+if (release && !/^v\d+\.\d+\.\d+$/.test(release)) throw new Error(`RELEASE is not a version: ${release}`);
+const releaseLink = text => release && ` <a href="${repo}/releases/tag/${release}"${text}</a>`;
 
 // Fills {{t.…}} from the language's strings and {{v.…}} from the page's values,
 // which may hold placeholders of their own, and notes the strings it used.
@@ -75,7 +82,9 @@ function shared(strings, path) {
     start: path ? up + strings.path : '',
     docs: `${up}${strings.path}docs/`,
     other: up + other.path + path,
-    head: templates.head, header: templates.header, footer: templates.footer,
+    head: templates.head, header: templates.header, footer: templates.footer, search: templates.search,
+    version: releaseLink(` class="version wide" title="{{t.release.latest}} ${release}">${release}`),
+    latest: releaseLink(`>{{t.release.latest}} ${release}`),
   };
 }
 
@@ -153,7 +162,7 @@ function docPage(doc, all, strings, fill) {
     menu: menu(all, doc, values, link),
     notice: strings.path && stale(doc.name).length ? notice : '',
     body: renderMarkdown(doc.blocks, { ids: doc.ids, link, picture: pictures(doc, values), copy: copyButton }),
-    after: `<nav class="turn" aria-label="{{t.docs.turn}}">${turn(all[at - 1], 'prev')}${turn(all[at + 1], 'next')}</nav>\n<p class="source"><a href="${repo}/blob/main/${doc.file}">{{t.docs.source}}</a></p>`,
+    after: `<nav class="turn" aria-label="{{t.docs.turn}}">${turn(all[at - 1], 'prev')}${turn(all[at + 1], 'next')}</nav>\n<p class="source"><a href="${repo}/blob/main/${doc.file}">{{t.docs.source}}</a></p>${release && `\n<p class="source">${fill('{{t.release.docs}}').replace('{version}', release)}</p>`}`,
   };
 }
 
@@ -171,8 +180,27 @@ function docIndex(all, strings) {
   };
 }
 
+// Every section of a language's documentation as [page title, heading, address,
+// text], for site/search.js.
+function searchIndex(all) {
+  return all.flatMap(doc => {
+    const sections = [];
+    for (const block of doc.blocks) {
+      if (block.type === 'heading') {
+        const top = block.level === 1;
+        sections.push([words(doc.title), words(block.text), `${doc.name}/${top ? '' : `#${doc.ids.get(block.slug)}`}`, []]);
+      } else if (block.type !== 'image') {
+        const texts = { list: block.items, table: block.rows?.flat().filter(Boolean) }[block.type] ?? [block.text];
+        sections.at(-1)[3].push(...texts.map(text => (block.type === 'code' ? text : words(text)).replace(/\s+/g, ' ')));
+      }
+    }
+    return sections.map(([page, heading, address, texts]) => [page, heading, address, texts.join(' ')]);
+  });
+}
+
 function build(strings) {
-  const used = new Set(['lang', 'path']);
+  // The release's strings go unused in a build that is not told of one.
+  const used = new Set(['lang', 'path', 'release.latest', 'release.docs']);
   const make = (path, template, values) => ({ path: strings.path + path, html: filler(strings, values, used)(template) });
   const all = docs.map(name => readDoc(name, strings));
   const landing = {
@@ -189,6 +217,8 @@ function build(strings) {
   ];
   const unused = Object.keys(strings).filter(key => !used.has(key));
   if (unused.length) throw new Error(`${strings.lang}: unused strings ${unused.join(', ')}`);
+  mkdirSync(join(out, strings.path, 'docs'), { recursive: true });
+  writeFileSync(join(out, strings.path, 'docs/search.json'), JSON.stringify(searchIndex(all)));
   return made;
 }
 
@@ -215,7 +245,7 @@ function checkPage({ path, html }, all) {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const file of ['style.css', 'motion.js', 'favicon.svg']) cpSync(join(site, file), join(out, file));
+for (const file of ['style.css', 'motion.js', 'search.js', 'favicon.svg']) cpSync(join(site, file), join(out, file));
 for (const folder of ['screenshots', 'schema']) cpSync(join(root, 'docs', folder), join(out, folder), { recursive: true });
 
 const built = locales.flatMap(build);

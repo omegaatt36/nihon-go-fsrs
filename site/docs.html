@@ -2,12 +2,13 @@
 <html lang="{{t.lang}}">
 <head>
 {{v.head}}<script defer src="{{v.root}}motion.js"></script>
+<script type="module" src="{{v.root}}search.js"></script>
 </head>
 <body>
 {{v.header}}
 <div class="docs wrap">
 {{v.side}}<main id="main">
-{{v.notice}}<article class="doc">
+{{v.search}}{{v.notice}}<article class="doc">
 {{v.body}}
 </article>
 {{v.after}}
