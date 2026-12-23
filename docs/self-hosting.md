@@ -23,8 +23,8 @@ needs no inbound webhook.
 | `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. |
 | None needed | Anyone with a [one-time code](#one-time-codes), as the account the code was made for. |
 | `BOT_TOKEN` and `WEB_APP_URL` | Also Telegram users, inside the Mini App. The bot's `/otp` command gives codes too. |
-| `ALLOWED_TELEGRAM_IDS` set | Only those Telegram IDs. Every way of signing in needs one of them. |
-| `ALLOWED_TELEGRAM_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
+| `ALLOWED_USER_IDS` set | Only those account IDs. Every way of signing in needs one of them. |
+| `ALLOWED_USER_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
 
 A browser or installed app that signs in stays signed in until 90 days after it
 last opened the app. Learners see their devices under **Settings > Signed-in
@@ -47,15 +47,15 @@ docker exec <container> /nihon-go-fsrs sign-in-code
 ```
 
 The command opens the same `DB_PATH` as the server, which can keep running. The
-code is for `ADMIN_TELEGRAM_ID`, else `LOCAL_USER_ID`, else the only account
+code is for `ADMIN_USER_ID`, else `LOCAL_USER_ID`, else the only account
 there is; add `--user-id=<id>` when there are several. On an empty server it is
 for account 1. Each client may try 30 codes a minute.
 
 Guest sessions last 7 days, and guest progress is purged after that. It cannot
 be moved to an account. New guest sessions are rate-limited per client.
 
-With `LOCAL_USER_ID` and a non-empty `ALLOWED_TELEGRAM_IDS`, the local ID must
-be on the list. When `ALLOWED_TELEGRAM_IDS` is set, audio clips under
+With `LOCAL_USER_ID` and a non-empty `ALLOWED_USER_IDS`, the local ID must
+be on the list. When `ALLOWED_USER_IDS` is set, audio clips under
 `/ui/static/audio/` are served only to signed-in sessions too.
 
 ## Running without Telegram
@@ -64,7 +64,7 @@ be on the list. When `ALLOWED_TELEGRAM_IDS` is set, audio clips under
    proxy at `UI_LISTEN`. Browsers keep the session only over HTTPS or on
    `localhost`.
 2. Run `sign-in-code` on the server, open `/ui/` and enter the code.
-3. Set `ALLOWED_TELEGRAM_IDS` to the account IDs that may use it, for example
+3. Set `ALLOWED_USER_IDS` to the account IDs that may use it, for example
    `1`, unless you mean to offer guest access.
 
 Another person gets an account of their own with `sign-in-code --user-id=<id>`
@@ -78,9 +78,9 @@ and any positive number that is not taken. Learners can
    over HTTPS. Point your reverse proxy at `UI_LISTEN`.
 3. Set `BOT_TOKEN`, and `WEB_APP_URL` to the public URL of the app, including
    the `/ui/` path, for example `https://nihongo.example.com/ui/`.
-4. Set `ALLOWED_TELEGRAM_IDS` to the Telegram user IDs that may use it,
+4. Set `ALLOWED_USER_IDS` to the Telegram user IDs that may use it,
    comma-separated. Leave it empty only if you mean to offer guest access.
-5. Optionally set `ADMIN_TELEGRAM_ID` to your own ID.
+5. Optionally set `ADMIN_USER_ID` to your own ID.
 
 The bot answers `/start` with a button that opens the Mini App, and `/otp`
 with a one-time code for signing in from a browser. It refreshes its command
@@ -100,7 +100,7 @@ header, because a client could otherwise choose its own address.
 
 ### Admin
 
-`ADMIN_TELEGRAM_ID` turns on the admin endpoints for that one account:
+`ADMIN_USER_ID` turns on the admin endpoints for that one account:
 reading recent Live voice-chat logs, and the reminder status and manual
 trigger. The admin may also use the AI features without an allowlist and has
 no daily cap on Live sessions. An empty or malformed value leaves the admin
@@ -115,10 +115,10 @@ the allowlist admits them.
 ## AI features
 
 Set `GEMINI_API_KEY` to turn them on. They are offered to the admin, and to
-signed-in learners when `ALLOWED_TELEGRAM_IDS` is set; guests never get them.
+signed-in learners when `ALLOWED_USER_IDS` is set; guests never get them.
 `cmd/web --dev-mode` offers them to the dev user. On a personal server with
-`LOCAL_USER_ID`, put that same ID in `ALLOWED_TELEGRAM_IDS` (or
-`ADMIN_TELEGRAM_ID`) to get them. Each feature has a
+`LOCAL_USER_ID`, put that same ID in `ALLOWED_USER_IDS` (or
+`ADMIN_USER_ID`) to get them. Each feature has a
 per-learner daily quota, and `0` turns a feature off. See
 [Features](features.md#ai-features) and [Privacy and data flow](privacy.md).
 
@@ -153,8 +153,8 @@ docker run -d --name nihon-go \
   -p 127.0.0.1:7003:7003 \
   -e BOT_TOKEN=... \
   -e WEB_APP_URL=https://nihongo.example.com/ui/ \
-  -e ALLOWED_TELEGRAM_IDS=123456789 \
-  -e ADMIN_TELEGRAM_ID=123456789 \
+  -e ALLOWED_USER_IDS=123456789 \
+  -e ADMIN_USER_ID=123456789 \
   -e TRUST_FORWARDED_FOR=true \
   -e DB_PATH=/data/nihon-go.db \
   -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \

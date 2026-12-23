@@ -21,7 +21,7 @@ It binds to `127.0.0.1:7004` by default. One-tap sign-in requires a loopback add
 | `--data-dir` | `NIHONGO_DATA_DIR` | | both | Folder of optional [Data Pack](data-pack.md) files, read once at start. |
 | `--audio-dir` | `NIHONGO_AUDIO_DIR` | | both | Folder of mp3 clips served under `/ui/static/audio/`. Empty means audio requests return 404 and the app falls back to browser speech synthesis. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | both | Folder of [textbook course](courses.md) files imported at every start. Off when empty. |
-| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | both | Account that owns the imported courses. Defaults to `ADMIN_TELEGRAM_ID` in `cmd/bot` and `DEV_USER_ID` in `cmd/web --dev-mode`. |
+| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | both | Account that owns the imported courses. Defaults to `ADMIN_USER_ID` in `cmd/bot` and `DEV_USER_ID` in `cmd/web --dev-mode`. |
 | `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | both | Rate-limit clients by the last `X-Forwarded-For` entry. Enable only behind a reverse proxy that sets it. |
 
 `TZ` is read as an environment variable only. It is the day boundary for
@@ -53,14 +53,18 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 |---|---|---|---|---|
 | `--bot-token` | `BOT_TOKEN` | | both | Telegram bot token. In `cmd/bot` it also starts the bot; empty runs the web app alone, and learners sign in with [one-time codes](self-hosting.md#one-time-codes). In `cmd/web` it only validates Mini App sign-ins. |
 | `--web-app-url` | `WEB_APP_URL` | | bot | Public HTTPS URL of the app, including `/ui/`. Required with `BOT_TOKEN`. |
-| `--allowed-telegram-ids` | `ALLOWED_TELEGRAM_IDS` | | both | Comma-separated Telegram IDs allowed to sign in. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
-| `--admin-telegram-id` | `ADMIN_TELEGRAM_ID` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
-| `--local-user-id` | `LOCAL_USER_ID` | | both | Signs every visitor into this account with one tap, no Telegram needed. `0` is off. Anyone who reaches the server gets in, so bind to localhost or put your own sign-in in front. Must be on `ALLOWED_TELEGRAM_IDS` when that is set. |
+| `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | both | Comma-separated account IDs allowed to sign in. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
+| `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
+| `--local-user-id` | `LOCAL_USER_ID` | | both | Signs every visitor into this account with one tap, no Telegram needed. `0` is off. Anyone who reaches the server gets in, so bind to localhost or put your own sign-in in front. Must be on `ALLOWED_USER_IDS` when that is set. |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | Bot language (`en` or `zh-TW`) for users whose Telegram language is neither, and for reminders to learners whose app language is automatic. |
 | `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | Runs the reminder loop. Learners still opt in from the app's settings. |
 | `--verbose` | `VERBOSE` | `false` | bot | Verbose Telegram client logging. |
 | `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
 | `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |
+
+An account ID is a positive number. A Telegram account's ID is the Telegram
+user ID. The older names with `TELEGRAM` still work; when both are set, the
+first one listed is used, even if it is empty.
 
 `cmd/bot sign-in-code` prints a one-time code for this server and exits. It
 takes `--user-id`, the account to sign in to. See
@@ -70,7 +74,7 @@ takes `--user-id`, the account to sign in to. See
 
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|
-| `--mcp-enabled` | `MCP_ENABLED` | `false` | both | Lets signed-in learners create tokens on the **AI assistants** page, and serves `/mcp`, where an assistant holding one reads that learner's progress. Assistants cannot change progress; a learner can let one suggest sentence cards that wait for them in the mistakes notebook. Guests never get a token, and a learner taken off `ALLOWED_TELEGRAM_IDS` loses access at once. Expose `/mcp` through your reverse proxy for assistants outside your network. |
+| `--mcp-enabled` | `MCP_ENABLED` | `false` | both | Lets signed-in learners create tokens on the **AI assistants** page, and serves `/mcp`, where an assistant holding one reads that learner's progress. Assistants cannot change progress; a learner can let one suggest sentence cards that wait for them in the mistakes notebook. Guests never get a token, and a learner taken off `ALLOWED_USER_IDS` loses access at once. Expose `/mcp` through your reverse proxy for assistants outside your network. |
 | `--public-url` | `PUBLIC_URL` | | both | Address learners reach the server at, such as `https://nihongo.example.com`: HTTPS with no path, or `http://localhost` for local testing. With `--mcp-enabled`, it turns on OAuth so apps like Claude and ChatGPT can connect by signing in instead of pasting a token. Expose `/mcp`, `/oauth/` and `/.well-known/oauth-*` through your reverse proxy. Empty leaves personal tokens as the only way in. |
 | `--mcp-oauth-client-hosts` | `MCP_OAUTH_CLIENT_HOSTS` | `claude.ai,chatgpt.com,openai.com` | both | Comma-separated hosts whose apps may sign in with OAuth. An app names itself with the URL of its client metadata document, and only URLs on these hosts are fetched, as are the public keys of apps that sign their token requests. `*` allows any public host; the consent page still shows the app's host. |
 

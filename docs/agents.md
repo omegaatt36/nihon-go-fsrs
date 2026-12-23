@@ -93,7 +93,7 @@ itself, with its name, scope, the app's host and when it was created and last
 used. Each waiting suggestion is stored with the name of the assistant that
 made it until the learner adds or dismisses it.
 Sign-in codes live in memory for one minute. Access tokens from sign-in last
-one hour. A learner taken off `ALLOWED_TELEGRAM_IDS` loses access at once, and
+one hour. A learner taken off `ALLOWED_USER_IDS` loses access at once, and
 guests never get access.
 
 What an assistant reads, including textbook and lesson titles and the words

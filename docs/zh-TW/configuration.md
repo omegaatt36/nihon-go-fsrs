@@ -16,7 +16,7 @@
 | `--data-dir` | `NIHONGO_DATA_DIR` | | 兩者 | 選用的[資料包](data-pack.md)資料夾，啟動時讀取一次。 |
 | `--audio-dir` | `NIHONGO_AUDIO_DIR` | | 兩者 | 放 mp3 音檔的資料夾，在 `/ui/static/audio/` 底下提供。留空時，音檔請求會回傳 404，app 改用瀏覽器語音合成。 |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | 兩者 | 放[課本](courses.md)檔案的資料夾，每次啟動時匯入。留空就關閉。 |
-| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | 兩者 | 匯入的課本屬於哪個帳號。`cmd/bot` 預設用 `ADMIN_TELEGRAM_ID`，`cmd/web --dev-mode` 預設用 `DEV_USER_ID`。 |
+| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | | 兩者 | 匯入的課本屬於哪個帳號。`cmd/bot` 預設用 `ADMIN_USER_ID`，`cmd/web --dev-mode` 預設用 `DEV_USER_ID`。 |
 | `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | 兩者 | 用 `X-Forwarded-For` 的最後一筆位址計算用戶端的頻率限制。只有放在會設定這個標頭的反向代理後面時才能開啟。 |
 
 `TZ` 只能用環境變數指定。瀏覽器還沒回報時區的學習者，會用它決定一天從什麼時候開始算。沒有設定時，會使用主機 `/etc/localtime` 連結到的時區；如果看不出時區名稱，就用 UTC。
@@ -42,14 +42,16 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 |---|---|---|---|---|
 | `--bot-token` | `BOT_TOKEN` | | 兩者 | Telegram bot 的 token。在 `cmd/bot` 裡設定後也會啟動 bot，留空則只執行網頁 app，學習者用[一次性登入碼](self-hosting.md#一次性登入碼)登入。在 `cmd/web` 裡只用來驗證 Mini App 的登入。 |
 | `--web-app-url` | `WEB_APP_URL` | | bot | app 的公開 HTTPS 網址，要包含 `/ui/`。設定 `BOT_TOKEN` 時必填。 |
-| `--allowed-telegram-ids` | `ALLOWED_TELEGRAM_IDS` | | 兩者 | 可以登入的 Telegram ID，用逗號分隔。設定之後，音檔也要登入才能取得，已登入的學習者可以使用 AI 功能。留空表示任何人都能使用，包括訪客。 |
-| `--admin-telegram-id` | `ADMIN_TELEGRAM_ID` | | bot | 可以使用管理功能和 AI 功能的帳號。留空或格式錯誤時，管理功能維持關閉。 |
-| `--local-user-id` | `LOCAL_USER_ID` | | 兩者 | 讓每個訪客按一下就登入這個帳號，不需要 Telegram。`0` 表示關閉。連得到伺服器的人都進得去，所以請綁在 localhost，或在前面加上你自己的登入機制。有設定 `ALLOWED_TELEGRAM_IDS` 時，這個 ID 必須在名單上。 |
+| `--allowed-user-ids` | `ALLOWED_USER_IDS`、`ALLOWED_TELEGRAM_IDS`，別名 `--allowed-telegram-ids` | | 兩者 | 可以登入的帳號 ID，用逗號分隔。設定之後，音檔也要登入才能取得，已登入的學習者可以使用 AI 功能。留空表示任何人都能使用，包括訪客。 |
+| `--admin-user-id` | `ADMIN_USER_ID`、`ADMIN_TELEGRAM_ID`，別名 `--admin-telegram-id` | | bot | 可以使用管理功能和 AI 功能的帳號。留空或格式錯誤時，管理功能維持關閉。 |
+| `--local-user-id` | `LOCAL_USER_ID` | | 兩者 | 讓每個訪客按一下就登入這個帳號，不需要 Telegram。`0` 表示關閉。連得到伺服器的人都進得去，所以請綁在 localhost，或在前面加上你自己的登入機制。有設定 `ALLOWED_USER_IDS` 時，這個 ID 必須在名單上。 |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | bot 的語言（`en` 或 `zh-TW`），用於 Telegram 語言不是這兩種的使用者，以及 app 語言設為自動的學習者收到的提醒。 |
 | `--reminder-enabled` | `REMINDER_ENABLED` | `false` | bot | 執行每日提醒。學習者仍然要在 app 的設定裡自己開啟。 |
 | `--verbose` | `VERBOSE` | `false` | bot | 輸出詳細的 Telegram 用戶端日誌。 |
 | `--dev-mode` | `DEV_MODE` | `false` | web | 本機開發用：在終端機印出登入碼（輸入 `otp` 可以再拿一個），並讓開發用的使用者能用 AI 功能。 |
 | `--dev-user-id` | `DEV_USER_ID` | | web | 開發用登入碼對應的帳號。 |
+
+帳號 ID 是正整數。Telegram 帳號的 ID 就是 Telegram 使用者 ID。名稱裡有 `TELEGRAM` 的舊設定照樣能用；新舊都設定時，會用先列出的那一個，就算它是空的。
 
 `cmd/bot sign-in-code` 會印出這台伺服器的一次性登入碼，然後結束。用 `--user-id` 指定要登入的帳號。詳見[自架](self-hosting.md#一次性登入碼)。
 
@@ -57,7 +59,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 
 | 參數 | 環境變數 | 預設值 | 執行檔 | 說明 |
 |---|---|---|---|---|
-| `--mcp-enabled` | `MCP_ENABLED` | `false` | 兩者 | 讓已登入的學習者在 **AI 助理**頁面建立權杖，並提供 `/mcp`，持有權杖的助理可以從這裡讀取該學習者的進度。助理不能更改進度；學習者可以允許助理建議句子卡片，這些建議會在錯誤本裡等學習者決定。訪客一律拿不到權杖，從 `ALLOWED_TELEGRAM_IDS` 移除的學習者會立刻失去存取權。要讓網路外的助理使用，請用反向代理對外開放 `/mcp`。 |
+| `--mcp-enabled` | `MCP_ENABLED` | `false` | 兩者 | 讓已登入的學習者在 **AI 助理**頁面建立權杖，並提供 `/mcp`，持有權杖的助理可以從這裡讀取該學習者的進度。助理不能更改進度；學習者可以允許助理建議句子卡片，這些建議會在錯誤本裡等學習者決定。訪客一律拿不到權杖，從 `ALLOWED_USER_IDS` 移除的學習者會立刻失去存取權。要讓網路外的助理使用，請用反向代理對外開放 `/mcp`。 |
 | `--public-url` | `PUBLIC_URL` | | 兩者 | 學習者連到伺服器的位址，例如 `https://nihongo.example.com`：使用 HTTPS 且不含路徑，本機測試則可以用 `http://localhost`。搭配 `--mcp-enabled` 會開啟 OAuth，Claude 和 ChatGPT 這類 App 就能用登入的方式連接，不必貼上權杖。請用反向代理對外開放 `/mcp`、`/oauth/` 和 `/.well-known/oauth-*`。留空則只能使用個人權杖。 |
 | `--mcp-oauth-client-hosts` | `MCP_OAUTH_CLIENT_HOSTS` | `claude.ai,chatgpt.com,openai.com` | 兩者 | 哪些主機的 App 可以用 OAuth 登入，用逗號分隔。App 用用戶端中繼資料文件的網址表明身分，伺服器只會抓取這些主機上的網址；會簽署權杖請求的 App，公開金鑰也只從這些主機抓取。`*` 表示允許任何公開主機，同意頁面仍然會顯示 App 的主機。 |
 

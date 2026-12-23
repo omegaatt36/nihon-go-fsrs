@@ -26,40 +26,40 @@ import (
 )
 
 var (
-	metricsListen      string
-	botToken           string
-	webAppURL          string
-	uiListen           string
-	allowedTelegramIDs string
-	adminTelegramID    string
-	verbose            bool
-	botLocale          string
-	dbPath             string
-	dataDir            string
-	audioDir           string
-	reminderEnabled    bool
-	geminiAPIKey       string
-	trustForwardedFor  bool
-	geminiLiveModel    string
-	geminiTextModel    string
-	dailyReading       int
-	dailyPronounce     int
-	dailyLive          int
-	dailyExplain       int
-	dailyMnemonic      int
-	dailyRolePlay      int
-	coursesDir         string
-	coursesUserID      int64
-	localUserID        int64
-	mcpEnabled         bool
-	publicURL          string
-	oauthClientHosts   string
+	metricsListen     string
+	botToken          string
+	webAppURL         string
+	uiListen          string
+	allowedUserIDs    string
+	adminUserID       string
+	verbose           bool
+	botLocale         string
+	dbPath            string
+	dataDir           string
+	audioDir          string
+	reminderEnabled   bool
+	geminiAPIKey      string
+	trustForwardedFor bool
+	geminiLiveModel   string
+	geminiTextModel   string
+	dailyReading      int
+	dailyPronounce    int
+	dailyLive         int
+	dailyExplain      int
+	dailyMnemonic     int
+	dailyRolePlay     int
+	coursesDir        string
+	coursesUserID     int64
+	localUserID       int64
+	mcpEnabled        bool
+	publicURL         string
+	oauthClientHosts  string
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
-	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	allowlist := webapp.NewAllowlist(allowedUserIDs)
 	if err := allowlist.ValidateLocalUserID(localUserID); err != nil {
 		return err
 	}
@@ -85,9 +85,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	loginCodes := otp.NewStore(store)
 	// An absent, empty, or malformed admin ID keeps the feature off; no error so a
 	// mis-typed env var never blocks an otherwise working deployment.
-	adminID, adminEnabled := webapp.ParseAdminTelegramID(adminTelegramID)
-	if !adminEnabled && strings.TrimSpace(adminTelegramID) != "" {
-		slog.Warn("ignoring invalid ADMIN_TELEGRAM_ID — admin endpoints stay disabled", "raw", adminTelegramID)
+	adminID, adminEnabled := webapp.ParseAdminUserID(adminUserID)
+	if !adminEnabled && strings.TrimSpace(adminUserID) != "" {
+		slog.Warn("ignoring invalid ADMIN_USER_ID — admin endpoints stay disabled", "raw", adminUserID)
 	}
 	courseOwner := coursesUserID
 	if courseOwner == 0 {
@@ -179,7 +179,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		}
 	}
 	if adminEnabled {
-		params.AdminTelegramID = adminID
+		params.AdminUserID = adminID
 		if reminders != nil {
 			adminReminders := telegrambot.NewReminderAdmin(reminders)
 			params.AdminReminderStatus = adminReminders
@@ -228,16 +228,18 @@ func flags() []cli.Flag {
 			Usage:       "local address the Mini App HTTP server binds to",
 		},
 		&cli.StringFlag{
-			Name:        "allowed-telegram-ids",
-			Sources:     cli.EnvVars("ALLOWED_TELEGRAM_IDS"),
-			Destination: &allowedTelegramIDs,
-			Usage:       "comma-separated Telegram user IDs permitted to use the Mini App; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
+			Name:        "allowed-user-ids",
+			Aliases:     []string{"allowed-telegram-ids"},
+			Sources:     cli.EnvVars("ALLOWED_USER_IDS", "ALLOWED_TELEGRAM_IDS"),
+			Destination: &allowedUserIDs,
+			Usage:       "comma-separated account IDs allowed to sign in, a Telegram ID for a Telegram account; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
 		},
 		&cli.StringFlag{
-			Name:        "admin-telegram-id",
-			Sources:     cli.EnvVars("ADMIN_TELEGRAM_ID"),
-			Destination: &adminTelegramID,
-			Usage:       "Telegram user ID granted access to admin endpoints (empty = admin feature disabled)",
+			Name:        "admin-user-id",
+			Aliases:     []string{"admin-telegram-id"},
+			Sources:     cli.EnvVars("ADMIN_USER_ID", "ADMIN_TELEGRAM_ID"),
+			Destination: &adminUserID,
+			Usage:       "account given access to the admin endpoints (empty = admin feature disabled)",
 		},
 		&cli.BoolFlag{
 			Name:        "verbose",
@@ -349,7 +351,7 @@ func flags() []cli.Flag {
 			Name:        "courses-user-id",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 			Destination: &coursesUserID,
-			Usage:       "Telegram ID that owns the imported courses (default ADMIN_TELEGRAM_ID)",
+			Usage:       "account that owns the imported courses (default ADMIN_USER_ID)",
 		},
 		&cli.Int64Flag{
 			Name:        "local-user-id",

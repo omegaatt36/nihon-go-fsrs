@@ -169,7 +169,7 @@ tasks:
   run-bot:
     deps: [frontend]
     cmds:
-      - go run ./cmd/bot --bot-token={{.BOT_TOKEN}} --web-app-url={{.WEB_APP_URL}} --allowed-telegram-ids={{.ALLOWED_IDS}} {{.CLI_ARGS}}
+      - go run ./cmd/bot --bot-token={{.BOT_TOKEN}} --web-app-url={{.WEB_APP_URL}} --allowed-user-ids={{.ALLOWED_IDS}} {{.CLI_ARGS}}
 
   # Synthesize 五十音 pronunciation clips into --audio-dir/kana/ and write
   # --data-dir/kana-audio.json. Needs ffmpeg and a running VOICEVOX ENGINE

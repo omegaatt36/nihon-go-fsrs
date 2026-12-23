@@ -53,7 +53,7 @@ func newAdminReminderHandler(t *testing.T, adminID int64, devMode bool, src Admi
 	h, err := newHandler(Params{
 		Quiz:                 practice.NewQuiz(domain.All),
 		Allowlist:            NewAllowlist(""),
-		AdminTelegramID:      adminID,
+		AdminUserID:          adminID,
 		DevMode:              devMode,
 		Sessions:             NewSessionStore(newMemorySessionRepo()),
 		AdminReminderStatus:  src,

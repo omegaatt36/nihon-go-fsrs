@@ -10,23 +10,23 @@
   "self-hosting": {
     "self-hosting": "dd4d95f705f4",
     "which-binary": "6e1467d36ac0",
-    "who-can-sign-in": "d28e744d5c6c",
-    "one-time-codes": "74d25276e7b3",
-    "running-without-telegram": "e8fc705c154c",
-    "running-with-telegram": "4c20f88c522a",
-    "admin": "aed61c82e9ec",
+    "who-can-sign-in": "deb9d12dcca7",
+    "one-time-codes": "fb3ebe1ebc62",
+    "running-without-telegram": "57fef38a9f6d",
+    "running-with-telegram": "4f9dbc54c1fd",
+    "admin": "1608464ca160",
     "reminders": "a6728f40a7f5",
-    "ai-features": "83fb27ab9423",
+    "ai-features": "6e62808e9d50",
     "storage": "21cfda72ad6f",
     "backups": "a7a79e0afa20",
-    "container-example": "ede9ac06cc90"
+    "container-example": "723c029c2baa"
   },
   "configuration": {
     "configuration": "b64ea5b2c33a",
-    "server-and-storage": "e73a678a7a3c",
+    "server-and-storage": "acee427a75bc",
     "prometheus-metrics": "90b60811289d",
-    "sign-in-and-telegram": "45c1c1c7122b",
-    "ai-assistants": "05a96caa480b",
+    "sign-in-and-telegram": "30abf8459003",
+    "ai-assistants": "dd35fa42b686",
     "ai-features": "acd27d82e04a",
     "offline-tools": "b3d60a31da5c"
   },
@@ -57,7 +57,7 @@
     "suggesting-cards": "62ac02484f5b",
     "connecting-an-app-with-sign-in": "1de3f01f6808",
     "connecting-a-tool-with-a-personal-token": "06b6be67a28b",
-    "what-the-server-keeps": "d3ad27d4fe18"
+    "what-the-server-keeps": "04ed5bea1573"
   },
   "courses": {
     "textbook-courses": "f6ee5f418425",

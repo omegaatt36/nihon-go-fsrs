@@ -33,7 +33,7 @@ In scope:
 Out of scope:
 
 - `LOCAL_USER_ID` signing in everyone who can reach the port, and empty
-  `ALLOWED_TELEGRAM_IDS` allowing guests: both are documented behaviour, so
+  `ALLOWED_USER_IDS` allowing guests: both are documented behaviour, so
   keep a personal server bound to `127.0.0.1` and set the allowlist
 - Problems that need an attacker to control the server's own `--data-dir`,
   environment or flags

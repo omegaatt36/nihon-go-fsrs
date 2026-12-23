@@ -17,11 +17,11 @@ func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devM
 		allowlist = NewAllowlist("777")
 	}
 	h, err := newHandler(Params{
-		Quiz:            practice.NewQuiz(domain.All),
-		Allowlist:       allowlist,
-		AdminTelegramID: adminID,
-		DevMode:         devMode,
-		Sessions:        NewSessionStore(newMemorySessionRepo()),
+		Quiz:        practice.NewQuiz(domain.All),
+		Allowlist:   allowlist,
+		AdminUserID: adminID,
+		DevMode:     devMode,
+		Sessions:    NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -202,7 +202,7 @@ func TestRequireAdminInitDataFallbackRejectsTampered(t *testing.T) {
 	}
 }
 
-func TestParseAdminTelegramID(t *testing.T) {
+func TestParseAdminUserID(t *testing.T) {
 	cases := []struct {
 		raw         string
 		wantID      int64
@@ -217,9 +217,9 @@ func TestParseAdminTelegramID(t *testing.T) {
 		{" 999 ", 999, true},
 	}
 	for _, tc := range cases {
-		id, enabled := ParseAdminTelegramID(tc.raw)
+		id, enabled := ParseAdminUserID(tc.raw)
 		if id != tc.wantID || enabled != tc.wantEnabled {
-			t.Errorf("ParseAdminTelegramID(%q) = (%d, %v), want (%d, %v)", tc.raw, id, enabled, tc.wantID, tc.wantEnabled)
+			t.Errorf("ParseAdminUserID(%q) = (%d, %v), want (%d, %v)", tc.raw, id, enabled, tc.wantID, tc.wantEnabled)
 		}
 	}
 }
@@ -228,11 +228,11 @@ func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
 	// The warn itself is a log side effect; this test pins that construction
 	// succeeds and the handler stores the combination correctly.
 	h, err := newHandler(Params{
-		Quiz:            practice.NewQuiz(domain.All),
-		Allowlist:       NewAllowlist(""),
-		AdminTelegramID: 42,
-		DevMode:         true,
-		Sessions:        NewSessionStore(newMemorySessionRepo()),
+		Quiz:        practice.NewQuiz(domain.All),
+		Allowlist:   NewAllowlist(""),
+		AdminUserID: 42,
+		DevMode:     true,
+		Sessions:    NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
