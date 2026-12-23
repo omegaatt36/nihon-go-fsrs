@@ -1,6 +1,10 @@
 package webapp
 
-import "net/http"
+import (
+	"net/http"
+	"slices"
+	"strings"
+)
 
 // aboutCredit names one piece of software or content the app is built on.
 type aboutCredit struct {
@@ -47,6 +51,9 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 		AudioPackAttribution: h.audioPackAttribution,
 		AudioPackClips:       h.audioPackClips,
 	}
+	if _, signedIn := h.sessionUserID(r); !signedIn && !h.access.Unrestricted() {
+		view.PackFiles = publicPackFiles(view.PackFiles)
+	}
 	if view.PackFiles == nil {
 		view.PackFiles = []string{}
 	}
@@ -65,4 +72,20 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	if err := h.render(w, r, "about", view); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load about page")
 	}
+}
+
+// publicPackFiles folds the pack's grammar files into one entry for visitors
+// of a server that is not open to them. Every other file has a fixed name, but
+// the operator names those, perhaps after a textbook.
+func publicPackFiles(files []string) []string {
+	var public []string
+	for _, name := range files {
+		if strings.HasPrefix(name, "grammar/") {
+			name = "grammar/*.json"
+		}
+		if !slices.Contains(public, name) {
+			public = append(public, name)
+		}
+	}
+	return public
 }

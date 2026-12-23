@@ -516,6 +516,48 @@ func TestOnlyListedRoutesAnswerWithoutAnAccount(t *testing.T) {
 	}
 }
 
+func TestVisitorsDoNotSeeGrammarFileNames(t *testing.T) {
+	s := newJoinSite(t)
+	files := func(browser *http.Client) []string {
+		resp, err := browser.Get(s.url + "/ui/api/about")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var envelope struct {
+			Data aboutView `json:"data"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Data.PackFiles
+	}
+	if got := files(s.browser(t, 0)); !slices.Equal(got, []string{"words.json", "grammar/*.json"}) {
+		t.Errorf("a visitor sees %q", got)
+	}
+	if got := files(s.browser(t, testMemberID)); len(got) != 3 {
+		t.Errorf("a member sees %q", got)
+	}
+}
+
+func TestResponsesLimitFraming(t *testing.T) {
+	s := newJoinSite(t)
+	for path, want := range map[string]string{
+		"/ui/":             "frame-ancestors 'self' https://*.telegram.org",
+		"/ui/api/admin":    "frame-ancestors 'self' https://*.telegram.org",
+		oauthAuthorizePath: "frame-ancestors 'none'",
+	} {
+		resp, err := s.browser(t, 0).Get(s.url + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := resp.Header.Get("Content-Security-Policy"); !strings.Contains(got, want) || resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: policy %q, want %q and nosniff", path, got, want)
+		}
+	}
+}
+
 // Log watchers such as CrowdSec parse these lines, and nothing in them may
 // identify a person beyond the address.
 func TestSecurityLog(t *testing.T) {
