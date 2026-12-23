@@ -28,6 +28,10 @@
     <button class="btn primary block" disabled={app.pending} onclick={() => app.signInLocally()}>{app.t('login.localButton')}</button>
     <p class="hint center">{app.t('login.localNote')}</p>
   {/if}
+  {#if app.config?.ExternalSignIn && !app.inTelegram}
+    <button class="btn block" class:primary={!app.config.LocalSignIn} disabled={app.pending} onclick={() => app.openProvider(false)}>{app.t('login.externalButton', { provider: app.config.ExternalSignIn })}</button>
+    <p class="hint center">{app.t('login.externalNote')}</p>
+  {/if}
   {#if app.config?.CodeSignIn}
     <form class="card" onsubmit={submit}>
       <label class="field">{app.t('login.otpLabel')}
@@ -38,7 +42,7 @@
       <button class="btn primary block" disabled={app.pending}>{app.t('login.submit')}</button>
     </form>
   {/if}
-  {#if !app.config?.LocalSignIn && !app.config?.CodeSignIn && !app.config?.AllowGuest}
+  {#if !app.config?.LocalSignIn && !app.config?.CodeSignIn && !app.config?.ExternalSignIn && !app.config?.AllowGuest}
     <p class="notice bad" role="alert">{app.t('login.noMethod')}</p>
   {/if}
   {#if app.config?.AllowGuest && !app.config?.LocalSignIn}

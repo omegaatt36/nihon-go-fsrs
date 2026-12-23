@@ -38,6 +38,8 @@ type Handler struct {
 	cookieName   string
 	otp          *otp.Store
 	botSignIn    bool
+	external     *ExternalSignIn
+	identities   IdentityRepository
 	localUserID  int64
 	audio        *audioHandler
 	adminStatus  AdminReminderStatusSource
@@ -143,6 +145,10 @@ type Params struct {
 	SessionCookieName string
 	// TrustForwardedFor keys rate limits on X-Forwarded-For; enable only behind a reverse proxy.
 	TrustForwardedFor bool
+	// External signs learners in with an OpenID Connect provider; nil turns
+	// it off. Identities keeps which learner linked which sign-in there.
+	External   *ExternalSignIn
+	Identities IdentityRepository
 	// OTP signs learners in with one-time codes; nil turns codes off.
 	OTP *otp.Store
 	// BotSignIn says the Telegram bot hands out codes too, so the sign-in page
@@ -354,6 +360,8 @@ func newHandler(p Params) (*Handler, error) {
 		cookieName:           p.SessionCookieName,
 		otp:                  p.OTP,
 		botSignIn:            p.BotSignIn,
+		external:             p.External,
+		identities:           p.Identities,
 		localUserID:          p.LocalUserID,
 		audio:                newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
 		adminStatus:          p.AdminReminderStatus,

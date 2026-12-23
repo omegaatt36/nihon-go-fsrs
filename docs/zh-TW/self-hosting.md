@@ -17,6 +17,7 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 |---|---|
 | `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。 |
 | 不用設定 | 拿到[一次性登入碼](#一次性登入碼)的人，登入產生那組登入碼的帳號。 |
+| 有設定 `OIDC_CLIENT_ID` | 另外加上已經連結 [Google 帳號](#用-google-登入)（或其他登入服務的帳號）的學習者。 |
 | `BOT_TOKEN` 和 `WEB_APP_URL` | 另外加上 Telegram 使用者，可以在 Mini App 裡登入。bot 的 `/otp` 指令也會給登入碼。 |
 | 有設定 `ALLOWED_USER_IDS` | 只有名單上的帳號 ID，不論用哪種方式登入都一樣。 |
 | `ALLOWED_USER_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
@@ -36,6 +37,22 @@ docker exec <container> /nihon-go-fsrs sign-in-code
 ```
 
 指令會打開和伺服器相同的 `DB_PATH`，伺服器不用停止。登入碼對應的帳號依序是 `ADMIN_USER_ID`、`LOCAL_USER_ID`，都沒有設定時就是唯一的那個帳號；有好幾個帳號時，請加上 `--user-id=<id>`。伺服器還沒有任何帳號時，會使用帳號 1。每個用戶端每分鐘最多可以嘗試 30 次登入碼。
+
+### 用 Google 登入
+
+這項功能預設關閉，要先在 Google 建立你自己的用戶端。
+
+1. 在 Google Cloud 主控台打開 [Google Auth Platform](https://console.cloud.google.com/auth/clients)，如果要求填寫 **Branding**，先填好。
+2. 建立類型為 **Web application** 的用戶端。在 **Authorized redirect URIs** 加入你的公開網址，後面接上 `/ui/auth/callback`，例如 `https://nihongo.example.com/ui/auth/callback`，必須一字不差。
+3. 把 `PUBLIC_URL` 設成公開網址，例如 `https://nihongo.example.com`，再把 `OIDC_CLIENT_ID` 和 `OIDC_CLIENT_SECRET` 設成 Google 給你的值。
+
+app 只向 Google 要求帳號的識別碼和電子郵件地址，所以不需要通過 Google 的應用程式驗證，也不用列出測試使用者。
+
+光有 Google 帳號還不能登入。學習者要先用其他方式登入，再到「設定 > 已登入的裝置」連結。沒有人連結的帳號會被拒絕，允許名單也照樣適用。在 Telegram 裡不會出現這個按鈕，因為 Google 不允許在那裡登入。
+
+其他 OpenID Connect 登入服務也可以用，把 `OIDC_ISSUER` 設成它的位址就行。
+
+### 訪客
 
 訪客的登入狀態保留 7 天，之後訪客的進度會清除，也不能轉移到帳號。每個用戶端建立新訪客的頻率有上限。
 

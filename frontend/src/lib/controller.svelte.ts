@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
 import { APIError, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
 import { Player, kanaSpeech, type AudioState } from './audio.ts';
-import { authResponse, embeddedHeader, signInHeaders } from './auth.ts';
+import { authResponse, embeddedHeader, signInHeaders, takeSignInError } from './auth.ts';
 import {
   type Locale,
   type LocalePref,
@@ -271,7 +271,9 @@ class App {
         this.preferenceSync.detach();
         if (context.initData && location.pathname !== ABOUT) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
       }
+      const refusal = takeSignInError();
       await this.loadLocation();
+      if (refusal && !this.loggedIn && generation === this.accountGeneration) this.error = this.t(refusal);
     } catch {
       if (generation !== this.accountGeneration) return;
       this.error = this.t('error.auth.boot');
@@ -289,6 +291,28 @@ class App {
 
   signInLocally(): Promise<void> {
     return this.signIn('/ui/api/auth?local=true', {});
+  }
+
+  /**
+   * Leaves for the outside provider's page, to sign in or to link it to this
+   * account. The provider sends the browser back, which opens the app again.
+   */
+  async openProvider(link: boolean): Promise<void> {
+    if (this.pending) return;
+    this.pending = true;
+    this.error = '';
+    try {
+      const response = await fetch('/ui/api/auth/oidc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link }),
+      });
+      if (!response.ok) throw new Error(`external sign-in answered ${response.status}`);
+      location.assign((await response.json()).url);
+    } catch {
+      this.error = this.t('error.external.failed');
+    }
+    this.pending = false;
   }
 
   private async signIn(url: string, { headers = {}, body, failure = this.t('error.auth.failed') }: { headers?: Record<string, string>; body?: object; failure?: string }): Promise<void> {

@@ -61,6 +61,10 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 | `--verbose` | `VERBOSE` | `false` | bot | Verbose Telegram client logging. |
 | `--dev-mode` | `DEV_MODE` | `false` | web | Local development: prints a sign-in code in the terminal (type `otp` for another) and gives the dev user the AI features. |
 | `--dev-user-id` | `DEV_USER_ID` | | web | Account the dev sign-in code is for. |
+| `--oidc-client-id` | `OIDC_CLIENT_ID` | | both | Client ID from Google or another OpenID Connect provider. Learners can then link that account and [sign in with it](self-hosting.md#sign-in-with-google). Needs `PUBLIC_URL`. Empty turns it off. |
+| `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | both | Client secret that goes with it. |
+| `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | both | The provider the client belongs to. |
+| `--oidc-name` | `OIDC_NAME` | | both | Provider name on the button. Defaults to Google, or the issuer's host for another provider. |
 
 An account ID is a positive number. A Telegram account's ID is the Telegram
 user ID. The older names with `TELEGRAM` still work; when both are set, the

@@ -34,9 +34,19 @@ const (
 )
 
 // MCPResource checks a deployment's public URL and returns the URL of its MCP
-// endpoint, the resource OAuth tokens are issued for. The URL must be HTTPS,
-// or plain HTTP on a loopback host for local testing, and have no path.
+// endpoint, the resource OAuth tokens are issued for.
 func MCPResource(publicURL string) (string, error) {
+	origin, err := publicOrigin(publicURL)
+	if err != nil {
+		return "", err
+	}
+	return origin + mcpPath, nil
+}
+
+// publicOrigin returns a deployment's public URL without a trailing slash. It
+// must be HTTPS, or plain HTTP on a loopback host for local testing, and have
+// no path.
+func publicOrigin(publicURL string) (string, error) {
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", fmt.Errorf("public URL %q must be an absolute URL with no query", publicURL)
@@ -47,7 +57,7 @@ func MCPResource(publicURL string) (string, error) {
 	if u.Path != "" && u.Path != "/" {
 		return "", fmt.Errorf("public URL %q must not have a path", publicURL)
 	}
-	return u.Scheme + "://" + u.Host + mcpPath, nil
+	return u.Scheme + "://" + u.Host, nil
 }
 
 // oauthServer lets AI apps sign in to the MCP endpoint on a learner's behalf.
