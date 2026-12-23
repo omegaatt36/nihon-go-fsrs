@@ -183,6 +183,9 @@ same rule as the lesson milestone. A lesson with some of its words mastered or
 marked known fills up with them; the others wait. The book's current lesson
 is outlined.
 
+Tap a cell to open the textbook on that lesson. The current lesson stays where
+it is until you set another one.
+
 ## Lesson dialogue
 
 A lesson with a `dialogue` shows it on its page in **My Textbooks**, each line

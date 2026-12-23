@@ -19,6 +19,13 @@
     if (data.Imported && !app.prefs.focus && app.homeTrack) app.setPrefs({ focus: app.homeTrack });
   });
 
+  const summaries: Record<number, HTMLElement | undefined> = $state({});
+  $effect(() => {
+    const opened = summaries[data.OpenLesson];
+    opened?.focus({ preventScroll: true });
+    opened?.scrollIntoView({ block: 'start' });
+  });
+
   function useCourse(): void {
     app.setPrefs({ focus: `course:${data.ID}` });
     void app.go('/ui/home');
@@ -91,8 +98,8 @@
 </section>
 
 {#each lessons as lesson}
-  <details class="card lesson" open={lesson.Number === data.CurrentLesson}>
-    <summary>
+  <details class="card lesson" open={lesson.Number === (data.OpenLesson || data.CurrentLesson)}>
+    <summary bind:this={summaries[lesson.Number]}>
       <strong>{lessonName(lesson.Number, lesson.Title)}</strong>
       <small class="muted">{app.t('course.lessonMastered', { learned: lesson.Learned, matched: lesson.Matched })}{#if lesson.CanDo.Sentences}{app.t('course.lessonUnderstood', { understood: lesson.CanDo.Understood, sentences: lesson.CanDo.Sentences })}{/if}{#if lesson.Words > lesson.Matched}{app.t('course.lessonUnmatchedCount', { count: lesson.Words - lesson.Matched })}{/if}</small>
       {#if lesson.CanDo.Done}<span class="chip good">✓ {app.t('course.lessonDone')}</span>{:else if lesson.Check?.Passed}<span class="chip good">✓ {app.t('course.lessonCheckPassed')}</span>{/if}
@@ -184,6 +191,7 @@
 <button class="btn block danger" disabled={app.pending} onclick={() => app.deleteCourse(data.ID, data.Title)}>{app.t('course.delete')}</button>
 
 <style>
+  .lesson > summary { scroll-margin-top: calc(var(--inset-top) + var(--space-3)); }
   .entry-audio { text-align: right; vertical-align: top; }
   /* Part of speech and drill notes read as tags beside the meaning, not as more of it. */
   .entry-tag { margin-inline-start: .5em; padding: 0 .35em; border: 1px solid var(--line); border-radius: .3em; white-space: nowrap; }

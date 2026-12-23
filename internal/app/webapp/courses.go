@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -106,8 +107,11 @@ type courseView struct {
 	ID            int64
 	Title         string
 	CurrentLesson int
-	Lessons       []courseLessonView
-	Imported      *courseImportView
+	// OpenLesson is the lesson the link named, such as a cell of the textbook
+	// map; 0 opens the page on the current lesson.
+	OpenLesson int
+	Lessons    []courseLessonView
+	Imported   *courseImportView
 	// RolePlay is true when the learner can replay the current lesson's
 	// dialogue with the AI partner.
 	RolePlay bool
@@ -319,7 +323,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	marks := h.scheduler.MarksFor(r.Context(), userID)
 	knowsWord := progress.Words{Learned: learned, Marks: marks}.IsLearned
 	knowsSentence := h.learnedSentences(r.Context(), userID)
-	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported, RolePlay: h.aiAvailable(r.Context(), userID, domain.AIRolePlay)}
+	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, OpenLesson: linkedLesson(r, c), Imported: imported, RolePlay: h.aiAvailable(r.Context(), userID, domain.AIRolePlay)}
 	var askable func(string) bool
 	checks := h.lessonChecksFor(r.Context(), userID, c.ID)
 	if h.lessonChecks != nil {
@@ -370,6 +374,16 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	if err := h.render(w, r, "course", v); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render course", "error", err)
 	}
+}
+
+// linkedLesson is the lesson of c that the page's address names, 0 when it
+// names none or one the book does not have.
+func linkedLesson(r *http.Request, c course.Course) int {
+	number, err := strconv.Atoi(r.URL.Query().Get("lesson"))
+	if err != nil || !slices.ContainsFunc(c.Lessons, func(l course.Lesson) bool { return l.Number == number }) {
+		return 0
+	}
+	return number
 }
 
 func (h *Handler) handleCourseCurrent(w http.ResponseWriter, r *http.Request) {

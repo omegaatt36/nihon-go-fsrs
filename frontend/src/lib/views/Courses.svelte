@@ -50,23 +50,24 @@
 
 <div class="list">
   {#each data.Courses ?? [] as course}
-    <button class="word-row" onclick={() => app.go(`/ui/course?id=${course.ID}`)}>
-      <span class="word-main"><strong>{course.Title}</strong></span>
-      <span class="word-meta">
+    <div class="book">
+      <button class="book-link" onclick={() => app.go(`/ui/course?id=${course.ID}`)}>
+        <span class="word-main"><strong>{course.Title}</strong></span>
         <small class="muted">{app.t('courses.meta', { lessons: course.Lessons, entries: course.Entries, matched: course.Matched, current: course.CurrentLesson })}</small>
-      </span>
+        {#if course.Map?.length}<small class="map-head">{app.t('courses.map.summary', { done: course.Done, total: course.Map.length })}</small>{/if}
+      </button>
       {#if course.Map?.length}
-        <span class="map-head"><small>{app.t('courses.map.summary', { done: course.Done, total: course.Map.length })}</small></span>
-        <span class="map" role="list" aria-label={app.t('courses.map.aria', { title: course.Title })}>
+        <div class="map" role="group" aria-label={app.t('courses.map.aria', { title: course.Title })}>
           {#each course.Map as cell}
-            <span role="listitem" class="cell {cell.State}" class:current={cell.Current}
+            <button class="cell {cell.State}" class:current={cell.Current}
+              onclick={() => app.go(`/ui/course?id=${course.ID}&lesson=${cell.Number}`)}
               style:--known={cell.Words ? cell.Known / cell.Words : 0}
               aria-label={app.t('courses.map.cell', { lesson: cell.Number, state: app.t(`courses.map.state.${cell.State}` as MessageKey), known: cell.Known, words: cell.Words }) + (cell.Current ? app.t('courses.map.currentSuffix') : '')}
-              title={cell.Title || undefined}>{cell.State === 'done' ? '✓' : cell.Number}</span>
+              title={cell.Title || undefined}>{cell.State === 'done' ? '✓' : cell.Number}</button>
           {/each}
-        </span>
+        </div>
       {/if}
-    </button>
+    </div>
   {:else}
     <p class="muted">{app.t('courses.empty')}</p>
   {/each}
@@ -102,10 +103,12 @@
 </details>
 
 <style>
-  .map-head { display: flex; justify-content: space-between; color: var(--ink-2); }
-  .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr)); gap: var(--space-1); }
-  .cell { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-control); font-size: var(--text-caption); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--surface-2); }
+  .book { border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+  .book-link { display: grid; gap: var(--space-1); width: 100%; min-height: var(--target); padding: var(--space-3) var(--space-4); text-align: left; border: 0; background: transparent; cursor: pointer; }
+  .map-head { color: var(--ink-2); }
+  .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--target), 1fr)); gap: var(--space-1); padding: 0 var(--space-4) var(--space-3); }
+  .cell { padding: 0; border: 0; cursor: pointer; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-control); font-size: var(--text-caption); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--surface-2); }
   .cell.started { background: linear-gradient(to top, var(--accent-soft) calc(var(--known) * 100%), var(--surface-2) 0); color: inherit; }
   .cell.done { background: var(--good-soft); color: var(--good); }
-  .cell.current { outline: 2px solid var(--accent); outline-offset: -2px; color: inherit; }
+  .cell.current:not(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; color: inherit; }
 </style>
