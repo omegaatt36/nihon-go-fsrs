@@ -57,16 +57,17 @@ var oauthPageTemplate = template.Must(template.New("oauth").Parse(`<!doctype htm
 <meta name="referrer" content="no-referrer">
 <title>{{.Title}}</title>
 <style>
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
-body { margin: 0; padding: 2rem 1rem; display: flex; justify-content: center; background: Canvas; color: CanvasText; }
+:root { color-scheme: light dark; --bg: #fffcf0; --ink: #100f0f; --line: #6f6e69; --accent: #205ea6; --accent-ink: #fffcf0; font-family: system-ui, sans-serif; line-height: 1.6; }
+body { margin: 0; padding: 2rem 1rem; display: flex; justify-content: center; background: var(--bg); color: var(--ink); }
 main { max-width: 32rem; width: 100%; }
 h1 { font-size: 1.4rem; margin: 0 0 1rem; }
 p { margin: 0 0 1rem; }
 label { display: flex; gap: .6rem; align-items: flex-start; }
-input[type=checkbox] { margin-top: .35rem; }
+input[type=checkbox] { margin-top: .35rem; accent-color: var(--accent); }
 .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.5rem; }
-button, a.button { font: inherit; padding: .7rem 1.4rem; border-radius: .5rem; border: 1px solid GrayText; background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
-button.primary, a.button { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+button, a.button { font: inherit; padding: .7rem 1.4rem; border-radius: .5rem; border: 1px solid var(--line); background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
+button.primary, a.button { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (prefers-color-scheme: dark) { :root { --bg: #100f0f; --ink: #cecdc3; --line: #878580; --accent: #66a0c8; --accent-ink: #100f0f; } }
 </style>
 </head>
 <body>

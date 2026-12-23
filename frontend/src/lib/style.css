@@ -1,5 +1,8 @@
 /* ───────── Tokens ─────────
-   Washi paper, sumi ink and indigo (藍). Success is matcha, a miss is vermilion.
+   Flexoki (https://stephango.com/flexoki): paper and ink, blue for the next action,
+   green for success and red for a miss. Every color is a Flexoki value. Text uses
+   its 600 or 700 shades in light mode and 300 in dark mode, so that it stays at
+   4.5:1 on every surface; Flexoki's own 400 and 600 accents do not always.
    Dark mode is a class on <html>: Telegram's own scheme decides it inside the
    WebView, the OS setting everywhere else (see telegram.ts). */
 :root {
@@ -10,27 +13,27 @@
   --font: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --font-ja: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', var(--font);
 
-  --bg: #f7f4ee;
-  --surface: #ffffff;
-  --surface-2: #efebe2;
-  --ink: #1d1b17;
-  --ink-2: #5d584d;
-  --line: #ddd6c8;
-  --line-strong: #8c8372;
-  --accent: #2c4a8f;
-  --accent-ink: #ffffff;
-  --accent-soft: #e3e9f6;
-  --good: #2a7347;
-  --good-soft: #e1f0e6;
-  --bad: #b8392b;
-  --bad-soft: #f9e4e0;
+  --bg: #fffcf0;
+  --surface: #f2f0e5;
+  --surface-2: #e6e4d9;
+  --ink: #100f0f;
+  --ink-2: #575653;
+  --line: #cecdc3;
+  --line-strong: #6f6e69;
+  --accent: #205ea6;
+  --accent-ink: #fffcf0;
+  --accent-soft: #e1eceb;
+  --good: #536907;
+  --good-soft: #edeecf;
+  --bad: #af3029;
+  --bad-soft: #ffe1d5;
 
-  --band-0: #c4402f;
-  --band-1: #d9742b;
-  --band-2: #d9a62b;
-  --band-3: #a3b83a;
-  --band-4: #5fa65a;
-  --band-5: #2f7d4f;
+  --band-0: #af3029;
+  --band-1: #cb6120;
+  --band-2: #d0a215;
+  --band-3: #768d21;
+  --band-4: #24837b;
+  --band-5: #1a4f8c;
 
   /* Shared type, spacing and control geometry. Keep the same rhythm in both themes. */
   --text-caption: .8125rem;
@@ -58,27 +61,27 @@
 }
 
 :root.dark {
-  --bg: #14151a;
-  --surface: #1d1f27;
-  --surface-2: #272a35;
-  --ink: #ece9e1;
-  --ink-2: #a39f93;
-  --line: #343846;
-  --line-strong: #727789;
-  --accent: #8fa8e8;
-  --accent-ink: #0f1424;
-  --accent-soft: #232b45;
-  --good: #6fcf97;
-  --good-soft: #1b3326;
-  --bad: #f08a7a;
-  --bad-soft: #3a1f1c;
+  --bg: #100f0f;
+  --surface: #1c1b1a;
+  --surface-2: #282726;
+  --ink: #cecdc3;
+  --ink-2: #9f9d96;
+  --line: #343331;
+  --line-strong: #878580;
+  --accent: #66a0c8;
+  --accent-ink: #100f0f;
+  --accent-soft: #12253b;
+  --good: #a0af54;
+  --good-soft: #252d09;
+  --bad: #e8705f;
+  --bad-soft: #3e1715;
 
-  --band-0: #e0604f;
-  --band-1: #e68a45;
-  --band-2: #e3b545;
-  --band-3: #b3c75a;
-  --band-4: #72b86d;
-  --band-5: #4fa876;
+  --band-0: #d14d41;
+  --band-1: #ec8b49;
+  --band-2: #eccb60;
+  --band-3: #879a39;
+  --band-4: #2f968d;
+  --band-5: #4385be;
   color-scheme: dark;
 }
 
@@ -380,7 +383,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 
 .verdict { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); margin: var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius); }
 .verdict strong { font-size: var(--text-title); }
-.verdict span { font-size: var(--text-caption); opacity: 0.9; }
+.verdict span { font-size: var(--text-caption); }
 .verdict.good { background: var(--good-soft); border-color: var(--good); color: var(--good); }
 .verdict.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
 .verdict.skipped { background: var(--surface-2); border-color: var(--line-strong); border-style: dashed; color: var(--ink); }
