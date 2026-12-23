@@ -33,6 +33,17 @@ Nothing is lost. Each answer is saved as you give it. If you leave a session, yo
 see the summary of what you did. If you close the app, Home offers to go on where
 you stopped, until the end of the day.
 
+## When you want to learn more
+
+New items stop at the [daily limit](rules.md#new-items), five to start with. When
+they are used up, **Learn 5 more today** appears under **Training Focus**, and in
+a drill that has nothing left to ask. It adds five for today only, and you can press
+it again when those are used up. Each one also comes back for review, so take only
+what you have time for.
+
+To learn more every day, raise **New items per day** under **More tools**, in
+**Adjust Daily Plan**.
+
 ## With a textbook
 
 Choose a [textbook you imported](courses.md) under **Training Focus**, and the
