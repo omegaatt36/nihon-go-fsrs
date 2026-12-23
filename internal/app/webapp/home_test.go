@@ -97,17 +97,17 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:            quizzes.Kana,
-		WordQuiz:        quizzes.Word,
-		VerbQuiz:        quizzes.Verb,
-		ParticleQuiz:    quizzes.Particle,
-		ClozeQuiz:       quizzes.Cloze,
-		KanjiQuiz:       quizzes.Kanji,
-		Catalog:         cat,
-		Allowlist:       NewAllowlist(""),
-		DevMode:         true,
-		AdminTelegramID: 42,
-		Sessions:        NewSessionStore(newMemorySessionRepo()),
+		Quiz:         quizzes.Kana,
+		WordQuiz:     quizzes.Word,
+		VerbQuiz:     quizzes.Verb,
+		ParticleQuiz: quizzes.Particle,
+		ClozeQuiz:    quizzes.Cloze,
+		KanjiQuiz:    quizzes.Kanji,
+		Catalog:      cat,
+		Allowlist:    NewAllowlist(""),
+		DevMode:      true,
+		AdminUserID:  42,
+		Sessions:     NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

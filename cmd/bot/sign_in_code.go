@@ -42,8 +42,8 @@ func signInCodeCommand() *cli.Command {
 			if err != nil {
 				return fmt.Errorf("list learners: %w", err)
 			}
-			adminID, _ := webapp.ParseAdminTelegramID(adminTelegramID)
-			account, err := signInAccount(userID, []int64{adminID, localUserID}, webapp.NewAllowlist(allowedTelegramIDs), learners)
+			adminID, _ := webapp.ParseAdminUserID(adminUserID)
+			account, err := signInAccount(userID, []int64{adminID, localUserID}, webapp.NewAllowlist(allowedUserIDs), learners)
 			if err != nil {
 				return err
 			}

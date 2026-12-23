@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// Allowlist gates which Telegram user IDs may use the Mini App. With no IDs
-// configured it is unrestricted and admits every Telegram user.
+// Allowlist gates which accounts may sign in. With no IDs configured it
+// is unrestricted and admits everyone.
 type Allowlist struct {
 	ids          map[int64]struct{}
 	unrestricted bool
 }
 
-// NewAllowlist parses raw as a comma-separated list of Telegram user IDs.
+// NewAllowlist parses raw as a comma-separated list of account IDs.
 // Blank and malformed entries are skipped; an empty result is unrestricted.
 func NewAllowlist(raw string) *Allowlist {
 	raw = strings.TrimSpace(raw)

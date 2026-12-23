@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// ParseAdminTelegramID converts the raw flag/env value into an admin Telegram ID.
+// ParseAdminUserID converts the raw flag/env value into an admin account.
 // Empty, malformed, zero, and negative values disable the admin feature entirely.
-func ParseAdminTelegramID(raw string) (int64, bool) {
+func ParseAdminUserID(raw string) (int64, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return 0, false
@@ -21,7 +21,7 @@ func ParseAdminTelegramID(raw string) (int64, bool) {
 	return id, true
 }
 
-// requireAdmin authorizes the request against the configured admin Telegram ID.
+// requireAdmin authorizes the request against the configured admin account.
 // It writes a 403 response and returns false when denied. A zero adminID means
 // the admin feature is off: every request is denied regardless of identity.
 func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (int64, bool) {

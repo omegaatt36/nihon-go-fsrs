@@ -24,37 +24,37 @@ import (
 )
 
 var (
-	metricsListen      string
-	uiListen           string
-	botToken           string
-	allowedTelegramIDs string
-	devMode            bool
-	dbPath             string
-	dataDir            string
-	audioDir           string
-	devUserID          int64
-	geminiAPIKey       string
-	trustForwardedFor  bool
-	geminiLiveModel    string
-	geminiTextModel    string
-	dailyReading       int
-	dailyPronounce     int
-	dailyLive          int
-	dailyExplain       int
-	dailyMnemonic      int
-	dailyRolePlay      int
-	coursesDir         string
-	coursesUserID      int64
-	localUserID        int64
-	mcpEnabled         bool
-	publicURL          string
-	oauthClientHosts   string
+	metricsListen     string
+	uiListen          string
+	botToken          string
+	allowedUserIDs    string
+	devMode           bool
+	dbPath            string
+	dataDir           string
+	audioDir          string
+	devUserID         int64
+	geminiAPIKey      string
+	trustForwardedFor bool
+	geminiLiveModel   string
+	geminiTextModel   string
+	dailyReading      int
+	dailyPronounce    int
+	dailyLive         int
+	dailyExplain      int
+	dailyMnemonic     int
+	dailyRolePlay     int
+	coursesDir        string
+	coursesUserID     int64
+	localUserID       int64
+	mcpEnabled        bool
+	publicURL         string
+	oauthClientHosts  string
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
-	allowlist := webapp.NewAllowlist(allowedTelegramIDs)
+	allowlist := webapp.NewAllowlist(allowedUserIDs)
 	if err := allowlist.ValidateLocalUserID(localUserID); err != nil {
 		return err
 	}
@@ -174,10 +174,11 @@ func flags() []cli.Flag {
 			Usage:       "Telegram bot token used to validate Mini App initData (optional in dev mode)",
 		},
 		&cli.StringFlag{
-			Name:        "allowed-telegram-ids",
-			Sources:     cli.EnvVars("ALLOWED_TELEGRAM_IDS"),
-			Destination: &allowedTelegramIDs,
-			Usage:       "comma-separated Telegram user IDs permitted to use the Mini App; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
+			Name:        "allowed-user-ids",
+			Aliases:     []string{"allowed-telegram-ids"},
+			Sources:     cli.EnvVars("ALLOWED_USER_IDS", "ALLOWED_TELEGRAM_IDS"),
+			Destination: &allowedUserIDs,
+			Usage:       "comma-separated account IDs allowed to sign in, a Telegram ID for a Telegram account; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
 		},
 		&cli.BoolFlag{
 			Name:        "dev-mode",

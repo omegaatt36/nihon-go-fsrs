@@ -18,8 +18,8 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 | `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。 |
 | 不用設定 | 拿到[一次性登入碼](#一次性登入碼)的人，登入產生那組登入碼的帳號。 |
 | `BOT_TOKEN` 和 `WEB_APP_URL` | 另外加上 Telegram 使用者，可以在 Mini App 裡登入。bot 的 `/otp` 指令也會給登入碼。 |
-| 有設定 `ALLOWED_TELEGRAM_IDS` | 只有名單上的 Telegram ID，不論用哪種方式登入都一樣。 |
-| `ALLOWED_TELEGRAM_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
+| 有設定 `ALLOWED_USER_IDS` | 只有名單上的帳號 ID，不論用哪種方式登入都一樣。 |
+| `ALLOWED_USER_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
 
 瀏覽器或安裝好的 app 登入後，會保持登入到最後一次開啟 app 的 90 天後。學習者可以在「設定 > 已登入的裝置」看到自己的裝置，並逐台登出，馬上生效。從 Telegram 開啟的登入只保留一天，因為每次打開 Mini App，Telegram 都會重新登入。
 
@@ -35,17 +35,17 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 docker exec <container> /nihon-go-fsrs sign-in-code
 ```
 
-指令會打開和伺服器相同的 `DB_PATH`，伺服器不用停止。登入碼對應的帳號依序是 `ADMIN_TELEGRAM_ID`、`LOCAL_USER_ID`，都沒有設定時就是唯一的那個帳號；有好幾個帳號時，請加上 `--user-id=<id>`。伺服器還沒有任何帳號時，會使用帳號 1。每個用戶端每分鐘最多可以嘗試 30 次登入碼。
+指令會打開和伺服器相同的 `DB_PATH`，伺服器不用停止。登入碼對應的帳號依序是 `ADMIN_USER_ID`、`LOCAL_USER_ID`，都沒有設定時就是唯一的那個帳號；有好幾個帳號時，請加上 `--user-id=<id>`。伺服器還沒有任何帳號時，會使用帳號 1。每個用戶端每分鐘最多可以嘗試 30 次登入碼。
 
 訪客的登入狀態保留 7 天，之後訪客的進度會清除，也不能轉移到帳號。每個用戶端建立新訪客的頻率有上限。
 
-同時設定 `LOCAL_USER_ID` 和 `ALLOWED_TELEGRAM_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_TELEGRAM_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。
+同時設定 `LOCAL_USER_ID` 和 `ALLOWED_USER_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_USER_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。
 
 ## 不搭配 Telegram 執行
 
 1. `BOT_TOKEN` 留空，用 HTTPS 提供 app，把反向代理指向 `UI_LISTEN`。瀏覽器只有在 HTTPS 或 `localhost` 上才會保留登入狀態。
 2. 在伺服器上執行 `sign-in-code`，打開 `/ui/` 輸入登入碼。
-3. 把 `ALLOWED_TELEGRAM_IDS` 設成可以使用的帳號 ID，例如 `1`。只有真的要開放訪客使用時才留空。
+3. 把 `ALLOWED_USER_IDS` 設成可以使用的帳號 ID，例如 `1`。只有真的要開放訪客使用時才留空。
 
 要給另一個人自己的帳號，執行 `sign-in-code --user-id=<id>`，填一個還沒有人用的正整數。學習者可以把 app [裝到手機上](features.md#放到主畫面)。
 
@@ -54,8 +54,8 @@ docker exec <container> /nihon-go-fsrs sign-in-code
 1. 用 [@BotFather](https://t.me/BotFather) 建立一個 bot，並保管好它的 token。
 2. 用公開網址以 HTTPS 提供 app，因為 Telegram 只會透過 HTTPS 開啟 Mini App。把反向代理指向 `UI_LISTEN`。
 3. 設定 `BOT_TOKEN`，並把 `WEB_APP_URL` 設成 app 的公開網址，要包含 `/ui/` 路徑，例如 `https://nihongo.example.com/ui/`。
-4. 把 `ALLOWED_TELEGRAM_IDS` 設成可以使用的 Telegram 使用者 ID，用逗號分隔。只有真的要開放訪客使用時才留空。
-5. 需要的話，把 `ADMIN_TELEGRAM_ID` 設成你自己的 ID。
+4. 把 `ALLOWED_USER_IDS` 設成可以使用的 Telegram 使用者 ID，用逗號分隔。只有真的要開放訪客使用時才留空。
+5. 需要的話，把 `ADMIN_USER_ID` 設成你自己的 ID。
 
 bot 收到 `/start` 會回覆一個開啟 Mini App 的按鈕，收到 `/otp` 會給一組從瀏覽器登入用的一次性登入碼。每次啟動時都會更新指令選單。使用者的 Telegram 語言不是英文也不是繁體中文時，bot 會用 `BOT_LOCALE`（`en` 或 `zh-TW`）指定的語言。
 
@@ -65,7 +65,7 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 ### 管理者
 
-`ADMIN_TELEGRAM_ID` 會為這一個帳號開啟管理功能：查看最近的 Live 語音對話紀錄、查看提醒狀態，以及手動傳送提醒。管理者就算沒有允許名單也能使用 AI 功能，Live 對話也沒有每日上限。留空或格式錯誤時，管理功能會維持關閉，只在日誌裡留下紀錄。
+`ADMIN_USER_ID` 會為這一個帳號開啟管理功能：查看最近的 Live 語音對話紀錄、查看提醒狀態，以及手動傳送提醒。管理者就算沒有允許名單也能使用 AI 功能，Live 對話也沒有每日上限。留空或格式錯誤時，管理功能會維持關閉，只在日誌裡留下紀錄。
 
 ### 提醒
 
@@ -73,7 +73,7 @@ Telegram 網頁版會把 Mini App 放在 iframe 裡。請轉送 `X-Nihongo-Embed
 
 ## AI 功能
 
-設定 `GEMINI_API_KEY` 就會開啟。管理者可以使用；設定了 `ALLOWED_TELEGRAM_IDS` 時，已登入的學習者也可以使用；訪客一律不能使用。`cmd/web --dev-mode` 會提供給開發用的使用者。如果是用 `LOCAL_USER_ID` 的個人伺服器，把同一個 ID 也填進 `ALLOWED_TELEGRAM_IDS`（或 `ADMIN_TELEGRAM_ID`）就能使用。每項功能都有每人每日上限，設成 `0` 會關閉那項功能。詳見[功能](features.md#ai-功能)和[隱私與資料流向](privacy.md)。
+設定 `GEMINI_API_KEY` 就會開啟。管理者可以使用；設定了 `ALLOWED_USER_IDS` 時，已登入的學習者也可以使用；訪客一律不能使用。`cmd/web --dev-mode` 會提供給開發用的使用者。如果是用 `LOCAL_USER_ID` 的個人伺服器，把同一個 ID 也填進 `ALLOWED_USER_IDS`（或 `ADMIN_USER_ID`）就能使用。每項功能都有每人每日上限，設成 `0` 會關閉那項功能。詳見[功能](features.md#ai-功能)和[隱私與資料流向](privacy.md)。
 
 ## 資料存放
 
@@ -101,8 +101,8 @@ docker run -d --name nihon-go \
   -p 127.0.0.1:7003:7003 \
   -e BOT_TOKEN=... \
   -e WEB_APP_URL=https://nihongo.example.com/ui/ \
-  -e ALLOWED_TELEGRAM_IDS=123456789 \
-  -e ADMIN_TELEGRAM_ID=123456789 \
+  -e ALLOWED_USER_IDS=123456789 \
+  -e ADMIN_USER_ID=123456789 \
   -e TRUST_FORWARDED_FOR=true \
   -e DB_PATH=/data/nihon-go.db \
   -e NIHONGO_DATA_DIR=/pack -e NIHONGO_AUDIO_DIR=/audio \

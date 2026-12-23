@@ -151,8 +151,8 @@ type Params struct {
 	// LocalUserID signs every visitor into this account with one tap; 0 turns
 	// it off. Anyone who can reach the server gets in, so pair it with a
 	// localhost-only listen address or a sign-in in front of the app.
-	LocalUserID     int64
-	AdminTelegramID int64
+	LocalUserID int64
+	AdminUserID int64
 	// AdminReminder status/trigger are optional; nil disables that side of the
 	// admin page (e.g. reminders off while the feature flag is set).
 	AdminReminderStatus  AdminReminderStatusSource
@@ -348,7 +348,7 @@ func newHandler(p Params) (*Handler, error) {
 		scheduler:            p.Scheduler,
 		botToken:             p.BotToken,
 		allowlist:            p.Allowlist,
-		adminID:              p.AdminTelegramID,
+		adminID:              p.AdminUserID,
 		devMode:              p.DevMode,
 		sessions:             p.Sessions,
 		cookieName:           p.SessionCookieName,
@@ -437,7 +437,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	serveFrontendAssets(mux)
 }
 
-// serveAudio serves clips from NIHONGO_AUDIO_DIR. When ALLOWED_TELEGRAM_IDS
+// serveAudio serves clips from NIHONGO_AUDIO_DIR. When ALLOWED_USER_IDS
 // restricts who may sign in, the clips need a signed-in session too, so a
 // deployment's audio is not open to anyone who guesses a path. An open
 // deployment keeps serving them without one.

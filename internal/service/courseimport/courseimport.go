@@ -107,7 +107,7 @@ func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Ca
 		if strings.TrimSpace(dir) == "" {
 			return
 		}
-		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_TELEGRAM_ID to the Telegram ID that owns the courses", "dir", dir)
+		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_USER_ID to the account that owns the courses", "dir", dir)
 		return
 	}
 	AtStartupFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
