@@ -106,10 +106,16 @@
     {:else if screen.view === 'question' || screen.view === 'result'}<Quiz {screen} />
     {:else if screen.view === 'summary'}<Summary data={screen.data} />
     {:else if screen.view === 'unavailable'}
+      {@const more = screen.reason === 'plan' ? screen.data.More : 0}
       <section class="center">
         <h2>{app.t(`app.unavailable.${screen.reason}.title`)}</h2>
-        <p>{app.t(`app.unavailable.${screen.reason}.body`)}</p>
-        <button class="btn primary" onclick={() => app.go('/ui/home')}>{app.t('app.goHome')}</button>
+        {#if screen.reason === 'plan' && more}
+          <p>{app.t(screen.data.Paused ? 'app.unavailable.plan.bodyPaused' : 'app.unavailable.plan.bodyMore')}</p>
+          <button class="btn block primary" disabled={app.pending} onclick={() => app.learnMoreToday()}>{app.t('home.plan.more', { count: more })}</button>
+        {:else}
+          <p>{app.t(`app.unavailable.${screen.reason}.body`)}</p>
+        {/if}
+        <button class="btn" class:block={more} class:primary={!more} disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('app.goHome')}</button>
       </section>
     {:else if screen.view === 'stats'}<Stats data={screen.data} />
     {:else if screen.view === 'review'}<Review data={screen.data} />

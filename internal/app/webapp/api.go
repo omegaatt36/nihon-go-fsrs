@@ -61,6 +61,7 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/home", h.handleHome)
 	mux.HandleFunc("GET /ui/api/about", h.handleAbout)
 	mux.HandleFunc("POST /ui/api/daily-plan", h.handleDailyPlanSave)
+	mux.HandleFunc("POST /ui/api/daily-plan/more", h.handleDailyPlanMore)
 	mux.HandleFunc("POST /ui/api/progress/reset", h.handleProgressReset)
 	mux.HandleFunc("GET /ui/api/params", h.handleParams)
 	mux.HandleFunc("GET /ui/api/preferences", h.handlePreferences)

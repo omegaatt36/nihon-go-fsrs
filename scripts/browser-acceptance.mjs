@@ -286,14 +286,27 @@ try {
   await clickText('回首頁');
   await waitText('今日學習計畫');
   console.log('PASS mobile home widths, short session entry and its summary');
-  // Later steps open several new-item drills on this fresh account. Lift today's
-  // limit of five so they never reach it, whatever questions the rounds drew.
-  assert.equal(await evaluate(`(async () => {
+  const saveLimit = limit => evaluate(`(async () => {
     const home = await (await fetch('/ui/api/home')).json();
-    const timezone = home.data.Plan.Timezone;
-    const response = await fetch('/ui/api/daily-plan', { method: 'POST', body: new URLSearchParams({ new_limit: '30', timezone }) });
-    return response.status;
-  })()`), 200, 'could not raise the daily new-item limit');
+    const body = new URLSearchParams({ new_limit: '${limit}', timezone: home.data.Plan.Timezone });
+    return (await fetch('/ui/api/daily-plan', { method: 'POST', body })).status;
+  })()`);
+  // The answered kana already reach a limit of 1, whatever the round drew.
+  assert.equal(await saveLimit(1), 200, 'could not lower the daily new-item limit');
+  await goto('/ui/home');
+  await waitText('今天再多學 5 個');
+  await goto('/ui/quiz?kind=adjective');
+  await waitText('今日新項目已達上限');
+  await clickText('今天再多學 5 個');
+  await waitQuestion('我不知道');
+  assert.equal(await evaluate('location.pathname + location.search'), '/ui/quiz?kind=adjective', 'learning more left the drill');
+  await goto('/ui/home');
+  await waitText('訓練主題');
+  assert.ok(!(await text()).includes('今天再多學 5 個'), 'home offered more while today still had room');
+  console.log('PASS learning more once the daily limit is reached');
+  // Later steps open several new-item drills on this fresh account. Lift today's
+  // limit so they never reach it, whatever questions the rounds drew.
+  assert.equal(await saveLimit(30), 200, 'could not raise the daily new-item limit');
 
   await clickText('日文閱讀');
   await waitText('N5 分級短文');

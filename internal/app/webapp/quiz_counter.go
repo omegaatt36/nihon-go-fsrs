@@ -84,7 +84,7 @@ func (h *Handler) handleCounterQuiz(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		h.renderPlanUnavailable(w, r, userID)
 		return
 	}
 	if err := h.render(w, r, "counter_quiz", counterQuestionView(q, group, counterNextHref(group), false)); err != nil {

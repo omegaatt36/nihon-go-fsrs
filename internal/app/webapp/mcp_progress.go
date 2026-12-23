@@ -155,7 +155,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 		{
 			Name:        "get_today",
 			Title:       "Today's study",
-			Description: "What the learner has due today, by drill, plus their streak, today's answers and how many new items today may still bring in. Days follow the learner's own time zone.",
+			Description: "What the learner has due today, by drill, plus their streak, today's answers and how many new items today may still bring in: newItemsPerDay plus extraNewItemsToday, which the learner added for today only, less newItemsToday. Days follow the learner's own time zone.",
 			ReadOnly:    true,
 			Call: progressTool(h, describer, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
 				if err := mcp.DecodeArgs(args, &struct{}{}); err != nil {
@@ -251,6 +251,7 @@ type todayJSON struct {
 	AnsweredToday int            `json:"answeredToday"`
 	CorrectToday  int            `json:"correctToday"`
 	NewPerDay     int            `json:"newItemsPerDay"`
+	ExtraToday    int            `json:"extraNewItemsToday"`
 	NewToday      int            `json:"newItemsToday"`
 }
 
@@ -261,7 +262,7 @@ func todayResult(t progress.Today) todayJSON {
 	}
 	return todayJSON{
 		Day: t.Day, DueByDrill: due, TotalDue: t.TotalDue, ShadowingDue: t.ShadowDue, StreakDays: t.Streak,
-		AnsweredToday: t.Answered, CorrectToday: t.Correct, NewPerDay: t.NewLimit, NewToday: t.Introduced,
+		AnsweredToday: t.Answered, CorrectToday: t.Correct, NewPerDay: t.NewLimit, ExtraToday: t.ExtraToday, NewToday: t.Introduced,
 	}
 }
 

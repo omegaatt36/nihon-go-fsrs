@@ -25,6 +25,7 @@ import {
   type Kind,
   type Labels,
   type OfferedDrill,
+  type PlanUnavailable,
   type Question,
   type QuestionView,
   type ResultView,
@@ -54,13 +55,14 @@ export type Screen =
   | { view: 'restricted'; message: string }
   | { view: 'question'; kind: Kind; typed: boolean; data: Question }
   | { view: 'result'; kind: Kind; typed: boolean; question: Question; data: Result }
-  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'plan' | 'kanji' };
+  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'kanji' }
+  | { view: 'unavailable'; reason: 'plan'; data: PlanUnavailable };
 
 type History = 'push' | 'replace' | 'none';
 
 const HOME = '/ui/home';
 const ABOUT = '/ui/about';
-const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', plan_unavailable: 'plan', kanji_unavailable: 'kanji' } as const;
+const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', kanji_unavailable: 'kanji' } as const;
 
 class App {
   screen = $state.raw<Screen>({ view: 'loading' });
@@ -580,7 +582,9 @@ class App {
     } else if (isResultView(view)) {
       if (previous.view !== 'question') throw new Error('result without a question');
       this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };
-    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'plan_unavailable' || view === 'kanji_unavailable') {
+    } else if (view === 'plan_unavailable') {
+      this.screen = { view: 'unavailable', reason: 'plan', data: envelope.data };
+    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'kanji_unavailable') {
       this.screen = { view: 'unavailable', reason: UNAVAILABLE[view] };
     } else if (view === 'bootstrap') {
       throw new Error('unexpected bootstrap view');
@@ -972,6 +976,29 @@ class App {
     } catch {
       return undefined;
     }
+  }
+
+  /** Opens a few more new items for today, then starts the round the daily limit stopped, or stays on the home screen. */
+  async learnMoreToday(): Promise<void> {
+    if (this.pending) return;
+    const path = '/ui/daily-plan/more';
+    if (this.screen.view !== 'unavailable') {
+      const scroll = window.scrollY;
+      if (await this.post(path)) window.scrollTo(0, scroll);
+      return;
+    }
+    const generation = this.accountGeneration;
+    this.pending = true;
+    this.error = '';
+    try {
+      // The reply is the home screen, which would flash by before the question.
+      await api(path, new URLSearchParams());
+    } catch (err) {
+      if (generation === this.accountGeneration) this.error = userMessage(err, this.locale);
+    }
+    if (generation !== this.accountGeneration) return;
+    this.pending = false;
+    if (!this.error) await this.start(this.sessionHref, 'replace', this.dailyLimit);
   }
 
   // ---- forms and actions ----
