@@ -303,16 +303,11 @@ func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind ItemKind
 	if !s.policy.RolloutDirections[kind][direction] {
 		return true, nil
 	}
-	plan, err := s.store.DailyPlan(ctx, userID, now)
-	if err != nil {
-		return false, fmt.Errorf("load daily plan: %w", err)
-	}
-	loc, err := ParseTimezone(plan.Timezone)
+	local, err := s.learnerTime(ctx, userID, now)
 	if err != nil {
 		return false, err
 	}
-	local := now.In(loc)
-	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc))
+	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location()))
 	if err != nil {
 		return false, fmt.Errorf("load today's answers: %w", err)
 	}
@@ -426,8 +421,10 @@ func (s *Scheduler) randIntN(n int) int {
 // extra practice before the scheduled time cannot graduate a learning step or
 // move a review further away; a miss still triggers relearning. An answer with
 // a request ID needs a store that implements AnswerRecorder, or it returns
-// errors.ErrUnsupported before any write. When another answer changed the
-// card meanwhile, the answer is recomputed, up to maxAnswerAttempts times.
+// errors.ErrUnsupported before any write. The answer also marks a day of
+// practice on the calendar of the learner's daily plan zone. When another
+// answer changed the card meanwhile, the answer is recomputed, up to
+// maxAnswerAttempts times.
 func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind ItemKind, direction, itemKey string, correct bool, mode InputMode, now time.Time, attempt AnswerAttempt) error {
 	if !s.ready() {
 		return nil
@@ -454,12 +451,34 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind ItemKin
 			return err
 		}
 		// A streak failure cannot undo an answer that already committed.
-		if err := s.store.RecordActivityDay(ctx, card.UserID, now); err != nil {
+		if err := s.recordActivityDay(ctx, card.UserID, now); err != nil {
 			slog.WarnContext(ctx, "failed to record an activity day", "user_id", card.UserID, "error", err)
 		}
 		return nil
 	}
 	return fmt.Errorf("record answer after %d attempts: %w", maxAnswerAttempts, ErrStaleProgress)
+}
+
+// recordActivityDay marks the learner active on now's date in their own time
+// zone. Without that zone it keeps now's date as given, since a day that is
+// one off costs the learner less than a missing one.
+func (s *Scheduler) recordActivityDay(ctx context.Context, userID int64, now time.Time) error {
+	local, zoneErr := s.learnerTime(ctx, userID, now)
+	return errors.Join(zoneErr, s.store.RecordActivityDay(ctx, userID, local))
+}
+
+// learnerTime is now in the time zone of the learner's daily plan, or
+// unchanged beside the error when the zone cannot be read.
+func (s *Scheduler) learnerTime(ctx context.Context, userID int64, now time.Time) (time.Time, error) {
+	plan, err := s.store.DailyPlan(ctx, userID, now)
+	if err != nil {
+		return now, fmt.Errorf("load daily plan: %w", err)
+	}
+	loc, err := ParseTimezone(plan.Timezone)
+	if err != nil {
+		return now, err
+	}
+	return now.In(loc), nil
 }
 
 func (s *Scheduler) saveAnswer(ctx context.Context, recorder AnswerRecorder, card Progress, correct bool, mode InputMode, now time.Time, attempt AnswerAttempt, fingerprint string) error {

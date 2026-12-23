@@ -142,3 +142,28 @@ func TestRunOnceAddsTheWeek(t *testing.T) {
 		})
 	}
 }
+
+// streakSpy records the time the week was asked for.
+type streakSpy struct{ now time.Time }
+
+func (s *streakSpy) WeekStreak(_ context.Context, _ int64, now time.Time) (domain.WeekStreak, error) {
+	s.now = now
+	return domain.WeekStreak{}, nil
+}
+
+// Practice days are kept on the learner's calendar, so the week is too: Monday
+// morning in Tokyo is still Sunday where this server runs.
+func TestRunOnceCountsTheLearnersWeek(t *testing.T) {
+	now := time.Date(2026, 8, 30, 23, 0, 0, 0, time.UTC)
+	streak := &streakSpy{}
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 2}}}
+	deps := testDeps([]int64{1}, counter, &senderStub{}, newDedupFake(), now)
+	deps.Settings = &settingsFake{byUser: map[int64]domain.ReminderSettings{1: enabledSettings(8*60, "Asia/Tokyo")}}
+	deps.Streak = streak
+	if err := runOnce(t.Context(), deps, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := streak.now.Format(time.DateTime); got != "2026-08-31 08:00:00" {
+		t.Errorf("week counted at %s, want Monday 08:00 in Tokyo", got)
+	}
+}

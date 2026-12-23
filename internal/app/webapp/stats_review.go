@@ -85,7 +85,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	now := time.Now()
+	now := h.learnerNow(r, userID, time.Now())
 	sections := []statsSectionView{}
 	for _, kind := range h.reviewKinds() {
 		sections = append(sections, h.statsSection(r, userID, kind, kindTitle(kind), now))

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -38,11 +39,19 @@ func (h *Handler) learnerLocalTime(ctx context.Context, userID int64, now time.T
 		slog.WarnContext(ctx, "failed to load daily plan zone", "error", err)
 	}
 	if ok && err == nil {
-		if zone, err := domain.ParseTimezone(plan.Timezone); err == nil {
-			return now.In(zone)
-		}
+		return inPlanZone(plan, now)
 	}
 	return now
+}
+
+// inPlanZone is now in plan's time zone, or unchanged when the zone does not
+// resolve.
+func inPlanZone(plan study.DailyPlan, now time.Time) time.Time {
+	zone, err := domain.ParseTimezone(plan.Timezone)
+	if err != nil {
+		return now
+	}
+	return now.In(zone)
 }
 
 // reserveAIUse takes one call of feature from userID's quota for today. When

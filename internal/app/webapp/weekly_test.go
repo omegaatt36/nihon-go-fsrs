@@ -64,7 +64,7 @@ func TestComebackWordIsTheLongestWaitAfterAMiss(t *testing.T) {
 func TestHomeShowsLastWeekRecapInTheFirstDaysOfAWeek(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	ctx := t.Context()
-	now := time.Now()
+	now := learnerNow(t)
 	monday := domain.WeekStart(now)
 	lastWeek := monday.AddDate(0, 0, -5)
 	if err := store.RecordActivityDay(ctx, 0, lastWeek); err != nil {
