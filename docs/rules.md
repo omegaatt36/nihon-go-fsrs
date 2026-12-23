@@ -17,6 +17,7 @@ read and still hard to hear.
 | What | How many |
 |---|---|
 | New items a day, all drills together | 5, or what you set under **More tools**, from 0 to 100 |
+| **Learn 5 more today** | 5 for that day each time you press it, and the limit stays as it is |
 | Words you know that join Listening → Kanji | 10 a day, not counted as new |
 | Textbook sentences that join listening | 10 a day, not counted as new |
 
