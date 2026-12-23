@@ -179,6 +179,12 @@ var migrationSignInCodes string
 //go:embed migration_identities.sql
 var migrationIdentities string
 
+// migrationPush adds browser notification subscriptions and the choice to get
+// reminders over Telegram.
+//
+//go:embed migration_push.sql
+var migrationPush string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -217,6 +223,7 @@ var migrations = []string{
 	migrationSessionDevices,
 	migrationSignInCodes,
 	migrationIdentities,
+	migrationPush,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

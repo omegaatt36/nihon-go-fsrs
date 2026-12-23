@@ -88,7 +88,7 @@ func TestReminderSettingsGetRendersDefaults(t *testing.T) {
 	h, _ := newReminderTestHandler(t)
 
 	got := reminderView(t, getReminderSettings(t, h), http.StatusOK)
-	if want := (reminderSettingsView{Time: "05:30", Timezone: "Asia/Tokyo"}); got != want {
+	if want := (reminderSettingsView{Time: "05:30", Timezone: "Asia/Tokyo", Telegram: true}); got != want {
 		t.Errorf("defaults = %+v, want %+v", got, want)
 	}
 }
@@ -119,14 +119,14 @@ func TestReminderSettingsGetRendersSavedValues(t *testing.T) {
 func TestReminderSettingsPostValidPersistsAndConfirms(t *testing.T) {
 	h, store := newReminderTestHandler(t)
 	got := reminderView(t, postReminderSettings(t, h, url.Values{"enabled": {"on"}, "time": {"07:15"}, "timezone": {"America/Bogota"}}), http.StatusOK)
-	if want := (reminderSettingsView{Enabled: true, Time: "07:15", Timezone: "America/Bogota", Saved: true}); got != want {
+	if want := (reminderSettingsView{Enabled: true, Time: "07:15", Timezone: "America/Bogota", Saved: true, Telegram: true}); got != want {
 		t.Errorf("confirmation = %+v, want %+v", got, want)
 	}
 	persisted, err := store.Get(t.Context(), 0)
 	if err != nil {
 		t.Fatalf("store.Get: %v", err)
 	}
-	if want := (domain.ReminderSettings{Enabled: true, MinuteOfDay: 7*60 + 15, Timezone: "America/Bogota"}); persisted != want {
+	if want := (domain.ReminderSettings{Enabled: true, MinuteOfDay: 7*60 + 15, Timezone: "America/Bogota", Telegram: true}); persisted != want {
 		t.Fatalf("persisted settings = %+v, want %+v", persisted, want)
 	}
 }

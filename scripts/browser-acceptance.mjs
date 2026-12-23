@@ -913,6 +913,17 @@ try {
     for (const key of await caches.keys()) for (const request of await (await caches.open(key)).keys()) urls.push(new URL(request.url).pathname);
     return urls.length > 1 && urls.every(path => path === '/ui/' || path.startsWith('/ui/_app/immutable/'));
   })()`), 'only the app\'s own files may be stored on the device');
+  await send('Browser.grantPermissions', { origin, permissions: ['notifications'] });
+  const registrations = [];
+  ws.addEventListener('message', ({ data }) => {
+    const { method, params } = JSON.parse(data);
+    if (method === 'ServiceWorker.workerRegistrationUpdated') registrations.push(...params.registrations);
+  });
+  await send('ServiceWorker.enable');
+  await until(() => registrations.length > 0, 'Chrome did not report the service worker');
+  await send('ServiceWorker.deliverPushMessage', { origin, registrationId: registrations[0].registrationId, data: JSON.stringify({ title: '今天有 3 題複習', body: '本週目前 2/7 天。' }) });
+  await until(() => evaluate(`navigator.serviceWorker.ready.then(r => r.getNotifications()).then(list => list.some(n => n.title === '今天有 3 題複習' && n.body === '本週目前 2/7 天。'))`), 'a pushed reminder did not become a notification');
+  console.log('PASS a pushed reminder shows as a notification');
   const stopped = new Promise(resolve => server.once('exit', resolve));
   server.kill();
   await stopped;

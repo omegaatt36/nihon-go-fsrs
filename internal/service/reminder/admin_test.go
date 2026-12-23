@@ -168,7 +168,7 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
-		Sender:   sender,
+		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
@@ -229,11 +229,11 @@ func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 
 func TestReminderAdminListErrorPropagates(t *testing.T) {
 	deps := Deps{
-		Users:  &listerStub{err: errors.New("db down")},
-		Dues:   &counterStub{},
-		Sender: &senderStub{},
-		Dedup:  newDedupFake(),
-		Now:    fixedClock(time.Now()),
+		Users:    &listerStub{err: errors.New("db down")},
+		Dues:     &counterStub{},
+		Telegram: &senderStub{},
+		Dedup:    newDedupFake(),
+		Now:      fixedClock(time.Now()),
 	}
 	admin := NewAdmin(&deps)
 

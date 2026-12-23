@@ -30,9 +30,12 @@ internal/service/datapack     ── loads a Data Pack into a domain.Catalog
 internal/service/courseimport ── imports textbook files at start-up
 internal/service/reading      ── graded passages and RSS feeds with furigana
 core/otp                      ── one-time sign-in codes
+core/webpush                  ── encrypted browser notifications
+core/publicnet                ── HTTP to addresses others chose, public ones only
 core/oidc                     ── sign-in with Google or another OpenID Connect provider
 internal/service/progress     ── where a learner stands: today, textbook lesson, weak items
 internal/service/reminder     ── the daily reminder: who is due, when, and what it says
+internal/service/push         ── browser notifications to the devices that asked for them
 internal/service/accesstoken  ── tokens AI assistants read progress with
 internal/service/oauth        ── OAuth sign-in that hands AI apps those tokens
       │

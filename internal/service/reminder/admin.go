@@ -27,6 +27,7 @@ const (
 	SendReasonNothingDue  = "nothing_due"
 	SendReasonFailed      = "failed"
 	SendReasonDisabled    = "disabled"
+	SendReasonNoChannel   = "no_channel"
 )
 
 // SendOutcome is what came of reminding one learner by hand.
@@ -122,7 +123,7 @@ func (a *Admin) SendUser(ctx context.Context, userID int64) (SendOutcome, error)
 		result.Reason = SendReasonFailed
 		return result, nil
 	}
-	outcome := sendToUser(ctx, *a.deps, userID, local, day)
+	outcome := sendToUser(ctx, *a.deps, userID, settings, local, day)
 	result.TotalDue = outcome.TotalDue
 
 	switch {
@@ -132,6 +133,8 @@ func (a *Admin) SendUser(ctx context.Context, userID int64) (SendOutcome, error)
 		result.Reason = SendReasonAlreadySent
 	case outcome.Skipped == "nothing_due":
 		result.Reason = SendReasonNothingDue
+	case outcome.Skipped == "no_channel":
+		result.Reason = SendReasonNoChannel
 	default:
 		result.Sent = true
 	}
