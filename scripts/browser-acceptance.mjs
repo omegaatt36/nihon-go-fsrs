@@ -828,6 +828,23 @@ try {
   await send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
   console.log('PASS 200% text on home, weak spots and furigana at 320px');
 
+  assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
+  await evaluate('navigator.serviceWorker.ready.then(() => true)');
+  await reload();
+  await until(() => evaluate('!!navigator.serviceWorker.controller'), 'the service worker should control the page');
+  assert.ok(await evaluate(`(async () => {
+    const urls = [];
+    for (const key of await caches.keys()) for (const request of await (await caches.open(key)).keys()) urls.push(new URL(request.url).pathname);
+    return urls.length > 1 && urls.every(path => path === '/ui/' || path.startsWith('/ui/_app/immutable/'));
+  })()`), 'only the app\'s own files may be stored on the device');
+  const stopped = new Promise(resolve => server.once('exit', resolve));
+  server.kill();
+  await stopped;
+  await goto('/ui/stats');
+  await waitText('無法載入應用程式');
+  assert.ok(await evaluate(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('重試'))`), 'an unreachable server should offer a retry');
+  console.log('PASS installable app and its own screen when the server is unreachable');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();

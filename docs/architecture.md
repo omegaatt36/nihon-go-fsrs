@@ -106,6 +106,11 @@ and fails if the committed output differs. Interface strings are in
 it, it loads the Mini App SDK first; in a browser it signs in with a code, a
 local account or as a guest, and contacts no other host to start.
 
+A web app manifest and a service worker (`frontend/src/service-worker/`) make it
+installable. The service worker stores only the build output and the entry page,
+and serves that page only when the server does not answer. It is not registered
+inside Telegram.
+
 ## Toward a reusable core
 
 The long-term plan is to move the language-independent scaffold into its own

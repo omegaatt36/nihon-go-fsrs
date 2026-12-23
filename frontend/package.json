@@ -11,7 +11,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "check": "svelte-kit sync && svelte-check --tsgo --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsgo --tsconfig ./tsconfig.json && tsc --noEmit -p src/service-worker",
     "build": "vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "precheck": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('.svelte-kit/.svelte-check', { recursive: true, force: true });\""
