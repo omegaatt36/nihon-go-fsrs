@@ -18,7 +18,7 @@ const record = join(root, 'docs/zh-TW/sources.json');
 // side menu. The rest of docs/ is for contributors and stays on GitHub, in English.
 export const groups = {
   start: ['getting-started', 'first-day', 'troubleshooting'],
-  learn: ['features', 'agents'],
+  learn: ['features', 'daily-plan', 'drills', 'reading', 'progress', 'ai', 'agents', 'rules'],
   server: ['self-hosting', 'configuration', 'security', 'privacy'],
   content: ['courses', 'data-pack'],
 };

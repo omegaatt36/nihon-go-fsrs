@@ -49,8 +49,10 @@ summary as `docs.<name>` in `site/locales/`.
   lists, tables, fenced code, links, code, bold, italics and pictures. The build
   fails on anything else instead of showing it wrongly.
 - A picture is `![what it shows](screenshots/name.png)` in a paragraph of its own, and
-  comes from `docs/screenshots/`. `task screenshots` takes the `first-day-*` ones,
-  cut to the part the text is about; copy both languages when the app changes.
+  comes from `docs/screenshots/`. `task screenshots` takes the `first-day-*` and `tour-*`
+  ones, cut to the part the text is about. The numbered dots on the `tour-*` ones are
+  drawn by the script and explained by the numbered list under the picture. Copy
+  both languages when the app changes.
 - The pages follow `main`, so they can describe a change before it is released.
 
 ## Publishing

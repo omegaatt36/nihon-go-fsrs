@@ -1,0 +1,89 @@
+# How practice is counted
+
+The exact numbers behind the drills, the daily plan and the stats, for when you
+want to know why the app did something. You do not need any of this to study.
+
+## When an item comes back
+
+The app uses [FSRS](https://github.com/open-spaced-repetition/free-spaced-repetition-scheduler),
+which estimates when you are about to forget each item and asks it then. It aims
+for you to get 90% of due reviews right.
+
+An item has its own schedule in each direction you practise, so 橋 can be easy to
+read and still hard to hear.
+
+## New items
+
+| What | How many |
+|---|---|
+| New items a day, all drills together | 5, or what you set under **More tools**, from 0 to 100 |
+| Words you know that join Listening → Kanji | 10 a day, not counted as new |
+| Textbook sentences that join listening | 10 a day, not counted as new |
+
+A word you meet in a second direction is not new again. Words you practise while
+catching up on earlier lessons are.
+
+## A short session
+
+| What | How many |
+|---|---|
+| Questions in a session | At most 20, without retries |
+| Reviews while new steps wait | Up to half of the session |
+| The same with 30 or more cards due | Up to three quarters |
+| Reviews when no new step is left | All of it |
+
+A choice of 3, 8 or 15 minutes sets the number of questions from your pace today,
+or from 30 seconds a question until the app knows it. The choice of extra
+reviews for 5, 10 or 20 minutes appears after four gaps between today's answers, and
+uses the middle one. Gaps under 1 second or over 60 are left out, and so is
+speaking.
+
+## Typed readings
+
+A word's reading is asked by typing once its card is in review and FSRS expects
+you to remember it for 14 days or more. After a miss you get choices again until it
+is that stable.
+
+## Words that count as mastered
+
+A word is mastered when every direction you practise it in has reached review,
+which means that it left the first learning steps. Marking a word as known does not
+master it. If you later miss it, it stops counting until it is back in review.
+
+A textbook sentence counts as understood from its translation alone. Listening to
+it is extra.
+
+## Figures in Stats
+
+| Figure | What it counts |
+|---|---|
+| Accuracy | Every answer you ever gave |
+| Recall Check | The last 7 days, for each item only the first review after a gap of one day, or of three days or more |
+| Kept in Memory | Every due review of the last 30 days |
+| Practice by Week | The last 8 weeks. A word is in the week you mastered it, while it stays mastered. |
+
+Extra practice before an item is due counts toward neither Recall Check nor Kept in
+Memory. The advice to take fewer new words appears below 85%, after at least 20
+reviews.
+
+The app has recorded when a word is mastered since v0.1.15. Words you mastered
+before that are in no week, and milestones you had already reached are listed as
+earlier, without a date.
+
+## Last week on Home
+
+The share of due reviews you got right appears when there were at least ten. The
+word you remembered is one you once missed and then got right after three days or
+more.
+
+## Mistakes that keep coming back
+
+The app keeps the wrong first answers of the kana, vocabulary, kanji, counter,
+particle, verb and adjective drills for 90 days, and looks at the last 30. A kind of
+mistake needs two of them to be shown, and at most three kinds are. Retries in the
+same round do not count.
+
+## How much of a text you can read
+
+Every word counts each time it appears. A text is marked as readable from ten
+words, when you have mastered 90% of them.

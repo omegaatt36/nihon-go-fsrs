@@ -17,10 +17,19 @@ The pages for contributors are only here, in English.
 
 ## Learning with the app
 
-- [Features](features.md): the drills, the daily plan, reading and shadowing,
-  and the AI features.
+- [Features](features.md): a tour of the app, with a line on each part.
+- [Daily plan](daily-plan.md): short sessions, following a textbook, and going on
+  after a break.
+- [Drills](drills.md): what each one asks, their settings, and the audio.
+- [Reading and shadowing](reading.md): the passages, looking words up, and
+  repeating sentences aloud.
+- [Progress and mistakes](progress.md): stats, milestones and the mistakes
+  notebook.
+- [AI practice](ai.md): role-play, voice chat, pronunciation and explanations.
 - [AI assistants](agents.md): let Claude, ChatGPT and coding tools read a
   learner's progress and suggest sentence cards.
+- [How practice is counted](rules.md): the exact numbers behind the drills, the
+  plan and the stats.
 
 ## Running a server
 
