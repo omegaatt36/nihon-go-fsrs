@@ -1,6 +1,6 @@
 // Runs against an isolated dev server and Chrome profile. No npm dependencies.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -23,7 +23,8 @@ await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
 const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-// An OpenID Connect provider that signs its only account in without asking.
+// An OpenID Connect provider that signs in whoever person names, without asking.
+let person = { sub: '1', email: 'learner@example.com' };
 const nonces = new Map();
 const provider = createHTTPServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
@@ -39,12 +40,12 @@ const provider = createHTTPServer(async (request, response) => {
   } else {
     let form = '';
     for await (const chunk of request) form += chunk;
-    const claims = { iss: url.origin, aud: 'acceptance', sub: '1', email: 'learner@example.com', nonce: nonces.get(new URLSearchParams(form).get('code')), exp: Math.floor(Date.now() / 1000) + 60 };
+    const claims = { iss: url.origin, aud: 'acceptance', ...person, nonce: nonces.get(new URLSearchParams(form).get('code')), exp: Math.floor(Date.now() / 1000) + 60 };
     json({ id_token: `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig` });
   }
 });
 await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
-let server, browser, ws;
+let server, joinServer, browser, ws;
 const errors = [];
 try {
   server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--public-url=${origin}`, `--oidc-issuer=http://127.0.0.1:${provider.address().port}`, '--oidc-client-id=acceptance', '--oidc-client-secret=acceptance', '--oidc-name=Example', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
@@ -878,6 +879,7 @@ try {
   await enterCode(signInCode.toLowerCase().replace('-', ' '));
   await waitText('訓練主題');
   await goto('/ui/devices');
+  await waitText('登出這台裝置');
   await clickText('登出這台裝置');
   await waitText('開始學習');
   await goto('/ui/home');
@@ -932,11 +934,86 @@ try {
   assert.ok(await evaluate(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('重試'))`), 'an unreachable server should offer a retry');
   console.log('PASS installable app and its own screen when the server is unreachable');
 
+  // A server that takes requests to join, as the container image runs it.
+  const joinSocket = createServer();
+  await new Promise(resolve => joinSocket.listen(0, '127.0.0.1', resolve));
+  const joinPort = joinSocket.address().port;
+  await new Promise(resolve => joinSocket.close(resolve));
+  const joinOrigin = `http://localhost:${joinPort}`;
+  const joinDB = join(dir, 'join.db');
+  const env = {
+    ...process.env, DB_PATH: joinDB, UI_LISTEN: `127.0.0.1:${joinPort}`, PUBLIC_URL: joinOrigin, ALLOWED_USER_IDS: '1', ADMIN_USER_ID: '1', JOIN_REQUESTS_ENABLED: 'true',
+    OIDC_ISSUER: `http://127.0.0.1:${provider.address().port}`, OIDC_CLIENT_ID: 'acceptance', OIDC_CLIENT_SECRET: 'acceptance', OIDC_NAME: 'Example',
+  };
+  joinServer = spawn(resolve('build/bot'), { env, stdio: 'ignore' });
+  await until(async () => { try { return (await fetch(`${joinOrigin}/ui/health`)).ok; } catch { return false; } }, 'the server that takes requests did not start');
+  const gotoJoin = async (path, shows) => {
+    await send('Page.navigate', { url: joinOrigin + path });
+    await until(() => evaluate(`location.pathname === ${JSON.stringify(path)}`), 'page did not open');
+    await waitText(shows);
+  };
+  const signInAsAdmin = async () => {
+    const [code] = execFileSync(resolve('build/bot'), ['sign-in-code'], { env, encoding: 'utf8' }).match(/[0-9A-Z]{4}-[0-9A-Z]{4}/);
+    await enterCode(code);
+    await waitText('訓練主題');
+  };
+  const signOut = async () => {
+    await gotoJoin('/ui/devices', '登出這台裝置');
+    await clickText('登出這台裝置');
+    await waitText('用 Example 申請加入');
+  };
+  const checkWidths = async page => {
+    for (const width of [320, 390]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), `${page} overflows at ${width}`);
+    }
+  };
+  ws.addEventListener('message', ({ data }) => {
+    if (JSON.parse(data).method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true });
+  });
+
+  person = { sub: '2', email: 'a.rather.long.address.of.someone.new@mail.example.com' };
+  await gotoJoin('/ui/', '使用 Example 登入');
+  await clickText('使用 Example 登入');
+  await waitText('可以在下面申請加入');
+  await clickText('用 Example 申請加入');
+  await waitText('申請已送出');
+  await checkWidths('the sign-in page');
+  await clickText('使用 Example 登入');
+  await waitText('你的申請還在等候處理');
+  assert.equal(await evaluate(`fetch('/ui/api/home').then(r => r.status)`), 401, 'a pending visitor got in');
+
+  await signInAsAdmin();
+  await gotoJoin('/ui/admin', '申請加入');
+  await waitText('a.rather.long.address');
+  await waitText('沒有驗證過這個地址');
+  await checkWidths('the admin page');
+  await clickText('核准');
+  await waitText('由你核准');
+  await waitText('目前沒有人在等候');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.toggle input')].map(input => input.checked)`), [false, false], 'a new account should have neither AI nor audio');
+  await click('.toggle input');
+  await until(() => evaluate(`document.querySelector('.toggle input').checked`), 'turning AI on did not stick');
+  await checkWidths('the admin page with an account');
+  await signOut();
+
+  await clickText('使用 Example 登入');
+  await waitText('訓練主題');
+  await signOut();
+  await signInAsAdmin();
+  await gotoJoin('/ui/admin', '申請加入');
+  await clickText('停用');
+  await waitText('已停用');
+  await signOut();
+  await clickText('使用 Example 登入');
+  await waitText('這個帳號不能再使用這台伺服器');
+  console.log('PASS asking to join, approval, account rights and suspension');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();
   provider.close();
-  for (const child of [browser, server]) {
+  for (const child of [browser, server, joinServer]) {
     if (child && child.exitCode === null) {
       const stopped = new Promise(resolve => child.once('exit', resolve));
       child.kill();
