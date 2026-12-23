@@ -75,7 +75,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/service/progress` | Read-only progress reports: today's work, the focused textbook series and lesson, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `internal/service/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
 | `internal/service/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. Trusting a client's metadata document is the webapp's job |
-| `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check and daily quota, and some features through an hourly limit, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
+| `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
 | `internal/service/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, courses, corrections, FSRS cards and the store interfaces |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |

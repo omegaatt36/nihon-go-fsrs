@@ -27,9 +27,15 @@ const callsAtOnce = 2
 // in an hour. The counts live in memory, so a restart clears them.
 type hourly struct{ learner, server int }
 
+// Outside Live, each feature lets a learner work through one long sitting:
+// role-play takes a call per line, and a scene has up to twelve.
 var hourlyLimits = map[domain.AIFeature]hourly{
 	domain.AIReading:   {20, 60},
 	domain.AIPronounce: {60, 200},
+	domain.AIExplain:   {30, 90},
+	domain.AIMnemonic:  {20, 60},
+	domain.AIRolePlay:  {60, 180},
+	LiveReview:         {20, 60},
 }
 
 // Options configure a Service.
@@ -161,10 +167,8 @@ func (s *Service) Ask(ctx context.Context, call Call, feature domain.AIFeature, 
 	default:
 		return &LimitError{Reason: Busy, RetryAfter: retry}
 	}
-	if learner, ok := s.learners[feature]; ok {
-		if !learner.Allow(strconv.FormatInt(call.UserID, 10), call.Now) || !s.server[feature].Allow("", call.Now) {
-			return &LimitError{Reason: Hourly, RetryAfter: time.Hour}
-		}
+	if !s.learners[feature].Allow(strconv.FormatInt(call.UserID, 10), call.Now) || !s.server[feature].Allow("", call.Now) {
+		return &LimitError{Reason: Hourly, RetryAfter: time.Hour}
 	}
 	release := func() {}
 	if feature != LiveReview {
