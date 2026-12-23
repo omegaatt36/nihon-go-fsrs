@@ -23,18 +23,18 @@ type ClozeQuestion struct {
 
 // ClozePickFunc selects, from Generate's filtered pool, the index that becomes
 // the correct answer (see Scheduler.ClozePicker). Out of range falls back to random.
-type ClozePickFunc func(pool []domain.ClozeSentence) int
+type ClozePickFunc func(pool []domain.ClozeSentence) (int, error)
 
 // FocusClozePicker returns a ClozePickFunc selecting the sentence whose
 // ItemKey equals key, falling back to random when absent. Used by retry links.
 func FocusClozePicker(key string) ClozePickFunc {
-	return func(pool []domain.ClozeSentence) int {
+	return func(pool []domain.ClozeSentence) (int, error) {
 		for i, s := range pool {
 			if s.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 
@@ -88,17 +88,18 @@ func NewClozeQuiz(sentences []domain.ClozeSentence, words []domain.Word) *ClozeQ
 // same-level headwords rendered in the blanked form's script, biased toward
 // readings within one mora of the answer's (see similarClozeForms).
 func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...ClozePickFunc) ClozeQuestion {
-	question, _ := q.generate(set, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick ClozePickFunc) (ClozeQuestion, bool) {
+func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick ClozePickFunc) (ClozeQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...ClozePickFunc) (ClozeQuestion, bool) {
+func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...ClozePickFunc) (ClozeQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -109,10 +110,13 @@ func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...Cloze
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
-		forced = pick[0](pool)
+		var err error
+		if forced, err = pick[0](pool); err != nil {
+			return ClozeQuestion{}, false, err
+		}
 	}
 	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return ClozeQuestion{}, false
+		return ClozeQuestion{}, false, nil
 	}
 
 	correct := pool[resolveCorrect(len(pool), forced)]
@@ -120,7 +124,7 @@ func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...Cloze
 
 	options := q.distractors(correct)
 	if len(options) < distractorCount {
-		return ClozeQuestion{}, false
+		return ClozeQuestion{}, false, nil
 	}
 	options = append(options[:distractorCount:distractorCount], answer)
 	shuffleStrings(options)
@@ -133,7 +137,7 @@ func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...Cloze
 		Options:  options,
 		Word:     q.words[correct.Key],
 		Accepted: clozeAccepted(answer, q.words[correct.Key]),
-	}, true
+	}, true, nil
 }
 
 func clozeAccepted(answer string, word domain.Word) []string {

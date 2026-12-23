@@ -33,10 +33,26 @@ func (h *Handler) handleDailyPlanSave(w http.ResponseWriter, r *http.Request) {
 	h.handleHome(w, r)
 }
 
-// planSpent reports whether today's new-item slots are used up.
-func (h *Handler) planSpent(r *http.Request, userID int64, now time.Time) bool {
+// renderNothingToAsk explains why a drill had nothing eligible: today's
+// new-item slots are used up, or else empty, the drill's own reason.
+func (h *Handler) renderNothingToAsk(w http.ResponseWriter, r *http.Request, userID int64, now time.Time, empty func(http.ResponseWriter, *http.Request)) {
 	plan, ok, err := h.scheduler.DailyPlan(r.Context(), userID, now)
-	return ok && err == nil && plan.Introduced >= plan.NewLimit
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to load daily plan", err)
+		return
+	}
+	if ok && plan.Introduced >= plan.NewLimit {
+		h.renderPlanUnavailable(w, r)
+		return
+	}
+	empty(w, r)
+}
+
+// renderProgressUnavailable logs what failed and answers with an error, so a
+// failed read never looks like a drill with nothing left to ask.
+func (h *Handler) renderProgressUnavailable(w http.ResponseWriter, r *http.Request, msg string, err error) {
+	slog.ErrorContext(r.Context(), msg, "error", err)
+	renderError(w, r, http.StatusServiceUnavailable, msg)
 }
 
 // renderPlanUnavailable shows a drill with nothing eligible: nothing in it is due

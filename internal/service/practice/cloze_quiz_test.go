@@ -156,7 +156,7 @@ func TestClozeQuizReturnsFalseWhenDistractorsAreInsufficient(t *testing.T) {
 		{Kanji: "飲", Kana: "のむ", Level: domain.LevelN5},
 	}
 	q := NewClozeQuiz(sentences, words)
-	if _, ok := q.GeneratePlanned(domain.SetN5, FocusClozePicker("食\tたべる")); ok {
+	if _, ok, err := q.GeneratePlanned(domain.SetN5, FocusClozePicker("食\tたべる")); ok || err != nil {
 		t.Fatal("expected GeneratePlanned to return ok=false when fewer than 3 distractors exist")
 	}
 }

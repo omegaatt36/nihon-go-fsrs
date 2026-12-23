@@ -19,18 +19,18 @@ type GrammarQuestion struct {
 
 // GrammarPickFunc selects, from the pool, the index of the point to ask.
 // Out of range means nothing is eligible.
-type GrammarPickFunc func(pool []domain.CourseGrammar) int
+type GrammarPickFunc func(pool []domain.CourseGrammar) (int, error)
 
 // FocusGrammarPicker selects the point whose ItemKey equals key. Used by retry
 // links and the review queue.
 func FocusGrammarPicker(key string) GrammarPickFunc {
-	return func(pool []domain.CourseGrammar) int {
+	return func(pool []domain.CourseGrammar) (int, error) {
 		for i, g := range pool {
 			if g.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 

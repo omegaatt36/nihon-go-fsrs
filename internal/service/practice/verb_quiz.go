@@ -54,17 +54,18 @@ func (q *VerbQuiz) classify(w domain.Word) domain.VerbClass {
 // Generate returns one randomized conjugation question for the requested form and set, mirroring the other
 // quizzes' fallbacks. Each distractor applies a wrong conjugation to the selected verb.
 func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...WordPickFunc) VerbQuestion {
-	question, _ := q.generate(form, set, false, pick...)
+	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
+	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick WordPickFunc) (VerbQuestion, bool) {
+func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick WordPickFunc) (VerbQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (VerbQuestion, bool) {
+func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (VerbQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -75,15 +76,18 @@ func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePic
 		pool = verbsWithForm(q.verbs, form)
 	}
 	if len(pool) == 0 {
-		return VerbQuestion{}, false
+		return VerbQuestion{}, false, nil
 	}
 
 	forced := -1
 	if len(pick) > 0 && pick[0] != nil {
-		forced = pick[0](pool)
+		var err error
+		if forced, err = pick[0](pool); err != nil {
+			return VerbQuestion{}, false, err
+		}
 	}
 	if requirePick && (forced < 0 || forced >= len(pool)) {
-		return VerbQuestion{}, false
+		return VerbQuestion{}, false, nil
 	}
 
 	correct := pool[resolveCorrect(len(pool), forced)]
@@ -104,7 +108,7 @@ func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePic
 		Options: options,
 		Word:    correct,
 		Class:   class,
-	}, true
+	}, true, nil
 }
 
 // verbsWithForm keeps the verbs that take form.

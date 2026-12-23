@@ -493,14 +493,22 @@ func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]domain.Cours
 	return h.textbooks().Courses(ctx, userID)
 }
 
-// ownWords returns the learner's textbook words the word list lacks, which
-// drill as vocabulary from the textbook's own reading and meaning. A failed
-// read leaves them out rather than failing the page.
+// ownWords is loadOwnWords for a page that still works without them: a failed
+// read leaves them out.
 func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
+	words, err := h.loadOwnWords(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load a learner's own words", "error", err)
+	}
+	return words
+}
+
+// loadOwnWords returns the learner's textbook words the word list lacks, which
+// drill as vocabulary from the textbook's own reading and meaning.
+func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word, error) {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
-		slog.WarnContext(ctx, "failed to load courses for their own words", "error", err)
-		return nil
+		return nil, fmt.Errorf("load courses for their own words: %w", err)
 	}
 	entryByKey := make(map[string]domain.CourseEntry)
 	for _, c := range courses {
@@ -534,7 +542,7 @@ func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
 			}
 		}
 	}
-	return words
+	return words, nil
 }
 
 // learnerWordQuiz is the vocabulary quiz, in the request's language, over the word list and the learner's

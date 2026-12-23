@@ -70,7 +70,7 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 // when nothing in it is eligible (see study.Scheduler.NextKey). Vocabulary pools
 // honor word marks: known words leave the pool, weak words weigh more among the
 // due ones.
-func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) string {
+func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
 	return s.core().NextKey(ctx, userID, kind, direction, allKeys, now)
 }
 
@@ -86,7 +86,7 @@ func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (D
 // NextDueWhere returns the most-overdue row for which resolves reports true,
 // skipping known words and the excluded rows. Exclusions apply only to this
 // round and never change the learner's progress.
-func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) bool, excluded ...DueItem) (DueItem, bool, error) {
+func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) (bool, error), excluded ...DueItem) (DueItem, bool, error) {
 	return s.core().NextDueWhere(ctx, userID, now, resolves, excluded...)
 }
 
@@ -314,17 +314,17 @@ func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time
 	return poolPicker[domain.ClozeSentence](ctx, s, userID, domain.ItemCloze, domain.ClozeFill, now)
 }
 
-func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) func([]T) int {
-	return func(pool []T) int {
+func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) func([]T) (int, error) {
+	return func(pool []T) (int, error) {
 		keys := make([]string, len(pool))
 		for i, item := range pool {
 			keys[i] = item.ItemKey()
 		}
-		key := s.NextKey(ctx, userID, kind, direction, keys, now)
-		if key == "" {
-			return -1
+		key, err := s.NextKey(ctx, userID, kind, direction, keys, now)
+		if err != nil || key == "" {
+			return -1, err
 		}
-		return slices.Index(keys, key)
+		return slices.Index(keys, key), nil
 	}
 }
 

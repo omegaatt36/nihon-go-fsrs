@@ -67,10 +67,10 @@ func TestGenerateSentenceWidensToLaterLessons(t *testing.T) {
 
 func TestFocusSentencePicker(t *testing.T) {
 	pool := testCourseSentences()
-	if i := FocusSentencePicker("これは本です。")(pool); i != 6 {
+	if i := pickIndex(t, FocusSentencePicker("これは本です。"), pool); i != 6 {
 		t.Errorf("index = %d, want 6", i)
 	}
-	if i := FocusSentencePicker("missing")(pool); i != -1 {
+	if i := pickIndex(t, FocusSentencePicker("missing"), pool); i != -1 {
 		t.Errorf("index = %d, want -1", i)
 	}
 }

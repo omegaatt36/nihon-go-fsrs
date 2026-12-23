@@ -55,7 +55,11 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
-	vq, ok := h.verbQuiz.GeneratePlanned(form, poolSet, pick)
+	vq, ok, err := h.verbQuiz.GeneratePlanned(form, poolSet, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -181,11 +185,8 @@ var verbDrill = drill{
 	},
 	quiz:   (*Handler).handleVerbQuiz,
 	answer: (*Handler).handleVerbAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
-			_, ok := h.verbKeys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
+		return askableIn(h.verbKeys, nil)
 	},
 	ask: (*Handler).askVerb,
 	retryHref: func(key, direction string, _ bool) string {

@@ -38,7 +38,11 @@ func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.FocusClozePicker(focus)
 	}
-	q, ok := h.clozeQuiz.GeneratePlanned(set, pick)
+	q, ok, err := h.clozeQuiz.GeneratePlanned(set, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -145,11 +149,8 @@ var clozeDrill = drill{
 	},
 	quiz:   (*Handler).handleClozeQuiz,
 	answer: (*Handler).handleClozeAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
-			_, ok := h.clozeKeys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
+		return askableIn(h.clozeKeys, nil)
 	},
 	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 		if h.clozeQuiz == nil {

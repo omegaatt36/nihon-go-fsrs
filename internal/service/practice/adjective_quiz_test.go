@@ -86,7 +86,7 @@ func TestAdjectiveQuizHonorsSetAndPlan(t *testing.T) {
 			t.Fatalf("set=n5 drew %s (%s)", w.Kana, w.Level)
 		}
 	}
-	if _, ok := q.GeneratePlanned(domain.AdjTe, domain.SetN5, func([]domain.Word) int { return -1 }); ok {
+	if _, ok, err := q.GeneratePlanned(domain.AdjTe, domain.SetN5, func([]domain.Word) (int, error) { return -1, nil }); ok || err != nil {
 		t.Error("GeneratePlanned served an item the picker refused")
 	}
 	if len(q.PoolKeys(domain.SetN5)) >= len(q.PoolKeys(domain.SetAllWords)) {

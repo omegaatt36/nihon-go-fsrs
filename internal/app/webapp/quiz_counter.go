@@ -78,7 +78,11 @@ func (h *Handler) handleCounterQuiz(w http.ResponseWriter, r *http.Request, user
 		group = domain.CounterAllGroups
 		pick = practice.FocusCounterPicker(focus)
 	}
-	q, ok := practice.GenerateCounter(group, pick)
+	q, ok, err := practice.GenerateCounter(group, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -142,10 +146,10 @@ var counterDrill = drill{
 	},
 	quiz:   (*Handler).handleCounterQuiz,
 	answer: (*Handler).handleCounterAnswer,
-	askable: func(*Handler, context.Context, int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
+	askable: func(*Handler, context.Context, int64) askableFunc {
+		return func(d practice.DueItem) (bool, error) {
 			_, ok := domain.CounterByKey(d.ItemKey)
-			return ok
+			return ok, nil
 		}
 	},
 	ask: (*Handler).askCounter,
@@ -158,8 +162,9 @@ var counterDrill = drill{
 }
 
 func (h *Handler) askCounter(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	cq, ok := practice.GenerateCounter(domain.CounterAllGroups, practice.FocusCounterPicker(due.ItemKey))
-	if !ok {
+	cq, ok, err := practice.GenerateCounter(domain.CounterAllGroups, practice.FocusCounterPicker(due.ItemKey))
+	if err != nil || !ok {
+		slog.ErrorContext(r.Context(), "failed to build due quiz (counter)", "item_key", due.ItemKey, "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}

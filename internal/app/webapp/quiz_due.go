@@ -78,15 +78,15 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 // only when it names any. Course grammar and word-order sentences live in the
 // learner's own rows, so they resolve per request, and textbook words the word
 // list lacks are the learner's own vocabulary items.
-func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.ItemKind) func(practice.DueItem) bool {
-	askable := map[study.ItemKind]func(practice.DueItem) bool{}
-	return func(d practice.DueItem) bool {
+func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.ItemKind) askableFunc {
+	askable := map[study.ItemKind]askableFunc{}
+	return func(d practice.DueItem) (bool, error) {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
-			return false
+			return false, nil
 		}
 		registered, ok := h.drill(d.Kind)
 		if !ok {
-			return false
+			return false, nil
 		}
 		asks, loaded := askable[d.Kind]
 		if !loaded {

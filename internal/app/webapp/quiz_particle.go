@@ -38,7 +38,11 @@ func (h *Handler) handleParticleQuiz(w http.ResponseWriter, r *http.Request, use
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.FocusParticlePicker(focus)
 	}
-	q, ok := h.particleQuiz.GeneratePlanned(set, pick)
+	q, ok, err := h.particleQuiz.GeneratePlanned(set, pick)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	if !ok {
 		h.renderPlanUnavailable(w, r)
 		return
@@ -138,11 +142,8 @@ var particleDrill = drill{
 	},
 	quiz:   (*Handler).handleParticleQuiz,
 	answer: (*Handler).handleParticleAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) func(practice.DueItem) bool {
-		return func(d practice.DueItem) bool {
-			_, ok := h.particleKeys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
+		return askableIn(h.particleKeys, nil)
 	},
 	ask: (*Handler).askParticle,
 	retryHref: func(key, _ string, _ bool) string {

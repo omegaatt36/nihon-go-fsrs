@@ -114,13 +114,13 @@ func TestVerbQuizKeepsSmallRequestedSet(t *testing.T) {
 func TestVerbQuizGenerateHonorsPickerForcedIndex(t *testing.T) {
 	q := NewVerbQuiz(verbPool)
 	want := verbPool[3]
-	pick := func(pool []domain.Word) int {
+	pick := func(pool []domain.Word) (int, error) {
 		for i, w := range pool {
 			if w.Kanji == want.Kanji {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 	got := q.Generate(domain.FormTe, domain.SetAllWords, pick)
 	if got.Word.Kanji != want.Kanji {
@@ -133,7 +133,7 @@ func TestVerbQuizGenerateHonorsPickerForcedIndex(t *testing.T) {
 
 func TestVerbQuizGenerateWithPickerOutOfRangeFallsBackToRandom(t *testing.T) {
 	q := NewVerbQuiz(verbPool)
-	pick := func([]domain.Word) int { return -1 }
+	pick := func([]domain.Word) (int, error) { return -1, nil }
 	got := q.Generate(domain.FormMasu, domain.SetAllWords, pick)
 	if len(got.Options) != 4 {
 		t.Fatalf("Options has %d entries, want 4", len(got.Options))
@@ -180,7 +180,7 @@ func TestVerbQuizEveryVerbAndFormHasOneAnswer(t *testing.T) {
 	q := NewVerbQuiz(testutil.Words())
 	for _, form := range domain.VerbForms {
 		for idx, w := range verbsWithForm(q.verbs, form) {
-			got := q.Generate(form, domain.SetAllWords, func([]domain.Word) int { return idx })
+			got := q.Generate(form, domain.SetAllWords, func([]domain.Word) (int, error) { return idx, nil })
 			if got.Word.ItemKey() != w.ItemKey() {
 				t.Fatalf("forced %q, got %q", w.ItemKey(), got.Word.ItemKey())
 			}
@@ -226,7 +226,7 @@ func TestVerbQuizUsesSameVerbDistractors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(string(tc.form), func(t *testing.T) {
 			for range 20 {
-				got := q.Generate(tc.form, domain.SetAllWords, func([]domain.Word) int { return 0 })
+				got := q.Generate(tc.form, domain.SetAllWords, func([]domain.Word) (int, error) { return 0, nil })
 				for _, opt := range got.Options {
 					if !slices.Contains(tc.allowed, opt) {
 						t.Fatalf("%q is not a conjugation attempt of 書く: %v", opt, got.Options)
@@ -295,7 +295,7 @@ func TestVerbQuizSkipsVerbsWithoutTheForm(t *testing.T) {
 	if _, ok := q.Answer("ある\tある", domain.FormPotential); ok {
 		t.Fatal("Answer accepted ある for 可能形")
 	}
-	if _, ok := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, FocusWordPicker("ある\tある")); ok {
+	if _, ok, err := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, FocusWordPicker("ある\tある")); ok || err != nil {
 		t.Fatal("GeneratePlanned served ある for 可能形")
 	}
 	if got, ok := q.Answer("ある\tある", domain.FormMasu); !ok || got.Answer != "あります" {
@@ -309,7 +309,7 @@ func TestVerbQuizReturnsFalseWhenNoVerbsTakeRequestedForm(t *testing.T) {
 		{Kanji: "分かる", Kana: "わかる", Simple: "to understand", Level: domain.LevelN5},
 	}
 	q := NewVerbQuiz(pool)
-	if _, ok := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, func(p []domain.Word) int { return 0 }); ok {
+	if _, ok, err := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, func(p []domain.Word) (int, error) { return 0, nil }); ok || err != nil {
 		t.Fatal("expected ok=false when no verb in the catalog takes FormPotential")
 	}
 	if got := q.Generate(domain.FormPotential, domain.SetAllWords); got.Prompt != "" {

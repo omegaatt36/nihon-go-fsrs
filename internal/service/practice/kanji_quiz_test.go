@@ -45,8 +45,8 @@ func TestNewKanjiQuizFiltersAndNeedsFour(t *testing.T) {
 func TestKanjiQuizGenerate(t *testing.T) {
 	q := NewKanjiQuiz(kanjiFixture())
 	for range 50 {
-		read, ok := q.Generate(domain.KanjiRead, domain.SetN5, FocusKanjiPicker("日"))
-		if !ok || read.Prompt != "日" || len(read.Options) != 4 {
+		read, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, FocusKanjiPicker("日"))
+		if err != nil || !ok || read.Prompt != "日" || len(read.Options) != 4 {
 			t.Fatalf("read question = %+v, %v", read, ok)
 		}
 		if read.Answer != "ニチ" && read.Answer != "ひ" {
@@ -62,19 +62,19 @@ func TestKanjiQuizGenerate(t *testing.T) {
 		}
 	}
 
-	pick, ok := q.Generate(domain.KanjiPick, domain.SetN5, FocusKanjiPicker("食"))
-	if !ok || pick.Answer != "食" || pick.Prompt != "ショク・た（べる）" || len(pick.Options) != 4 || !slices.Contains(pick.Options, "食") {
+	pick, ok, err := q.Generate(domain.KanjiPick, domain.SetN5, FocusKanjiPicker("食"))
+	if err != nil || !ok || pick.Answer != "食" || pick.Prompt != "ショク・た（べる）" || len(pick.Options) != 4 || !slices.Contains(pick.Options, "食") {
 		t.Errorf("pick question = %+v", pick)
 	}
-	write, ok := q.Generate(domain.KanjiWrite, domain.SetN5, FocusKanjiPicker("山"))
-	if !ok || write.Answer != "山" || len(write.Options) != 0 || !slices.Equal(write.Accepted, []string{"山"}) {
+	write, ok, err := q.Generate(domain.KanjiWrite, domain.SetN5, FocusKanjiPicker("山"))
+	if err != nil || !ok || write.Answer != "山" || len(write.Options) != 0 || !slices.Equal(write.Accepted, []string{"山"}) {
 		t.Errorf("write question = %+v", write)
 	}
 
-	if _, ok := q.Generate(domain.KanjiRead, domain.SetN5, FocusKanjiPicker("海")); ok {
+	if _, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, FocusKanjiPicker("海")); ok || err != nil {
 		t.Error("an N4 kanji should not be asked from the N5 pool")
 	}
-	if got, ok := q.Generate("bogus", "bogus", FocusKanjiPicker("海")); !ok || got.Direction != domain.KanjiRead || got.Set != domain.SetAllWords {
+	if got, ok, err := q.Generate("bogus", "bogus", FocusKanjiPicker("海")); err != nil || !ok || got.Direction != domain.KanjiRead || got.Set != domain.SetAllWords {
 		t.Errorf("invalid direction and set = %+v, want read over every level", got)
 	}
 }

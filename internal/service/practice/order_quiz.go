@@ -18,18 +18,18 @@ type OrderQuestion struct {
 
 // OrderPickFunc selects, from the pool, the index of the sentence to ask.
 // Out of range means nothing is eligible.
-type OrderPickFunc func(pool []domain.CourseOrder) int
+type OrderPickFunc func(pool []domain.CourseOrder) (int, error)
 
 // FocusOrderPicker selects the sentence whose ItemKey equals key. Used by retry
 // links and the review queue.
 func FocusOrderPicker(key string) OrderPickFunc {
-	return func(pool []domain.CourseOrder) int {
+	return func(pool []domain.CourseOrder) (int, error) {
 		for i, o := range pool {
 			if o.ItemKey() == key {
-				return i
+				return i, nil
 			}
 		}
-		return -1
+		return -1, nil
 	}
 }
 

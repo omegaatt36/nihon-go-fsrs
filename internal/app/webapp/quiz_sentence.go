@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -149,17 +150,16 @@ func maxLesson(c domain.Course) int {
 }
 
 // sentenceKeys returns the progress keys of every sentence a learner can be asked.
-func (h *Handler) sentenceKeys(ctx context.Context, userID int64) map[string]struct{} {
+func (h *Handler) sentenceKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
-		slog.WarnContext(ctx, "failed to load course sentences", "error", err)
-		return map[string]struct{}{}
+		return nil, fmt.Errorf("load course sentences: %w", err)
 	}
 	keys := map[string]struct{}{}
 	for _, s := range sentences.all() {
 		keys[s.ItemKey()] = struct{}{}
 	}
-	return keys
+	return keys, nil
 }
 
 func sentenceNextHref(scope courseScope, scoped bool) string {
@@ -211,7 +211,11 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 }
 
 func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, pick practice.SentencePickFunc, nextHref string, fromDueQueue bool) {
-	i := pick(pool)
+	i, err := pick(pool)
+	if err != nil {
+		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		return
+	}
 	ok := i >= 0 && i < len(pool)
 	var q practice.SentenceQuestion
 	if ok {
@@ -295,12 +299,8 @@ var sentenceDrill = drill{
 	coverage:  (*Handler).sentenceProgress,
 	quiz:      (*Handler).handleSentenceQuiz,
 	answer:    (*Handler).handleSentenceAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) func(practice.DueItem) bool {
-		keys := h.sentenceKeys(ctx, userID)
-		return func(d practice.DueItem) bool {
-			_, ok := keys[d.ItemKey]
-			return ok
-		}
+	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
+		return askableIn(h.sentenceKeys(ctx, userID))
 	},
 	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 		sentences, err := h.loadLearnerSentences(r.Context(), userID)

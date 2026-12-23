@@ -21,14 +21,14 @@ func TestKeepFormFallsBackToTheLatestTaught(t *testing.T) {
 
 func TestScopedPickMapsBackToThePool(t *testing.T) {
 	pool := []string{"a", "b", "c", "d"}
-	first := func(p []string) int { return 0 }
-	if got := ScopedPick(func(s string) bool { return s == "c" || s == "d" }, first)(pool); got != 2 {
+	first := func(p []string) (int, error) { return 0, nil }
+	if got := pickIndex(t, ScopedPick(func(s string) bool { return s == "c" || s == "d" }, first), pool); got != 2 {
 		t.Errorf("scoped pick = %d, want 2, the first kept item's index in the pool", got)
 	}
-	if got := ScopedPick(func(string) bool { return false }, first)(pool); got != 0 {
+	if got := pickIndex(t, ScopedPick(func(string) bool { return false }, first), pool); got != 0 {
 		t.Errorf("scoped pick = %d, want the whole pool when nothing is kept", got)
 	}
-	if got := ScopedPick(func(string) bool { return true }, func([]string) int { return -1 })(pool); got != -1 {
+	if got := pickIndex(t, ScopedPick(func(string) bool { return true }, func([]string) (int, error) { return -1, nil }), pool); got != -1 {
 		t.Errorf("scoped pick = %d, want -1 when the picker finds nothing", got)
 	}
 }

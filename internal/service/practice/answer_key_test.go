@@ -58,7 +58,7 @@ func TestAnswerReproducesGeneratedQuestions(t *testing.T) {
 		particles := testutil.Particles()
 		q := NewParticleQuiz(particles, testutil.Words())
 		for i := range particles {
-			want := q.Generate(domain.SetAllWords, func([]domain.ParticleSentence) int { return i })
+			want := q.Generate(domain.SetAllWords, func([]domain.ParticleSentence) (int, error) { return i, nil })
 			got, ok := q.Answer(want.Sentence.Key, want.Sentence.Prefix)
 			if !ok || got.Sentence != want.Sentence {
 				t.Fatalf("Answer(%q, %q) = %+v, %v, want %+v", want.Sentence.Key, want.Sentence.Prefix, got.Sentence, ok, want.Sentence)
@@ -70,7 +70,7 @@ func TestAnswerReproducesGeneratedQuestions(t *testing.T) {
 		cloze := testutil.Cloze()
 		q := NewClozeQuiz(cloze, testutil.Words())
 		for i := range cloze {
-			want := q.Generate(domain.SetAllWords, func([]domain.ClozeSentence) int { return i })
+			want := q.Generate(domain.SetAllWords, func([]domain.ClozeSentence) (int, error) { return i, nil })
 			got, ok := q.Answer(want.Sentence.Key, want.Sentence.Prefix)
 			if !ok || got.Sentence != want.Sentence || !slices.Equal(got.Accepted, want.Accepted) {
 				t.Fatalf("Answer(%q, %q) = %+v, %v, want %+v", want.Sentence.Key, want.Sentence.Prefix, got, ok, want)
