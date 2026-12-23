@@ -214,14 +214,13 @@ func sendToUser(ctx context.Context, deps Deps, id int64, settings domain.Remind
 	}
 	var week domain.WeekStreak
 	if deps.Streak != nil {
-		// Home counts weeks in server-local time, as activity days are stored.
-		if week, err = deps.Streak.WeekStreak(ctx, id, deps.Now()); err != nil {
+		if week, err = deps.Streak.WeekStreak(ctx, id, now); err != nil {
 			slog.Warn("reminder week streak read failed; sending without it", "user_id", id, "error", err)
 			week = domain.WeekStreak{}
 		}
 	}
 	text := textFor(prefs.Locale, deps.DefaultLocale)
-	message := reminderMessage(text, drills, shadow, day, week, deps.Now())
+	message := reminderMessage(text, drills, shadow, day, week, now)
 	outcome := userOutcome{TotalDue: total}
 	switch deliver(ctx, deps, id, settings, message, text.OpenButton) {
 	case notTried:

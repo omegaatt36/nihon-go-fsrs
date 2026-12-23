@@ -54,7 +54,7 @@ func (h *Handler) handleExamPlan(w http.ResponseWriter, r *http.Request) {
 		v.Minutes = minutes
 		set := domain.WordSet(v.Set)
 		date, dateErr := time.Parse("2006-01-02", v.Date)
-		now := time.Now()
+		now := h.learnerNow(r, userID, time.Now())
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 		days := int(date.Sub(today).Hours() / 24)
 		if err != nil || minutes < 1 || minutes > 1440 || !set.Valid() || set == domain.SetAllWords || dateErr != nil || days < 1 || days > 3650 {

@@ -54,7 +54,7 @@ type stubSchedulerStore struct {
 	introducedCalls []string
 	plan            DailyPlan
 	marks           map[string]string
-	activeDays      int
+	activeDays      []string
 	planErr         error
 	seenErr         error
 	introducedErr   error
@@ -77,8 +77,8 @@ func (s *stubSchedulerStore) Upsert(_ context.Context, p Progress) error {
 	return nil
 }
 
-func (s *stubSchedulerStore) RecordActivityDay(context.Context, int64, time.Time) error {
-	s.activeDays++
+func (s *stubSchedulerStore) RecordActivityDay(_ context.Context, _ int64, day time.Time) error {
+	s.activeDays = append(s.activeDays, day.Format(time.DateOnly))
 	return nil
 }
 
@@ -358,8 +358,47 @@ func TestRecordAnswerDirectionsAccumulateIndependently(t *testing.T) {
 	if backward.State != fsrs.Learning || backward.Correct != 0 || backward.Wrong != 1 {
 		t.Errorf("backward = %v %d/%d, want Learning 0/1", backward.State, backward.Correct, backward.Wrong)
 	}
-	if store.activeDays != 4 {
-		t.Errorf("activity days recorded %d times, want once per answer", store.activeDays)
+	if len(store.activeDays) != 4 {
+		t.Errorf("activity days recorded %d times, want once per answer", len(store.activeDays))
+	}
+}
+
+// Morning and evening in New York fall on two dates in Taipei. The learner
+// practised on one day, whatever zone the server passes the time in.
+func TestRecordAnswerMarksTheLearnersDay(t *testing.T) {
+	taipei, err := time.LoadLocation("Asia/Taipei")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newYork, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	morning := time.Date(2026, 12, 22, 8, 0, 0, 0, newYork).In(taipei)
+	evening := time.Date(2026, 12, 22, 20, 0, 0, 0, newYork).In(taipei)
+	tests := []struct {
+		name string
+		plan DailyPlan
+		err  error
+		want []string
+	}{
+		{"in the plan's zone", DailyPlan{Timezone: "America/New_York"}, nil, []string{"2026-12-22", "2026-12-22"}},
+		{"as given when the plan cannot be read", DailyPlan{}, errors.New("boom"), []string{"2026-12-22", "2026-12-23"}},
+		{"as given without a zone", DailyPlan{}, nil, []string{"2026-12-22", "2026-12-23"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newStubSchedulerStore()
+			store.plan, store.planErr = tt.plan, tt.err
+			for _, at := range []time.Time{morning, evening} {
+				if err := seededScheduler(store).RecordAnswer(t.Context(), 1, plainKind, "forward", "item", true, InputChoice, at, AnswerAttempt{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !slices.Equal(store.activeDays, tt.want) {
+				t.Errorf("active days = %v, want %v", store.activeDays, tt.want)
+			}
+		})
 	}
 }
 

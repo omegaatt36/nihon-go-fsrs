@@ -100,7 +100,16 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 
 	// One clock for the whole request: two independent time.Now() calls could
 	// straddle local midnight and mix a day-D due total with a day-D+1 streak.
+	// Its zone is the learner's, whose calendar activity days are kept on.
 	now := time.Now()
+	plan, planAvailable, planErr := h.scheduler.DailyPlan(r.Context(), userID, now)
+	if planErr != nil {
+		slog.WarnContext(r.Context(), "failed to load daily plan", "error", planErr)
+		planAvailable = false
+	}
+	if planAvailable {
+		now = inPlanZone(plan, now)
+	}
 	dueCounts, err := h.scheduler.DueCounts(r.Context(), userID, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load due counts", "error", err)
@@ -111,8 +120,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 
 	// Streak degrades like DueCounts: a nil scheduler omits the figures
 	// entirely; a configured database always shows the counts, including 0
-	// — an inactive learner sees a truthful 0, never a nonzero guess. Activity
-	// days are recorded on the server's calendar, so they are counted on it too.
+	// — an inactive learner sees a truthful 0, never a nonzero guess.
 	streak := streakView{}
 	if h.scheduler != nil {
 		week, err := h.scheduler.WeekStreak(r.Context(), userID, now)
@@ -124,12 +132,6 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	recap := h.weeklyRecap(r.Context(), userID, now)
-
-	plan, planAvailable, planErr := h.scheduler.DailyPlan(r.Context(), userID, now)
-	if planErr != nil {
-		slog.WarnContext(r.Context(), "failed to load daily plan", "error", planErr)
-		planAvailable = false
-	}
 
 	cards := []homeCardView{}
 	for _, kind := range h.drillKinds {
@@ -146,13 +148,10 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		total += card.Due.Count
 	}
 	h.markStarted(r.Context(), userID, now, cards, hasDueRepo)
-	learningState, todayAnswers := h.homeLearningState(r, userID, now, plan, cards, hasDueRepo && planErr == nil, total)
+	learningState, todayAnswers := h.homeLearningState(r, userID, now, cards, hasDueRepo && planErr == nil, total)
 	newLimit := wordPathLimit(plan, planAvailable)
 	var day *learningDay
 	if hasDueRepo && planAvailable && learningState != "unavailable" {
-		if zone, err := domain.ParseTimezone(plan.Timezone); err == nil {
-			now = now.In(zone)
-		}
 		day = h.learningDay(r, userID, now)
 		if day != nil {
 			day.ShadowDue = dueCounts[domain.ItemShadow]
@@ -217,12 +216,9 @@ func wordPathLimit(plan study.DailyPlan, available bool) int {
 	return plan.NewLimit
 }
 
-func (h *Handler) homeLearningState(r *http.Request, userID int64, now time.Time, plan study.DailyPlan, cards []homeCardView, available bool, due int) (string, int) {
+func (h *Handler) homeLearningState(r *http.Request, userID int64, now time.Time, cards []homeCardView, available bool, due int) (string, int) {
 	if !available {
 		return "unavailable", 0
-	}
-	if zone, err := time.LoadLocation(plan.Timezone); err == nil {
-		now = now.In(zone)
 	}
 	days, err := h.scheduler.DailyAnswers(r.Context(), userID, now, 1)
 	if err != nil {
