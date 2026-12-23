@@ -107,8 +107,8 @@ func TestDefaultModels(t *testing.T) {
 	}
 }
 
-func TestAskLimitsFeaturesPerHour(t *testing.T) {
-	for feature := range hourlyLimits {
+func TestAskLimitsEveryFeaturePerHour(t *testing.T) {
+	for _, feature := range textFeatures {
 		t.Run(string(feature), func(t *testing.T) {
 			s, usage := newTestService(t, http.StatusOK)
 			call := Call{UserID: 7, Now: time.Now()}

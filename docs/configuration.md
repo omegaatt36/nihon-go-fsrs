@@ -97,8 +97,23 @@ described in [Self-hosting](self-hosting.md#ai-features).
 
 Each learner has a daily quota per feature, counted per local day in SQLite,
 so a restart does not reset it. A failed model call gives the use back, and `0`
-turns that feature off and hides it. Hourly per-process rate limits apply on
-top.
+turns that feature off and hides it.
+
+Hourly limits apply on top, for each learner and for the whole server. They
+have no setting, and a restart clears them:
+
+| Feature | Per learner | Whole server |
+|---|---|---|
+| Reading questions | 20 | 60 |
+| Pronunciation scorings | 60 | 200 |
+| Wrong-answer explanations | 30 | 90 |
+| Weak-word memory aids | 20 | 60 |
+| Role-play replies | 60 | 180 |
+| Reviews of a Live conversation | 20 | 60 |
+| Live voice-chat sessions | | 20 |
+
+The server also answers two text requests and scores two recordings at a time.
+A learner who asks while it is busy is told to try again shortly.
 
 | Flag | Environment | Default | Binary | Description |
 |---|---|---|---|---|

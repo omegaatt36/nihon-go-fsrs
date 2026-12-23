@@ -102,6 +102,8 @@ func aiLimitText(r *http.Request, feature domain.AIFeature, limit *ai.LimitError
 		return localeText(r, "Hourly AI reading tutor limit reached. Please try again later.", "AI 陪讀已達每小時用量上限，請稍後再試。")
 	case limit.Reason == ai.Hourly && scoring:
 		return localeText(r, "Hourly pronunciation scoring limit reached. Please try again later.", "發音評分已達每小時用量上限，請稍後再試。")
+	case limit.Reason == ai.Hourly:
+		return localeText(r, "Hourly limit for this AI feature reached. Please try again later.", "這項 AI 功能已達每小時用量上限，請稍後再試。")
 	case scoring:
 		return localeText(r, "Scoring another recording right now. Please try again shortly.", "正在評分其他錄音，請稍後重試。")
 	default:
