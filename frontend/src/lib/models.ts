@@ -972,6 +972,8 @@ export interface CourseData {
   ID: number;
   Title: string;
   CurrentLesson: number;
+  /** The lesson the link named; 0 opens the page on the current lesson. */
+  OpenLesson: number;
   /** Whether the current lesson's dialogue can be replayed with the AI partner. */
   RolePlay: boolean;
   Lessons: CourseLesson[] | null;

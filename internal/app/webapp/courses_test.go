@@ -155,6 +155,29 @@ func TestCourseCurrentLessonAndDelete(t *testing.T) {
 	}
 }
 
+func TestCourseOpensTheLessonTheLinkNames(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	book := importTestCourse(t, h)
+	path := "/ui/api/course?id=" + strconv.FormatInt(book.ID, 10)
+	for _, tt := range []struct {
+		name  string
+		query string
+		want  int
+	}{
+		{"a lesson of the book", "&lesson=2", 2},
+		{"no lesson", "", 0},
+		{"a lesson the book does not have", "&lesson=99", 0},
+		{"no number", "&lesson=two", 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := decodeEnvelope[courseView](t, serve(t, h.handleCourse, path+tt.query, nil)).Data
+			if got.OpenLesson != tt.want || got.CurrentLesson != 1 {
+				t.Errorf("open = %d, current = %d; want %d open and lesson 1 still current", got.OpenLesson, got.CurrentLesson, tt.want)
+			}
+		})
+	}
+}
+
 func TestCoursesNeedAStore(t *testing.T) {
 	h := newTestHandler(t)
 	if rec := serveStatus(h.handleCourses, "/ui/api/courses", nil); rec.Code != http.StatusNotImplemented {

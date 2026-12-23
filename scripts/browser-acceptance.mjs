@@ -830,6 +830,20 @@ try {
   assert.match(await evaluate('document.querySelector(".compare .ours").textContent'), /這是桌上的新書。/);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'listening result overflow');
   console.log('PASS textbook sentence listening question and result');
+
+  // A cell of the textbook map opens its own lesson and moves nothing else.
+  const courseID = await evaluate(`fetch('/ui/api/courses/import', { method: 'POST', body: new URLSearchParams({ data: JSON.stringify({ book: 'Acceptance', lessons: [1, 2, 3].map(lesson => ({ lesson, title: 'Part ' + lesson, words: [{ ja: '水', kana: 'みず', zh: '水' }], examples: [] })) }) }) }).then(r => r.json()).then(r => r.data.ID)`);
+  await goto('/ui/courses');
+  const cells = `[...[...document.querySelectorAll('.book')].find(book => book.textContent.includes('Acceptance'))?.querySelectorAll('.map .cell') ?? []]`;
+  await until(() => evaluate(`${cells}.length === 3`), 'the textbook has no map');
+  assert.ok(await evaluate(`${cells}.every(cell => { const box = cell.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; })`), 'map cells need 44px touch targets');
+  await evaluate(`${cells}[2].click()`);
+  await until(() => evaluate(`location.search === '?id=${courseID}&lesson=3'`), 'a map cell did not open its lesson');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.lesson[open] > summary strong')].map(e => e.textContent)`), ['Part 3'], 'the page should open on the lesson of the cell');
+  assert.ok(await evaluate(`document.activeElement === document.querySelector('.lesson[open] > summary')`), 'the opened lesson should take the focus');
+  assert.equal(await evaluate(`document.querySelector('select[name="lesson"]').value`), '1', 'looking at a lesson must not change the current one');
+  assert.ok(await evaluate(`fetch('/ui/api/course/delete', { method: 'POST', body: new URLSearchParams({ id: ${courseID} }) }).then(r => r.ok)`), 'the textbook was not removed');
+  console.log('PASS textbook map opens a lesson');
   await goto('/ui/');
   await until(() => evaluate('!!document.querySelector(".track-picker")'), 'home track missing');
 
