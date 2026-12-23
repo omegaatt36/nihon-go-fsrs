@@ -47,6 +47,7 @@ const provider = createHTTPServer(async (request, response) => {
 await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
 let server, joinServer, browser, ws;
 const errors = [];
+let describePage = async () => 'the browser was not up yet';
 try {
   server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--public-url=${origin}`, `--oidc-issuer=http://127.0.0.1:${provider.address().port}`, '--oidc-client-id=acceptance', '--oidc-client-secret=acceptance', '--oidc-name=Example', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
@@ -89,6 +90,7 @@ try {
     await until(() => evaluate(`performance.timeOrigin !== ${before} && document.readyState === "complete"`).catch(() => false), 'reload did not complete');
   };
   const text = () => evaluate('document.body?.innerText ?? ""');
+  describePage = () => evaluate('`${location.href}\\n${document.readyState}\\n${document.body?.innerText ?? ""}`');
   const waitText = value => until(async () => (await text()).includes(value), `missing UI text: ${value}`);
   // A word met for the first time opens on its learn card, and the question waits behind its button.
   const passLearnCard = () => evaluate(`(() => { const b = document.querySelector('.learn .btn.primary'); if (b && !b.disabled) b.click(); return true; })()`);
@@ -209,7 +211,8 @@ try {
     };
   ` });
   await goto('/ui/about');
-  await waitText('這台伺服器的內容');
+  // The first page of a cold Chrome can take over 8 seconds too.
+  await until(async () => (await text()).includes('這台伺服器的內容'), 'the first page did not show', 400);
   await clickText('登入');
   await waitText('以訪客開始');
   assert.equal(await evaluate('location.pathname'), '/ui/', 'direct About did not return to sign-in');
@@ -1054,6 +1057,11 @@ try {
   console.log('PASS asking to join, approval, account rights and suspension');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
+} catch (error) {
+  // A step that gave up says only what it missed, so show what was there.
+  const page = await describePage().catch(() => 'the page did not answer');
+  console.error(`Page when the step failed: ${page}\nUncaught browser exceptions: ${JSON.stringify(errors)}`);
+  throw error;
 } finally {
   ws?.close();
   provider.close();
