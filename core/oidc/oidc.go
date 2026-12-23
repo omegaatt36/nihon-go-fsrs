@@ -90,6 +90,9 @@ type Identity struct {
 	Subject string
 	// Email is for people to recognize the identity by; it may be empty.
 	Email string
+	// EmailVerified says the provider checked that Email is theirs. Without
+	// it, anyone may have typed that address.
+	EmailVerified bool
 }
 
 // New checks cfg without contacting the provider.
@@ -220,6 +223,8 @@ func (p *Provider) identity(token, issuer, nonce string) (Identity, error) {
 		ExpiresAt float64 `json:"exp"`
 		Nonce     string  `json:"nonce"`
 		Email     string  `json:"email"`
+		// Some providers send this as a string.
+		EmailVerified any `json:"email_verified"`
 	}
 	if err := json.Unmarshal(payload, &claims); err != nil {
 		return Identity{}, fmt.Errorf("%w: claims: %w", ErrInvalidToken, err)
@@ -238,7 +243,7 @@ func (p *Provider) identity(token, issuer, nonce string) (Identity, error) {
 	case claims.Subject == "":
 		return Identity{}, fmt.Errorf("%w: no subject", ErrInvalidToken)
 	}
-	return Identity{Issuer: issuer, Subject: claims.Subject, Email: claims.Email}, nil
+	return Identity{Issuer: issuer, Subject: claims.Subject, Email: claims.Email, EmailVerified: claims.EmailVerified == true || claims.EmailVerified == "true"}, nil
 }
 
 // googleIssuer accepts the older spelling Google documents for its own tokens.

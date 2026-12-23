@@ -54,6 +54,25 @@ func TestExchangeReturnsWhoSignedIn(t *testing.T) {
 	}
 }
 
+func TestExchangeReportsVerifiedEmailOnly(t *testing.T) {
+	for _, tc := range []struct {
+		claim any
+		want  bool
+	}{{true, true}, {"true", true}, {false, false}, {"false", false}, {1, false}, {nil, false}} {
+		server := oidctest.New(t)
+		server.Edit = func(claims map[string]any) { claims["email_verified"] = tc.claim }
+		p := newProvider(t, server, oidctest.ClientSecret)
+		a := oidc.NewAttempt()
+		got, err := p.Exchange(t.Context(), approve(t, server, p, a), a)
+		if err != nil {
+			t.Fatalf("email_verified %v: %v", tc.claim, err)
+		}
+		if got.EmailVerified != tc.want {
+			t.Errorf("email_verified %#v: EmailVerified = %v, want %v", tc.claim, got.EmailVerified, tc.want)
+		}
+	}
+}
+
 func TestExchangeRefusesTokensNotMeantForThisSignIn(t *testing.T) {
 	tests := []struct {
 		name string

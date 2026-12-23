@@ -185,6 +185,12 @@ var migrationIdentities string
 //go:embed migration_push.sql
 var migrationPush string
 
+// migrationAccounts adds the admin's decisions about accounts, the requests to
+// join and the record of both.
+//
+//go:embed migration_accounts.sql
+var migrationAccounts string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -224,6 +230,7 @@ var migrations = []string{
 	migrationSignInCodes,
 	migrationIdentities,
 	migrationPush,
+	migrationAccounts,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.
