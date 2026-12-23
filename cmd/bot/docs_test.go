@@ -11,3 +11,14 @@ func TestFlagsDocumented(t *testing.T) {
 		testutil.AssertFlagsDocumented(t, page, flags())
 	}
 }
+
+func TestSetupExamples(t *testing.T) {
+	for _, page := range []string{
+		"../../README.md",
+		"../../docs/getting-started.md", "../../docs/zh-TW/getting-started.md",
+		"../../docs/self-hosting.md", "../../docs/zh-TW/self-hosting.md",
+	} {
+		// The Go runtime reads TZ, and Docker Compose reads the version.
+		testutil.AssertSetupExamples(t, page, flags(), "TZ", "NIHON_GO_VERSION")
+	}
+}
