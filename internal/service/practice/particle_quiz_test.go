@@ -1,6 +1,7 @@
 package practice
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -73,13 +74,7 @@ func TestParticleQuizGenerateBasics(t *testing.T) {
 			}
 			// A non-particle distractor would make the answer guessable by
 			// part of speech, so every option must be a taught particle.
-			valid := false
-			for _, p := range domain.ParticleOptions {
-				if p == opt {
-					valid = true
-					break
-				}
-			}
+			valid := slices.Contains(domain.ParticleOptions, opt)
 			if !valid {
 				t.Fatalf("option %q is not a target particle", opt)
 			}

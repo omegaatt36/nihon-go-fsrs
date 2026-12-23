@@ -1,6 +1,7 @@
 package practice
 
 import (
+	"maps"
 	"math/rand/v2"
 	"strings"
 
@@ -42,9 +43,7 @@ func NewQuiz(kanas []domain.Kana, kanaAudio ...map[string]string) *Quiz {
 	var audio map[string]string
 	if len(kanaAudio) > 0 && len(kanaAudio[0]) > 0 {
 		audio = make(map[string]string, len(kanaAudio[0]))
-		for k, v := range kanaAudio[0] {
-			audio[k] = v
-		}
+		maps.Copy(audio, kanaAudio[0])
 	}
 	return &Quiz{kanas: kanas, kanaAudio: audio}
 }

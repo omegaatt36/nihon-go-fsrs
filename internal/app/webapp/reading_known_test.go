@@ -14,7 +14,7 @@ func TestArticleKnownWordsCountsMasteredWordsAndLeavesOutNames(t *testing.T) {
 	h.reading = reading.New()
 	article := func(text string) reading.Article {
 		var sentences [][]domain.RubySegment
-		for _, s := range strings.Split(text, "。") {
+		for s := range strings.SplitSeq(text, "。") {
 			if s != "" {
 				sentences = append(sentences, []domain.RubySegment{{Text: s + "。"}})
 			}

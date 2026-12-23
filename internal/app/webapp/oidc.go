@@ -325,7 +325,7 @@ func (h *Handler) takeAttemptCookie(w http.ResponseWriter, r *http.Request) (a o
 	if len(parts) != 5 || parts[0] == "" {
 		return oidcAttempt{}, false
 	}
-	return oidcAttempt{Attempt: oidc.Attempt{State: parts[0], Nonce: parts[1], Verifier: parts[2]}, mode: parts[3], zone: parts[4]}, true
+	return oidcAttempt{State: parts[0], Nonce: parts[1], Verifier: parts[2], mode: parts[3], zone: parts[4]}, true
 }
 
 func (h *Handler) attemptCookie(value string, ttl time.Duration) *http.Cookie {

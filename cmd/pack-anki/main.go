@@ -619,8 +619,8 @@ func splitMarkedExample(raw string) (jp, zh string) {
 	// Sentences using this schema carry no ruby markup, so half-width spaces are
 	// not ruby-group boundaries.
 	s = strings.ReplaceAll(s, " ", "")
-	pairs := strings.Split(s, "△")
-	for _, p := range pairs {
+	pairs := strings.SplitSeq(s, "△")
+	for p := range pairs {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue

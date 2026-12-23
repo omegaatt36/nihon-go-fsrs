@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -241,9 +242,7 @@ func (o *oauthServer) redirect(w http.ResponseWriter, r *http.Request, req autho
 		return
 	}
 	q := u.Query()
-	for k, v := range params {
-		q[k] = v
-	}
+	maps.Copy(q, params)
 	if req.state != "" {
 		q.Set("state", req.state)
 	}

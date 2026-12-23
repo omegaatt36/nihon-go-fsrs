@@ -25,7 +25,7 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 func assertLogRecord(t *testing.T, buf *bytes.Buffer, msg string, want map[string]any) {
 	t.Helper()
 	found := false
-	for _, line := range bytes.Split(buf.Bytes(), []byte("\n")) {
+	for line := range bytes.SplitSeq(buf.Bytes(), []byte("\n")) {
 		if len(line) == 0 {
 			continue
 		}
@@ -634,7 +634,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 		Now:      stepClock(time.Date(2026, 8, 26, 21, 29, 30, 0, time.UTC), time.Minute),
 	}
 
-	for i := 0; i < 3; i++ { // pre-fire tick, fire tick, post-fire tick
+	for i := range 3 { // pre-fire tick, fire tick, post-fire tick
 		if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 			t.Fatalf("scan %d: %v", i+1, err)
 		}

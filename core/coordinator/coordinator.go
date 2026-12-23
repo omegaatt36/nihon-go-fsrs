@@ -35,6 +35,8 @@ func (c *Coordinator) Run(ctx context.Context) error {
 		wg.Go(func() {
 			slog.InfoContext(runCtx, "starting server", "name", srv.Name(), "description", srv.Description())
 			err := srv.Start(runCtx)
+			// Not errors.Is: a joined error can hold another failure beside the
+			// cancellation, and that one must be reported.
 			if err == nil || err == runCtx.Err() {
 				return
 			}

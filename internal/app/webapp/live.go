@@ -165,7 +165,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
-		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
+		renderError(w, r, http.StatusForbidden, "voice chat is not available to this account")
 		return
 	}
 	plans := h.liveMissions(r.Context(), userID, h.learnerNow(r, userID, time.Now()))
@@ -188,7 +188,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
-		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
+		renderError(w, r, http.StatusForbidden, "voice chat is not available to this account")
 		return
 	}
 
@@ -298,7 +298,7 @@ func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.liveAllowed(r.Context(), userID) {
-		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
+		renderError(w, r, http.StatusForbidden, "voice chat is not available to this account")
 		return
 	}
 	var body struct {

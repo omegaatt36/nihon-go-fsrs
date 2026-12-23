@@ -77,7 +77,7 @@ func normalizeAndQC(ctx context.Context, srcWAVPath, dstMP3Path string) (qcMetri
 	limitLin := math.Pow(10, limiterCeilingDB/20.0)
 
 	var lastLUFS, lastTP float64
-	for attempt := 0; attempt < 6; attempt++ {
+	for attempt := range 6 {
 		tmpMP3 := filepath.Join(td, fmt.Sprintf("out-%d.mp3", attempt))
 		afRender := fmt.Sprintf(
 			"volume=%.3fdB,alimiter=limit=%.5f:attack=3:release=10:level=disabled,adelay=50|50,apad=pad_dur=0.1,asetnsamples=n=576:p=1",

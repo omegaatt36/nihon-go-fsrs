@@ -101,7 +101,7 @@ func (c *nemoClient) checkHealthAndResolveVoice(ctx context.Context) (nemoServer
 func (c *nemoClient) synthesizeWithRetry(ctx context.Context, rec PlanRecord, retries int) ([]byte, error) {
 	maxAttempts := max(1, retries+1)
 	var lastErr error
-	for attempt := 0; attempt < maxAttempts; attempt++ {
+	for attempt := range maxAttempts {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -127,8 +127,7 @@ func isRetryableError(err error) bool {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
-	var statusErr *httpStatusError
-	if errors.As(err, &statusErr) {
+	if statusErr, ok := errors.AsType[*httpStatusError](err); ok {
 		return statusErr.retryable()
 	}
 	var nonRetry *nonRetryableError

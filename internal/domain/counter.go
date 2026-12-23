@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,12 +83,7 @@ func (c CounterItem) ItemKey() string {
 
 // Accepts reports whether reading is one of the item's readings.
 func (c CounterItem) Accepts(reading string) bool {
-	for _, r := range c.Readings {
-		if r == reading {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.Readings, reading)
 }
 
 // counterSpec is one counter's readings for 1–10 and 何, in that order;

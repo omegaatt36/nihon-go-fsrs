@@ -141,7 +141,7 @@ func TestAdminTriggerEndpointRunsAndLogsStructuredRecord(t *testing.T) {
 
 	var record map[string]any
 	found := false
-	for _, line := range bytes.Split(buf.Bytes(), []byte("\n")) {
+	for line := range bytes.SplitSeq(buf.Bytes(), []byte("\n")) {
 		if len(line) == 0 {
 			continue
 		}

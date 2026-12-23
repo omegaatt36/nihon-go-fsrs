@@ -163,8 +163,8 @@ func resolveRealPath(p string) (string, error) {
 		}
 		tail = append(tail, base)
 		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
-			for i := len(tail) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, tail[i])
+			for _, name := range slices.Backward(tail) {
+				resolved = filepath.Join(resolved, name)
 			}
 			return resolved, nil
 		}

@@ -1,6 +1,8 @@
 package practice
 
 import (
+	"slices"
+
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -31,17 +33,11 @@ func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	if len(cat.Words) >= 4 {
 		q.Word = NewWordQuiz(cat.Words)
 	}
-	for _, w := range cat.Words {
-		if domain.IsVerb(w) {
-			q.Verb = NewVerbQuiz(cat.Words)
-			break
-		}
+	if slices.ContainsFunc(cat.Words, domain.IsVerb) {
+		q.Verb = NewVerbQuiz(cat.Words)
 	}
-	for _, w := range cat.Words {
-		if domain.IsAdjective(w) {
-			q.Adjective = NewAdjectiveQuiz(cat.Words)
-			break
-		}
+	if slices.ContainsFunc(cat.Words, domain.IsAdjective) {
+		q.Adjective = NewAdjectiveQuiz(cat.Words)
 	}
 	if len(cat.Particles) >= 4 {
 		q.Particle = NewParticleQuiz(cat.Particles, cat.Words)

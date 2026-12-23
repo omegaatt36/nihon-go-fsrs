@@ -48,7 +48,7 @@ func (s *Store) Forecast(ctx context.Context, userID int64, now time.Time, days 
 	// CASE needs no ELSE.
 	var q strings.Builder
 	q.WriteString("SELECT CASE")
-	for i := 0; i < days; i++ {
+	for i := range days {
 		fmt.Fprintf(&q, " WHEN due_at < ? THEN %d", i)
 	}
 	q.WriteString(" END AS bucket, COUNT(*) AS n FROM progress")

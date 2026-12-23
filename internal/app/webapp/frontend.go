@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 )
@@ -29,6 +30,7 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 	}
 	entry, err := content.ReadFile("frontend/index.html")
 	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to read the frontend's entry page", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "frontend assets not built")
 		return
 	}

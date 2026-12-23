@@ -16,6 +16,9 @@ func (h *Handler) handleDailyPlanSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, available, err := h.scheduler.DailyPlan(r.Context(), userID, time.Now())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load daily plan", "error", err)
+	}
 	if err != nil || !available {
 		renderError(w, r, http.StatusServiceUnavailable, "daily plan unavailable")
 		return
@@ -27,6 +30,7 @@ func (h *Handler) handleDailyPlanSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.scheduler.SaveDailyPlan(r.Context(), userID, study.DailyPlan{NewLimit: limit, Timezone: timezone}); err != nil {
+		slog.ErrorContext(r.Context(), "failed to save daily plan", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to save daily plan")
 		return
 	}

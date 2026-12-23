@@ -295,7 +295,7 @@ func joinForms[F ~string](forms []F) string {
 
 func splitForms[F ~string](stored string) []F {
 	var forms []F
-	for _, f := range strings.Fields(stored) {
+	for f := range strings.FieldsSeq(stored) {
 		forms = append(forms, F(f))
 	}
 	return forms

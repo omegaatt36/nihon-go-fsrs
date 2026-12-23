@@ -232,8 +232,8 @@ var (
 // irregularDistractors returns wrong endings for する/来る compounds and the
 // prefix they attach to. Endings that are valid elsewhere (愛せる from 愛す) are left out.
 func irregularDistractors(kana string, form domain.VerbForm) (suffixes []string, base string) {
-	if strings.HasSuffix(kana, "する") {
-		base = strings.TrimSuffix(kana, "する")
+	if stem, ok := strings.CutSuffix(kana, "する"); ok {
+		base = stem
 		switch form {
 		case domain.FormMasu:
 			suffixes = []string{"すます", "すります", "するます"}

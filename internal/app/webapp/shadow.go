@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -49,6 +50,9 @@ func (h *Handler) handleShadow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	feed, err := h.shadowFeed(r.Context(), userID, r.PostFormValue("article"))
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to load the article of a shadowing rating", "error", err)
+	}
 	if err != nil || h.scheduler == nil {
 		renderError(w, r, http.StatusServiceUnavailable, "shadowing unavailable")
 		return
@@ -63,10 +67,12 @@ func (h *Handler) handleShadow(w http.ResponseWriter, r *http.Request) {
 			if renderAnswerConflict(w, r, err) {
 				return
 			}
+			slog.ErrorContext(r.Context(), "failed to record a shadowing rating", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "failed to save answer")
 			return
 		}
 		if err := h.render(w, r, "shadow_saved", nil); err != nil {
+			slog.ErrorContext(r.Context(), "failed to render a shadowing rating", "error", err)
 			renderError(w, r, http.StatusInternalServerError, "failed to render rating")
 		}
 		return
