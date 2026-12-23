@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
 import { APIError, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
 import { Player, kanaSpeech, type AudioState } from './audio.ts';
-import { authResponse, embeddedHeader, signInHeaders, takeSignInError } from './auth.ts';
+import { type JoinOutcome, authResponse, embeddedHeader, isJoinOutcome, signInHeaders, takeSignInOutcome } from './auth.ts';
 import {
   type Locale,
   type LocalePref,
@@ -17,6 +17,7 @@ import {
   normalizeLocalePref,
 } from './i18n.ts';
 import {
+  type AccessAction,
   type BrowseItemData,
   type Bootstrap,
   type HomeData,
@@ -68,6 +69,8 @@ class App {
   canResume = $state(false);
   pending = $state(false);
   error = $state('');
+  /** Where a visitor's request to join stands, shown on the sign-in page. */
+  joinOutcome = $state<JoinOutcome | ''>('');
   /** Where a word detail's back link returns: the word list or a reading article. */
   detailReturn = $state('');
   preferenceStatus = $state<SyncStatus>('local');
@@ -257,6 +260,7 @@ class App {
       if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
       this.config = envelope.data;
       this.player.voice = this.speechVoice;
+      this.player.clips = envelope.data.ClipsEnabled !== false;
       this.disposeShell?.();
       const context = initTelegram(envelope.data.DevMode, () => void this.back());
       this.tg = context.tg;
@@ -272,9 +276,12 @@ class App {
         this.preferenceSync.detach();
         if (context.initData && location.pathname !== ABOUT) return await this.signIn('/ui/api/auth', { headers: { 'X-Telegram-Init-Data': context.initData } });
       }
-      const refusal = takeSignInError();
+      const outcome = takeSignInOutcome();
       await this.loadLocation();
-      if (refusal && !this.loggedIn && generation === this.accountGeneration) this.error = this.t(refusal);
+      if (outcome && !this.loggedIn && generation === this.accountGeneration) {
+        if (isJoinOutcome(outcome)) this.joinOutcome = outcome;
+        else this.error = this.t(outcome === 'error.external.unlinked' && envelope.data.JoinRequests ? 'error.external.unlinkedJoin' : outcome);
+      }
     } catch {
       if (generation !== this.accountGeneration) return;
       this.error = this.t('error.auth.boot');
@@ -295,18 +302,18 @@ class App {
   }
 
   /**
-   * Leaves for the outside provider's page, to sign in or to link it to this
-   * account. The provider sends the browser back, which opens the app again.
+   * Leaves for the outside provider's page: to sign in, to ask to join or to
+   * link it to this account. The provider sends the browser back, which opens the app again.
    */
-  async openProvider(link: boolean): Promise<void> {
+  async openProvider(purpose: 'sign-in' | 'join' | 'link'): Promise<void> {
     if (this.pending) return;
     this.pending = true;
     this.error = '';
     try {
       const response = await fetch('/ui/api/auth/oidc', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ link }),
+        headers: signInHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ link: purpose === 'link', join: purpose === 'join' }),
       });
       if (!response.ok) throw new Error(`external sign-in answered ${response.status}`);
       location.assign((await response.json()).url);
@@ -373,6 +380,7 @@ class App {
         return false;
       }
       this.config = envelope.data;
+      this.player.clips = envelope.data.ClipsEnabled !== false;
       this.loggedIn = true;
       this.adoptPreferences(envelope.data);
       return true;
@@ -447,6 +455,13 @@ class App {
     this.switchAccount();
     this.canResume = false;
     await this.boot();
+  }
+
+  /** Answers a join request or changes an account on the admin page, after confirm when it is given. */
+  async changeAccess(action: AccessAction, target: string, confirm?: string): Promise<void> {
+    if (confirm && !(await confirmDialog(this.tg, confirm))) return;
+    const field = action === 'approve' || action === 'decline' ? 'id' : 'user_id';
+    await this.request('/ui/admin/access', new URLSearchParams({ action, [field]: target }));
   }
 
   async signOutOthers(): Promise<void> {
@@ -551,8 +566,8 @@ class App {
       this.screen = envelope as Plain;
     }
     this.nativeBack = setBackButton(this.tg, this.screen.view !== 'home');
-    // Marking a word re-renders the same page; every other change starts at the top.
-    if (!(previous.view === 'browse_item' && this.screen.view === 'browse_item')) window.scrollTo(0, 0);
+    // Marking a word or changing an account re-renders the same page; every other change starts at the top.
+    if (!(previous.view === this.screen.view && (this.screen.view === 'browse_item' || this.screen.view === 'admin'))) window.scrollTo(0, 0);
     await tick();
     this.autoplay();
   }

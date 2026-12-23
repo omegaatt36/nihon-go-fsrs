@@ -162,6 +162,15 @@ test('a started line and the next line are not cut off by an earlier start timeo
   assert.equal(states.at(-1).text, 'い');
 });
 
+test('an account without the server clips hears speech instead', t => {
+  const engine = fakeSpeech(t);
+  const el = audio(); const player = new Player(() => {}, el);
+  player.clips = false;
+  player.play('kana/a.mp3', 'あ');
+  assert.equal(engine.spoken[0].text, 'あ');
+  assert.ok(!String(el.src).includes('kana/a.mp3'), 'the clip was requested anyway');
+});
+
 test('matchVoice prefers the same region and falls back to the language', () => {
   const voices = [{ lang: 'en-GB' }, { lang: 'en-US' }, { lang: 'ja-JP' }];
   assert.equal(matchVoice(voices, 'en-US'), voices[1]);
