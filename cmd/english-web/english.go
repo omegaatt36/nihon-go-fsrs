@@ -16,7 +16,7 @@ var englishForMandarin = domain.StudyLanguage{
 	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
 }
 
-// englishDrills are the drills that work for English today, over the
+// englishDrills are the built-in drills that work for English today, over the
 // learner's own courses: the lesson word drill, and the sentence drill, which
 // also carries their corrections.
 var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}

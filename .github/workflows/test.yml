@@ -81,6 +81,7 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -o build/web ./cmd/web
           CGO_ENABLED=0 go build -o build/bot ./cmd/bot
+          CGO_ENABLED=0 go build -o build/english-web ./cmd/english-web
 
       - name: Browser acceptance
         run: node scripts/browser-acceptance.mjs
