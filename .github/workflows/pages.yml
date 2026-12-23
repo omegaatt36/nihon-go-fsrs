@@ -3,6 +3,7 @@ name: Deploy website
 # Publishes site/ and the pages of docs/ to GitHub Pages. Settings > Pages > Source must be set to
 # "GitHub Actions" once; until then the Configure Pages step fails and nothing
 # is published. Afterwards, run this workflow by hand or push another change.
+# Every run builds main, also the one after a release.
 on:
   push:
     branches: [main]
@@ -13,6 +14,11 @@ on:
       - "scripts/doc-translations.mjs"
       - "scripts/markdown.mjs"
       - ".github/workflows/pages.yml"
+  # A new release changes the version the pages show. This waits for its image, so
+  # the site never names a version that cannot be pulled yet.
+  workflow_run:
+    workflows: ["Build multi-platform container image"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +30,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -41,7 +48,12 @@ jobs:
           node-version: "26"
 
       - name: Build website
-        run: node scripts/build-site.mjs tmp/site
+        run: |
+          RELEASE="$(gh release view --json tagName --jq .tagName)"
+          export RELEASE
+          node scripts/build-site.mjs tmp/site
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v5

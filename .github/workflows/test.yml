@@ -116,11 +116,13 @@ jobs:
         with:
           node-version: "26"
 
-      - name: Test the Markdown converter
-        run: node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs
+      - name: Test the Markdown converter and the search
+        run: node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs scripts/site-search.test.mjs
 
       - name: Build website
         run: node scripts/build-site.mjs tmp/site
+        env:
+          RELEASE: v0.0.0 # any version, so the checks see the label
 
       - name: Chinese documentation matches the English
         if: ${{ !cancelled() }}

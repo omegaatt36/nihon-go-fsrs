@@ -14,6 +14,7 @@ with no packages.
 | `site/locales/*.json` | Every string, one file per language. Values may hold inline HTML. |
 | `site/style.css` | Layout and animations, in the app's [Flexoki](https://stephango.com/flexoki) palette |
 | `site/motion.js` | The forgetting curve, scroll-in animations and the Copy buttons |
+| `site/search.html`, `search.js` | The search box of the documentation. The build writes every section to `docs/search.json` for each language, and the browser searches it. |
 | `scripts/markdown.mjs` | Turns the Markdown these documents use into HTML |
 | `docs/screenshots/` | The real app screens from `task screenshots`: English ones shared with the README, Traditional Chinese ones in `zh-TW/` |
 
@@ -54,10 +55,13 @@ summary as `docs.<name>` in `site/locales/`.
   drawn by the script and explained by the numbered list under the picture. Copy
   both languages when the app changes. `ask` and `ask-dark` are the phone at the top
   of the introduction page, asking for the word on its forgetting curve.
-- The pages follow `main`, so they can describe a change before it is released.
+- The pages follow `main`, so they can describe a change before it is released. With
+  `RELEASE=v0.1.18` the build shows that version and says so; without it, as in
+  `task site`, it shows none.
 
 ## Publishing
 
 The **Deploy website** workflow (`.github/workflows/pages.yml`) publishes on
-every push to `main` that changes `site/` or `docs/`, and can be run by hand. It needs
+every push to `main` that changes `site/` or `docs/`, after the image of a new release
+is built, so that the pages show its version, and can be run by hand. It needs
 **Settings > Pages > Source** set to **GitHub Actions** once.

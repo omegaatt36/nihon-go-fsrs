@@ -52,6 +52,8 @@ section { padding-block: clamp(3.5rem, 8vw, 7rem); }
 .top nav a:hover { color: var(--accent); }
 .mark { font-weight: 800; font-size: 1.125rem; letter-spacing: -.02em; }
 .mark b { color: var(--accent); }
+.top .version { margin-right: auto; font-size: .875rem; color: var(--ink-2); }
+.top .version:hover { color: var(--accent); }
 
 /* ───────── The word whose ink fades with the odds of recalling it, and the app asking for it ───────── */
 .hero { --plot: clamp(9rem, 24vh, 14rem); --above-plot: clamp(1rem, 3vh, 2rem); padding-block: 0 clamp(2rem, 4vw, 3rem); }
@@ -184,6 +186,20 @@ dd { color: var(--ink-2); }
 .sides ul { display: grid; gap: .875rem; margin-top: 1rem; }
 .sides li { padding-top: .875rem; border-top: 1px solid var(--ink-2); }
 
+/* ───────── Searching the documentation ───────── */
+.find { position: relative; max-width: 46rem; margin-bottom: 2rem; }
+.find input { width: 100%; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid var(--ink-2); border-radius: .75rem; background: var(--surface); color: var(--ink); font: inherit; }
+.find input::placeholder { color: var(--ink-2); opacity: 1; }
+.found { position: absolute; z-index: 5; inset: calc(100% + .5rem) 0 auto; max-height: min(70vh, 36rem); overflow-y: auto; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); box-shadow: 0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / .5); }
+.find:not(.open) .found { visibility: hidden; }
+.found p { padding: .625rem 1rem; font-size: .875rem; color: var(--ink-2); }
+.found li { border-top: 1px solid var(--line); }
+.found a { display: block; padding: .75rem 1rem; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.found a:is(:hover, :focus-visible) { background: var(--accent-soft); outline-offset: -3px; }
+.found small { margin-left: .625rem; color: var(--ink-2); }
+.found span { display: block; font-size: .9375rem; line-height: 1.5; color: var(--ink-2); }
+.found mark { background: var(--field); color: var(--field-ink); }
+
 /* ───────── Documentation: the menu beside the page, or above it on a phone ───────── */
 .docs { padding-block: 1rem 4rem; }
 .side summary { min-height: 2.75rem; padding-block: .5rem; font-weight: 700; cursor: pointer; }
@@ -267,7 +283,7 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; margi
   .asks { max-width: 16rem; }
 }
 @media (max-width: 40rem) {
-  .top nav .wide { display: none; }
+  .top .wide { display: none; }
   .hero { --plot: 9rem; }
   .day { top: 62%; font-size: 1.125rem; }
   .curve figcaption { flex-direction: column; gap: .75rem; }

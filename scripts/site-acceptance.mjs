@@ -148,6 +148,22 @@ try {
       }
     }
   }
+  // A word from the page's language finds a section, and Enter opens it.
+  for (const [path, word, heading] of [['/docs/', 'microphone', 'could-not-access-microphone'], ['/zh-TW/docs/drills/', '麥克風', 'could-not-access-microphone']]) {
+    for (const [size, screen] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1366, height: 860, scheme: 'dark' }]]) {
+      const name = `search${path.replaceAll('/', '-')}${size}`;
+      await open(path, screen);
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '/', text: '/' });
+      assert.equal(await evaluate(`document.activeElement.matches('.find input')`), true, `${name}: / did not go to the search box`);
+      await send('Input.insertText', { text: word });
+      await until(() => evaluate(`document.querySelectorAll('.find.open li').length > 0`), `${name}: nothing found`);
+      await fits(name);
+      await shoot(name);
+      await evaluate(`document.querySelector('.find').requestSubmit()`);
+      await until(() => evaluate(`location.hash === '#${heading}'`), `${name}: Enter did not open ${heading}`);
+      clean(name);
+    }
+  }
   console.log(`website checks passed; screenshots in ${out}`);
 } finally {
   ws?.close();

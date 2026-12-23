@@ -61,7 +61,7 @@ tasks:
   site:
     desc: Build the website, documentation included, into tmp/site and check its strings, links and translations
     cmds:
-      - node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs
+      - node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs scripts/site-search.test.mjs
       - node scripts/build-site.mjs tmp/site
       - node scripts/doc-translations.mjs
 

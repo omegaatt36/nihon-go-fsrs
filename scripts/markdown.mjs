@@ -90,6 +90,9 @@ function checkEmphasis(source, start, end, mark) {
 
 const span = /(`+)([^`]+)\1|<(https?:\/\/[^\s>]+)>|\[((?:[^\][`]|`[^`]*`)+)\]\(([^()\s]+)\)|\*\*(.+?)\*\*|\*([^*]+)\*/gs;
 
+// The words of a text, without the Markdown around them.
+export const words = source => source.replace(span, (_, ticks, code, auto, label, url, bold, italic) => code ?? auto ?? words(label ?? bold ?? italic));
+
 export function inline(source, link) {
   let html = '';
   let from = 0;
