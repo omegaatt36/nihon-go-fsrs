@@ -35,6 +35,13 @@ type adminView struct {
 	// SendResult is the outcome of a single-user send, when the trigger was
 	// scoped to one user rather than the whole base.
 	SendResult *reminder.SendOutcome
+	// RequestsOpen says strangers may ask to join.
+	RequestsOpen bool
+	Requests     []adminRequestView
+	Accounts     []adminAccountView
+	Events       []adminEventView
+	AccessError  string
+	status       int
 }
 
 func (h *Handler) handleAdmin(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +123,10 @@ func (h *Handler) renderAdmin(w http.ResponseWriter, r *http.Request, view admin
 		}
 		view.Users = users
 		view.Last, view.HasLast = h.adminStatus.LastCycle()
+	}
+	if err := h.loadAdminAccess(r.Context(), &view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to load accounts", "error", err)
+		view.AccessError, view.status = localeText(r, "Could not load the accounts.", "無法載入帳號。"), http.StatusInternalServerError
 	}
 	view.RemindersConfigured = h.adminStatus != nil && h.adminTrigger != nil
 

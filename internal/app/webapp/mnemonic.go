@@ -64,7 +64,7 @@ func (h *Handler) wordProgress(ctx context.Context, userID int64, key string) []
 // mnemonicAllowed reports whether the learner may ask the AI about this word:
 // AI is open to them and the word is one of their weak cards.
 func (h *Handler) mnemonicAllowed(ctx context.Context, userID int64, key, mark string) bool {
-	return h.aiAvailable(userID, domain.AIMnemonic) && domain.WeakWord(mark, h.wordProgress(ctx, userID, key))
+	return h.aiAvailable(ctx, userID, domain.AIMnemonic) && domain.WeakWord(mark, h.wordProgress(ctx, userID, key))
 }
 
 // savedMnemonic loads the aid the learner asked for earlier, if any.
@@ -132,7 +132,7 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIMnemonic) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIMnemonic) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI memory aids require Gemini to be configured and an allowlisted account.", "AI 記憶法需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}

@@ -118,10 +118,10 @@ func TestAIDailyLimitReturnsCallWhenModelFails(t *testing.T) {
 
 func TestAIDailyLimitZeroTurnsFeatureOff(t *testing.T) {
 	h, usage := newPronounceQuotaHandler(t, http.StatusOK, 0)
-	if h.aiAvailable(0, domain.AIPronounce) {
+	if h.aiAvailable(t.Context(), 0, domain.AIPronounce) {
 		t.Error("feature is offered with a daily limit of 0")
 	}
-	if !h.aiAvailable(0, domain.AIReading) {
+	if !h.aiAvailable(t.Context(), 0, domain.AIReading) {
 		t.Error("other features lost their default limit")
 	}
 	rec := postPronounce(h, 0, url.Values{"text": {"何"}}, testWAV(16000))

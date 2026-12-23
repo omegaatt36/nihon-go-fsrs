@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -121,8 +122,8 @@ func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review
 	return view
 }
 
-func (h *Handler) liveReviewAvailable(userID int64) bool {
-	return h.live != nil && h.liveReviews != nil && h.liveSessions != nil && h.liveAllowed(userID)
+func (h *Handler) liveReviewAvailable(ctx context.Context, userID int64) bool {
+	return h.live != nil && h.liveReviews != nil && h.liveSessions != nil && h.liveAllowed(ctx, userID)
 }
 
 // handleLiveReview judges the learner's answers in one finished conversation.
@@ -134,7 +135,7 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.liveReviewAvailable(userID) {
+	if !h.liveReviewAvailable(r.Context(), userID) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Voice chat results are not available for this account.", "這個帳號無法使用語音對話結果。"))
 		return
 	}
@@ -318,7 +319,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if !h.liveReviewAvailable(userID) {
+	if !h.liveReviewAvailable(r.Context(), userID) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Voice chat results are not available for this account.", "這個帳號無法使用語音對話結果。"))
 		return
 	}

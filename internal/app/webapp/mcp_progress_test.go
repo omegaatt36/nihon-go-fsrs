@@ -25,7 +25,7 @@ func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handl
 	}
 	h.accessTokens = tokens
 	if allowlist != nil {
-		h.allowlist = allowlist
+		h.access = accessFor(t, allowlist)
 	}
 	server, err := newProgressMCP(h)
 	if err != nil {

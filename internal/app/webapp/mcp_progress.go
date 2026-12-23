@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -65,12 +66,12 @@ func mcpSource(ctx context.Context) string {
 
 // tokenAuthenticator lets a request in when its token is live, grants
 // progress:read and belongs to a learner who may still sign in. The
-// allowlist is checked on every request, so removing a learner from it cuts
-// their assistants off at once.
+// account is checked on every request, so taking a learner off the allowlist or
+// suspending them cuts their assistants off at once.
 type tokenAuthenticator struct {
-	tokens    *accesstoken.Service
-	allowlist *Allowlist
-	limit     *rateLimiter
+	tokens *accesstoken.Service
+	access *access.Service
+	limit  *rateLimiter
 }
 
 func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (context.Context, error) {
@@ -82,7 +83,7 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 	case err != nil:
 		return nil, err
 	}
-	if token.UserID < 0 || !a.allowlist.IsAuthorized(token.UserID) {
+	if token.UserID < 0 || !a.access.Allowed(ctx, token.UserID) {
 		return nil, mcp.ErrInvalidToken
 	}
 	if !accesstoken.HasScope(token.Scope, domain.ScopeProgressRead) {
@@ -113,7 +114,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 		Version:      observability.BuildVersion(),
 		Instructions: instructions,
 		Auth: tokenAuthenticator{
-			tokens: h.accessTokens, allowlist: h.allowlist,
+			tokens: h.accessTokens, access: h.access,
 			limit: newRateLimiter(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
 		},
 		Scope:            domain.ScopeProgressRead,

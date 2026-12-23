@@ -14,6 +14,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/oidc"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
 const (
@@ -34,6 +35,25 @@ const (
 	oidcTaken      = "taken"
 	oidcNotAllowed = "not_allowed"
 	oidcFailed     = "failed"
+	// These answer someone who asked to join.
+	oidcRequested = "requested"
+	oidcPending   = "pending"
+	oidcDeclined  = "declined"
+	oidcBusy      = "busy"
+)
+
+// What the browser went to the provider for.
+const (
+	attemptSignIn = "in"
+	attemptLink   = "link"
+	attemptJoin   = "join"
+)
+
+// Asking to join is rare for one household, so each client may ask a few
+// times an hour.
+const (
+	joinsPerWindow = 5
+	joinWindow     = time.Hour
 )
 
 // IdentityRepository keeps which outside sign-ins belong to which learner.
@@ -102,13 +122,14 @@ func (h *Handler) externalSignInName() string {
 	return h.external.name
 }
 
-// handleOIDCStart answers with the provider's page to open, to sign in or, for
-// a signed-in learner, to link the provider to their account.
+// handleOIDCStart answers with the provider's page to open: to sign in, to ask
+// to join or, for a signed-in learner, to link the provider to their account.
 func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	var req struct {
 		Link bool `json:"link"`
+		Join bool `json:"join"`
 	}
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req) != nil {
 		renderError(w, r, http.StatusBadRequest, "invalid request")
@@ -118,14 +139,29 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusForbidden, "unauthorized")
 		return
 	}
-	attempt := oidc.NewAttempt()
-	address, err := h.external.provider.AuthURL(r.Context(), attempt)
+	started := oidcAttempt{Attempt: oidc.NewAttempt(), mode: attemptSignIn}
+	switch {
+	case req.Link:
+		started.mode = attemptLink
+	case req.Join:
+		if !h.access.RequestsOpen() {
+			renderError(w, r, http.StatusForbidden, "unauthorized")
+			return
+		}
+		started.mode = attemptJoin
+	}
+	if zone := strings.TrimSpace(r.Header.Get(timezoneHeader)); zone != "" {
+		if _, err := domain.ParseTimezone(zone); err == nil {
+			started.zone = zone
+		}
+	}
+	address, err := h.external.provider.AuthURL(r.Context(), started.Attempt)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to start external sign-in", "error", err)
 		renderError(w, r, http.StatusBadGateway, "sign-in provider unavailable")
 		return
 	}
-	h.setAttemptCookie(w, attempt, req.Link)
+	h.setAttemptCookie(w, started)
 	if err := json.NewEncoder(w).Encode(map[string]string{"url": address}); err != nil {
 		slog.WarnContext(r.Context(), "failed to encode external sign-in", "error", err)
 	}
@@ -136,7 +172,7 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	// The address holds the code; the app's pages must not pass it on.
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	attempt, link, ok := h.takeAttemptCookie(w, r)
+	attempt, ok := h.takeAttemptCookie(w, r)
 	outcome := oidcFailed
 	query := r.URL.Query()
 	switch {
@@ -148,21 +184,21 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		slog.WarnContext(r.Context(), "external sign-in refused by the provider", "error", query.Get("error"))
 	case !h.admit(r, h.codeLimit, reasonProvider):
 	default:
-		who, err := h.external.provider.Exchange(r.Context(), query.Get("code"), attempt)
+		who, err := h.external.provider.Exchange(r.Context(), query.Get("code"), attempt.Attempt)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "external sign-in failed", "error", err)
 			h.proxies.logSecurity(r, eventSignInFailed, reasonProvider)
 			break
 		}
-		if link {
+		if attempt.mode == attemptLink {
 			outcome = h.linkIdentity(r, who)
 		} else {
-			outcome = h.signInWithIdentity(w, r, who)
+			outcome = h.signInWithIdentity(w, r, who, attempt)
 		}
 	}
 	target := "/ui/"
 	switch {
-	case link:
+	case attempt.mode == attemptLink:
 		target = "/ui/devices?link=" + outcome
 	case outcome != "":
 		target = "/ui/?sign_in=" + outcome
@@ -171,17 +207,18 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 // signInWithIdentity starts a session for the learner who linked who. It
-// returns an empty outcome on success. An identity nobody linked is refused
-// rather than given a new account, so a Google account alone opens nothing.
-func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who oidc.Identity) string {
+// returns an empty outcome on success. An identity nobody linked gets no
+// session and no account, so a Google account alone opens nothing: at most it
+// leaves a request for the admin to answer.
+func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who oidc.Identity, attempt oidcAttempt) string {
 	userID, ok, err := h.identities.IdentityUser(r.Context(), who.Issuer, who.Subject)
 	switch {
 	case err != nil:
 		slog.ErrorContext(r.Context(), "failed to look up external identity", "error", err)
 		return oidcFailed
 	case !ok:
-		return oidcUnlinked
-	case !h.allowlist.IsAuthorized(userID):
+		return h.joinRequest(r, who, attempt.mode == attemptJoin)
+	case !h.access.Allowed(r.Context(), userID):
 		h.proxies.logSecurity(r, eventSignInFailed, reasonNotAllowed)
 		return oidcNotAllowed
 	}
@@ -189,7 +226,39 @@ func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who
 		slog.ErrorContext(r.Context(), "failed to issue session cookie", "error", err)
 		return oidcFailed
 	}
+	h.adoptTimezone(r, userID, attempt.zone)
 	return ""
+}
+
+// joinRequest tells someone without an account where their request stands, and
+// sends one when they ask to.
+func (h *Handler) joinRequest(r *http.Request, who oidc.Identity, ask bool) string {
+	state, err := h.access.RequestState(r.Context(), who.Issuer, who.Subject)
+	if err == nil && state == access.RequestNone && ask {
+		if !h.admit(r, h.joinLimit, reasonJoin) {
+			return oidcBusy
+		}
+		state, err = h.access.Request(r.Context(), domain.JoinRequest{Issuer: who.Issuer, Subject: who.Subject, Email: who.Email, EmailVerified: who.EmailVerified})
+	}
+	if err != nil {
+		slog.ErrorContext(r.Context(), "join request failed", "error", err)
+		return oidcFailed
+	}
+	switch state {
+	case access.RequestSent:
+		h.proxies.logSecurity(r, eventJoin, reasonRequested)
+		return oidcRequested
+	case access.RequestPending:
+		return oidcPending
+	case access.RequestDeclined:
+		h.proxies.logSecurity(r, eventJoin, reasonRepeated)
+		return oidcDeclined
+	case access.RequestQueueFull:
+		h.proxies.logSecurity(r, eventJoin, reasonQueueFull)
+		return oidcBusy
+	default:
+		return oidcUnlinked
+	}
 }
 
 func (h *Handler) linkIdentity(r *http.Request, who oidc.Identity) string {
@@ -230,29 +299,33 @@ func (h *Handler) linkOutcome(r *http.Request) (text string, failed bool) {
 	}
 }
 
+// oidcAttempt is a trip to the provider: what for, and the time zone the
+// browser reported, which its way back does not carry.
+type oidcAttempt struct {
+	oidc.Attempt
+	mode string
+	zone string
+}
+
 // setAttemptCookie keeps the attempt in the browser that started it, so no
 // other browser can finish it. Lax lets it come along when the provider sends
 // the browser back.
-func (h *Handler) setAttemptCookie(w http.ResponseWriter, a oidc.Attempt, link bool) {
-	mode := "in"
-	if link {
-		mode = "link"
-	}
-	http.SetCookie(w, h.attemptCookie(strings.Join([]string{a.State, a.Nonce, a.Verifier, mode}, "."), oidcAttemptMaxAge))
+func (h *Handler) setAttemptCookie(w http.ResponseWriter, a oidcAttempt) {
+	http.SetCookie(w, h.attemptCookie(strings.Join([]string{a.State, a.Nonce, a.Verifier, a.mode, a.zone}, "."), oidcAttemptMaxAge))
 }
 
-func (h *Handler) takeAttemptCookie(w http.ResponseWriter, r *http.Request) (a oidc.Attempt, link, ok bool) {
+func (h *Handler) takeAttemptCookie(w http.ResponseWriter, r *http.Request) (a oidcAttempt, ok bool) {
 	spent := h.attemptCookie("", -time.Second)
 	cookie, err := r.Cookie(spent.Name)
 	if err != nil {
-		return oidc.Attempt{}, false, false
+		return oidcAttempt{}, false
 	}
 	http.SetCookie(w, spent)
-	parts := strings.Split(cookie.Value, ".")
-	if len(parts) != 4 || parts[0] == "" {
-		return oidc.Attempt{}, false, false
+	parts := strings.SplitN(cookie.Value, ".", 5)
+	if len(parts) != 5 || parts[0] == "" {
+		return oidcAttempt{}, false
 	}
-	return oidc.Attempt{State: parts[0], Nonce: parts[1], Verifier: parts[2]}, parts[3] == "link", true
+	return oidcAttempt{Attempt: oidc.Attempt{State: parts[0], Nonce: parts[1], Verifier: parts[2]}, mode: parts[3], zone: parts[4]}, true
 }
 
 func (h *Handler) attemptCookie(value string, ttl time.Duration) *http.Cookie {

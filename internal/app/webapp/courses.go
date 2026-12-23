@@ -318,7 +318,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	marks := h.scheduler.MarksFor(r.Context(), userID)
 	knowsWord := progress.Words{Learned: learned, Marks: marks}.IsLearned
 	knowsSentence := h.learnedSentences(r.Context(), userID)
-	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported, RolePlay: h.aiAvailable(userID, domain.AIRolePlay)}
+	v := courseView{ID: c.ID, Title: c.Title, CurrentLesson: c.CurrentLesson, Imported: imported, RolePlay: h.aiAvailable(r.Context(), userID, domain.AIRolePlay)}
 	var askable func(string) bool
 	checks := h.lessonChecksFor(r.Context(), userID, c.ID)
 	if h.lessonChecks != nil {

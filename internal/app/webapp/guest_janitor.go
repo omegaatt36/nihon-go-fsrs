@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -49,6 +50,20 @@ func buildOAuthPurgeCallback(service *oauth.Service) func(now time.Time) {
 		defer cancel()
 		if err := service.Purge(ctx, now); err != nil {
 			slog.Warn("oauth grant purge failed", "error", err)
+		}
+	}
+}
+
+// buildAccessPurgeCallback deletes lapsed join requests and old admin decisions.
+func buildAccessPurgeCallback(service *access.Service) func(now time.Time) {
+	if service == nil {
+		return nil
+	}
+	return func(now time.Time) {
+		ctx, cancel := context.WithTimeout(context.Background(), janitorTimeout)
+		defer cancel()
+		if err := service.Purge(ctx, now); err != nil {
+			slog.Warn("join request purge failed", "error", err)
 		}
 	}
 }

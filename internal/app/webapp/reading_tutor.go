@@ -55,7 +55,7 @@ func (h *Handler) handleReadingAsk(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIReading) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIReading) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI reading tutor requires Gemini to be configured and an allowlisted account.", "AI 陪讀需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}

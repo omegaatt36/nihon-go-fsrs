@@ -8,35 +8,31 @@ type UserLister interface {
 	KnownUsers(ctx context.Context) ([]int64, error)
 }
 
-// Allowlist says which accounts may use this server.
-type Allowlist interface {
-	Unrestricted() bool
-	IsAuthorized(userID int64) bool
+// Gate says which accounts may use this server.
+type Gate interface {
+	Allowed(ctx context.Context, userID int64) bool
 }
 
-// AllowlistedUsers wraps a UserLister so only IDs admitted by the allowlist
-// are returned. An unrestricted allowlist passes every known user through.
-type AllowlistedUsers struct {
-	inner     UserLister
-	allowlist Allowlist
+// AllowedUsers wraps a UserLister so only accounts that may still use the
+// server are returned.
+type AllowedUsers struct {
+	inner UserLister
+	gate  Gate
 }
 
-// NewAllowlistedUsers filters lister through allowlist.
-func NewAllowlistedUsers(lister UserLister, allowlist Allowlist) *AllowlistedUsers {
-	return &AllowlistedUsers{inner: lister, allowlist: allowlist}
+// NewAllowedUsers filters lister through gate.
+func NewAllowedUsers(lister UserLister, gate Gate) *AllowedUsers {
+	return &AllowedUsers{inner: lister, gate: gate}
 }
 
-func (a *AllowlistedUsers) KnownUsers(ctx context.Context) ([]int64, error) {
+func (a *AllowedUsers) KnownUsers(ctx context.Context) ([]int64, error) {
 	users, err := a.inner.KnownUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if a.allowlist == nil || a.allowlist.Unrestricted() {
-		return users, nil
-	}
 	out := make([]int64, 0, len(users))
 	for _, id := range users {
-		if a.allowlist.IsAuthorized(id) {
+		if a.gate.Allowed(ctx, id) {
 			out = append(out, id)
 		}
 	}

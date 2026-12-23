@@ -35,6 +35,7 @@ func (s *Server) Start(ctx context.Context) error {
 			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
 			buildAccessTokenPurgeCallback(params.AccessTokens),
 			buildOAuthPurgeCallback(params.OAuth),
+			buildAccessPurgeCallback(params.Access),
 		))
 		defer params.Sessions.Close()
 	}
@@ -88,9 +89,13 @@ func newHTTPHandler(params Params) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	return handler.serve(params.Metrics), nil
+}
+
+func (h *Handler) serve(metrics *observability.Metrics) http.Handler {
 	mux := http.NewServeMux()
-	handler.registerRoutes(mux)
-	return requestLogging(recoverPanics(rejectCrossOrigin(mux)), handler.cookieName, params.Metrics), nil
+	h.registerRoutes(mux)
+	return requestLogging(recoverPanics(rejectCrossOrigin(mux)), h.cookieName, metrics)
 }
 
 // Recover at the HTTP boundary so failures retain an honest status and response format.

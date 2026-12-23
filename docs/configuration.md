@@ -54,7 +54,7 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 |---|---|---|---|---|
 | `--bot-token` | `BOT_TOKEN` | | both | Telegram bot token. In `cmd/bot` it also starts the bot; empty runs the web app alone, and learners sign in with [one-time codes](self-hosting.md#one-time-codes). In `cmd/web` it only validates Mini App sign-ins. |
 | `--web-app-url` | `WEB_APP_URL` | | bot | Public HTTPS URL of the app, including `/ui/`. Required with `BOT_TOKEN`. |
-| `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | both | Comma-separated account IDs allowed to sign in. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
+| `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | both | Comma-separated account IDs allowed to sign in, besides accounts the admin approved. When set, audio clips also need a signed-in session and signed-in learners may use the AI features. Empty allows anyone, including guests. |
 | `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | bot | Account given the admin endpoints and AI access. Empty or malformed leaves admin features off. |
 | `--local-user-id` | `LOCAL_USER_ID` | | both | Signs every visitor into this account with one tap, no Telegram needed. `0` is off. Anyone who reaches the server gets in, so bind to localhost or put your own sign-in in front. Must be on `ALLOWED_USER_IDS` when that is set. |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | Bot language (`en` or `zh-TW`) for users whose Telegram language is neither, and for reminders to learners whose app language is automatic. |
@@ -66,6 +66,7 @@ Metrics exclude health checks, scrape requests, raw URLs, account IDs and study 
 | `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | both | Client secret that goes with it. |
 | `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | both | The provider the client belongs to. |
 | `--oidc-name` | `OIDC_NAME` | | both | Provider name on the button. Defaults to Google, or the issuer's host for another provider. |
+| `--join-requests-enabled` | `JOIN_REQUESTS_ENABLED` | `false` | bot | Lets people without an account [ask to join](self-hosting.md#let-people-ask-to-join) with that provider; the admin approves each. Needs `OIDC_CLIENT_ID`, `ALLOWED_USER_IDS` and an `ADMIN_USER_ID` on that list, and does not start with `LOCAL_USER_ID`. |
 
 An account ID is a positive number. A Telegram account's ID is the Telegram
 user ID. The older names with `TELEGRAM` still work; when both are set, the

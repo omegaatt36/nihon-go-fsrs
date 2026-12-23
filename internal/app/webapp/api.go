@@ -36,7 +36,10 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, da
 			w.WriteHeader(view.status)
 		}
 	case adminView:
-		if view.StatusError != "" || view.TriggerError != "" {
+		switch {
+		case view.status != 0:
+			w.WriteHeader(view.status)
+		case view.StatusError != "" || view.TriggerError != "":
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 	}
@@ -44,7 +47,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, da
 	return json.NewEncoder(w).Encode(apiView{View: name, Data: data})
 }
 
-func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
+func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/bootstrap", h.handleBootstrap)
 	mux.HandleFunc("POST /ui/api/auth", h.handleAuth)
 	mux.HandleFunc("POST /ui/api/auth/otp", h.handleOTP)
@@ -118,6 +121,7 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	if h.adminID != 0 {
 		mux.HandleFunc("GET /ui/api/admin", h.handleAdmin)
 		mux.HandleFunc("POST /ui/api/admin/remind", h.handleAdminTrigger)
+		mux.HandleFunc("POST /ui/api/admin/access", h.handleAdminAccess)
 	}
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		mux.HandleFunc(method+" /ui/api/", func(w http.ResponseWriter, r *http.Request) { renderError(w, r, http.StatusNotFound, "not found") })
@@ -149,18 +153,23 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		BotSignIn  bool
 		// ExternalSignIn names the provider on its button; empty hides it.
 		ExternalSignIn string
-		LocalSignIn    bool
-		HasSession     bool
-		UserID         string
-		AdminEnabled   bool
-		LiveEnabled    bool
+		// JoinRequests lets a visitor ask for an account with that provider.
+		JoinRequests bool
+		LocalSignIn  bool
+		HasSession   bool
+		UserID       string
+		AdminEnabled bool
+		LiveEnabled  bool
 		// SpeakEnabled shows pronunciation scoring, which spends Gemini credit.
 		SpeakEnabled bool
+		// ClipsEnabled is false for an account that hears browser speech instead
+		// of the server's audio clips.
+		ClipsEnabled bool
 		Labels       map[string]any
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
 		Language     studyLanguageView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
+	}{DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}

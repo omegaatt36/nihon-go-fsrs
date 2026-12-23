@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -31,7 +32,7 @@ type Handler struct {
 	explainKey   []byte
 	scheduler    *practice.Scheduler
 	botToken     string
-	allowlist    *Allowlist
+	access       *access.Service
 	adminID      int64
 	devMode      bool
 	sessions     *SessionStore
@@ -97,6 +98,7 @@ type Handler struct {
 
 	guestLimit *rateLimiter
 	codeLimit  *rateLimiter
+	joinLimit  *rateLimiter
 	proxies    Proxies
 
 	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
@@ -137,8 +139,12 @@ type Params struct {
 	Scheduler     *practice.Scheduler
 	BotToken      string
 	Allowlist     *Allowlist
-	DevMode       bool
-	AudioDir      string
+	// Access adds the admin's decisions about accounts and the requests to join
+	// to Allowlist, which it was built from; nil leaves Allowlist alone to say
+	// who gets in.
+	Access   *access.Service
+	DevMode  bool
+	AudioDir string
 	// The caller owns injected sessions. Start creates its own store from SessionRepo when Sessions is nil.
 	Sessions    *SessionStore
 	SessionRepo SessionRepository
@@ -261,6 +267,20 @@ func newHandler(p Params) (*Handler, error) {
 	if err := p.Allowlist.ValidateLocalUserID(p.LocalUserID); err != nil {
 		return nil, err
 	}
+	if p.Access == nil {
+		var err error
+		if p.Access, err = access.New(access.Options{Allowlist: p.Allowlist, AdminID: p.AdminUserID}); err != nil {
+			return nil, fmt.Errorf("newHandler: %w", err)
+		}
+	}
+	if p.Access.RequestsOpen() {
+		switch {
+		case p.External == nil:
+			return nil, fmt.Errorf("join requests need OIDC_CLIENT_ID: people ask with their Google or other outside account")
+		case p.LocalUserID != 0:
+			return nil, fmt.Errorf("join requests cannot be combined with LOCAL_USER_ID, which signs every visitor in")
+		}
+	}
 	if p.GeminiAPIKey != "" && p.AIUsage == nil {
 		return nil, fmt.Errorf("newHandler: ai usage store must not be nil with a Gemini API key")
 	}
@@ -357,7 +377,7 @@ func newHandler(p Params) (*Handler, error) {
 		explainKey:           newMockKey(),
 		scheduler:            p.Scheduler,
 		botToken:             p.BotToken,
-		allowlist:            p.Allowlist,
+		access:               p.Access,
 		adminID:              p.AdminUserID,
 		devMode:              p.DevMode,
 		sessions:             p.Sessions,
@@ -367,7 +387,7 @@ func newHandler(p Params) (*Handler, error) {
 		external:             p.External,
 		identities:           p.Identities,
 		localUserID:          p.LocalUserID,
-		audio:                newPrivateAudioHandler(p.AudioDir, !p.Allowlist.Unrestricted()),
+		audio:                newPrivateAudioHandler(p.AudioDir, !p.Access.Unrestricted()),
 		adminStatus:          p.AdminReminderStatus,
 		adminTrigger:         p.AdminReminderTrigger,
 		reminderSettings:     p.ReminderSettings,
@@ -399,6 +419,7 @@ func newHandler(p Params) (*Handler, error) {
 		mnemonics:            p.WordMnemonics,
 		codeLimit:            newRateLimiter(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
 		guestLimit:           newRateLimiter(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
+		joinLimit:            newRateLimiter(joinsPerWindow, joinWindow, guestLimiterKeys),
 		proxies:              p.Proxies,
 		kanaPoolKeys:         kanaPoolKeys,
 		vocabPoolKeys:        vocabPoolKeys,
@@ -438,7 +459,14 @@ func newHandler(p Params) (*Handler, error) {
 	return h, nil
 }
 
-func (h *Handler) registerRoutes(mux *http.ServeMux) {
+// router is the part of http.ServeMux that routes are registered on, so a test
+// can list them all.
+type router interface {
+	Handle(pattern string, handler http.Handler)
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
+}
+
+func (h *Handler) registerRoutes(mux router) {
 	mux.HandleFunc("GET /ui/", h.serveFrontend)
 	h.registerAPIRoutes(mux)
 	if h.mcp != nil {
@@ -451,17 +479,25 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 }
 
 // serveAudio serves clips from NIHONGO_AUDIO_DIR. When ALLOWED_USER_IDS
-// restricts who may sign in, the clips need a signed-in session too, so a
-// deployment's audio is not open to anyone who guesses a path. An open
-// deployment keeps serving them without one.
+// restricts who may sign in, the clips need the session of an account that may
+// play them, so a deployment's audio is not open to anyone who guesses a path.
+// An open deployment keeps serving them without one.
 func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {
-	if h.allowlist.Unrestricted() {
+	if h.access.Unrestricted() {
 		h.audio.ServeHTTP(w, r)
 		return
 	}
-	if _, ok := h.sessionUserID(r); !ok {
+	userID, ok := h.sessionUserID(r)
+	status := http.StatusOK
+	switch {
+	case !ok:
+		status = http.StatusUnauthorized
+	case !h.access.Rights(r.Context(), userID).Audio:
+		status = http.StatusForbidden
+	}
+	if status != http.StatusOK {
 		w.Header().Set("Cache-Control", "no-store")
-		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		http.Error(w, http.StatusText(status), status)
 		return
 	}
 	h.audio.ServeHTTP(w, r)

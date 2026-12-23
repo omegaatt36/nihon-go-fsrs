@@ -152,13 +152,11 @@ type liveTokenResponse struct {
 }
 
 // liveAllowed reports whether userID may spend Gemini credit. Every token is
-// billable, so only the configured admin or a restricted allowlist qualifies; dev mode
-// has no Telegram identity at all and is the only exception.
-func (h *Handler) liveAllowed(userID int64) bool {
-	if h.devMode {
-		return true
-	}
-	return userID > 0 && (userID == h.adminID || !h.allowlist.Unrestricted())
+// billable, so guests never may, and other accounts only when the settings or
+// the admin give them AI; dev mode has no identity at all and is the only
+// exception.
+func (h *Handler) liveAllowed(ctx context.Context, userID int64) bool {
+	return h.devMode || userID > 0 && (h.isAdmin(userID) || h.access.Rights(ctx, userID).AI)
 }
 
 func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +164,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AILive) {
+	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}
@@ -189,7 +187,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AILive) {
+	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}
@@ -299,7 +297,7 @@ func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.liveAllowed(userID) {
+	if !h.liveAllowed(r.Context(), userID) {
 		renderError(w, r, http.StatusForbidden, "live chat requires an allowlisted Telegram user")
 		return
 	}

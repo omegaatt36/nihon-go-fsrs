@@ -16,6 +16,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
@@ -122,6 +123,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("set up OIDC sign-in: %w", err)
 	}
+	accounts, err := access.New(access.Options{Allowlist: allowlist, Store: store})
+	if err != nil {
+		return err
+	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(uiListen, webapp.Params{
 		Metrics:              observability.Register(coord, metricsListen),
@@ -137,6 +142,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Proxies:              proxies,
 		BotToken:             botToken,
 		Allowlist:            allowlist,
+		Access:               accounts,
 		OTP:                  otpStore,
 		External:             externalSignIn,
 		Identities:           store,

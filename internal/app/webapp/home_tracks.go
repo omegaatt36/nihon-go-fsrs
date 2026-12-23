@@ -135,7 +135,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 		names[i] = s.Name
 	}
 	shorts := courseShortLabels(names)
-	rolePlay := h.aiAvailable(userID, domain.AIRolePlay)
+	rolePlay := h.aiAvailable(ctx, userID, domain.AIRolePlay)
 	knowsSentence := h.learnedSentences(ctx, userID)
 	var askable func(string) bool
 	if h.lessonChecks != nil {
