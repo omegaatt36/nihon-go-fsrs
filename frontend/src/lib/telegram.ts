@@ -1,5 +1,37 @@
-// Loading the Telegram SDK in a regular browser also creates WebApp.
-// Only use native navigation when there is a Mini App launch context.
+const SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
+const LAUNCHED_KEY = 'nihongo_telegram';
+
+/**
+ * Whether Telegram opened this page. Telegram puts its launch parameters in the
+ * URL hash, which in-app navigation drops, so the first sighting is remembered
+ * for the tab: a reload must still load the SDK, which keeps its own copy of
+ * the parameters.
+ */
+export function launchedByTelegram(): boolean {
+  if ('TelegramWebviewProxy' in window) return true;
+  const launched = location.hash.includes('tgWebApp');
+  try {
+    if (launched) sessionStorage.setItem(LAUNCHED_KEY, '1');
+    return launched || sessionStorage.getItem(LAUNCHED_KEY) === '1';
+  } catch {
+    return launched;
+  }
+}
+
+/**
+ * Loads Telegram's Mini App script, only when Telegram opened the page, so a
+ * browser never contacts telegram.org. A failed load leaves the app running as
+ * in any other browser.
+ */
+export async function loadTelegram(): Promise<void> {
+  if (window.Telegram || !launchedByTelegram()) return;
+  await new Promise<void>((resolve) => {
+    const script = document.createElement('script');
+    script.src = SDK_URL;
+    script.onload = script.onerror = () => resolve();
+    document.head.append(script);
+  });
+}
 
 export interface TelegramContext {
   tg: TelegramWebApp | null;

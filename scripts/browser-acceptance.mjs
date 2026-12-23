@@ -213,6 +213,9 @@ try {
   assert.equal(await evaluate('location.pathname'), '/ui/stats', 'About back lost the sign-in page location');
   console.log('PASS public About and protected deep-link navigation');
 
+  assert.deepEqual(await evaluate(`performance.getEntriesByType('resource').map(e => e.name).filter(name => !name.startsWith(location.origin))`), [], 'a browser start should contact no other host');
+  console.log('PASS browser start without the Telegram script');
+
   await goto('/ui/');
   await waitText('以訪客開始');
   await clickText('以訪客開始');
