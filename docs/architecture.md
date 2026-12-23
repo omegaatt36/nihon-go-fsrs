@@ -147,7 +147,8 @@ vocabulary, kana in table order, listening to words and sentences rolling out
 ten a day, shadowing self-rated) and keeps the drill pickers and progress reads.
 Each app names its own drill kinds: `domain` declares the Japanese ones in
 `domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
-which asks a course's own words in any study language.
+which asks a course's own words in any study language. Totals of due cards
+count every kind except shadowing, so they include drills an app brings.
 
 Course examples, dialogue lines, corrections, card suggestions and drill
 sentences use `Target` for the text being learned and `Meaning` for its
@@ -183,12 +184,22 @@ has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
 a typed answer, and whether its items link to the word detail page. The
 browser saves each drill's answer mode under its kind, and the labels it
-receives name every registered drill. `webapp.Params.Drills` names the drills a server offers, in the
-order the home page, statistics, drill reset, assistant tools and review queue
-list them, and defaults to every Japanese drill in `domain.JapaneseDrills`. A kind
-the server does not offer gets its first drill, kana for Japanese, and a
-lesson's path leaves out the steps of drills it does not offer. Shadowing has
-no drill, since only the reader presents it.
+receives name every built-in drill. `webapp.Params.Drills` names the built-in
+drills a server offers, in the order the home page, statistics, drill reset,
+assistant tools and review queue list them, and defaults to every Japanese
+drill in `domain.JapaneseDrills`. A kind the server does not offer gets its
+first drill, kana for Japanese, and a lesson's path leaves out the steps of
+drills it does not offer. Shadowing has no drill, since only the reader
+presents it.
+
+`webapp.Params.ChoiceDrills` adds drills the app brings itself, listed after
+the built-in ones. Each is a `practice.ChoiceDrill`: data only, with the texts
+and the questions, so the app writes no handler and no view. One pair of views,
+`choice_quiz` and `choice_result`, serves them all. The bootstrap response
+lists every drill the server offers and carries the texts of these, as the web
+app has none for them. The browser also names the offered drills from that list
+when the learner leaves some out of today's review.
+[Upstream](upstream.md#bring-a-drill) shows how to write one.
 
 `domain.ParseCourseFor` checks a course file's book, series, volume, lessons,
 words, examples and dialogue the same way for every language, then runs the
@@ -228,9 +239,9 @@ the review queue on the same scheduler and store.
 Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
-- `domain.ItemKinds` is a fixed list.
 - `domain.Catalog` holds every content type in one struct.
-- The web handlers and the frontend have one file or view per drill.
+- The built-in drills have one file of web handlers and one view each, and
+  `webapp.Handler` holds the Japanese question engines.
 
 When changing these areas, prefer moves that keep the language-independent
 code free of Japanese-specific types.

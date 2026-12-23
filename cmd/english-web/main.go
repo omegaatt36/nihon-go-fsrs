@@ -95,6 +95,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AI:                 assistant,
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
+		ChoiceDrills:       []practice.ChoiceDrill{irregularPast},
 		Catalog:            catalog,
 	}))
 	return coord.Run(ctx)

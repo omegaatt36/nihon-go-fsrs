@@ -34,10 +34,13 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   the same for example sentences, plays the learned ones for their meaning, and
   turns saved corrections into sentence cards that come back through the review
   queue.
+- A drill the app brings itself, `cmd/english-web/irregular_past.go`: the past
+  tense of 24 common irregular verbs, with the forms beginners mix them up with
+  as the wrong options. The shared packages know nothing about it.
 - Course import with no Japanese course checks, from the sample, the courses
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
-  lesson pages, listing only these two drills. A lesson's path starts with
+  lesson pages, listing only these three drills. A lesson's path starts with
   its words in the lesson word drill.
 - Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
   answer and role-play with an English-speaking partner, hints and
@@ -55,9 +58,9 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   and Live grades Japanese words, so these stay off. Role-play scenes are
   shared with the Japanese app, and one of them is set at a Japanese language
   school.
-- Other word drills. The lesson word drill asks from meaning to word only.
-  The Japanese vocabulary drill is built around Japanese spellings and
-  readings, and the English app does not use it.
+- Listening or typed drills over words. The lesson word drill asks from
+  meaning to word only. The Japanese vocabulary drill is built around Japanese
+  spellings and readings, and the English app does not use it.
 - English reading. The built-in passages and feeds are Japanese, so the app
   offers no reading page and its daily plan has no shadowing step.
 - Sign-in through Telegram, the bot, data packs, audio and assistant access.

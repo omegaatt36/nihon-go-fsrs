@@ -103,9 +103,44 @@ course files and public API fields throughout the work.
    only after the second-language test works without changes to those packages.
 
 The [English prototype](english-prototype.md) (`cmd/english-web`) runs the
-second language as an app, not only a test. It offers the sentence drill alone
-through `webapp.Params.Drills`. Its list of what is missing is the work left
+second language as an app, not only a test. It offers two built-in drills
+through `webapp.Params.Drills` and one of its own through
+`webapp.Params.ChoiceDrills`. Its list of what is missing is the work left
 before step 8.
+
+## Bring a drill
+
+An app adds a multiple-choice drill as data, without a handler or a view:
+
+```go
+var capitals = practice.ChoiceDrill{
+	Kind:    "capital",
+	Title:   "首都",
+	TitleEN: "Capitals",
+	Hint:    "選出這個國家的首都。",
+	HintEN:  "Choose the country's capital.",
+	Badge:   "都",
+	Items: []practice.ChoiceItem{
+		{Key: "fr", Prompt: "法國", Answer: "Paris", Reading: "ˈpær.ɪs", Wrong: []string{"Lyon", "Nice", "Lille"}},
+	},
+}
+```
+
+Pass it in `webapp.Params.ChoiceDrills`. The server asks the questions, grades
+and schedules the answers, and the drill joins the home page, today's review,
+the mistakes notebook, the statistics and the progress reset. A question met
+for the first time shows its answer before it is asked, and the answer is read
+aloud in the study language's voice.
+
+- `Kind` and each item's `Key` name the learners' progress. Keep them the same
+  once anyone has answered.
+- Each item needs three wrong options or more. A question shows three of them.
+- The server does not start when a drill is incomplete or its kind is already
+  taken, and says which part is missing.
+
+Such a drill has one direction, always asks a choice, has no settings and is
+the same for every learner. A drill that needs more than this, such as typed
+answers, still has to be written inside `internal/app/webapp`.
 
 ## Before publishing core
 

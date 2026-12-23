@@ -49,6 +49,7 @@ tasks:
     desc: Run isolated Chrome acceptance checks (requires Chrome or CHROME_BIN)
     deps: [build]
     cmds:
+      - CGO_ENABLED=0 go build -o build/english-web ./cmd/english-web
       - node scripts/browser-acceptance.mjs
 
   screenshots:

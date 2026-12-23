@@ -36,6 +36,12 @@ func TestEnglishStudyLanguageIsComplete(t *testing.T) {
 	}
 }
 
+func TestIrregularPastDrillIsComplete(t *testing.T) {
+	if err := irregularPast.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The sample course has two lessons of words, examples and a dialogue.
 func TestSampleCourseImports(t *testing.T) {
 	parsed, err := domain.ParseCourseFor(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)

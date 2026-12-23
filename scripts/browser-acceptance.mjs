@@ -45,7 +45,7 @@ const provider = createHTTPServer(async (request, response) => {
   }
 });
 await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
-let server, joinServer, browser, ws;
+let server, joinServer, englishServer, browser, ws;
 const errors = [];
 let describePage = async () => 'the browser was not up yet';
 try {
@@ -1056,6 +1056,34 @@ try {
   await waitText('這個帳號不能再使用這台伺服器');
   console.log('PASS asking to join, approval, account rights and suspension');
 
+  // The English app, with a drill the web app knows only from what the server says about it.
+  const englishSocket = createServer();
+  await new Promise(resolve => englishSocket.listen(0, '127.0.0.1', resolve));
+  const englishPort = englishSocket.address().port;
+  await new Promise(resolve => englishSocket.close(resolve));
+  const englishOrigin = `http://127.0.0.1:${englishPort}`;
+  englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
+  await until(async () => { try { return (await fetch(`${englishOrigin}/ui/health`)).ok; } catch { return false; } }, 'the English app did not start');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/params?kind=irregular_past` });
+  await until(() => evaluate(`location.origin === ${JSON.stringify(englishOrigin)}`), 'the English app did not open');
+  await evaluate('sessionStorage.localAccount = "1"');
+  await reload();
+  await clickText('開始學習');
+  await waitText('選出這個動詞的過去式。');
+  assert.equal(await evaluate('document.querySelector("h2").textContent'), '不規則動詞過去式');
+  await click('.btn.primary.start');
+  await waitText('新題目');
+  await clickText('記住了，考考我');
+  await waitText('我不知道');
+  assert.equal(await evaluate('document.querySelectorAll(".opt").length'), 4);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'app drill question overflow');
+  await click('.opt');
+  await until(() => evaluate('!!document.querySelector(".compare .reading")'), 'the answer should show its pronunciation');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
+  await until(() => evaluate(`[...document.querySelectorAll('.drill')].some(e => e.textContent.includes('不規則動詞過去式') && e.querySelector('.badge').textContent === '過')`), 'home did not list the drill the app brought');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English home overflow');
+  console.log('PASS a drill the English app brings itself, from its settings to home');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
   // A step that gave up says only what it missed, so show what was there.
@@ -1065,7 +1093,7 @@ try {
 } finally {
   ws?.close();
   provider.close();
-  for (const child of [browser, server, joinServer]) {
+  for (const child of [browser, server, joinServer, englishServer]) {
     if (child && child.exitCode === null) {
       const stopped = new Promise(resolve => child.once('exit', resolve));
       child.kill();
