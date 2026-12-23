@@ -74,17 +74,32 @@ try {
     assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e || e.disabled) return false; e.click(); return true; })()`), `cannot click ${selector}`);
   };
   const goto = async path => { await send('Page.navigate', { url: origin + path }); await idle(); };
-  // `part` keeps only the area from one element down to another, for the documentation.
-  const shoot = async (name, part) => {
+  // `part` keeps only the area from one element down to another, and `marks`
+  // puts a numbered dot on each element, for the documentation.
+  const shoot = async (name, part, marks = []) => {
     await idle();
     await evaluate('document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))');
     await sleep(300);
     const clip = part && await evaluate(`(() => {
       const [top, bottom] = ${JSON.stringify(part)}.map(selector => document.querySelector(selector).getBoundingClientRect());
-      const y = Math.max(0, Math.floor(top.top + scrollY - 12));
+      let y = top.top + scrollY - 12;
+      ${JSON.stringify(marks)}.forEach((selector, index) => {
+        const target = document.querySelector(selector);
+        const box = target.getBoundingClientRect();
+        // On the corner of a bordered box, but above plain text, which a dot would cover.
+        const dotTop = box.top + scrollY - (parseFloat(getComputedStyle(target).borderTopWidth) ? 12 : 24);
+        const dot = document.createElement('b');
+        dot.className = 'doc-mark';
+        dot.textContent = index + 1;
+        dot.style.cssText = 'position:absolute;z-index:99;box-sizing:border-box;width:28px;height:28px;border:2px solid #FFFCF0;border-radius:50%;background:#AF3029;color:#FFFCF0;font:700 15px/24px sans-serif;text-align:center;left:' + Math.max(2, box.left + scrollX - 12) + 'px;top:' + dotTop + 'px';
+        document.body.append(dot);
+        y = Math.min(y, dotTop - 2);
+      });
+      y = Math.max(0, Math.floor(y));
       return { x: 0, y, width: innerWidth, height: Math.ceil(bottom.bottom + scrollY + 12) - y, scale: 1 };
     })()`);
     const { data } = await send('Page.captureScreenshot', { format: 'png', ...clip && { clip, captureBeyondViewport: true } });
+    await evaluate(`document.querySelectorAll('.doc-mark').forEach(dot => dot.remove())`);
     writeFileSync(join(out, `${name}.png`), Buffer.from(data, 'base64'));
     console.log(`saved ${name}.png`);
   };
@@ -131,6 +146,7 @@ try {
   await waitFor('.day .primary');
   await shoot('home');
   await shoot('first-day-plan', ['.day', '.day']);
+  await shoot('tour-home', ['.home-head', '.drills'], ['.day', '.textbook-entry', '.tiles', '.focus', '#activities-title', '#drills-title']);
 
   // Today's plan: five kana answers, one of them missed and retried.
   await click('.day .primary');
@@ -186,10 +202,29 @@ try {
   }
   await waitFor('.compare .ours ruby rt');
   await shoot('drill');
+  await shoot('tour-result', ['.compare', '.dock'], ['.compare .ours', '.verdict', '.dock .next']);
+
+  await goto('/ui/review');
+  await waitFor('.row-btn');
+  await shoot('tour-mistakes', ['main', '.review-empty'], ['main .btn.primary', '.row-btn', '.review-detail']);
+
+  await goto('/ui/params?kind=vocab');
+  await waitFor('.start');
+  await shoot('tour-settings', ['.choice', '.start'], ['.choice', '.choice:nth-of-type(2)', '.choice:nth-of-type(3)']);
 
   await goto('/ui/reading?source=n5&id=n5-01');
   await waitFor('.reading-text ruby rt');
   await shoot('reading');
+
+  // Its third sentence has a word from the built-in list to look up.
+  await goto('/ui/reading?source=n5&id=n5-04');
+  await waitFor('.sentence');
+  await click('.sentence:nth-child(3)');
+  await click('.ruby-toggle + .ruby-toggle input');
+  await shoot('tour-passage', ['.article-head', '.reading-text'], ['.ruby-toggle', '.ruby-toggle + .ruby-toggle', '.sentence.current']);
+  await click('.lookup .btn');
+  await waitFor('.lookup .word-row');
+  await shoot('tour-sentence', ['.reading-actions', '.lookup'], ['.reading-actions .btn', '.shadow', '.lookup']);
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
   console.log(`first session finished in ${((Date.now() - started) / 1000).toFixed(1)}s of automation`);
