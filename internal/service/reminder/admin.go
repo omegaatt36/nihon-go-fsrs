@@ -1,4 +1,4 @@
-package telegrambot
+package reminder
 
 import (
 	"context"
@@ -7,37 +7,59 @@ import (
 	"sync"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 )
 
 // ErrCycleAborted reports that a manual reminder cycle stopped before
 // finishing every user (for example a shutting-down process).
 var ErrCycleAborted = errors.New("reminder cycle aborted before completion")
 
-// ReminderAdmin adapts the shared reminder cycle to the webapp admin page's
-// interfaces. It cannot live in webapp (bot already imports webapp), and it
-// must not duplicate cycle logic, so it only translates types.
-type ReminderAdmin struct {
-	deps *ReminderDeps
+// UserStatus is one learner's read-only row for the admin status page.
+type UserStatus struct {
+	UserID        int64
+	DueCounts     map[study.ItemKind]int
+	TotalDue      int
+	RemindedToday bool
+}
+
+// Why SendOutcome.Sent is false.
+const (
+	SendReasonAlreadySent = "already_sent"
+	SendReasonNothingDue  = "nothing_due"
+	SendReasonFailed      = "failed"
+	SendReasonDisabled    = "disabled"
+)
+
+// SendOutcome is what came of reminding one learner by hand.
+type SendOutcome struct {
+	UserID   int64
+	Sent     bool
+	Reason   string // one of the SendReason constants, "" when Sent
+	TotalDue int
+}
+
+// Admin runs reminders by hand and reports on them for the admin page, through
+// the same code as the scheduled loop.
+type Admin struct {
+	deps *Deps
 
 	mu      sync.Mutex
 	last    CycleResult
 	hasLast bool
 }
 
-// NewReminderAdmin builds the adapter over an already-wired ReminderDeps so
+// NewAdmin builds the adapter over an already-wired Deps so
 // manual triggers run the same code as the scheduled loop. It installs itself
 // as deps.Record right here, so every cycle — scheduled or manual — records
 // exactly once through the same hook, independent of statement order elsewhere.
-func NewReminderAdmin(deps *ReminderDeps) *ReminderAdmin {
-	admin := &ReminderAdmin{deps: deps}
+func NewAdmin(deps *Deps) *Admin {
+	admin := &Admin{deps: deps}
 	deps.Record = admin.Record
 	return admin
 }
 
 // Record stores the result of any completed cycle for the status page; wire it
 // into deps.Record so scheduled cycles show up too.
-func (a *ReminderAdmin) Record(res CycleResult) {
+func (a *Admin) Record(res CycleResult) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.last = res
@@ -45,59 +67,59 @@ func (a *ReminderAdmin) Record(res CycleResult) {
 }
 
 // LastCycle returns the most recent completed cycle's summary, if any.
-func (a *ReminderAdmin) LastCycle() (webapp.AdminCycleResult, bool) {
+func (a *Admin) LastCycle() (CycleResult, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.hasLast {
-		return webapp.AdminCycleResult{}, false
+		return CycleResult{}, false
 	}
-	return adminResult(a.last), true
+	return a.last, true
 }
 
-// AdminRunOnce executes one full reminder cycle now, with identical semantics
+// RunOnce executes one full reminder cycle now, with identical semantics
 // to the scheduled path, and returns its counters.
-func (a *ReminderAdmin) AdminRunOnce(ctx context.Context) (webapp.AdminCycleResult, error) {
+func (a *Admin) RunOnce(ctx context.Context) (CycleResult, error) {
 	res, completed, err := a.deps.RunOnce(ctx)
 	if err != nil {
-		return webapp.AdminCycleResult{}, err
+		return CycleResult{}, err
 	}
 	if !completed {
-		return webapp.AdminCycleResult{}, ErrCycleAborted
+		return CycleResult{}, ErrCycleAborted
 	}
-	return adminResult(res), nil
+	return res, nil
 }
 
-// AdminSendUser reminds one specific user now, with the same dedup and
+// SendUser reminds one specific user now, with the same dedup and
 // silence rules as a cycle (minus the cycle bookkeeping — it never touches
 // LastCycle). The outcome explains a skip so the admin page can say why
 // nothing arrived.
-func (a *ReminderAdmin) AdminSendUser(ctx context.Context, userID int64) (webapp.AdminSendOutcome, error) {
+func (a *Admin) SendUser(ctx context.Context, userID int64) (SendOutcome, error) {
 	now := a.deps.Now()
 
-	result := webapp.AdminSendOutcome{UserID: userID}
+	result := SendOutcome{UserID: userID}
 	// Same settings gate as the scheduled loop: a user who has not opted in
 	// receives nothing, even from an explicit admin trigger. A nil
 	// settings store degrades this send like a lookup failure instead of
 	// panicking.
 	if a.deps.Settings == nil {
 		slog.Warn("reminder settings store unavailable", "user_id", userID)
-		result.Reason = webapp.SendReasonFailed
+		result.Reason = SendReasonFailed
 		return result, nil
 	}
 	settings, err := a.deps.Settings.Get(ctx, userID)
 	if err != nil {
 		slog.Warn("read reminder settings failed", "user_id", userID, "error", err)
-		result.Reason = webapp.SendReasonFailed
+		result.Reason = SendReasonFailed
 		return result, nil
 	}
 	if !settings.Enabled {
-		result.Reason = webapp.SendReasonDisabled
+		result.Reason = SendReasonDisabled
 		return result, nil
 	}
 	local, day, err := userLocalFrame(now, settings.Timezone)
 	if err != nil {
 		slog.Warn("reminder timezone unusable", "user_id", userID, "error", err)
-		result.Reason = webapp.SendReasonFailed
+		result.Reason = SendReasonFailed
 		return result, nil
 	}
 	outcome := sendToUser(ctx, *a.deps, userID, local, day)
@@ -105,11 +127,11 @@ func (a *ReminderAdmin) AdminSendUser(ctx context.Context, userID int64) (webapp
 
 	switch {
 	case outcome.Failed:
-		result.Reason = webapp.SendReasonFailed
+		result.Reason = SendReasonFailed
 	case outcome.Skipped == "already_sent":
-		result.Reason = webapp.SendReasonAlreadySent
+		result.Reason = SendReasonAlreadySent
 	case outcome.Skipped == "nothing_due":
-		result.Reason = webapp.SendReasonNothingDue
+		result.Reason = SendReasonNothingDue
 	default:
 		result.Sent = true
 	}
@@ -117,18 +139,18 @@ func (a *ReminderAdmin) AdminSendUser(ctx context.Context, userID int64) (webapp
 	return result, nil
 }
 
-// AdminUserStatuses assembles one read-only row per known user: due counts per
+// UserStatuses assembles one read-only row per known user: due counts per
 // drill kind and today's dedup state. Per-user failures degrade that row
 // instead of failing the whole page.
-func (a *ReminderAdmin) AdminUserStatuses(ctx context.Context) ([]webapp.AdminUserStatus, error) {
+func (a *Admin) UserStatuses(ctx context.Context) ([]UserStatus, error) {
 	users, err := a.deps.Users.KnownUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
 	now := a.deps.Now()
-	statuses := make([]webapp.AdminUserStatus, 0, len(users))
+	statuses := make([]UserStatus, 0, len(users))
 	for _, id := range users {
-		status := webapp.AdminUserStatus{UserID: id, DueCounts: map[study.ItemKind]int{}}
+		status := UserStatus{UserID: id, DueCounts: map[study.ItemKind]int{}}
 		// RemindedToday keys off the user's own local calendar day, exactly
 		// like the scheduled loop's dedup; a settings read failure just
 		// degrades the flag instead of the whole page.
@@ -137,7 +159,7 @@ func (a *ReminderAdmin) AdminUserStatuses(ctx context.Context) ([]webapp.AdminUs
 		} else if settings.Enabled {
 			if _, day, err := userLocalFrame(now, settings.Timezone); err != nil {
 				slog.Warn("admin status timezone unusable", "user_id", id, "error", err)
-			} else if marked, err := a.deps.Dedup.Marked(ctx, id, day); err != nil {
+			} else if marked, err := a.deps.Dedup.ReminderSent(ctx, id, day); err != nil {
 				slog.Warn("admin status dedup lookup failed", "user_id", id, "error", err)
 			} else {
 				status.RemindedToday = marked
@@ -157,18 +179,4 @@ func (a *ReminderAdmin) AdminUserStatuses(ctx context.Context) ([]webapp.AdminUs
 		statuses = append(statuses, status)
 	}
 	return statuses, nil
-}
-
-func adminResult(res CycleResult) webapp.AdminCycleResult {
-	return webapp.AdminCycleResult{
-		At:              res.At,
-		Scanned:         res.Scanned,
-		Sent:            res.Sent,
-		Failed:          res.Failed,
-		SkippedDedup:    res.SkippedDedup,
-		SkippedSilent:   res.SkippedSilent,
-		SkippedOptedOut: res.SkippedOptedOut,
-		SkippedWaiting:  res.SkippedWaiting,
-		SkippedErrored:  res.SkippedErrored,
-	}
 }

@@ -1,4 +1,4 @@
-package telegrambot
+package reminder
 
 import (
 	"context"
@@ -39,16 +39,16 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		}
 	}
 	// User 1 opts in at 00:00 UTC; user 2 stays on the disabled default.
-	settings := SQLiteSettingsStore{Store: store1}
+	settings := sqlite.ReminderSettingsStore{Store: store1}
 	if err := settings.Save(ctx, 1, domain.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC"}); err != nil {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 
 	first := &senderStub{}
-	deps1 := ReminderDeps{
+	deps1 := Deps{
 		Users:    store1,
 		Dues:     practice.NewScheduler(store1),
-		Dedup:    SQLiteDedup{Store: store1},
+		Dedup:    store1,
 		Settings: settings,
 		Sender:   first,
 		Now:      fixedClock(now),
@@ -70,11 +70,11 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	defer store2.Close()
 
 	second := &senderStub{}
-	deps2 := ReminderDeps{
+	deps2 := Deps{
 		Users:    store2,
 		Dues:     practice.NewScheduler(store2),
-		Dedup:    SQLiteDedup{Store: store2},
-		Settings: SQLiteSettingsStore{Store: store2},
+		Dedup:    store2,
+		Settings: sqlite.ReminderSettingsStore{Store: store2},
 		Sender:   second,
 		Now:      fixedClock(now),
 	}

@@ -22,7 +22,7 @@ core/coordinator ── starts and stops the servers together
       ▼
 internal/app/webapp ── HTTP JSON API under /ui/api, embedded frontend under /ui/, /mcp and /oauth for AI assistants
 core/mcp            ── stateless Model Context Protocol server the webapp mounts at /mcp
-internal/app/bot    ── Telegram bot: /start, /otp, reminders
+internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
       │
       ▼
 internal/service/practice     ── question engines and the Japanese scheduler policy
@@ -32,6 +32,7 @@ internal/service/reading      ── graded passages and RSS feeds with furigana
 core/otp                      ── one-time sign-in codes
 core/oidc                     ── sign-in with Google or another OpenID Connect provider
 internal/service/progress     ── where a learner stands: today, textbook lesson, weak items
+internal/service/reminder     ── the daily reminder: who is due, when, and what it says
 internal/service/accesstoken  ── tokens AI assistants read progress with
 internal/service/oauth        ── OAuth sign-in that hands AI apps those tokens
       │
@@ -57,7 +58,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, AI calls and quotas, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
-| `internal/app/bot` | Bot commands, sign-in codes, the reminder loop and its admin trigger |
+| `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
+| `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
 | `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the drill pickers and the Japanese policy for `study.Scheduler`, the daily plan, the mock test and Live mission ranking |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |

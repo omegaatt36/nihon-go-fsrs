@@ -1,10 +1,6 @@
-package telegrambot
+package reminder
 
-import (
-	"context"
-
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-)
+import "context"
 
 // UserLister enumerates the learners known to the system so the daily
 // reminder can query due counts for each one.
@@ -12,15 +8,21 @@ type UserLister interface {
 	KnownUsers(ctx context.Context) ([]int64, error)
 }
 
+// Allowlist says which accounts may use this server.
+type Allowlist interface {
+	Unrestricted() bool
+	IsAuthorized(userID int64) bool
+}
+
 // AllowlistedUsers wraps a UserLister so only IDs admitted by the allowlist
 // are returned. An unrestricted allowlist passes every known user through.
 type AllowlistedUsers struct {
 	inner     UserLister
-	allowlist *webapp.Allowlist
+	allowlist Allowlist
 }
 
 // NewAllowlistedUsers filters lister through allowlist.
-func NewAllowlistedUsers(lister UserLister, allowlist *webapp.Allowlist) *AllowlistedUsers {
+func NewAllowlistedUsers(lister UserLister, allowlist Allowlist) *AllowlistedUsers {
 	return &AllowlistedUsers{inner: lister, allowlist: allowlist}
 }
 

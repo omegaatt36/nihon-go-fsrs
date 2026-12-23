@@ -1,4 +1,6 @@
-package telegrambot
+// Package reminder tells learners once a day, at the time they chose, what is
+// due for review.
+package reminder
 
 import (
 	"context"
@@ -7,11 +9,8 @@ import (
 	"maps"
 	"time"
 
-	"gopkg.in/telebot.v4"
-
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
 // reminderScanInterval is how often the reminder loop wakes to scan every
@@ -30,38 +29,23 @@ type WeekStreaker interface {
 	WeekStreak(ctx context.Context, userID int64, now time.Time) (domain.WeekStreak, error)
 }
 
-// ReminderSender delivers one reminder message with a Mini App button labeled
-// button to a single user proactively.
-type ReminderSender interface {
+// Sender delivers one reminder to a learner, with a button labeled button that
+// opens the app.
+type Sender interface {
 	SendReminder(ctx context.Context, userID int64, text, button string) error
 }
 
-// TelebotSender is the production ReminderSender over a live telebot bot,
-// attaching the same WebApp inline button as the /start greeting.
-type TelebotSender struct {
-	bot       *telebot.Bot
-	webAppURL string
+// Dedup records, per learner and local calendar date, whether a reminder was
+// already sent, so that it never fires twice on the same day.
+type Dedup interface {
+	// MarkReminderSent persists that a reminder reached userID on day.
+	MarkReminderSent(ctx context.Context, userID int64, day time.Time) error
+	// ReminderSent reports whether a reminder already reached userID on day.
+	ReminderSent(ctx context.Context, userID int64, day time.Time) (bool, error)
 }
 
-// NewTelebotSender builds a TelebotSender from an already-created bot.
-func NewTelebotSender(bot *telebot.Bot, webAppURL string) *TelebotSender {
-	return &TelebotSender{bot: bot, webAppURL: webAppURL}
-}
-
-// SendReminder sends text to userID with the Mini App open button attached.
-func (s *TelebotSender) SendReminder(_ context.Context, userID int64, text, button string) error {
-	markup := &telebot.ReplyMarkup{
-		InlineKeyboard: [][]telebot.InlineButton{{
-			{Text: button, WebApp: &telebot.WebApp{URL: s.webAppURL}},
-		}},
-	}
-	_, err := s.bot.Send(&telebot.User{ID: userID}, text, markup)
-	return err
-}
-
-// ReminderDeps carries the collaborators the daily reminder goroutine needs.
-// BotServer builds its own Telegram-backed Sender when deps.Sender is nil.
-type ReminderDeps struct {
+// Deps carries the collaborators the reminder loop needs.
+type Deps struct {
 	Users UserLister
 	Dues  DueCounter
 	// Disabled lists drills this server cannot serve, such as particles after
@@ -70,15 +54,15 @@ type ReminderDeps struct {
 	Disabled []study.ItemKind
 	// Streak, when set, adds the week's practice days to the message.
 	Streak WeekStreaker
-	Dedup  ReminderDedup
+	Dedup  Dedup
 	// Settings must be non-nil: it decides whether each user receives
 	// reminders at all — a user without an enabled settings row is never
 	// messaged. A nil store is a programming error and runCycle
 	// reports it instead of guessing a default.
 	Settings domain.ReminderSettingsStore
-	Sender   ReminderSender
+	Sender   Sender
 	// Preferences, when set, supplies the language each learner picked in the
-	// Mini App; learners on automatic get DefaultLocale (English when empty).
+	// app; learners on automatic get DefaultLocale (English when empty).
 	Preferences   domain.LearnerPreferencesStore
 	DefaultLocale string
 	// Now returns server-local wall-clock time; tests substitute a fixed clock.
@@ -111,27 +95,32 @@ type CycleResult struct {
 	SkippedErrored int
 }
 
-// SQLiteDedup adapts the sqlite store's concrete dedup methods to the
-// ReminderDedup interface.
-type SQLiteDedup struct {
-	Store *sqlite.Store
+// Server runs the reminder loop beside the app's other servers.
+type Server struct{ deps *Deps }
+
+// NewServer shares deps with the admin page, so both send the same way.
+func NewServer(deps *Deps) *Server { return &Server{deps: deps} }
+
+// Start blocks until ctx is cancelled.
+func (s *Server) Start(ctx context.Context) error {
+	Run(ctx, *s.deps)
+	return nil
 }
 
-// MarkSent records that userID was reminded on the given day.
-func (d SQLiteDedup) MarkSent(ctx context.Context, userID int64, day time.Time) error {
-	return d.Store.MarkReminderSent(ctx, userID, day)
-}
+// Stop has nothing to release: cancelling Start's context ends the loop.
+func (s *Server) Stop(context.Context) error { return nil }
 
-// Marked reports whether userID was already reminded on the given day.
-func (d SQLiteDedup) Marked(ctx context.Context, userID int64, day time.Time) (bool, error) {
-	return d.Store.ReminderSent(ctx, userID, day)
-}
+// Name identifies the server in logs.
+func (s *Server) Name() string { return "Reminders" }
 
-// RunReminders drives the reminder loop until ctx is cancelled: every
+// Description says what the server does.
+func (s *Server) Description() string { return "Reminds learners once a day of what is due" }
+
+// Run drives the reminder loop until ctx is cancelled: every
 // reminderScanInterval it scans all known users and fires each enabled
 // user's reminder once their local time of day has reached their configured
 // minute, at most once per their local calendar day.
-func RunReminders(ctx context.Context, deps ReminderDeps) {
+func Run(ctx context.Context, deps Deps) {
 	ticker := time.NewTicker(reminderScanInterval)
 	defer ticker.Stop()
 	for {
@@ -173,8 +162,8 @@ type userOutcome struct {
 // user. now and day must already be in the user's local frame (see
 // userLocalFrame). Failures degrade to a Failed outcome instead of an error,
 // mirroring the cycle's per-user error isolation.
-func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.Time) userOutcome {
-	marked, err := deps.Dedup.Marked(ctx, id, day)
+func sendToUser(ctx context.Context, deps Deps, id int64, now, day time.Time) userOutcome {
+	marked, err := deps.Dedup.ReminderSent(ctx, id, day)
 	if err != nil {
 		slog.Warn("reminder dedup read failed; treating user as already sent", "user_id", id, "error", err)
 		return userOutcome{Failed: true}
@@ -225,7 +214,7 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 		return userOutcome{Failed: true, TotalDue: total}
 	}
 	// Only a delivered message may claim the day, so a later retry can still send.
-	if err := deps.Dedup.MarkSent(ctx, id, day); err != nil {
+	if err := deps.Dedup.MarkReminderSent(ctx, id, day); err != nil {
 		slog.Error("mark reminder sent failed", "user_id", id, "day", day.Format("2006-01-02"), "error", err)
 	}
 	return userOutcome{Sent: true, TotalDue: total}
@@ -234,7 +223,7 @@ func sendToUser(ctx context.Context, deps ReminderDeps, id int64, now, day time.
 // reminderMessage words one reminder: a line picked by day for the due
 // drills, or for due shadowing when no drill is due, then how this week's
 // practice stands. A week with no practice yet says nothing about it.
-func reminderMessage(text botText, drills, shadow int, day time.Time, week domain.WeekStreak, now time.Time) string {
+func reminderMessage(text messages, drills, shadow int, day time.Time, week domain.WeekStreak, now time.Time) string {
 	pick := day.YearDay()
 	var line string
 	if drills > 0 {
@@ -269,9 +258,9 @@ func reminderMessage(text botText, drills, shadow int, day time.Time, week domai
 // It is the single code path shared by the scheduled loop and the admin
 // trigger, so both carry identical dedup and error semantics. completed is
 // false when the cycle aborted before finishing.
-func runCycle(ctx context.Context, deps ReminderDeps, now time.Time) (res CycleResult, completed bool, err error) {
+func runCycle(ctx context.Context, deps Deps, now time.Time) (res CycleResult, completed bool, err error) {
 	if deps.Settings == nil {
-		return res, false, fmt.Errorf("reminder settings store is required (nil ReminderDeps.Settings)")
+		return res, false, fmt.Errorf("reminder settings store is required (nil Deps.Settings)")
 	}
 	users, err := deps.Users.KnownUsers(ctx)
 	if err != nil {
@@ -334,7 +323,7 @@ func runCycle(ctx context.Context, deps ReminderDeps, now time.Time) (res CycleR
 }
 
 // runOnce keeps the loop-facing signature of one cycle: just its cycle-level error.
-func runOnce(ctx context.Context, deps ReminderDeps, now time.Time) error {
+func runOnce(ctx context.Context, deps Deps, now time.Time) error {
 	_, _, err := runCycle(ctx, deps, now)
 	return err
 }
@@ -342,7 +331,7 @@ func runOnce(ctx context.Context, deps ReminderDeps, now time.Time) error {
 // RunOnce executes one reminder scan right now with exactly the scheduled
 // semantics. completed is false when the scan was aborted mid-way (for
 // example by context cancellation); partial counters are still returned.
-func (d ReminderDeps) RunOnce(ctx context.Context) (CycleResult, bool, error) {
+func (d Deps) RunOnce(ctx context.Context) (CycleResult, bool, error) {
 	return runCycle(ctx, d, d.Now())
 }
 

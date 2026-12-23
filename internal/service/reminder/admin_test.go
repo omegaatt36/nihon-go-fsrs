@@ -1,4 +1,4 @@
-package telegrambot
+package reminder
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -20,11 +19,11 @@ func TestReminderAdminRunOnceReportsHonestDedupSkip(t *testing.T) {
 	dedup := newDedupFake()
 	dedup.days[1] = userLocalDay(now, "UTC")
 	deps := testDeps([]int64{1}, counter, sender, dedup, now)
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	res, err := admin.AdminRunOnce(context.Background())
+	res, err := admin.RunOnce(context.Background())
 	if err != nil {
-		t.Fatalf("AdminRunOnce: %v", err)
+		t.Fatalf("RunOnce: %v", err)
 	}
 	if len(sender.sent) != 0 || len(counter.calls) != 0 {
 		t.Fatal("already-sent user was queried or sent again during manual trigger")
@@ -44,11 +43,11 @@ func TestReminderAdminRunOnceCountsAndRecordsLast(t *testing.T) {
 	sender := &senderStub{err: errors.New("telegram down")}
 	dedup := newDedupFake()
 	deps := testDeps([]int64{1, 2, 3}, counter, sender, dedup, now)
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	res, err := admin.AdminRunOnce(context.Background())
+	res, err := admin.RunOnce(context.Background())
 	if err != nil {
-		t.Fatalf("AdminRunOnce: %v", err)
+		t.Fatalf("RunOnce: %v", err)
 	}
 	if res.Sent != 1 || res.Failed != 1 || res.SkippedSilent != 1 || res.Scanned != 3 {
 		t.Fatalf("result = %+v, want sent 1 / failed 1 / silent 1 / scanned 3", res)
@@ -64,7 +63,7 @@ func TestReminderAdminScheduledCyclesAreRecorded(t *testing.T) {
 		1: {domain.ItemKana: 1},
 	}}
 	deps := testDeps([]int64{1}, counter, &senderStub{}, newDedupFake(), now)
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
 	if _, ok := admin.LastCycle(); ok {
 		t.Fatal("LastCycle before any cycle = present, want absent")
@@ -87,11 +86,11 @@ func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 	dedup := newDedupFake()
 	dedup.days[2] = userLocalDay(now, "UTC")
 	deps := testDeps([]int64{1, 2}, counter, &senderStub{}, dedup, now)
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	statuses, err := admin.AdminUserStatuses(context.Background())
+	statuses, err := admin.UserStatuses(context.Background())
 	if err != nil {
-		t.Fatalf("AdminUserStatuses: %v", err)
+		t.Fatalf("UserStatuses: %v", err)
 	}
 	if len(statuses) != 2 {
 		t.Fatalf("statuses = %d rows, want 2", len(statuses))
@@ -118,11 +117,11 @@ func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	dedup := newDedupFake()
 	deps := testDeps([]int64{1, 2}, counter, sender, dedup, now)
 	deps.Settings.(*settingsFake).byUser[2] = domain.ReminderSettings{Enabled: false}
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	res, err := admin.AdminRunOnce(context.Background())
+	res, err := admin.RunOnce(context.Background())
 	if err != nil {
-		t.Fatalf("AdminRunOnce: %v", err)
+		t.Fatalf("RunOnce: %v", err)
 	}
 	if _, ok := sender.sent[2]; ok || len(counter.calls) > 1 {
 		t.Fatalf("disabled user touched on manual trigger: sent=%v calls=%v", sender.sent, counter.calls)
@@ -142,13 +141,13 @@ func TestReminderAdminSendUserDisabled(t *testing.T) {
 	sender := &senderStub{}
 	deps := testDeps([]int64{1}, counter, sender, newDedupFake(), now)
 	deps.Settings.(*settingsFake).byUser[1] = domain.ReminderSettings{Enabled: false}
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	out, err := admin.AdminSendUser(context.Background(), 1)
+	out, err := admin.SendUser(context.Background(), 1)
 	if err != nil {
-		t.Fatalf("AdminSendUser: %v", err)
+		t.Fatalf("SendUser: %v", err)
 	}
-	if out.Sent || out.Reason != webapp.SendReasonDisabled {
+	if out.Sent || out.Reason != SendReasonDisabled {
 		t.Fatalf("outcome = %+v, want reason disabled and no send", out)
 	}
 	if len(sender.sent) != 0 || len(counter.calls) != 0 {
@@ -166,7 +165,7 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	dedup := newDedupFake()
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(0, "Asia/Taipei") // 00:00 local at UTC+8
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
 		Sender:   sender,
@@ -174,13 +173,13 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
 	}
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
 	// 21:00 UTC = 05:00 local on 2026-08-27, before the user's fire time —
 	// the loop would not have sent yet, but an admin send may.
 	adminAt := time.Date(2026, 8, 26, 21, 0, 0, 0, time.UTC)
 	deps.Now = fixedClock(adminAt)
-	out, err := admin.AdminSendUser(context.Background(), 1)
+	out, err := admin.SendUser(context.Background(), 1)
 	if err != nil || !out.Sent {
 		t.Fatalf("admin send outcome = (%+v, %v), want sent", out, err)
 	}
@@ -214,11 +213,11 @@ func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 	dedup.days[2] = userLocalDay(now, "UTC")
 	deps := testDeps([]int64{1, 2}, counter, &senderStub{}, dedup, now)
 	deps.Settings.(*settingsFake).byUser[2] = domain.ReminderSettings{Enabled: false}
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	statuses, err := admin.AdminUserStatuses(context.Background())
+	statuses, err := admin.UserStatuses(context.Background())
 	if err != nil {
-		t.Fatalf("AdminUserStatuses: %v", err)
+		t.Fatalf("UserStatuses: %v", err)
 	}
 	if !statuses[0].RemindedToday {
 		t.Fatalf("enabled user 1 RemindedToday = false, want true")
@@ -229,16 +228,16 @@ func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 }
 
 func TestReminderAdminListErrorPropagates(t *testing.T) {
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:  &listerStub{err: errors.New("db down")},
 		Dues:   &counterStub{},
 		Sender: &senderStub{},
 		Dedup:  newDedupFake(),
 		Now:    fixedClock(time.Now()),
 	}
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	if _, err := admin.AdminUserStatuses(context.Background()); err == nil {
+	if _, err := admin.UserStatuses(context.Background()); err == nil {
 		t.Fatal("want error when known users cannot be listed")
 	}
 }
@@ -256,18 +255,18 @@ func TestReminderAdminSendUser(t *testing.T) {
 	dedup.days[2] = userLocalDay(now, "UTC")
 	sender := &senderStub{}
 	deps := testDeps([]int64{1, 2, 3}, counter, sender, dedup, now)
-	admin := NewReminderAdmin(&deps)
+	admin := NewAdmin(&deps)
 
-	out, err := admin.AdminSendUser(context.Background(), 1)
+	out, err := admin.SendUser(context.Background(), 1)
 	if err != nil || !out.Sent || out.Reason != "" {
 		t.Fatalf("user 1 outcome = (%+v, %v), want sent", out, err)
 	}
-	out, err = admin.AdminSendUser(context.Background(), 2)
-	if err != nil || out.Sent || out.Reason != webapp.SendReasonAlreadySent {
+	out, err = admin.SendUser(context.Background(), 2)
+	if err != nil || out.Sent || out.Reason != SendReasonAlreadySent {
 		t.Fatalf("user 2 outcome = (%+v, %v), want already_sent skip", out, err)
 	}
-	out, err = admin.AdminSendUser(context.Background(), 3)
-	if err != nil || out.Sent || out.Reason != webapp.SendReasonNothingDue {
+	out, err = admin.SendUser(context.Background(), 3)
+	if err != nil || out.Sent || out.Reason != SendReasonNothingDue {
 		t.Fatalf("user 3 outcome = (%+v, %v), want nothing_due skip", out, err)
 	}
 

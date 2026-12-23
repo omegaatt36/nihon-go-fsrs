@@ -1,4 +1,4 @@
-package telegrambot
+package reminder
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 )
 
 func TestReminderMessage(t *testing.T) {
-	en := botTexts[localeEN]
+	en := texts[domain.LocaleEN]
 	// 2026-08-26 is a Wednesday and 2026-08-30 a Sunday.
 	wednesday := time.Date(2026, 8, 26, 9, 0, 0, 0, time.UTC)
 	sunday := time.Date(2026, 8, 30, 9, 0, 0, 0, time.UTC)
@@ -44,7 +44,7 @@ func TestReminderMessage(t *testing.T) {
 }
 
 func TestReminderMessageChangesByDay(t *testing.T) {
-	en := botTexts[localeEN]
+	en := texts[domain.LocaleEN]
 	day := time.Date(2026, 8, 26, 0, 0, 0, 0, time.UTC)
 	seen := map[string]bool{}
 	for i := range len(en.Reminder) {
@@ -71,7 +71,7 @@ func (rawPrefsStub) SaveLearnerPreferences(context.Context, int64, domain.Learne
 
 func TestRunOnceCountsOnlyTheDrillsHomeReviews(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	en := botTexts[localeEN]
+	en := texts[domain.LocaleEN]
 	tests := []struct {
 		name   string
 		prefs  string
@@ -111,7 +111,7 @@ func (s streakStub) WeekStreak(context.Context, int64, time.Time) (domain.WeekSt
 
 func TestRunOnceAddsTheWeek(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	en := botTexts[localeEN]
+	en := texts[domain.LocaleEN]
 	tests := []struct {
 		name   string
 		streak streakStub

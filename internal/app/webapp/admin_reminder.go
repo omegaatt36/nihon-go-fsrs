@@ -7,77 +7,34 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
-// AdminUserStatus is one learner's read-only row for the admin status page.
-type AdminUserStatus struct {
-	UserID        int64
-	DueCounts     map[study.ItemKind]int
-	TotalDue      int
-	RemindedToday bool
-}
-
-// AdminCycleResult summarizes one reminder cycle with the counters the
-// scheduled path reports, so manual triggers cannot pretend different numbers.
-type AdminCycleResult struct {
-	At              time.Time
-	Scanned         int
-	Sent            int
-	Failed          int
-	SkippedDedup    int
-	SkippedSilent   int
-	SkippedOptedOut int
-	// SkippedWaiting and SkippedErrored round out the partition of Scanned:
-	// enabled users not yet at their local fire minute, and users whose
-	// settings could not be read.
-	SkippedWaiting int
-	SkippedErrored int
-}
-
-// AdminReminderStatusSource provides read-only data for the admin status page
-// It lives here because webapp cannot import the bot package.
+// AdminReminderStatusSource provides read-only data for the admin status page.
 type AdminReminderStatusSource interface {
-	AdminUserStatuses(ctx context.Context) ([]AdminUserStatus, error)
-	LastCycle() (AdminCycleResult, bool)
+	UserStatuses(ctx context.Context) ([]reminder.UserStatus, error)
+	LastCycle() (reminder.CycleResult, bool)
 }
 
 // AdminReminderTrigger runs reminder work with exactly the scheduled
 // semantics, including dedup queries and per-user error isolation.
-// AdminSendUser reminds one specific user instead of the whole base.
+// SendUser reminds one specific user instead of the whole base.
 type AdminReminderTrigger interface {
-	AdminRunOnce(ctx context.Context) (AdminCycleResult, error)
-	AdminSendUser(ctx context.Context, userID int64) (AdminSendOutcome, error)
-}
-
-// SendReason explains why AdminSendOutcome.Sent is false.
-const (
-	SendReasonAlreadySent = "already_sent"
-	SendReasonNothingDue  = "nothing_due"
-	SendReasonFailed      = "failed"
-	SendReasonDisabled    = "disabled"
-)
-
-// AdminSendOutcome is the per-user result the admin page renders after a
-// single-user send.
-type AdminSendOutcome struct {
-	UserID   int64
-	Sent     bool
-	Reason   string // one of the SendReason constants, "" when Sent
-	TotalDue int
+	RunOnce(ctx context.Context) (reminder.CycleResult, error)
+	SendUser(ctx context.Context, userID int64) (reminder.SendOutcome, error)
 }
 
 type adminView struct {
 	RemindersConfigured bool
-	Users               []AdminUserStatus
+	Users               []reminder.UserStatus
 	StatusError         string
 	HasLast             bool
-	Last                AdminCycleResult
-	Triggered           *AdminCycleResult
+	Last                reminder.CycleResult
+	Triggered           *reminder.CycleResult
 	TriggerError        string
 	// SendResult is the outcome of a single-user send, when the trigger was
 	// scoped to one user rather than the whole base.
-	SendResult *AdminSendOutcome
+	SendResult *reminder.SendOutcome
 }
 
 func (h *Handler) handleAdmin(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +62,7 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusBadRequest, "invalid user_id")
 			return
 		}
-		outcome, err := h.adminTrigger.AdminSendUser(r.Context(), userID)
+		outcome, err := h.adminTrigger.SendUser(r.Context(), userID)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "admin single reminder failed",
 				"admin_id", adminID,
@@ -125,7 +82,7 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 		h.renderAdmin(w, r, view)
 		return
 	}
-	result, err := h.adminTrigger.AdminRunOnce(r.Context())
+	result, err := h.adminTrigger.RunOnce(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "admin reminder trigger failed",
 			"admin_id", adminID,
@@ -152,7 +109,7 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) renderAdmin(w http.ResponseWriter, r *http.Request, view adminView) {
 	if h.adminStatus != nil {
-		users, err := h.adminStatus.AdminUserStatuses(r.Context())
+		users, err := h.adminStatus.UserStatuses(r.Context())
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to assemble admin status", "error", err)
 			view.StatusError = localeText(r, "Could not load user statuses.", "無法載入使用者狀態。")
