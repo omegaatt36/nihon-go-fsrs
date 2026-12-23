@@ -14,9 +14,15 @@ import { parse } from './markdown.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const record = join(root, 'docs/zh-TW/sources.json');
 
-// The pages the website shows, in the order of its side menu. The rest of
-// docs/ is for contributors and stays on GitHub, in English.
-export const pages = ['getting-started', 'first-day', 'self-hosting', 'security', 'configuration', 'troubleshooting', 'features', 'agents', 'courses', 'data-pack', 'privacy'];
+// The pages the website shows, grouped by who reads them, in the order of its
+// side menu. The rest of docs/ is for contributors and stays on GitHub, in English.
+export const groups = {
+  start: ['getting-started', 'first-day', 'troubleshooting'],
+  learn: ['features', 'agents'],
+  server: ['self-hosting', 'configuration', 'security', 'privacy'],
+  content: ['courses', 'data-pack'],
+};
+export const pages = Object.values(groups).flat();
 
 const read = name => readFileSync(join(root, 'docs', name), 'utf8');
 

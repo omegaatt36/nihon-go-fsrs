@@ -1,31 +1,37 @@
 # nihon-go-fsrs documentation
 
-The pages under the first two headings are published
+The pages under the first four headings are published
 [on the website](https://omegaatt36.github.io/nihon-go-fsrs/docs/), in English and
 [Traditional Chinese](https://omegaatt36.github.io/nihon-go-fsrs/zh-TW/docs/). They are
 written here: English in this folder, Traditional Chinese in [zh-TW/](zh-TW).
 The pages for contributors are only here, in English.
 
-## Using and running it
+## Start here
 
 - [Getting started](getting-started.md): run it locally from the container
   image or from source.
 - [Your first day](first-day.md): one short first session with a new account,
   with pictures and what to expect after each step.
-- [Self-hosting](self-hosting.md): Docker Compose, HTTPS, sign-in, the admin
-  account, reminders, upgrades and backups.
-- [Security](security.md): what the server protects against, what is left to you,
-  and the log lines tools like CrowdSec can act on.
-- [Configuration](configuration.md): every flag and environment variable.
 - [Troubleshooting](troubleshooting.md): what to do about the messages in the
   app and in the server's log.
+
+## Learning with the app
+
 - [Features](features.md): the drills, the daily plan, reading and shadowing,
   and the AI features.
 - [AI assistants](agents.md): let Claude, ChatGPT and coding tools read a
   learner's progress and suggest sentence cards.
+
+## Running a server
+
+- [Self-hosting](self-hosting.md): Docker Compose, HTTPS, sign-in, the admin
+  account, reminders, upgrades and backups.
+- [Configuration](configuration.md): every flag and environment variable.
+- [Security](security.md): what the server protects against, what is left to you,
+  and the log lines tools like CrowdSec can act on.
 - [Privacy and data flow](privacy.md): what the server stores and what leaves it.
 
-## Content
+## Adding your own content
 
 - [Textbook courses](courses.md): import your own textbook. The format has a
   [JSON Schema](schema/course.schema.json).

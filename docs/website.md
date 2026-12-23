@@ -37,9 +37,10 @@ python3 -m http.server --directory tmp/site 8000
 
 ## Documentation pages
 
-`scripts/doc-translations.mjs` lists the pages the website shows, in the order of
-the menu. To add one, add its name there, its Chinese version in `docs/zh-TW/` and
-its one-line summary as `docs.<name>` in `site/locales/`.
+`scripts/doc-translations.mjs` lists the pages the website shows, grouped by who
+reads them, in the order of the menu. To add one, add its name there and in
+[the index](README.md), its Chinese version in `docs/zh-TW/` and its one-line
+summary as `docs.<name>` in `site/locales/`.
 
 - Links stay ordinary Markdown links that work on GitHub. The build turns a link to
   another page into one on the website, publishes the JSON Schema, and sends the

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { changed, pairHeadings, sections } from './doc-translations.mjs';
+import { changed, groups, pairHeadings, sections } from './doc-translations.mjs';
 import { parse } from './markdown.mjs';
 
 const page = '# Page\n\nIntro text\nin two lines.\n\n## One\n\nFirst.\n\n## Two\n\n```sh\nrun\n```';
@@ -25,6 +25,12 @@ test('pairs headings and refuses a different outline', () => {
 });
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('docs/README.md groups the pages as the website does', () => {
+  const strings = JSON.parse(read('site/locales/en.json'));
+  const index = read('docs/README.md').split(/^## /m).slice(1).map(part => [part.split('\n')[0], [...part.matchAll(/^- \[[^\]]+\]\(([\w-]+)\.md\)/gm)].map(match => match[1])]);
+  assert.deepEqual(index.slice(0, Object.keys(groups).length), Object.entries(groups).map(([group, names]) => [strings[`docs.group.${group}`], names]));
+});
 
 test('the first-day page names buttons and headings the app has', () => {
   for (const [language, page, say] of [['en', 'docs/first-day.md', 'You should see'], ['zh-TW', 'docs/zh-TW/first-day.md', '你應該看到']]) {
