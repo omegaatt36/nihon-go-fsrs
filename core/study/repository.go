@@ -6,27 +6,11 @@ import (
 	"time"
 )
 
-// ProgressRepository persists per-user FSRS progress for every drill.
-// direction is the raw string of the caller's drill type, never a new enum.
-type ProgressRepository interface {
-	CardStore
-	QueueReader
-	ProgressReports
-	MarkStore
-	DailyPlanStore
+// The interfaces below are small so that an app implements only what it uses.
+// SchedulerStore names the ones a Scheduler needs. In all of them direction is
+// the raw string of the caller's drill type, never a new enum.
 
-	// ResetKind erases the learner's progress, new-item reservations, and answer
-	// history for one drill in a single transaction, so the drill starts over as
-	// if never practiced. Word marks, streaks, and other drills are untouched.
-	ResetKind(ctx context.Context, userID int64, kind ItemKind) error
-
-	// DeleteGuestProgressBefore purges progress rows with a negative UserID
-	// (guest namespace) whose last_seen is older than before, and everything
-	// else kept for guests left with no progress who can no longer come back,
-	// in one transaction.
-	DeleteGuestProgressBefore(ctx context.Context, before time.Time) error
-}
-
+// CardStore keeps one FSRS card per item and direction.
 type CardStore interface {
 	// Get returns the stored Progress for the item and direction, or
 	// ok=false if never answered in that direction.
@@ -41,6 +25,7 @@ type CardStore interface {
 	RecordActivityDay(ctx context.Context, userID int64, day time.Time) error
 }
 
+// QueueReader reads what the scheduler chooses from.
 type QueueReader interface {
 	// Due returns up to limit items due at or before now for the direction,
 	// ordered by due_at ascending.
@@ -55,6 +40,8 @@ type QueueReader interface {
 	DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]Progress, error)
 }
 
+// ProgressReports summarizes progress for an app's own pages. The scheduler
+// never calls it.
 type ProgressReports interface {
 	// Stats summarizes overall progress for one learner and item kind.
 	Stats(ctx context.Context, userID int64, kind ItemKind, now time.Time) (ProgressStats, error)
@@ -97,7 +84,19 @@ type ProgressReports interface {
 	Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]ForecastDay, error)
 }
 
+// MarkReader reads the marks learners put on items. A Scheduler whose store
+// implements it applies the policy's known and weak marks.
+type MarkReader interface {
+	// MarksFor returns every word mark the learner holds, keyed by item
+	// key. Selection-time callers derive the known set and weak set by
+	// filtering on the mark values.
+	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
+}
+
+// MarkStore also changes marks, for an app that lets learners set them.
 type MarkStore interface {
+	MarkReader
+
 	// Mark upserts the learner's word mark for itemKey. mark must be
 	// one of the app's word marks; enforcing that is the caller's
 	// job. Marks live separately from progress, so marking never changes memory state.
@@ -106,11 +105,6 @@ type MarkStore interface {
 	// Unmark deletes the learner's word mark for itemKey, returning the
 	// item to unmarked selection. Unmarking an absent mark is a no-op.
 	Unmark(ctx context.Context, userID int64, itemKey string) error
-
-	// MarksFor returns every word mark the learner holds, keyed by item
-	// key. Selection-time callers derive the known set and weak set by
-	// filtering on the mark values.
-	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
 
 	// ApplyMarkWithResets stores the word mark and the caller-computed
 	// progress resets in one transaction: either the mark and every reset
@@ -121,15 +115,10 @@ type MarkStore interface {
 	ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []Progress) error
 }
 
-type DailyPlanStore interface {
+// NewItemStore limits how many new items a learner meets in a day.
+type NewItemStore interface {
 	// DailyPlan returns the learner's plan with today's introductions and effective cap.
 	DailyPlan(ctx context.Context, userID int64, now time.Time) (DailyPlan, error)
-
-	// SaveDailyPlan stores the learner's plan settings.
-	SaveDailyPlan(ctx context.Context, userID int64, p DailyPlan) error
-
-	// InitializeDailyPlan inserts defaults with the given timezone if the learner has no plan.
-	InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error
 
 	// IntroduceItem reports whether itemKey may be shown as a new item now. An
 	// item with progress or an earlier reservation is free; any other item takes
@@ -139,6 +128,24 @@ type DailyPlanStore interface {
 	// IntroducedKeys returns the ItemKeys of kind that have progress in any
 	// direction or a daily-plan reservation.
 	IntroducedKeys(ctx context.Context, userID int64, kind ItemKind) (map[string]struct{}, error)
+}
+
+// DailyPlanStore also saves plans, for an app that lets learners change theirs.
+type DailyPlanStore interface {
+	NewItemStore
+
+	// SaveDailyPlan stores the learner's plan settings.
+	SaveDailyPlan(ctx context.Context, userID int64, p DailyPlan) error
+
+	// InitializeDailyPlan inserts defaults with the given timezone if the learner has no plan.
+	InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error
+}
+
+// AnswerHistory reads back every answer a learner gave. A Scheduler whose
+// store implements it can count answers and roll a direction out gradually.
+type AnswerHistory interface {
+	// AnswersSince returns the answers given at or after since, oldest first.
+	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]AnswerRecord, error)
 }
 
 // ErrStaleProgress asks the scheduler to recompute an answer from the latest card.

@@ -21,7 +21,7 @@ func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.RecordAnswer(ctx, prev, next, true, study.InputChoice, true); err != nil {
+		if err := s.RecordAnswerOnce(ctx, prev, next, true, study.InputChoice, true, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

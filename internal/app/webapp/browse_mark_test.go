@@ -235,7 +235,7 @@ func TestSwitchKnownToForgottenAppliesResets(t *testing.T) {
 // failingApplyRepo fails only the transactional weak apply, so the handler's
 // Failure behavior (500, nothing persisted) is exercised at the repo seam.
 type failingApplyRepo struct {
-	study.ProgressRepository
+	practice.ProgressRepository
 }
 
 func (failingApplyRepo) ApplyMarkWithResets(context.Context, int64, string, string, []study.Progress) error {

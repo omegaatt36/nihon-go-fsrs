@@ -22,11 +22,7 @@ type flagApp struct {
 	newLimit int
 }
 
-var (
-	_ study.CardStore      = (*flagApp)(nil)
-	_ study.QueueReader    = (*flagApp)(nil)
-	_ study.SchedulerStore = (*flagApp)(nil)
-)
+var _ study.SchedulerStore = (*flagApp)(nil)
 
 const flagKind study.ItemKind = "flag"
 
@@ -82,13 +78,6 @@ func (a *flagApp) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan,
 	return study.DailyPlan{NewLimit: a.newLimit, Timezone: "UTC", Introduced: len(a.met)}, nil
 }
 
-func (a *flagApp) SaveDailyPlan(_ context.Context, _ int64, p study.DailyPlan) error {
-	a.newLimit = p.NewLimit
-	return nil
-}
-
-func (a *flagApp) InitializeDailyPlan(context.Context, int64, string) error { return nil }
-
 func (a *flagApp) IntroduceItem(_ context.Context, _ int64, _ study.ItemKind, itemKey string, _ time.Time) (bool, error) {
 	if len(a.met) >= a.newLimit {
 		return false, nil
@@ -103,11 +92,6 @@ func (a *flagApp) IntroducedKeys(context.Context, int64, study.ItemKind) (map[st
 		keys[k] = struct{}{}
 	}
 	return keys, nil
-}
-
-// MarksFor reports no marks: the flag app has none.
-func (a *flagApp) MarksFor(context.Context, int64) (map[string]string, error) {
-	return nil, nil
 }
 
 // answer records one answer the way the app would: read the card, advance

@@ -54,7 +54,7 @@ Pragmatic clean layering; dependency direction points inward only:
 
 - `cmd/web`, `cmd/bot` — binaries (web-only vs web + Telegram launch bot);
   each loads the optional `--data-dir` Data Pack (`datapack.Load`) and wires the
-  SQLite store into `ProgressRepository`.
+  SQLite store into `practice.ProgressRepository`.
 - `cmd/pack-jmdict`, `cmd/pack-anki`, `cmd/gen-particles`, `cmd/gen-cloze`,
   `cmd/gen-kana-audio`, `cmd/check-reading` — standalone offline tools for
   building open-licensed or user-supplied external Data Packs and verifying
@@ -78,7 +78,7 @@ Pragmatic clean layering; dependency direction points inward only:
   sqlc-generated.
 - `core/` — public packages with nothing Japanese or app-specific in them, the
   start of the shared upstream core: `learning` (FSRS cards), `study`
-  (`Progress`, `ItemKind`, answer history, daily plan, `ProgressRepository`, the
+  (`Progress`, `ItemKind`, answer history, daily plan, storage interfaces, the
   scheduler `Scheduler` and its `Policy`), `mcp` (Model
   Context Protocol server), `otp` (one-time sign-in codes) and `coordinator`
   (starts/stops the Mini App server and bot together).

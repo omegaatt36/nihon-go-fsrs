@@ -33,17 +33,17 @@ var japanesePolicy = study.Policy{
 // Scheduler (or nil repository) falls back to uniform random selection, so
 // quizzes work without a database.
 type Scheduler struct {
-	repo   study.ProgressRepository
+	repo   ProgressRepository
 	engine *study.Scheduler
 }
 
 // NewScheduler builds a Scheduler backed by repo.
-func NewScheduler(repo study.ProgressRepository) *Scheduler {
+func NewScheduler(repo ProgressRepository) *Scheduler {
 	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy)}
 }
 
 // newSchedulerWithRand is the test seam for injecting a deterministic source.
-func newSchedulerWithRand(repo study.ProgressRepository, rng *rand.Rand) *Scheduler {
+func newSchedulerWithRand(repo ProgressRepository, rng *rand.Rand) *Scheduler {
 	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy, study.WithRand(rng))}
 }
 
@@ -100,8 +100,7 @@ func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind study.I
 	return s.core().RecordAnswer(ctx, userID, kind, direction, itemKey, correct, mode, now, attempt)
 }
 
-// AnswersSince exposes the append-only answer history when the repository
-// supports it. A repository without history yields no rows.
+// AnswersSince exposes the append-only answer history.
 func (s *Scheduler) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
 	return s.core().AnswersSince(ctx, userID, since)
 }
@@ -116,12 +115,7 @@ func (s *Scheduler) RecallReport(ctx context.Context, userID int64, now time.Tim
 	if s == nil || s.repo == nil {
 		return study.RecallReport{}, nil
 	}
-	if repo, ok := s.repo.(interface {
-		RecallReport(context.Context, int64, time.Time) (study.RecallReport, error)
-	}); ok {
-		return repo.RecallReport(ctx, userID, now)
-	}
-	return study.RecallReport{}, nil
+	return s.repo.RecallReport(ctx, userID, now)
 }
 
 // Stats summarizes overall progress for one item kind, for the stats view.
@@ -360,32 +354,20 @@ func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) 
 }
 
 // LearnedAt maps each item of kind whose every direction is in review to the
-// time it got there, when the repository's answer history can tell.
+// time it got there.
 func (s *Scheduler) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
-	if repo, ok := s.repo.(interface {
-		LearnedAt(context.Context, int64, study.ItemKind) (map[string]time.Time, error)
-	}); ok {
-		return repo.LearnedAt(ctx, userID, kind)
-	}
-	return nil, nil
+	return s.repo.LearnedAt(ctx, userID, kind)
 }
 
-// ActivityDays lists the learner's active 'YYYY-MM-DD' days. A repository
-// that keeps none yields none.
+// ActivityDays lists the learner's active 'YYYY-MM-DD' days.
 func (s *Scheduler) ActivityDays(ctx context.Context, userID int64) ([]string, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
-	repo, ok := s.repo.(interface {
-		ActivityDays(context.Context, int64) ([]string, error)
-	})
-	if !ok {
-		return nil, nil
-	}
-	days, err := repo.ActivityDays(ctx, userID)
+	days, err := s.repo.ActivityDays(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("load activity days: %w", err)
 	}

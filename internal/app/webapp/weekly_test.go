@@ -71,7 +71,7 @@ func TestHomeShowsLastWeekRecapInTheFirstDaysOfAWeek(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := study.Progress{ItemKind: domain.ItemVocab, ItemKey: "本\tほん", Direction: "kanji_to_reading", State: fsrs.Review, LastSeen: lastWeek, DueAt: lastWeek.Add(72 * time.Hour), Correct: 1}
-	if err := store.RecordAnswer(ctx, study.Progress{}, next, true, study.InputChoice, true); err != nil {
+	if err := store.RecordAnswerOnce(ctx, study.Progress{}, next, true, study.InputChoice, true, "", ""); err != nil {
 		t.Fatal(err)
 	}
 

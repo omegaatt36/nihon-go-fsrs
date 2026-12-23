@@ -14,7 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-type failingAnswerRepository struct{ study.ProgressRepository }
+type failingAnswerRepository struct{ practice.ProgressRepository }
 
 func (failingAnswerRepository) Get(context.Context, int64, study.ItemKind, string, string) (study.Progress, bool, error) {
 	return study.Progress{}, false, errors.New("storage unavailable")

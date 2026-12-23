@@ -19,7 +19,7 @@ func TestSummaryReportsWhatTheRoundAdded(t *testing.T) {
 	record := func(kind study.ItemKind, key, direction string, state fsrs.State, at time.Time) {
 		t.Helper()
 		next := study.Progress{ItemKind: kind, ItemKey: key, Direction: direction, State: state, LastSeen: at, DueAt: at.Add(24 * time.Hour), Correct: 1}
-		if err := store.RecordAnswer(ctx, study.Progress{}, next, true, study.InputChoice, true); err != nil {
+		if err := store.RecordAnswerOnce(ctx, study.Progress{}, next, true, study.InputChoice, true, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

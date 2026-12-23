@@ -118,17 +118,29 @@ func (s *stubProgressRepository) RecordActivityDay(_ context.Context, userID int
 	return s.activityErr
 }
 
-// Unused here, but required to satisfy domain.ProgressRepository.
+// Unused here, but required to satisfy ProgressRepository.
 func (s *stubProgressRepository) Streak(context.Context, int64, time.Time) (int, error) {
 	return 0, nil
 }
 
-// Unused here, but required to satisfy domain.ProgressRepository.
+// Unused here, but required to satisfy ProgressRepository.
 func (s *stubProgressRepository) Forecast(context.Context, int64, time.Time, int) ([]study.ForecastDay, error) {
 	return nil, nil
 }
 
-// Unused here, but required to satisfy domain.ProgressRepository.
+// Unused here, but required to satisfy ProgressRepository.
+func (s *stubProgressRepository) RecallReport(context.Context, int64, time.Time) (study.RecallReport, error) {
+	return study.RecallReport{}, nil
+}
+
+func (s *stubProgressRepository) LearnedAt(context.Context, int64, study.ItemKind) (map[string]time.Time, error) {
+	return nil, nil
+}
+
+func (s *stubProgressRepository) ActivityDays(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
+
 func (s *stubProgressRepository) ResetKind(context.Context, int64, study.ItemKind) error {
 	return nil
 }
@@ -186,7 +198,7 @@ func (s *stubProgressRepository) ItemProgress(context.Context, int64, study.Item
 	return nil, nil
 }
 
-var _ study.ProgressRepository = (*stubProgressRepository)(nil)
+var _ ProgressRepository = (*stubProgressRepository)(nil)
 
 func TestRecordAnswerNewItemStartsLearning(t *testing.T) {
 	repo := &stubProgressRepository{getOK: false}

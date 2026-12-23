@@ -130,7 +130,7 @@ order of work and the English course used to test the design.
 It accepts card state, a rating and a timestamp. `core/study` holds
 `Progress`, which keeps the learner, drill, item key and direction, and maps
 drill answers and shadow ratings to FSRS ratings. It also holds `ItemKind`,
-the answer history, the daily plan, the `ProgressRepository` interface and
+the answer history, the daily plan, the storage interfaces and
 `study.Scheduler`, which picks the next item and records answers. A study
 language changes the scheduler only through `study.Policy`: which kinds take
 word marks and how much a weak mark weighs, which kinds introduce new items
