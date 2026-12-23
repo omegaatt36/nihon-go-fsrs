@@ -17,45 +17,6 @@
     "what-happens-tomorrow": "5fc76a189d50",
     "make-it-yours": "dd1932fb0651"
   },
-  "self-hosting": {
-    "self-hosting": "8c331f3329df",
-    "install-with-docker-compose": "b4523d940d75",
-    "write-two-files": "6b51ef4dd95b",
-    "start-it-and-sign-in": "608b742211fa",
-    "bring-progress-from-a-first-try": "e4cf113b3db8",
-    "add-what-you-need": "791451717f19",
-    "who-can-sign-in": "0a90c04d9ec3",
-    "one-time-codes": "0065da01584c",
-    "sign-in-with-google": "3e04082e3234",
-    "let-people-ask-to-join": "2e47873427c2",
-    "guests": "e055596b3c24",
-    "running-with-telegram": "b3efad44b484",
-    "admin": "09353d212167",
-    "reminders": "58f296a53679",
-    "behind-a-reverse-proxy": "a79e6ad84e02",
-    "ai-features": "ffb651447a58",
-    "upgrading": "cdb8b9999bb0",
-    "storage": "21cfda72ad6f",
-    "backups": "672a8c5eeb58",
-    "restoring-a-backup": "d19440184f6f",
-    "which-binary": "6e1467d36ac0"
-  },
-  "security": {
-    "security": "8154c10dc5ef",
-    "what-the-server-does": "88fdb23ab41d",
-    "what-is-left-to-you": "73994e44a4a9",
-    "the-security-log": "9780e2e880f7",
-    "blocking-addresses-with-crowdsec": "ca31eb6149d7"
-  },
-  "configuration": {
-    "configuration": "b64ea5b2c33a",
-    "server-and-storage": "a12a963d26ce",
-    "prometheus-metrics": "90b60811289d",
-    "sign-in-and-telegram": "eff249d6da6a",
-    "ai-assistants": "dd35fa42b686",
-    "ai-features": "b0f004c07ebb",
-    "offline-tools": "b3d60a31da5c"
-  },
   "troubleshooting": {
     "troubleshooting": "3287b9ad5a13",
     "opening-the-app-and-signing-in": "0caa980ee306",
@@ -85,26 +46,63 @@
     "there-is-no-admin-link": "91721c07bdb5"
   },
   "features": {
-    "features": "46fd1598f19f",
-    "drills": "96df1797bcf4",
-    "new-items-are-shown-first": "edb647e4183c",
-    "vocabulary-directions": "dc2fbcb08f97",
-    "textbook-sentences-by-ear": "c7ac75bec213",
-    "help-for-readers-of-chinese": "0b2886229807",
-    "ways-to-answer": "3c1fb631fc5e",
-    "word-list-and-stats": "912de06f1b57",
-    "milestones-and-the-look-back": "f501017d7534",
-    "mistakes-notebook": "f0e86e7cdd3a",
-    "mock-test": "e4cbc53ae080",
-    "audio": "93150bb8aa23",
-    "daily-plan": "7670bd2621cf",
-    "short-session": "df056d1edeac",
-    "reading-and-shadowing": "92059e0041c9",
-    "ai-features": "cdf2548c29cb",
-    "reminders": "50964a57215b",
-    "interface-languages": "f75b95c17edf",
-    "on-the-home-screen": "a3808b986597",
-    "telegram-mini-app": "ab8b8e0e1a77"
+    "features": "377f6eef497e",
+    "home": "d2388e39b6c4",
+    "drills": "d6ea7c5c1f1f",
+    "daily-plan": "6119f0d73754",
+    "reading-and-shadowing": "28b90ee3e859",
+    "progress-and-mistakes": "7f254655625b",
+    "ai-features": "d11b489ef1f4",
+    "reminders": "0d4b8e87903d",
+    "interface-languages": "03e23ce8f0ea",
+    "on-the-home-screen": "86027b1177ef",
+    "telegram-mini-app": "b83077b35013"
+  },
+  "daily-plan": {
+    "daily-plan": "1d991e557638",
+    "the-week": "d1758c46545d",
+    "a-short-session": "abc6e38f5c6e",
+    "if-you-stop-halfway": "b83693274176",
+    "with-a-textbook": "56b93d2963be",
+    "without-a-textbook": "4c1fb5e7fce7",
+    "drills-to-try-later": "f8e349ae4c1b"
+  },
+  "drills": {
+    "drills": "17d1bc644c50",
+    "the-drills": "82722067bbb1",
+    "a-question": "3a64a74b6740",
+    "settings-of-a-drill": "c430db00e888",
+    "vocabulary-directions": "427a50e6a29c",
+    "textbook-sentences-by-ear": "2dcc7309703e",
+    "help-if-you-read-chinese": "0a7fa55b6ded",
+    "n5-grammar-list": "464850a47642",
+    "mock-test": "72ce1cd9cdb1",
+    "audio": "bd7d06c72b24"
+  },
+  "reading": {
+    "reading-and-shadowing": "5cc4f293cdad",
+    "what-there-is-to-read": "a35b0528b505",
+    "reading-a-text": "5d098c4371c4",
+    "working-with-a-sentence": "17f77d22f5de",
+    "shadowing": "1b116a487060"
+  },
+  "progress": {
+    "progress-and-mistakes": "f7ae43675764",
+    "stats": "6e3b7a09da97",
+    "dictionary": "3cdf0f63f29c",
+    "milestones": "baa43563ac4d",
+    "last-week": "3481d18cb55e",
+    "mistakes-notebook": "b61830729d18",
+    "mistakes-that-keep-coming-back": "f5f057b528c5"
+  },
+  "ai": {
+    "ai-practice": "74dc8e597f33",
+    "role-play": "9787d8606ea5",
+    "voice-chat": "c9025f13e059",
+    "after-a-voice-chat": "ba518156d911",
+    "pronunciation": "c7c19732eb1a",
+    "explanations": "f0bb2804cdfc",
+    "limits": "dc16b57b529a"
   },
   "agents": {
     "ai-assistants": "68362e5a65d9",
@@ -113,6 +111,63 @@
     "connecting-an-app-with-sign-in": "1de3f01f6808",
     "connecting-a-tool-with-a-personal-token": "06b6be67a28b",
     "what-the-server-keeps": "04ed5bea1573"
+  },
+  "rules": {
+    "how-practice-is-counted": "eeb9d4613d07",
+    "when-an-item-comes-back": "cc8fd3539a59",
+    "new-items": "4c441eb9481e",
+    "a-short-session": "5acf1fbcd6c5",
+    "typed-readings": "7f84113e88cb",
+    "words-that-count-as-mastered": "3c27e6c8ab93",
+    "figures-in-stats": "2439a1f0fde6",
+    "last-week-on-home": "f55a3c740d93",
+    "mistakes-that-keep-coming-back": "754525805d78",
+    "how-much-of-a-text-you-can-read": "9bab07901d39"
+  },
+  "self-hosting": {
+    "self-hosting": "8c331f3329df",
+    "install-with-docker-compose": "b4523d940d75",
+    "write-two-files": "6b51ef4dd95b",
+    "start-it-and-sign-in": "608b742211fa",
+    "bring-progress-from-a-first-try": "e4cf113b3db8",
+    "add-what-you-need": "791451717f19",
+    "who-can-sign-in": "0a90c04d9ec3",
+    "one-time-codes": "0065da01584c",
+    "sign-in-with-google": "3e04082e3234",
+    "let-people-ask-to-join": "2e47873427c2",
+    "guests": "e055596b3c24",
+    "running-with-telegram": "b3efad44b484",
+    "admin": "09353d212167",
+    "reminders": "58f296a53679",
+    "behind-a-reverse-proxy": "a79e6ad84e02",
+    "ai-features": "ffb651447a58",
+    "upgrading": "cdb8b9999bb0",
+    "storage": "21cfda72ad6f",
+    "backups": "672a8c5eeb58",
+    "restoring-a-backup": "d19440184f6f",
+    "which-binary": "6e1467d36ac0"
+  },
+  "configuration": {
+    "configuration": "b64ea5b2c33a",
+    "server-and-storage": "a12a963d26ce",
+    "prometheus-metrics": "90b60811289d",
+    "sign-in-and-telegram": "eff249d6da6a",
+    "ai-assistants": "dd35fa42b686",
+    "ai-features": "b0f004c07ebb",
+    "offline-tools": "b3d60a31da5c"
+  },
+  "security": {
+    "security": "8154c10dc5ef",
+    "what-the-server-does": "88fdb23ab41d",
+    "what-is-left-to-you": "73994e44a4a9",
+    "the-security-log": "9780e2e880f7",
+    "blocking-addresses-with-crowdsec": "ca31eb6149d7"
+  },
+  "privacy": {
+    "privacy-and-data-flow": "bf0f5ffcade8",
+    "what-the-server-stores": "6a5cf2cbc611",
+    "what-leaves-the-server-or-the-browser": "7ca5ae55fb09",
+    "content-in-this-repository": "813f92c2aa9e"
   },
   "courses": {
     "textbook-courses": "f6ee5f418425",
@@ -141,11 +196,5 @@
     "building-a-pack-from-your-own-anki-decks": "8a0f0752f64e",
     "generating-an-audio-pack-with-voicevox-nemo": "9f17b24b5e42",
     "kana-clips-with-voicevox": "a3be172a927c"
-  },
-  "privacy": {
-    "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "6a5cf2cbc611",
-    "what-leaves-the-server-or-the-browser": "7ca5ae55fb09",
-    "content-in-this-repository": "813f92c2aa9e"
   }
 }

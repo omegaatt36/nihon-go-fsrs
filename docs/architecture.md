@@ -105,6 +105,30 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   Live review writes to the schedule. Saved role-play and Live corrections
   are stored on their own and drilled by the sentence drill.
 
+## Behaviour to keep
+
+What learners see is in [Features](features.md) and
+[How practice is counted](rules.md). These rules are behind it:
+
+- When the review queue cannot be loaded, the API answers HTTP 503. The app shows
+  an empty queue only after a successful lookup, never after an error.
+- An answer carries an attempt ID, so one sent again after a lost response is
+  recorded once.
+- A round lives in the browser until the end of the day. Answers are on the server
+  as they are given, so only the round's score, misses and retries depend on it.
+- Shadowing sends the rating and the sentence's identifier, never the recording. An
+  article whose text has changed since it was opened refuses the rating, and the
+  app asks the learner to reload it.
+- Reader feeds are cached in memory for 30 minutes, and Kagome adds the furigana.
+- Browser speech that has not started after five seconds counts as unavailable. A
+  recording that fails to load offers browser speech instead.
+- The Live review lists every target word it finds, but writes one only when the
+  coach asked it, the learner's own transcript line holds the answer, and the
+  learner confirms it. A right answer on a card that is not due is logged as
+  practice only. A suggested correction quotes one of the learner's lines and
+  changes more than punctuation.
+- Pronunciation feedback never shows the model the target sentence.
+
 ## Storage
 
 - `sqlite.Open` sets WAL mode and a busy timeout, then applies migrations.
