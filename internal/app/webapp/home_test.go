@@ -107,7 +107,7 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,
 		AdminTelegramID: 42,
-		Sessions:        NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

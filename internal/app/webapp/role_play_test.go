@@ -31,7 +31,7 @@ func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (
 		Catalog:       testutil.Catalog(),
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:      NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey:  "secret-key",
 		AIUsage:       usage,
 		AIDailyLimits: map[domain.AIFeature]int{domain.AIRolePlay: limit},

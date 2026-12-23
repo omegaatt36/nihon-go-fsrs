@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
 import { APIError, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
 import { Player, kanaSpeech, type AudioState } from './audio.ts';
-import { authResponse, signInHeaders } from './auth.ts';
+import { authResponse, embeddedHeader, signInHeaders } from './auth.ts';
 import {
   type Locale,
   type LocalePref,
@@ -119,6 +119,8 @@ class App {
   private accountGeneration = 0;
   private preferenceSync = new PreferenceSync((status) => { this.preferenceStatus = status; });
   telegramLang = $state('');
+  /** Telegram signs its Mini App in again by itself, so signing out there does nothing. */
+  inTelegram = $state(false);
   private preLoginLocale: LocalePref | null = null;
 
   constructor() {
@@ -249,7 +251,7 @@ class App {
     const generation = ++this.accountGeneration;
     this.error = '';
     try {
-      const envelope = await api('/ui/api/bootstrap');
+      const envelope = await api('/ui/api/bootstrap', undefined, embeddedHeader());
       if (generation !== this.accountGeneration) return;
       if (envelope.view !== 'bootstrap') throw new Error('unexpected bootstrap view');
       this.config = envelope.data;
@@ -257,6 +259,7 @@ class App {
       this.disposeShell?.();
       const context = initTelegram(envelope.data.DevMode, () => void this.back());
       this.tg = context.tg;
+      this.inTelegram = context.tg !== null;
       this.telegramLang = context.tg?.initDataUnsafe?.user?.language_code ?? '';
       setAPILocale(this.locale);
       this.disposeShell = context.dispose ?? followSystemScheme();
@@ -398,6 +401,32 @@ class App {
     this.loggedIn = false;
     this.canResume = true;
     this.showLogin();
+  }
+
+  /** Ends this device's session on the server, then starts over at the sign-in page. */
+  async signOut(guest: boolean): Promise<void> {
+    if (this.pending || (guest && !(await confirmDialog(this.tg, this.t('devices.confirmGuest'))))) return;
+    this.pending = true;
+    this.error = '';
+    let ended = false;
+    try {
+      ended = (await fetch('/ui/api/auth/sign-out', { method: 'POST' })).ok;
+    } catch {
+      // Reported below.
+    }
+    this.pending = false;
+    if (!ended) {
+      this.error = this.t('devices.signOutFailed');
+      return;
+    }
+    this.switchAccount();
+    this.canResume = false;
+    await this.boot();
+  }
+
+  async signOutOthers(): Promise<void> {
+    if (!(await confirmDialog(this.tg, this.t('devices.confirmOthers')))) return;
+    await this.request('/ui/devices', new URLSearchParams({ action: 'revoke_others' }));
   }
 
   private showLogin(): void {

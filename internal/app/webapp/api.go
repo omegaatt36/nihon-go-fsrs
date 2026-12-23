@@ -23,6 +23,10 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, da
 		if view.status != 0 {
 			w.WriteHeader(view.status)
 		}
+	case devicesView:
+		if view.status != 0 {
+			w.WriteHeader(view.status)
+		}
 	case agentsView:
 		if view.status != 0 {
 			w.WriteHeader(view.status)
@@ -44,6 +48,9 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/api/bootstrap", h.handleBootstrap)
 	mux.HandleFunc("POST /ui/api/auth", h.handleAuth)
 	mux.HandleFunc("POST /ui/api/auth/otp", h.handleOTP)
+	mux.HandleFunc("POST /ui/api/auth/sign-out", h.handleSignOut)
+	mux.HandleFunc("GET /ui/api/devices", h.handleDevices)
+	mux.HandleFunc("POST /ui/api/devices", h.handleDevicesSave)
 	mux.HandleFunc("GET /ui/api/home", h.handleHome)
 	mux.HandleFunc("GET /ui/api/about", h.handleAbout)
 	mux.HandleFunc("POST /ui/api/daily-plan", h.handleDailyPlanSave)
@@ -117,6 +124,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	accountID := ""
 	if hasSession {
 		accountID = strconv.FormatInt(userID, 10)
+		h.touchSession(w, r)
 	}
 	var preferences *learnerPreferencesView
 	if hasSession && h.preferences != nil {

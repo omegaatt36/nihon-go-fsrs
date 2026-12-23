@@ -131,7 +131,7 @@ func TestMockExamEmptyLevelOmitsToken(t *testing.T) {
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
-		Sessions:  NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

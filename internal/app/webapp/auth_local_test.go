@@ -70,7 +70,7 @@ func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h, err := newHandler(Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo(), sessionMaxAge)})
+			h, err := newHandler(Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo())})
 			if h != nil {
 				t.Cleanup(h.sessions.Close)
 			}
@@ -145,7 +145,7 @@ func TestSessionsAreIndependentAcrossApps(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/ui/", nil)
 	var apps []*Handler
 	for i, name := range []string{"", "english_session"} {
-		sessions := NewSessionStore(newMemorySessionRepo(), sessionMaxAge)
+		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
 		h, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
 		if err != nil {
@@ -155,7 +155,7 @@ func TestSessionsAreIndependentAcrossApps(t *testing.T) {
 			t.Fatal("accepted another application's session")
 		}
 		rec := httptest.NewRecorder()
-		if err := h.issueSessionCookie(rec, req, int64(i+1)); err != nil {
+		if err := h.issueSessionCookie(rec, req, int64(i+1), "", deviceSession); err != nil {
 			t.Fatal(err)
 		}
 		cookie := rec.Result().Cookies()[0]

@@ -61,7 +61,7 @@ func TestSessionJanitorPurgesExpiredGuestProgressRows(t *testing.T) {
 	}
 
 	// Short interval so a tick fires well inside the wait budget.
-	sessions := newSessionStoreWithJanitor(newMemorySessionRepo(), time.Hour, 20*time.Millisecond, cb)
+	sessions := newSessionStoreWithJanitor(newMemorySessionRepo(), 20*time.Millisecond, cb)
 	t.Cleanup(sessions.Close)
 
 	deadline := time.Now().Add(2 * time.Second)

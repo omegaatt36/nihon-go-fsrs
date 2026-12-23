@@ -164,6 +164,11 @@ var migrationAnswerState string
 //go:embed migration_milestones.sql
 var migrationMilestones string
 
+// migrationSessionDevices names each session's device and lets it renew.
+//
+//go:embed migration_session_devices.sql
+var migrationSessionDevices string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -199,6 +204,7 @@ var migrations = []string{
 	migrationAnswerMistakes,
 	migrationAnswerState,
 	migrationMilestones,
+	migrationSessionDevices,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

@@ -55,7 +55,7 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo(), sessionMaxAge),
+		Sessions:      NewSessionStore(newMemorySessionRepo()),
 		GeminiAPIKey:  "secret-key",
 		AIUsage:       usage,
 		WordMnemonics: store,

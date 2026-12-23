@@ -66,6 +66,7 @@
 </section>
 
 <section class="card account">
+  <button class="btn block" onclick={() => app.go('/ui/devices')}>{app.t('prefs.devices')}</button>
   <p class="muted small">{app.t('prefs.switchHint')}</p>
   <button class="btn block" onclick={() => app.switchAccount()}>{app.t('prefs.switchAccount')}</button>
 </section>

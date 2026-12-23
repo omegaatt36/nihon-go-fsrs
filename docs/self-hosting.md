@@ -27,6 +27,12 @@ needs no inbound webhook.
 | `ALLOWED_TELEGRAM_IDS` set | Only those Telegram IDs. Signing in to the bot or the web needs one of them. |
 | `ALLOWED_TELEGRAM_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
 
+A browser or installed app that signs in stays signed in until 90 days after it
+last opened the app. Learners see their devices under **Settings > Signed-in
+devices** and can sign each of them out there, which works at once. A session
+Telegram starts lasts a day, because Telegram signs the learner in again each
+time it opens the Mini App.
+
 Guest sessions last 7 days, and guest progress is purged after that. It cannot
 be moved to an account. New guest sessions are rate-limited per client.
 
