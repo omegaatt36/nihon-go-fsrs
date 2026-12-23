@@ -5,10 +5,17 @@ classes when adding a screen. Keep page-specific layout in the Svelte component.
 
 ## Visual language
 
-Use paper and ink for reading, indigo for the next action, matcha for success
-and vermilion for errors. Pair status colors with text or a symbol. Both
-`:root` and `:root.dark` define the palette. Telegram decides which one to use
-inside the Mini App.
+The palette is [Flexoki](https://stephango.com/flexoki), light and dark. Use
+paper and ink for reading, blue for the next action, green for success and red
+for errors. Pair status colors with text or a symbol. Both `:root` and
+`:root.dark` define the palette. Telegram decides which one to use inside the
+Mini App.
+
+Take a new color from Flexoki's published values rather than mixing one. Keep
+text at 4.5:1 against the surface behind it: pick a darker shade in light mode
+or a lighter one in dark mode when the usual accent falls short. The six
+`--band-*` colors run from red to blue, so neighboring stages differ in hue
+for color-blind readers too.
 
 | Purpose | CSS |
 | --- | --- |

@@ -12,7 +12,7 @@ with no packages.
 | `site/docs.html`, `side.html` | The frame of a documentation page and its menu |
 | `site/head.html`, `header.html`, `footer.html` | What every page shares |
 | `site/locales/*.json` | Every string, one file per language. Values may hold inline HTML. |
-| `site/style.css` | Layout and animations, in the app's palette |
+| `site/style.css` | Layout and animations, in the app's [Flexoki](https://stephango.com/flexoki) palette |
 | `site/motion.js` | The forgetting curve, scroll-in animations and the Copy buttons |
 | `scripts/markdown.mjs` | Turns the Markdown these documents use into HTML |
 | `docs/screenshots/` | The real app screens from `task screenshots`: English ones shared with the README, Traditional Chinese ones in `zh-TW/` |

@@ -36,6 +36,11 @@ redistributed in this repository.
   - **Tatoeba Corpus & Links** (`jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `cmn_sentences.tsv.bz2`, `links.tar.bz2`, and the `*_sentences_detailed.tsv.bz2` exports for the grammar examples) — [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). `grammar-examples.json` records each grammar example's Tatoeba sentence number, contributor and licence, and those of its English and Chinese translations, and `ATTRIBUTION.md` lists them, so any sentence can be credited or removed on its own
   - **open-anki-jlpt-decks** (`n5.csv`–`n1.csv`) — MIT repository packaging Jonathan Waller's [tanos.co.uk/jlpt](https://www.tanos.co.uk/jlpt/) lists (**CC-BY**)
 
+## Color Palette
+
+- **Flexoki (`https://stephango.com/flexoki`)** — MIT License, Copyright (c) 2023
+  Steph Ango. The app, its sign-in page and the website use its color values.
+
 ## Core Go Dependencies (see `go.mod`)
 
 - `github.com/open-spaced-repetition/go-fsrs/v4` — MIT License

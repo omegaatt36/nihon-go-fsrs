@@ -1,11 +1,12 @@
-/* The app's own palette (frontend/src/lib/style.css): washi paper, sumi ink,
-   indigo, matcha for right answers and vermilion for the review stamps. */
+/* The app's own palette (frontend/src/lib/style.css): Flexoki paper and ink,
+   blue for actions, green for right answers and red for the review stamps. The
+   website adds --field, a warm yellow desk for the deck of cards to lie on. */
 :root {
-  --bg: #f7f4ee; --surface: #fff; --surface-2: #efebe2;
-  --ink: #1d1b17; --ink-2: #5d584d; --line: #ddd6c8;
-  --accent: #2c4a8f; --accent-ink: #fff; --accent-soft: #e3e9f6;
-  --field: #2c4a8f; --field-ink: #fff; --field-ink-2: #d5def5;
-  --good: #2a7347; --good-soft: #e1f0e6; --bad: #b8392b; --bad-ink: #fff;
+  --bg: #fffcf0; --surface: #f2f0e5; --surface-2: #e6e4d9;
+  --ink: #100f0f; --ink-2: #575653; --line: #cecdc3;
+  --accent: #205ea6; --accent-ink: #fffcf0; --accent-soft: #e1eceb;
+  --field: #f6e2a0; --field-ink: #100f0f; --field-ink-2: #403e3c;
+  --good: #536907; --good-soft: #edeecf; --bad: #af3029; --bad-ink: #fffcf0;
   --font: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --font-ja: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', var(--font);
   --brush: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif JP', 'Noto Serif CJK JP', serif;
@@ -14,11 +15,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14151a; --surface: #1d1f27; --surface-2: #272a35;
-    --ink: #ece9e1; --ink-2: #a39f93; --line: #343846;
-    --accent: #8fa8e8; --accent-ink: #0f1424; --accent-soft: #232b45;
-    --field: #1c2a52; --field-ink: #ece9e1; --field-ink-2: #b9c6ea;
-    --good: #6fcf97; --good-soft: #1b3326; --bad: #f08a7a; --bad-ink: #2a0f0b;
+    --bg: #100f0f; --surface: #1c1b1a; --surface-2: #282726;
+    --ink: #cecdc3; --ink-2: #9f9d96; --line: #343331;
+    --accent: #66a0c8; --accent-ink: #100f0f; --accent-soft: #12253b;
+    --field: #3a2d04; --field-ink: #cecdc3; --field-ink-2: #cecdc3;
+    --good: #a0af54; --good-soft: #252d09; --bad: #e8705f; --bad-ink: #100f0f;
     color-scheme: dark;
   }
 }
@@ -85,14 +86,15 @@ button { font: inherit; }
 .motion .hero.playing .stamp { opacity: 0; transform: scale(2.2) rotate(14deg); }
 .motion .hero.playing .stamp.hit { opacity: 1; transform: rotate(-8deg); transition: transform .28s cubic-bezier(.3, 1.6, .5, 1), opacity .1s; }
 
-/* ───────── The loop, as a deck of cards on indigo ───────── */
+/* ───────── The loop, as a deck of paper cards on the yellow desk ───────── */
 .loop { background: var(--field); color: var(--field-ink); }
 .loop .intro, .loop .fine { color: var(--field-ink-2); }
 .loop :focus-visible { outline-color: var(--bad); }
 .fine { margin-top: 2rem; font-size: .875rem; max-width: 40rem; }
-.deck { display: flex; flex-direction: column; gap: 1.5rem; margin-top: clamp(2rem, 5vw, 3.5rem); }
+/* The cards are sheets of the page itself, so every surface on them moves up one step. */
+.deck { --surface-2: var(--surface); display: flex; flex-direction: column; gap: 1.5rem; margin-top: clamp(2rem, 5vw, 3.5rem); }
 .scene { position: relative; }
-.deck .scene { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); background: var(--surface); color: var(--ink); border-radius: 1.5rem; overflow: hidden; box-shadow: 0 -1px 0 var(--line), 0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / .45); }
+.deck .scene { --surface: var(--bg); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); background: var(--surface); color: var(--ink); border-radius: 1.5rem; overflow: hidden; box-shadow: 0 -1px 0 var(--line), 0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / .45); }
 .say { padding: clamp(1.5rem, 4vw, 3.25rem); align-self: center; }
 .say h3 { font-size: clamp(1.375rem, 2.4vw, 1.875rem); }
 .say p { margin-top: 1rem; color: var(--ink-2); }
@@ -135,7 +137,7 @@ button { font: inherit; }
 /* ───────── Real screens ───────── */
 .phones { display: flex; gap: clamp(1rem, 2.5vw, 2.25rem); padding: 3rem calc(max(0px, (100vw - 76rem) / 2) + max(5vw, 1.25rem)) 1.5rem; overflow: auto hidden; scroll-snap-type: x proximity; }
 .phones li { flex: 1 0 min(70vw, 14.5rem); max-width: 18rem; scroll-snap-align: center; }
-.phones img { display: block; width: 100%; height: auto; border: .4375rem solid #1d1b17; border-radius: 2rem; box-shadow: 0 1.5rem 2.5rem -1.5rem rgb(0 0 0 / .5); }
+.phones img { display: block; width: 100%; height: auto; border: .4375rem solid #100f0f; border-radius: 2rem; box-shadow: 0 1.5rem 2.5rem -1.5rem rgb(0 0 0 / .5); }
 @media (prefers-color-scheme: dark) { .phones img { border-color: var(--line); } }
 .phones p { margin-top: 1rem; color: var(--ink-2); }
 
