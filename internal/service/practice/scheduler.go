@@ -18,6 +18,7 @@ var japanesePolicy = study.Policy{
 	KnownMark:   domain.MarkKnown,
 	WeakMark:    domain.MarkWeak,
 	WeakWeight:  domain.WeakWeightFactor,
+	NextMark:    domain.MarkNext,
 	// Kana follow the pool's table order (あいうえお before dakuon, yoon and
 	// loanword sounds) because beginners learn them in that sequence.
 	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true},

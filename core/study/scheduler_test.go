@@ -25,6 +25,7 @@ var testPolicy = Policy{
 	KnownMark:          "known",
 	WeakMark:           "weak",
 	WeakWeight:         4,
+	NextMark:           "next",
 	OrderedKinds:       map[ItemKind]bool{orderedKind: true},
 	RolloutDirections:  map[ItemKind]map[string]bool{plainKind: {"rollout": true}},
 	RolloutDailyStarts: 3,
@@ -253,7 +254,7 @@ func TestPickNew(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			key, err := seededScheduler(tt.store).pickNew(t.Context(), 1, tt.kind, "forward", tt.pool, tt.seen, testNow)
+			key, err := seededScheduler(tt.store).pickNew(t.Context(), 1, tt.kind, "forward", tt.pool, tt.seen, nil, testNow)
 			if err != nil || key != tt.want {
 				t.Errorf("pickNew = (%q, %v), want %q", key, err, tt.want)
 			}
@@ -296,7 +297,7 @@ func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 				stubSchedulerStore: &stubSchedulerStore{noSlots: true, introduced: map[string]struct{}{"met": {}}, plan: DailyPlan{Timezone: "Asia/Taipei"}},
 				answers:            tt.answers,
 			}
-			key, err := seededScheduler(store).pickNew(t.Context(), 1, plainKind, tt.direction, []string{"met", "unmet"}, nil, now)
+			key, err := seededScheduler(store).pickNew(t.Context(), 1, plainKind, tt.direction, []string{"met", "unmet"}, nil, nil, now)
 			if err != nil || key != tt.want {
 				t.Errorf("pickNew = (%q, %v), want %q", key, err, tt.want)
 			}
@@ -324,6 +325,42 @@ func TestKnownMarksApplyOnlyToMarkedKinds(t *testing.T) {
 	item, ok, err := s.NextDue(t.Context(), 1, testNow)
 	if err != nil || !ok || item.Kind != plainKind {
 		t.Errorf("NextDue = %+v, ok %v, err %v, want the plain row", item, ok, err)
+	}
+}
+
+func TestNextMarkLeadsNewItems(t *testing.T) {
+	pool := []string{"a", "b", "asked", "c"}
+	marks := map[string]string{"asked": "next"}
+	set := func(keys ...string) map[string]struct{} {
+		out := map[string]struct{}{}
+		for _, k := range keys {
+			out[k] = struct{}{}
+		}
+		return out
+	}
+	tests := []struct {
+		name  string
+		store *stubSchedulerStore
+		want  string
+	}{
+		{"before the other unseen items", &stubSchedulerStore{marks: marks}, "asked"},
+		{"before items met in another direction", &stubSchedulerStore{marks: marks, introduced: set("a", "b")}, "asked"},
+		{"still first once reserved, with no slot left", &stubSchedulerStore{marks: marks, introduced: set("a", "asked", "b"), noSlots: true}, "asked"},
+		{"waits for a slot like any new item", &stubSchedulerStore{marks: marks, noSlots: true}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := seededScheduler(tt.store)
+			got, err := s.NextKey(t.Context(), 1, markedKind, "forward", pool, testNow)
+			if err != nil || got != tt.want {
+				t.Errorf("NextKey = (%q, %v), want %q", got, err, tt.want)
+			}
+		})
+	}
+
+	store := &stubSchedulerStore{introduced: set("asked")}
+	if got, err := seededScheduler(store).pickNew(t.Context(), 1, markedKind, "forward", pool, set("asked"), set("asked"), testNow); err != nil || got == "asked" || got == "" {
+		t.Errorf("pickNew after the answer = (%q, %v), want another new item", got, err)
 	}
 }
 

@@ -165,9 +165,9 @@ drill answers and shadow ratings to FSRS ratings. It also holds `ItemKind`,
 the answer history, the daily plan, the storage interfaces and
 `study.Scheduler`, which picks the next item and records answers. A study
 language changes the scheduler only through `study.Policy`: which kinds take
-word marks and how much a weak mark weighs, which kinds introduce new items
-in pool order, which directions start a few a day and which kinds rate
-themselves. `practice.Scheduler` wraps it with the Japanese policy (marks on
+word marks, how much a weak mark weighs and which mark puts a new item first,
+which kinds introduce new items in pool order, which directions start a few a
+day and which kinds rate themselves. `practice.Scheduler` wraps it with the Japanese policy (marks on
 vocabulary, kana in table order, listening to words and sentences rolling out
 ten a day, shadowing self-rated) and keeps the drill pickers and progress reads.
 Each app names its own drill kinds: `domain` declares the Japanese ones in

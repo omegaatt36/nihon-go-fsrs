@@ -16,6 +16,7 @@ func TestValidMark(t *testing.T) {
 	}{
 		{MarkKnown, true},
 		{MarkWeak, true},
+		{MarkNext, true},
 		{"", false},
 		{"Known", false},
 		{"forgotten", false},
