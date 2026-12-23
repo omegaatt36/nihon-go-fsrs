@@ -37,6 +37,9 @@ type homeView struct {
 	Day           *learningDay
 	Plan          study.DailyPlan
 	PlanAvailable bool
+	// MoreNewItems is how many new items the learner may add for today now that
+	// the limit is reached; 0 offers none.
+	MoreNewItems  int
 	TotalDue      dueCountView
 	Streak        streakView
 	Cards         []homeCardView
@@ -164,6 +167,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		Day:                day,
 		Plan:               plan,
 		PlanAvailable:      planAvailable,
+		MoreNewItems:       homeMoreNewItems(plan, planAvailable),
 		TotalDue:           dueCountView{Show: hasDueRepo, Count: total},
 		Streak:             streak,
 		Recap:              recap,

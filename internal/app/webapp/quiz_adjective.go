@@ -74,7 +74,7 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		h.renderPlanUnavailable(w, r, userID)
 		return
 	}
 	view := adjectiveQuestionView(aq, adjectiveNextHref(aq.Form, set), false)

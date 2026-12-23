@@ -185,7 +185,7 @@ func (h *Handler) handleKanaQuiz(w http.ResponseWriter, r *http.Request, userID 
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		h.renderPlanUnavailable(w, r, userID)
 		return
 	}
 

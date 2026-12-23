@@ -44,7 +44,7 @@ func (h *Handler) handleParticleQuiz(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		h.renderPlanUnavailable(w, r, userID)
 		return
 	}
 

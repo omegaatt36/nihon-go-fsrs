@@ -299,14 +299,23 @@ export interface WeeklyRecap {
   Comeback?: string;
 }
 
+/** Why today's plan stopped a drill. More is how many new items the learner may add for today, 0 for none. */
+export interface PlanUnavailable {
+  More: number;
+  /** The learner's own daily limit is 0. */
+  Paused: boolean;
+}
+
 export interface HomeData {
   /** Present during the first days of a week that follows a week with practice. */
   Recap?: WeeklyRecap;
   Day: { Drills: number; SecondsPerDrill?: number; Shadowed: number; ShadowDue: number; ShadowSource: string; Article: string; Title: string; Mission: string; Spoke: boolean } | null;
 	LearningState: 'new' | 'due' | 'completed' | 'idle' | 'unavailable';
 	TodayAnswers: number;
-  Plan?: { NewLimit: number; Timezone: string; Introduced: number };
+  Plan?: { NewLimit: number; ExtraToday: number; Timezone: string; Introduced: number };
   PlanAvailable: boolean;
+  /** How many new items the learner may add for today now that the limit is reached; 0 offers none. */
+  MoreNewItems: number;
   TotalDue: Counter;
   /** Practice counted by week: active days this week, and the run of weeks with at least WeekGoal of them. */
   Streak: { Show: boolean; DaysThisWeek: number; Weeks: number; WeekGoal: number };
@@ -1054,7 +1063,8 @@ export type Envelope =
   | { view: 'params'; data: ParamsData }
   | { view: 'preferences'; data: PreferencesData }
   | { view: 'live'; data: { Missions: Mission[]; Selected: string } }
-  | { view: 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable'; data: null }
+  | { view: 'due_unavailable' | 'vocab_unavailable' | 'kanji_unavailable'; data: null }
+  | { view: 'plan_unavailable'; data: PlanUnavailable }
   | { view: QuestionView; data: Question }
   | { view: ResultView; data: Result }
   | { view: 'summary'; data: SummaryData }

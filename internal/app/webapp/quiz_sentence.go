@@ -292,7 +292,7 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		if fromDueQueue {
 			h.renderDueUnavailable(w, r)
 		} else {
-			h.renderPlanUnavailable(w, r)
+			h.renderPlanUnavailable(w, r, userID)
 		}
 		return
 	}

@@ -620,3 +620,49 @@ test('a word met for the first time is shown before digits can answer it', async
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(answers, ['あ']);
 });
+
+test('learning more today starts the drill the daily limit stopped', async t => {
+  const requests = [];
+  let more = false;
+  const app = await controller(t, (url, body) => {
+    requests.push(`${body ? 'POST' : 'GET'} ${url}`);
+    if (url === '/ui/api/daily-plan/more') {
+      more = true;
+      return { payload: { view: 'home', data: {} } };
+    }
+    return { payload: more ? { view: 'quiz', data: question } : { view: 'plan_unavailable', data: { More: 5, Paused: false } } };
+  });
+  await app.start('/ui/quiz?kind=kana', 'push', 3);
+  assert.deepEqual({ ...app.screen }, { view: 'unavailable', reason: 'plan', data: { More: 5, Paused: false } });
+
+  const seen = [];
+  const running = app.learnMoreToday();
+  for (let i = 0; i < 20; i++) { seen.push(app.screen.view); await Promise.resolve(); }
+  await running;
+  assert.ok(!seen.includes('home'), 'the home screen flashed by before the question');
+  assert.equal(app.screen.view, 'question');
+  assert.equal(app.roundLimit, 3, 'the round lost its length');
+  assert.deepEqual(requests, ['GET /ui/api/quiz?kind=kana', 'POST /ui/api/daily-plan/more', 'GET /ui/api/quiz?kind=kana']);
+});
+
+test('a failed request for more leaves the choice on screen', async t => {
+  const app = await controller(t, url => url === '/ui/api/daily-plan/more'
+    ? { status: 500, payload: { error: 'failed to save daily plan' } }
+    : { payload: { view: 'plan_unavailable', data: { More: 5, Paused: false } } });
+  await app.start('/ui/quiz?kind=kana');
+  await app.learnMoreToday();
+  assert.equal(app.screen.view, 'unavailable');
+  assert.ok(app.error);
+  assert.equal(app.pending, false);
+});
+
+test('learning more from Home stays on Home where the learner was', async t => {
+  const app = await controller(t, () => ({ payload: { view: 'home', data: { MoreNewItems: 0 } } }));
+  const scrolled = [];
+  window.scrollY = 420;
+  window.scrollTo = (_, y) => scrolled.push(y);
+  await app.go('/ui/home');
+  await app.learnMoreToday();
+  assert.equal(app.screen.view, 'home');
+  assert.equal(scrolled.at(-1), 420);
+});

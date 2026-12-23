@@ -58,9 +58,11 @@ type Today struct {
 	// Answered and Correct count today's answers, spoken ones included.
 	Answered int
 	Correct  int
-	// NewLimit is how many new items a day may bring in, and Introduced how
-	// many today already did.
+	// NewLimit is how many new items a day may bring in, ExtraToday how many
+	// more the learner asked for today, and Introduced how many today already
+	// brought in.
 	NewLimit   int
+	ExtraToday int
 	Introduced int
 }
 
@@ -97,7 +99,7 @@ func (r *Reporter) Today(ctx context.Context, userID int64, now time.Time) (Toda
 		return Today{}, fmt.Errorf("load daily plan: %w", err)
 	}
 	if ok {
-		t.NewLimit, t.Introduced = plan.NewLimit, plan.Introduced
+		t.NewLimit, t.ExtraToday, t.Introduced = plan.NewLimit, plan.ExtraToday, plan.Introduced
 	}
 	return t, nil
 }

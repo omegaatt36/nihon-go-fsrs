@@ -110,7 +110,7 @@ func (q choiceQuiz) render(h *Handler, w http.ResponseWriter, r *http.Request, u
 		if fromDueQueue {
 			h.renderDueUnavailable(w, r)
 		} else {
-			h.renderPlanUnavailable(w, r)
+			h.renderPlanUnavailable(w, r, userID)
 		}
 		return
 	}

@@ -185,7 +185,8 @@
 
       {#if data.PlanAvailable && data.Plan}
         {@const plan = data.Plan}
-        <p class="today-line">{app.t('home.plan.todayNew', { introduced: plan.Introduced, limit: Math.max(plan.NewLimit, plan.Introduced) })}</p>
+        <p class="today-line">{app.t('home.plan.todayNew', { introduced: plan.Introduced, limit: Math.max(plan.NewLimit + plan.ExtraToday, plan.Introduced) })}</p>
+        {#if data.MoreNewItems}<button class="text-link" disabled={app.pending} onclick={() => app.learnMoreToday()}>{app.t('home.plan.more', { count: data.MoreNewItems })}</button>{/if}
       {/if}
     </article>
 

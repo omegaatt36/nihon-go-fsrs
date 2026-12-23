@@ -44,7 +44,7 @@ func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r)
+		h.renderPlanUnavailable(w, r, userID)
 		return
 	}
 

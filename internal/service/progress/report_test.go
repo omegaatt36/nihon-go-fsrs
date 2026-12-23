@@ -31,7 +31,7 @@ func TestToday(t *testing.T) {
 	schedule := stubSchedule{
 		due:    map[study.ItemKind]int{domain.ItemVocab: 4, domain.ItemKana: 0, domain.ItemShadow: 2},
 		streak: 3,
-		plan:   study.DailyPlan{NewLimit: 10, Introduced: 6},
+		plan:   study.DailyPlan{NewLimit: 10, ExtraToday: 5, Introduced: 6},
 		answers: []study.AnswerRecord{
 			{ItemKind: domain.ItemVocab, Correct: true},
 			{ItemKind: domain.ItemVocab, Correct: false},
@@ -44,7 +44,7 @@ func TestToday(t *testing.T) {
 	}
 	want := Today{
 		Day: "2026-03-04", Due: map[study.ItemKind]int{domain.ItemVocab: 4}, TotalDue: 4, ShadowDue: 2,
-		Streak: 3, Answered: 3, Correct: 2, NewLimit: 10, Introduced: 6,
+		Streak: 3, Answered: 3, Correct: 2, NewLimit: 10, ExtraToday: 5, Introduced: 6,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Today = %+v, want %+v", got, want)
