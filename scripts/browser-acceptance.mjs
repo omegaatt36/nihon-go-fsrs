@@ -98,7 +98,8 @@ try {
   };
   const clickText = async value => {
     await until(() => evaluate(`!document.querySelector('main[aria-busy="true"]')`), 'UI remained busy');
-    assert.ok(await evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
+    // Right after a navigation the page has loaded but its view has not.
+    await until(() => evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
   };
   const checkHomeNavigation = async () => {
     assert.ok(await evaluate(`(() => {
