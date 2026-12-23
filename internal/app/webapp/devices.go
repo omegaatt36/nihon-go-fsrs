@@ -11,7 +11,12 @@ import (
 // in and signs devices out.
 type devicesView struct {
 	Devices []deviceView
-	Error   string
+	// NewCode signs another device in to this account once, within a few
+	// minutes. It is shown right after the learner asks for it.
+	NewCode string
+	// CanAdd says the learner may ask for such a code.
+	CanAdd bool
+	Error  string
 	// Guest is set for a guest account, which lives on one device only.
 	Guest  bool
 	status int
@@ -34,8 +39,9 @@ func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
 	h.renderDevices(w, r, userID, devicesView{})
 }
 
-// handleDevicesSave signs out one device (action=revoke) or every device but
-// this one (action=revoke_others), then shows the page again.
+// handleDevicesSave issues a code for another device (action=add), signs out
+// one device (action=revoke) or every device but this one
+// (action=revoke_others), then shows the page again.
 func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -47,6 +53,18 @@ func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 	}
 	view := devicesView{}
 	switch r.Form.Get("action") {
+	case "add":
+		if !h.canAddDevice(userID) {
+			renderError(w, r, http.StatusForbidden, "unauthorized")
+			return
+		}
+		code, err := h.otp.Issue(r.Context(), userID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to issue sign-in code", "user_id", userID, "error", err)
+			view.Error, view.status = localeText(r, "Could not create a sign-in code. Please try again.", "無法產生登入碼，請再試一次。"), http.StatusInternalServerError
+			break
+		}
+		view.NewCode = code
 	case "revoke":
 		revoked, err := h.sessions.Revoke(r.Context(), userID, r.Form.Get("id"))
 		switch {
@@ -74,6 +92,7 @@ func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID int64, view devicesView) {
 	view.Guest = userID < 0
+	view.CanAdd = h.canAddDevice(userID)
 	sessions, err := h.sessions.List(r.Context(), userID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to list sessions", "user_id", userID, "error", err)
@@ -88,6 +107,12 @@ func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID i
 		slog.ErrorContext(r.Context(), "failed to render devices page", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
+}
+
+// canAddDevice leaves guests out: their account ends with the browser it
+// started in.
+func (h *Handler) canAddDevice(userID int64) bool {
+	return h.otp != nil && userID >= 0
 }
 
 // currentSessionID is empty for a Mini App request that signs itself with

@@ -1,7 +1,7 @@
 # Self-hosting
 
 nihon-go-fsrs is one process and one SQLite file. This page covers how people
-sign in, running it behind Telegram and HTTPS, where its data lives, and how
+sign in, running it over HTTPS with or without Telegram, where its data lives, and how
 to keep that data safe. Every setting named here is listed in
 [Configuration](configuration.md).
 
@@ -18,13 +18,12 @@ needs no inbound webhook.
 
 ## Who can sign in
 
-`cmd/bot` refuses to start when nobody could sign in.
-
 | Setting | Who can sign in |
 |---|---|
 | `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. |
-| `BOT_TOKEN` and `WEB_APP_URL` | Telegram users, inside the Mini App, or in a browser with a code from the bot's `/otp` command. |
-| `ALLOWED_TELEGRAM_IDS` set | Only those Telegram IDs. Signing in to the bot or the web needs one of them. |
+| None needed | Anyone with a [one-time code](#one-time-codes), as the account the code was made for. |
+| `BOT_TOKEN` and `WEB_APP_URL` | Also Telegram users, inside the Mini App. The bot's `/otp` command gives codes too. |
+| `ALLOWED_TELEGRAM_IDS` set | Only those Telegram IDs. Every way of signing in needs one of them. |
 | `ALLOWED_TELEGRAM_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
 
 A browser or installed app that signs in stays signed in until 90 days after it
@@ -33,12 +32,44 @@ devices** and can sign each of them out there, which works at once. A session
 Telegram starts lasts a day, because Telegram signs the learner in again each
 time it opens the Mini App.
 
+### One-time codes
+
+There are no passwords. A new browser signs in with a code, which works once
+and for 5 minutes, and signs in to the account that made it. A code comes from:
+
+- **A signed-in device**: **Settings > Signed-in devices > Add a device**.
+- **The server**, for the first device or when no device is left: the
+  `sign-in-code` command below.
+- **The Telegram bot**, when it runs: send `/otp`.
+
+```sh
+docker exec <container> /nihon-go-fsrs sign-in-code
+```
+
+The command opens the same `DB_PATH` as the server, which can keep running. The
+code is for `ADMIN_TELEGRAM_ID`, else `LOCAL_USER_ID`, else the only account
+there is; add `--user-id=<id>` when there are several. On an empty server it is
+for account 1. Each client may try 30 codes a minute.
+
 Guest sessions last 7 days, and guest progress is purged after that. It cannot
 be moved to an account. New guest sessions are rate-limited per client.
 
 With `LOCAL_USER_ID` and a non-empty `ALLOWED_TELEGRAM_IDS`, the local ID must
 be on the list. When `ALLOWED_TELEGRAM_IDS` is set, audio clips under
 `/ui/static/audio/` are served only to signed-in sessions too.
+
+## Running without Telegram
+
+1. Leave `BOT_TOKEN` empty and serve the app over HTTPS. Point your reverse
+   proxy at `UI_LISTEN`. Browsers keep the session only over HTTPS or on
+   `localhost`.
+2. Run `sign-in-code` on the server, open `/ui/` and enter the code.
+3. Set `ALLOWED_TELEGRAM_IDS` to the account IDs that may use it, for example
+   `1`, unless you mean to offer guest access.
+
+Another person gets an account of their own with `sign-in-code --user-id=<id>`
+and any positive number that is not taken. Learners can
+[install the app](features.md#on-the-home-screen) on their phones.
 
 ## Running with Telegram
 

@@ -138,8 +138,10 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		DevMode    bool
 		AllowGuest bool
-		// CodeSignIn offers the login-code form; LocalSignIn the one-tap local account.
+		// CodeSignIn offers the sign-in code form, BotSignIn says the Telegram
+		// bot hands out codes, and LocalSignIn offers the one-tap local account.
 		CodeSignIn   bool
+		BotSignIn    bool
 		LocalSignIn  bool
 		HasSession   bool
 		UserID       string
@@ -151,7 +153,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
 		Language     studyLanguageView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.codeSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}

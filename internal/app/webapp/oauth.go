@@ -267,7 +267,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if userID < 0 {
-		renderOAuthMessage(w, r, http.StatusForbidden, oauthText(r, "Guest accounts cannot connect apps. Sign in with Telegram first.", "訪客帳號無法連接 App，請先用 Telegram 登入。"))
+		renderOAuthMessage(w, r, http.StatusForbidden, oauthText(r, "Guest accounts cannot connect apps. Sign in to an account first.", "訪客帳號無法連接 App，請先登入帳號。"))
 		return
 	}
 	renderOAuthConsent(w, r, req, o.formToken(h.readSessionCookie(r), req))

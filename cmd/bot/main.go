@@ -82,10 +82,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if botToken != "" && webAppURL == "" {
 		return fmt.Errorf("WEB_APP_URL is required when BOT_TOKEN is set")
 	}
-	if botToken == "" && localUserID == 0 && !allowlist.Unrestricted() {
-		return fmt.Errorf("nobody could sign in: set BOT_TOKEN, LOCAL_USER_ID, or leave ALLOWED_TELEGRAM_IDS empty for guests")
-	}
-	loginCodes := otp.New()
+	loginCodes := otp.NewStore(store)
 	// An absent, empty, or malformed admin ID keeps the feature off; no error so a
 	// mis-typed env var never blocks an otherwise working deployment.
 	adminID, adminEnabled := webapp.ParseAdminTelegramID(adminTelegramID)
@@ -134,7 +131,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		TrustForwardedFor:    trustForwardedFor,
 		BotToken:             botToken,
 		OTP:                  loginCodes,
-		CodeSignIn:           botToken != "",
+		BotSignIn:            botToken != "",
 		LocalUserID:          localUserID,
 		Allowlist:            allowlist,
 		AudioDir:             audioDir,
@@ -191,7 +188,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	coord.Register(webapp.NewServer(uiListen, params))
 	if botToken == "" {
-		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot")
+		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot; the sign-in-code command signs in the first device")
 		return coord.Run(ctx)
 	}
 	coord.Register(telegrambot.NewServer(telegrambot.Config{
@@ -214,7 +211,7 @@ func flags() []cli.Flag {
 			Name:        "bot-token",
 			Sources:     cli.EnvVars("BOT_TOKEN"),
 			Destination: &botToken,
-			Usage:       "Telegram bot token; empty runs the web app alone (sign in with --local-user-id or guest access)",
+			Usage:       "Telegram bot token; empty runs the web app alone (sign in with the sign-in-code command, --local-user-id or guest access)",
 		},
 		&cli.StringFlag{
 			Name:        "web-app-url",
@@ -391,8 +388,9 @@ func flags() []cli.Flag {
 
 func main() {
 	application := bootstrap.App{
-		Main:  Main,
-		Flags: flags(),
+		Main:     Main,
+		Flags:    flags(),
+		Commands: []*cli.Command{signInCodeCommand()},
 	}
 
 	application.Run()

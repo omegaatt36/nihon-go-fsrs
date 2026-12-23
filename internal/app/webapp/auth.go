@@ -2,6 +2,8 @@ package webapp
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -57,6 +59,14 @@ func (a *Allowlist) ValidateLocalUserID(userID int64) error {
 
 func (a *Allowlist) Unrestricted() bool {
 	return a != nil && a.unrestricted
+}
+
+// IDs lists the allowed IDs in ascending order; empty when unrestricted.
+func (a *Allowlist) IDs() []int64 {
+	if a == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(a.ids))
 }
 
 func (a *Allowlist) Size() int {

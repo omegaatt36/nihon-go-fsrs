@@ -109,6 +109,8 @@ export interface Bootstrap {
   DevMode: boolean;
   AllowGuest: boolean;
   CodeSignIn: boolean;
+  /** The Telegram bot hands out sign-in codes too. */
+  BotSignIn: boolean;
   LocalSignIn: boolean;
   HasSession: boolean;
   UserID?: string;
@@ -812,6 +814,9 @@ export interface DeviceData {
 
 export interface DevicesData {
   Devices: DeviceData[] | null;
+  /** A code just made for another device; empty otherwise. */
+  NewCode: string;
+  CanAdd: boolean;
   Error: string;
   Guest: boolean;
 }

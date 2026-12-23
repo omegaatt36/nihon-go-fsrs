@@ -43,7 +43,7 @@ func (f *fakeMessenger) Edit(msg telebot.Editable, what any, _ ...any) (*telebot
 
 func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 	store := otp.New()
-	code, err := store.Issue(42)
+	code, err := store.Issue(t.Context(), 42)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 	case <-time.After(20 * time.Millisecond):
 	}
 
-	if _, ok := store.Consume(code); !ok {
+	if _, ok, _ := store.Consume(t.Context(), code); !ok {
 		t.Fatal("code rejected")
 	}
 	select {
@@ -82,13 +82,13 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 
 func TestSendLoginCodeSendFailureWatchesNothing(t *testing.T) {
 	store := otp.New()
-	code, _ := store.Issue(42)
+	code, _ := store.Issue(t.Context(), 42)
 	m := newFakeMessenger()
 	m.sendErr = errors.New("telegram down")
 	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[localeEN]); err == nil {
 		t.Fatal("send error swallowed")
 	}
-	if _, ok := store.Consume(code); !ok {
+	if _, ok, _ := store.Consume(t.Context(), code); !ok {
 		t.Fatal("code rejected")
 	}
 	select {

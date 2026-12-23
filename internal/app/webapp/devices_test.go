@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 )
 
 func devicesRequest(t *testing.T, h *Handler, cookie string, form url.Values) (int, devicesView) {
@@ -160,5 +163,71 @@ func TestDeviceName(t *testing.T) {
 				t.Errorf("deviceName(%q) = %q, want %q", tt.userAgent, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDevicesAddIssuesACodeThatSignsAnotherDeviceIn(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	h.otp = otp.New()
+	phone := startSession(t, h.sessions, 42)
+	if _, view := devicesRequest(t, h, phone, nil); !view.CanAdd || view.NewCode != "" {
+		t.Fatalf("devices = %+v, want adding offered and no code yet", view)
+	}
+	status, view := devicesRequest(t, h, phone, url.Values{"action": {"add"}})
+	if status != http.StatusOK || view.NewCode == "" {
+		t.Fatalf("add = %d %+v, want a code", status, view)
+	}
+	rec := postCode(h, view.NewCode)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("signing in with the code = %d: %s", rec.Code, rec.Body.String())
+	}
+	if id, ok := h.sessions.Get(t.Context(), sessionCookie(t, rec).Value); !ok || id != 42 {
+		t.Errorf("new device is signed in to %d (%v), want 42", id, ok)
+	}
+}
+
+func TestDevicesAddIsRefused(t *testing.T) {
+	tests := []struct {
+		name   string
+		userID int64
+		codes  *otp.Store
+	}{
+		{"to guests", -5, otp.New()},
+		{"while codes are off", 42, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newTestHandlerWithStore(t)
+			h.otp = tt.codes
+			cookie := startSession(t, h.sessions, tt.userID)
+			if _, view := devicesRequest(t, h, cookie, nil); view.CanAdd {
+				t.Error("adding a device is offered")
+			}
+			if status, view := devicesRequest(t, h, cookie, url.Values{"action": {"add"}}); status != http.StatusForbidden || view.NewCode != "" {
+				t.Errorf("add = %d %+v, want 403", status, view)
+			}
+		})
+	}
+}
+
+func postCode(h *Handler, code string) *httptest.ResponseRecorder {
+	body, _ := json.Marshal(map[string]string{"code": code})
+	req := httptest.NewRequest(http.MethodPost, "/ui/api/auth/otp", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.handleOTP(rec, req)
+	return rec
+}
+
+func TestSignInCodeTriesAreLimited(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	h.otp = otp.New()
+	for range codeTriesPerWindow {
+		if rec := postCode(h, "0000-0000"); rec.Code != http.StatusForbidden {
+			t.Fatalf("wrong code = %d, want 403", rec.Code)
+		}
+	}
+	if rec := postCode(h, "0000-0000"); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("try over the limit = %d, want 429", rec.Code)
 	}
 }

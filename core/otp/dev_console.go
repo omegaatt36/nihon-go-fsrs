@@ -2,6 +2,7 @@ package otp
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -9,13 +10,13 @@ import (
 )
 
 // StartDevConsole issues a code and reads requests for replacement codes from stdin.
-func StartDevConsole(store *Store, userID int64) error {
-	return startDevConsole(store, userID, os.Stdin, os.Stderr)
+func StartDevConsole(ctx context.Context, store *Store, userID int64) error {
+	return startDevConsole(ctx, store, userID, os.Stdin, os.Stderr)
 }
 
-func startDevConsole(store *Store, userID int64, input io.Reader, output io.Writer) error {
+func startDevConsole(ctx context.Context, store *Store, userID int64, input io.Reader, output io.Writer) error {
 	issue := func() error {
-		code, err := store.Issue(userID)
+		code, err := store.Issue(ctx, userID)
 		if err != nil {
 			return err
 		}

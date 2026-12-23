@@ -54,12 +54,13 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	defer store.Close()
 
-	otpStore := otp.New()
+	var otpStore *otp.Store
 	if devMode {
 		if devUserID < 0 {
 			return fmt.Errorf("dev user ID must be non-negative")
 		}
-		if err := otp.StartDevConsole(otpStore, devUserID); err != nil {
+		otpStore = otp.New()
+		if err := otp.StartDevConsole(ctx, otpStore, devUserID); err != nil {
 			return fmt.Errorf("start dev login console: %w", err)
 		}
 	}
@@ -77,7 +78,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		SessionCookieName:  "english_session",
 		Allowlist:          allowlist,
 		OTP:                otpStore,
-		CodeSignIn:         devMode,
 		LocalUserID:        localUserID,
 		DevMode:            devMode,
 		LearnerPreferences: store,

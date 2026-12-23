@@ -1,6 +1,6 @@
 # 自架
 
-nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者怎麼登入、怎麼放在 Telegram 和 HTTPS 後面、資料存在哪裡，以及怎麼保護這些資料。這裡提到的每一項設定都列在[設定](configuration.md)。
+nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者怎麼登入、怎麼用 HTTPS 提供（搭不搭配 Telegram 都可以）、資料存在哪裡，以及怎麼保護這些資料。這裡提到的每一項設定都列在[設定](configuration.md)。
 
 ## 該用哪個執行檔
 
@@ -13,20 +13,41 @@ nihon-go-fsrs 只有一個行程和一個 SQLite 檔。這一頁說明使用者�
 
 ## 誰可以登入
 
-如果設定的結果是沒有人能登入，`cmd/bot` 會拒絕啟動。
-
 | 設定 | 誰可以登入 |
 |---|---|
 | `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。 |
-| `BOT_TOKEN` 和 `WEB_APP_URL` | Telegram 使用者，可以在 Mini App 裡登入，也可以在瀏覽器輸入 bot 的 `/otp` 指令給的登入碼。 |
-| 有設定 `ALLOWED_TELEGRAM_IDS` | 只有名單上的 Telegram ID，不論從 bot 或網頁登入都一樣。 |
+| 不用設定 | 拿到[一次性登入碼](#一次性登入碼)的人，登入產生那組登入碼的帳號。 |
+| `BOT_TOKEN` 和 `WEB_APP_URL` | 另外加上 Telegram 使用者，可以在 Mini App 裡登入。bot 的 `/otp` 指令也會給登入碼。 |
+| 有設定 `ALLOWED_TELEGRAM_IDS` | 只有名單上的 Telegram ID，不論用哪種方式登入都一樣。 |
 | `ALLOWED_TELEGRAM_IDS` 留空 | 任何人。沒登入的訪客可以用臨時的訪客身分繼續。 |
 
 瀏覽器或安裝好的 app 登入後，會保持登入到最後一次開啟 app 的 90 天後。學習者可以在「設定 > 已登入的裝置」看到自己的裝置，並逐台登出，馬上生效。從 Telegram 開啟的登入只保留一天，因為每次打開 Mini App，Telegram 都會重新登入。
 
+### 一次性登入碼
+
+這裡沒有密碼。新的瀏覽器用登入碼登入，每組只能用一次，5 分鐘內有效，會登入產生它的那個帳號。登入碼可以這樣取得：
+
+- **已登入的裝置**：「設定 > 已登入的裝置 > 新增裝置」。
+- **伺服器**，用在第一台裝置，或已經沒有任何裝置登入時：執行下面的 `sign-in-code` 指令。
+- **Telegram bot**，有執行時傳送 `/otp`。
+
+```sh
+docker exec <container> /nihon-go-fsrs sign-in-code
+```
+
+指令會打開和伺服器相同的 `DB_PATH`，伺服器不用停止。登入碼對應的帳號依序是 `ADMIN_TELEGRAM_ID`、`LOCAL_USER_ID`，都沒有設定時就是唯一的那個帳號；有好幾個帳號時，請加上 `--user-id=<id>`。伺服器還沒有任何帳號時，會使用帳號 1。每個用戶端每分鐘最多可以嘗試 30 次登入碼。
+
 訪客的登入狀態保留 7 天，之後訪客的進度會清除，也不能轉移到帳號。每個用戶端建立新訪客的頻率有上限。
 
 同時設定 `LOCAL_USER_ID` 和 `ALLOWED_TELEGRAM_IDS` 時，本機帳號的 ID 必須在名單上。設定了 `ALLOWED_TELEGRAM_IDS` 之後，`/ui/static/audio/` 底下的音檔也只提供給已登入的人。
+
+## 不搭配 Telegram 執行
+
+1. `BOT_TOKEN` 留空，用 HTTPS 提供 app，把反向代理指向 `UI_LISTEN`。瀏覽器只有在 HTTPS 或 `localhost` 上才會保留登入狀態。
+2. 在伺服器上執行 `sign-in-code`，打開 `/ui/` 輸入登入碼。
+3. 把 `ALLOWED_TELEGRAM_IDS` 設成可以使用的帳號 ID，例如 `1`。只有真的要開放訪客使用時才留空。
+
+要給另一個人自己的帳號，執行 `sign-in-code --user-id=<id>`，填一個還沒有人用的正整數。學習者可以把 app [裝到手機上](features.md#放到主畫面)。
 
 ## 搭配 Telegram 執行
 

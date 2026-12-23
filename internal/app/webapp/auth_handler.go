@@ -43,6 +43,13 @@ const (
 	guestLimiterKeys    = 10000
 )
 
+// A code cannot be guessed within its five minutes even without a limit; this
+// only keeps a script from hammering the database.
+const (
+	codeTriesPerWindow = 30
+	codeTryWindow      = time.Minute
+)
+
 func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	userID, hasSession := h.sessionUserID(r)
 	if hasSession {
@@ -261,7 +268,18 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, AuthResponse{Error: "invalid request"})
 		return
 	}
-	userID, ok := h.otp.Consume(strings.TrimSpace(req.Code))
+	if !h.codeLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		writeAuthJSON(w, AuthResponse{Error: "too many attempts, try again later"})
+		return
+	}
+	userID, ok, err := h.otp.Consume(r.Context(), req.Code)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to check sign-in code", "error", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		writeAuthJSON(w, AuthResponse{Error: "failed to check code"})
+		return
+	}
 	if !ok || !h.allowlist.IsAuthorized(userID) {
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Error: "invalid authentication"})

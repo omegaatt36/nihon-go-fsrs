@@ -23,14 +23,21 @@ type App struct {
 	Flags []cli.Flag
 	// Main is the application body. It receives a context cancelled on
 	// SIGINT/SIGTERM so long-running servers can shut down gracefully.
-	Main func(ctx context.Context, cmd *cli.Command) error
+	Main cli.ActionFunc
+	// Commands run instead of Main when named on the command line. They see
+	// the values of Flags too.
+	Commands []*cli.Command
 }
 
 // Run executes the command. A non-nil error from Main is fatal.
 func (a *App) Run() {
 	cmd := &cli.Command{
-		Flags:  a.Flags,
-		Action: a.wrapMain,
+		Flags:    a.Flags,
+		Action:   wrap(a.Main),
+		Commands: a.Commands,
+	}
+	for _, sub := range cmd.Commands {
+		sub.Action = wrap(sub.Action)
 	}
 
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
@@ -38,21 +45,23 @@ func (a *App) Run() {
 	}
 }
 
-func (a *App) wrapMain(parent context.Context, cmd *cli.Command) error {
-	if err := setLocalTimezone(os.Getenv("TZ"), "/etc/localtime"); err != nil {
-		return err
-	}
-	ctx, cancel := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
-	defer cancel()
-
-	defer func() {
-		if r := recover(); r != nil {
-			log.Println("recovered:", r)
-			debug.PrintStack()
+func wrap(main cli.ActionFunc) cli.ActionFunc {
+	return func(parent context.Context, cmd *cli.Command) error {
+		if err := setLocalTimezone(os.Getenv("TZ"), "/etc/localtime"); err != nil {
+			return err
 		}
-	}()
+		ctx, cancel := signal.NotifyContext(parent, syscall.SIGINT, syscall.SIGTERM)
+		defer cancel()
 
-	return a.Main(ctx, cmd)
+		defer func() {
+			if r := recover(); r != nil {
+				log.Println("recovered:", r)
+				debug.PrintStack()
+			}
+		}()
+
+		return main(ctx, cmd)
+	}
 }
 
 // setLocalTimezone gives time.Local a named zone so it can be used as the

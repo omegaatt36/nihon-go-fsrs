@@ -843,13 +843,26 @@ try {
   await evaluate('window.confirm = () => true');
   await clickText('登出其他所有裝置');
   await until(async () => await deviceCount() === 1, 'signing the others out did not leave one device');
+  await clickText('產生登入碼');
+  await until(() => evaluate('!!document.querySelector(".new-code")'), 'no sign-in code was shown');
+  const signInCode = await evaluate('document.querySelector(".new-code").textContent');
+  assert.match(signInCode, /^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'sign-in code overflow at 320');
+  await clickText('登出這台裝置');
+  await waitText('開始學習');
+  const enterCode = async code => {
+    await evaluate(`(() => { const input = document.querySelector('.login .code'); input.value = ${JSON.stringify(code)}; input.dispatchEvent(new Event('input', { bubbles: true })); input.form.requestSubmit(); })()`);
+  };
+  await enterCode(signInCode.toLowerCase().replace('-', ' '));
+  await waitText('訓練主題');
+  await goto('/ui/devices');
   await clickText('登出這台裝置');
   await waitText('開始學習');
   await goto('/ui/home');
   await waitText('開始學習');
   await click('.login .primary');
   await waitText('訓練主題');
-  console.log('PASS signed-in devices, signing others out and signing out');
+  console.log('PASS signed-in devices, signing others out, a code for a new device and signing out');
 
   assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
   await evaluate('navigator.serviceWorker.ready.then(() => true)');

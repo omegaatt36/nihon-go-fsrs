@@ -16,7 +16,7 @@ func TestOTPLoginIssuesSessionOnce(t *testing.T) {
 	h := newGuestTestHandler(t, true)
 	h.devMode = true
 	h.otp = otp.New()
-	code, err := h.otp.Issue(42)
+	code, err := h.otp.Issue(t.Context(), 42)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func authenticatedTestRequest(method, target string, body io.Reader) *http.Reque
 func TestOTPRejectsDisallowedIdentity(t *testing.T) {
 	h := newGuestTestHandler(t, false)
 	h.otp = otp.New()
-	code, err := h.otp.Issue(42)
+	code, err := h.otp.Issue(t.Context(), 42)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestEmbeddedOTPSession(t *testing.T) {
 	h := newGuestTestHandler(t, true)
 	h.devMode = false
 	h.otp = otp.New()
-	code, err := h.otp.Issue(42)
+	code, err := h.otp.Issue(t.Context(), 42)
 	if err != nil {
 		t.Fatal(err)
 	}
