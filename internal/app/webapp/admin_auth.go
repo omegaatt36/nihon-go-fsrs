@@ -38,6 +38,7 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (int64, b
 				return userID, true
 			}
 			slog.WarnContext(r.Context(), "denied admin access", "reason", "session user mismatch", "user_id", userID, "path", r.URL.Path)
+			h.proxies.logSecurity(r, eventAdminDenied, reasonNotAdmin)
 			renderError(w, r, http.StatusForbidden, "unauthorized")
 			return 0, false
 		}

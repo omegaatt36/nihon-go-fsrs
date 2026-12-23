@@ -141,17 +141,17 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	switch {
 	case !ok || subtle.ConstantTimeCompare([]byte(attempt.State), []byte(query.Get("state"))) != 1:
-		slog.WarnContext(r.Context(), "external sign-in answered a browser that did not ask or asked too long ago")
+		h.proxies.logSecurity(r, eventSignInFailed, reasonProvider)
 	case query.Get("error") == "access_denied":
 		outcome = oidcCancelled
 	case query.Get("error") != "":
 		slog.WarnContext(r.Context(), "external sign-in refused by the provider", "error", query.Get("error"))
-	case !h.codeLimit.allow(clientKey(r, h.trustForwardedFor), time.Now()):
-		slog.WarnContext(r.Context(), "external sign-in over the limit")
+	case !h.admit(r, h.codeLimit, reasonProvider):
 	default:
 		who, err := h.external.provider.Exchange(r.Context(), query.Get("code"), attempt)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "external sign-in failed", "error", err)
+			h.proxies.logSecurity(r, eventSignInFailed, reasonProvider)
 			break
 		}
 		if link {
@@ -182,6 +182,7 @@ func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who
 	case !ok:
 		return oidcUnlinked
 	case !h.allowlist.IsAuthorized(userID):
+		h.proxies.logSecurity(r, eventSignInFailed, reasonNotAllowed)
 		return oidcNotAllowed
 	}
 	if err := h.issueSessionCookie(w, r, userID, deviceName(r.UserAgent()), deviceSession); err != nil {
