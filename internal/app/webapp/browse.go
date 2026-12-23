@@ -115,7 +115,7 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 			Level:      string(w.Level),
 			Practiced:  practiced,
 			Percent:    int(r * 100),
-			Mark:       marks[w.ItemKey()],
+			Mark:       shownMark(marks[w.ItemKey()], practiced),
 			DetailHref: "/ui/browse/item?key=" + url.QueryEscape(w.ItemKey()),
 		})
 	}

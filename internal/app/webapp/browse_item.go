@@ -98,10 +98,18 @@ func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) 
 	view.Rows = browseItemProgressRows(rows, time.Now())
 
 	marks := h.scheduler.MarksFor(ctx, userID)
-	view.Mark = marks[key]
+	view.Mark = shownMark(marks[key], view.Practiced)
 	view.MnemonicAllowed = h.mnemonicAllowed(ctx, userID, key, view.Mark)
 	view.Mnemonic = h.savedMnemonic(r, userID, key)
 	return view, true
+}
+
+// shownMark hides a request to learn a word next once it is being learned.
+func shownMark(mark string, practiced bool) string {
+	if mark == domain.MarkNext && practiced {
+		return ""
+	}
+	return mark
 }
 
 func (h *Handler) handleBrowseItem(w http.ResponseWriter, r *http.Request) {

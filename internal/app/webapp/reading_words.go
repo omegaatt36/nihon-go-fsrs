@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -22,7 +23,18 @@ type readingWordView struct {
 	Summary    string
 	Level      domain.JLPTLevel
 	DetailHref string
+	// State says whether the learner can still ask to learn the word next;
+	// empty when their progress cannot be read.
+	State readingWordState `json:",omitempty"`
 }
+
+type readingWordState string
+
+const (
+	readingWordNew  readingWordState = "new"
+	readingWordNext readingWordState = "next"
+	readingWordMet  readingWordState = "met"
+)
 
 type readingWordsView struct {
 	Words []readingWordView
@@ -31,7 +43,8 @@ type readingWordsView struct {
 // handleReadingWords matches a sentence's content words to the JLPT catalog.
 // It runs the local dictionary only; nothing leaves the server.
 func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAuth(w, r); !ok {
+	userID, ok := h.requireAuth(w, r)
+	if !ok {
 		return
 	}
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
@@ -45,6 +58,7 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusInternalServerError, localeText(r, "Could not analyze this sentence right now. Please try again later.", "目前無法分析這一句，請稍後重試。"))
 		return
 	}
+	known, knownOK := h.loadWordProgress(r.Context(), userID)
 	view := readingWordsView{Words: []readingWordView{}}
 	seen := map[string]bool{}
 	for _, lemma := range lemmas {
@@ -54,6 +68,10 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			seen[key] = true
+			var state readingWordState
+			if knownOK {
+				state = wordState(known, key)
+			}
 			view.Words = append(view.Words, readingWordView{
 				Surface:    lemma.Surface,
 				Kanji:      word.Kanji,
@@ -61,12 +79,23 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 				Summary:    browseSummary(word, requestLocale(r) == "en"),
 				Level:      word.Level,
 				DetailHref: "/ui/browse/item?key=" + url.QueryEscape(key),
+				State:      state,
 			})
 		}
 	}
 	if err := h.render(w, r, "reading_words", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading words", "error", err)
 	}
+}
+
+func wordState(p progress.Words, key string) readingWordState {
+	switch {
+	case p.Met(key):
+		return readingWordMet
+	case p.Marks[key] == domain.MarkNext:
+		return readingWordNext
+	}
+	return readingWordNew
 }
 
 // readingCatalogIndex maps spellings to catalog positions. byKana only lists

@@ -20,7 +20,9 @@ What each figure counts is in [How practice is counted](rules.md#figures-in-stat
 ## Dictionary
 
 **Dictionary** lists every loaded word with your chance of recalling it now. Mark a
-word **Known** to skip it, or **Prioritize** to see it more.
+word **Known** to skip it, or **Prioritize** to see it more. A word you have not
+practised yet can be marked **Learn next**, which teaches it before your other new
+words.
 
 ## Milestones
 

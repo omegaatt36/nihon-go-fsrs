@@ -10,6 +10,7 @@
   const MARKS = $derived<Record<string, string>>({
     known: app.t('browse.markKnown'),
     weak: app.t('browse.markWeak'),
+    next: app.t('browse.markNext'),
   });
 </script>
 

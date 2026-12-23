@@ -194,6 +194,8 @@ try {
         }
         return new Response(JSON.stringify(window.failReadingQuestion ? {error: 'AI 暫時無法回答，請稍後重試。'} : {view: 'reading_answer', data: {Answer: '這裡的「は」用來提示主題。'}}), {status: window.failReadingQuestion ? 503 : 200});
       }
+      // The fixture's words are not in the built-in list, so look up a sentence whose words are.
+      if (String(args[0]).includes('/api/reading/words')) return originalFetch('/ui/api/reading/words?text=' + encodeURIComponent('病院へ行きます。'));
       if (String(args[0]).includes('/api/reading')) {
         const params = new URL(String(args[0]), location.origin).searchParams;
         const sources = [
@@ -376,6 +378,14 @@ try {
   await clickText('上一句');
   assert.equal(await evaluate('document.querySelectorAll(".tutor-answer").length'), 2, 'answer history lost when returning');
   assert.equal((await evaluate('window.lastReadingQuestion')).sentence, '0', 'AI asked about wrong sentence');
+  await clickText('查第 1 句的單字');
+  const lookedUp = `[...document.querySelectorAll('.lookup-word')].find(e => e.textContent.includes('病院'))`;
+  await until(() => evaluate(`!!${lookedUp}?.querySelector('[aria-pressed="false"]')`), 'a word not met yet offers no way to learn it next');
+  await evaluate(`${lookedUp}.querySelector('[aria-pressed]').click()`);
+  await until(() => evaluate(`${lookedUp}.querySelector('[aria-pressed]').textContent.includes('已排入')`), 'learning a word next did not stick');
+  assert.equal(await evaluate(`fetch('/ui/api/browse/item?key=' + encodeURIComponent('病院\\tびょういん')).then(r => r.json()).then(e => e.data.Mark)`), 'next', 'the server did not keep the word to learn next');
+  await evaluate(`${lookedUp}.querySelector('[aria-pressed]').click()`);
+  await until(() => evaluate(`!!${lookedUp}.querySelector('[aria-pressed="false"]')`), 'taking a word off the front did not stick');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'reading mobile overflow');
   assert.equal((await evaluate('window.lastReadingQuestion')).revision, 'first', 'question omitted the displayed article revision');
   await evaluate('window.readingRevision = "second"');

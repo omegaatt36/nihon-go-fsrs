@@ -31,7 +31,9 @@ places are left out, and a word outside the word list counts as not known.
 1. **Move** to the previous or next sentence, or mark the text as done.
 2. **Listen** at normal or slow speed, then **record** yourself and compare.
 3. **Look up its words.** The app finds the ones in its word list. Tap one for its
-   reading, examples and your progress.
+   reading, examples and your progress. **Learn next** puts a word you have not
+   practised yet before your other new words, whichever level or lesson you are on.
+   It still counts toward the [daily limit](daily-plan.md).
 
 With *Gemini*, you can also [ask about the sentence](ai.md) at the foot of the
 page.

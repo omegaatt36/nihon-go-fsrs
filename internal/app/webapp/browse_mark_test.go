@@ -111,6 +111,20 @@ func TestMarkKnownLeavesProgressUntouched(t *testing.T) {
 	}
 }
 
+func TestLearnNextShowsUntilTheWordIsPracticed(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	key := firstWord(t, domain.LevelN5).ItemKey()
+	code, body := browseMarkPost(t, h, key, domain.MarkNext)
+	if code != http.StatusOK || decodeMarkResponse(t, body).Mark != domain.MarkNext {
+		t.Fatalf("mark next = %d %s, want the mark shown", code, body)
+	}
+	seedVocabProgress(t, store, key, domain.WordKanjiReading)
+	got := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/browse/item?key="+url.QueryEscape(key), nil)).Data
+	if got.Mark != "" || !got.Practiced {
+		t.Errorf("practiced word shows mark %q, want none", got.Mark)
+	}
+}
+
 func TestForgottenResetsAllDirectionsInOneTx(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	w := firstWord(t, domain.LevelN5)
