@@ -21,9 +21,9 @@ type ProgressRepository interface {
 	ResetKind(ctx context.Context, userID int64, kind ItemKind) error
 
 	// DeleteGuestProgressBefore purges progress rows with a negative UserID
-	// (guest namespace) whose last_seen is older than before, and deletes
-	// the word marks of guest users left with no progress rows, in one
-	// transaction.
+	// (guest namespace) whose last_seen is older than before, and everything
+	// else kept for guests left with no progress who can no longer come back,
+	// in one transaction.
 	DeleteGuestProgressBefore(ctx context.Context, before time.Time) error
 }
 
