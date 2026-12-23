@@ -41,7 +41,7 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 	words := testFixtureWords()
 	c := testSampleCourse(NewVocabIndex(words))
 	ov := OrderVocabulary(words)
-	orders := c.Orders(3, false, ov)
+	orders := CourseOrders(c, 3, false, ov)
 	if len(orders) < 5 {
 		t.Fatalf("only %d of sample course sentences cut into chunks", len(orders))
 	}
@@ -68,7 +68,7 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 			t.Errorf("lesson %d has no word-order sentence", l)
 		}
 	}
-	for _, o := range c.Orders(3, true, ov) {
+	for _, o := range CourseOrders(c, 3, true, ov) {
 		if o.Lesson != 3 {
 			t.Errorf("only lesson 3 asked, got lesson %d", o.Lesson)
 		}

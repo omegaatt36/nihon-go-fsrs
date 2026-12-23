@@ -1,4 +1,4 @@
-package domain
+package course
 
 import (
 	"cmp"
@@ -9,9 +9,9 @@ import (
 	"unicode"
 )
 
-// CourseSeries is the volumes of one textbook series in reading order. A book
+// Series is the volumes of one textbook series in reading order. A book
 // that belongs to no series is a series of one volume.
-type CourseSeries struct {
+type Series struct {
 	Name    string
 	Volumes []Course
 	// Active indexes the volume the learner is in.
@@ -70,8 +70,8 @@ func splitVolumeTitle(title string) (string, int) {
 // GroupSeries groups courses into series, in the order each series' first
 // book was imported. Volumes run by volume number, then import order; a
 // course without lessons is left out.
-func GroupSeries(courses []Course) []CourseSeries {
-	var out []CourseSeries
+func GroupSeries(courses []Course) []Series {
+	var out []Series
 	index := map[string]int{}
 	for _, c := range courses {
 		if len(c.Lessons) == 0 {
@@ -82,7 +82,7 @@ func GroupSeries(courses []Course) []CourseSeries {
 		if !ok {
 			i = len(out)
 			index[name] = i
-			out = append(out, CourseSeries{Name: name})
+			out = append(out, Series{Name: name})
 		}
 		out[i].Volumes = append(out[i].Volumes, c)
 	}
@@ -111,20 +111,20 @@ func GroupSeries(courses []Course) []CourseSeries {
 }
 
 // Current is the volume the learner is in.
-func (s CourseSeries) Current() Course {
+func (s Series) Current() Course {
 	return s.Volumes[s.Active]
 }
 
 // ReachedLesson is one lesson the learner has reached and the volume it is in.
 type ReachedLesson struct {
 	Course Course
-	Lesson CourseLesson
+	Lesson Lesson
 }
 
 // ReachedLessons returns the lessons the learner has reached in reading
 // order: every lesson of the earlier volumes and the current volume's lessons
 // up to its reached one.
-func (s CourseSeries) ReachedLessons() []ReachedLesson {
+func (s Series) ReachedLessons() []ReachedLesson {
 	var out []ReachedLesson
 	for i, c := range s.Volumes[:s.Active+1] {
 		through := c.Lessons[len(c.Lessons)-1].Number
@@ -145,10 +145,10 @@ func (s CourseSeries) ReachedLessons() []ReachedLesson {
 // holds a word met reports false for, searching earlier volumes first and the
 // current volume up to its reached lesson. unmet counts that lesson's words
 // not yet met; ok is false when every reached word is met.
-func (s CourseSeries) FirstUnmet(met func(key string) bool) (course Course, lesson CourseLesson, unmet int, ok bool) {
+func (s Series) FirstUnmet(keyOf EntryKey, met func(key string) bool) (course Course, lesson Lesson, unmet int, ok bool) {
 	for _, r := range s.ReachedLessons() {
 		n := 0
-		for _, key := range r.Course.CourseKeys(r.Lesson.Number, true) {
+		for _, key := range r.Course.Keys(r.Lesson.Number, true, keyOf) {
 			if !met(key) {
 				n++
 			}
@@ -157,21 +157,16 @@ func (s CourseSeries) FirstUnmet(met func(key string) bool) (course Course, less
 			return r.Course, r.Lesson, n, true
 		}
 	}
-	return Course{}, CourseLesson{}, 0, false
+	return Course{}, Lesson{}, 0, false
 }
 
-// AllKeys returns the distinct item keys of every volume.
-func (s CourseSeries) AllKeys() []string {
+// AllKeys returns the distinct progress keys of every volume.
+func (s Series) AllKeys(keyOf EntryKey) []string {
 	seen := map[string]bool{}
 	var keys []string
 	for _, c := range s.Volumes {
 		for _, l := range c.Lessons {
-			for _, e := range l.Entries {
-				if key := e.Key(); key != "" && !seen[key] {
-					seen[key] = true
-					keys = append(keys, key)
-				}
-			}
+			keys = l.appendKeys(keys, seen, keyOf)
 		}
 	}
 	return keys
@@ -180,7 +175,7 @@ func (s CourseSeries) AllKeys() []string {
 // Next returns the lesson after the reached one: the next lesson of the
 // current volume, or the first lesson of the next volume. ok is false at the
 // series' last lesson.
-func (s CourseSeries) Next() (course Course, lesson CourseLesson, ok bool) {
+func (s Series) Next() (course Course, lesson Lesson, ok bool) {
 	c := s.Current()
 	reached := c.Reached().Number
 	for _, l := range c.Lessons {
@@ -192,12 +187,12 @@ func (s CourseSeries) Next() (course Course, lesson CourseLesson, ok bool) {
 		next := s.Volumes[s.Active+1]
 		return next, next.Lessons[0], true
 	}
-	return Course{}, CourseLesson{}, false
+	return Course{}, Lesson{}, false
 }
 
 // Reached is the lesson the learner set, or the next lesson after it when
 // that number has no lesson. c must have a lesson.
-func (c Course) Reached() CourseLesson {
+func (c Course) Reached() Lesson {
 	for _, l := range c.Lessons {
 		if l.Number >= c.CurrentLesson {
 			return l

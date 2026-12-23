@@ -5,6 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -25,7 +26,7 @@ const (
 
 // CourseOrder is one textbook sentence cut into the chunks the learner arranges.
 type CourseOrder struct {
-	CourseSentence
+	course.Sentence
 	Chunks []string
 }
 
@@ -100,9 +101,9 @@ func OrderVocabulary(words []Word) map[string]bool {
 	return out
 }
 
-// OrderWords returns the course's own words of more than one character, which
+// courseOrderWords returns the course's own words of more than one character, which
 // the chunker recognises beside its built-in ones.
-func (c Course) OrderWords() map[string]bool {
+func courseOrderWords(c course.Course) map[string]bool {
 	words := map[string]bool{}
 	for _, l := range c.Lessons {
 		for _, e := range l.Entries {
@@ -349,11 +350,11 @@ func (o CourseOrder) ItemKey() string {
 	return o.Target
 }
 
-// Orders returns the course's sentences that cut cleanly into chunks, for
+// CourseOrders returns the course's sentences that cut cleanly into chunks, for
 // every lesson up to through, or that lesson alone when only is set.
 // extraWords supplies additional known kana nouns (such as Catalog.OrderKanaWords).
-func (c Course) Orders(through int, only bool, extraWords ...map[string]bool) []CourseOrder {
-	words := c.OrderWords()
+func CourseOrders(c course.Course, through int, only bool, extraWords ...map[string]bool) []CourseOrder {
+	words := courseOrderWords(c)
 	for _, m := range extraWords {
 		for w := range m {
 			words[w] = true
@@ -362,7 +363,7 @@ func (c Course) Orders(through int, only bool, extraWords ...map[string]bool) []
 	var out []CourseOrder
 	for _, s := range c.Sentences(through, only) {
 		if chunks, ok := OrderChunks(s.Target, words); ok {
-			out = append(out, CourseOrder{CourseSentence: s, Chunks: chunks})
+			out = append(out, CourseOrder{Sentence: s, Chunks: chunks})
 		}
 	}
 	return out

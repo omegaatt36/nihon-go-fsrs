@@ -6,18 +6,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func testCourse(title string, words ...string) domain.Course {
-	c := domain.Course{Title: title, CurrentLesson: 1}
+func testCourse(title string, words ...string) course.Course {
+	c := course.Course{Title: title, CurrentLesson: 1}
 	for i, w := range words {
-		c.Lessons = append(c.Lessons, domain.CourseLesson{
-			Number: i + 1, Title: "第" + w, Entries: []domain.CourseEntry{
+		c.Lessons = append(c.Lessons, course.Lesson{
+			Number: i + 1, Title: "第" + w, Entries: []course.Entry{
 				{Word: w, Reading: "よみ", Meaning: "意思", POS: "名詞", ItemKey: w + "\tよみ"},
 				{Word: "未收錄", Reading: "みしゅうろく"},
-			}, Examples: []domain.CourseExample{{Target: w + "です。", Meaning: "是" + w + "。"}},
-			Dialogue: []domain.CourseLine{{Speaker: "A", Target: w + "ですか。", Meaning: "是" + w + "嗎？"}, {Speaker: "B", Target: "はい、" + w + "です。"}},
+			}, Examples: []course.Example{{Target: w + "です。", Meaning: "是" + w + "。"}},
+			Dialogue: []course.Line{{Speaker: "A", Target: w + "ですか。", Meaning: "是" + w + "嗎？"}, {Speaker: "B", Target: "はい、" + w + "です。"}},
 		})
 	}
 	return c
@@ -35,7 +36,7 @@ func TestCourseRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Courses: %v", err)
 	}
-	want := domain.CourseSummary{ID: id, Title: "課本", CurrentLesson: 1, Lessons: 2, Entries: 4, Matched: 2}
+	want := course.Summary{ID: id, Title: "課本", CurrentLesson: 1, Lessons: 2, Entries: 4, Matched: 2}
 	if len(list) != 1 || list[0] != want {
 		t.Fatalf("Courses = %+v, want [%+v]", list, want)
 	}
@@ -50,7 +51,7 @@ func TestCourseRoundTrip(t *testing.T) {
 	if c.Lessons[1].Entries[0].POS != "名詞" || len(c.Lessons[1].Examples) != 1 || c.Lessons[1].Examples[0].Target != "二です。" {
 		t.Errorf("lesson 2 = %+v, want pos and the example", c.Lessons[1])
 	}
-	wantDialogue := []domain.CourseLine{{Speaker: "A", Target: "二ですか。", Meaning: "是二嗎？"}, {Speaker: "B", Target: "はい、二です。"}}
+	wantDialogue := []course.Line{{Speaker: "A", Target: "二ですか。", Meaning: "是二嗎？"}, {Speaker: "B", Target: "はい、二です。"}}
 	if !slices.Equal(c.Lessons[1].Dialogue, wantDialogue) {
 		t.Errorf("lesson 2 dialogue = %+v, want %+v", c.Lessons[1].Dialogue, wantDialogue)
 	}
@@ -101,7 +102,7 @@ func TestCourseLessonImportReplacesOnlyThatLesson(t *testing.T) {
 	if again, err := s.SaveCourse(ctx, 7, two, false); err != nil || again != id {
 		t.Fatalf("SaveCourse lesson 2: id=%d err=%v, want the same course", again, err)
 	}
-	three := domain.Course{Title: "課本", CurrentLesson: 3, Lessons: []domain.CourseLesson{{Number: 3, Title: "第三"}}}
+	three := course.Course{Title: "課本", CurrentLesson: 3, Lessons: []course.Lesson{{Number: 3, Title: "第三"}}}
 	if _, err := s.SaveCourse(ctx, 7, three, false); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestCourseLessonImportReplacesOnlyThatLesson(t *testing.T) {
 	if err != nil || fresh != id {
 		t.Fatalf("re-adding lesson 3: id=%d err=%v", fresh, err)
 	}
-	other := domain.Course{Title: "另一本", CurrentLesson: 5, Lessons: []domain.CourseLesson{{Number: 5}}}
+	other := course.Course{Title: "另一本", CurrentLesson: 5, Lessons: []course.Lesson{{Number: 5}}}
 	oid, err := s.SaveCourse(ctx, 7, other, false)
 	if err != nil {
 		t.Fatal(err)
@@ -193,8 +194,8 @@ func TestCourseLessonFormsRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 	c := testCourse("課本", "一")
-	c.Lessons[0].VerbForms = []domain.VerbForm{domain.FormMasu, domain.FormTe}
-	c.Lessons[0].AdjForms = []domain.AdjForm{domain.AdjNegative}
+	c.Lessons[0].VerbForms = []string{"masu", "te"}
+	c.Lessons[0].AdjForms = []string{"negative"}
 	id, err := s.SaveCourse(ctx, 7, c, true)
 	if err != nil {
 		t.Fatalf("SaveCourse: %v", err)
@@ -203,7 +204,7 @@ func TestCourseLessonFormsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Course: %v", err)
 	}
-	if l := got.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[1] != domain.FormTe || len(l.AdjForms) != 1 || l.AdjForms[0] != domain.AdjNegative {
+	if l := got.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[1] != "te" || len(l.AdjForms) != 1 || l.AdjForms[0] != "negative" {
 		t.Errorf("forms = %v and %v, want masu, te and negative", l.VerbForms, l.AdjForms)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
@@ -51,7 +52,7 @@ type courseTrackView struct {
 	Total   int
 	Learned int
 	// CanDo measures the current lesson's sentences and words in hand.
-	CanDo domain.LessonCanDo
+	CanDo course.LessonCanDo
 	// Check is the current lesson's end-of-lesson check; nil when checks are off.
 	Check *lessonCheckView `json:",omitempty"`
 	// Today is the day's path through the current lesson; nil when the day
@@ -126,7 +127,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 		slog.WarnContext(ctx, "failed to load courses for home", "error", err)
 		return nil
 	}
-	series := domain.GroupSeries(courses)
+	series := course.GroupSeries(courses)
 	if len(series) == 0 {
 		return nil
 	}
@@ -145,7 +146,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 	for i, s := range series {
 		c := s.Current()
 		v := courseTrack(s, p)
-		v.CanDo = c.CanDo(v.CurrentLesson, p.IsLearned, knowsSentence)
+		v.CanDo = c.CanDo(v.CurrentLesson, domain.CourseEntryKey, p.IsLearned, knowsSentence)
 		if askable != nil {
 			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
 		}
@@ -168,22 +169,22 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 }
 
 // courseTrack counts a series' progress at the lesson reached in its current volume.
-func courseTrack(s domain.CourseSeries, p progress.Words) courseTrackView {
+func courseTrack(s course.Series, p progress.Words) courseTrackView {
 	c := s.Current()
 	lesson := c.Reached()
-	_, volume := domain.SeriesOf(c)
+	_, volume := course.SeriesOf(c)
 	v := courseTrackView{
 		ID: c.ID, Lessons: len(c.Lessons), CurrentLesson: lesson.Number, LessonTitle: lesson.Title,
 		Volume: volume, Volumes: len(s.Volumes), VolumeTitle: c.Title,
 	}
-	lessonKeys := c.CourseKeys(lesson.Number, true)
+	lessonKeys := c.Keys(lesson.Number, true, domain.CourseEntryKey)
 	v.LessonTotal = len(lessonKeys)
 	v.LessonLearned, v.LessonLearning, _ = p.Count(lessonKeys)
-	all := s.AllKeys()
+	all := s.AllKeys(domain.CourseEntryKey)
 	v.Total = len(all)
 	v.Learned, _, _ = p.Count(all)
 	if next, l, ok := s.Next(); ok {
-		_, nextVolume := domain.SeriesOf(next)
+		_, nextVolume := course.SeriesOf(next)
 		v.Next = &nextLessonView{Course: next.ID, Lesson: l.Number, Title: l.Title, Volume: nextVolume}
 	}
 	return v

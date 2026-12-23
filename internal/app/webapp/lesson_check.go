@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -98,9 +99,9 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 // lessonCheckPool lists what a check of lesson can ask: the lesson's words
 // askable allows, its sentences when there are enough of them for wrong
 // options, and its grammar points and word-order questions.
-func (h *Handler) lessonCheckPool(c domain.Course, lesson int, askable func(key string) bool) domain.LessonCheckPool {
+func (h *Handler) lessonCheckPool(c course.Course, lesson int, askable func(key string) bool) domain.LessonCheckPool {
 	var pool domain.LessonCheckPool
-	for _, key := range c.CourseKeys(lesson, true) {
+	for _, key := range c.Keys(lesson, true, domain.CourseEntryKey) {
 		if askable(key) {
 			pool.Words = append(pool.Words, key)
 		}
@@ -211,13 +212,13 @@ func (h *Handler) lessonCheckResult(r *http.Request, userID int64) (*lessonCheck
 // nextAfterLesson is the lesson after lesson of c when the learner is at it,
 // and nil otherwise, so passing a check of an earlier lesson never moves the
 // learner back.
-func (h *Handler) nextAfterLesson(ctx context.Context, userID int64, c domain.Course, lesson int) *nextLessonView {
+func (h *Handler) nextAfterLesson(ctx context.Context, userID int64, c course.Course, lesson int) *nextLessonView {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load courses for the next lesson", "error", err)
 		return nil
 	}
-	for _, s := range domain.GroupSeries(courses) {
+	for _, s := range course.GroupSeries(courses) {
 		cur := s.Current()
 		if cur.ID != c.ID || cur.Reached().Number != lesson {
 			continue
@@ -226,7 +227,7 @@ func (h *Handler) nextAfterLesson(ctx context.Context, userID int64, c domain.Co
 		if !ok {
 			return nil
 		}
-		_, volume := domain.SeriesOf(next)
+		_, volume := course.SeriesOf(next)
 		return &nextLessonView{Course: next.ID, Lesson: l.Number, Title: l.Title, Volume: volume}
 	}
 	return nil
@@ -247,7 +248,7 @@ func (h *Handler) lessonChecksFor(ctx context.Context, userID, course int64) map
 }
 
 // lessonCheckFor is lesson's check on a page; nil when checks are off.
-func (h *Handler) lessonCheckFor(c domain.Course, lesson int, askable func(key string) bool, checks map[int]domain.LessonCheck) *lessonCheckView {
+func (h *Handler) lessonCheckFor(c course.Course, lesson int, askable func(key string) bool, checks map[int]domain.LessonCheck) *lessonCheckView {
 	if h.lessonChecks == nil {
 		return nil
 	}

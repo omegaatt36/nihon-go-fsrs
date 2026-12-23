@@ -163,7 +163,7 @@ func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, us
 		Lesson:          s.Lesson,
 		NextHref:        nextHref,
 		FromDueQueue:    fromDueQueue,
-		sentencePreview: h.previewSentence(r.Context(), userID, s.CourseSentence, fromDueQueue),
+		sentencePreview: h.previewSentence(r.Context(), userID, s.Sentence, fromDueQueue),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render word-order quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

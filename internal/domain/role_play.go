@@ -1,6 +1,10 @@
 package domain
 
-import "unicode/utf8"
+import (
+	"unicode/utf8"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+)
 
 const (
 	// RolePlayMaxLearnerTurns ends a scene before its history makes every
@@ -91,7 +95,7 @@ const LessonDialogueScene = "lesson_dialogue"
 // false when the dialogue is too short to take turns in. The brief points at
 // the dialogue the prompt sends with the vocabulary, so the learner's own text
 // never becomes part of it.
-func DialogueScenario(lines []CourseLine) (RolePlayScenario, bool) {
+func DialogueScenario(lines []course.Line) (RolePlayScenario, bool) {
 	if len(lines) < 2 {
 		return RolePlayScenario{}, false
 	}

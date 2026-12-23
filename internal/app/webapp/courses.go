@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -75,7 +76,7 @@ type courseLessonView struct {
 	// Dialogue is the lesson's conversation in the book's order.
 	Dialogue []courseLineView
 	// CanDo measures how much of the lesson the learner already has in hand.
-	CanDo domain.LessonCanDo
+	CanDo course.LessonCanDo
 	// Grammar explains the lesson's grammar points, for textbooks the app has notes for.
 	Grammar []grammarNoteView
 	// Orders counts the lesson's sentences the word-order drill can cut into chunks.
@@ -139,7 +140,7 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 	for _, c := range full {
 		for _, l := range c.Lessons {
 			for _, e := range l.Entries {
-				if e.Key() != "" {
+				if domain.CourseEntryKey(e) != "" {
 					drillable[c.ID]++
 				}
 			}
@@ -151,7 +152,7 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 		if n, ok := drillable[c.ID]; ok {
 			c.Matched = n
 		}
-		sv := courseSummaryView{CourseSummary: c, Map: maps[c.ID]}
+		sv := courseSummaryView{Summary: c, Map: maps[c.ID]}
 		for _, cell := range sv.Map {
 			if cell.State == lessonDone {
 				sv.Done++
@@ -174,14 +175,14 @@ func (h *Handler) coursesEnabled(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func courseSizeError(r *http.Request) string {
-	return fmt.Sprintf(localeText(r, "Use a file of %d MiB or less.", "請使用不超過 %d MiB 的檔案。"), domain.CourseMaxBytes>>20)
+	return fmt.Sprintf(localeText(r, "Use a file of %d MiB or less.", "請使用不超過 %d MiB 的檔案。"), course.MaxBytes>>20)
 }
 
 func courseImportError(r *http.Request, data string, err error) string {
-	if len(data) > domain.CourseMaxBytes {
+	if len(data) > course.MaxBytes {
 		return courseSizeError(r)
 	}
-	if field, ok := errors.AsType[*domain.CourseFieldError](err); ok {
+	if field, ok := errors.AsType[*course.FieldError](err); ok {
 		switch field.Field {
 		case "type":
 			return fmt.Sprintf(localeText(r, "Use word, example or dialogue for type in row %d.", "請將第 %d 列的 type 設為 word、example 或 dialogue。"), field.Row)
@@ -230,7 +231,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	if !h.coursesEnabled(w, r) {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 3*domain.CourseMaxBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, 3*course.MaxBytes)
 	if err := r.ParseForm(); err != nil {
 		renderUserError(w, r, http.StatusRequestEntityTooLarge, courseSizeError(r))
 		return
@@ -240,25 +241,25 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 		h.renderCourses(w, r, userID, coursesView{Error: localeText(r, "Guest mode cannot import textbooks. Please sign in first.", "訪客模式不能匯入課本，請先登入。"), status: http.StatusForbidden})
 		return
 	}
-	parsed, err := domain.ParseCourseFor(strings.NewReader(data), h.language.CourseRules)
+	parsed, err := course.Parse(strings.NewReader(data), h.language.CourseRules)
 	if err != nil {
 		msg := courseImportError(r, data, err)
 		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
 		return
 	}
-	course := h.catalog.BuildCourse(parsed)
-	id, err := h.courses.SaveCourse(r.Context(), userID, course, !parsed.Partial)
+	built := h.catalog.BuildCourse(parsed)
+	id, err := h.courses.SaveCourse(r.Context(), userID, built, !parsed.Partial)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to save course", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	imported := courseImportView{Partial: parsed.Partial}
-	for _, l := range course.Lessons {
+	for _, l := range built.Lessons {
 		imported.Lessons = append(imported.Lessons, l.Number)
 		for _, e := range l.Entries {
 			imported.Entries++
-			switch _, own := e.OwnWord(); {
+			switch _, own := domain.OwnWord(e); {
 			case e.ItemKey != "":
 				imported.Matched++
 			case own:
@@ -274,7 +275,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	h.renderCourse(w, r, userID, id, &imported)
 }
 
-func entryLabel(e domain.CourseEntry) string {
+func entryLabel(e course.Entry) string {
 	if e.Word != "" && e.Reading != "" && e.Word != e.Reading {
 		return e.Word + "（" + e.Reading + "）"
 	}
@@ -325,7 +326,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		askable = h.checkableWords(r.Context(), userID)
 	}
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, knowsWord, knowsSentence)}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, domain.CourseEntryKey, knowsWord, knowsSentence)}
 		if askable != nil {
 			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
 		}
@@ -342,7 +343,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.Target, ZH: d.Meaning, Audio: h.catalog.ExampleAudio(d.Target)})
 		}
 		for _, e := range l.Entries {
-			key := e.Key()
+			key := domain.CourseEntryKey(e)
 			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(e)
 			ev := courseEntryView{
 				Word:           e.Word,
@@ -470,7 +471,7 @@ func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope,
 		return nil, found, err
 	}
 	keep := map[string]bool{}
-	for _, k := range c.CourseKeys(scope.Lesson, scope.Only) {
+	for _, k := range c.Keys(scope.Lesson, scope.Only, domain.CourseEntryKey) {
 		keep[k] = true
 	}
 	return func(pool []domain.Word) []domain.Word {
@@ -489,7 +490,7 @@ func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope,
 
 // loadCourses loads every course of userID in import order; none without a
 // course store.
-func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]domain.Course, error) {
+func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]course.Course, error) {
 	return h.textbooks().Courses(ctx, userID)
 }
 
@@ -510,14 +511,14 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 	if err != nil {
 		return nil, fmt.Errorf("load courses for their own words: %w", err)
 	}
-	entryByKey := make(map[string]domain.CourseEntry)
+	entryByKey := make(map[string]course.Entry)
 	for _, c := range courses {
 		for _, l := range c.Lessons {
 			for _, e := range l.Entries {
 				if e.ItemKey != "" {
 					continue
 				}
-				key := e.Key()
+				key := domain.CourseEntryKey(e)
 				if key == "" {
 					continue
 				}
@@ -533,7 +534,7 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 			words[i].Audio, words[i].PitchDemoAudio, words[i].PitchDemoText = h.catalog.CourseEntryAudio(entry)
 		}
 		if words[i].Audio == "" {
-			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(domain.CourseEntry{Word: words[i].Kanji, Reading: words[i].Kana})
+			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(course.Entry{Word: words[i].Kanji, Reading: words[i].Kana})
 			if audio != "" {
 				words[i].Audio = audio
 			}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -21,17 +22,17 @@ func pathKinds(steps []lessonStepView) []string {
 
 func TestLessonPath(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	words := func(n int) []domain.CourseEntry {
+	words := func(n int) []course.Entry {
 		all := []string{"ねこ", "いぬ", "とり", "さかな", "うし"}
-		var out []domain.CourseEntry
+		var out []course.Entry
 		for _, w := range all[:n] {
-			out = append(out, domain.CourseEntry{Word: w, Reading: w, Meaning: w})
+			out = append(out, course.Entry{Word: w, Reading: w, Meaning: w})
 		}
 		return out
 	}
-	examples := []domain.CourseExample{{Target: "ねこです。", Meaning: "是貓。"}, {Target: "いぬです。", Meaning: "是狗。"}, {Target: "とりです。", Meaning: "是鳥。"}, {Target: "うしです。", Meaning: "是牛。"}}
-	course := func(entries []domain.CourseEntry, ex []domain.CourseExample) domain.Course {
-		return domain.Course{ID: 1, Title: "Sample", CurrentLesson: 1, Lessons: []domain.CourseLesson{{Number: 1, Entries: entries, Examples: ex}}}
+	examples := []course.Example{{Target: "ねこです。", Meaning: "是貓。"}, {Target: "いぬです。", Meaning: "是狗。"}, {Target: "とりです。", Meaning: "是鳥。"}, {Target: "うしです。", Meaning: "是牛。"}}
+	oneLesson := func(entries []course.Entry, ex []course.Example) course.Course {
+		return course.Course{ID: 1, Title: "Sample", CurrentLesson: 1, Lessons: []course.Lesson{{Number: 1, Entries: entries, Examples: ex}}}
 	}
 	answered := &learningDay{
 		answered: map[study.ItemKind]map[string]bool{
@@ -42,27 +43,27 @@ func TestLessonPath(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		course   domain.Course
+		course   course.Course
 		day      *learningDay
 		rolePlay bool
 		want     []lessonStepView
 	}{
 		{
 			name:     "counts the lesson's items answered today",
-			course:   course(words(5), examples),
+			course:   oneLesson(words(5), examples),
 			day:      answered,
 			rolePlay: true,
 			want:     []lessonStepView{{Kind: "words", Count: 2, Goal: 5}, {Kind: "sentences", Count: 1, Goal: 3}, {Kind: "rolePlay", Count: 2, Goal: 3}},
 		},
 		{
 			name:   "leaves out drills the lesson has too little for",
-			course: course(words(3), examples[:3]),
+			course: oneLesson(words(3), examples[:3]),
 			day:    &learningDay{},
 			want:   nil,
 		},
 		{
 			name:   "asks for every word of a short lesson",
-			course: course(words(4), nil),
+			course: oneLesson(words(4), nil),
 			day:    &learningDay{},
 			want:   []lessonStepView{{Kind: "words", Count: 0, Goal: 4}},
 		},

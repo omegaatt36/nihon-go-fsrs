@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"maps"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 // Catalog bundles the runtime vocabulary, kanji, sentence cloze, kana audio,
@@ -112,7 +114,7 @@ func (c *Catalog) ReadingAudio(source, articleID, revision string, idx int, plai
 // CourseEntryAudio resolves audio and optional pitch-demo clips for a textbook
 // word, preferring entry-specific clips and inheriting matched catalog audio
 // only when both share the same spoken kana form.
-func (c *Catalog) CourseEntryAudio(e CourseEntry) (audio, demoAudio, demoText string) {
+func (c *Catalog) CourseEntryAudio(e course.Entry) (audio, demoAudio, demoText string) {
 	if c == nil {
 		return "", "", ""
 	}
@@ -214,17 +216,17 @@ func (c *Catalog) KanaAudioFile(hiragana string) string {
 }
 
 // BuildCourse converts a parsed course file using this catalog's vocabulary index.
-func (c *Catalog) BuildCourse(in CourseImport) Course {
+func (c *Catalog) BuildCourse(in course.Import) course.Course {
 	return c.VocabIndex().BuildCourse(in)
 }
 
-// CourseGrammar returns the grammar points for course up to through (or only
+// CourseGrammar returns the grammar points for book up to through (or only
 // lesson through when only is true).
-func (c *Catalog) CourseGrammar(course Course, through int, only bool) []CourseGrammar {
+func (c *Catalog) CourseGrammar(book course.Course, through int, only bool) []CourseGrammar {
 	if c == nil || c.Grammar == nil {
 		return nil
 	}
-	return c.Grammar.CourseGrammar(course, through, only)
+	return c.Grammar.CourseGrammar(book, through, only)
 }
 
 // OrderKanaWords returns the catalog's N5 kana words used by the word-order
@@ -236,8 +238,8 @@ func (c *Catalog) OrderKanaWords() map[string]bool {
 	return c.orderKanaWords
 }
 
-// CourseOrders returns word-order drill items for course, enriching chunking
+// CourseOrders returns word-order drill items for book, enriching chunking
 // with the catalog's N5 kana words.
-func (c *Catalog) CourseOrders(course Course, through int, only bool) []CourseOrder {
-	return course.Orders(through, only, c.OrderKanaWords())
+func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []CourseOrder {
+	return CourseOrders(book, through, only, c.OrderKanaWords())
 }

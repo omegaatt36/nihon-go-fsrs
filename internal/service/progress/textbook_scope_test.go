@@ -4,15 +4,16 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestScopeForPreservesFirstTeachingOrderThroughCurrentLesson(t *testing.T) {
-	series := domain.CourseSeries{Active: 1, Volumes: []domain.Course{
-		{Lessons: []domain.CourseLesson{{Number: 1, VerbForms: []domain.VerbForm{domain.FormMasu}, Entries: []domain.CourseEntry{{Word: "食べる", ItemKey: "eat"}}}}},
-		{CurrentLesson: 1, Lessons: []domain.CourseLesson{
-			{Number: 1, VerbForms: []domain.VerbForm{domain.FormTe, domain.FormMasu}, Entries: []domain.CourseEntry{{Word: "山"}}},
-			{Number: 2, VerbForms: []domain.VerbForm{domain.FormPassive}, Entries: []domain.CourseEntry{{Word: "飲む", ItemKey: "drink"}}},
+	series := course.Series{Active: 1, Volumes: []course.Course{
+		{Lessons: []course.Lesson{{Number: 1, VerbForms: []string{string(domain.FormMasu)}, Entries: []course.Entry{{Word: "食べる", ItemKey: "eat"}}}}},
+		{CurrentLesson: 1, Lessons: []course.Lesson{
+			{Number: 1, VerbForms: []string{string(domain.FormTe), string(domain.FormMasu)}, Entries: []course.Entry{{Word: "山"}}},
+			{Number: 2, VerbForms: []string{string(domain.FormPassive)}, Entries: []course.Entry{{Word: "飲む", ItemKey: "drink"}}},
 		}},
 	}}
 	got := ScopeFor(series)

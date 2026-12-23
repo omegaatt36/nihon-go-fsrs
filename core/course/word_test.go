@@ -1,4 +1,4 @@
-package domain
+package course
 
 import (
 	"reflect"
@@ -6,9 +6,9 @@ import (
 )
 
 func TestCourseWords(t *testing.T) {
-	c := Course{ID: 3, Lessons: []CourseLesson{
-		{Number: 1, Entries: []CourseEntry{{Word: " student ", Reading: "ˈstuː.dənt", Meaning: "學生"}, {Word: "pen"}, {Word: "student", Meaning: "學生"}}},
-		{Number: 2, Entries: []CourseEntry{{Word: "station", Meaning: "車站"}}},
+	c := Course{ID: 3, Lessons: []Lesson{
+		{Number: 1, Entries: []Entry{{Word: " student ", Reading: "ˈstuː.dənt", Meaning: "學生"}, {Word: "pen"}, {Word: "student", Meaning: "學生"}}},
+		{Number: 2, Entries: []Entry{{Word: "station", Meaning: "車站"}}},
 	}}
 	tests := []struct {
 		name    string

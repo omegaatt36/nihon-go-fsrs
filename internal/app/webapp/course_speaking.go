@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -55,7 +56,7 @@ func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.F
 	return feed, true
 }
 
-func courseArticleTitle(r domain.ReachedLesson) string {
+func courseArticleTitle(r course.ReachedLesson) string {
 	if r.Lesson.Title == "" {
 		return r.Course.Title
 	}

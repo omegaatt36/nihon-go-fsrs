@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -190,5 +192,34 @@ func TestASecondAppSchedulesWithTheCore(t *testing.T) {
 	item, ok, err := scheduler.NextDue(ctx, 1, later)
 	if err != nil || !ok || item.Kind != flagKind || !app.met[item.ItemKey] {
 		t.Fatalf("NextDue = %+v, ok %v, err %v, want a flag the learner met", item, ok, err)
+	}
+}
+
+// A second app can take its lessons from a course file: it checks the file,
+// says how its own entries are keyed and measures what the learner can do.
+func TestASecondAppImportsACourseWithTheCore(t *testing.T) {
+	const file = "book,lesson,type,ja,zh\n" +
+		"Flags of Europe,1,word,blue-white-red,France\n" +
+		"Flags of Europe,1,example,The French flag has three stripes.,Three stripes\n" +
+		"Flags of Europe,2,word,red-white-red,Austria\n"
+	in, err := course.Parse(strings.NewReader(file), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := course.Build(in, nil)
+	keyOf := func(e course.Entry) string { return e.Word }
+	if keys, want := book.Keys(2, false, keyOf), []string{"blue-white-red", "red-white-red"}; !slices.Equal(keys, want) {
+		t.Fatalf("keys = %v, want %v", keys, want)
+	}
+
+	app := newFlagApp()
+	app.answer(t, "blue-white-red", true, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	knows := func(key string) bool {
+		_, ok := app.cards[cardID(1, flagKind, "to_country", key)]
+		return ok
+	}
+	got := book.CanDo(1, keyOf, knows, func(string) bool { return false })
+	if want := (course.LessonCanDo{Sentences: 1, Words: 1, Known: 1}); got != want {
+		t.Errorf("CanDo = %+v, want %+v", got, want)
 	}
 }

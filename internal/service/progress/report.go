@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -154,15 +155,15 @@ func (r *Reporter) Position(ctx context.Context, userID int64) (Position, bool, 
 	}
 	c := series.Current()
 	lesson := c.Reached()
-	_, volume := domain.SeriesOf(c)
+	_, volume := course.SeriesOf(c)
 	p := Position{
 		Series: series.Name, Volume: volume, Volumes: len(series.Volumes),
 		Course: c.Title, Lesson: lesson.Number, LessonTitle: lesson.Title, Lessons: len(c.Lessons),
-		LessonWords: countWords(words, c.CourseKeys(lesson.Number, true)),
-		SeriesWords: countWords(words, series.AllKeys()),
+		LessonWords: countWords(words, c.Keys(lesson.Number, true, domain.CourseEntryKey)),
+		SeriesWords: countWords(words, series.AllKeys(domain.CourseEntryKey)),
 	}
-	if uc, ul, unmet, ok := series.FirstUnmet(words.Met); ok {
-		_, v := domain.SeriesOf(uc)
+	if uc, ul, unmet, ok := series.FirstUnmet(domain.CourseEntryKey, words.Met); ok {
+		_, v := course.SeriesOf(uc)
 		p.FirstUnmet = &LessonRef{Course: uc.Title, Volume: v, Lesson: ul.Number, Title: ul.Title, Unmet: unmet}
 	}
 	return p, true, nil

@@ -82,7 +82,8 @@ Pragmatic clean layering; dependency direction points inward only:
 - `core/` — public packages with nothing Japanese or app-specific in them, the
   start of the shared upstream core: `learning` (FSRS cards), `study`
   (`Progress`, `ItemKind`, answer history, daily plan, storage interfaces, the
-  scheduler `Scheduler` and its `Policy`), `mcp` (Model
+  scheduler `Scheduler` and its `Policy`), `course` (the course file format,
+  lessons, series and the course store interface), `mcp` (Model
   Context Protocol server), `otp` (one-time sign-in codes) and `coordinator`
   (starts/stops the Mini App server and bot together).
 

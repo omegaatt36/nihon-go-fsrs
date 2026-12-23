@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func testCourseSentences() []domain.CourseSentence {
-	return []domain.CourseSentence{
+func testCourseSentences() []course.Sentence {
+	return []course.Sentence{
 		{Target: "私は学生です。", Meaning: "我是學生。", Course: 1, Lesson: 1},
 		{Target: "私は学生ではありません。", Meaning: "我不是學生。", Course: 1, Lesson: 1},
 		{Target: "私は学生ですか。", Meaning: "我是學生嗎？", Course: 1, Lesson: 1},
@@ -26,10 +27,10 @@ func testCourseSentences() []domain.CourseSentence {
 }
 
 func TestGenerateSentenceOptions(t *testing.T) {
-	course := testCourseSentences()
-	answer := course[0]
+	book := testCourseSentences()
+	answer := book[0]
 	for range 100 {
-		q, ok := GenerateSentence(answer, course)
+		q, ok := GenerateSentence(answer, book)
 		if !ok {
 			t.Fatal("no question")
 		}
@@ -53,16 +54,16 @@ func TestGenerateSentenceOptions(t *testing.T) {
 }
 
 func TestGenerateSentenceWidensToLaterLessons(t *testing.T) {
-	course := testCourseSentences()
-	q, ok := GenerateSentence(course[6], course[6:9])
+	book := testCourseSentences()
+	q, ok := GenerateSentence(book[6], book[6:9])
 	if ok {
 		t.Fatalf("question %v from two other sentences, want none", q)
 	}
-	q, ok = GenerateSentence(course[6], course[:9])
+	q, ok = GenerateSentence(book[6], book[:9])
 	if !ok || len(q.Options) != optionCount {
 		t.Fatalf("question %v ok=%v, want one from the earlier lesson", q, ok)
 	}
-	q, ok = GenerateSentence(course[0], append([]domain.CourseSentence{course[0]}, course[6:9]...))
+	q, ok = GenerateSentence(book[0], append([]course.Sentence{book[0]}, book[6:9]...))
 	if !ok || !slices.Contains(q.Options, "あれは雑誌です。") {
 		t.Fatalf("question %v ok=%v, want later lessons used when earlier ones run out", q, ok)
 	}
@@ -86,13 +87,13 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 	correction := domain.Correction{Said: "私が学生です。", Target: "私は学生です。", Meaning: "我是學生喔。"}.Sentence()
 	tests := []struct {
 		name   string
-		answer domain.CourseSentence
-		pool   []domain.CourseSentence
+		answer course.Sentence
+		pool   []course.Sentence
 		ok     bool
 	}{
 		{"borrows from any course", correction, testCourseSentences(), true},
 		{"mistake alone is not enough", correction, testCourseSentences()[6:7], false},
-		{"mistake equal to the answer is dropped", domain.CourseSentence{Target: "はい。", Meaning: "是。", Wrong: "はい"}, testCourseSentences()[6:8], false},
+		{"mistake equal to the answer is dropped", course.Sentence{Target: "はい。", Meaning: "是。", Wrong: "はい"}, testCourseSentences()[6:8], false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -108,10 +109,10 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 }
 
 func TestGenerateListeningOptions(t *testing.T) {
-	course := append(testCourseSentences(), domain.CourseSentence{Target: "私が学生です。", Meaning: "我不是學生", Course: 1, Lesson: 1})
-	answer := course[0]
+	book := append(testCourseSentences(), course.Sentence{Target: "私が学生です。", Meaning: "我不是學生", Course: 1, Lesson: 1})
+	answer := book[0]
 	for range 100 {
-		q, ok := GenerateListening(answer, course)
+		q, ok := GenerateListening(answer, book)
 		if !ok {
 			t.Fatal("no question")
 		}
@@ -136,7 +137,7 @@ func TestGenerateListeningOptions(t *testing.T) {
 }
 
 func TestGenerateListeningLeavesOutTheLearnersMistake(t *testing.T) {
-	correction := domain.CourseSentence{Target: "コーヒーをください。", Meaning: "請給我咖啡。", Wrong: "コーヒーがください。"}
+	correction := course.Sentence{Target: "コーヒーをください。", Meaning: "請給我咖啡。", Wrong: "コーヒーがください。"}
 	q, ok := GenerateListening(correction, testCourseSentences())
 	if !ok || slices.Contains(q.Options, correction.Wrong) {
 		t.Errorf("options %v ok=%v, want translations only", q.Options, ok)

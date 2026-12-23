@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -36,7 +37,7 @@ type milestonesView struct {
 
 // reachedNow lists the milestones the learner's progress reaches now, with
 // the courses that lesson milestones name and the mastered word count.
-func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, courses map[int64]domain.Course, words int, ok bool) {
+func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, courses map[int64]course.Course, words int, ok bool) {
 	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemVocab)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load mastered words for milestones", "error", err)
@@ -66,7 +67,7 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 		slog.WarnContext(ctx, "failed to load courses for milestones", "error", err)
 		return ids, nil, words, true
 	}
-	courses = make(map[int64]domain.Course, len(list))
+	courses = make(map[int64]course.Course, len(list))
 	knowsSentence := h.learnedSentences(ctx, userID)
 	for _, c := range list {
 		if len(c.Lessons) == 0 {
@@ -79,7 +80,7 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 			if lesson.Number > reached {
 				break
 			}
-			if checks[lesson.Number].Passed() || c.CanDo(lesson.Number, p.IsLearned, knowsSentence).Done {
+			if checks[lesson.Number].Passed() || c.CanDo(lesson.Number, domain.CourseEntryKey, p.IsLearned, knowsSentence).Done {
 				ids = append(ids, domain.LessonMilestone(c.ID, lesson.Number).ID)
 			}
 		}
@@ -157,13 +158,13 @@ func sortMilestones(ms []milestoneView) {
 }
 
 // courseMap is the learner's courses by id, empty when they cannot be read.
-func (h *Handler) courseMap(ctx context.Context, userID int64) map[int64]domain.Course {
+func (h *Handler) courseMap(ctx context.Context, userID int64) map[int64]course.Course {
 	list, err := h.loadCourses(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load courses for milestones", "error", err)
-		return map[int64]domain.Course{}
+		return map[int64]course.Course{}
 	}
-	out := make(map[int64]domain.Course, len(list))
+	out := make(map[int64]course.Course, len(list))
 	for _, c := range list {
 		out[c.ID] = c
 	}
@@ -179,7 +180,7 @@ func reachedUnix(v milestoneView) int64 {
 
 // describeMilestone turns a stored milestone into its view; ok is false when
 // it names a course the learner has since removed, or no longer parses.
-func describeMilestone(id string, at time.Time, courses map[int64]domain.Course) (milestoneView, bool) {
+func describeMilestone(id string, at time.Time, courses map[int64]course.Course) (milestoneView, bool) {
 	m, err := domain.ParseMilestone(id)
 	if err != nil {
 		return milestoneView{}, false
@@ -196,7 +197,7 @@ func describeMilestone(id string, at time.Time, courses map[int64]domain.Course)
 		if !ok {
 			return milestoneView{}, false
 		}
-		name, volume := domain.SeriesOf(c)
+		name, volume := course.SeriesOf(c)
 		v.Lesson, v.Volume, v.Book = m.Lesson, volume, cmp.Or(name, c.Title)
 	}
 	return v, true

@@ -5,24 +5,25 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 type memStore struct {
-	courses map[string]domain.Course
+	courses map[string]course.Course
 	current map[string]int
 	saves   []bool
 }
 
-func (m *memStore) SaveCourse(_ context.Context, _ int64, c domain.Course, replace bool) (int64, error) {
+func (m *memStore) SaveCourse(_ context.Context, _ int64, c course.Course, replace bool) (int64, error) {
 	m.saves = append(m.saves, replace)
 	old, ok := m.courses[c.Title]
 	if !ok {
 		m.current[c.Title] = c.CurrentLesson
 	}
 	if ok && !replace {
-		byNumber := map[int]domain.CourseLesson{}
+		byNumber := map[int]course.Lesson{}
 		for _, l := range old.Lessons {
 			byNumber[l.Number] = l
 		}
@@ -40,10 +41,10 @@ func (m *memStore) SaveCourse(_ context.Context, _ int64, c domain.Course, repla
 	return 1, nil
 }
 
-func (m *memStore) Courses(context.Context, int64) ([]domain.CourseSummary, error) { return nil, nil }
+func (m *memStore) Courses(context.Context, int64) ([]course.Summary, error) { return nil, nil }
 
-func (m *memStore) Course(context.Context, int64, int64) (domain.Course, bool, error) {
-	return domain.Course{}, false, nil
+func (m *memStore) Course(context.Context, int64, int64) (course.Course, bool, error) {
+	return course.Course{}, false, nil
 }
 
 func (m *memStore) SetCurrentLesson(context.Context, int64, int64, int) (bool, error) {
@@ -63,7 +64,7 @@ func TestImportFS(t *testing.T) {
 		"sample/notes.txt":    {Data: []byte("not a course")},
 		"README.md":           {Data: []byte("not a course")},
 	}
-	store := &memStore{courses: map[string]domain.Course{}, current: map[string]int{}}
+	store := &memStore{courses: map[string]course.Course{}, current: map[string]int{}}
 	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys, domain.JapaneseLessonRules)
 	if err != nil {
 		t.Fatalf("importFS: %v", err)
@@ -72,7 +73,7 @@ func TestImportFS(t *testing.T) {
 		t.Errorf("result = %+v, want 3 files, 4 lessons, 5 words with 3 matched, 2 own and broken.json failed", res)
 	}
 	c := store.courses["課本"]
-	if len(c.Lessons) != 3 || c.Lessons[2].Entries[0].Key() != "ぬえぽ\tぬえぽ" {
+	if len(c.Lessons) != 3 || domain.CourseEntryKey(c.Lessons[2].Entries[0]) != "ぬえぽ\tぬえぽ" {
 		t.Errorf("course = %+v, want lesson 3 from the table as an own word", c)
 	}
 	if len(c.Lessons[1].Entries) != 2 || c.Lessons[1].Entries[0].ItemKey != "教える\tおしえる" {
@@ -84,7 +85,7 @@ func TestImportFS(t *testing.T) {
 }
 
 func TestImportDirMissing(t *testing.T) {
-	store := &memStore{courses: map[string]domain.Course{}, current: map[string]int{}}
+	store := &memStore{courses: map[string]course.Course{}, current: map[string]int{}}
 	if _, err := ImportDir(context.Background(), store, testutil.Catalog(), 7, t.TempDir()+"/missing"); err == nil {
 		t.Error("ImportDir on a missing dir: want an error")
 	}

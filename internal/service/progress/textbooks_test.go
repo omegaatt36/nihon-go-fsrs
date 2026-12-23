@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 func TestFocusedSeries(t *testing.T) {
-	primer1 := course(1, "Primer 1", 2, []string{"a\ta"}, []string{"b\tb"})
-	primer2 := course(2, "Primer 2", 1, []string{"c\tc"})
-	reader := course(3, "Reader", 1, []string{"d\td"})
+	primer1 := textbook(1, "Primer 1", 2, []string{"a\ta"}, []string{"b\tb"})
+	primer2 := textbook(2, "Primer 2", 1, []string{"c\tc"})
+	reader := textbook(3, "Reader", 1, []string{"d\td"})
 	tests := []struct {
 		name       string
 		focus      string
@@ -25,7 +25,7 @@ func TestFocusedSeries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			books := NewTextbooks(stubCourses{courses: []domain.Course{primer1, primer2, reader}}, stubPreferences{focus: tt.focus})
+			books := NewTextbooks(stubCourses{courses: []course.Course{primer1, primer2, reader}}, stubPreferences{focus: tt.focus})
 			series, ok, err := books.FocusedSeries(context.Background(), 7)
 			if err != nil {
 				t.Fatalf("FocusedSeries: %v", err)

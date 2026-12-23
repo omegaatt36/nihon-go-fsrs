@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -274,15 +275,15 @@ func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
 // A lesson's path offers only the drills the server serves, so a server
 // without the word drill gives a lesson's words no step.
 func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
-	lesson := domain.CourseLesson{Number: 1}
+	lesson := course.Lesson{Number: 1}
 	for _, w := range []string{"学生\tがくせい", "先生\tせんせい", "本\tほん", "駅\tえき"} {
 		word, reading, _ := strings.Cut(w, "\t")
-		lesson.Entries = append(lesson.Entries, domain.CourseEntry{Word: word, Reading: reading, ItemKey: w})
+		lesson.Entries = append(lesson.Entries, course.Entry{Word: word, Reading: reading, ItemKey: w})
 	}
 	for _, e := range []string{"学生です。", "先生です。", "本です。", "駅です。"} {
-		lesson.Examples = append(lesson.Examples, domain.CourseExample{Target: e, Meaning: "意思"})
+		lesson.Examples = append(lesson.Examples, course.Example{Target: e, Meaning: "意思"})
 	}
-	course := domain.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []domain.CourseLesson{lesson}}
+	course := course.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []course.Lesson{lesson}}
 	day := &learningDay{answered: map[study.ItemKind]map[string]bool{}}
 	for _, tt := range []struct {
 		name   string

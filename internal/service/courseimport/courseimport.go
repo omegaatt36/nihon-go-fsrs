@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -34,17 +35,17 @@ type Result struct {
 // progress lives on the drilled words' keys, so running it at every start is
 // safe.
 // A bad file is skipped and reported; only an unreadable dir is an error.
-func ImportDir(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
+func ImportDir(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
 	return ImportDirFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
 }
 
 // ImportDirFor is ImportDir for a language whose course checks are rules, as
-// domain.ParseCourseFor takes them.
-func ImportDirFor(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string, rules domain.LessonRules) (Result, error) {
+// course.Parse takes them.
+func ImportDirFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) (Result, error) {
 	return importFS(ctx, store, catalog, userID, os.DirFS(dir), rules)
 }
 
-func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, rules domain.LessonRules) (Result, error) {
+func importFS(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, fsys fs.FS, rules course.LessonRules) (Result, error) {
 	var res Result
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -71,28 +72,28 @@ func importFS(ctx context.Context, store domain.CourseStore, catalog *domain.Cat
 	return res, nil
 }
 
-func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, fsys fs.FS, p string, rules domain.LessonRules, res *Result) error {
+func importFile(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, fsys fs.FS, p string, rules course.LessonRules, res *Result) error {
 	f, err := fsys.Open(p)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	parsed, err := domain.ParseCourseFor(f, rules)
+	parsed, err := course.Parse(f, rules)
 	if err != nil {
 		return err
 	}
-	course := catalog.BuildCourse(parsed)
-	if _, err := store.SaveCourse(ctx, userID, course, !parsed.Partial); err != nil {
+	built := catalog.BuildCourse(parsed)
+	if _, err := store.SaveCourse(ctx, userID, built, !parsed.Partial); err != nil {
 		return err
 	}
 	res.Files++
-	for _, l := range course.Lessons {
+	for _, l := range built.Lessons {
 		res.Lessons++
 		for _, e := range l.Entries {
 			res.Words++
 			if e.ItemKey != "" {
 				res.Matched++
-			} else if _, ok := e.OwnWord(); ok {
+			} else if _, ok := domain.OwnWord(e); ok {
 				res.Own++
 			}
 		}
@@ -102,7 +103,7 @@ func importFile(ctx context.Context, store domain.CourseStore, catalog *domain.C
 
 // AtStartup runs ImportDir when dir is set and logs the outcome. A missing user
 // or a failed import is logged and never stops the app.
-func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string) {
+func AtStartup(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string) {
 	if userID <= 0 {
 		if strings.TrimSpace(dir) == "" {
 			return
@@ -115,7 +116,7 @@ func AtStartup(ctx context.Context, store domain.CourseStore, catalog *domain.Ca
 
 // AtStartupFor imports for an account resolved by the caller. The English
 // development account can have ID zero, unlike a Telegram account.
-func AtStartupFor(ctx context.Context, store domain.CourseStore, catalog *domain.Catalog, userID int64, dir string, rules domain.LessonRules) {
+func AtStartupFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) {
 	if strings.TrimSpace(dir) == "" || userID < 0 {
 		return
 	}

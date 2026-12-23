@@ -6,32 +6,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // LessonWordQuestion asks for the course word that a meaning says. Options
 // are words from the same course.
 type LessonWordQuestion struct {
-	Word    domain.CourseWord
+	Word    course.Word
 	Prompt  string
 	Answer  string
 	Options []string
 }
 
 // LessonWordPicker asks the scheduler which course word to quiz next.
-func (s *Scheduler) LessonWordPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseWord] {
-	return poolPicker[domain.CourseWord](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, now)
+func (s *Scheduler) LessonWordPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Word] {
+	return poolPicker[course.Word](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, now)
 }
 
 // GenerateLessonWord builds a question for answer. The distractors come from
-// course, the words of the answer's own textbook: words from its lesson or
+// book, the words of the answer's own textbook: words from its lesson or
 // earlier first, then later ones. A word with the same meaning or spelling,
 // ignoring case, could be a right answer too and is left out. ok is false
 // when there are fewer than three usable distractors.
-func GenerateLessonWord(answer domain.CourseWord, course []domain.CourseWord) (LessonWordQuestion, bool) {
+func GenerateLessonWord(answer course.Word, book []course.Word) (LessonWordQuestion, bool) {
 	seen := map[string]bool{strings.ToLower(answer.Text): true}
 	var earlier, later []string
-	for _, w := range course {
+	for _, w := range book {
 		key := strings.ToLower(w.Text)
 		if seen[key] || w.Meaning == answer.Meaning || w.Course != answer.Course {
 			continue

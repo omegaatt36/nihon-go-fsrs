@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -246,13 +247,13 @@ func TestRolePlayUnknownCourse(t *testing.T) {
 }
 
 func TestCourseVocabulary(t *testing.T) {
-	c := domain.Course{CurrentLesson: 2, Lessons: []domain.CourseLesson{
-		{Number: 1, Entries: []domain.CourseEntry{{Word: "私", Reading: "わたし", ItemKey: "私\tわたし"}}},
+	c := course.Course{CurrentLesson: 2, Lessons: []course.Lesson{
+		{Number: 1, Entries: []course.Entry{{Word: "私", Reading: "わたし", ItemKey: "私\tわたし"}}},
 		{
-			Number: 2, Entries: []domain.CourseEntry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}, {Word: "ピアノ", Meaning: "鋼琴"}},
-			Examples: []domain.CourseExample{{Target: "私は学生です。"}},
+			Number: 2, Entries: []course.Entry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}, {Word: "ピアノ", Meaning: "鋼琴"}},
+			Examples: []course.Example{{Target: "私は学生です。"}},
 		},
-		{Number: 3, Entries: []domain.CourseEntry{{Word: "先生", Reading: "せんせい", ItemKey: "先生\tせんせい"}}},
+		{Number: 3, Entries: []course.Entry{{Word: "先生", Reading: "せんせい", ItemKey: "先生\tせんせい"}}},
 	}}
 	p := progress.Words{
 		Introduced: map[string]struct{}{"本\tほん": {}, "学生\tがくせい": {}},
@@ -272,7 +273,7 @@ func TestCourseVocabulary(t *testing.T) {
 
 // withDialogueCourse gives h a store holding one textbook whose reached
 // lesson has the dialogue lines, and returns the course's ID.
-func withDialogueCourse(t *testing.T, h *Handler, dialogue []domain.CourseLine) int64 {
+func withDialogueCourse(t *testing.T, h *Handler, dialogue []course.Line) int64 {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -280,9 +281,9 @@ func withDialogueCourse(t *testing.T, h *Handler, dialogue []domain.CourseLine) 
 	}
 	t.Cleanup(func() { store.Close() })
 	h.courses = store
-	c := domain.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []domain.CourseLesson{{
+	c := course.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []course.Lesson{{
 		Number:   1,
-		Entries:  []domain.CourseEntry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}},
+		Entries:  []course.Entry{{Word: "学生", Reading: "がくせい", ItemKey: "学生\tがくせい"}},
 		Dialogue: dialogue,
 	}}}
 	id, err := store.SaveCourse(context.Background(), 0, c, true)
@@ -294,7 +295,7 @@ func withDialogueCourse(t *testing.T, h *Handler, dialogue []domain.CourseLine) 
 
 func TestRolePlayLessonDialogueScene(t *testing.T) {
 	h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
-	id := withDialogueCourse(t, h, []domain.CourseLine{{Speaker: "A", Target: "学生ですか。"}, {Speaker: "B", Target: "はい、学生です。"}, {Target: "そうですか。"}})
+	id := withDialogueCourse(t, h, []course.Line{{Speaker: "A", Target: "学生ですか。"}, {Speaker: "B", Target: "はい、学生です。"}, {Target: "そうですか。"}})
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=lesson_dialogue", nil))
@@ -322,12 +323,12 @@ func TestRolePlayLessonDialogueScene(t *testing.T) {
 func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
 	tests := []struct {
 		name     string
-		dialogue []domain.CourseLine
+		dialogue []course.Line
 		course   bool
 		want     int
 	}{
 		{"without a textbook", nil, false, http.StatusBadRequest},
-		{"one line only", []domain.CourseLine{{Target: "こんにちは。"}}, true, http.StatusNotFound},
+		{"one line only", []course.Line{{Target: "こんにちは。"}}, true, http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

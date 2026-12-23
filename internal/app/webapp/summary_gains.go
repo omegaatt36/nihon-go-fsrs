@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -118,15 +119,15 @@ func (h *Handler) trackGains(ctx context.Context, userID int64, added []string) 
 
 	var out []trackGainView
 	if courses, err := h.loadCourses(ctx, userID); err == nil {
-		for _, s := range domain.GroupSeries(courses) {
+		for _, s := range course.GroupSeries(courses) {
 			c := s.Current()
 			lesson := c.Reached()
-			keys := c.CourseKeys(lesson.Number, true)
+			keys := c.Keys(lesson.Number, true, domain.CourseEntryKey)
 			learned, gained := count(keys)
 			if gained == 0 {
 				continue
 			}
-			_, volume := domain.SeriesOf(c)
+			_, volume := course.SeriesOf(c)
 			id := progress.CourseTrackID(c.ID)
 			if len(s.Volumes) > 1 {
 				id = progress.SeriesTrackID(s.Name)

@@ -5,34 +5,35 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // stubCourses serves a fixed list of courses for every learner.
 type stubCourses struct {
-	courses []domain.Course
+	courses []course.Course
 	err     error
 }
 
-func (s stubCourses) Courses(context.Context, int64) ([]domain.CourseSummary, error) {
+func (s stubCourses) Courses(context.Context, int64) ([]course.Summary, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
-	out := make([]domain.CourseSummary, 0, len(s.courses))
+	out := make([]course.Summary, 0, len(s.courses))
 	for _, c := range s.courses {
-		out = append(out, domain.CourseSummary{ID: c.ID, Title: c.Title})
+		out = append(out, course.Summary{ID: c.ID, Title: c.Title})
 	}
 	return out, nil
 }
 
-func (s stubCourses) Course(_ context.Context, _, id int64) (domain.Course, bool, error) {
+func (s stubCourses) Course(_ context.Context, _, id int64) (course.Course, bool, error) {
 	for _, c := range s.courses {
 		if c.ID == id {
 			return c, true, nil
 		}
 	}
-	return domain.Course{}, false, nil
+	return course.Course{}, false, nil
 }
 
 // stubPreferences serves a saved home focus.
@@ -91,14 +92,14 @@ func (s stubSchedule) IntroducedKeys(context.Context, int64, study.ItemKind) (ma
 
 func (s stubSchedule) MarksFor(context.Context, int64) map[string]string { return s.marks }
 
-// course builds a synthetic course whose lessons each teach the given words,
+// textbook builds a synthetic course whose lessons each teach the given words,
 // written as "kanji\tkana" keys.
-func course(id int64, title string, current int, lessons ...[]string) domain.Course {
-	c := domain.Course{ID: id, Title: title, CurrentLesson: current}
+func textbook(id int64, title string, current int, lessons ...[]string) course.Course {
+	c := course.Course{ID: id, Title: title, CurrentLesson: current}
 	for i, words := range lessons {
-		l := domain.CourseLesson{Number: i + 1, Title: "Lesson " + string(rune('A'+i))}
+		l := course.Lesson{Number: i + 1, Title: "Lesson " + string(rune('A'+i))}
 		for _, key := range words {
-			l.Entries = append(l.Entries, domain.CourseEntry{ItemKey: key})
+			l.Entries = append(l.Entries, course.Entry{ItemKey: key})
 		}
 		c.Lessons = append(c.Lessons, l)
 	}

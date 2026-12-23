@@ -4,14 +4,15 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func grammarFixture() domain.CourseGrammar {
-	c := domain.Course{ID: 3, Title: "Sample Japanese 1", Lessons: []domain.CourseLesson{{
+	c := course.Course{ID: 3, Title: "Sample Japanese 1", Lessons: []course.Lesson{{
 		Number: 2,
-		Examples: []domain.CourseExample{
+		Examples: []course.Example{
 			{Target: "これは机です。", Meaning: "這是桌子。"},
 			{Target: "それは本です。", Meaning: "那是書。"},
 			{Target: "あれは車です。", Meaning: "那是車子。"},

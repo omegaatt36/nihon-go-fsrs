@@ -4,15 +4,15 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 func TestGenerateLessonWord(t *testing.T) {
-	word := func(text, meaning string, course int64, lesson int) domain.CourseWord {
-		return domain.CourseWord{Text: text, Meaning: meaning, Course: course, Lesson: lesson}
+	word := func(text, meaning string, book int64, lesson int) course.Word {
+		return course.Word{Text: text, Meaning: meaning, Course: book, Lesson: lesson}
 	}
 	answer := word("teacher", "老師", 1, 1)
-	course := []domain.CourseWord{
+	book := []course.Word{
 		answer,
 		word("Teacher", "教師", 1, 1),
 		word("tutor", "老師", 1, 1),
@@ -21,7 +21,7 @@ func TestGenerateLessonWord(t *testing.T) {
 		word("coffee", "咖啡", 1, 2),
 		word("bread", "麵包", 2, 1),
 	}
-	q, ok := GenerateLessonWord(answer, course)
+	q, ok := GenerateLessonWord(answer, book)
 	if !ok {
 		t.Fatal("no question from four other words")
 	}
@@ -36,7 +36,7 @@ func TestGenerateLessonWord(t *testing.T) {
 	if !slices.Contains(q.Options, "coffee") {
 		t.Errorf("options %v lack the later lesson's word, the only one left to fill them", q.Options)
 	}
-	if _, ok := GenerateLessonWord(answer, course[:4]); ok {
+	if _, ok := GenerateLessonWord(answer, book[:4]); ok {
 		t.Error("a question from fewer than three usable words")
 	}
 }

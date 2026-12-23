@@ -3,6 +3,8 @@ package domain
 import (
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 func TestRolePlayScenariosAreComplete(t *testing.T) {
@@ -22,10 +24,10 @@ func TestRolePlayScenariosAreComplete(t *testing.T) {
 }
 
 func TestDialogueScenario(t *testing.T) {
-	if _, ok := DialogueScenario([]CourseLine{{Target: "こんにちは。"}}); ok {
+	if _, ok := DialogueScenario([]course.Line{{Target: "こんにちは。"}}); ok {
 		t.Error("a one-line dialogue made a scene")
 	}
-	s, ok := DialogueScenario([]CourseLine{{Speaker: "A", Target: "こんにちは。"}, {Speaker: "B", Target: "こんにちは。"}})
+	s, ok := DialogueScenario([]course.Line{{Speaker: "A", Target: "こんにちは。"}, {Speaker: "B", Target: "こんにちは。"}})
 	if !ok || s.ID != LessonDialogueScene || s.Partner == "" || s.Setting == "" || s.Goal == "" {
 		t.Errorf("DialogueScenario = %+v, %v, want a complete scene", s, ok)
 	}

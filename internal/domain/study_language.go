@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 // ReadingAid names how the app shows how target-language text is read.
@@ -34,7 +36,7 @@ type StudyLanguage struct {
 	SpeechVoice string
 	// CourseRules adds the language's own checks to course files; nil
 	// leaves only the checks every language shares.
-	CourseRules LessonRules
+	CourseRules course.LessonRules
 	// Tutor holds the AI features' instructions for each learner language.
 	Tutor map[string]TutorInstructions
 }

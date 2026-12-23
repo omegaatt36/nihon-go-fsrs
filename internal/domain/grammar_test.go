@@ -3,9 +3,11 @@ package domain
 import (
 	"slices"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-func loadSampleGrammar(t *testing.T) (Course, *GrammarCatalog) {
+func loadSampleGrammar(t *testing.T) (course.Course, *GrammarCatalog) {
 	t.Helper()
 	cat, err := NewGrammarCatalog(testSampleGrammarBook())
 	if err != nil {
@@ -65,7 +67,7 @@ func TestGrammarScopeAndLookup(t *testing.T) {
 	if p, ok := cat.PointByKey("sample-03-koko"); !ok || p.Lesson != 3 {
 		t.Errorf("PointByKey = %v, %v", p.Key, ok)
 	}
-	if got := cat.CourseGrammar(Course{Title: "another book"}, 3, false); got != nil {
+	if got := cat.CourseGrammar(course.Course{Title: "another book"}, 3, false); got != nil {
 		t.Errorf("another book has grammar %v", got)
 	}
 	if cat.PointsFor("SampleJapanese1") == nil {

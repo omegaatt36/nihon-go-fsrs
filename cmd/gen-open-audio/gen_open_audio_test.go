@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 )
@@ -362,43 +363,43 @@ func buildSyntheticWorkspace(t *testing.T) (dataDir, coursesDir string) {
 
 	// Course directory has BOTH a whole-book file and a single-lesson file for Lesson 1
 	// to verify (book, lesson) deduplication never double-counts.
-	bookAll := domain.CourseFile{
+	bookAll := course.File{
 		Book: "Open Sample 1",
-		Lessons: []domain.CourseFileLesson{
+		Lessons: []course.FileLesson{
 			{
 				Lesson: 1,
 				Title:  "L1",
-				Words: []domain.CourseFileWord{
-					{JA: "花", Kana: "はな", ZH: "花", POS: "名詞"},
-					{JA: "教えます", Kana: "おしえます", ZH: "教", POS: "動詞II"},
-					{JA: "独自語", Kana: "どくじご", ZH: "獨創詞", POS: "名詞"},
+				Words: []course.FileWord{
+					{Target: "花", Reading: "はな", Meaning: "花", POS: "名詞"},
+					{Target: "教えます", Reading: "おしえます", Meaning: "教", POS: "動詞II"},
+					{Target: "独自語", Reading: "どくじご", Meaning: "獨創詞", POS: "名詞"},
 				},
-				Examples: []domain.CourseFileExample{
-					{JA: "花が咲きます。", ZH: "花開了。"},
-					{JA: "独自語の例文です。", ZH: "獨創詞的例句。"},
+				Examples: []course.FileExample{
+					{Target: "花が咲きます。", Meaning: "花開了。"},
+					{Target: "独自語の例文です。", Meaning: "獨創詞的例句。"},
 				},
 			},
 			{
 				Lesson: 7,
 				Title:  "L7",
-				Words: []domain.CourseFileWord{
-					{JA: "七課語", Kana: "ななかご", ZH: "第七課詞", POS: "名詞"},
+				Words: []course.FileWord{
+					{Target: "七課語", Reading: "ななかご", Meaning: "第七課詞", POS: "名詞"},
 				},
 			},
 		},
 	}
-	lesson1 := domain.CourseFileLesson{
+	lesson1 := course.FileLesson{
 		Book:   "Open Sample 1",
 		Lesson: 1,
 		Title:  "L1",
-		Words: []domain.CourseFileWord{
-			{JA: "花", Kana: "はな", ZH: "花", POS: "名詞"},
-			{JA: "教えます", Kana: "おしえます", ZH: "教", POS: "動詞II"},
-			{JA: "独自語", Kana: "どくじご", ZH: "獨創詞", POS: "名詞"},
+		Words: []course.FileWord{
+			{Target: "花", Reading: "はな", Meaning: "花", POS: "名詞"},
+			{Target: "教えます", Reading: "おしえます", Meaning: "教", POS: "動詞II"},
+			{Target: "独自語", Reading: "どくじご", Meaning: "獨創詞", POS: "名詞"},
 		},
-		Examples: []domain.CourseFileExample{
-			{JA: "花が咲きます。", ZH: "花開了。"},
-			{JA: "独自語の例文です。", ZH: "獨創詞的例句。"},
+		Examples: []course.FileExample{
+			{Target: "花が咲きます。", Meaning: "花開了。"},
+			{Target: "独自語の例文です。", Meaning: "獨創詞的例句。"},
 		},
 	}
 	writeJSONFixture(t, filepath.Join(coursesDir, "book1-all.json"), bookAll)
