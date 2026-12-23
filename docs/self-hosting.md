@@ -246,7 +246,8 @@ server makes its own key on first start and keeps it in the database, so a
 restored backup keeps every device subscribed. It has to reach the browser
 makers' push services on the internet. A learner gets a
 reminder only after turning reminders on in the app's settings, and only if
-the allowlist admits them.
+the allowlist admits them. To see whether a device gets them, [send a test
+notification](troubleshooting.md#check-that-notifications-work).
 
 ## Behind a reverse proxy
 
@@ -291,8 +292,9 @@ per-learner daily quota, and `0` turns a feature off. See
 docker compose pull && docker compose up -d
 ```
 
-`docker compose logs --tail=20` shows whether it started. The database is
-updated at the first start of a new version.
+`docker compose logs --tail=20` shows whether it started, and
+[Troubleshooting](troubleshooting.md#the-server-does-not-start) says what to do
+if it did not. The database is updated at the first start of a new version.
 
 `compose.yaml` takes the newest release, but only when you run `pull`. To stay
 on one version, set it in `.env`, for example `NIHON_GO_VERSION=v0.1.18`.

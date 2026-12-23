@@ -66,3 +66,4 @@ task run-web-clean                           # 清空資料庫重新開始
 - [匯入課本](courses.md)，讓首頁跟著你上到的那一課。
 - 用自己的 Gemini API 金鑰[開啟 AI 功能](features.md#ai-功能)。
 - [架到伺服器上](self-hosting.md)，在手機上使用，或和其他人一起用。
+- 有東西不能用時，[查查看你看到的訊息](troubleshooting.md)。
