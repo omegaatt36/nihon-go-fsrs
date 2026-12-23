@@ -122,7 +122,7 @@ func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID
 
 	pick := h.scheduler.OrderPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.FocusOrderPicker(focus)
+		pick = practice.Focus[domain.CourseOrder](focus)
 		if !scoped {
 			pool = sentences.ordersAll()
 		}
@@ -134,7 +134,7 @@ func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID
 	h.renderOrderQuestion(w, r, userID, pool, pick, orderNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.OrderPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.PickFunc[domain.CourseOrder], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -235,7 +235,7 @@ var orderDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderOrderQuestion(w, r, userID, sentences.ordersAll(), practice.FocusOrderPicker(due.ItemKey), nextHref, queue)
+		h.renderOrderQuestion(w, r, userID, sentences.ordersAll(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)

@@ -19,23 +19,6 @@ type ParticleQuestion struct {
 	Accepted []string
 }
 
-// ParticlePickFunc selects, from Generate's filtered pool, the index that becomes
-// the correct answer (see Scheduler.ParticlePicker). Out of range falls back to random.
-type ParticlePickFunc func(pool []domain.ParticleSentence) (int, error)
-
-// FocusParticlePicker returns a ParticlePickFunc selecting the sentence whose
-// ItemKey equals key, falling back to random when absent. Used by retry links.
-func FocusParticlePicker(key string) ParticlePickFunc {
-	return func(pool []domain.ParticleSentence) (int, error) {
-		for i, s := range pool {
-			if s.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // ParticleQuiz generates four-choice particle fill-in-the-blank questions from the generated sentence table.
 // It also holds the vocabulary table, so Sentence.Key resolves to its source word without caller wiring.
 type ParticleQuiz struct {
@@ -61,7 +44,7 @@ func NewParticleQuiz(sentences []domain.ParticleSentence, words []domain.Word) *
 
 // Generate returns one randomized particle question for the requested JLPT set, with the SetAllWords
 // fallback and sub-four pool widening the other quizzes use. Options come from domain.ParticleOptions minus the answer.
-func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...ParticlePickFunc) ParticleQuestion {
+func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...PickFunc[domain.ParticleSentence]) ParticleQuestion {
 	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(set, false, pick...)
 	return question
@@ -69,11 +52,11 @@ func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...ParticlePickFunc) Pa
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick ParticlePickFunc) (ParticleQuestion, bool, error) {
+func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...ParticlePickFunc) (ParticleQuestion, bool, error) {
+func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}

@@ -175,7 +175,7 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 
 	pick := h.scheduler.GrammarPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.FocusGrammarPicker(focus)
+		pick = practice.Focus[domain.CourseGrammar](focus)
 		if !scoped {
 			pool = sentences.grammarAll()
 		}
@@ -187,7 +187,7 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 	h.renderGrammarQuestion(w, r, userID, pool, pick, grammarNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.GrammarPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -344,7 +344,7 @@ var grammarDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.FocusGrammarPicker(due.ItemKey), nextHref, queue)
+		h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)

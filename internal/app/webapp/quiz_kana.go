@@ -177,7 +177,7 @@ func (h *Handler) handleKanaQuiz(w http.ResponseWriter, r *http.Request, userID 
 	pick := h.scheduler.KanaPicker(r.Context(), userID, direction, time.Now(), mode)
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// /ui/review retry links target one missed item.
-		pick = practice.FocusPicker(focus)
+		pick = practice.Focus[domain.Kana](focus)
 	}
 	q, ok, err := h.quiz.GeneratePlanned(mode, direction, set, pick)
 	if err != nil {
@@ -282,7 +282,7 @@ func kanaAskable(d practice.DueItem) (bool, error) {
 
 func (h *Handler) askKana(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 	mode, direction := domain.ParseKanaProgressDirection(due.Direction)
-	q := h.quiz.Generate(mode, direction, domain.SetAll, practice.FocusPicker(due.ItemKey))
+	q := h.quiz.Generate(mode, direction, domain.SetAll, practice.Focus[domain.Kana](due.ItemKey))
 	tmpl := "quiz"
 	if h.loadDrillInputs(r, userID).typed(domain.ItemKana, due.Direction) && q.Direction != domain.DirectionWriting {
 		tmpl = "type_kana"

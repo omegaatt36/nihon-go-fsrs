@@ -59,6 +59,15 @@ type spellingItem string
 
 func (i spellingItem) ItemKey() string { return string(i) }
 
+func TestFocusFindsTheKey(t *testing.T) {
+	pool := []spellingItem{"harbor", "island"}
+	for key, want := range map[string]int{"island": 1, "river": -1} {
+		if got := pickIndex(t, Focus[spellingItem](key), pool); got != want {
+			t.Errorf("Focus(%q) = %d, want %d", key, got, want)
+		}
+	}
+}
+
 func TestPoolPickerWithSpellingItems(t *testing.T) {
 	repo := &stubProgressRepository{}
 	pick := poolPicker[spellingItem](t.Context(), NewScheduler(repo), 1, "spelling", "dictation", time.Now())
@@ -88,7 +97,7 @@ func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 	s := NewScheduler(&stubProgressRepository{seenErr: want})
 	ctx, now := t.Context(), time.Now()
 	words := NewWordQuiz(testutil.Words())
-	byShape := func(d domain.WordDirection) WordPickFunc { return s.WordPicker(ctx, 1, d, now) }
+	byShape := func(d domain.WordDirection) PickFunc[domain.Word] { return s.WordPicker(ctx, 1, d, now) }
 	tests := []struct {
 		name     string
 		generate func() (bool, error)

@@ -31,16 +31,3 @@ func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
 		t.Error("a single chunk cannot be shuffled")
 	}
 }
-
-func TestFocusOrderPicker(t *testing.T) {
-	pool := []domain.CourseOrder{
-		{CourseSentence: domain.CourseSentence{Target: "a"}},
-		{CourseSentence: domain.CourseSentence{Target: "b"}},
-	}
-	if got := pickIndex(t, FocusOrderPicker("b"), pool); got != 1 {
-		t.Errorf("picked %d, want 1", got)
-	}
-	if got := pickIndex(t, FocusOrderPicker("c"), pool); got != -1 {
-		t.Errorf("picked %d for a missing key, want -1", got)
-	}
-}

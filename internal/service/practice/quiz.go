@@ -31,23 +31,6 @@ type Quiz struct {
 	kanaAudio map[string]string
 }
 
-// CorrectPickFunc selects, from Generate's filtered pool, the index that becomes the
-// correct answer (the hook scheduling biases through). Out of range falls back to random.
-type CorrectPickFunc func(pool []domain.Kana) (int, error)
-
-// FocusPicker returns a CorrectPickFunc selecting the item whose ItemKey equals
-// key, falling back to random when absent. Used by /ui/review's retry links.
-func FocusPicker(key string) CorrectPickFunc {
-	return func(pool []domain.Kana) (int, error) {
-		for i, k := range pool {
-			if k.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // NewQuiz builds a Quiz over the given kana set and optional hiragana-to-clip
 // audio map. The slice order is the teaching order: the scheduler introduces new
 // kana from its front. It panics below four kana that hiragana questions can
@@ -79,7 +62,7 @@ func (q *Quiz) kanaAudioFile(hiragana string) string {
 
 // Generate returns one randomized question for the requested mode, direction, and set. Invalid values fall back to
 // safe defaults, and a sub-four pool widens to SetAll so practice never dead-ends. Optional pick pins the correct answer.
-func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...CorrectPickFunc) Question {
+func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...PickFunc[domain.Kana]) Question {
 	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(mode, direction, set, false, pick...)
 	return question
@@ -87,11 +70,11 @@ func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick CorrectPickFunc) (Question, bool, error) {
+func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick PickFunc[domain.Kana]) (Question, bool, error) {
 	return q.generate(mode, direction, set, true, pick)
 }
 
-func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...CorrectPickFunc) (Question, bool, error) {
+func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...PickFunc[domain.Kana]) (Question, bool, error) {
 	if !mode.Valid() {
 		mode = domain.ModeHiragana
 	}

@@ -21,23 +21,6 @@ type ClozeQuestion struct {
 	Accepted []string
 }
 
-// ClozePickFunc selects, from Generate's filtered pool, the index that becomes
-// the correct answer (see Scheduler.ClozePicker). Out of range falls back to random.
-type ClozePickFunc func(pool []domain.ClozeSentence) (int, error)
-
-// FocusClozePicker returns a ClozePickFunc selecting the sentence whose
-// ItemKey equals key, falling back to random when absent. Used by retry links.
-func FocusClozePicker(key string) ClozePickFunc {
-	return func(pool []domain.ClozeSentence) (int, error) {
-		for i, s := range pool {
-			if s.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // ClozeQuiz generates four-choice example-sentence cloze questions from the
 // generated sentence table. It also holds the vocabulary table so Sentence.Key
 // resolves to its source word and distractors come from real headwords.
@@ -87,7 +70,7 @@ func NewClozeQuiz(sentences []domain.ClozeSentence, words []domain.Word) *ClozeQ
 // fallback and sub-four pool widening the other quizzes use. Distractors are
 // same-level headwords rendered in the blanked form's script, biased toward
 // readings within one mora of the answer's (see similarClozeForms).
-func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...ClozePickFunc) ClozeQuestion {
+func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...PickFunc[domain.ClozeSentence]) ClozeQuestion {
 	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(set, false, pick...)
 	return question
@@ -95,11 +78,11 @@ func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...ClozePickFunc) ClozeQue
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick ClozePickFunc) (ClozeQuestion, bool, error) {
+func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...ClozePickFunc) (ClozeQuestion, bool, error) {
+func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}

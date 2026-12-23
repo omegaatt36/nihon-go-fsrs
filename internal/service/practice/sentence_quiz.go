@@ -21,25 +21,8 @@ type SentenceQuestion struct {
 	Options  []string
 }
 
-// SentencePickFunc selects, from the pool, the index of the sentence to ask.
-// Out of range means nothing is eligible.
-type SentencePickFunc func(pool []domain.CourseSentence) (int, error)
-
-// FocusSentencePicker selects the sentence whose ItemKey equals key. Used by
-// retry links and the review queue.
-func FocusSentencePicker(key string) SentencePickFunc {
-	return func(pool []domain.CourseSentence) (int, error) {
-		for i, s := range pool {
-			if s.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // SentencePicker asks the scheduler which sentence to quiz next.
-func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) SentencePickFunc {
+func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseSentence] {
 	return poolPicker[domain.CourseSentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
 }
 

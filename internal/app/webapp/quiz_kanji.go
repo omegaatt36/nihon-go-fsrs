@@ -140,7 +140,7 @@ func (h *Handler) handleKanjiQuiz(w http.ResponseWriter, r *http.Request, userID
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// A retry link names its kanji; widen to every level so it is always found.
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
-		pick = practice.FocusKanjiPicker(focus)
+		pick = practice.Focus[domain.Kanji](focus)
 	} else if scope, ok := h.textbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
 		// A textbook focus drills the kanji its words have taught, at any level.
 		poolSet = domain.SetAllWords
@@ -272,7 +272,7 @@ func (h *Handler) askKanji(w http.ResponseWriter, r *http.Request, _ int64, due 
 		renderError(w, r, http.StatusNotImplemented, "kanji quiz not configured")
 		return
 	}
-	kq, ok, err := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.FocusKanjiPicker(due.ItemKey))
+	kq, ok, err := h.kanjiQuiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.Focus[domain.Kanji](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (kanji)", "item_key", due.ItemKey, "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

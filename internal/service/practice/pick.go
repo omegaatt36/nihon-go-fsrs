@@ -1,0 +1,64 @@
+package practice
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+)
+
+// PickFunc selects, from a question engine's filtered pool, the index of the
+// item to ask. Out of range means it found nothing: GeneratePlanned then has
+// no question, while Generate falls back to a random one.
+type PickFunc[T any] func(pool []T) (int, error)
+
+type keyed interface{ ItemKey() string }
+
+// Focus selects the item whose ItemKey equals key. Retry links, which name one
+// missed item, and the review queue use it.
+func Focus[T keyed](key string) PickFunc[T] {
+	return func(pool []T) (int, error) {
+		return slices.IndexFunc(pool, func(item T) bool { return item.ItemKey() == key }), nil
+	}
+}
+
+// poolPicker asks the scheduler which item of the pool to quiz next.
+func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
+	return func(pool []T) (int, error) {
+		keys := make([]string, len(pool))
+		for i, item := range pool {
+			keys[i] = item.ItemKey()
+		}
+		key, err := s.NextKey(ctx, userID, kind, direction, keys, now)
+		if err != nil || key == "" {
+			return -1, err
+		}
+		return slices.Index(keys, key), nil
+	}
+}
+
+// ScopedPick narrows the pool a picker chooses from to the items keep
+// accepts, so a drill keeps to the textbook while distractors still come from
+// the whole pool. A pool with none of them is left whole, so the drill still
+// runs before the book has taught any.
+func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
+	return func(pool []T) (int, error) {
+		var index []int
+		var kept []T
+		for i, item := range pool {
+			if keep(item) {
+				index = append(index, i)
+				kept = append(kept, item)
+			}
+		}
+		if len(kept) == 0 {
+			return pick(pool)
+		}
+		j, err := pick(kept)
+		if err != nil || j < 0 || j >= len(kept) {
+			return -1, err
+		}
+		return index[j], nil
+	}
+}

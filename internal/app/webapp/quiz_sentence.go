@@ -198,7 +198,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 
 	pick := h.scheduler.SentencePicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.FocusSentencePicker(focus)
+		pick = practice.Focus[domain.CourseSentence](focus)
 		if !scoped {
 			pool = sentences.all()
 		}
@@ -210,7 +210,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 	h.renderSentenceQuestion(w, r, userID, sentences, pool, pick, sentenceNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, pick practice.SentencePickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, pick practice.PickFunc[domain.CourseSentence], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -309,7 +309,7 @@ var sentenceDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), practice.FocusSentencePicker(due.ItemKey), nextHref, queue)
+		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), practice.Focus[domain.CourseSentence](due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)

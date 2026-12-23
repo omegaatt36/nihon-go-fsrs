@@ -76,7 +76,7 @@ func (h *Handler) handleCounterQuiz(w http.ResponseWriter, r *http.Request, user
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// A retry link names its item; widen to every group so it is always found.
 		group = domain.CounterAllGroups
-		pick = practice.FocusCounterPicker(focus)
+		pick = practice.Focus[domain.CounterItem](focus)
 	}
 	q, ok, err := practice.GenerateCounter(group, pick)
 	if err != nil {
@@ -162,7 +162,7 @@ var counterDrill = drill{
 }
 
 func (h *Handler) askCounter(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	cq, ok, err := practice.GenerateCounter(domain.CounterAllGroups, practice.FocusCounterPicker(due.ItemKey))
+	cq, ok, err := practice.GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (counter)", "item_key", due.ItemKey, "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

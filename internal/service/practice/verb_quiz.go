@@ -53,7 +53,7 @@ func (q *VerbQuiz) classify(w domain.Word) domain.VerbClass {
 
 // Generate returns one randomized conjugation question for the requested form and set, mirroring the other
 // quizzes' fallbacks. Each distractor applies a wrong conjugation to the selected verb.
-func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...WordPickFunc) VerbQuestion {
+func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...PickFunc[domain.Word]) VerbQuestion {
 	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
@@ -61,11 +61,11 @@ func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...Wo
 
 // GeneratePlanned requires the picker to select an eligible answer: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick WordPickFunc) (VerbQuestion, bool, error) {
+func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick PickFunc[domain.Word]) (VerbQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (VerbQuestion, bool, error) {
+func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...PickFunc[domain.Word]) (VerbQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords

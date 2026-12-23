@@ -36,7 +36,7 @@ func (h *Handler) handleParticleQuiz(w http.ResponseWriter, r *http.Request, use
 
 	pick := h.scheduler.ParticlePicker(r.Context(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.FocusParticlePicker(focus)
+		pick = practice.Focus[domain.ParticleSentence](focus)
 	}
 	q, ok, err := h.particleQuiz.GeneratePlanned(set, pick)
 	if err != nil {
@@ -164,7 +164,7 @@ func (h *Handler) askParticle(w http.ResponseWriter, r *http.Request, _ int64, d
 		renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
 		return
 	}
-	pq := h.particleQuiz.Generate(domain.SetAllWords, practice.FocusParticlePicker(due.ItemKey))
+	pq := h.particleQuiz.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence](due.ItemKey))
 	if err := h.render(w, r, "particle_quiz", particleQuizView{
 		Set:          pq.Set,
 		Prompt:       pq.Prompt,

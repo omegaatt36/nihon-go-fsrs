@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
-	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -267,10 +266,10 @@ func (s *Scheduler) PurgeGuestProgress(ctx context.Context, before time.Time) er
 	return s.repo.DeleteGuestProgressBefore(ctx, before)
 }
 
-// KanaPicker returns a CorrectPickFunc asking the scheduler which kana to
+// KanaPicker returns a PickFunc asking the scheduler which kana to
 // quiz next, for Quiz.Generate's optional picker argument. The pool's order is
 // the teaching order new kana are introduced in (see NewQuiz).
-func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction domain.Direction, now time.Time, modes ...domain.Mode) CorrectPickFunc {
+func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction domain.Direction, now time.Time, modes ...domain.Mode) PickFunc[domain.Kana] {
 	mode := domain.ModeHiragana
 	if len(modes) > 0 {
 		mode = modes[0]
@@ -278,48 +277,34 @@ func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction doma
 	return poolPicker[domain.Kana](ctx, s, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), now)
 }
 
-// WordPicker returns a WordPickFunc asking the scheduler which word to quiz next,
+// WordPicker returns a PickFunc asking the scheduler which word to quiz next,
 // for WordQuiz.Generate's picker argument, scoped like KanaPicker's direction.
-func (s *Scheduler) WordPicker(ctx context.Context, userID int64, direction domain.WordDirection, now time.Time) WordPickFunc {
+func (s *Scheduler) WordPicker(ctx context.Context, userID int64, direction domain.WordDirection, now time.Time) PickFunc[domain.Word] {
 	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVocab, string(direction), now)
 }
 
-// VerbPicker returns a WordPickFunc asking the scheduler which verb to quiz next, for VerbQuiz.Generate.
-// It reuses WordPickFunc (same []domain.Word pool) and threads domain.ItemVerb, so verb progress keeps separate boxes.
-func (s *Scheduler) VerbPicker(ctx context.Context, userID int64, form domain.VerbForm, now time.Time) WordPickFunc {
+// VerbPicker returns a PickFunc asking the scheduler which verb to quiz next, for VerbQuiz.Generate.
+// Its cards are domain.ItemVerb, so verb progress keeps separate boxes from vocabulary.
+func (s *Scheduler) VerbPicker(ctx context.Context, userID int64, form domain.VerbForm, now time.Time) PickFunc[domain.Word] {
 	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVerb, string(form), now)
 }
 
-// AdjectivePicker returns a WordPickFunc asking the scheduler which adjective to quiz next, for
+// AdjectivePicker returns a PickFunc asking the scheduler which adjective to quiz next, for
 // AdjectiveQuiz.Generate. Each form is its own direction under domain.ItemAdjective.
-func (s *Scheduler) AdjectivePicker(ctx context.Context, userID int64, form domain.AdjForm, now time.Time) WordPickFunc {
+func (s *Scheduler) AdjectivePicker(ctx context.Context, userID int64, form domain.AdjForm, now time.Time) PickFunc[domain.Word] {
 	return poolPicker[domain.Word](ctx, s, userID, domain.ItemAdjective, string(form), now)
 }
 
-// ParticlePicker returns a ParticlePickFunc asking the scheduler which sentence to quiz next, for ParticleQuiz.Generate.
+// ParticlePicker returns a PickFunc asking the scheduler which sentence to quiz next, for ParticleQuiz.Generate.
 // The drill has a single direction, so there is no direction axis here.
-func (s *Scheduler) ParticlePicker(ctx context.Context, userID int64, now time.Time) ParticlePickFunc {
+func (s *Scheduler) ParticlePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.ParticleSentence] {
 	return poolPicker[domain.ParticleSentence](ctx, s, userID, domain.ItemParticle, domain.ParticleFill, now)
 }
 
-// ClozePicker returns a ClozePickFunc asking the scheduler which sentence to quiz next, for ClozeQuiz.Generate.
+// ClozePicker returns a PickFunc asking the scheduler which sentence to quiz next, for ClozeQuiz.Generate.
 // The drill has a single direction, like the particle drill.
-func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time) ClozePickFunc {
+func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.ClozeSentence] {
 	return poolPicker[domain.ClozeSentence](ctx, s, userID, domain.ItemCloze, domain.ClozeFill, now)
-}
-
-func poolPicker[T interface{ ItemKey() string }](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) func([]T) (int, error) {
-	return func(pool []T) (int, error) {
-		keys := make([]string, len(pool))
-		for i, item := range pool {
-			keys[i] = item.ItemKey()
-		}
-		key, err := s.NextKey(ctx, userID, kind, direction, keys, now)
-		if err != nil || key == "" {
-			return -1, err
-		}
-		return slices.Index(keys, key), nil
-	}
 }
 
 // VocabFilter returns a WordFilter dropping known-marked vocab words, mirroring

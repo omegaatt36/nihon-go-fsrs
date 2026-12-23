@@ -116,12 +116,12 @@ func TestParticleQuizFocusPicker(t *testing.T) {
 	q := NewParticleQuiz(testParticleSentences(), testParticleWords())
 	want := testParticleSentences()[6].ItemKey()
 	for range 50 {
-		question := q.Generate(domain.SetAllWords, FocusParticlePicker(want))
+		question := q.Generate(domain.SetAllWords, Focus[domain.ParticleSentence](want))
 		if question.Sentence.ItemKey() != want {
 			t.Fatalf("focus pick ignored: got key %q, want %q", question.Sentence.ItemKey(), want)
 		}
 	}
-	question := q.Generate(domain.SetAllWords, FocusParticlePicker("no\tsuch"))
+	question := q.Generate(domain.SetAllWords, Focus[domain.ParticleSentence]("no\tsuch"))
 	if question.Sentence.ItemKey() == "" {
 		t.Fatal("fallback focus pick produced empty key")
 	}
