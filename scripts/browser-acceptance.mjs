@@ -1064,13 +1064,17 @@ try {
   const englishOrigin = `http://127.0.0.1:${englishPort}`;
   englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${englishOrigin}/ui/health`)).ok; } catch { return false; } }, 'the English app did not start');
-  await send('Page.navigate', { url: `${englishOrigin}/ui/params?kind=irregular_past` });
+  await send('Page.navigate', { url: `${englishOrigin}/ui/` });
   await until(() => evaluate(`location.origin === ${JSON.stringify(englishOrigin)}`), 'the English app did not open');
   await evaluate('sessionStorage.localAccount = "1"');
   await reload();
   await clickText('開始學習');
+  const ownDrill = `[...document.querySelectorAll('.drill')].find(e => e.textContent.includes('不規則動詞過去式'))`;
+  await until(() => evaluate(`!!${ownDrill}`), 'home did not list the drill the app brought');
+  assert.equal(await evaluate(`${ownDrill}.querySelector('.badge').textContent`), '過');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English home overflow');
+  await evaluate(`${ownDrill}.querySelector('.drill-gear').click()`);
   await waitText('選出這個動詞的過去式。');
-  assert.equal(await evaluate('document.querySelector("h2").textContent'), '不規則動詞過去式');
   await click('.btn.primary.start');
   await waitText('新題目');
   await clickText('記住了，考考我');
@@ -1079,10 +1083,7 @@ try {
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'app drill question overflow');
   await click('.opt');
   await until(() => evaluate('!!document.querySelector(".compare .reading")'), 'the answer should show its pronunciation');
-  await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
-  await until(() => evaluate(`[...document.querySelectorAll('.drill')].some(e => e.textContent.includes('不規則動詞過去式') && e.querySelector('.badge').textContent === '過')`), 'home did not list the drill the app brought');
-  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English home overflow');
-  console.log('PASS a drill the English app brings itself, from its settings to home');
+  console.log('PASS a drill the English app brings itself, from home to an answer');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
