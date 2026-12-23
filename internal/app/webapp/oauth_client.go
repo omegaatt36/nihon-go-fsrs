@@ -6,15 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
 )
 
 const (
@@ -213,21 +213,12 @@ func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error
 // redirects and connects only to public addresses, so a client ID cannot
 // make the server reach into its own network.
 func fetchClientMetadata(ctx context.Context, rawURL string) ([]byte, error) {
-	dialer := &net.Dialer{Timeout: 3 * time.Second, Control: publicAddressOnly}
-	client := &http.Client{
-		Timeout: 5 * time.Second,
-		Transport: &http.Transport{
-			DialContext:         dialer.DialContext,
-			TLSHandshakeTimeout: 3 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := client.Do(req)
+	resp, err := publicnet.NewClient(5 * time.Second).Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -243,22 +234,4 @@ func fetchClientMetadata(ctx context.Context, rawURL string) ([]byte, error) {
 		return nil, errors.New("metadata document too large")
 	}
 	return body, nil
-}
-
-// sharedAddressSpace is carrier-grade NAT (RFC 6598), which overlay networks
-// such as Tailscale use for private hosts.
-var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
-
-// publicAddressOnly refuses connections to loopback, private, link-local,
-// shared and other non-public addresses.
-func publicAddressOnly(_, address string, _ syscall.RawConn) error {
-	ap, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return err
-	}
-	addr := ap.Addr().Unmap()
-	if !addr.IsGlobalUnicast() || addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() || sharedAddressSpace.Contains(addr) {
-		return fmt.Errorf("refusing to connect to non-public address %s", addr)
-	}
-	return nil
 }
