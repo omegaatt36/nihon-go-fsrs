@@ -34,9 +34,6 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
 		Sessions:      NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey:  "secret-key",
-		AIUsage:       usage,
-		AIDailyLimits: map[domain.AIFeature]int{domain.AIExplain: limit},
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -44,8 +41,7 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
 	gemini := newFakeGemini(t, status, explainReply)
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
+	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIExplain: limit})
 	return h, gemini, usage
 }
 

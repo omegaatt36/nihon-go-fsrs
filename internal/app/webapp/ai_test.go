@@ -12,6 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 // fakeAIUsage is an in-memory domain.AIUsageStore keyed like the SQLite table.
@@ -71,17 +72,26 @@ func (f *fakeAIUsage) total(feature domain.AIFeature) int {
 	return n
 }
 
+// testAI answers every model request with gemini.
+func testAI(t *testing.T, gemini *fakeGemini, usage domain.AIUsageStore, limits map[domain.AIFeature]int) *ai.Service {
+	t.Helper()
+	service, err := ai.New(ai.Options{
+		APIKey: "secret-key", LiveModel: "live-model", Usage: usage, DailyLimits: limits, Transport: gemini.transport,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
 const heardReply = `{"candidates":[{"content":{"parts":[{"text":"{\"heard\":\"なに\"}"}]}}]}`
 
 func newPronounceQuotaHandler(t *testing.T, status, limit int) (*Handler, *fakeAIUsage) {
 	t.Helper()
 	gemini := newFakeGemini(t, status, heardReply)
 	h := newLiveTestHandler(t, true, "", gemini)
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
 	usage := newFakeAIUsage()
-	h.aiUsage = usage
-	h.aiLimits = map[domain.AIFeature]int{domain.AIPronounce: limit}
+	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIPronounce: limit})
 	return h, usage
 }
 
@@ -132,9 +142,10 @@ func TestAIDailyLimitZeroTurnsFeatureOff(t *testing.T) {
 
 func TestLiveDailyLimit(t *testing.T) {
 	t.Run("counts a learner's session", func(t *testing.T) {
-		h := newLiveTestHandler(t, false, "7", newFakeGemini(t, http.StatusOK, `{"name":"t"}`))
+		gemini := newFakeGemini(t, http.StatusOK, `{"name":"t"}`)
+		h := newLiveTestHandler(t, false, "7", gemini)
 		usage := newFakeAIUsage()
-		h.aiUsage = usage
+		h.ai = testAI(t, gemini, usage, nil)
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusOK {
 			t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 		}
@@ -143,10 +154,12 @@ func TestLiveDailyLimit(t *testing.T) {
 		}
 	})
 	t.Run("refuses once used up", func(t *testing.T) {
-		h := newLiveTestHandler(t, false, "7", newFakeGemini(t, http.StatusOK, `{"name":"t"}`))
-		h.aiLimits = map[domain.AIFeature]int{domain.AILive: 1}
+		gemini := newFakeGemini(t, http.StatusOK, `{"name":"t"}`)
+		h := newLiveTestHandler(t, false, "7", gemini)
+		usage := newFakeAIUsage()
+		h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AILive: 1})
 		day := time.Now().Format(time.DateOnly)
-		if ok, _ := h.aiUsage.ReserveAIUse(context.Background(), 7, domain.AILive, day, 1); !ok {
+		if ok, _ := usage.ReserveAIUse(context.Background(), 7, domain.AILive, day, 1); !ok {
 			t.Fatal("seed reservation refused")
 		}
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusTooManyRequests {
@@ -154,9 +167,10 @@ func TestLiveDailyLimit(t *testing.T) {
 		}
 	})
 	t.Run("returns the session when minting fails", func(t *testing.T) {
-		h := newLiveTestHandler(t, false, "7", newFakeGemini(t, http.StatusInternalServerError, `{}`))
+		gemini := newFakeGemini(t, http.StatusInternalServerError, `{}`)
+		h := newLiveTestHandler(t, false, "7", gemini)
 		usage := newFakeAIUsage()
-		h.aiUsage = usage
+		h.ai = testAI(t, gemini, usage, nil)
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusBadGateway {
 			t.Fatalf("status %d, want 502", rec.Code)
 		}
@@ -165,10 +179,11 @@ func TestLiveDailyLimit(t *testing.T) {
 		}
 	})
 	t.Run("admin is exempt", func(t *testing.T) {
-		h := newLiveTestHandler(t, false, "", newFakeGemini(t, http.StatusOK, `{"name":"t"}`))
+		gemini := newFakeGemini(t, http.StatusOK, `{"name":"t"}`)
+		h := newLiveTestHandler(t, false, "", gemini)
 		h.adminID = 42
 		usage := newFakeAIUsage()
-		h.aiUsage = usage
+		h.ai = testAI(t, gemini, usage, nil)
 		if rec := postLiveToken(h, 42); rec.Code != http.StatusOK || len(usage.days) != 0 {
 			t.Errorf("status %d, reservations %d; want 200 and none", rec.Code, len(usage.days))
 		}
@@ -185,43 +200,5 @@ func TestAIQuotaDayFollowsLearnerZone(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	if got := h.learnerNow(req, 5, now).Format(time.DateOnly); got != "2026-12-16" {
 		t.Errorf("learner day = %s, want 2026-12-16", got)
-	}
-}
-
-func TestNewHandlerAIConfig(t *testing.T) {
-	base := func() Params {
-		return Params{Allowlist: NewAllowlist(""), Sessions: NewSessionStore(newMemorySessionRepo())}
-	}
-	tests := []struct {
-		name    string
-		edit    func(*Params)
-		wantErr bool
-	}{
-		{"no key needs no store", func(*Params) {}, false},
-		{"key without usage store", func(p *Params) { p.GeminiAPIKey = "k" }, true},
-		{"negative limit", func(p *Params) {
-			p.GeminiAPIKey, p.AIUsage = "k", newFakeAIUsage()
-			p.AIDailyLimits = map[domain.AIFeature]int{domain.AIReading: -1}
-		}, true},
-		{"key with store", func(p *Params) { p.GeminiAPIKey, p.AIUsage = "k", newFakeAIUsage() }, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			p := base()
-			tt.edit(&p)
-			h, err := newHandler(p)
-			if h != nil {
-				h.sessions.Close()
-			}
-			if (err != nil) != tt.wantErr {
-				t.Errorf("err = %v, wantErr %v", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestDefaultTextModel(t *testing.T) {
-	if got := newReadingTutor("k", "").endpoint; !strings.Contains(got, "/models/"+defaultGeminiTextModel+":generateContent") {
-		t.Errorf("endpoint = %s", got)
 	}
 }

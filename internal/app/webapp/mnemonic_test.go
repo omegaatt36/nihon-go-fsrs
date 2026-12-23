@@ -56,8 +56,6 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 		Allowlist:     NewAllowlist(""),
 		DevMode:       true,
 		Sessions:      NewSessionStore(newMemorySessionRepo()),
-		GeminiAPIKey:  "secret-key",
-		AIUsage:       usage,
 		WordMnemonics: store,
 	})
 	if err != nil {
@@ -66,8 +64,7 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
 	gemini := newFakeGemini(t, status, geminiTextReply(t, answer))
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
+	h.ai = testAI(t, gemini, usage, nil)
 	return mnemonicFixture{h: h, store: store, usage: usage, gemini: gemini, word: findWord(t, domain.LevelN5)}
 }
 

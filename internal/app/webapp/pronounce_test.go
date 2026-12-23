@@ -39,8 +39,6 @@ func postPronounce(h *Handler, userID int64, query url.Values, audio []byte) *ht
 func TestPronounceScoresTranscription(t *testing.T) {
 	gemini := newFakeGemini(t, http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"{\"heard\":\"わたしわがくせーでした\"}"}]}}]}`)
 	h := newLiveTestHandler(t, true, "", gemini)
-	h.readingTutor.client = gemini.client
-	h.readingTutor.endpoint = "https://gemini.invalid/generate"
 	wav := testWAV(16000)
 	if !validPronounceWAV(wav) {
 		t.Fatal("test recording rejected")
@@ -79,7 +77,8 @@ func TestPronounceScoresTranscription(t *testing.T) {
 func TestPronounceRejectsBadInput(t *testing.T) {
 	gemini := newFakeGemini(t, http.StatusOK, `{}`)
 	h := newLiveTestHandler(t, true, "", gemini)
-	h.readingTutor.client = gemini.client
+	usage := newFakeAIUsage()
+	h.ai = testAI(t, gemini, usage, nil)
 	wav := testWAV(16000)
 	long := testWAV(16000 * 11)
 	wrongRate := testWAV(16000)
@@ -100,7 +99,7 @@ func TestPronounceRejectsBadInput(t *testing.T) {
 			t.Errorf("%s: status %d", tc.name, rec.Code)
 		}
 	}
-	if gemini.gotBody != nil || len(h.readingTutor.speakUsers.hits) != 0 {
+	if gemini.gotBody != nil || len(usage.days) != 0 {
 		t.Error("invalid requests reached the model or used quota")
 	}
 	blocked := newLiveTestHandler(t, false, "", gemini)

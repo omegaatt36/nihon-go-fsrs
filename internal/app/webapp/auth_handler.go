@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
 const (
@@ -52,8 +53,8 @@ const (
 )
 
 // admit counts a request against the caller's limit.
-func (h *Handler) admit(r *http.Request, limit *rateLimiter, reason string) bool {
-	if limit.allow(h.proxies.limiterKey(r), time.Now()) {
+func (h *Handler) admit(r *http.Request, limit *ratelimit.Limiter, reason string) bool {
+	if limit.Allow(h.proxies.limiterKey(r), time.Now()) {
 		return true
 	}
 	h.proxies.logSecurity(r, eventRateLimited, reason)

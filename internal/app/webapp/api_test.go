@@ -307,7 +307,7 @@ func TestAPIFeatureGates(t *testing.T) {
 			h.devMode = false
 			if enabled {
 				h.adminID = 42
-				h.live = &liveEndpoint{}
+				h.ai = testAI(t, newFakeGemini(t, http.StatusOK, `{}`), newFakeAIUsage(), nil)
 			}
 			mux := http.NewServeMux()
 			h.registerRoutes(mux)

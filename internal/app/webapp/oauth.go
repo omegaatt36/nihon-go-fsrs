@@ -17,6 +17,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
 const (
@@ -73,7 +74,7 @@ type oauthServer struct {
 	// formKey signs consent forms to the session that saw them; it is new at
 	// every start, so a restart voids consent pages left open.
 	formKey []byte
-	limit   *rateLimiter
+	limit   *ratelimit.Limiter
 	// replay remembers the jti of each private_key_jwt assertion.
 	replay  *assertionReplay
 	proxies Proxies
@@ -101,7 +102,7 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 		issuer:  strings.TrimSuffix(resource, mcpPath),
 		clients: newClientResolver(hosts, fetchClientMetadata),
 		formKey: newMockKey(),
-		limit:   newRateLimiter(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
+		limit:   ratelimit.New(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
 		replay:  newAssertionReplay(),
 		proxies: proxies,
 	}, nil
@@ -109,7 +110,7 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 
 // admit counts a request against the caller's limit.
 func (o *oauthServer) admit(r *http.Request) bool {
-	if o.limit.allow(o.proxies.limiterKey(r), time.Now()) {
+	if o.limit.Allow(o.proxies.limiterKey(r), time.Now()) {
 		return true
 	}
 	o.proxies.logSecurity(r, eventRateLimited, reasonOAuth)

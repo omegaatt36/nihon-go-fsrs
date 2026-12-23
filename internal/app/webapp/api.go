@@ -104,7 +104,7 @@ func (h *Handler) registerAPIRoutes(mux router) {
 		mux.HandleFunc("POST /ui/api/suggestions/add", h.handleSuggestionAdd)
 		mux.HandleFunc("POST /ui/api/suggestions/dismiss", h.handleSuggestionDismiss)
 	}
-	if h.live != nil {
+	if h.ai.Enabled() {
 		mux.HandleFunc("GET /ui/api/live", h.handleLivePage)
 		mux.HandleFunc("POST /ui/api/live-token", h.handleLiveToken)
 		mux.HandleFunc("GET /ui/api/role-play", h.handleRolePlayPage)
@@ -169,7 +169,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
 		Language     studyLanguageView
-	}{DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
+	}{DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the bootstrap data", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")

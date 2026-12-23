@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const (
@@ -178,24 +179,8 @@ func (h *Handler) handleExplain(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "This answer can no longer be explained. Try again on your next miss.", "這題已經無法解釋了，下次答錯時再試一次。"))
 		return
 	}
-	tutor := h.readingTutor
-	select {
-	case tutor.active <- struct{}{}:
-		defer func() { <-tutor.active }()
-	default:
-		w.Header().Set("Retry-After", "20")
-		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "AI is answering another question right now. Please try again shortly.", "AI 正在回答其他問題，請稍後重試。"))
-		return
-	}
-	release, ok := h.reserveAIUse(w, r, userID, domain.AIExplain)
+	answer, ok := h.askText(w, r, userID, domain.AIExplain, ai.Prompt{Instruction: h.tutor(r).Explain, Text: prompt})
 	if !ok {
-		return
-	}
-	answer, err := tutor.instruct(r.Context(), h.tutor(r).Explain, prompt)
-	if err != nil {
-		release()
-		slog.WarnContext(r.Context(), "explain model failed", "error", err)
-		renderUserError(w, r, http.StatusBadGateway, localeText(r, "AI could not explain this right now. Please try again later.", "AI 暫時無法解釋，請稍後重試。"))
 		return
 	}
 	if err := h.render(w, r, "explain_answer", struct {

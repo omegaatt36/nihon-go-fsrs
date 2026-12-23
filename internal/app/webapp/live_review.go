@@ -12,6 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -123,7 +124,7 @@ func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review
 }
 
 func (h *Handler) liveReviewAvailable(ctx context.Context, userID int64) bool {
-	return h.live != nil && h.liveReviews != nil && h.liveSessions != nil && h.liveAllowed(ctx, userID)
+	return h.ai.Enabled() && h.liveReviews != nil && h.liveSessions != nil && h.liveAllowed(ctx, userID)
 }
 
 // handleLiveReview judges the learner's answers in one finished conversation.
@@ -176,19 +177,17 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tutor := h.readingTutor
-	select {
-	case tutor.active <- struct{}{}:
-		defer func() { <-tutor.active }()
-	default:
-		w.Header().Set("Retry-After", "20")
-		renderUserError(w, r, http.StatusTooManyRequests, localeText(r, "AI is answering another question right now. Please try again shortly.", "AI 正在回答其他問題，請稍後重試。"))
+	prompt, err := liveReviewPrompt(session)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to build live review prompt", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	review, err := h.judgeLiveSession(r, session)
-	if err != nil {
-		slog.WarnContext(ctx, "live review model failed", "error", err)
-		renderUserError(w, r, http.StatusBadGateway, localeText(r, "AI could not check this conversation right now. Please try again later.", "AI 暫時無法整理這段對話，請稍後重試。"))
+	var review domain.LiveReview
+	if !h.ask(w, r, userID, ai.LiveReview, ai.Prompt{Instruction: h.tutor(r).LiveReview, Text: prompt, Schema: liveReviewSchema}, func(answer string) (err error) {
+		review, err = h.parseLiveReview(answer, session)
+		return err
+	}) {
 		return
 	}
 	saved, err := h.liveReviews.SaveLiveReview(ctx, userID, body.SessionID, review)
@@ -204,27 +203,6 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, review, now))
-}
-
-func (h *Handler) judgeLiveSession(r *http.Request, s domain.LiveReviewSession) (domain.LiveReview, error) {
-	prompt, err := liveReviewPrompt(s)
-	if err != nil {
-		return domain.LiveReview{}, err
-	}
-	body := map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": h.tutor(r).LiveReview}}},
-		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}},
-		"generationConfig": map[string]any{
-			"maxOutputTokens":  aiOutputTokens,
-			"responseMimeType": "application/json",
-			"responseSchema":   liveReviewSchema,
-		},
-	}
-	answer, err := h.readingTutor.generate(r.Context(), body)
-	if err != nil {
-		return domain.LiveReview{}, err
-	}
-	return h.parseLiveReview(answer, s)
 }
 
 func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {

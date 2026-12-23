@@ -22,6 +22,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -71,6 +72,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return err
 	}
 
+	assistant, err := ai.New(ai.Options{APIKey: geminiAPIKey, TextModel: geminiModel, Usage: store, DailyLimits: englishAILimits()})
+	if err != nil {
+		return fmt.Errorf("set up AI features: %w", err)
+	}
 	coord := coordinator.New()
 	coord.Register(webapp.NewServer(listen, webapp.Params{
 		Metrics:            observability.Register(coord, metricsListen),
@@ -87,10 +92,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		CardSuggestions:    store,
 		LessonChecks:       store,
 		Milestones:         store,
-		GeminiAPIKey:       geminiAPIKey,
-		GeminiTextModel:    geminiModel,
-		AIUsage:            store,
-		AIDailyLimits:      englishAILimits(),
+		AI:                 assistant,
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
 		Catalog:            catalog,
