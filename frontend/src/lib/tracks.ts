@@ -20,12 +20,11 @@ export function lessonRange(current: number): string {
 /**
  * What today's plan is built from, shared by the home screen and a plan round's
  * summary so both show the same next step: the focused track, the cards due in
- * the kinds the learner reviews, and whether they have not started yet.
+ * the kinds the learner has not left out of review, and whether they have not started yet.
  */
-export function planInputs(data: HomeData, reviewKinds: readonly Kind[], focus: string): { track: Track | undefined; due: number; beginner: boolean } {
-  const kinds = new Set(reviewKinds);
+export function planInputs(data: HomeData, reviewOff: readonly Kind[], focus: string): { track: Track | undefined; due: number; beginner: boolean } {
   const due = data.Cards
-    .filter((card) => card.Due.Show && card.Due.Count > 0 && kinds.has(card.Kind))
+    .filter((card) => card.Due.Show && card.Due.Count > 0 && !reviewOff.includes(card.Kind))
     .reduce((sum, card) => sum + card.Due.Count, 0);
   return { track: pickTrack(data.Tracks, focus, data.DefaultTrack), due, beginner: data.LearningState === 'new' };
 }

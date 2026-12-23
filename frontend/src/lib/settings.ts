@@ -24,8 +24,9 @@ export interface Settings {
 
 export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
 
-// The drills that existed before the adjective drill. A stored review list holding all of
-// them was saved as "every drill", so a drill added later joins it instead of staying out.
+// Preferences used to list the drills to review instead of the ones left out. The drills here
+// existed before the adjective drill: a list holding all of them was saved as "every drill",
+// so a drill added later is not left out for missing from it.
 const ORIGINAL_KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
 
 export interface Prefs {
@@ -33,8 +34,8 @@ export interface Prefs {
   autoNext: boolean;
   /** Questions per round; 0 means no limit. */
   sessionLength: number;
-  /** Drills Today's Review draws from; the rest keep their progress but stay out of the queue. */
-  reviewKinds: Kind[];
+  /** Drills left out of Today's Review; they keep their progress but stay out of the queue. */
+  reviewOff: Kind[];
   /** The home screen's training focus, a track ID such as "n5" or "course:3"; empty until picked. */
   focus: string;
   /** Preferred UI language; empty follows Telegram/browser settings. */
@@ -58,7 +59,7 @@ export const defaultSettings: Settings = {
   lesson_word: {},
 };
 
-export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewKinds: [...KINDS], focus: '', locale: '' };
+export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewOff: [], focus: '', locale: '' };
 
 const SETTINGS_KEY = 'nihongo_settings_v2';
 const PREFS_KEY = 'nihongo_prefs_v2';
@@ -124,11 +125,16 @@ export function saveSettings(settings: Settings): void {
 
 export function normalizePrefs(stored: unknown): Prefs {
   const prefs = merge(defaultPrefs, stored);
-  const chosen = Array.isArray(prefs.reviewKinds) ? prefs.reviewKinds : [...KINDS];
-  const everyOriginal = ORIGINAL_KINDS.every((kind) => chosen.includes(kind));
-  const kinds = KINDS.filter((kind) => chosen.includes(kind) || (everyOriginal && !ORIGINAL_KINDS.includes(kind)));
   const sessionLength = (SESSION_LENGTHS as readonly number[]).includes(prefs.sessionLength) ? prefs.sessionLength : defaultPrefs.sessionLength;
-  return { ...prefs, locale: normalizeLocalePref(prefs.locale), sessionLength, reviewKinds: kinds };
+  return { ...prefs, locale: normalizeLocalePref(prefs.locale), sessionLength, reviewOff: storedReviewOff(stored) };
+}
+
+function storedReviewOff(stored: unknown): Kind[] {
+  if (!isRecord(stored)) return [];
+  if (Array.isArray(stored.reviewOff)) return [...new Set(stored.reviewOff.filter((kind) => typeof kind === 'string'))] as Kind[];
+  const listed = stored.reviewKinds;
+  if (!Array.isArray(listed) || ORIGINAL_KINDS.every((kind) => listed.includes(kind))) return [];
+  return KINDS.filter((kind) => !listed.includes(kind));
 }
 
 export function loadPrefs(): Prefs {
@@ -228,10 +234,14 @@ export function courseOrderHref(course: number, lesson: number, only = false): s
   return `/ui/quiz?${params}`;
 }
 
-/** The mixed review queue, limited to the chosen drills; the server serves every drill when none is named. */
-export function reviewHref(kinds: readonly Kind[]): string {
+/**
+ * The mixed review queue over the drills the server offers, without the ones left out. The
+ * server serves every drill when none is named, and rejects the name of one it does not offer.
+ */
+export function reviewHref(offered: readonly Kind[], off: readonly Kind[]): string {
   const params = new URLSearchParams({ kind: 'due' });
-  if (kinds.length < KINDS.length) for (const kind of kinds) params.append('only', kind);
+  const kinds = offered.filter((kind) => !off.includes(kind));
+  if (kinds.length < offered.length) for (const kind of kinds) params.append('only', kind);
   return `/ui/quiz?${params}`;
 }
 

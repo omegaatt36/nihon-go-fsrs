@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
-  import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, reviewHref, wordPathHref } from '../settings';
+  import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
   import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
@@ -15,7 +15,7 @@
   const pace = $derived(day.SecondsPerDrill ?? 0);
   const timed = $derived(timedReviews(due, pace));
   function practiceHref() {
-    return due ? reviewHref(app.prefs.reviewKinds) : drillHref();
+    return due ? app.reviewHref : drillHref();
   }
   function drillHref() {
     if (beginner) return quizHref(defaultSettings, 'kana');
@@ -77,8 +77,8 @@
     return {
       name: app.t('home.day.review'), detail: app.t(detail, { count: due }),
       count: due ? 0 : 1, goal: 1, countText: due ? String(due) : '✓',
-      run: () => app.start(reviewHref(app.prefs.reviewKinds)),
-      drill: { href: reviewHref(app.prefs.reviewKinds), left: due, review: true },
+      run: () => app.start(app.reviewHref),
+      drill: { href: app.reviewHref, left: due, review: true },
     };
   }
 
@@ -167,11 +167,11 @@
       {/if}
       {#if timed.length && !byCount}
         {#each timed as size}
-          <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.timedReview', { count: size, minutes: Math.ceil(size * pace / 60) })}</button>
+          <button class="btn" disabled={app.pending} onclick={() => app.start(app.reviewHref, 'push', size)}>{app.t('home.day.timedReview', { count: size, minutes: Math.ceil(size * pace / 60) })}</button>
         {/each}
       {:else}
         {#each reviewRounds(due) as size}
-          <button class="btn" disabled={app.pending} onclick={() => app.start(reviewHref(app.prefs.reviewKinds), 'push', size)}>{app.t('home.day.reviewBatch', { count: size })}</button>
+          <button class="btn" disabled={app.pending} onclick={() => app.start(app.reviewHref, 'push', size)}>{app.t('home.day.reviewBatch', { count: size })}</button>
         {/each}
       {/if}
     </div>

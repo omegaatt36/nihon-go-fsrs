@@ -7,7 +7,6 @@
   import { soFar } from '../guided-session';
   import { localizedTrackShort } from '../i18n';
   import type { CourseTrack, DrillCard, HomeData, Kind } from '../models';
-  import { KINDS } from '../settings';
   import { lessonRange, planInputs } from '../tracks';
 
   let { data }: { data: HomeData } = $props();
@@ -16,9 +15,9 @@
   const BADGE: Record<Kind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', lesson_word: '詞' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
-  const reviewKinds = $derived(new Set<Kind>(app.prefs.reviewKinds));
+  const reviewed = (kind: Kind) => !app.prefs.reviewOff.includes(kind);
   const dueByKind = $derived(data.Cards.filter((card) => card.Due.Show && card.Due.Count > 0));
-  const plan = $derived(planInputs(data, app.prefs.reviewKinds, app.prefs.focus));
+  const plan = $derived(planInputs(data, app.prefs.reviewOff, app.prefs.focus));
   const reviewDue = $derived(plan.due);
   const tracks = $derived(data.Tracks ?? []);
   const track = $derived(plan.track);
@@ -35,9 +34,8 @@
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
 
   function toggleReview(kind: Kind): void {
-    const next = new Set(reviewKinds);
-    if (!next.delete(kind)) next.add(kind);
-    app.setPrefs({ reviewKinds: KINDS.filter((k) => next.has(k)) });
+    const { reviewOff } = app.prefs;
+    app.setPrefs({ reviewOff: reviewed(kind) ? [...reviewOff, kind] : reviewOff.filter((k) => k !== kind) });
   }
 
   /** Names the lesson a finished lesson leads to: the next one, or the next book's first. */
@@ -92,7 +90,7 @@
         <summary>{app.t('home.due.scopeSummary')}</summary>
         <div class="review-filter" role="group" aria-label={app.t('home.due.filterAria')}>
           {#each dueByKind as card}
-            <button class="chip" class:off={!reviewKinds.has(card.Kind)} aria-pressed={reviewKinds.has(card.Kind)} onclick={() => toggleReview(card.Kind)}>{app.kindTitle(card.Kind)} {card.Due.Count}</button>
+            <button class="chip" class:off={!reviewed(card.Kind)} aria-pressed={reviewed(card.Kind)} onclick={() => toggleReview(card.Kind)}>{app.kindTitle(card.Kind)} {card.Due.Count}</button>
           {/each}
         </div>
         <p class="hint">{app.t('home.due.filterHint')}</p>
