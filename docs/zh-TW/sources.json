@@ -1,11 +1,21 @@
 {
   "getting-started": {
     "getting-started": "9c61b78b602f",
-    "run-the-container-image": "1e7c9934e87c",
+    "run-the-container-image": "ee5e66597ee9",
     "build-from-source": "b69ae1000db8",
     "development-server": "ec6bfb91ddd9",
     "what-you-get-out-of-the-box": "987097298b0e",
     "next-steps": "e76b8221bd91"
+  },
+  "first-day": {
+    "your-first-day": "1167acf03c0f",
+    "1-look-at-todays-plan": "c33c8a5cbca0",
+    "2-answer-five-questions": "35865469adee",
+    "3-read-the-summary": "42a16be79b91",
+    "4-say-three-sentences": "eb5c3b0cc3fd",
+    "5-if-you-want-to-learn-words-today": "e786214104da",
+    "what-happens-tomorrow": "5fc76a189d50",
+    "make-it-yours": "dd1932fb0651"
   },
   "self-hosting": {
     "self-hosting": "8c331f3329df",

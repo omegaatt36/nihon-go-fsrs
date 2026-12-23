@@ -93,6 +93,7 @@
   "docs.title": "文件",
   "docs.lead": "怎麼把 nihon-go-fsrs 跑起來、完成設定，並放進你自己的課本和音檔。",
   "docs.getting-started": "在自己的電腦上執行，可以用容器映像檔，也可以從原始碼編譯。",
+  "docs.first-day": "用新帳號走完第一次的短練習，每一步都寫你應該看到什麼。",
   "docs.self-hosting": "Docker Compose、HTTPS、登入、管理者帳號、提醒、升級和備份。",
   "docs.security": "伺服器會擋下什麼、你要負責什麼，以及給 CrowdSec 讀的紀錄。",
   "docs.configuration": "所有參數和環境變數，以及各自的預設值。",

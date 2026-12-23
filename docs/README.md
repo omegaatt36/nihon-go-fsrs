@@ -10,6 +10,8 @@ The pages for contributors are only here, in English.
 
 - [Getting started](getting-started.md): run it locally from the container
   image or from source.
+- [Your first day](first-day.md): one short first session with a new account,
+  with pictures and what to expect after each step.
 - [Self-hosting](self-hosting.md): Docker Compose, HTTPS, sign-in, the admin
   account, reminders, upgrades and backups.
 - [Security](security.md): what the server protects against, what is left to you,
@@ -53,7 +55,7 @@ environment variables, aliases and default, and that the setup examples set only
 what the server reads. `go test ./internal/service/courseimport` imports every
 JSON and CSV example in [Textbook courses](courses.md). `task site` checks that
 the headings of [Troubleshooting](troubleshooting.md) still quote the interface
-and the log. When you change behaviour that a page describes,
+and the log, and that [Your first day](first-day.md) names buttons the app has. When you change behaviour that a page describes,
 update the page in the same pull request, and its Chinese version as
 [Translation](translation.md#documentation) describes. CI fails while a Chinese
 section is behind its English one.

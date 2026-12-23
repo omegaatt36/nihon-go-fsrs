@@ -16,7 +16,8 @@ docker run --rm -p 127.0.0.1:7003:7003 \
   ghcr.io/omegaatt36/nihon-go-fsrs:latest
 ```
 
-Open <http://localhost:7003/ui/> and start learning.
+Open <http://localhost:7003/ui/> and start learning. [Your first day](first-day.md)
+walks through the first session.
 
 - `DB_PATH` puts the progress database on the volume. The default,
   `./tmp/nihon-go.db`, is inside the container and is lost with it.
