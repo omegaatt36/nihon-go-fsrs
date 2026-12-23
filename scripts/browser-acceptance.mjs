@@ -763,6 +763,47 @@ try {
   assert.notEqual(await selectedTrack(), previousTrack);
   console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
 
+  // Sentences are played only once learned, which takes days, so this question
+  // is a fixture; the browser voice is one too, as headless Chrome has none.
+  await goto('/ui/params?kind=sentence');
+  await waitText('看翻譯，也練聽力');
+  await evaluate(`(() => {
+    const spoken = 'これは机の上にある新しい本です。';
+    const choices = ['這是桌上的新書。', '這是桌下的舊書。', '那是桌上的新書。', '這是椅子上的新書。'];
+    const answer = { Direction: 'listening', Answer: choices[0], Speech: spoken, Audio: '', NextHref: '/ui/quiz?kind=sentence&direction=mixed' };
+    window.spokenSentences = [];
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+      getVoices: () => [], cancel() {},
+      speak(line) { window.spokenSentences.push(line.text); setTimeout(() => { line.onstart?.(); line.onend?.(); }, 0); },
+    } });
+    const before = window.fetch;
+    window.fetch = async (...args) => {
+      if (String(args[0]).includes('/api/quiz?kind=sentence')) {
+        window.sentenceRequest = String(args[0]);
+        return new Response(JSON.stringify({ view: 'sentence_quiz', data: { ...answer, Prompt: spoken, Options: choices, ItemKey: spoken, Lesson: 1, PromptAudio: true } }));
+      }
+      if (String(args[0]).endsWith('/api/answer')) {
+        window.sentenceAnswer = Object.fromEntries(args[1].body);
+        return new Response(JSON.stringify({ view: 'sentence_result', data: { ...answer, Correct: false, Picked: choices[1], Prompt: spoken, AnswerRuby: [{ Text: 'これは', Reading: '' }, { Text: '机', Reading: 'つくえ' }, { Text: 'の上にある新しい本です。', Reading: '' }] } }));
+      }
+      return before(...args);
+    };
+  })()`);
+  await click('.btn.primary.start');
+  await waitText('聽句子，選出意思');
+  assert.match(await evaluate('window.sentenceRequest'), /direction=mixed/);
+  assert.ok(!(await text()).includes('新しい本'), 'a listening question must not show its sentence');
+  await until(() => evaluate('!!document.querySelector(".opt:enabled")'), 'a played sentence should unlock its options');
+  assert.deepEqual(await evaluate('window.spokenSentences'), ['これは机の上にある新しい本です。']);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'listening question overflow');
+  await click('.opt:nth-child(2)');
+  await waitText('答錯了');
+  assert.equal(await evaluate('window.sentenceAnswer.direction'), 'listening');
+  assert.equal(await evaluate('document.querySelector(".prompt ruby rt")?.textContent'), 'つくえ', 'the answer should show the sentence that was played');
+  assert.match(await evaluate('document.querySelector(".compare .ours").textContent'), /這是桌上的新書。/);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'listening result overflow');
+  console.log('PASS textbook sentence listening question and result');
+
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 360, deviceScaleFactor: 1, mobile: true });
   await click('.more summary');
   await clickText('AI 助理');

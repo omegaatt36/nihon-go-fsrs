@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -14,7 +15,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// sentenceQuizView asks for the Japanese sentence that says a textbook translation.
+// sentenceQuizView asks for the Japanese sentence that says a textbook
+// translation or, in domain.SentenceListening, for what a played sentence means.
 type sentenceQuizView struct {
 	Direction string
 	Prompt    string
@@ -23,6 +25,10 @@ type sentenceQuizView struct {
 	ItemKey   string
 	Lesson    int
 	NextHref  string
+	// PromptAudio marks a listening question: Audio is its clip when there is
+	// one, and Speech the text to synthesize otherwise.
+	PromptAudio bool
+	Speech      string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
 	sentencePreview
@@ -30,11 +36,12 @@ type sentenceQuizView struct {
 
 // sentencePreview shows a textbook sentence the learner has never answered,
 // in the sentence or the word-order drill, before it is asked: First is set,
-// and Ruby and Audio come only with it.
+// and Ruby comes only with it.
 type sentencePreview struct {
 	First bool
 	// Ruby is the sentence with dictionary readings over its kanji words.
-	Ruby  []domain.RubySegment
+	Ruby []domain.RubySegment
+	// Audio is the sentence's clip, sent with First or a listening question.
 	Audio string
 }
 
@@ -51,10 +58,12 @@ func (h *Handler) previewSentence(ctx context.Context, userID int64, s domain.Co
 }
 
 type sentenceAnswerView struct {
-	Correct bool
-	Picked  string
-	Answer  string
-	// AnswerRuby is Answer with dictionary readings over its kanji words.
+	Direction string
+	Correct   bool
+	Picked    string
+	Answer    string
+	// AnswerRuby is the sentence with dictionary readings over its kanji
+	// words: Answer, or the Prompt of a listening question.
 	AnswerRuby []domain.RubySegment
 	Prompt     string
 	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
@@ -162,8 +171,46 @@ func (h *Handler) sentenceKeys(ctx context.Context, userID int64) (map[string]st
 	return keys, nil
 }
 
-func sentenceNextHref(scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=sentence" + scopeQuery(scope, scoped)
+// sentenceNextHref names direction only when a round asks for more than
+// translations.
+func sentenceNextHref(direction string, scope courseScope, scoped bool) string {
+	href := "/ui/quiz?kind=sentence"
+	if direction == domain.SentenceMixed {
+		href += "&direction=" + direction
+	}
+	return href + scopeQuery(scope, scoped)
+}
+
+// listeningShare is how many questions of a mixed round hold one listening
+// question on average, so new sentences keep coming in from their translation.
+const listeningShare = 3
+
+// sentenceAsk is one direction a sentence question can be asked in.
+type sentenceAsk struct {
+	direction string
+	pick      practice.PickFunc[domain.CourseSentence]
+}
+
+// sentenceAsks returns the directions to try for the next question, in order.
+// A mixed round tries both, so it goes on while either has something to ask.
+func (h *Handler) sentenceAsks(ctx context.Context, userID int64, direction string, now time.Time) []sentenceAsk {
+	compose := sentenceAsk{domain.SentenceCompose, h.scheduler.SentencePicker(ctx, userID, now)}
+	if direction != domain.SentenceMixed {
+		return []sentenceAsk{compose}
+	}
+	listen := sentenceAsk{domain.SentenceListening, h.scheduler.ListeningPicker(ctx, userID, now)}
+	if rand.IntN(listeningShare) == 0 {
+		return []sentenceAsk{listen, compose}
+	}
+	return []sentenceAsk{compose, listen}
+}
+
+// focusSentence asks for one sentence in the direction of its card.
+func focusSentence(key, direction string) []sentenceAsk {
+	if direction != domain.SentenceListening {
+		direction = domain.SentenceCompose
+	}
+	return []sentenceAsk{{direction, practice.Focus[domain.CourseSentence](key)}}
 }
 
 // handleSentenceQuiz serves a sentence question from one course's lessons when
@@ -196,30 +243,50 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		pool = sentences.reached()
 	}
 
-	pick := h.scheduler.SentencePicker(r.Context(), userID, time.Now())
+	direction := query.Get("direction")
+	var asks []sentenceAsk
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[domain.CourseSentence](focus)
+		asks = focusSentence(focus, direction)
 		if !scoped {
 			pool = sentences.all()
 		}
+	} else {
+		asks = h.sentenceAsks(r.Context(), userID, direction, time.Now())
 	}
 	if len(pool) == 0 {
 		renderError(w, r, http.StatusNotFound, "no sentences to practise")
 		return
 	}
-	h.renderSentenceQuestion(w, r, userID, sentences, pool, pick, sentenceNextHref(scope, scoped), false)
+	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope, scoped), false)
 }
 
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, pick practice.PickFunc[domain.CourseSentence], nextHref string, fromDueQueue bool) {
-	i, err := pick(pool)
+// nextSentence returns the first question the asks find in pool, and its
+// direction; ok is false when none does.
+func nextSentence(sentences learnerSentences, pool []domain.CourseSentence, asks []sentenceAsk) (q practice.SentenceQuestion, direction string, ok bool, err error) {
+	for _, ask := range asks {
+		i, err := ask.pick(pool)
+		if err != nil {
+			return practice.SentenceQuestion{}, "", false, fmt.Errorf("pick a %s sentence: %w", ask.direction, err)
+		}
+		if i < 0 || i >= len(pool) {
+			continue
+		}
+		generate := practice.GenerateSentence
+		if ask.direction == domain.SentenceListening {
+			generate = practice.GenerateListening
+		}
+		if q, ok = generate(pool[i], sentences.course(pool[i].Course)); ok {
+			return q, ask.direction, true, nil
+		}
+	}
+	return practice.SentenceQuestion{}, "", false, nil
+}
+
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []domain.CourseSentence, asks []sentenceAsk, nextHref string, fromDueQueue bool) {
+	q, direction, ok, err := nextSentence(sentences, pool, asks)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
-	}
-	ok := i >= 0 && i < len(pool)
-	var q practice.SentenceQuestion
-	if ok {
-		q, ok = practice.GenerateSentence(pool[i], sentences.course(pool[i].Course))
 	}
 	if !ok {
 		if fromDueQueue {
@@ -229,23 +296,30 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		}
 		return
 	}
-	if err := h.render(w, r, "sentence_quiz", sentenceQuizView{
-		Direction:       domain.SentenceCompose,
-		Prompt:          q.Prompt,
-		Answer:          q.Answer,
-		Options:         q.Options,
-		ItemKey:         q.Sentence.ItemKey(),
-		Lesson:          q.Sentence.Lesson,
-		NextHref:        nextHref,
-		FromDueQueue:    fromDueQueue,
-		sentencePreview: h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue),
-	}); err != nil {
+	view := sentenceQuizView{
+		Direction:    direction,
+		Prompt:       q.Prompt,
+		Answer:       q.Answer,
+		Options:      q.Options,
+		ItemKey:      q.Sentence.ItemKey(),
+		Lesson:       q.Sentence.Lesson,
+		NextHref:     nextHref,
+		FromDueQueue: fromDueQueue,
+	}
+	if direction == domain.SentenceListening {
+		view.PromptAudio = true
+		view.Speech = q.Sentence.Target
+		view.Audio = h.catalog.ExampleAudio(q.Sentence.Target)
+	} else {
+		view.sentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue)
+	}
+	if err := h.render(w, r, "sentence_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence quiz", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-// handleSentenceAnswer scores the picked sentence against the learner's own course.
+// handleSentenceAnswer scores the picked option against the learner's own course.
 func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -261,24 +335,29 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
+	direction, prompt, answer := domain.SentenceCompose, s.Meaning, s.Target
+	if r.PostFormValue("direction") == domain.SentenceListening {
+		direction, prompt, answer = domain.SentenceListening, s.Target, s.Meaning
+	}
 	picked := r.PostFormValue("picked")
-	isCorrect := picked == s.Target
+	isCorrect := picked == answer
 
-	if !h.recordAnswer(w, r, userID, domain.ItemSentence, domain.SentenceCompose, s.ItemKey(), isCorrect, study.InputChoice) {
+	if !h.recordAnswer(w, r, userID, domain.ItemSentence, direction, s.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := sentenceNextHref(courseScope{}, false)
+	nextHref := sentenceNextHref("", courseScope{}, false)
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "sentence_result", isCorrect, sentenceAnswerView{
+		Direction:  direction,
 		Correct:    isCorrect,
 		Picked:     picked,
-		Answer:     s.Target,
+		Answer:     answer,
 		AnswerRuby: h.sentenceRuby(r.Context(), s.Target),
-		Prompt:     s.Meaning,
+		Prompt:     prompt,
 		Audio:      h.catalog.ExampleAudio(s.Target),
 		Speech:     s.Target,
 		NextHref:   nextHref,
@@ -309,13 +388,17 @@ var sentenceDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), practice.Focus[domain.CourseSentence](due.ItemKey), nextHref, queue)
+		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), focusSentence(due.ItemKey, due.Direction), nextHref, queue)
 	},
-	retryHref: func(key, _ string, _ bool) string {
-		return "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+	retryHref: func(key, direction string, _ bool) string {
+		href := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+		if direction == domain.SentenceListening {
+			href += "&direction=" + direction
+		}
+		return href
 	},
 	againHref: func(r *http.Request) string {
 		scope, scoped := parseCourseScope(r.PostForm)
-		return sentenceNextHref(scope, scoped)
+		return sentenceNextHref(r.PostFormValue("direction"), scope, scoped)
 	},
 }

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -584,6 +585,14 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 	}
 	if _, ok := got["both-review"]; !ok || len(got) != 1 {
 		t.Errorf("LearnedKeys = %v, want only both-review", got)
+	}
+
+	in, err := s.LearnedKeysIn(ctx, 1, domain.ItemVocab, "a")
+	if err != nil {
+		t.Fatalf("LearnedKeysIn failed: %v", err)
+	}
+	if keys := slices.Sorted(maps.Keys(in)); !slices.Equal(keys, []string{"both-review", "one-learning"}) {
+		t.Errorf("LearnedKeysIn a = %v, want the items in review there, whatever b is in", keys)
 	}
 }
 

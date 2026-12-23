@@ -454,6 +454,42 @@ func (q *Queries) LearnedItemKeys(ctx context.Context, arg LearnedItemKeysParams
 	return items, nil
 }
 
+const learnedItemKeysIn = `-- name: LearnedItemKeysIn :many
+SELECT item_key
+FROM progress
+WHERE user_id = ? AND item_kind = ? AND direction = ? AND state = 2
+`
+
+type LearnedItemKeysInParams struct {
+	UserID    int64
+	ItemKind  string
+	Direction string
+}
+
+// Items in the review state (2) in one direction, whatever their others are in.
+func (q *Queries) LearnedItemKeysIn(ctx context.Context, arg LearnedItemKeysInParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, learnedItemKeysIn, arg.UserID, arg.ItemKind, arg.Direction)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var item_key string
+		if err := rows.Scan(&item_key); err != nil {
+			return nil, err
+		}
+		items = append(items, item_key)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markReminderSent = `-- name: MarkReminderSent :exec
 INSERT INTO reminder_dedup (user_id, day)
 VALUES (?, ?)

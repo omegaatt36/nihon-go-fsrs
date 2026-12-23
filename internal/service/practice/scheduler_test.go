@@ -37,6 +37,9 @@ type stubProgressRepository struct {
 	dueCounts    map[study.ItemKind]int
 	dueCountsErr error
 
+	learnedIn    map[string]struct{}
+	learnedInErr error
+
 	touched      []study.Progress
 	touchedErr   error
 	touchedSince []time.Time // records the cutoff of every TouchedSince call
@@ -93,6 +96,10 @@ func (s *stubProgressRepository) MostMissed(context.Context, int64, study.ItemKi
 
 func (s *stubProgressRepository) LearnedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
 	return nil, nil
+}
+
+func (s *stubProgressRepository) LearnedKeysIn(context.Context, int64, study.ItemKind, string) (map[string]struct{}, error) {
+	return s.learnedIn, s.learnedInErr
 }
 
 func (s *stubProgressRepository) DueCounts(context.Context, int64, time.Time) (map[study.ItemKind]int, error) {

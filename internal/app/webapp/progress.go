@@ -59,8 +59,8 @@ func (h *Handler) clozeProgress(ctx context.Context, userID int64, set domain.Wo
 	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemCloze, h.clozePoolKeys[set]))
 }
 
-// sentenceProgress counts the learned sentences of every course up to the lesson
-// it has reached. ok is false when the learner has fewer than four, too few to
+// sentenceProgress counts the sentences learned from their translation, of every
+// course up to the lesson it has reached. ok is false when the learner has fewer than four, too few to
 // ask a question, so the home screen leaves the drill out.
 func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (progressView, bool) {
 	if h.courses == nil {
@@ -78,11 +78,18 @@ func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (progressV
 	if h.scheduler == nil {
 		return progressView{}, true
 	}
-	keys := make([]string, len(reached))
-	for i, s := range reached {
-		keys[i] = s.ItemKey()
+	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load learned course sentences for home", "error", err)
+		return progressView{}, true
 	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemSentence, keys)), true
+	have := 0
+	for _, s := range reached {
+		if _, ok := learned[s.ItemKey()]; ok {
+			have++
+		}
+	}
+	return progressView{Show: true, Have: have, Total: len(reached)}, true
 }
 
 // orderProgress counts the learned word-order sentences of every course up to

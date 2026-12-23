@@ -117,6 +117,12 @@ test('a kanji question names its character and direction, and a miss retries it 
   assert.equal(url.get('focus'), '山');
 });
 
+test('a missed sentence is asked again the way it was asked', () => {
+  const played = { ...question, Direction: 'listening', Word: undefined, ItemKey: 'ねこです。', Speech: 'ねこです。' };
+  const url = new URL(retryHref(missOf('sentence', played), defaultSettings), 'http://x').searchParams;
+  assert.deepEqual([url.get('kind'), url.get('focus'), url.get('direction')], ['sentence', 'ねこです。', 'listening']);
+});
+
 test('a grammar question names its point and the sentence around the blank', () => {
   const grammar = { ItemKey: 'sample-02-kore', Lesson: 2, Title: 'これ／それ／あれ', Prompt: '（　）は机です。', Answer: 'これ', Options: [], NextHref: '/ui/quiz?kind=grammar', Sentence: { Key: 'sample-02-kore', Prefix: '', Answer: 'これ', Suffix: 'は机です。', Translation: '這是桌子。', Level: '' } };
   const body = answerBody('grammar', grammar, 'それ', false);

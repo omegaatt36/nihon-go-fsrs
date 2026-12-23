@@ -44,7 +44,7 @@ export function retryHref(miss: Miss, settings: Settings): string {
     if (settings.kana.input === 'type' && canType('kana', params.get('direction') ?? undefined)) params.set('input', 'type');
   } else if (miss.kind === 'verb' || miss.kind === 'adjective') {
     params.set('form', miss.direction);
-  } else if (miss.kind === 'kanji') {
+  } else if (miss.kind === 'kanji' || miss.kind === 'sentence') {
     params.set('direction', miss.direction);
   } else if (miss.kind === 'vocab') {
     params.set('direction', miss.direction);

@@ -1,9 +1,12 @@
 package practice
 
 import (
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -101,5 +104,75 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 				t.Errorf("options %v, want the answer and the learner's mistake", q.Options)
 			}
 		})
+	}
+}
+
+func TestGenerateListeningOptions(t *testing.T) {
+	course := append(testCourseSentences(), domain.CourseSentence{Target: "私が学生です。", Meaning: "我不是學生", Course: 1, Lesson: 1})
+	answer := course[0]
+	for range 100 {
+		q, ok := GenerateListening(answer, course)
+		if !ok {
+			t.Fatal("no question")
+		}
+		if q.Prompt != answer.Target || q.Answer != answer.Meaning {
+			t.Fatalf("prompt %q answer %q, want the sentence and its translation", q.Prompt, q.Answer)
+		}
+		if len(q.Options) != optionCount || !slices.Contains(q.Options, answer.Meaning) {
+			t.Fatalf("options %v, want four including the answer", q.Options)
+		}
+		seen := map[string]bool{}
+		for _, o := range q.Options {
+			if core := sentenceCore(o); seen[core] {
+				t.Fatalf("options %v offer one meaning twice", q.Options)
+			} else {
+				seen[core] = true
+			}
+			if o == "同一句換個標點。" || o == "我以前是學生。" {
+				t.Fatalf("options %v include %q, which is the same sentence or another course's", q.Options, o)
+			}
+		}
+	}
+}
+
+func TestGenerateListeningLeavesOutTheLearnersMistake(t *testing.T) {
+	correction := domain.CourseSentence{Target: "コーヒーをください。", Meaning: "請給我咖啡。", Wrong: "コーヒーがください。"}
+	q, ok := GenerateListening(correction, testCourseSentences())
+	if !ok || slices.Contains(q.Options, correction.Wrong) {
+		t.Errorf("options %v ok=%v, want translations only", q.Options, ok)
+	}
+	if _, ok := GenerateListening(correction, testCourseSentences()[:2]); ok {
+		t.Error("a question from two other sentences, want none")
+	}
+}
+
+func TestListeningPickerKeepsToLearnedSentences(t *testing.T) {
+	pool := testCourseSentences()
+	readErr := errors.New("database closed")
+	key := pool[3].ItemKey()
+	tests := []struct {
+		name    string
+		repo    *stubProgressRepository
+		want    int
+		wantErr error
+	}{
+		{"nothing learned yet", &stubProgressRepository{}, -1, nil},
+		{"one learned sentence", &stubProgressRepository{
+			learnedIn:  map[string]struct{}{key: {}},
+			introduced: map[string]struct{}{key: {}},
+			plan:       study.DailyPlan{Timezone: "UTC"},
+		}, 3, nil},
+		{"failed read", &stubProgressRepository{learnedInErr: readErr}, -1, readErr},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := NewScheduler(tt.repo).ListeningPicker(t.Context(), 1, time.Now())(pool)
+			if got != tt.want || !errors.Is(err, tt.wantErr) {
+				t.Errorf("picked %d, %v; want %d, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+	if got, err := (*Scheduler)(nil).ListeningPicker(t.Context(), 1, time.Now())(pool); got != -1 || err != nil {
+		t.Errorf("without a database picked %d, %v; want nothing to play", got, err)
 	}
 }

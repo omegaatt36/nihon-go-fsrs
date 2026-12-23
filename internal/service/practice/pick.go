@@ -44,6 +44,17 @@ func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind s
 // runs before the book has taught any.
 func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 	return func(pool []T) (int, error) {
+		if !slices.ContainsFunc(pool, keep) {
+			return pick(pool)
+		}
+		return onlyPick(keep, pick)(pool)
+	}
+}
+
+// onlyPick is ScopedPick without the fallback: a pool with no item keep
+// accepts has nothing to ask.
+func onlyPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
+	return func(pool []T) (int, error) {
 		var index []int
 		var kept []T
 		for i, item := range pool {
@@ -53,7 +64,7 @@ func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 			}
 		}
 		if len(kept) == 0 {
-			return pick(pool)
+			return -1, nil
 		}
 		j, err := pick(kept)
 		if err != nil || j < 0 || j >= len(kept) {

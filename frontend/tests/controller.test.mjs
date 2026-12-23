@@ -154,6 +154,22 @@ test('an all-wrong round terminates after first attempts and one retry per misse
   assert.equal(totals.correct, '0');
 });
 
+test('skipping an unplayable sentence keeps the rest of the round to translations', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    requests.push(url);
+    const listening = requests.length === 1;
+    const data = { Direction: listening ? 'listening' : 'zh_ja', PromptAudio: listening, ItemKey: 'ねこです。', Speech: 'ねこです。', Prompt: '', Answer: '是貓。', Options: ['是貓。', '是狗。'], NextHref: '/ui/quiz?kind=sentence&direction=mixed&course=3&lesson=1' };
+    return { payload: { view: 'sentence_quiz', data } };
+  });
+  app.prefs = { autoAudio: false, autoNext: false, sessionLength: 10 };
+  await app.startCourseSentences(3, 1);
+  await app.skipTechnical();
+  assert.equal(requests.length, 2);
+  assert.match(requests[0], /direction=mixed/);
+  assert.match(requests[1], /kind=sentence&direction=zh_ja&course=3&lesson=1/);
+});
+
 test('ambiguous listening submission cannot be bypassed with a technical skip', async t => {
   const requests = [];
   const app = await controller(t, (url, body) => {

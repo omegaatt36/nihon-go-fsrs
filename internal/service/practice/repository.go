@@ -20,6 +20,10 @@ type ProgressRepository interface {
 	// scheduler aims at.
 	RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error)
 
+	// LearnedKeysIn returns the ItemKeys of kind in review in direction,
+	// whatever state their other directions are in.
+	LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error)
+
 	// LearnedAt maps each item of kind whose every direction is in review to
 	// the time it got there.
 	LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error)

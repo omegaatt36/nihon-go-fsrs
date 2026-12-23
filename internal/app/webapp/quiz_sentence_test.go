@@ -153,3 +153,75 @@ func TestSentenceAnswerAudio(t *testing.T) {
 		})
 	}
 }
+
+// mixedSentences collects n questions of a mixed round over lesson 1, by direction.
+func mixedSentences(t *testing.T, h *Handler, course string, n int) map[string][]sentenceQuizView {
+	t.Helper()
+	asked := map[string][]sentenceQuizView{}
+	for range n {
+		got := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=sentence&direction=mixed&course="+course+"&lesson=1", nil))
+		if got.View != "sentence_quiz" {
+			t.Fatalf("view = %q, want a sentence question", got.View)
+		}
+		if !strings.Contains(got.Data.NextHref, "direction=mixed") {
+			t.Fatalf("NextHref = %q, want the round to stay mixed", got.Data.NextHref)
+		}
+		asked[got.Data.Direction] = append(asked[got.Data.Direction], got.Data)
+	}
+	return asked
+}
+
+func TestSentenceListening(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	id := strconv.FormatInt(importSentenceCourse(t, h), 10)
+	const known = "私は学生です。"
+
+	if asked := mixedSentences(t, h, id, 40); len(asked[domain.SentenceListening]) > 0 {
+		t.Fatalf("played %+v before any sentence was learned", asked[domain.SentenceListening][0])
+	}
+
+	seedLearnedProgress(t, store, domain.ItemSentence, domain.SentenceCompose, known)
+	asked := mixedSentences(t, h, id, 120)
+	if len(asked[domain.SentenceListening]) == 0 || len(asked[domain.SentenceCompose]) == 0 {
+		t.Fatalf("a mixed round asked %d listening and %d translation questions, want both", len(asked[domain.SentenceListening]), len(asked[domain.SentenceCompose]))
+	}
+	for _, q := range asked[domain.SentenceListening] {
+		if q.ItemKey != known || q.Speech != known || !q.PromptAudio || q.Answer != "我是學生。" || q.First {
+			t.Fatalf("listening question = %+v, want the learned sentence played and its translation asked", q)
+		}
+		if len(q.Options) != 4 || !slices.Contains(q.Options, q.Answer) || slices.Contains(q.Options, known) {
+			t.Fatalf("options = %v, want four translations", q.Options)
+		}
+	}
+
+	res := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", url.Values{"kind": {"sentence"}, "key": {known}, "direction": {domain.SentenceListening}, "picked": {"我是學生。"}})).Data
+	if !res.Correct || res.Answer != "我是學生。" || res.Prompt != known || res.Speech != known {
+		t.Errorf("result = %+v, want the translation scored correct", res)
+	}
+	if p, found, err := store.Get(t.Context(), 0, domain.ItemSentence, domain.SentenceListening, known); err != nil || !found || p.Correct != 1 {
+		t.Errorf("listening card = %+v found=%v err=%v, want one right answer", p, found, err)
+	}
+	if !h.learnedSentences(t.Context(), 0)(known) {
+		t.Error("starting to listen made a learned sentence count as not understood")
+	}
+	if p, ok := h.sentenceProgress(t.Context(), 0); !ok || p.Have != 1 {
+		t.Errorf("home progress = %+v, want the sentence still learned", p)
+	}
+}
+
+func TestSentenceListeningCardStaysListening(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	importSentenceCourse(t, h)
+	const key = "陳さんは先生ですか。"
+	seedProgressDue(t, store, domain.ItemSentence, domain.SentenceListening, key, time.Now().Add(-time.Hour))
+
+	for _, path := range []string{"/ui/quiz?kind=due", reviewRetryHref(domain.ItemSentence, key, domain.SentenceListening, false)} {
+		q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, path, nil)).Data
+		if q.ItemKey != key || q.Direction != domain.SentenceListening || !q.PromptAudio {
+			t.Errorf("%s asked %+v, want the sentence played", path, q)
+		}
+	}
+	if q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, reviewRetryHref(domain.ItemSentence, key, domain.SentenceCompose, false), nil)).Data; q.Direction != domain.SentenceCompose {
+		t.Errorf("a translation miss is retried as %q", q.Direction)
+	}
+}

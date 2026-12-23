@@ -10,9 +10,9 @@ export interface Settings {
   adjective: { form: string; set: string };
   particle: { set: string };
   cloze: { set: string; input: Input };
-  /** The textbook sentence drill has no options; it follows each textbook's current lesson. */
-  sentence: Record<string, never>;
-  /** The grammar drill has no options either; it follows the textbook's current lesson too. */
+  /** The textbook sentence drill follows each textbook's current lesson: 'mixed' adds listening to learned sentences, 'zh_ja' keeps to translations. */
+  sentence: { direction: string };
+  /** The grammar drill has no options; it follows the textbook's current lesson too. */
   grammar: Record<string, never>;
   /** The word-order drill follows the textbook's current lesson too. */
   order: Record<string, never>;
@@ -50,7 +50,7 @@ export const defaultSettings: Settings = {
   adjective: { form: 'negative', set: 'n5' },
   particle: { set: 'n5' },
   cloze: { set: 'n5', input: 'choice' },
-  sentence: {},
+  sentence: { direction: 'mixed' },
   grammar: {},
   order: {},
   counter: { group: 'all' },
@@ -105,7 +105,7 @@ export function normalizeSettings(stored: unknown): Settings {
     adjective: merge(defaultSettings.adjective, section('adjective')),
     particle: merge(defaultSettings.particle, section('particle')),
     cloze: merge(defaultSettings.cloze, section('cloze')),
-    sentence: {},
+    sentence: merge(defaultSettings.sentence, section('sentence')),
     grammar: {},
     order: {},
     counter: merge(defaultSettings.counter, section('counter')),
@@ -193,10 +193,18 @@ export function courseHref(settings: Settings, course: number, lesson: number, o
 }
 
 /** The textbook sentence drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
-export function courseSentenceHref(course: number, lesson: number, only = false): string {
-  const params = new URLSearchParams({ kind: 'sentence', course: String(course), lesson: String(lesson) });
+export function courseSentenceHref(settings: Settings, course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'sentence', ...settings.sentence, course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
+}
+
+/** The same sentence round without listening, for a device that turned out not to play a sentence. */
+export function withoutListening(href: string): string {
+  const url = new URL(href, 'http://nihongo.local');
+  if (url.searchParams.get('kind') !== 'sentence') return href;
+  url.searchParams.set('direction', 'zh_ja');
+  return url.pathname + url.search;
 }
 
 /** The lesson word drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
