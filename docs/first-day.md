@@ -62,18 +62,23 @@ If there is no sound, see
 
 ## 5. If you want to learn words today
 
-A new account brings in five new items a day, and the five hiragana used them.
-Choose words now and the app says **Daily new-item limit reached**. To go on
-today:
+A new account brings in five new items a day, and the hiragana used most or all
+of them. To go on today:
 
-1. At the bottom of Home, open **More tools**, then **Adjust Daily Plan**.
-2. Raise **New items per day**, for example to 10, and save.
-3. Under **Training Focus**, select **Continue N5 Vocabulary**.
+1. On Home, under **Training Focus**, select **Learn 5 more today**. If you do
+   not see it, today still has room: go straight to the next step.
+2. Select **Continue N5 Vocabulary**.
+
+A drill that says **Daily new-item limit reached** has the same button.
 
 ![A new word with its reading and meaning, and the button Got it, ask me](screenshots/first-day-word.png)
 
 **You should see** each new word before you are asked about it. Select **Got it,
 ask me** when you are ready.
+
+The extra five are for today only, and tomorrow starts from five again. To
+change every day, open **More tools** at the bottom of Home, then **Adjust Daily
+Plan**, and raise **New items per day**.
 
 Every new item comes back for review, so ten a day soon means many more
 questions than ten. Five is enough to begin with.
