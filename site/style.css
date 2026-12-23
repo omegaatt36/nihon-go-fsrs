@@ -180,6 +180,8 @@ dd { color: var(--ink-2); }
 .docs { padding-block: 1rem 4rem; }
 .side summary { min-height: 2.75rem; padding-block: .5rem; font-weight: 700; cursor: pointer; }
 .side ul { display: grid; }
+.side p { margin: 1.25rem 0 .25rem .75rem; font-size: .8125rem; font-weight: 700; }
+.side summary + p { margin-top: .25rem; }
 .side a { display: block; padding: .375rem .75rem; border-radius: .5rem; color: var(--ink-2); font-size: .9375rem; line-height: 1.45; text-decoration: none; }
 .side a:hover { color: var(--accent); }
 .side [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
@@ -209,6 +211,8 @@ dd { color: var(--ink-2); }
 .doc td:first-child { word-break: keep-all; }
 .doc th { border-color: var(--ink-2); white-space: nowrap; }
 .doc .shelf { gap: 0; padding: 0; list-style: none; }
+.doc h2:has(+ .shelf) { font-size: 1.375rem; }
+.doc h2 + .shelf { margin-top: .5rem; }
 .shelf li { padding-block: 1rem; border-bottom: 1px solid var(--line); }
 .shelf a { font-size: 1.125rem; font-weight: 700; }
 .shelf p { color: var(--ink-2); }

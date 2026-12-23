@@ -9,7 +9,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pages as docs, pairHeadings, stale } from './doc-translations.mjs';
+import { groups, pages as docs, pairHeadings, stale } from './doc-translations.mjs';
 import { inline, parse, render as renderMarkdown } from './markdown.mjs';
 
 const repo = 'https://github.com/omegaatt36/nihon-go-fsrs';
@@ -126,13 +126,17 @@ function pictures(doc, values) {
 
 const copyButton = id => `<button type="button" class="copy" data-copy="${id}" data-done="{{t.run.copied}}" hidden>{{t.run.copy}}</button>`;
 
+// Renders every group of pages, each under its name.
+const grouped = (all, render) => Object.entries(groups).map(([group, names]) => render(group, names.map(name => all.find(doc => doc.name === name)))).join('\n');
+
 function menu(all, current, values, link) {
-  return all.map(doc => {
+  const entry = doc => {
     const title = inline(doc.title, link);
     if (doc !== current) return `<li><a href="${values.docs}${doc.name}/">${title}</a></li>`;
     const parts = doc.blocks.filter(block => block.type === 'heading' && block.level === 2).map(block => `<li><a href="#${doc.ids.get(block.slug)}">${inline(block.text, link)}</a></li>`);
     return `<li><a href="${values.docs}${doc.name}/" aria-current="page">${title}</a>\n<ul>\n${parts.join('\n')}\n</ul></li>`;
-  }).join('\n');
+  };
+  return grouped(all, (group, docs) => `<p id="menu-${group}">{{t.docs.group.${group}}}</p>\n<ul aria-labelledby="menu-${group}">\n${docs.map(entry).join('\n')}\n</ul>`);
 }
 
 function docPage(doc, all, strings, fill) {
@@ -155,14 +159,14 @@ function docPage(doc, all, strings, fill) {
 
 function docIndex(all, strings) {
   const values = shared(strings, 'docs/');
-  const entries = all.map(doc => `<li><a href="${doc.name}/">${inline(doc.title)}</a><p>{{t.docs.${doc.name}}}</p></li>`);
+  const entry = doc => `<li><a href="${doc.name}/">${inline(doc.title)}</a><p>{{t.docs.${doc.name}}}</p></li>`;
   return {
     ...values,
     title: '{{t.docs.title}} · nihon-go-fsrs',
     description: '{{t.docs.lead}}',
     side: '',
     notice: '',
-    body: `<h1>{{t.docs.title}}</h1>\n<p>{{t.docs.lead}}</p>\n<ul class="shelf">\n${entries.join('\n')}\n</ul>\n<p>{{t.docs.contribute}}</p>`,
+    body: `<h1>{{t.docs.title}}</h1>\n<p>{{t.docs.lead}}</p>\n${grouped(all, (group, docs) => `<h2>{{t.docs.group.${group}}}</h2>\n<ul class="shelf">\n${docs.map(entry).join('\n')}\n</ul>`)}\n<p>{{t.docs.contribute}}</p>`,
     after: '',
   };
 }
