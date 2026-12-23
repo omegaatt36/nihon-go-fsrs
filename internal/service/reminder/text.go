@@ -83,18 +83,28 @@ func textFor(tag, fallback string) messages {
 type storedPrefs struct {
 	// Locale is "" when the learner left the language on automatic.
 	Locale string
-	// Reviews holds the drills Home's review draws from; nil means every drill.
-	Reviews map[study.ItemKind]bool
+	// ReviewOff holds the drills left out of Home's review.
+	ReviewOff map[study.ItemKind]bool
+	// ReviewOnly holds the only drills in that review, as v0.1.18 and earlier
+	// saved it; nil means every drill that ReviewOff does not hold.
+	ReviewOnly map[study.ItemKind]bool
+}
+
+// reviews reports whether Home's review draws from kind.
+func (p storedPrefs) reviews(kind study.ItemKind) bool {
+	return !p.ReviewOff[kind] && (p.ReviewOnly == nil || p.ReviewOnly[kind])
 }
 
 // originalReviewKinds are the drills that existed before the adjective drill.
 // The app reads a stored review list that holds all of them as "every
-// drill", so a drill added later joins it (normalizePrefs in
+// drill", so a drill added later joins it (storedReviewOff in
 // frontend/src/lib/settings.ts).
 var originalReviewKinds = []study.ItemKind{domain.ItemKana, domain.ItemVocab, domain.ItemVerb, domain.ItemParticle, domain.ItemCloze}
 
 // readPrefs reads a learner's saved preferences; a learner who never saved
-// any, or whose saved preferences cannot be read, gets the defaults.
+// any, or whose saved preferences cannot be read, gets the defaults. Which
+// drills it leaves out must match storedReviewOff in
+// frontend/src/lib/settings.ts, or the reminder counts differ from Home's.
 func readPrefs(ctx context.Context, store domain.LearnerPreferencesStore, userID int64) storedPrefs {
 	if store == nil {
 		return storedPrefs{}
@@ -105,21 +115,29 @@ func readPrefs(ctx context.Context, store domain.LearnerPreferencesStore, userID
 	}
 	var parsed struct {
 		Locale      string           `json:"locale"`
+		ReviewOff   []study.ItemKind `json:"reviewOff"`
 		ReviewKinds []study.ItemKind `json:"reviewKinds"`
 	}
 	if json.Unmarshal(prefs.Prefs, &parsed) != nil {
 		return storedPrefs{}
 	}
 	out := storedPrefs{Locale: parsed.Locale}
-	if parsed.ReviewKinds == nil {
-		return out
-	}
-	out.Reviews = make(map[study.ItemKind]bool, len(parsed.ReviewKinds))
-	for _, kind := range parsed.ReviewKinds {
-		out.Reviews[kind] = true
-	}
-	if !slices.ContainsFunc(originalReviewKinds, func(kind study.ItemKind) bool { return !out.Reviews[kind] }) {
-		return storedPrefs{Locale: parsed.Locale}
+	switch {
+	case parsed.ReviewOff != nil:
+		out.ReviewOff = kindSet(parsed.ReviewOff)
+	case parsed.ReviewKinds != nil:
+		listed := kindSet(parsed.ReviewKinds)
+		if slices.ContainsFunc(originalReviewKinds, func(kind study.ItemKind) bool { return !listed[kind] }) {
+			out.ReviewOnly = listed
+		}
 	}
 	return out
+}
+
+func kindSet(kinds []study.ItemKind) map[study.ItemKind]bool {
+	set := make(map[study.ItemKind]bool, len(kinds))
+	for _, kind := range kinds {
+		set[kind] = true
+	}
+	return set
 }
