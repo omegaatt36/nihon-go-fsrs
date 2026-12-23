@@ -3,6 +3,7 @@ package webapp
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,10 +17,21 @@ type devicesView struct {
 	NewCode string
 	// CanAdd says the learner may ask for such a code.
 	CanAdd bool
-	Error  string
+	// Provider names the outside sign-in, such as Google, that a learner may
+	// link here; empty when the server has none.
+	Provider   string
+	Identities []identityView
+	Notice     string
+	Error      string
 	// Guest is set for a guest account, which lives on one device only.
 	Guest  bool
 	status int
+}
+
+// identityView is an outside sign-in linked to the account.
+type identityView struct {
+	ID    int64
+	Label string
 }
 
 type deviceView struct {
@@ -36,12 +48,19 @@ func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.renderDevices(w, r, userID, devicesView{})
+	view := devicesView{}
+	if text, failed := h.linkOutcome(r); failed {
+		view.Error = text
+	} else {
+		view.Notice = text
+	}
+	h.renderDevices(w, r, userID, view)
 }
 
 // handleDevicesSave issues a code for another device (action=add), signs out
 // one device (action=revoke) or every device but this one
-// (action=revoke_others), then shows the page again.
+// (action=revoke_others), or removes a linked sign-in (action=unlink), then
+// shows the page again.
 func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -83,6 +102,20 @@ func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 		} else {
 			slog.InfoContext(r.Context(), "other devices signed out", "user_id", userID)
 		}
+	case "unlink":
+		if h.identities == nil {
+			renderError(w, r, http.StatusBadRequest, "unknown action")
+			return
+		}
+		id, err := strconv.ParseInt(r.Form.Get("id"), 10, 64)
+		if err != nil {
+			renderError(w, r, http.StatusBadRequest, "invalid form")
+			return
+		}
+		if _, err := h.identities.UnlinkIdentity(r.Context(), userID, id); err != nil {
+			slog.ErrorContext(r.Context(), "failed to unlink external identity", "user_id", userID, "error", err)
+			view.Error, view.status = localeText(r, "Could not remove the link. Please try again.", "無法解除連結，請再試一次。"), http.StatusInternalServerError
+		}
 	default:
 		renderError(w, r, http.StatusBadRequest, "unknown action")
 		return
@@ -98,6 +131,18 @@ func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID i
 		slog.ErrorContext(r.Context(), "failed to list sessions", "user_id", userID, "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
+	}
+	if h.identities != nil && !view.Guest {
+		view.Provider = h.externalSignInName()
+		linked, err := h.identities.UserIdentities(r.Context(), userID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "failed to list external identities", "user_id", userID, "error", err)
+			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		for _, id := range linked {
+			view.Identities = append(view.Identities, identityView{ID: id.ID, Label: id.Label})
+		}
 	}
 	current := h.currentSessionID(r)
 	for _, s := range sessions {

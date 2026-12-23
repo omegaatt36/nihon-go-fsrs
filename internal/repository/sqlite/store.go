@@ -174,6 +174,11 @@ var migrationSessionDevices string
 //go:embed migration_sign_in_codes.sql
 var migrationSignInCodes string
 
+// migrationIdentities adds the outside sign-ins learners linked.
+//
+//go:embed migration_identities.sql
+var migrationIdentities string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -211,6 +216,7 @@ var migrations = []string{
 	migrationMilestones,
 	migrationSessionDevices,
 	migrationSignInCodes,
+	migrationIdentities,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

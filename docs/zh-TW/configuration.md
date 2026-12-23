@@ -50,6 +50,10 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | `--verbose` | `VERBOSE` | `false` | bot | 輸出詳細的 Telegram 用戶端日誌。 |
 | `--dev-mode` | `DEV_MODE` | `false` | web | 本機開發用：在終端機印出登入碼（輸入 `otp` 可以再拿一個），並讓開發用的使用者能用 AI 功能。 |
 | `--dev-user-id` | `DEV_USER_ID` | | web | 開發用登入碼對應的帳號。 |
+| `--oidc-client-id` | `OIDC_CLIENT_ID` | | 兩者 | Google 或其他 OpenID Connect 服務給的用戶端 ID。設定後，學習者可以連結那邊的帳號，並[用它登入](self-hosting.md#用-google-登入)。需要同時設定 `PUBLIC_URL`。留空表示關閉。 |
+| `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | 兩者 | 和用戶端 ID 一起取得的密鑰。 |
+| `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | 兩者 | 用戶端屬於哪個登入服務。 |
+| `--oidc-name` | `OIDC_NAME` | | 兩者 | 登入按鈕上的服務名稱。預設是 Google，其他服務則顯示 issuer 的主機名稱。 |
 
 帳號 ID 是正整數。Telegram 帳號的 ID 就是 Telegram 使用者 ID。名稱裡有 `TELEGRAM` 的舊設定照樣能用；新舊都設定時，會用先列出的那一個，就算它是空的。
 

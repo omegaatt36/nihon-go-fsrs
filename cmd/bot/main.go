@@ -31,6 +31,10 @@ var (
 	webAppURL         string
 	uiListen          string
 	allowedUserIDs    string
+	oidcClientID      string
+	oidcClientSecret  string
+	oidcIssuer        string
+	oidcName          string
 	adminUserID       string
 	verbose           bool
 	botLocale         string
@@ -117,6 +121,12 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		domain.AIMnemonic:  dailyMnemonic,
 		domain.AIRolePlay:  dailyRolePlay,
 	}
+	externalSignIn, err := webapp.NewExternalSignIn(webapp.OIDCConfig{
+		Issuer: oidcIssuer, ClientID: oidcClientID, ClientSecret: oidcClientSecret, Name: oidcName, PublicURL: publicURL,
+	})
+	if err != nil {
+		return fmt.Errorf("set up OIDC sign-in: %w", err)
+	}
 	params := webapp.Params{
 		Metrics:              observability.Register(coord, metricsListen),
 		Quiz:                 quizzes.Kana,
@@ -131,6 +141,8 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		TrustForwardedFor:    trustForwardedFor,
 		BotToken:             botToken,
 		OTP:                  loginCodes,
+		External:             externalSignIn,
+		Identities:           store,
 		BotSignIn:            botToken != "",
 		LocalUserID:          localUserID,
 		Allowlist:            allowlist,
@@ -366,10 +378,35 @@ func flags() []cli.Flag {
 			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
 		},
 		&cli.StringFlag{
+			Name:        "oidc-client-id",
+			Sources:     cli.EnvVars("OIDC_CLIENT_ID"),
+			Destination: &oidcClientID,
+			Usage:       "client ID from Google or another OpenID Connect provider; lets learners link that account and sign in with it (empty = off)",
+		},
+		&cli.StringFlag{
+			Name:        "oidc-client-secret",
+			Sources:     cli.EnvVars("OIDC_CLIENT_SECRET"),
+			Destination: &oidcClientSecret,
+			Usage:       "client secret that goes with --oidc-client-id",
+		},
+		&cli.StringFlag{
+			Name:        "oidc-issuer",
+			Sources:     cli.EnvVars("OIDC_ISSUER"),
+			Destination: &oidcIssuer,
+			Value:       "https://accounts.google.com",
+			Usage:       "OpenID Connect provider the client belongs to",
+		},
+		&cli.StringFlag{
+			Name:        "oidc-name",
+			Sources:     cli.EnvVars("OIDC_NAME"),
+			Destination: &oidcName,
+			Usage:       "provider name on the sign-in button (default: Google, or the issuer's host)",
+		},
+		&cli.StringFlag{
 			Name:        "public-url",
 			Sources:     cli.EnvVars("PUBLIC_URL"),
 			Destination: &publicURL,
-			Usage:       "address learners reach the server at, such as https://nihongo.example.com; with --mcp-enabled it lets AI apps such as Claude and ChatGPT sign in with OAuth (empty = personal tokens only)",
+			Usage:       "address learners reach the server at, such as https://nihongo.example.com; with --mcp-enabled it lets AI apps such as Claude and ChatGPT sign in with OAuth, and --oidc-client-id needs it",
 		},
 		&cli.StringFlag{
 			Name:        "mcp-oauth-client-hosts",

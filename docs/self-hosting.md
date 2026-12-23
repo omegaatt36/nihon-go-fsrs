@@ -22,6 +22,7 @@ needs no inbound webhook.
 |---|---|
 | `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. |
 | None needed | Anyone with a [one-time code](#one-time-codes), as the account the code was made for. |
+| `OIDC_CLIENT_ID` set | Also learners who linked their [Google account](#sign-in-with-google), or one at another provider. |
 | `BOT_TOKEN` and `WEB_APP_URL` | Also Telegram users, inside the Mini App. The bot's `/otp` command gives codes too. |
 | `ALLOWED_USER_IDS` set | Only those account IDs. Every way of signing in needs one of them. |
 | `ALLOWED_USER_IDS` empty | Anyone. A visitor who is not signed in can continue as a temporary guest. |
@@ -50,6 +51,32 @@ The command opens the same `DB_PATH` as the server, which can keep running. The
 code is for `ADMIN_USER_ID`, else `LOCAL_USER_ID`, else the only account
 there is; add `--user-id=<id>` when there are several. On an empty server it is
 for account 1. Each client may try 30 codes a minute.
+
+### Sign in with Google
+
+This is off until you give the server a client of your own at Google.
+
+1. In the Google Cloud console, open
+   [Google Auth Platform](https://console.cloud.google.com/auth/clients) and
+   fill in **Branding** if it asks.
+2. Create a client of the type **Web application**. Under **Authorized redirect
+   URIs**, add your public address followed by `/ui/auth/callback`, for example
+   `https://nihongo.example.com/ui/auth/callback`. It has to match exactly.
+3. Set `PUBLIC_URL` to the public address, for example
+   `https://nihongo.example.com`, and `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`
+   to what Google gave you.
+
+The app asks Google only for the account's identifier and email address, so
+Google needs no app verification and no list of test users.
+
+A Google account opens nothing by itself. A learner signs in another way first
+and links it under **Settings > Signed-in devices**. An account nobody linked
+is refused, and the allowlist still applies. The button does not appear inside
+Telegram, where Google refuses to run.
+
+Any other OpenID Connect provider works too: set `OIDC_ISSUER` to its address.
+
+### Guests
 
 Guest sessions last 7 days, and guest progress is purged after that. It cannot
 be moved to an account. New guest sessions are rate-limited per client.

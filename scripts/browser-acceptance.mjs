@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createServer as createHTTPServer } from 'node:http';
 import { createServer } from 'node:net';
 
 const chrome = process.env.CHROME_BIN ?? [
@@ -22,10 +23,31 @@ await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
 const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
+// An OpenID Connect provider that signs its only account in without asking.
+const nonces = new Map();
+const provider = createHTTPServer(async (request, response) => {
+  const url = new URL(request.url, `http://${request.headers.host}`);
+  const json = body => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  if (url.pathname === '/.well-known/openid-configuration') {
+    json({ issuer: url.origin, authorization_endpoint: `${url.origin}/authorize`, token_endpoint: `${url.origin}/token` });
+  } else if (url.pathname === '/authorize') {
+    const code = `code-${nonces.size}`;
+    nonces.set(code, url.searchParams.get('nonce'));
+    const back = new URL(url.searchParams.get('redirect_uri'));
+    back.search = new URLSearchParams({ code, state: url.searchParams.get('state') });
+    response.writeHead(302, { Location: back.href }).end();
+  } else {
+    let form = '';
+    for await (const chunk of request) form += chunk;
+    const claims = { iss: url.origin, aud: 'acceptance', sub: '1', email: 'learner@example.com', nonce: nonces.get(new URLSearchParams(form).get('code')), exp: Math.floor(Date.now() / 1000) + 60 };
+    json({ id_token: `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig` });
+  }
+});
+await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
 let server, browser, ws;
 const errors = [];
 try {
-  server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
+  server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--public-url=${origin}`, `--oidc-issuer=http://127.0.0.1:${provider.address().port}`, '--oidc-client-id=acceptance', '--oidc-client-secret=acceptance', '--oidc-name=Example', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
   browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Keep Chrome's last words so a CI failure says why it never came up.
@@ -864,6 +886,24 @@ try {
   await waitText('訓練主題');
   console.log('PASS signed-in devices, signing others out, a code for a new device and signing out');
 
+  await goto('/ui/devices');
+  await clickText('登出這台裝置');
+  await clickText('使用 Example 登入');
+  await waitText('還沒有連結到這裡的學習者');
+  await click('.login .primary');
+  await waitText('訓練主題');
+  await goto('/ui/devices');
+  await clickText('連結 Example');
+  await waitText('已連結 Example');
+  await waitText('learner@example.com');
+  await clickText('登出這台裝置');
+  await clickText('使用 Example 登入');
+  await waitText('訓練主題');
+  await goto('/ui/devices');
+  await clickText('解除連結');
+  await until(() => evaluate('!document.body.textContent.includes("learner@example.com")'), 'the linked account was not removed');
+  console.log('PASS linking an outside account and signing in with it');
+
   assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
   await evaluate('navigator.serviceWorker.ready.then(() => true)');
   await reload();
@@ -884,6 +924,7 @@ try {
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } finally {
   ws?.close();
+  provider.close();
   for (const child of [browser, server]) {
     if (child && child.exitCode === null) {
       const stopped = new Promise(resolve => child.once('exit', resolve));

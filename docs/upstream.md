@@ -26,8 +26,8 @@ library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
 moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
 history, the daily plan, the scheduler and the progress store interface), `core/mcp` (the
-MCP server), `core/otp` (sign-in codes) and `core/coordinator` (server
-lifecycle).
+MCP server), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
+Connect provider) and `core/coordinator` (server lifecycle).
 
 ## Storage contracts
 

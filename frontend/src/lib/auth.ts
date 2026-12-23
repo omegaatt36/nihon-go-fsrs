@@ -27,3 +27,23 @@ export function signInHeaders(headers: Record<string, string>, zone = deviceTime
   headers = { ...headers, ...embeddedHeader(embedded) };
   return zone ? { ...headers, 'X-Nihongo-Timezone': zone } : headers;
 }
+
+const signInErrors = {
+  cancelled: 'error.external.cancelled',
+  unlinked: 'error.external.unlinked',
+  not_allowed: 'error.external.notAllowed',
+  failed: 'error.external.failed',
+} as const;
+
+/**
+ * Why the outside provider did not sign the learner in, as the server puts it in
+ * the address. Taken out of the address so that a reload does not repeat it.
+ */
+export function takeSignInError(): (typeof signInErrors)[keyof typeof signInErrors] | undefined {
+  const url = new URL(location.href);
+  const reason = url.searchParams.get('sign_in');
+  if (reason === null) return undefined;
+  url.searchParams.delete('sign_in');
+  history.replaceState(history.state, '', url);
+  return Object.hasOwn(signInErrors, reason) ? signInErrors[reason as keyof typeof signInErrors] : signInErrors.failed;
+}

@@ -10,8 +10,10 @@
   "self-hosting": {
     "self-hosting": "dd4d95f705f4",
     "which-binary": "6e1467d36ac0",
-    "who-can-sign-in": "deb9d12dcca7",
-    "one-time-codes": "fb3ebe1ebc62",
+    "who-can-sign-in": "4d62a2928291",
+    "one-time-codes": "6ad70723c647",
+    "sign-in-with-google": "0ddfb2440093",
+    "guests": "e055596b3c24",
     "running-without-telegram": "57fef38a9f6d",
     "running-with-telegram": "4f9dbc54c1fd",
     "admin": "1608464ca160",
@@ -25,7 +27,7 @@
     "configuration": "b64ea5b2c33a",
     "server-and-storage": "acee427a75bc",
     "prometheus-metrics": "90b60811289d",
-    "sign-in-and-telegram": "30abf8459003",
+    "sign-in-and-telegram": "3d84d004d614",
     "ai-assistants": "dd35fa42b686",
     "ai-features": "acd27d82e04a",
     "offline-tools": "b3d60a31da5c"
@@ -89,8 +91,8 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "ffce903fcc41",
-    "what-leaves-the-server-or-the-browser": "ac126a94be12",
+    "what-the-server-stores": "87be149dd69b",
+    "what-leaves-the-server-or-the-browser": "2c763e6894df",
     "content-in-this-repository": "813f92c2aa9e"
   }
 }

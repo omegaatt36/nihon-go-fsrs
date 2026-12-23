@@ -49,6 +49,10 @@ func (h *Handler) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/api/auth", h.handleAuth)
 	mux.HandleFunc("POST /ui/api/auth/otp", h.handleOTP)
 	mux.HandleFunc("POST /ui/api/auth/sign-out", h.handleSignOut)
+	if h.external != nil {
+		mux.HandleFunc("POST /ui/api/auth/oidc", h.handleOIDCStart)
+		mux.HandleFunc("GET "+oidcCallbackPath, h.handleOIDCCallback)
+	}
 	mux.HandleFunc("GET /ui/api/devices", h.handleDevices)
 	mux.HandleFunc("POST /ui/api/devices", h.handleDevicesSave)
 	mux.HandleFunc("GET /ui/api/home", h.handleHome)
@@ -140,20 +144,22 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		AllowGuest bool
 		// CodeSignIn offers the sign-in code form, BotSignIn says the Telegram
 		// bot hands out codes, and LocalSignIn offers the one-tap local account.
-		CodeSignIn   bool
-		BotSignIn    bool
-		LocalSignIn  bool
-		HasSession   bool
-		UserID       string
-		AdminEnabled bool
-		LiveEnabled  bool
+		CodeSignIn bool
+		BotSignIn  bool
+		// ExternalSignIn names the provider on its button; empty hides it.
+		ExternalSignIn string
+		LocalSignIn    bool
+		HasSession     bool
+		UserID         string
+		AdminEnabled   bool
+		LiveEnabled    bool
 		// SpeakEnabled shows pronunciation scoring, which spends Gemini credit.
 		SpeakEnabled bool
 		Labels       map[string]any
 		Kana         json.RawMessage
 		Preferences  *learnerPreferencesView
 		Language     studyLanguageView
-	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
+	}{DevMode: h.devMode, AllowGuest: h.allowlist.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.live != nil, SpeakEnabled: hasSession && h.aiAvailable(userID, domain.AIPronounce), Labels: appLabelsTable, Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language)}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")
 	}
