@@ -24,6 +24,13 @@ func (s *Scheduler) SaveDailyPlan(ctx context.Context, userID int64, p study.Dai
 	return s.repo.SaveDailyPlan(ctx, userID, p)
 }
 
+func (s *Scheduler) AllowMoreToday(ctx context.Context, userID int64, count int, now time.Time) error {
+	if s == nil || s.repo == nil {
+		return fmt.Errorf("scheduler: daily plan write without repository")
+	}
+	return s.repo.AllowMoreToday(ctx, userID, count, now)
+}
+
 func (s *Scheduler) InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error {
 	if s == nil || s.repo == nil {
 		return nil

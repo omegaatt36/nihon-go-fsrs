@@ -441,6 +441,7 @@ var guestTables = []string{
 	"answer_receipts",
 	"corrections",
 	"daily_activity",
+	"daily_plan_extras",
 	"daily_plan_introductions",
 	"daily_plan_settings",
 	"learner_preferences",

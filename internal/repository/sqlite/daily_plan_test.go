@@ -164,12 +164,143 @@ func TestGuestPurgeDailyPlan(t *testing.T) {
 	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "word", now); err != nil {
 		t.Fatal(err)
 	}
+	if err = s.AllowMoreToday(ctx, -1, 5, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "second", now); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.AllowMoreToday(ctx, -1, 5, now); err != nil {
+		t.Fatal(err)
+	}
 	if err = s.DeleteGuestProgressBefore(ctx, now); err != nil {
 		t.Fatal(err)
 	}
 	var count int
-	if err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM daily_plan_settings)+(SELECT count(*) FROM daily_plan_introductions)`).Scan(&count); err != nil || count != 0 {
+	if err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM daily_plan_settings)+(SELECT count(*) FROM daily_plan_introductions)+(SELECT count(*) FROM daily_plan_extras)`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("remaining: %d, %v", count, err)
+	}
+}
+
+// The learner's extra items count for their own day only, and never touch the
+// saved limit.
+func TestAllowMoreToday(t *testing.T) {
+	const more = 5
+	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name     string
+		limit    int
+		met      int
+		asks     int
+		then     int // limit saved after asking; negative keeps limit
+		at       time.Time
+		wantPlan study.DailyPlan
+		wantLeft int
+	}{
+		{"opens more once the limit is reached", 2, 2, 1, -1, now, study.DailyPlan{NewLimit: 2, ExtraToday: 5, Introduced: 2}, 5},
+		{"does nothing while today has room", 2, 1, 1, -1, now, study.DailyPlan{NewLimit: 2, Introduced: 1}, 1},
+		{"a repeated request adds nothing", 2, 2, 2, -1, now, study.DailyPlan{NewLimit: 2, ExtraToday: 5, Introduced: 2}, 5},
+		{"a paused plan opens too", 0, 0, 1, -1, now, study.DailyPlan{ExtraToday: 5}, 5},
+		{"tomorrow starts from the saved limit", 2, 2, 1, -1, now.Add(24 * time.Hour), study.DailyPlan{NewLimit: 2}, 2},
+		{"the day ends in the learner's zone", 2, 2, 1, -1, now.Add(12 * time.Hour), study.DailyPlan{NewLimit: 2, ExtraToday: 5, Introduced: 2}, 5},
+		{"and not later", 2, 2, 1, -1, now.Add(13 * time.Hour), study.DailyPlan{NewLimit: 2}, 2},
+		{"a raised limit keeps the extra items", 2, 2, 1, 4, now, study.DailyPlan{NewLimit: 4, ExtraToday: 5, Introduced: 2}, 7},
+		{"a lowered limit still counts", 2, 2, 1, 0, now, study.DailyPlan{ExtraToday: 5, Introduced: 2}, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			s, err := Open(ctx, ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			save := func(limit int) {
+				t.Helper()
+				if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: limit, Timezone: "Asia/Taipei"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			save(tt.limit)
+			for i := range tt.met {
+				if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint("met", i), now); err != nil || !ok {
+					t.Fatalf("IntroduceItem = %v, %v, want true", ok, err)
+				}
+			}
+			for range tt.asks {
+				if err := s.AllowMoreToday(ctx, 1, more, now); err != nil {
+					t.Fatalf("AllowMoreToday: %v", err)
+				}
+			}
+			if tt.then >= 0 {
+				save(tt.then)
+			}
+
+			tt.wantPlan.Timezone, tt.wantPlan.Saved = "Asia/Taipei", true
+			if got, err := s.DailyPlan(ctx, 1, tt.at); err != nil || got != tt.wantPlan {
+				t.Errorf("DailyPlan = %+v, %v, want %+v", got, err, tt.wantPlan)
+			}
+			left := 0
+			for ; left < 20; left++ {
+				ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint("new", left), tt.at)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !ok {
+					break
+				}
+			}
+			if left != tt.wantLeft {
+				t.Errorf("%d more items could start, want %d", left, tt.wantLeft)
+			}
+		})
+	}
+}
+
+// A learner can ask again the same day, and after lowering the limit below what
+// today already brought in; each time they get the full count.
+func TestAllowMoreTodayAgain(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
+	fill := func() int {
+		t.Helper()
+		for i := range 50 {
+			ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint(t.Name(), i), now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !ok {
+				return i
+			}
+		}
+		t.Fatal("the limit never stopped new items")
+		return 0
+	}
+	if got := fill(); got != 5 {
+		t.Fatalf("default day brought in %d, want 5", got)
+	}
+	if err := s.AllowMoreToday(ctx, 1, 5, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := fill(); got != 10 {
+		t.Fatalf("after asking once %d, want 10", got)
+	}
+	if plan, err := s.DailyPlan(ctx, 1, now); err != nil || plan.Saved {
+		t.Errorf("DailyPlan = %+v, %v; asking for more must not save the default settings", plan, err)
+	}
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 1, Timezone: domain.DefaultTimezone()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AllowMoreToday(ctx, 1, 5, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := fill(); got != 15 {
+		t.Errorf("after lowering the limit and asking again %d, want 15", got)
 	}
 }
 

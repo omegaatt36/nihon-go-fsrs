@@ -164,6 +164,10 @@ func (s *stubProgressRepository) SaveDailyPlan(context.Context, int64, study.Dai
 	return nil
 }
 
+func (s *stubProgressRepository) AllowMoreToday(context.Context, int64, int, time.Time) error {
+	return nil
+}
+
 func (s *stubProgressRepository) InitializeDailyPlan(context.Context, int64, string) error {
 	return nil
 }

@@ -191,6 +191,12 @@ var migrationPush string
 //go:embed migration_accounts.sql
 var migrationAccounts string
 
+// migrationDailyPlanExtras adds the new items learners ask for beyond their
+// daily limit.
+//
+//go:embed migration_daily_plan_extras.sql
+var migrationDailyPlanExtras string
+
 // migrations is append-only once released. Index i+1 is the PRAGMA
 // user_version after step i applies, so old versions keep their meaning.
 var migrations = []string{
@@ -231,6 +237,7 @@ var migrations = []string{
 	migrationIdentities,
 	migrationPush,
 	migrationAccounts,
+	migrationDailyPlanExtras,
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

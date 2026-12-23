@@ -94,7 +94,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   matches the vocabulary uses the vocabulary item's key, so both share progress.
 - The next question is drawn from the due bucket 60% of the time, new 25% and
   already-seen 15%. An empty bucket falls through to the others, and new items
-  are capped per day across drills. An item already met in another direction
+  are capped per day across drills. Once the cap is reached the learner can add
+  five more for that day (`daily_plan_extras`). An item already met in another direction
   starts in a new direction for free, except in a direction that rolls out
   gradually (listening to a word or a textbook sentence), where only ten such
   items start each learner-local day, counted from the answer history.

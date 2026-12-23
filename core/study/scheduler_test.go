@@ -100,6 +100,8 @@ func (s *stubSchedulerStore) DailyPlan(context.Context, int64, time.Time) (Daily
 
 func (s *stubSchedulerStore) SaveDailyPlan(context.Context, int64, DailyPlan) error { return nil }
 
+func (s *stubSchedulerStore) AllowMoreToday(context.Context, int64, int, time.Time) error { return nil }
+
 func (s *stubSchedulerStore) InitializeDailyPlan(context.Context, int64, string) error { return nil }
 
 func (s *stubSchedulerStore) IntroduceItem(_ context.Context, _ int64, _ ItemKind, itemKey string, _ time.Time) (bool, error) {
