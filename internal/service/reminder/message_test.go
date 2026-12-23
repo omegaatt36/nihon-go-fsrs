@@ -78,6 +78,10 @@ func TestRunOnceCountsOnlyTheDrillsHomeReviews(t *testing.T) {
 		counts map[study.ItemKind]int
 		want   string
 	}{
+		{"drills left out", `{"reviewOff":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, domain.WeekStreak{}, now)},
+		{"nothing due but drills left out", `{"reviewOff":["kana","kanji"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemKanji: 1}, ""},
+		{"shadowing counts with drills left out", `{"reviewOff":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, domain.WeekStreak{}, now)},
+		{"nothing left out wins over an older list", `{"reviewOff":[],"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemVocab: 5}, reminderMessage(en, 5, 0, now, domain.WeekStreak{}, now)},
 		{"chosen drills only", `{"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, domain.WeekStreak{}, now)},
 		{"nothing due in chosen drills", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3}, ""},
 		{"shadowing still counts", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, domain.WeekStreak{}, now)},

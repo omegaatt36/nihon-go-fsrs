@@ -197,11 +197,9 @@ func sendToUser(ctx context.Context, deps Deps, id int64, settings domain.Remind
 	// The review count must match Home's, which counts only the drills the
 	// learner reviews and leaves shadow cards to the reader; a shadow-only day
 	// gets its own message.
-	if prefs.Reviews != nil {
-		for kind := range counts {
-			if kind != domain.ItemShadow && !prefs.Reviews[kind] {
-				delete(counts, kind)
-			}
+	for kind := range counts {
+		if kind != domain.ItemShadow && !prefs.reviews(kind) {
+			delete(counts, kind)
 		}
 	}
 	total := 0
