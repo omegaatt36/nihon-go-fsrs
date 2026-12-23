@@ -202,6 +202,19 @@ func TestExchangeRejects(t *testing.T) {
 	}
 }
 
+func TestForgetVoidsOnlyThatLearnersCodes(t *testing.T) {
+	s, _, _ := newTestService(t)
+	code := authorize(t, s)
+	s.Forget(7)
+	if len(s.codes) != 1 {
+		t.Fatal("forgetting learner 7 took learner 42's code")
+	}
+	s.Forget(42)
+	if _, err := s.Exchange(t.Context(), exchange(code), testNow.Add(time.Second)); !errors.Is(err, ErrInvalidGrant) {
+		t.Errorf("Exchange after Forget = %v, want ErrInvalidGrant", err)
+	}
+}
+
 func TestAuthorizeRejects(t *testing.T) {
 	good := AuthorizeRequest{UserID: 42, ClientID: testClient, RedirectURI: testRedirect, CodeChallenge: challengeFor(testVerifier)}
 	for name, tc := range map[string]struct {

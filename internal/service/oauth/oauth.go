@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -371,6 +372,14 @@ func (s *Service) Disconnect(ctx context.Context, userID int64, clientID string)
 		return false, err
 	}
 	return deleted, nil
+}
+
+// Forget voids the codes userID approved that no app has traded in yet. Their
+// grants and tokens are the store's to delete.
+func (s *Service) Forget(userID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.codes, func(_ string, c pendingCode) bool { return c.userID == userID })
 }
 
 // Purge deletes grants that lapsed at or before now and codes that expired.
