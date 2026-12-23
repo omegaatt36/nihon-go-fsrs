@@ -130,7 +130,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	}
 	pick := h.scheduler.LessonWordPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.FocusLessonWordPicker(focus)
+		pick = practice.Focus[domain.CourseWord](focus)
 		if !scoped {
 			pool = words.all()
 		}
@@ -142,7 +142,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	h.renderLessonWordQuestion(w, r, userID, words, pool, pick, lessonWordNextHref(scope, scoped), false)
 }
 
-func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []domain.CourseWord, pick practice.LessonWordPickFunc, nextHref string, fromDueQueue bool) {
+func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []domain.CourseWord, pick practice.PickFunc[domain.CourseWord], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -284,7 +284,7 @@ var lessonWordDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.FocusLessonWordPicker(due.ItemKey), nextHref, queue)
+		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.Focus[domain.CourseWord](due.ItemKey), nextHref, queue)
 	},
 	retryHref: func(key, _ string, _ bool) string {
 		return "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)

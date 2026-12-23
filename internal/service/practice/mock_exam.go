@@ -119,7 +119,7 @@ func (b *MockExamBuilder) Build(set domain.WordSet) MockExam {
 
 // unusedWordPicker picks a random pool word whose key is not in used, or -1.
 // Like the exam's other pickers it reads no progress, so it never fails.
-func unusedWordPicker(used map[string]bool) WordPickFunc {
+func unusedWordPicker(used map[string]bool) PickFunc[domain.Word] {
 	return func(pool []domain.Word) (int, error) {
 		free := make([]int, 0, len(pool))
 		for i, w := range pool {

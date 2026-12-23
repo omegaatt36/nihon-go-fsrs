@@ -33,10 +33,6 @@ type KanjiQuiz struct {
 	byKey map[string]domain.Kanji
 }
 
-// KanjiPickFunc selects, from the filtered pool, the index of the kanji to ask.
-// Out of range means nothing eligible.
-type KanjiPickFunc func(pool []domain.Kanji) (int, error)
-
 // minKanjiPool is the fewest kanji with readings that still yields four choices.
 const minKanjiPool = optionCount
 
@@ -87,27 +83,14 @@ func (q *KanjiQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-// FocusKanjiPicker returns a KanjiPickFunc selecting the kanji whose ItemKey
-// equals key, or -1 when the pool lacks it.
-func FocusKanjiPicker(key string) KanjiPickFunc {
-	return func(pool []domain.Kanji) (int, error) {
-		for i, k := range pool {
-			if k.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
-// KanjiPicker returns a KanjiPickFunc asking the scheduler which kanji to quiz next in direction.
-func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction domain.KanjiDirection, now time.Time) KanjiPickFunc {
+// KanjiPicker returns a PickFunc asking the scheduler which kanji to quiz next in direction.
+func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction domain.KanjiDirection, now time.Time) PickFunc[domain.Kanji] {
 	return poolPicker[domain.Kanji](ctx, s, userID, domain.ItemKanji, string(direction), now)
 }
 
 // Generate builds a question in direction for the kanji pick selects from
 // set's pool; ok is false when pick selects nothing.
-func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick KanjiPickFunc) (KanjiQuestion, bool, error) {
+func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick PickFunc[domain.Kanji]) (KanjiQuestion, bool, error) {
 	direction = direction.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords

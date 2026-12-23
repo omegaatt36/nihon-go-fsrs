@@ -51,7 +51,7 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 	}
 	pick := h.scheduler.VerbPicker(r.Context(), userID, form, time.Now())
 	if focus != "" {
-		pick = practice.FocusWordPicker(focus)
+		pick = practice.Focus[domain.Word](focus)
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
@@ -205,7 +205,7 @@ func (h *Handler) askVerb(w http.ResponseWriter, r *http.Request, _ int64, due p
 		return
 	}
 	form := domain.VerbForm(due.Direction).Default()
-	vq := h.verbQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
+	vq := h.verbQuiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
 	if err := h.render(w, r, "verb_quiz", verbQuizView{
 		Form:         vq.Form,
 		Set:          vq.Set,

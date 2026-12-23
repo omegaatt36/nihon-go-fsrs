@@ -16,25 +16,8 @@ type OrderQuestion struct {
 	Chunks []string
 }
 
-// OrderPickFunc selects, from the pool, the index of the sentence to ask.
-// Out of range means nothing is eligible.
-type OrderPickFunc func(pool []domain.CourseOrder) (int, error)
-
-// FocusOrderPicker selects the sentence whose ItemKey equals key. Used by retry
-// links and the review queue.
-func FocusOrderPicker(key string) OrderPickFunc {
-	return func(pool []domain.CourseOrder) (int, error) {
-		for i, o := range pool {
-			if o.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // OrderPicker asks the scheduler which sentence to quiz next.
-func (s *Scheduler) OrderPicker(ctx context.Context, userID int64, now time.Time) OrderPickFunc {
+func (s *Scheduler) OrderPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseOrder] {
 	return poolPicker[domain.CourseOrder](ctx, s, userID, domain.ItemOrder, domain.OrderArrange, now)
 }
 

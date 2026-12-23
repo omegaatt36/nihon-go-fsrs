@@ -18,25 +18,8 @@ type CounterQuestion struct {
 	Options []string
 }
 
-// CounterPickFunc selects, from the filtered pool, the index of the item to ask.
-// Out of range means nothing eligible.
-type CounterPickFunc func(pool []domain.CounterItem) (int, error)
-
-// FocusCounterPicker returns a CounterPickFunc selecting the item whose ItemKey
-// equals key, or -1 when the pool lacks it. Used by retry links and the due queue.
-func FocusCounterPicker(key string) CounterPickFunc {
-	return func(pool []domain.CounterItem) (int, error) {
-		for i, c := range pool {
-			if c.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
-// CounterPicker returns a CounterPickFunc asking the scheduler which item to quiz next.
-func (s *Scheduler) CounterPicker(ctx context.Context, userID int64, now time.Time) CounterPickFunc {
+// CounterPicker returns a PickFunc asking the scheduler which item to quiz next.
+func (s *Scheduler) CounterPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CounterItem] {
 	return poolPicker[domain.CounterItem](ctx, s, userID, domain.ItemCounter, domain.CounterRead, now)
 }
 
@@ -63,7 +46,7 @@ func CounterPoolKeys(group domain.CounterGroup) []string {
 
 // GenerateCounter builds a four-choice question for the item pick selects
 // from group's pool; ok is false when pick selects nothing.
-func GenerateCounter(group domain.CounterGroup, pick CounterPickFunc) (CounterQuestion, bool, error) {
+func GenerateCounter(group domain.CounterGroup, pick PickFunc[domain.CounterItem]) (CounterQuestion, bool, error) {
 	pool := CounterPool(group)
 	if pick == nil {
 		return CounterQuestion{}, false, nil

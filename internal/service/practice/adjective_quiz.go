@@ -45,7 +45,7 @@ func NewAdjectiveQuiz(words []domain.Word) *AdjectiveQuiz {
 
 // Generate returns one randomized question for form and set, falling back to every
 // adjective when the set has none.
-func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...WordPickFunc) AdjectiveQuestion {
+func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...PickFunc[domain.Word]) AdjectiveQuestion {
 	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
@@ -53,11 +53,11 @@ func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick .
 
 // GeneratePlanned requires the picker to select an eligible adjective: ok=false when it
 // finds none, instead of falling back to a random item the daily plan never admitted.
-func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick WordPickFunc) (AdjectiveQuestion, bool, error) {
+func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...WordPickFunc) (AdjectiveQuestion, bool, error) {
+func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords

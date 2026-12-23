@@ -9,7 +9,7 @@ import (
 
 func TestGenerateCounterOptions(t *testing.T) {
 	for _, item := range domain.CounterItems {
-		q, ok, err := GenerateCounter(domain.CounterAllGroups, FocusCounterPicker(item.ItemKey()))
+		q, ok, err := GenerateCounter(domain.CounterAllGroups, Focus[domain.CounterItem](item.ItemKey()))
 		if err != nil || !ok {
 			t.Fatalf("GenerateCounter(%q) found nothing", item.Written)
 		}
@@ -33,13 +33,13 @@ func TestGenerateCounterOptions(t *testing.T) {
 }
 
 func TestGenerateCounterPick(t *testing.T) {
-	if _, ok, err := GenerateCounter(domain.CounterAllGroups, FocusCounterPicker("no such item")); ok || err != nil {
+	if _, ok, err := GenerateCounter(domain.CounterAllGroups, Focus[domain.CounterItem]("no such item")); ok || err != nil {
 		t.Error("an unknown focus key should find nothing")
 	}
 	if _, ok, err := GenerateCounter(domain.CounterAllGroups, nil); ok || err != nil {
 		t.Error("a nil picker should find nothing")
 	}
-	if _, ok, err := GenerateCounter(domain.CounterNumbers, FocusCounterPicker("3本")); ok || err != nil {
+	if _, ok, err := GenerateCounter(domain.CounterNumbers, Focus[domain.CounterItem]("3本")); ok || err != nil {
 		t.Error("the numbers group should not hold 3本")
 	}
 	for _, c := range CounterPool(domain.CounterTime) {

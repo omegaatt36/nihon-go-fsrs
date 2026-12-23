@@ -100,12 +100,12 @@ func TestClozeQuizFocusPicker(t *testing.T) {
 	q := NewClozeQuiz(testClozeSentences(), testClozeWords())
 	want := testClozeSentences()[6].ItemKey()
 	for range 50 {
-		question := q.Generate(domain.SetAllWords, FocusClozePicker(want))
+		question := q.Generate(domain.SetAllWords, Focus[domain.ClozeSentence](want))
 		if question.Sentence.ItemKey() != want {
 			t.Fatalf("focus pick ignored: got key %q, want %q", question.Sentence.ItemKey(), want)
 		}
 	}
-	question := q.Generate(domain.SetAllWords, FocusClozePicker("no\tsuch"))
+	question := q.Generate(domain.SetAllWords, Focus[domain.ClozeSentence]("no\tsuch"))
 	if question.Sentence.ItemKey() == "" {
 		t.Fatal("fallback focus pick produced empty key")
 	}
@@ -124,7 +124,7 @@ func TestClozeQuizDistractorScriptMatchesBlank(t *testing.T) {
 		append(testClozeWords(), domain.Word{Kanji: "ひらがな", Kana: "ひらがな", Level: domain.LevelN5}),
 	)
 	for range 100 {
-		question := q.Generate(domain.SetAllWords, FocusClozePicker(kanaSentence.ItemKey()))
+		question := q.Generate(domain.SetAllWords, Focus[domain.ClozeSentence](kanaSentence.ItemKey()))
 		if question.Answer != "ひらがな" {
 			t.Fatalf("answer %q, want the kana blank", question.Answer)
 		}
@@ -156,7 +156,7 @@ func TestClozeQuizReturnsFalseWhenDistractorsAreInsufficient(t *testing.T) {
 		{Kanji: "飲", Kana: "のむ", Level: domain.LevelN5},
 	}
 	q := NewClozeQuiz(sentences, words)
-	if _, ok, err := q.GeneratePlanned(domain.SetN5, FocusClozePicker("食\tたべる")); ok || err != nil {
+	if _, ok, err := q.GeneratePlanned(domain.SetN5, Focus[domain.ClozeSentence]("食\tたべる")); ok || err != nil {
 		t.Fatal("expected GeneratePlanned to return ok=false when fewer than 3 distractors exist")
 	}
 }

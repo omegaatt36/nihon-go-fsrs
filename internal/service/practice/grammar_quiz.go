@@ -17,25 +17,8 @@ type GrammarQuestion struct {
 	Options []string
 }
 
-// GrammarPickFunc selects, from the pool, the index of the point to ask.
-// Out of range means nothing is eligible.
-type GrammarPickFunc func(pool []domain.CourseGrammar) (int, error)
-
-// FocusGrammarPicker selects the point whose ItemKey equals key. Used by retry
-// links and the review queue.
-func FocusGrammarPicker(key string) GrammarPickFunc {
-	return func(pool []domain.CourseGrammar) (int, error) {
-		for i, g := range pool {
-			if g.ItemKey() == key {
-				return i, nil
-			}
-		}
-		return -1, nil
-	}
-}
-
 // GrammarPicker asks the scheduler which grammar point to quiz next.
-func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) GrammarPickFunc {
+func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseGrammar] {
 	return poolPicker[domain.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 

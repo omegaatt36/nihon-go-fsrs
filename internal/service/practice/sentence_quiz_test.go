@@ -65,16 +65,6 @@ func TestGenerateSentenceWidensToLaterLessons(t *testing.T) {
 	}
 }
 
-func TestFocusSentencePicker(t *testing.T) {
-	pool := testCourseSentences()
-	if i := pickIndex(t, FocusSentencePicker("これは本です。"), pool); i != 6 {
-		t.Errorf("index = %d, want 6", i)
-	}
-	if i := pickIndex(t, FocusSentencePicker("missing"), pool); i != -1 {
-		t.Errorf("index = %d, want -1", i)
-	}
-}
-
 func TestBigramSimilarity(t *testing.T) {
 	if s := bigramSimilarity("私は学生です", "私は学生です"); s != 1 {
 		t.Errorf("same text = %v, want 1", s)

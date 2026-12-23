@@ -57,9 +57,9 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 
 	now := time.Now()
 	focus := r.URL.Query().Get("focus")
-	pickFor := func(d domain.WordDirection) practice.WordPickFunc {
+	pickFor := func(d domain.WordDirection) practice.PickFunc[domain.Word] {
 		if focus != "" {
-			return practice.FocusWordPicker(focus)
+			return practice.Focus[domain.Word](focus)
 		}
 		return h.scheduler.WordPicker(r.Context(), userID, d, now)
 	}
@@ -303,7 +303,7 @@ func (h *Handler) askVocab(w http.ResponseWriter, r *http.Request, userID int64,
 		return
 	}
 	direction := domain.WordDirection(due.Direction).Default()
-	wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.FocusWordPicker(due.ItemKey))
+	wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
 	if !ok {
 		// The focused word is known-marked or the pool shrank below
 		// four — degrade to the queue's nothing-due state.

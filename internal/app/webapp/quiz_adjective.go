@@ -64,7 +64,7 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 	}
 	pick := h.scheduler.AdjectivePicker(r.Context(), userID, form, time.Now())
 	if focus != "" {
-		pick = practice.FocusWordPicker(focus)
+		pick = practice.Focus[domain.Word](focus)
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
@@ -207,7 +207,7 @@ func (h *Handler) askAdjective(w http.ResponseWriter, r *http.Request, _ int64, 
 		return
 	}
 	form := domain.AdjForm(due.Direction).Default()
-	aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.FocusWordPicker(due.ItemKey))
+	aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
 	if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

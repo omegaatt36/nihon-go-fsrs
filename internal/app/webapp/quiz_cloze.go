@@ -36,7 +36,7 @@ func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID
 
 	pick := h.scheduler.ClozePicker(r.Context(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.FocusClozePicker(focus)
+		pick = practice.Focus[domain.ClozeSentence](focus)
 	}
 	q, ok, err := h.clozeQuiz.GeneratePlanned(set, pick)
 	if err != nil {
@@ -157,7 +157,7 @@ var clozeDrill = drill{
 			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
 			return
 		}
-		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.FocusClozePicker(due.ItemKey))
+		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](due.ItemKey))
 		input := InputChoice
 		if h.loadDrillInputs(r, userID).typed(domain.ItemCloze, due.Direction) {
 			input = InputType
