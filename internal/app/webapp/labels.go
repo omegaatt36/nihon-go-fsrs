@@ -3,17 +3,8 @@ package webapp
 import (
 	"encoding/json"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
-
-// kindTitle is the learner-facing name of a drill, shared by every screen that lists drills.
-func kindTitle(kind study.ItemKind) string {
-	if d, ok := drills[kind]; ok {
-		return d.title
-	}
-	return kanaDrill.title
-}
 
 // appLabelsTable is the single source of the label strings the frontend bootstrap
 // response carries. Map keys are the client-facing enum strings.
@@ -86,7 +77,7 @@ var appLabelsTable = map[string]any{
 }
 
 // uiLabels are the shared interface labels. The drill registry adds each
-// drill's title under its kind.
+// built-in drill's title under its kind.
 var uiLabels = map[string]string{
 	"inputTag":         " · 輸入",
 	"questions":        "題",

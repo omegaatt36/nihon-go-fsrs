@@ -210,7 +210,7 @@ func TestLegacyHiraganaLoanwordProgress(t *testing.T) {
 		t.Errorf("due view = %s (%s), want due_unavailable", got.View, got.Data.Hiragana)
 	}
 
-	href := reviewRetryHref(domain.ItemKana, key, legacy, false)
+	href := h.reviewRetryHref(domain.ItemKana, key, legacy, false)
 	if !strings.Contains(href, "mode=katakana") {
 		t.Fatalf("retry href = %s, want katakana mode", href)
 	}

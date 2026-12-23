@@ -30,8 +30,11 @@
   const glossPrompt = $derived(kind === 'vocab' && direction === 'meaning_to_reading');
   // A played textbook sentence is answered with its translation, so the sentence itself waits for the result.
   const sentenceListening = $derived(kind === 'sentence' && listening);
+  // A course's word and a drill the study app brought: a prompt the learner reads, an answer with its pronunciation.
+  const appHint = $derived(app.appDrillHint(kind));
+  const wordAnswer = $derived(kind === 'lesson_word' || !!appHint);
   // Otherwise the sentence drill shows a translation and asks for the sentence.
-  const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || kind === 'lesson_word');
+  const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || wordAnswer);
   const answerLang = $derived(sentenceListening ? htmlLang(app.locale) : app.targetLang);
   const sentence = $derived(kind === 'particle' || kind === 'cloze' || kind === 'grammar' ? q.Sentence : undefined);
   const twoColumns = $derived(!glossOptions && q.Options.every((option) => [...option].length <= 5));
@@ -60,7 +63,8 @@
   const learnLabels = $derived<{ title: MessageKey; hint: MessageKey }>(
     kind === 'grammar' ? { title: 'quiz.learn.grammarTitle', hint: 'quiz.learn.grammarHint' }
       : kind === 'sentence' || kind === 'order' ? { title: 'quiz.learn.sentenceTitle', hint: kind === 'order' ? 'quiz.learn.orderHint' : 'quiz.learn.sentenceHint' }
-        : { title: 'quiz.learn.title', hint: 'quiz.learn.hint' },
+        : appHint ? { title: 'quiz.learn.itemTitle', hint: 'quiz.learn.itemHint' }
+          : { title: 'quiz.learn.title', hint: 'quiz.learn.hint' },
   );
 </script>
 
@@ -144,7 +148,7 @@
       <Gloss text={q.Prompt} />
     {:else if translationPrompt}
       <p>{q.Prompt}</p>
-      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'order' ? app.t('quiz.orderHint') : kind === 'lesson_word' ? app.t('quiz.lessonWordHint') : app.t('quiz.sentenceHint')}</p>
+      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'order' ? app.t('quiz.orderHint') : kind === 'lesson_word' ? app.t('quiz.lessonWordHint') : appHint || app.t('quiz.sentenceHint')}</p>
     {:else}
       {q.Prompt}
     {/if}
@@ -161,8 +165,8 @@
       {:else}
         <p class:theirs={outcome === 'wrong'}><span class="label">{app.t('quiz.compare.yours')}</span><span class="value">{#if glossOptions}<Gloss text={result.Picked} inline />{:else}<span lang={answerLang}>{result.Picked}</span>{/if}</span></p>
       {/if}
-      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang={answerLang}>{#if result.AnswerRuby?.length && !sentenceListening}<Ruby segments={result.AnswerRuby} />{:else}{q.Answer}{/if}</span>{/if}</span>{#if (kind === 'sentence' && !listening) || kind === 'order' || kind === 'lesson_word'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
-      {#if kind === 'lesson_word' && result.Reading}<p class="hint reading" lang={app.targetLang}>{result.Reading}</p>{/if}
+      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang={answerLang}>{#if result.AnswerRuby?.length && !sentenceListening}<Ruby segments={result.AnswerRuby} />{:else}{q.Answer}{/if}</span>{/if}</span>{#if (kind === 'sentence' && !listening) || kind === 'order' || wordAnswer} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
+      {#if wordAnswer && result.Reading}<p class="hint reading" lang={app.targetLang}>{result.Reading}</p>{/if}
     </section>
     {@render verdictBlock()}
     {#if kind === 'sentence' || kind === 'order'}{#key q.ItemKey}<SpeakCheck text={q.Speech || q.Answer} />{/key}{/if}

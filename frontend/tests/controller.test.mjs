@@ -571,6 +571,35 @@ test('a consumed OTP without a session stops before loading home', async t => {
   assert.equal(app.error, app.t('error.auth.cookie'));
 });
 
+test('a drill the study app brought runs like a built-in one, under the names the app gave it', async t => {
+  const requests = [];
+  const asked = { Kind: 'capital', Direction: 'pick', ItemKey: 'fr', Prompt: '法國', Answer: 'Paris', Options: ['Paris', 'Lyon'], NextHref: '/ui/quiz?kind=capital' };
+  const app = await controller(t, (url, body) => {
+    requests.push(body ? Object.fromEntries(body) : url);
+    if (url === '/ui/api/answer') return { payload: { view: 'choice_result', data: { Kind: 'capital', Correct: false, Picked: 'Lyon', Answer: 'Paris', NextHref: '/ui/quiz?kind=capital' } } };
+    return { payload: { view: 'choice_quiz', data: asked } };
+  });
+  app.config = { Drills: [{ Kind: 'sentence' }, { Kind: 'capital', Title: '首都', TitleEN: 'Capitals', Hint: '選出首都。', HintEN: 'Pick the capital.', Badge: '都' }] };
+  app.prefs = { ...app.prefs, reviewOff: ['sentence'], locale: 'zh-TW' };
+  assert.equal(app.kindTitle('capital'), '首都');
+  assert.equal(app.appDrillHint('capital'), '選出首都。');
+  app.prefs = { ...app.prefs, locale: 'en' };
+  assert.equal(app.kindTitle('capital'), 'Capitals');
+  assert.equal(app.kindTitle('sentence'), app.t('kind.sentence'));
+  assert.equal(app.appDrillHint('sentence'), '');
+  assert.equal(app.reviewHref, '/ui/quiz?kind=due&only=capital');
+
+  await app.startDrill('capital');
+  assert.equal(app.screen.kind, 'capital');
+  await app.answer('Lyon');
+  assert.equal(app.screen.kind, 'capital');
+  await app.next();
+  assert.equal(requests[0], '/ui/api/quiz?kind=capital');
+  assert.equal(requests[1].kind, 'capital');
+  assert.equal(requests[1].key, 'fr');
+  assert.equal(requests[2], '/ui/api/quiz?kind=capital&focus=fr&set=all', 'a miss comes back in the same round');
+});
+
 test('a word met for the first time is shown before digits can answer it', async t => {
   const answers = [];
   const app = await controller(t, (url, body) => {

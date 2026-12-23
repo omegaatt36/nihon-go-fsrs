@@ -54,9 +54,13 @@
   <p class="hint">{app.t('params.kanji.hint')}</p>
 {:else if data.Kind === 'particle'}
   <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.particle.set} onchange={save} />
-{:else}
+{:else if data.Kind === 'cloze'}
   <Choice legend={app.t('params.cloze.set')} options={optionsOf(labels, 'vset')} bind:value={s.cloze.set} onchange={save} />
   <Choice legend={app.t('params.common.input')} options={INPUTS} bind:value={s.cloze.input} onchange={save} />
+{:else if data.Kind === 'lesson_word'}
+  <p class="hint">{app.t('params.lessonWord.hint')}</p>
+{:else}
+  <p class="hint">{app.appDrillHint(data.Kind)}</p>
 {/if}
 
 <button class="btn primary block start" disabled={app.pending} onclick={() => app.startDrill(data.Kind)}>{app.t('params.start')}</button>

@@ -1,5 +1,5 @@
 import { normalizeLocalePref, type LocalePref } from './i18n.ts';
-import type { Kind } from './models.ts';
+import type { BuiltinKind, Kind } from './models.ts';
 
 export type Input = 'choice' | 'type';
 
@@ -22,12 +22,12 @@ export interface Settings {
   lesson_word: Record<string, never>;
 }
 
-export const KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
+export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
 
 // Preferences used to list the drills to review instead of the ones left out. The drills here
 // existed before the adjective drill: a list holding all of them was saved as "every drill",
 // so a drill added later is not left out for missing from it.
-const ORIGINAL_KINDS: readonly Kind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
+const ORIGINAL_KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
 
 export interface Prefs {
   autoAudio: boolean;
@@ -98,7 +98,7 @@ function merge<T extends object>(defaults: T, stored: unknown): T {
 
 /** Merges a server or localStorage value over the defaults, ignoring extra and mistyped fields. */
 export function normalizeSettings(stored: unknown): Settings {
-  const section = (kind: Kind) => (isRecord(stored) ? stored[kind] : undefined);
+  const section = (kind: BuiltinKind) => (isRecord(stored) ? stored[kind] : undefined);
   return {
     kana: merge(defaultSettings.kana, section('kana')),
     vocab: merge(defaultSettings.vocab, section('vocab')),
@@ -159,7 +159,8 @@ export function isListening(direction?: string): boolean {
 
 export function quizHref(settings: Settings, kind: Kind): string {
   const params = new URLSearchParams({ kind });
-  const s = settings[kind];
+  // A drill the study app brought has no settings.
+  const s = kind in settings ? settings[kind as BuiltinKind] : {};
   for (const [key, value] of Object.entries(s)) {
     if (key === 'input' && !canType(kind, 'direction' in s ? s.direction : undefined)) continue;
     params.set(key, value);

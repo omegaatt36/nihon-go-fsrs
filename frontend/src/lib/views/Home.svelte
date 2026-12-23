@@ -6,13 +6,13 @@
   import { deviceTimezone } from '../auth';
   import { soFar } from '../guided-session';
   import { localizedTrackShort } from '../i18n';
-  import type { CourseTrack, DrillCard, HomeData, Kind } from '../models';
+  import type { BuiltinKind, CourseTrack, DrillCard, HomeData, Kind } from '../models';
   import { lessonRange, planInputs } from '../tracks';
 
   let { data }: { data: HomeData } = $props();
 
   // A glyph from the very thing being drilled stands in for an icon.
-  const BADGE: Record<Kind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', lesson_word: '詞' };
+  const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', lesson_word: '詞' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
   const reviewed = (kind: Kind) => !app.prefs.reviewOff.includes(kind);
@@ -227,7 +227,7 @@
   {@const title = app.kindTitle(card.Kind)}
   <article class="drill">
     <button class="drill-main" disabled={app.pending} onclick={() => app.startDrill(card.Kind)}>
-      <span class="badge" lang="ja" aria-hidden="true">{BADGE[card.Kind]}</span>
+      <span class="badge" lang={app.appDrill(card.Kind) ? undefined : 'ja'} aria-hidden="true">{app.appDrill(card.Kind)?.Badge ?? BADGE[card.Kind as BuiltinKind]}</span>
       <span class="drill-body">
         <strong>{title}</strong>
         {#if card.Coverage.Show}

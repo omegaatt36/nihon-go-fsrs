@@ -135,7 +135,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 
 	cards := []homeCardView{}
 	for _, kind := range h.drillKinds {
-		d := drills[kind]
+		d := h.drills[kind]
 		if !d.available(h) {
 			continue
 		}

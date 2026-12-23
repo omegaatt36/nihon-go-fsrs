@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -74,13 +75,14 @@ type drill struct {
 	wordDetail bool
 }
 
-// drills is the registry, filled in init because the drills' own handlers
-// read it back, for the learner's saved answer modes, and a package-level
-// initializer would make that a cycle.
-var drills map[study.ItemKind]drill
+// builtinDrills are the drills this package ships, filled in init because the
+// drills' own handlers read them back, for the learner's saved answer modes,
+// and a package-level initializer would make that a cycle. An app adds its own
+// through Params.ChoiceDrills; Handler.drills holds both.
+var builtinDrills map[study.ItemKind]drill
 
 func init() {
-	drills = map[study.ItemKind]drill{
+	builtinDrills = map[study.ItemKind]drill{
 		domain.ItemKana:       kanaDrill,
 		domain.ItemVocab:      vocabDrill,
 		domain.ItemVerb:       verbDrill,
@@ -94,7 +96,7 @@ func init() {
 		domain.ItemKanji:      kanjiDrill,
 		domain.ItemLessonWord: lessonWordDrill,
 	}
-	for kind, d := range drills {
+	for kind, d := range builtinDrills {
 		uiLabels[string(kind)] = d.title
 	}
 }
@@ -104,7 +106,7 @@ func (h *Handler) drill(kind study.ItemKind) (drill, bool) {
 	if !slices.Contains(h.drillKinds, kind) {
 		return drill{}, false
 	}
-	return drills[kind], true
+	return h.drills[kind], true
 }
 
 // drillFor returns the drill for a kind as a client sent it.
@@ -114,20 +116,19 @@ func (h *Handler) drillFor(kind string) (drill, bool) {
 
 // defaultDrill serves a request whose kind names no drill this server offers.
 func (h *Handler) defaultDrill() drill {
-	return drills[h.drillKinds[0]]
+	return h.drills[h.drillKinds[0]]
 }
 
-// offeredDrillView is one drill as the browser learns of it at startup.
+// offeredDrillView is one drill as the browser learns of it at startup. The
+// rest comes with a drill the app brought; the browser has the built-in
+// drills' texts itself.
 type offeredDrillView struct {
-	Kind study.ItemKind
-}
-
-func (h *Handler) offeredDrills() []offeredDrillView {
-	views := make([]offeredDrillView, len(h.drillKinds))
-	for i, kind := range h.drillKinds {
-		views[i] = offeredDrillView{Kind: kind}
-	}
-	return views
+	Kind    study.ItemKind
+	Title   string `json:",omitempty"`
+	TitleEN string `json:",omitempty"`
+	Hint    string `json:",omitempty"`
+	HintEN  string `json:",omitempty"`
+	Badge   string `json:",omitempty"`
 }
 
 func keySet(keys []string) map[string]struct{} {
@@ -138,19 +139,48 @@ func keySet(keys []string) map[string]struct{} {
 	return set
 }
 
-// checkDrillKinds rejects an offer the registry cannot serve: no drills, an
-// unregistered kind or one listed twice.
-func checkDrillKinds(kinds []study.ItemKind) error {
-	if len(kinds) == 0 {
-		return errors.New("a server needs at least one drill")
-	}
-	for i, kind := range kinds {
-		if _, ok := drills[kind]; !ok {
-			return fmt.Errorf("drill %q is not registered", kind)
+// reservedKinds name something else where a drill's kind goes: the shadowing
+// cards, and the quiz rounds that mix drills.
+var reservedKinds = []study.ItemKind{domain.ItemShadow, "due", "checkpoint", "mistakes"}
+
+// drillOffer is the drills a server offers.
+type drillOffer struct {
+	// kinds are in listing order, the drills the app brought last.
+	kinds []study.ItemKind
+	// drills also holds the built-in drills outside kinds, which old progress
+	// and saved corrections can still name.
+	drills map[study.ItemKind]drill
+	views  []offeredDrillView
+}
+
+// newDrillOffer offers the built-in drills in kinds and then the ones the app
+// brought. It rejects an offer it cannot serve: no drills, an unknown kind, a
+// kind listed twice or an incomplete drill.
+func newDrillOffer(kinds []study.ItemKind, brought []practice.ChoiceDrill) (drillOffer, error) {
+	o := drillOffer{drills: maps.Clone(builtinDrills)}
+	for _, kind := range kinds {
+		if _, ok := o.drills[kind]; !ok {
+			return drillOffer{}, fmt.Errorf("drill %q is not registered", kind)
 		}
-		if slices.Contains(kinds[:i], kind) {
-			return fmt.Errorf("drill %q is listed twice", kind)
+		if slices.Contains(o.kinds, kind) {
+			return drillOffer{}, fmt.Errorf("drill %q is listed twice", kind)
 		}
+		o.kinds = append(o.kinds, kind)
+		o.views = append(o.views, offeredDrillView{Kind: kind})
 	}
-	return nil
+	for _, d := range brought {
+		if err := d.Validate(); err != nil {
+			return drillOffer{}, err
+		}
+		if _, taken := o.drills[d.Kind]; taken || slices.Contains(reservedKinds, d.Kind) {
+			return drillOffer{}, fmt.Errorf("choice drill kind %q is already taken", d.Kind)
+		}
+		o.drills[d.Kind] = choiceDrill(d)
+		o.kinds = append(o.kinds, d.Kind)
+		o.views = append(o.views, offeredDrillView{Kind: d.Kind, Title: d.Title, TitleEN: d.TitleEN, Hint: d.Hint, HintEN: d.HintEN, Badge: d.Badge})
+	}
+	if len(o.kinds) == 0 {
+		return drillOffer{}, errors.New("a server needs at least one drill")
+	}
+	return o, nil
 }

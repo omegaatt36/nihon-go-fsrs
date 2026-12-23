@@ -107,7 +107,7 @@ func TestGrammarQuizFollowsTheReachedLesson(t *testing.T) {
 	if q.ItemKey != "sample-03-koko" {
 		t.Errorf("focus question = %+v", q)
 	}
-	if href := reviewRetryHref(domain.ItemGrammar, "sample-03-koko", domain.GrammarFill, false); !strings.Contains(href, "kind=grammar") || !strings.Contains(href, "focus=sample-03-koko") {
+	if href := h.reviewRetryHref(domain.ItemGrammar, "sample-03-koko", domain.GrammarFill, false); !strings.Contains(href, "kind=grammar") || !strings.Contains(href, "focus=sample-03-koko") {
 		t.Errorf("retry href = %q", href)
 	}
 	if label := h.reviewLabel(domain.ItemGrammar, "sample-03-koko"); !strings.HasPrefix(label, "第 3 課：") {

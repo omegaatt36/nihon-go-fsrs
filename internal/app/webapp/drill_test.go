@@ -14,7 +14,7 @@ import (
 // A drill missing one of its parts would panic on the first request that
 // reaches it, so every registered drill must supply all of them.
 func TestRegisteredDrillsAreComplete(t *testing.T) {
-	for kind, d := range drills {
+	for kind, d := range builtinDrills {
 		t.Run(string(kind), func(t *testing.T) {
 			if d.kind != kind {
 				t.Errorf("registered under %q but names %q", kind, d.kind)
@@ -33,7 +33,7 @@ func TestRegisteredDrillsAreComplete(t *testing.T) {
 // through the registry, so a drill kind missing from it could never be asked.
 func TestEveryDrillKindIsRegistered(t *testing.T) {
 	for _, kind := range domain.ItemKinds {
-		if _, ok := drills[kind]; !ok {
+		if _, ok := builtinDrills[kind]; !ok {
 			t.Errorf("drill kind %q is not registered", kind)
 		}
 	}

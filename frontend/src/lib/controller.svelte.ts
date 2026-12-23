@@ -24,13 +24,14 @@ import {
   type Envelope,
   type Kind,
   type Labels,
+  type OfferedDrill,
   type Question,
   type QuestionView,
   type ResultView,
   type Result,
   isQuestionView,
   isResultView,
-  kindOfView,
+  kindOfQuestion,
 } from './models.ts';
 import { learnClip } from './learn.ts';
 import { navigationState, withNavigationState } from './navigation.ts';
@@ -140,8 +141,20 @@ class App {
   };
 
   kindTitle = (kind: Kind): string => {
+    const drill = this.appDrill(kind);
+    if (drill) return (this.locale === 'en' ? drill.TitleEN : drill.Title) ?? kind;
     return this.t(`kind.${kind}` as MessageKey);
   };
+
+  /** What the study app says about a drill it brought itself; undefined for the built-in ones. */
+  appDrill(kind: Kind): OfferedDrill | undefined {
+    return this.config?.Drills?.find((drill) => drill.Kind === kind && drill.Title);
+  }
+
+  appDrillHint(kind: Kind): string {
+    const drill = this.appDrill(kind);
+    return (this.locale === 'en' ? drill?.HintEN : drill?.Hint) ?? '';
+  }
 
   /** The drills this server offers, in the order its pages list them. */
   get drillKinds(): readonly Kind[] {
@@ -563,7 +576,7 @@ class App {
       this.retryQueued = false;
       this.learning = !!data.First;
       const typed = view === 'type_kana' || view === 'type_vocab' || (view === 'cloze_quiz' && data.Input === 'type');
-      this.screen = { view: 'question', kind: kindOfView(view), typed, data };
+      this.screen = { view: 'question', kind: kindOfQuestion(view, data), typed, data };
     } else if (isResultView(view)) {
       if (previous.view !== 'question') throw new Error('result without a question');
       this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };

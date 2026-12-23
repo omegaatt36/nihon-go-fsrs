@@ -82,8 +82,10 @@ type Handler struct {
 	// language is what this deployment teaches; the bootstrap response
 	// carries it to the web app.
 	language domain.StudyLanguage
-	// drillKinds are the drills this server offers, in listing order.
+	// drills, drillKinds and drillViews — see drillOffer.
+	drills     map[study.ItemKind]drill
 	drillKinds []study.ItemKind
+	drillViews []offeredDrillView
 	reading    *reading.Reader
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
@@ -208,6 +210,8 @@ type Params struct {
 	// Drills are the drill kinds this server offers, in the order the pages
 	// list them. Nil offers every drill in domain.JapaneseDrills.
 	Drills []study.ItemKind
+	// ChoiceDrills are drills the app brings itself, listed after Drills.
+	ChoiceDrills []practice.ChoiceDrill
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
@@ -280,7 +284,8 @@ func newHandler(p Params) (*Handler, error) {
 	if p.Drills != nil {
 		drillKinds = p.Drills
 	}
-	if err := checkDrillKinds(drillKinds); err != nil {
+	offer, err := newDrillOffer(drillKinds, p.ChoiceDrills)
+	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
@@ -381,7 +386,9 @@ func newHandler(p Params) (*Handler, error) {
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,
-		drillKinds:           drillKinds,
+		drills:               offer.drills,
+		drillKinds:           offer.kinds,
+		drillViews:           offer.views,
 		reading:              newReader(language, p.ReadingSources),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,
