@@ -29,7 +29,8 @@ func TestSignInAccount(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := signInAccount(tt.requested, tt.configured, webapp.NewAllowlist(tt.allowlist), tt.learners)
+			allowlist := webapp.NewAllowlist(tt.allowlist)
+			got, err := signInAccount(tt.requested, tt.configured, allowlist, allowlist.IsAuthorized, tt.learners)
 			if (err != nil) != tt.wantErr || got != tt.want {
 				t.Errorf("signInAccount = %d, %v, want %d, error %v", got, err, tt.want, tt.wantErr)
 			}

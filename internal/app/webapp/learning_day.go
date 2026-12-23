@@ -72,7 +72,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		}
 		day.ShadowSource = source
 	}
-	if h.aiAvailable(userID, domain.AILive) && h.missions != nil {
+	if h.aiAvailable(ctx, userID, domain.AILive) && h.missions != nil {
 		spoke, err := h.missions.PracticedMission(ctx, userID, start)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load speaking mission history", "error", err)
@@ -81,7 +81,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 			day.Spoke = spoke
 		}
 	}
-	if h.aiAvailable(userID, domain.AIRolePlay) && h.aiUsage != nil {
+	if h.aiAvailable(ctx, userID, domain.AIRolePlay) && h.aiUsage != nil {
 		lines, err := h.aiUsage.AIUses(ctx, userID, domain.AIRolePlay, now.Format(time.DateOnly))
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load today's role-play use", "error", err)

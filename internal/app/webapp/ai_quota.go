@@ -20,8 +20,8 @@ func (h *Handler) aiDailyLimit(feature domain.AIFeature) int {
 
 // aiAvailable reports whether userID may see and use feature at all; the
 // daily quota is checked only when a call is made.
-func (h *Handler) aiAvailable(userID int64, feature domain.AIFeature) bool {
-	return h.live != nil && h.liveAllowed(userID) && h.aiDailyLimit(feature) > 0
+func (h *Handler) aiAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool {
+	return h.live != nil && h.liveAllowed(ctx, userID) && h.aiDailyLimit(feature) > 0
 }
 
 // learnerNow is now in the learner's daily-plan zone, so "today" for a quota

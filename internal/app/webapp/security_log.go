@@ -13,6 +13,7 @@ const securityMessage = "security event"
 const (
 	eventSignInFailed = "sign_in_failed"
 	eventRateLimited  = "rate_limited"
+	eventJoin         = "join"
 	eventAdminDenied  = "admin_denied"
 
 	reasonCode       = "code"
@@ -20,7 +21,11 @@ const (
 	reasonProvider   = "provider"
 	reasonNotAllowed = "not_allowed"
 	reasonGuest      = "guest"
+	reasonJoin       = "join"
 	reasonOAuth      = "oauth"
+	reasonRequested  = "requested"
+	reasonRepeated   = "repeated"
+	reasonQueueFull  = "queue_full"
 	reasonNotAdmin   = "not_admin"
 )
 

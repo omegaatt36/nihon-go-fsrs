@@ -47,7 +47,7 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIPronounce) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIPronounce) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}

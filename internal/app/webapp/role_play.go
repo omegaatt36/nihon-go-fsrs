@@ -210,7 +210,7 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIRolePlay) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIRolePlay) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -240,7 +240,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIRolePlay) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIRolePlay) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}

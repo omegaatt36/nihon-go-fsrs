@@ -145,7 +145,7 @@ func TestExternalSignInNeedsALinkFirst(t *testing.T) {
 func TestExternalSignInRespectsTheAllowlist(t *testing.T) {
 	s := newOIDCSite(t)
 	s.signIn(t, s.browser(t, 42), true)
-	s.h.allowlist = NewAllowlist("7")
+	s.h.access = accessFor(t, NewAllowlist("7"))
 	laptop := s.browser(t, 0)
 	if got := s.signIn(t, laptop, false); got != "/ui/?sign_in=not_allowed" || s.account(t, laptop) != 0 {
 		t.Errorf("sign-in went to %q as %d, want it refused", got, s.account(t, laptop))

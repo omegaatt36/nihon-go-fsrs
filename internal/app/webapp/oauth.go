@@ -120,7 +120,7 @@ func (o *oauthServer) resourceMetadataURL() string {
 	return o.issuer + protectedResourcePath + mcpPath
 }
 
-func (h *Handler) registerOAuthRoutes(mux *http.ServeMux) {
+func (h *Handler) registerOAuthRoutes(mux router) {
 	if h.oauth == nil {
 		return
 	}

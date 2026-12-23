@@ -23,9 +23,9 @@ type Config struct {
 	// served by cmd/web, exposed over TLS).
 	WebAppURL string
 	// Verbose toggles telebot's per-request logging.
-	Verbose   bool
-	OTP       otpIssuer
-	Allowlist otpAllowlist
+	Verbose bool
+	OTP     otpIssuer
+	Access  otpGate
 	// DefaultLocale answers users whose Telegram app language is neither English
 	// nor Chinese. Empty means English.
 	DefaultLocale string
@@ -36,8 +36,8 @@ type otpIssuer interface {
 	loginCodeWatcher
 }
 
-type otpAllowlist interface {
-	IsAuthorized(int64) bool
+type otpGate interface {
+	Allowed(ctx context.Context, userID int64) bool
 }
 
 // BotServer implements coordinator.Server around a telebot bot.
@@ -158,12 +158,12 @@ func (s *BotServer) Start(ctx context.Context) error {
 	})
 
 	bot.Handle("/otp", func(c telebot.Context) error {
-		if c.Chat().Type != telebot.ChatPrivate || c.Sender() == nil || s.cfg.OTP == nil || s.cfg.Allowlist == nil {
+		if c.Chat().Type != telebot.ChatPrivate || c.Sender() == nil || s.cfg.OTP == nil || s.cfg.Access == nil {
 			return nil
 		}
 		text := senderText(c, s.cfg.DefaultLocale)
 		userID := c.Sender().ID
-		if !s.cfg.Allowlist.IsAuthorized(userID) {
+		if !s.cfg.Access.Allowed(ctx, userID) {
 			return c.Send(text.NotAllowed)
 		}
 		if !s.otpCooldown.allow(userID, time.Now()) {

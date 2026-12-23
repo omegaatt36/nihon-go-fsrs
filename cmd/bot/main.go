@@ -20,6 +20,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
@@ -60,6 +61,7 @@ var (
 	coursesDir        string
 	coursesUserID     int64
 	localUserID       int64
+	joinRequests      bool
 	mcpEnabled        bool
 	publicURL         string
 	oauthClientHosts  string
@@ -103,6 +105,13 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if !adminEnabled && strings.TrimSpace(adminUserID) != "" {
 		slog.Warn("ignoring invalid ADMIN_USER_ID — admin endpoints stay disabled", "raw", adminUserID)
 	}
+	accounts, err := access.New(access.Options{Allowlist: allowlist, Store: store, AdminID: adminID, Requests: joinRequests})
+	if err != nil {
+		return err
+	}
+	if joinRequests && len(proxies.Trusted) == 0 && !proxies.TrustLast {
+		slog.Warn("join requests are on without TRUSTED_PROXIES: behind a reverse proxy every visitor shares one rate limit and the security log names the proxy")
+	}
 	courseOwner := coursesUserID
 	if courseOwner == 0 {
 		courseOwner = adminID
@@ -113,7 +122,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		BotToken:      botToken,
 		WebAppURL:     webAppURL,
 		OTP:           loginCodes,
-		Allowlist:     allowlist,
+		Access:        accounts,
 		Verbose:       verbose,
 		DefaultLocale: botLocale,
 	})
@@ -124,7 +133,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			return fmt.Errorf("set up browser notifications: %w", err)
 		}
 		reminders = &reminder.Deps{
-			Users:         reminder.NewAllowlistedUsers(store, allowlist),
+			Users:         reminder.NewAllowedUsers(store, accounts),
 			Dues:          scheduler,
 			Disabled:      quizzes.Disabled(),
 			Streak:        scheduler,
@@ -172,6 +181,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		BotSignIn:            botToken != "",
 		LocalUserID:          localUserID,
 		Allowlist:            allowlist,
+		Access:               accounts,
 		AudioDir:             audioDir,
 		LearnerPreferences:   store,
 		LiveSessions:         store,
@@ -416,6 +426,12 @@ func flags() []cli.Flag {
 			Sources:     cli.EnvVars("LOCAL_USER_ID"),
 			Destination: &localUserID,
 			Usage:       "sign every visitor into this account with one tap, no Telegram needed (0 = off); anyone who can reach the server gets in, so bind to localhost or put your own sign-in in front",
+		},
+		&cli.BoolFlag{
+			Name:        "join-requests-enabled",
+			Sources:     cli.EnvVars("JOIN_REQUESTS_ENABLED"),
+			Destination: &joinRequests,
+			Usage:       "let people without an account ask for one with the --oidc-client-id provider; the admin approves each (off by default; needs --allowed-user-ids and --admin-user-id)",
 		},
 		&cli.BoolFlag{
 			Name:        "mcp-enabled",

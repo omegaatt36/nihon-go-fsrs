@@ -83,7 +83,7 @@ func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bo
 		return 0, false
 	}
 
-	if !h.allowlist.IsAuthorized(telegramData.UserID) {
+	if !h.access.Allowed(r.Context(), telegramData.UserID) {
 		renderError(w, r, http.StatusForbidden, "unauthorized")
 		return 0, false
 	}
@@ -100,8 +100,8 @@ func (h *Handler) verifyInitData(r *http.Request, initData string) (*TelegramIni
 	return data, err
 }
 
-// sessionUserID resolves the session cookie to a user still permitted by the
-// allowlist; guest IDs (negative) are only valid while access is unrestricted.
+// sessionUserID resolves the session cookie to a user who may still use the
+// server; guest IDs (negative) are only valid while access is unrestricted.
 func (h *Handler) sessionUserID(r *http.Request) (int64, bool) {
 	sid := h.readSessionCookie(r)
 	if sid == "" {
@@ -111,10 +111,7 @@ func (h *Handler) sessionUserID(r *http.Request) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	if userID < 0 {
-		return userID, h.allowlist.Unrestricted()
-	}
-	return userID, h.allowlist.IsAuthorized(userID)
+	return userID, h.access.Allowed(r.Context(), userID)
 }
 
 func (h *Handler) readSessionCookie(r *http.Request) string {
@@ -140,7 +137,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 			h.signIn(w, r, h.localUserID, "local", deviceName(r.UserAgent()), deviceSession)
 			return
 		}
-		if h.allowlist.Unrestricted() && r.URL.Query().Get("guest") == "true" {
+		if h.access.Unrestricted() && r.URL.Query().Get("guest") == "true" {
 			if !h.admit(r, h.guestLimit, reasonGuest) {
 				w.WriteHeader(http.StatusTooManyRequests)
 				writeAuthJSON(w, AuthResponse{Error: "too many guest sessions, try again later"})
@@ -168,7 +165,7 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.allowlist.IsAuthorized(telegramData.UserID) {
+	if !h.access.Allowed(r.Context(), telegramData.UserID) {
 		h.proxies.logSecurity(r, eventSignInFailed, reasonNotAllowed)
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Authorized: false, Error: "unauthorized"})
@@ -189,7 +186,14 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 // signIn starts a session on device for an authenticated user and answers the
 // auth request.
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, nickname, device string, terms sessionTerms) {
-	if err := h.issueSessionCookie(w, r, userID, device, terms); err != nil {
+	err := h.issueSessionCookie(w, r, userID, device, terms)
+	if errors.Is(err, errNotAllowed) {
+		h.proxies.logSecurity(r, eventSignInFailed, reasonNotAllowed)
+		w.WriteHeader(http.StatusForbidden)
+		writeAuthJSON(w, AuthResponse{Error: "unauthorized"})
+		return
+	}
+	if err != nil {
 		slog.Error("failed to issue session cookie", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to issue session")
 		return
@@ -202,7 +206,10 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, n
 // their browser reported, keeping the default new-item limit. A saved plan is
 // the learner's choice and stays untouched.
 func (h *Handler) adoptDeviceTimezone(r *http.Request, userID int64) {
-	zone := strings.TrimSpace(r.Header.Get(timezoneHeader))
+	h.adoptTimezone(r, userID, strings.TrimSpace(r.Header.Get(timezoneHeader)))
+}
+
+func (h *Handler) adoptTimezone(r *http.Request, userID int64, zone string) {
 	if _, err := domain.ParseTimezone(zone); err != nil {
 		return
 	}
@@ -217,9 +224,15 @@ func writeAuthJSON(w http.ResponseWriter, resp AuthResponse) {
 	}
 }
 
+var errNotAllowed = errors.New("account may not use this server")
+
 // issueSessionCookie starts a session and ends the one this browser held
-// before, which no cookie could reach any more.
+// before, which no cookie could reach any more. Every way of signing in ends
+// here, so the check covers one that forgets its own.
 func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, userID int64, device string, terms sessionTerms) error {
+	if !h.access.Allowed(r.Context(), userID) {
+		return errNotAllowed
+	}
 	cookie, err := h.sessions.Issue(r.Context(), userID, device, terms)
 	if err != nil {
 		return err
@@ -301,7 +314,7 @@ func (h *Handler) handleOTP(w http.ResponseWriter, r *http.Request) {
 		writeAuthJSON(w, AuthResponse{Error: "failed to check code"})
 		return
 	}
-	if !ok || !h.allowlist.IsAuthorized(userID) {
+	if !ok || !h.access.Allowed(r.Context(), userID) {
 		h.proxies.logSecurity(r, eventSignInFailed, reasonCode)
 		w.WriteHeader(http.StatusForbidden)
 		writeAuthJSON(w, AuthResponse{Error: "invalid authentication"})

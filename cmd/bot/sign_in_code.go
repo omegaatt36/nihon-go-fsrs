@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
 // firstUserID is the account of a new server that names none: any positive ID
@@ -43,7 +44,13 @@ func signInCodeCommand() *cli.Command {
 				return fmt.Errorf("list learners: %w", err)
 			}
 			adminID, _ := webapp.ParseAdminUserID(adminUserID)
-			account, err := signInAccount(userID, []int64{adminID, localUserID}, webapp.NewAllowlist(allowedUserIDs), learners)
+			allowlist := webapp.NewAllowlist(allowedUserIDs)
+			accounts, err := access.New(access.Options{Allowlist: allowlist, Store: store, AdminID: adminID})
+			if err != nil {
+				return err
+			}
+			allowed := func(id int64) bool { return accounts.Allowed(ctx, id) }
+			account, err := signInAccount(userID, []int64{adminID, localUserID}, allowlist, allowed, learners)
 			if err != nil {
 				return err
 			}
@@ -59,15 +66,15 @@ func signInCodeCommand() *cli.Command {
 
 // signInAccount picks the account a code is for: the requested one, else the
 // first configured one, else the only one there is. It refuses to guess
-// between several, and an account the allowlist would turn away.
-func signInAccount(requested int64, configured []int64, allowlist *webapp.Allowlist, learners []int64) (int64, error) {
+// between several, and an account the server would turn away.
+func signInAccount(requested int64, configured []int64, allowlist *webapp.Allowlist, allowed func(int64) bool, learners []int64) (int64, error) {
 	if requested != 0 {
 		configured = []int64{requested}
 	}
 	if i := slices.IndexFunc(configured, func(id int64) bool { return id != 0 }); i >= 0 {
 		account := configured[i]
-		if account < 0 || !allowlist.IsAuthorized(account) {
-			return 0, fmt.Errorf("account %d may not sign in: it must be positive and on the allowlist", account)
+		if account < 0 || !allowed(account) {
+			return 0, fmt.Errorf("account %d may not sign in: it must be positive, on the allowlist or approved, and not suspended", account)
 		}
 		return account, nil
 	}

@@ -58,7 +58,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
 	// The reading tutor reads from the shared feeds, not a learner's textbook.
-	view := readingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && h.aiAvailable(userID, domain.AIReading)}
+	view := readingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && h.aiAvailable(r.Context(), userID, domain.AIReading)}
 	if (source == "n5" || source == courseShadowSource) && h.scheduler != nil {
 		view.ShadowDue, err = h.shadowDue(r, userID, feed, time.Now())
 		view.ShadowEnabled = err == nil

@@ -37,7 +37,7 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(entry)
 }
 
-func serveFrontendAssets(mux *http.ServeMux) {
+func serveFrontendAssets(mux router) {
 	for _, pattern := range []string{"GET /ui/_app/", "GET /ui/icons/", "GET /ui/manifest.webmanifest", "GET /ui/service-worker.js"} {
 		mux.HandleFunc(pattern, serveFrontendAsset)
 	}

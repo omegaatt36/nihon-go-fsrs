@@ -299,7 +299,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		Corrections:        make([]reviewCorrectionView, 0, len(m.corrections)),
 		CanSaveCorrections: h.corrections != nil,
 		Sections:           make([]reviewSectionView, 0, len(kinds)),
-		MnemonicAvailable:  h.aiAvailable(userID, domain.AIMnemonic),
+		MnemonicAvailable:  h.aiAvailable(ctx, userID, domain.AIMnemonic),
 		Recurring:          h.recurringMistakes(ctx, userID, inputs, time.Now()),
 	}
 	for _, c := range m.corrections {

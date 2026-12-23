@@ -21,7 +21,9 @@ fixed response time, but reports are read and answered.
 In scope:
 
 - Sign-in and sessions: Telegram Mini App `initData` checks, `/otp` codes,
-  `LOCAL_USER_ID`, guest accounts and the session cookie
+  `LOCAL_USER_ID`, sign-in with Google, guest accounts and the session cookie
+- Requests to join and the admin page: getting in or seeing content without
+  approval, becoming admin, or keeping access after a suspension
 - One learner reading or changing another learner's progress, preferences or
   imported courses
 - The HTTP API, course import and data pack loading (`--data-dir`,

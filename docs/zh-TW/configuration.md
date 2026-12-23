@@ -43,7 +43,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 |---|---|---|---|---|
 | `--bot-token` | `BOT_TOKEN` | | 兩者 | Telegram bot 的 token。在 `cmd/bot` 裡設定後也會啟動 bot，留空則只執行網頁 app，學習者用[一次性登入碼](self-hosting.md#一次性登入碼)登入。在 `cmd/web` 裡只用來驗證 Mini App 的登入。 |
 | `--web-app-url` | `WEB_APP_URL` | | bot | app 的公開 HTTPS 網址，要包含 `/ui/`。設定 `BOT_TOKEN` 時必填。 |
-| `--allowed-user-ids` | `ALLOWED_USER_IDS`、`ALLOWED_TELEGRAM_IDS`，別名 `--allowed-telegram-ids` | | 兩者 | 可以登入的帳號 ID，用逗號分隔。設定之後，音檔也要登入才能取得，已登入的學習者可以使用 AI 功能。留空表示任何人都能使用，包括訪客。 |
+| `--allowed-user-ids` | `ALLOWED_USER_IDS`、`ALLOWED_TELEGRAM_IDS`，別名 `--allowed-telegram-ids` | | 兩者 | 可以登入的帳號 ID，用逗號分隔；管理者核准的帳號不必列在這裡。設定之後，音檔也要登入才能取得，已登入的學習者可以使用 AI 功能。留空表示任何人都能使用，包括訪客。 |
 | `--admin-user-id` | `ADMIN_USER_ID`、`ADMIN_TELEGRAM_ID`，別名 `--admin-telegram-id` | | bot | 可以使用管理功能和 AI 功能的帳號。留空或格式錯誤時，管理功能維持關閉。 |
 | `--local-user-id` | `LOCAL_USER_ID` | | 兩者 | 讓每個訪客按一下就登入這個帳號，不需要 Telegram。`0` 表示關閉。連得到伺服器的人都進得去，所以請綁在 localhost，或在前面加上你自己的登入機制。有設定 `ALLOWED_USER_IDS` 時，這個 ID 必須在名單上。 |
 | `--bot-locale` | `BOT_LOCALE` | `en` | bot | bot 的語言（`en` 或 `zh-TW`），用於 Telegram 語言不是這兩種的使用者，以及 app 語言設為自動的學習者收到的提醒。 |
@@ -55,6 +55,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | 兩者 | 和用戶端 ID 一起取得的密鑰。 |
 | `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | 兩者 | 用戶端屬於哪個登入服務。 |
 | `--oidc-name` | `OIDC_NAME` | | 兩者 | 登入按鈕上的服務名稱。預設是 Google，其他服務則顯示 issuer 的主機名稱。 |
+| `--join-requests-enabled` | `JOIN_REQUESTS_ENABLED` | `false` | bot | 讓沒有帳號的人用那個登入服務[申請加入](self-hosting.md#讓別人申請加入)，由管理者逐一核准。需要 `OIDC_CLIENT_ID`、`ALLOWED_USER_IDS`，以及在名單上的 `ADMIN_USER_ID`。同時設定 `LOCAL_USER_ID` 時無法啟動。 |
 
 帳號 ID 是正整數。Telegram 帳號的 ID 就是 Telegram 使用者 ID。名稱裡有 `TELEGRAM` 的舊設定照樣能用；新舊都設定時，會用先列出的那一個，就算它是空的。
 

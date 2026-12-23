@@ -38,7 +38,7 @@ type explainTicket struct {
 // result sealed by the server, so an explanation covers exactly what was
 // graded and the browser cannot turn the endpoint into a free-form prompt.
 func (h *Handler) renderAnswer(w http.ResponseWriter, r *http.Request, userID int64, name string, correct bool, view any) error {
-	if correct || !h.aiAvailable(userID, domain.AIExplain) {
+	if correct || !h.aiAvailable(r.Context(), userID, domain.AIExplain) {
 		return h.render(w, r, name, view)
 	}
 	result, err := json.Marshal(view)
@@ -158,7 +158,7 @@ func (h *Handler) handleExplain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(userID, domain.AIExplain) {
+	if !h.aiAvailable(r.Context(), userID, domain.AIExplain) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI explanations require Gemini to be configured and an allowlisted account.", "AI 解釋需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
