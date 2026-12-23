@@ -1,4 +1,4 @@
-package telegrambot
+package sqlite
 
 import (
 	"path/filepath"
@@ -6,13 +6,12 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
-// TestSQLiteSettingsStoreRoundtrip drives the adapter through the real SQLite
+// TestReminderSettingsStoreRoundtrip drives the adapter through the real SQLite
 // store: an absent row reads as the disabled defaults, and a saved row
 // roundtrips intact through a fresh store handle (restart semantics).
-func TestSQLiteSettingsStoreRoundtrip(t *testing.T) {
+func TestReminderSettingsStoreRoundtrip(t *testing.T) {
 	local := time.Local
 	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
 	if err != nil {
@@ -23,11 +22,11 @@ func TestSQLiteSettingsStoreRoundtrip(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "nihon-go.db")
 
-	store, err := sqlite.Open(ctx, path)
+	store, err := Open(ctx, path)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	adapter := SQLiteSettingsStore{Store: store}
+	adapter := ReminderSettingsStore{Store: store}
 
 	got, err := adapter.Get(ctx, 42)
 	if err != nil {
@@ -49,13 +48,13 @@ func TestSQLiteSettingsStoreRoundtrip(t *testing.T) {
 		t.Fatalf("close store: %v", err)
 	}
 
-	store2, err := sqlite.Open(ctx, path)
+	store2, err := Open(ctx, path)
 	if err != nil {
 		t.Fatalf("reopen store: %v", err)
 	}
 	defer store2.Close()
 
-	got, err = SQLiteSettingsStore{Store: store2}.Get(ctx, 42)
+	got, err = ReminderSettingsStore{Store: store2}.Get(ctx, 42)
 	if err != nil {
 		t.Fatalf("get settings after restart: %v", err)
 	}

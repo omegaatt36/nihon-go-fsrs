@@ -25,3 +25,9 @@ func TestStartupCancellationInterruptsTelegramRequest(t *testing.T) {
 		t.Fatalf("startup request: %v", err)
 	}
 }
+
+func TestSendReminderBeforeTelegramConnects(t *testing.T) {
+	if err := NewServer(Config{}).SendReminder(t.Context(), 1, "hi", "Open"); err == nil {
+		t.Error("a reminder was reported sent before the bot connected")
+	}
+}

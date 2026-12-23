@@ -14,36 +14,37 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 type statusSourceStub struct {
-	users []AdminUserStatus
+	users []reminder.UserStatus
 	err   error
-	last  AdminCycleResult
+	last  reminder.CycleResult
 	has   bool
 }
 
-func (s *statusSourceStub) AdminUserStatuses(context.Context) ([]AdminUserStatus, error) {
+func (s *statusSourceStub) UserStatuses(context.Context) ([]reminder.UserStatus, error) {
 	return s.users, s.err
 }
 
-func (s *statusSourceStub) LastCycle() (AdminCycleResult, bool) { return s.last, s.has }
+func (s *statusSourceStub) LastCycle() (reminder.CycleResult, bool) { return s.last, s.has }
 
 type triggerStub struct {
-	result    AdminCycleResult
+	result    reminder.CycleResult
 	err       error
 	calls     int
-	sendOut   AdminSendOutcome
+	sendOut   reminder.SendOutcome
 	sendErr   error
 	sendCalls []int64
 }
 
-func (s *triggerStub) AdminRunOnce(context.Context) (AdminCycleResult, error) {
+func (s *triggerStub) RunOnce(context.Context) (reminder.CycleResult, error) {
 	s.calls++
 	return s.result, s.err
 }
 
-func (s *triggerStub) AdminSendUser(_ context.Context, userID int64) (AdminSendOutcome, error) {
+func (s *triggerStub) SendUser(_ context.Context, userID int64) (reminder.SendOutcome, error) {
 	s.sendCalls = append(s.sendCalls, userID)
 	return s.sendOut, s.sendErr
 }
@@ -78,11 +79,11 @@ func captureLogsWebapp(t *testing.T) *bytes.Buffer {
 
 func TestAdminPageShowsDueCountsDedupAndLastCycle(t *testing.T) {
 	src := &statusSourceStub{
-		users: []AdminUserStatus{
+		users: []reminder.UserStatus{
 			{UserID: 1, DueCounts: map[study.ItemKind]int{domain.ItemKana: 2}, TotalDue: 2},
 			{UserID: 2, DueCounts: map[study.ItemKind]int{}, TotalDue: 0, RemindedToday: true},
 		},
-		last: AdminCycleResult{At: time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local), Scanned: 2, Sent: 1}, has: true,
+		last: reminder.CycleResult{At: time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local), Scanned: 2, Sent: 1}, has: true,
 	}
 	h := newAdminReminderHandler(t, 777, true, src, &triggerStub{})
 	rec := httptest.NewRecorder()
@@ -116,8 +117,8 @@ func TestAdminPageShowsDueCountsDedupAndLastCycle(t *testing.T) {
 
 func TestAdminTriggerEndpointRunsAndLogsStructuredRecord(t *testing.T) {
 	buf := captureLogsWebapp(t)
-	src := &statusSourceStub{users: []AdminUserStatus{{UserID: 1, TotalDue: 1}}}
-	trig := &triggerStub{result: AdminCycleResult{
+	src := &statusSourceStub{users: []reminder.UserStatus{{UserID: 1, TotalDue: 1}}}
+	trig := &triggerStub{result: reminder.CycleResult{
 		At:           time.Date(2026, 8, 27, 10, 0, 0, 0, time.Local),
 		Scanned:      3,
 		Sent:         1,
@@ -218,8 +219,8 @@ func TestAdminTriggerFailsOpenWithMessageOnError(t *testing.T) {
 // A user_id query param scopes the trigger to one learner: the cycle path
 // must stay untouched and the outcome box explains a skip.
 func TestAdminTriggerSingleUserSend(t *testing.T) {
-	trig := &triggerStub{sendOut: AdminSendOutcome{UserID: 7, Reason: SendReasonAlreadySent}}
-	src := &statusSourceStub{users: []AdminUserStatus{{UserID: 7, TotalDue: 3}}}
+	trig := &triggerStub{sendOut: reminder.SendOutcome{UserID: 7, Reason: reminder.SendReasonAlreadySent}}
+	src := &statusSourceStub{users: []reminder.UserStatus{{UserID: 7, TotalDue: 3}}}
 	h := newAdminReminderHandler(t, 777, true, src, trig)
 
 	rec := httptest.NewRecorder()
@@ -233,9 +234,9 @@ func TestAdminTriggerSingleUserSend(t *testing.T) {
 		t.Fatalf("send calls = %v, want [7]", trig.sendCalls)
 	}
 	if trig.calls != 0 {
-		t.Errorf("AdminRunOnce calls = %d, want 0 (user_id must not fan out to everyone)", trig.calls)
+		t.Errorf("RunOnce calls = %d, want 0 (user_id must not fan out to everyone)", trig.calls)
 	}
-	if got := decodeEnvelope[adminView](t, rec).Data.SendResult; got == nil || got.UserID != 7 || got.Reason != SendReasonAlreadySent {
+	if got := decodeEnvelope[adminView](t, rec).Data.SendResult; got == nil || got.UserID != 7 || got.Reason != reminder.SendReasonAlreadySent {
 		t.Errorf("send result = %+v, want user 7 skipped as already sent", got)
 	}
 }

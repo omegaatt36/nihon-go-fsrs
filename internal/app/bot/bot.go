@@ -2,9 +2,11 @@ package telegrambot
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gopkg.in/telebot.v4"
@@ -18,18 +20,11 @@ type Config struct {
 	// served by cmd/web, exposed over TLS).
 	WebAppURL string
 	// Verbose toggles telebot's per-request logging.
-	Verbose bool
-	// RemindersEnabled gates whether the reminder subsystem runs at all;
-	// per-user opt-in settings govern who actually receives messages.
-	RemindersEnabled bool
-	// Reminders holds the reminder loop's collaborators; when nil, no
-	// reminder goroutine runs even if RemindersEnabled is set.
-	Reminders *ReminderDeps
+	Verbose   bool
 	OTP       otpIssuer
 	Allowlist otpAllowlist
 	// DefaultLocale answers users whose Telegram app language is neither English
-	// nor Chinese, and reminders for learners who left the Mini App language on
-	// automatic. Empty means English.
+	// nor Chinese. Empty means English.
 	DefaultLocale string
 }
 
@@ -44,8 +39,9 @@ type otpAllowlist interface {
 
 // BotServer implements coordinator.Server around a telebot bot.
 type BotServer struct {
-	cfg         Config
-	bot         *telebot.Bot
+	cfg Config
+	// bot is nil until Start has connected to Telegram.
+	bot         atomic.Pointer[telebot.Bot]
 	otpCooldown otpCooldown
 }
 
@@ -148,14 +144,14 @@ func (s *BotServer) Start(ctx context.Context) error {
 	// Restore Telebot's normal request timeout before polling starts.
 	client.Transport = nil
 	client.Timeout = time.Minute
-	s.bot = bot
+	s.bot.Store(bot)
 
 	bot.Handle("/start", func(c telebot.Context) error {
 		if c.Chat().Type != telebot.ChatPrivate {
 			return nil
 		}
 		text := senderText(c, s.cfg.DefaultLocale)
-		return c.Send(text.Welcome, openButton(text, s.cfg.WebAppURL))
+		return c.Send(text.Welcome, openButton(text.OpenButton, s.cfg.WebAppURL))
 	})
 
 	bot.Handle("/otp", func(c telebot.Context) error {
@@ -183,18 +179,8 @@ func (s *BotServer) Start(ctx context.Context) error {
 			return nil
 		}
 		text := senderText(c, s.cfg.DefaultLocale)
-		return c.Send(text.TapButton, openButton(text, s.cfg.WebAppURL))
+		return c.Send(text.TapButton, openButton(text.OpenButton, s.cfg.WebAppURL))
 	})
-
-	if s.cfg.RemindersEnabled && s.cfg.Reminders != nil {
-		// Wire the sender through the pointer, not a struct copy: the admin
-		// trigger path shares this same *ReminderDeps, and a copy would leave
-		// its Sender nil — a guaranteed panic on the first manual trigger.
-		if s.cfg.Reminders.Sender == nil {
-			s.cfg.Reminders.Sender = NewTelebotSender(bot, s.cfg.WebAppURL)
-		}
-		go RunReminders(ctx, *s.cfg.Reminders)
-	}
 
 	go bot.Start()
 
@@ -219,17 +205,28 @@ func (s *BotServer) syncCommands(ctx context.Context, bot *telebot.Bot) {
 	}
 }
 
-func openButton(text botText, webAppURL string) *telebot.ReplyMarkup {
+func openButton(label, webAppURL string) *telebot.ReplyMarkup {
 	return &telebot.ReplyMarkup{
 		InlineKeyboard: [][]telebot.InlineButton{{
-			{Text: text.OpenButton, WebApp: &telebot.WebApp{URL: webAppURL}},
+			{Text: label, WebApp: &telebot.WebApp{URL: webAppURL}},
 		}},
 	}
 }
 
+// SendReminder messages a learner who has started the bot, with a button that
+// opens the Mini App.
+func (s *BotServer) SendReminder(_ context.Context, userID int64, text, button string) error {
+	bot := s.bot.Load()
+	if bot == nil {
+		return errors.New("the Telegram bot is not connected yet")
+	}
+	_, err := bot.Send(&telebot.User{ID: userID}, text, openButton(button, s.cfg.WebAppURL))
+	return err
+}
+
 func (s *BotServer) Stop(context.Context) error {
-	if s.bot != nil {
-		s.bot.Stop()
+	if bot := s.bot.Load(); bot != nil {
+		bot.Stop()
 		slog.Info("Telegram bot stopped")
 	}
 	return nil

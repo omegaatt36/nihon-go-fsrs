@@ -23,6 +23,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 var (
@@ -98,16 +99,25 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		courseOwner = adminID
 	}
 	courseimport.AtStartup(ctx, store, loaded.Catalog, courseOwner, coursesDir)
-	settings := telegrambot.SQLiteSettingsStore{Store: store}
-	var reminders *telegrambot.ReminderDeps
+	settings := sqlite.ReminderSettingsStore{Store: store}
+	bot := telegrambot.NewServer(telegrambot.Config{
+		BotToken:      botToken,
+		WebAppURL:     webAppURL,
+		OTP:           loginCodes,
+		Allowlist:     allowlist,
+		Verbose:       verbose,
+		DefaultLocale: botLocale,
+	})
+	var reminders *reminder.Deps
 	if reminderEnabled && botToken != "" {
-		reminders = &telegrambot.ReminderDeps{
-			Users:         telegrambot.NewAllowlistedUsers(store, allowlist),
+		reminders = &reminder.Deps{
+			Users:         reminder.NewAllowlistedUsers(store, allowlist),
 			Dues:          scheduler,
 			Disabled:      quizzes.Disabled(),
 			Streak:        scheduler,
-			Dedup:         telegrambot.SQLiteDedup{Store: store},
+			Dedup:         store,
 			Settings:      settings,
+			Sender:        bot,
 			Preferences:   store,
 			DefaultLocale: botLocale,
 			Now:           time.Now,
@@ -193,7 +203,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if adminEnabled {
 		params.AdminUserID = adminID
 		if reminders != nil {
-			adminReminders := telegrambot.NewReminderAdmin(reminders)
+			adminReminders := reminder.NewAdmin(reminders)
 			params.AdminReminderStatus = adminReminders
 			params.AdminReminderTrigger = adminReminders
 		}
@@ -203,17 +213,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot; the sign-in-code command signs in the first device")
 		return coord.Run(ctx)
 	}
-	coord.Register(telegrambot.NewServer(telegrambot.Config{
-		BotToken:         botToken,
-		WebAppURL:        webAppURL,
-		OTP:              loginCodes,
-		Allowlist:        allowlist,
-		Verbose:          verbose,
-		RemindersEnabled: reminderEnabled,
-		Reminders:        reminders,
-		DefaultLocale:    botLocale,
-	}))
-
+	coord.Register(bot)
+	if reminders != nil {
+		coord.Register(reminder.NewServer(reminders))
+	}
 	return coord.Run(ctx)
 }
 

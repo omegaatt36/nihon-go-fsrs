@@ -1,4 +1,4 @@
-package telegrambot
+package reminder
 
 import (
 	"bytes"
@@ -95,7 +95,7 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	// user 3: no row → default disabled
 	settings.byUser[4] = domain.ReminderSettings{Enabled: false, MinuteOfDay: 0, Timezone: "UTC"}
 	settings.byUser[5] = enabledSettings(9*60+30, "UTC") // local 09:30 > now 09:00
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2, 3, 4, 5, 6}},
 		Dues:     counter,
 		Sender:   sender,
@@ -216,7 +216,7 @@ func newDedupFake() *dedupFake {
 	return &dedupFake{marked: map[int64]bool{}, days: map[int64]time.Time{}, markErrs: map[int64]error{}}
 }
 
-func (f *dedupFake) MarkSent(_ context.Context, userID int64, day time.Time) error {
+func (f *dedupFake) MarkReminderSent(_ context.Context, userID int64, day time.Time) error {
 	if err := f.markErrs[userID]; err != nil {
 		return err
 	}
@@ -225,7 +225,7 @@ func (f *dedupFake) MarkSent(_ context.Context, userID int64, day time.Time) err
 	return nil
 }
 
-func (f *dedupFake) Marked(_ context.Context, userID int64, day time.Time) (bool, error) {
+func (f *dedupFake) ReminderSent(_ context.Context, userID int64, day time.Time) (bool, error) {
 	if f.readErr {
 		return false, errors.New("dedup down")
 	}
@@ -268,13 +268,13 @@ func enabledSettings(minuteOfDay int, timezone string) domain.ReminderSettings {
 	return domain.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone}
 }
 
-func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) ReminderDeps {
+func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) Deps {
 	settings := newSettingsFake()
 	for _, id := range users {
 		// Enabled at minute 0 in UTC so generic cycle tests fire immediately.
 		settings.byUser[id] = enabledSettings(0, "UTC")
 	}
-	return ReminderDeps{
+	return Deps{
 		Users:    &listerStub{users: users},
 		Dues:     counter,
 		Sender:   sender,
@@ -421,7 +421,7 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 	dedup := newDedupFake()
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(330, "Asia/Taipei")
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
 		Sender:   sender,
@@ -474,7 +474,7 @@ func TestRunOnceCounterErrorIsolated(t *testing.T) {
 func TestRunOnceListErrorAbortsCycle(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	sender := &senderStub{}
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{err: errors.New("db down")},
 		Dues:     &counterStub{},
 		Sender:   sender,
@@ -580,7 +580,7 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	dedup := newDedupFake()
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(330, "Asia/Taipei")
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
 		Sender:   sender,
@@ -625,7 +625,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	settings.byUser[1] = enabledSettings(330, "Asia/Taipei")
 	// Clock starts 30s before the local fire moment and advances a minute per
 	// call, mimicking ticker wakes.
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
 		Sender:   sender,
@@ -658,7 +658,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	dedup := newDedupFake()
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(300, "America/Bogota") // 05:00 at UTC-5
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
 		Sender:   sender,
@@ -710,12 +710,12 @@ func TestRunRemindersContextCancelExitsPromptly(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		RunReminders(ctx, deps)
+		Run(ctx, deps)
 	}()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("RunReminders did not return after cancellation")
+		t.Fatal("Run did not return after cancellation")
 	}
 }
 
@@ -755,7 +755,7 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	settings.byUser[2] = enabledSettings(0, "UTC")
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 1}, 2: {domain.ItemKana: 1}}}
 	sender := &senderStub{}
-	deps := ReminderDeps{
+	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2}},
 		Dues:     counter,
 		Sender:   sender,
@@ -785,7 +785,7 @@ func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 	if err := runOnce(context.Background(), deps, now); err != nil {
 		t.Fatalf("runOnce: %v", err)
 	}
-	en := botTexts[localeEN]
+	en := texts[domain.LocaleEN]
 	want := map[int64]string{
 		1: reminderMessage(en, 2, 5, now, domain.WeekStreak{}, now),
 		2: reminderMessage(en, 0, 4, now, domain.WeekStreak{}, now),
@@ -810,7 +810,7 @@ func TestRunOnceLeavesDisabledDrillsOut(t *testing.T) {
 	if err := runOnce(context.Background(), deps, now); err != nil {
 		t.Fatalf("runOnce: %v", err)
 	}
-	if want := reminderMessage(botTexts[localeEN], 2, 0, now, domain.WeekStreak{}, now); sender.sent[1] != want {
+	if want := reminderMessage(texts[domain.LocaleEN], 2, 0, now, domain.WeekStreak{}, now); sender.sent[1] != want {
 		t.Errorf("user 1 reminder = %q, want %q", sender.sent[1], want)
 	}
 	if text, ok := sender.sent[2]; ok {
