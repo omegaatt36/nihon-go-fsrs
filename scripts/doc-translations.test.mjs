@@ -24,6 +24,20 @@ test('pairs headings and refuses a different outline', () => {
   assert.throws(() => pairHeadings(english, parse('# 頁\n\n## 一\n\n## 二\n\n## 三'), 'page'), /"三" is not in the English page/);
 });
 
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('the first-day page names buttons and headings the app has', () => {
+  for (const [language, page, say] of [['en', 'docs/first-day.md', 'You should see'], ['zh-TW', 'docs/zh-TW/first-day.md', '你應該看到']]) {
+    const plain = text => text.replaceAll('’', "'").replace(/\s+/g, ' ');
+    const labels = Object.values(JSON.parse(read(`frontend/src/lib/locales/${language}.json`)))
+      .filter(label => /\p{L}/u.test(label.replace(/\{\w+\}/g, '')))
+      .map(label => new RegExp(`^${plain(label).replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`));
+    const bold = [...read(page).matchAll(/\*\*([^*]+)\*\*/g)].map(match => plain(match[1])).filter(text => text !== say);
+    assert.ok(bold.length);
+    for (const text of bold) assert.ok(labels.some(label => label.test(text)), `${page}: the app shows no "${text}"`);
+  }
+});
+
 test('the troubleshooting page quotes the messages people see', () => {
   const shown = {
     'no-session-cookie-was-received': 'error.auth.cookie',
@@ -36,7 +50,6 @@ test('the troubleshooting page quotes the messages people see', () => {
     'the-data-pack-has-no-sentences-for-this-point-yet': 'grammar.noSentences',
     'could-not-access-microphone': 'live.msgMicDenied',
   };
-  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const english = parse(read('docs/troubleshooting.md'));
   const chinese = parse(read('docs/zh-TW/troubleshooting.md'));
   const anchors = pairHeadings(english, chinese, 'troubleshooting');

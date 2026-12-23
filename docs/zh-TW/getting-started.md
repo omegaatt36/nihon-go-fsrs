@@ -13,7 +13,7 @@ docker run --rm -p 127.0.0.1:7003:7003 \
   ghcr.io/omegaatt36/nihon-go-fsrs:latest
 ```
 
-打開 <http://localhost:7003/ui/> 就能開始學習。
+打開 <http://localhost:7003/ui/> 就能開始學習。[第一天](first-day.md)會帶你走完第一次的練習。
 
 - `DB_PATH` 讓學習進度的資料庫放在 volume 裡。預設的 `./tmp/nihon-go.db` 在容器內，容器移除後就跟著消失。
 - `LOCAL_USER_ID` 會讓**任何連得到這個連接埠的人**直接登入那個帳號。請維持只綁在 `127.0.0.1`，或在前面加上你自己的登入機制。

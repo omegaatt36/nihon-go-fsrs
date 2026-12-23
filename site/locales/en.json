@@ -93,6 +93,7 @@
   "docs.title": "Documentation",
   "docs.lead": "How to run nihon-go-fsrs, set it up, and get your own textbook and audio into it.",
   "docs.getting-started": "Run it on your own computer, from the container image or from source.",
+  "docs.first-day": "One short first session with a new account, with what you should see after each step.",
   "docs.self-hosting": "Docker Compose, HTTPS, sign-in, the admin account, reminders, upgrades and backups.",
   "docs.security": "What the server protects against, what is left to you, and log lines for CrowdSec.",
   "docs.configuration": "Every flag and environment variable, with its default.",

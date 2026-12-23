@@ -74,11 +74,17 @@ try {
     assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e || e.disabled) return false; e.click(); return true; })()`), `cannot click ${selector}`);
   };
   const goto = async path => { await send('Page.navigate', { url: origin + path }); await idle(); };
-  const shoot = async name => {
+  // `part` keeps only the area from one element down to another, for the documentation.
+  const shoot = async (name, part) => {
     await idle();
     await evaluate('document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))');
     await sleep(300);
-    const { data } = await send('Page.captureScreenshot', { format: 'png' });
+    const clip = part && await evaluate(`(() => {
+      const [top, bottom] = ${JSON.stringify(part)}.map(selector => document.querySelector(selector).getBoundingClientRect());
+      const y = Math.max(0, Math.floor(top.top + scrollY - 12));
+      return { x: 0, y, width: innerWidth, height: Math.ceil(bottom.bottom + scrollY + 12) - y, scale: 1 };
+    })()`);
+    const { data } = await send('Page.captureScreenshot', { format: 'png', ...clip && { clip, captureBeyondViewport: true } });
     writeFileSync(join(out, `${name}.png`), Buffer.from(data, 'base64'));
     console.log(`saved ${name}.png`);
   };
@@ -98,6 +104,10 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ${JSON.stringify(languages)} });
     Object.defineProperty(navigator, 'language', { configurable: true, get: () => ${JSON.stringify(languages[0])} });
+    // Headless Chrome has no voices, so stand in for the Japanese one a phone has.
+    speechSynthesis.getVoices = () => [{ lang: 'ja-JP', name: 'ja', default: false, localService: true, voiceURI: 'ja' }];
+    speechSynthesis.speak = utterance => { utterance.onstart?.(); setTimeout(() => utterance.onend?.(), 50); };
+    Object.defineProperty(SpeechSynthesisUtterance.prototype, 'voice', { configurable: true, set() {} });
     const originalFetch = window.fetch.bind(window);
     window.fetch = async (...args) => {
       const response = await originalFetch(...args);
@@ -120,6 +130,7 @@ try {
   await goto('/ui/home');
   await waitFor('.day .primary');
   await shoot('home');
+  await shoot('first-day-plan', ['.day', '.day']);
 
   // Today's plan: five kana answers, one of them missed and retried.
   await click('.day .primary');
@@ -127,6 +138,7 @@ try {
     assert.ok(answered < 12, 'the first plan round did not end');
     await waitFor('.opt, .summary');
     if (await has('.summary')) break;
+    if (answered === 0) await shoot('first-day-question', ['.kicker', '.skip']);
     if (answered === 2) await click('.skip');
     else await answerRight();
     await waitFor('.verdict');
@@ -135,6 +147,11 @@ try {
   }
   await waitFor('.summary .day .primary');
   await shoot('summary');
+  await shoot('first-day-summary', ['.summary', '.summary .day']);
+
+  await click('.summary .day .primary');
+  await waitFor('.shadow .controls');
+  await shoot('first-day-shadowing', ['.shadow', '.shadow']);
 
   // The plan round can use all five of today's new items, and the drill below
   // needs new words, so lift today's limit the way the home plan form does.
@@ -143,6 +160,13 @@ try {
     const body = new URLSearchParams({ new_limit: '30', timezone: home.data.Plan.Timezone });
     return (await fetch('/ui/api/daily-plan', { method: 'POST', body })).status;
   })()`), 200, 'could not raise the daily new-item limit');
+
+  // A word met for the first time is shown before it is asked.
+  await goto('/ui/home');
+  await waitFor('.track .btn');
+  await click('.track .btn');
+  await waitFor('.learn .btn.primary');
+  await shoot('first-day-word', ['.kicker', '.learn .btn.primary']);
 
   // A missed word whose answer is written in kanji shows its reading.
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
