@@ -10,24 +10,33 @@
   "self-hosting": {
     "self-hosting": "dd4d95f705f4",
     "which-binary": "6e1467d36ac0",
-    "who-can-sign-in": "4d62a2928291",
+    "who-can-sign-in": "0a90c04d9ec3",
     "one-time-codes": "6ad70723c647",
-    "sign-in-with-google": "0ddfb2440093",
+    "sign-in-with-google": "3e04082e3234",
+    "let-people-ask-to-join": "2e47873427c2",
     "guests": "e055596b3c24",
     "running-without-telegram": "57fef38a9f6d",
-    "running-with-telegram": "4f9dbc54c1fd",
-    "admin": "1608464ca160",
+    "running-with-telegram": "309365bc0830",
+    "admin": "5c5c6abdae8b",
     "reminders": "46ccf6e3e391",
-    "ai-features": "6e62808e9d50",
+    "behind-a-reverse-proxy": "a79e6ad84e02",
+    "ai-features": "ffb651447a58",
     "storage": "21cfda72ad6f",
     "backups": "a7a79e0afa20",
     "container-example": "723c029c2baa"
   },
+  "security": {
+    "security": "8154c10dc5ef",
+    "what-the-server-does": "88fdb23ab41d",
+    "what-is-left-to-you": "73994e44a4a9",
+    "the-security-log": "9780e2e880f7",
+    "blocking-addresses-with-crowdsec": "ca31eb6149d7"
+  },
   "configuration": {
     "configuration": "b64ea5b2c33a",
-    "server-and-storage": "acee427a75bc",
+    "server-and-storage": "a12a963d26ce",
     "prometheus-metrics": "90b60811289d",
-    "sign-in-and-telegram": "e14b05816bb8",
+    "sign-in-and-telegram": "eff249d6da6a",
     "ai-assistants": "dd35fa42b686",
     "ai-features": "acd27d82e04a",
     "offline-tools": "b3d60a31da5c"
@@ -91,8 +100,8 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "e31fc0a5bcc9",
-    "what-leaves-the-server-or-the-browser": "6c18b9e7c0aa",
+    "what-the-server-stores": "434aa42453b5",
+    "what-leaves-the-server-or-the-browser": "7ca5ae55fb09",
     "content-in-this-repository": "813f92c2aa9e"
   }
 }

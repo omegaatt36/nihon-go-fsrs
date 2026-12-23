@@ -16,7 +16,7 @@ const record = join(root, 'docs/zh-TW/sources.json');
 
 // The pages the website shows, in the order of its side menu. The rest of
 // docs/ is for contributors and stays on GitHub, in English.
-export const pages = ['getting-started', 'self-hosting', 'configuration', 'features', 'agents', 'courses', 'data-pack', 'privacy'];
+export const pages = ['getting-started', 'self-hosting', 'security', 'configuration', 'features', 'agents', 'courses', 'data-pack', 'privacy'];
 
 const read = name => readFileSync(join(root, 'docs', name), 'utf8');
 
