@@ -9,6 +9,11 @@
   let category = $state('all');
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const dateTime = (value: string) => new Date(value).toLocaleString(app.locale);
+  const own = $derived(data.Feed.Source.ID === 'own');
+  /** The server's limits on one text and on how many it keeps. */
+  const MAX_TEXT = 5000;
+  const MAX_TEXTS = 50;
+  let text = $state('');
   const graded = $derived(data.Feed.Source.Graded);
   const currentSource = $derived(localizedReadingSource(data.Feed.Source, app.locale));
   const articles = $derived(category === 'all' ? data.Feed.Articles : data.Feed.Articles.filter((a) => /科学|技術|テクノロジー|\b(?:IT|AI)\b|ロボット|宇宙|デジタル/i.test([a.Title, ...(a.Categories ?? [])].join(' '))));
@@ -19,9 +24,13 @@
   {#key `${data.Feed.Source.ID}:${data.Article.ID}:${data.Article.Revision}`}
     <ReadingArticle vocabulary={data.Known?.[data.Article.ID]} daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
   {/key}
+  {#if own}
+    {@const article = data.Article}
+    <button class="btn block danger" disabled={app.pending} onclick={() => app.deleteText(article.ID, article.Title)}>{app.t('reading.own.delete')}</button>
+  {/if}
 {:else}
   <h2>{app.t('reading.title')}</h2>
-  <p class="muted center">{graded ? app.t('reading.subtitleGraded') : app.t('reading.subtitleNews')}</p>
+  <p class="muted center">{own ? app.t('reading.subtitleOwn') : graded ? app.t('reading.subtitleGraded') : app.t('reading.subtitleNews')}</p>
   <nav class="source-tabs" aria-label={app.t('reading.sourcesAria')}>
     {#each data.Sources as source}
       <button class="btn" class:on={source.ID === data.Feed.Source.ID} aria-pressed={source.ID === data.Feed.Source.ID} disabled={app.pending} onclick={() => { category = 'all'; void app.go(`/ui/reading?source=${source.ID}`); }}>{localizedReadingSource(source, app.locale).name}</button>
@@ -51,8 +60,18 @@
       <button class="btn" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}&shadow=due`)}>{app.t('shadowing.due', { n: due })}</button>
     {/if}
   {:else}
-    <p class="muted center empty">{category === 'science' ? app.t('reading.emptyScience') : app.t('reading.emptyAll')}</p>
+    <p class="muted center empty">{own ? app.t('reading.own.empty') : category === 'science' ? app.t('reading.emptyScience') : app.t('reading.emptyAll')}</p>
   {/each}
+  {#if own}
+    <form class="card" onsubmit={(event) => app.saveText(event)}>
+      <h3>{app.t('reading.own.add')}</h3>
+      <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang="ja" autocomplete="off" /></label>
+      <label class="field">{app.t('reading.own.text')}<textarea name="text" rows="8" lang="ja" spellcheck="false" bind:value={text} required></textarea></label>
+      <p class="hint">{app.t('reading.tutor.charCount', { count: [...text].length, max: MAX_TEXT })}</p>
+      <button class="btn primary block" disabled={app.pending || !text.trim()}>{app.t('reading.own.save')}</button>
+      <p class="hint">{app.t('reading.own.hint', { limit: MAX_TEXTS })}</p>
+    </form>
+  {/if}
   {#if !graded}
     <button class="btn block" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}`)}>{app.t('reading.reload')}</button>
   {/if}

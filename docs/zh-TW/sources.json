@@ -82,7 +82,8 @@
   },
   "reading": {
     "reading-and-shadowing": "5cc4f293cdad",
-    "what-there-is-to-read": "8765a1a90c2d",
+    "what-there-is-to-read": "d1f227da720c",
+    "paste-your-own-text": "d5c351a3c618",
     "reading-a-text": "5d098c4371c4",
     "working-with-a-sentence": "fa62a2610298",
     "shadowing": "1b116a487060"
@@ -166,7 +167,7 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "6a5cf2cbc611",
+    "what-the-server-stores": "194b8c172f6b",
     "what-leaves-the-server-or-the-browser": "7ca5ae55fb09",
     "content-in-this-repository": "813f92c2aa9e"
   },

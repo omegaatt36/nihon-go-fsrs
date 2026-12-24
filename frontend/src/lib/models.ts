@@ -1083,6 +1083,7 @@ export type Envelope =
   | { view: 'role_play_turn'; data: RolePlayTurn }
   | { view: 'correction'; data: { ID: number } }
   | { view: 'suggestion'; data: { ID: number } }
+  | { view: 'own_text'; data: { ID: string } }
   | { view: 'reading_vocabulary'; data: KnownWords }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }

@@ -46,6 +46,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Scheduler:       scheduler,
 		Courses:         store,
 		Corrections:     store,
+		OwnTexts:        store,
 		CardSuggestions: store,
 		LessonChecks:    store,
 		Milestones:      store,

@@ -50,7 +50,7 @@ func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.F
 		if len(a.Sentences) == 0 {
 			continue
 		}
-		a.Revision = courseArticleRevision(a)
+		a.Revision = articleRevision(a)
 		feed.Articles = append(feed.Articles, a)
 	}
 	return feed, true
@@ -63,10 +63,10 @@ func courseArticleTitle(r course.ReachedLesson) string {
 	return r.Course.Title + " · " + r.Lesson.Title
 }
 
-// courseArticleRevision changes whenever a re-import changes the lesson's
-// sentences, so their shadowing cards start over rather than point at
-// different text.
-func courseArticleRevision(a reading.Article) string {
+// articleRevision changes whenever the sentences of an article made from the
+// learner's own data do, as after a textbook is imported again, so their
+// shadowing cards start over rather than point at different text.
+func articleRevision(a reading.Article) string {
 	sum := sha256.New()
 	for _, sentence := range a.Sentences {
 		_, _ = fmt.Fprintf(sum, "%q\n", domain.PlainSegments(sentence))

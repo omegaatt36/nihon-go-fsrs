@@ -1,0 +1,100 @@
+package webapp
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+const ownTextPath = "/ui/api/reading/own"
+
+func saveOwn(t *testing.T, h *Handler, title, text string) string {
+	t.Helper()
+	got := decodeEnvelope[ownTextSavedView](t, serve(t, h.handleOwnTextSave, ownTextPath, url.Values{"title": {title}, "text": {text}}))
+	if got.View != "own_text" || got.Data.ID == "" {
+		t.Fatalf("save = %+v, want the new article's id", got)
+	}
+	return got.Data.ID
+}
+
+func TestAPastedTextReadsLikeAnyArticle(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	read := func(query string) readingView {
+		return decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?"+query, nil)).Data
+	}
+	if got := read("source=own"); len(got.Feed.Articles) != 0 || got.Feed.Source.ID != ownTextSource {
+		t.Fatalf("own texts before the first = %+v", got.Feed)
+	}
+	id := saveOwn(t, h, "", "毎朝、新聞を読みます。\r\n「学校へ行きますか。」と聞きました。")
+
+	got := read("source=own&id=" + id)
+	if got.Article == nil || got.Article.Title != "毎朝、新聞を読みます。" || len(got.Article.Sentences) != 2 {
+		t.Fatalf("article = %+v, want two sentences named after the first", got.Article)
+	}
+	if got.ShadowEnabled {
+		t.Error("a pasted text schedules shadowing, whose cards would outlive it")
+	}
+	ruby := false
+	for _, s := range got.Article.Sentences[0] {
+		ruby = ruby || s.Text == "新聞" && s.Reading == "しんぶん"
+	}
+	if !ruby {
+		t.Errorf("first sentence = %+v, want readings from the dictionary", got.Article.Sentences[0])
+	}
+	if known := got.Known[id]; known.Words == 0 || known.New == 0 {
+		t.Errorf("known words = %+v, want its words counted", known)
+	}
+	next := decodeEnvelope[knownWordsView](t, serve(t, h.handleReadingLearnNext, "/ui/api/reading/learn-next", url.Values{"source": {ownTextSource}, "id": {id}, "mark": {domain.MarkNext}})).Data
+	if next.New != 0 || len(next.Next) == 0 {
+		t.Errorf("after learning next = %+v, want every new word queued", next)
+	}
+
+	for range 2 {
+		serve(t, h.handleOwnTextDelete, ownTextPath+"/delete", url.Values{"id": {id}})
+	}
+	if got := read("source=own"); len(got.Feed.Articles) != 0 {
+		t.Errorf("articles after deleting = %+v", got.Feed.Articles)
+	}
+}
+
+func TestOwnTextSaysWhatToChange(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	for _, tc := range []struct{ name, title, text, want string }{
+		{"no Japanese", "", "今天天氣很好。", "沒有假名"},
+		{"empty", "", " \n", "沒有假名"},
+		{"too long", "", strings.Repeat("あ。", domain.OwnTextMaxRunes/2+1), "文章太長"},
+		{"far too long", "", strings.Repeat("あ", 20*domain.OwnTextMaxRunes), "文章太長"},
+		{"long title", strings.Repeat("あ", domain.OwnTextTitleMaxRunes+1), "朝です。", "標題太長"},
+		{"long sentence", "", "朝です。" + strings.Repeat("あ", domain.OwnTextLineMaxRunes+1), "第 2 句"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := serveStatus(h.handleOwnTextSave, ownTextPath, url.Values{"title": {tc.title}, "text": {tc.text}})
+			if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Errorf("status %d, body %s; want 422 saying %q", rec.Code, rec.Body, tc.want)
+			}
+		})
+	}
+	for range domain.OwnTextLimit {
+		saveOwn(t, h, "朝", "朝です。")
+	}
+	if rec := serveStatus(h.handleOwnTextSave, ownTextPath, url.Values{"text": {"朝です。"}}); rec.Code != http.StatusConflict {
+		t.Errorf("a text over the limit: status %d, want 409", rec.Code)
+	}
+}
+
+func TestGuestsKeepNoTexts(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	putSession(t, h.sessions, "test-session", -7)
+	if rec := serveStatus(h.handleOwnTextSave, ownTextPath, url.Values{"text": {"朝です。"}}); rec.Code != http.StatusForbidden {
+		t.Errorf("a guest's text: status %d, want 403", rec.Code)
+	}
+	got := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading", nil)).Data
+	for _, s := range got.Sources {
+		if s.ID == ownTextSource {
+			t.Error("a guest is offered own texts")
+		}
+	}
+}

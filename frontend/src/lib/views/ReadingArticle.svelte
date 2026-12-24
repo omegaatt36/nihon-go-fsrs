@@ -328,7 +328,7 @@
               {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
             </span>
             <span class="word-sum"><Gloss text={word.Summary} inline /></span>
-            <span class="word-meta"><span class="chip">{word.Level}</span>{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
+            <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
           </button>
           {#if word.State === 'new' || word.State === 'next'}
             <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Kanji || word.Kana })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>

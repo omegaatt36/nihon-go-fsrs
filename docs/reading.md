@@ -9,6 +9,7 @@ Read something short, look up what you do not know, and say it aloud.
   Japanese readers, so it is much harder.
 - **Your textbook**: with a textbook as your focus and recordings of its
   sentences, one text for each lesson you have reached.
+- **My texts**: anything in Japanese you [paste yourself](#paste-your-own-text).
 - **More feeds**, if the server's [Data Pack](data-pack.md) adds them.
 
 The list says how much of each text you can already read: the share of its words
@@ -16,6 +17,16 @@ you have mastered. From 90% it is marked as readable now. Names of people and
 places are left out, and a word that neither the word list nor your textbook has
 counts as not known. Home also shows the first N5 passage you can read now,
 until you mark it as done.
+
+## Paste your own text
+
+Under **My texts**, paste a text in Japanese and tap **Save and read**. The app
+cuts it into sentences and adds furigana from its dictionary, so a name may get the
+wrong reading. Everything below works on it, except that saying a sentence aloud is
+practice only: it does not come back for review.
+
+One text holds up to 5,000 characters, and you can keep 50. Only you see them.
+Deleting a text keeps your progress on its words. Guests cannot save texts.
 
 ## Reading a text
 

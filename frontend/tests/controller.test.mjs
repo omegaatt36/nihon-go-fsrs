@@ -686,3 +686,25 @@ test('learning more from Home stays on Home where the learner was', async t => {
   assert.equal(app.screen.view, 'home');
   assert.equal(scrolled.at(-1), 420);
 });
+
+test('a pasted text opens once it is saved, and a rejected one leaves the page and says why', async t => {
+  globalThis.FormData = class { constructor(form) { return Object.entries(form); } };
+  const requests = [];
+  let saved = { status: 422, payload: { error: '請貼上日文文章。' } };
+  const list = { view: 'reading', data: { Feed: { Source: { ID: 'own' } }, Article: null } };
+  const app = await controller(t, url => {
+    requests.push(url);
+    return url.endsWith('/reading/own') ? saved : { payload: { view: 'reading', data: { ...list.data, Article: { ID: 'own-3' } } } };
+  });
+  app.screen = list;
+  const submit = () => app.saveText({ preventDefault() {}, currentTarget: { text: '朝です。' } });
+
+  assert.equal(await submit(), false);
+  assert.equal(app.error, '請貼上日文文章。');
+  assert.deepEqual(app.screen, list);
+
+  saved = { payload: { view: 'own_text', data: { ID: 'own-3' } } };
+  assert.equal(await submit(), true);
+  assert.equal(app.screen.data.Article.ID, 'own-3');
+  assert.match(requests.at(-1), /source=own&id=own-3/);
+});

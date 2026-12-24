@@ -268,7 +268,7 @@ func (r *Reader) parse(source Source, data []byte) ([]Article, error) {
 		articles = append(articles, Article{
 			ID: hex.EncodeToString(id[:12]), Revision: articleRevision(title, lines), Title: title, URL: u.String(),
 			Published: published, Authors: authors, Categories: item.Categories,
-			Sentences: lines, Minutes: max(1, (utf8.RuneCountInString(plainText(segments))+299)/300),
+			Sentences: lines, Minutes: Minutes(utf8.RuneCountInString(plainText(segments))),
 		})
 		seen[u.String()] = true
 	}
@@ -277,6 +277,9 @@ func (r *Reader) parse(source Source, data []byte) ([]Article, error) {
 	}
 	return articles, nil
 }
+
+// Minutes estimates how long a text of that many characters takes to read.
+func Minutes(runes int) int { return max(1, (runes+299)/300) }
 
 func articleRevision(title string, sentences [][]domain.RubySegment) string {
 	sum := sha256.New()

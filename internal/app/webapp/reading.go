@@ -1,7 +1,9 @@
 package webapp
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -33,24 +35,16 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	}
 	source := r.URL.Query().Get("source")
 	sources := h.reading.Sources()
-	course, hasCourse := h.courseShadowFeed(r.Context(), userID)
-	hasCourse = hasCourse && len(course.Articles) > 0
-	if hasCourse {
+	if course, ok := h.courseShadowFeed(r.Context(), userID); ok && len(course.Articles) > 0 {
 		sources = append(sources, course.Source)
+	}
+	if h.keepsOwnTexts(userID) {
+		sources = append(sources, ownReadingSource)
 	}
 	if source == "" && len(sources) > 0 {
 		source = sources[0].ID
 	}
-	var feed reading.Feed
-	var err error
-	if source == courseShadowSource {
-		if !hasCourse {
-			err = reading.ErrSource
-		}
-		feed = course
-	} else {
-		feed, err = h.reading.Load(r.Context(), source)
-	}
+	feed, err := h.readingFeed(r.Context(), userID, source)
 	if errors.Is(err, reading.ErrSource) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Unknown reading source.", "未知的文章來源。"))
 		return
@@ -58,7 +52,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	// The reading tutor reads from the shared feeds, not a learner's textbook.
+	// The reading tutor never sees a learner's textbook.
 	view := readingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && h.aiAvailable(r.Context(), userID, domain.AIReading)}
 	if (source == "n5" || source == courseShadowSource) && h.scheduler != nil {
 		view.ShadowDue, err = h.shadowDue(r, userID, feed, time.Now())
@@ -96,7 +90,7 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 				view.SentenceAudio[i] = h.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
 			}
 		}
-		if source == courseShadowSource {
+		if source == courseShadowSource || source == ownTextSource {
 			article := h.withRuby(r.Context(), *view.Article)
 			view.Article = &article
 		}
@@ -118,16 +112,34 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// readingFeed loads a source: one the app offers everyone, or one made of the
+// learner's textbook or their own texts.
+func (h *Handler) readingFeed(ctx context.Context, userID int64, source string) (reading.Feed, error) {
+	switch source {
+	case courseShadowSource:
+		feed, ok := h.courseShadowFeed(ctx, userID)
+		if !ok || len(feed.Articles) == 0 {
+			return feed, reading.ErrSource
+		}
+		return feed, nil
+	case ownTextSource:
+		if !h.keepsOwnTexts(userID) {
+			return reading.Feed{}, reading.ErrSource
+		}
+		return h.ownTextFeed(ctx, userID)
+	}
+	feed, err := h.reading.Load(ctx, source)
+	if err != nil {
+		return feed, fmt.Errorf("load reading source %q: %w", source, err)
+	}
+	return feed, nil
+}
+
 // findArticle returns one article of a source, or renders why it cannot.
 func (h *Handler) findArticle(w http.ResponseWriter, r *http.Request, userID int64, source, id string) (reading.Article, bool) {
-	var feed reading.Feed
-	if source == courseShadowSource {
-		feed, _ = h.courseShadowFeed(r.Context(), userID)
-	} else {
-		var err error
-		if feed, err = h.reading.Load(r.Context(), source); err != nil {
-			slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
-		}
+	feed, err := h.readingFeed(r.Context(), userID, source)
+	if err != nil {
+		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
 	i := slices.IndexFunc(feed.Articles, func(a reading.Article) bool { return a.ID == id })
 	if i < 0 {

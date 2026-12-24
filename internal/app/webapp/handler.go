@@ -56,6 +56,8 @@ type Handler struct {
 	missions     MissionHistory
 	courses      course.Store
 	corrections  domain.CorrectionStore
+	// ownTexts keeps the texts learners paste to read; nil leaves them out.
+	ownTexts domain.OwnTextStore
 	// cardSuggestions keeps the cards AI assistants suggest; nil unless
 	// corrections is set too, as an added suggestion becomes a correction.
 	cardSuggestions domain.CardSuggestionStore
@@ -164,6 +166,8 @@ type Params struct {
 	// Corrections keeps the role-play corrections learners save for the
 	// sentence drill; nil keeps none.
 	Corrections domain.CorrectionStore
+	// OwnTexts keeps the texts learners paste to read; nil turns that off.
+	OwnTexts domain.OwnTextStore
 	// CardSuggestions keeps the sentence cards AI assistants suggest until
 	// the learner adds or dismisses them; nil, or nil Corrections, lets no
 	// assistant suggest cards.
@@ -305,6 +309,7 @@ func newHandler(p Params) (*Handler, error) {
 		liveReviews:          p.LiveReviews,
 		courses:              p.Courses,
 		corrections:          p.Corrections,
+		ownTexts:             p.OwnTexts,
 		lessonChecks:         p.LessonChecks,
 		mistakes:             p.Mistakes,
 		milestones:           p.Milestones,

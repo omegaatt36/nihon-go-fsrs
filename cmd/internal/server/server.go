@@ -84,6 +84,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		LiveReviews:          store,
 		Courses:              store,
 		Corrections:          store,
+		OwnTexts:             store,
 		CardSuggestions:      store,
 		LessonChecks:         store,
 		Milestones:           store,
