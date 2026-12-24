@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -62,6 +63,24 @@ func (d drillHost) OwnWords(ctx context.Context, userID int64) ([]domain.Word, e
 
 func (d drillHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
 	return d.h.courseFilter(ctx, userID, scope, base)
+}
+
+func (d drillHost) HasCourses() bool { return d.h.courses != nil }
+
+func (d drillHost) CoursesEnabled(w http.ResponseWriter, r *http.Request) bool {
+	return d.h.coursesEnabled(w, r)
+}
+
+func (d drillHost) Courses(ctx context.Context, userID int64) ([]course.Course, error) {
+	return d.h.loadCourses(ctx, userID)
+}
+
+func (d drillHost) PreviewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) webpart.SentencePreview {
+	return d.h.previewSentence(ctx, userID, s, fromDueQueue)
+}
+
+func (d drillHost) SentenceRuby(ctx context.Context, text string) []domain.RubySegment {
+	return d.h.sentenceRuby(ctx, text)
 }
 
 func (d drillHost) TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool) {

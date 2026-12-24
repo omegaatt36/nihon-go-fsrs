@@ -14,7 +14,7 @@ import (
 // courseDrills are the drills every study language shares, as they ask from
 // the learner's own courses.
 func (h *Handler) courseDrills() []webpart.Drill {
-	return []webpart.Drill{h.sentenceDrill(), h.grammarDrill(), h.orderDrill(), h.lessonWordDrill()}
+	return []webpart.Drill{h.sentenceDrill(), h.lessonWordDrill()}
 }
 
 // drill returns the drill for a kind when this server offers it.

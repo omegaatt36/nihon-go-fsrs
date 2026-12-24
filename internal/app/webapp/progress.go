@@ -41,55 +41,6 @@ func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.P
 	return webpart.Progress{Show: true, Have: have, Total: len(reached)}, true
 }
 
-// orderProgress counts the learned word-order sentences of every course up to
-// the lesson it has reached. ok is false when no course has one reached, so
-// the home screen leaves the drill out.
-func (h *Handler) orderProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
-	if h.courses == nil {
-		return webpart.Progress{}, false
-	}
-	sentences, err := h.loadLearnerSentences(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "failed to load course word-order sentences for home", "error", err)
-		return webpart.Progress{}, false
-	}
-	reached := sentences.ordersReached()
-	if len(reached) == 0 {
-		return webpart.Progress{}, false
-	}
-	if h.scheduler == nil {
-		return webpart.Progress{}, true
-	}
-	keys := make([]string, len(reached))
-	for i, o := range reached {
-		keys[i] = o.ItemKey()
-	}
-	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemOrder, keys), true
-}
-
-// grammarProgress counts the learned grammar points of every course up to the
-// lesson it has reached, plus the textbook-free points. ok is false when there
-// is no point to ask, so the home screen leaves the drill out.
-func (h *Handler) grammarProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
-	sentences, err := h.loadLearnerSentences(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "failed to load course grammar for home", "error", err)
-		return webpart.Progress{}, false
-	}
-	reached := sentences.grammarReached()
-	if len(reached) == 0 {
-		return webpart.Progress{}, false
-	}
-	if h.scheduler == nil {
-		return webpart.Progress{}, true
-	}
-	keys := make([]string, len(reached))
-	for i, g := range reached {
-		keys[i] = g.ItemKey()
-	}
-	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemGrammar, keys), true
-}
-
 // dueCountView mirrors webpart.Progress's Show rule. Show is false only when no progress
 // database is configured, because a rendered 0 would read as "nothing due".
 type dueCountView struct {

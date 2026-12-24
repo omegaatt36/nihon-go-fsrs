@@ -47,7 +47,7 @@ func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
 	h := newOpenGrammarHandler(t)
 	const target = "/ui/quiz?kind=grammar&focus=open-n5-masu"
 
-	asked := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	asked := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 	if !asked.First || asked.Pattern != "V-ます" || asked.Note == "" {
 		t.Fatalf("question = %+v, want the point taught before it is asked", asked)
 	}
@@ -60,7 +60,7 @@ func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).View; got != "grammar_result" {
 		t.Fatalf("answer view = %q, want grammar_result", got)
 	}
-	again := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	again := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 	if again.First || again.Pattern != "" || again.Example != nil {
 		t.Errorf("second question = %+v, want the point asked straight away", again)
 	}
@@ -83,7 +83,7 @@ func TestSentenceQuizShowsANewSentenceFirst(t *testing.T) {
 	}
 	// Once answered in one drill, the sentence is no first sight in the other.
 	for _, target := range []string{sentence, order} {
-		again := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+		again := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 		if again.ItemKey != key || again.First || again.Ruby != nil {
 			t.Errorf("%s: question = %+v, want it asked straight away", target, again)
 		}
@@ -94,7 +94,7 @@ func TestOrderQuizShowsANewSentenceFirst(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	importSampleCourse(t, h)
 	const key = "私は友達に写真をもらいました。"
-	asked := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
+	asked := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
 	if asked.ItemKey != key || !asked.First {
 		t.Errorf("question = %+v, want %q shown first", asked, key)
 	}

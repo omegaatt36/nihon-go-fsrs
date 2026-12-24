@@ -5,7 +5,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
@@ -384,18 +383,6 @@ func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
 		return label(itemKey)
 	}
 	return itemKey
-}
-
-func (h *Handler) grammarLabel(key string) string {
-	if h.catalog != nil {
-		if p, ok := h.catalog.Grammar.PointByKey(key); ok {
-			return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
-		}
-		if title, ok := h.catalog.OpenGrammar.Title(key, ""); ok {
-			return title
-		}
-	}
-	return key
 }
 
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry

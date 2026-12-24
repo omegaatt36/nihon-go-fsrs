@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -15,7 +16,7 @@ func TestOrderQuizRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	id := importSampleCourse(t, h)
 	for range 10 {
-		got := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&course="+id+"&lesson=2&scope=only", nil))
+		got := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&course="+id+"&lesson=2&scope=only", nil))
 		q := got.Data
 		if got.View != "order_quiz" || q.Lesson != 2 || q.Prompt == "" || q.ItemKey != q.Answer || q.Direction != domain.OrderArrange {
 			t.Fatalf("question = %+v (view %q), want a lesson 2 sentence", q, got.View)
@@ -23,9 +24,9 @@ func TestOrderQuizRoundTrip(t *testing.T) {
 		if len(q.Options) < 3 || strings.Join(q.Options, "") == q.Answer {
 			t.Fatalf("chunks %q, want at least three out of order", q.Options)
 		}
-		post := func(picked string) orderAnswerView {
+		post := func(picked string) japanese.OrderAnswerView {
 			form := url.Values{"kind": {"order"}, "key": {q.ItemKey}, "picked": {picked}}
-			return decodeEnvelope[orderAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
+			return decodeEnvelope[japanese.OrderAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
 		}
 		res := post(q.Answer)
 		if !res.Correct || res.Speech != q.Answer || strings.Join(res.Chunks, "") != q.Answer || res.Prompt != q.Prompt {
@@ -45,14 +46,14 @@ func TestOrderQuizFollowsTheReachedLesson(t *testing.T) {
 	id := importSampleCourse(t, h)
 	serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {id}, "lesson": {"2"}})
 	for range 15 {
-		q := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order", nil)).Data
+		q := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order", nil)).Data
 		if q.Lesson > 2 {
 			t.Fatalf("asked lesson %d past the reached lesson 2", q.Lesson)
 		}
 	}
 	// Focus reaches past the current lesson, so review links keep working.
 	const key = "私は友達に写真をもらいました。"
-	q := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
+	q := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
 	if q.ItemKey != key || q.Lesson != 3 {
 		t.Errorf("focus question = %+v", q)
 	}
@@ -79,7 +80,7 @@ func TestOrderDueQueueAndHomeCard(t *testing.T) {
 	const key = "私は昨日たまごとお肉を食べませんでした。"
 	seedProgressDue(t, store, domain.ItemOrder, domain.OrderArrange, key, now.Add(-time.Hour))
 	seedProgressDue(t, store, domain.ItemOrder, domain.OrderArrange, "消えた文です。", now.Add(-2*time.Hour))
-	got := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	got := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
 	if got.View != "order_quiz" || got.Data.ItemKey != key || !got.Data.FromDueQueue {
 		t.Fatalf("due question = %+v (view %q), want the due sentence, skipping the unknown one", got.Data, got.View)
 	}
@@ -112,7 +113,7 @@ func TestOrderAnswerAudio(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			res := decodeEnvelope[orderAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", url.Values{"kind": {"order"}, "key": {tc.key}, "picked": {tc.key}})).Data
+			res := decodeEnvelope[japanese.OrderAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", url.Values{"kind": {"order"}, "key": {tc.key}, "picked": {tc.key}})).Data
 			if res.Audio != tc.wantAudio || res.Speech != tc.key {
 				t.Errorf("got (Audio=%q, Speech=%q), want (%q, %q)", res.Audio, res.Speech, tc.wantAudio, tc.key)
 			}

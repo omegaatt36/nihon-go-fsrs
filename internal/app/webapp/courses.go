@@ -56,6 +56,16 @@ type courseExampleView struct {
 	Audio      string
 }
 
+// grammarNoteView is one grammar point on the course page, with the lesson's
+// sentences that use it.
+type grammarNoteView struct {
+	Key      string
+	Title    string
+	Pattern  string
+	Note     string
+	Examples []courseExampleView
+}
+
 // courseLineView is one line of a lesson's dialogue.
 type courseLineView struct {
 	Speaker string
@@ -561,4 +571,17 @@ func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key s
 		_, ok := learned[key]
 		return ok
 	}
+}
+
+// grammarNotes lists a lesson's grammar points for the course page.
+func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
+	var out []grammarNoteView
+	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
+		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
+		for _, e := range g.Examples {
+			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)})
+		}
+		out = append(out, v)
+	}
+	return out
 }

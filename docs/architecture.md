@@ -68,7 +68,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters and kanji. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, grammar and word order. `cmd/internal/server` hands it to the web app |
 | `internal/app/webpart` | `Drill`, what the web app needs from a drill, and `Host`, what a drill may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
@@ -219,9 +219,8 @@ has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
 a typed answer, and whether its items link to the word detail page.
 
-The web package builds only the drills that ask from the learner's own courses:
-sentences, grammar, word order and lesson words. The rest belong to the study
-language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
+The web package builds only the drills that work for any language's courses,
+sentences and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
 `japanese.Parts`, whose drills own their question engines and item keys and
 reach the web app through `webpart.Host`: rendering a view, recording an answer,
 and reading the learner's settings and textbooks. The English app passes none
@@ -290,8 +289,9 @@ Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
 - `domain.Catalog` holds every content type in one struct.
-- The word-order and grammar drills, the mock test and graded reading are
-  Japanese but still live in `internal/app/webapp`.
+- The mock test, the grammar list and graded reading are Japanese but still
+  live in `internal/app/webapp`, and its course page lists a lesson's grammar
+  points and counts its word-order sentences.
 - The browser app holds every drill's views, Japanese ones included.
 
 When changing these areas, prefer moves that keep the language-independent

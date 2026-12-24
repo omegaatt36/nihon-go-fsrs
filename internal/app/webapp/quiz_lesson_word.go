@@ -80,7 +80,7 @@ func (l learnerWords) reached() []course.Word {
 func (l learnerWords) all() []course.Word {
 	var out []course.Word
 	for _, c := range l.courses {
-		out = append(out, c.Words(maxLesson(c), false)...)
+		out = append(out, c.Words(c.LastLesson(), false)...)
 	}
 	return out
 }
@@ -90,7 +90,7 @@ func (l learnerWords) all() []course.Word {
 func (l learnerWords) course(id int64) []course.Word {
 	for _, c := range l.courses {
 		if c.ID == id {
-			return c.Words(maxLesson(c), false)
+			return c.Words(c.LastLesson(), false)
 		}
 	}
 	return nil

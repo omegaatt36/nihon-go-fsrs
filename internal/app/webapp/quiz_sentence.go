@@ -32,30 +32,19 @@ type sentenceQuizView struct {
 	Speech      string
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
-	sentencePreview
-}
-
-// sentencePreview shows a textbook sentence the learner has never answered,
-// in the sentence or the word-order drill, before it is asked: First is set,
-// and Ruby comes only with it.
-type sentencePreview struct {
-	First bool
-	// Ruby is the sentence with dictionary readings over its kanji words.
-	Ruby []domain.RubySegment
-	// Audio is the sentence's clip, sent with First or a listening question.
-	Audio string
+	webpart.SentencePreview
 }
 
 // previewSentence returns the preview of s when the learner has never
 // answered it in either drill. A saved correction is the learner's own
 // sentence, so it needs none.
-func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) sentencePreview {
+func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) webpart.SentencePreview {
 	if fromDueQueue || s.Wrong != "" ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
-		return sentencePreview{}
+		return webpart.SentencePreview{}
 	}
-	return sentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.catalog.ExampleAudio(s.Target)}
+	return webpart.SentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.catalog.ExampleAudio(s.Target)}
 }
 
 type sentenceAnswerView struct {
@@ -79,10 +68,6 @@ type sentenceAnswerView struct {
 type learnerSentences struct {
 	courses     []course.Course
 	corrections []course.Sentence
-	catalog     *domain.Catalog
-	// locale picks the language of the textbook-free grammar points; it only
-	// matters to handlers that show or score a question.
-	locale string
 }
 
 func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learnerSentences, error) {
@@ -90,7 +75,7 @@ func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learn
 	if err != nil {
 		return learnerSentences{}, err
 	}
-	l := learnerSentences{courses: courses, catalog: h.catalog}
+	l := learnerSentences{courses: courses}
 	if h.corrections != nil {
 		saved, err := h.corrections.Corrections(ctx, userID)
 		if err != nil {
@@ -122,7 +107,7 @@ func (l learnerSentences) all() []course.Sentence {
 func (l learnerSentences) textbook() []course.Sentence {
 	var out []course.Sentence
 	for _, c := range l.courses {
-		out = append(out, c.Sentences(maxLesson(c), false)...)
+		out = append(out, c.Sentences(c.LastLesson(), false)...)
 	}
 	return out
 }
@@ -135,7 +120,7 @@ func (l learnerSentences) course(id int64) []course.Sentence {
 	}
 	for _, c := range l.courses {
 		if c.ID == id {
-			return c.Sentences(maxLesson(c), false)
+			return c.Sentences(c.LastLesson(), false)
 		}
 	}
 	return nil
@@ -149,14 +134,6 @@ func (l learnerSentences) find(key string) (course.Sentence, bool) {
 		}
 	}
 	return course.Sentence{}, false
-}
-
-func maxLesson(c course.Course) int {
-	n := 0
-	for _, l := range c.Lessons {
-		n = max(n, l.Number)
-	}
-	return n
 }
 
 // sentenceKeys returns the progress keys of every sentence a learner can be asked.
@@ -272,7 +249,7 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		view.Speech = q.Sentence.Target
 		view.Audio = h.catalog.ExampleAudio(q.Sentence.Target)
 	} else {
-		view.sentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue)
+		view.SentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue)
 	}
 	if err := h.render(w, r, "sentence_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence quiz", "error", err)
