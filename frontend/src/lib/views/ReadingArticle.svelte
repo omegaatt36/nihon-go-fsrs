@@ -226,6 +226,7 @@
 <header class="article-head">
   <p class="hint">{sourceInfo.name} · {article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : new Date(article.Published).toLocaleDateString(app.locale)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</p>
   <h2 lang="ja">{article.Title}</h2>
+  {#if article.ByAI}<p class="hint">{app.t('reading.story.byAI')}</p>{/if}
   {#if article.Authors.length}<p class="hint">{app.t('reading.article.authors', { authors: article.Authors.join(app.t('common.listSep')) })}</p>{/if}
   <p class="hint">{#if article.URL}<a href={article.URL} target="_blank" rel="noopener noreferrer" class="external">{app.t('reading.article.originalLink')}<Icon name="external" /></a> · {/if}{#if source.ID === 'globalvoices'}<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">{sourceInfo.license}</a>{:else}{sourceInfo.license}{/if}</p>
 </header>

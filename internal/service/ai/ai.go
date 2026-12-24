@@ -35,6 +35,7 @@ var hourlyLimits = map[domain.AIFeature]hourly{
 	domain.AIExplain:   {30, 90},
 	domain.AIMnemonic:  {20, 60},
 	domain.AIRolePlay:  {60, 180},
+	domain.AIStory:     {20, 60},
 	LiveReview:         {20, 60},
 }
 

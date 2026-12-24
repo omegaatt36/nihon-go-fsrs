@@ -37,10 +37,12 @@ type knownWordsView struct {
 }
 
 // articleWords is an article measured against a learner's words. newKeys are
-// the item keys its view counts as New, in reading order.
+// the item keys its view counts as New, in reading order, and unknown the
+// different words not mastered, as the dictionary spells them.
 type articleWords struct {
 	knownWordsView
 	newKeys []string
+	unknown []string
 }
 
 // knownWords measures each article against the learner's mastered words; nil
@@ -91,6 +93,8 @@ func (h *Handler) articleKnownWords(a reading.Article, index learnerIndex, p pro
 			// one the learner knows but not to queue one.
 			if slices.ContainsFunc(index.homophones(lemma), func(w domain.Word) bool { return p.IsLearned(w.ItemKey()) }) {
 				v.Known++
+			} else {
+				v.addUnknown(lemma)
 			}
 			continue
 		}
@@ -98,6 +102,8 @@ func (h *Handler) articleKnownWords(a reading.Article, index learnerIndex, p pro
 		key := word.ItemKey()
 		if p.IsLearned(key) {
 			v.Known++
+		} else {
+			v.addUnknown(lemma)
 		}
 		if seen[key] {
 			continue
@@ -116,6 +122,12 @@ func (h *Handler) articleKnownWords(a reading.Article, index learnerIndex, p pro
 	}
 	v.Readable = v.Words >= minReadableWords && v.Pct >= readablePct
 	return v, nil
+}
+
+func (v *articleWords) addUnknown(lemma reading.Lemma) {
+	if !slices.Contains(v.unknown, lemma.Base) {
+		v.unknown = append(v.unknown, lemma.Base)
+	}
 }
 
 // pickMatch chooses the entry that stands for a word of the text when several

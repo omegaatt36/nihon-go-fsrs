@@ -109,6 +109,7 @@ have no setting, and a restart clears them:
 | Wrong-answer explanations | 30 | 90 |
 | Weak-word memory aids | 20 | 60 |
 | Role-play replies | 60 | 180 |
+| Drafts of short texts | 20 | 60 |
 | Reviews of a Live conversation | 20 | 60 |
 | Live voice-chat sessions | | 20 |
 
@@ -123,6 +124,7 @@ A learner who asks while it is busy is told to try again shortly.
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | both | Wrong-answer explanations per learner per day. |
 | `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | both | Weak-word memory aids per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | both | Role-play partner replies per learner per day. |
+| `--gemini-daily-story` | `GEMINI_DAILY_STORY` | `20` | both | Drafts of short texts per learner per day. A text takes one, or two when the first is too hard. |
 
 Every text request allows up to 4,096 output tokens and asks the model to think little (`thinkingLevel: low`), so short answers are not crowded out by thinking. If the text model rejects that setting, the server logs one warning and sends later requests without it until it restarts. If Gemini returns no visible text, or a JSON answer stops at the output limit, the warning includes the finish and block reasons and token counts when available. Check for `MAX_TOKENS` and a large `thoughtsTokenCount` before attributing a failed answer to the output limit.
 

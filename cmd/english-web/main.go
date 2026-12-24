@@ -128,6 +128,7 @@ func englishAILimits() map[domain.AIFeature]int {
 		domain.AIPronounce: 0,
 		domain.AILive:      0,
 		domain.AIMnemonic:  0,
+		domain.AIStory:     0,
 	}
 }
 

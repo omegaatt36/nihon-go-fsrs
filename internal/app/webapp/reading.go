@@ -26,6 +26,9 @@ type readingView struct {
 	// Known measures the listed articles against the learner's mastered
 	// words, by article ID; the reader of one article gets only its own.
 	Known map[string]knownWordsView `json:",omitempty"`
+	// Story says whether the AI can write a text for the learner; nil where it
+	// cannot be asked to.
+	Story *storyOffer `json:",omitempty"`
 }
 
 func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +103,9 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 		measured = []reading.Article{*view.Article}
 	}
 	view.Known = h.knownWords(r.Context(), userID, measured)
+	if source == ownTextSource && view.Article == nil {
+		view.Story = h.storyOffer(r, userID)
+	}
 	// Article bodies are only needed for the reader, not the list payload.
 	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)
 	for i := range view.Feed.Articles {

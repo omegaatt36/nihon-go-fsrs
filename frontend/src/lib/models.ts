@@ -69,6 +69,8 @@ export interface ReadingArticle {
   Translations: string[] | null;
   CategoriesEN?: string[] | null;
   TranslationsEN?: string[] | null;
+  /** The AI wrote it, so it can hold mistakes. */
+  ByAI?: boolean;
 }
 
 export interface ReadingWord {
@@ -112,6 +114,8 @@ export interface ReadingData {
   /** How much of each listed article the learner can already read, by article ID; absent on an article's page. */
   Known?: Record<string, KnownWords>;
   AIAllowed: boolean;
+  /** The AI can write a text once the learner has mastered Needed words; absent where it cannot be asked. */
+  Story?: { Words: number; Needed: number };
 }
 
 export interface KanaEntry {

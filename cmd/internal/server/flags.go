@@ -43,6 +43,7 @@ type Config struct {
 	dailyExplain   int
 	dailyMnemonic  int
 	dailyRolePlay  int
+	dailyStory     int
 }
 
 // Flags are the command line flags that fill in c.
@@ -88,7 +89,7 @@ func (c *Config) Flags() []cli.Flag {
 			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL", "GEMINI_READING_MODEL"),
 			Destination: &c.GeminiTextModel,
 			Value:       "gemini-helium",
-			Usage:       "Gemini text model id used for reading questions, pronunciation scoring, answer explanations and word memory aids",
+			Usage:       "Gemini text model id used for reading questions, pronunciation scoring, answer explanations, word memory aids and short texts",
 		},
 		&cli.BoolFlag{
 			Name:        "trust-forwarded-for",
@@ -171,6 +172,7 @@ func (c *Config) Flags() []cli.Flag {
 		DailyLimitFlag(domain.AIExplain, &c.dailyExplain),
 		DailyLimitFlag(domain.AIMnemonic, &c.dailyMnemonic),
 		DailyLimitFlag(domain.AIRolePlay, &c.dailyRolePlay),
+		DailyLimitFlag(domain.AIStory, &c.dailyStory),
 	}
 }
 
@@ -190,6 +192,8 @@ func DailyLimitFlag(feature domain.AIFeature, limit *int) cli.Flag {
 		name, usage = "gemini-daily-mnemonic", "weak-word memory aids each learner may request per local day (0 = off)"
 	case domain.AIRolePlay:
 		name, usage = "gemini-daily-role-play", "role-play partner replies each learner may get per local day (0 = off)"
+	case domain.AIStory:
+		name, usage = "gemini-daily-story", "drafts of short texts each learner may have written per local day, up to two a text (0 = off)"
 	}
 	return &cli.IntFlag{
 		Name:        name,

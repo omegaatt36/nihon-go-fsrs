@@ -9,7 +9,8 @@ Read something short, look up what you do not know, and say it aloud.
   Japanese readers, so it is much harder.
 - **Your textbook**: with a textbook as your focus and recordings of its
   sentences, one text for each lesson you have reached.
-- **My texts**: anything in Japanese you [paste yourself](#paste-your-own-text).
+- **My texts**: anything in Japanese you [paste yourself](#paste-your-own-text), and
+  texts [the AI writes from your words](#a-text-from-the-words-you-know).
 - **More feeds**, if the server's [Data Pack](data-pack.md) adds them.
 
 The list says how much of each text you can already read: the share of its words
@@ -28,13 +29,27 @@ practice only: it does not come back for review.
 One text holds up to 5,000 characters, and you can keep 50. Only you see them.
 Deleting a text keeps your progress on its words. Guests cannot save texts.
 
+## A text from the words you know
+
+With *Gemini*, **Write a text from my words** under **My texts** gives you a short
+story of about six to eight sentences with a translation. It is built from words you
+have mastered, up to 300 of them picked anew each time, so you need at least 30.
+
+The app then measures the story the way it measures every text. If you could read
+less than 90% of it, the AI gets one more try with the words to avoid, and the easier
+draft is kept. The list shows the share you can read, so you can see when a story
+came out harder than it should have.
+
+The story is marked as written by the AI. It can hold mistakes, so do not learn a
+sentence from it that looks odd to you.
+
 ## Reading a text
 
 ![A passage, numbered: Show furigana, Show translation, and the selected sentence with its translation](screenshots/tour-passage.png)
 
 1. **Show furigana** turns the readings over the kanji on and off.
 2. **Show translation** puts the meaning under each sentence. The N5 passages
-   have one.
+   and the AI's texts have one.
 3. **Tap a sentence** to select it. The app remembers where you were.
 
 ## Working with a sentence

@@ -165,6 +165,7 @@ func TestEnglishAILimits(t *testing.T) {
 	want := map[domain.AIFeature]int{
 		domain.AIExplain: 5, domain.AIRolePlay: 7,
 		domain.AIReading: 0, domain.AIPronounce: 0, domain.AILive: 0, domain.AIMnemonic: 0,
+		domain.AIStory: 0,
 	}
 	if !maps.Equal(limits, want) {
 		t.Errorf("limits = %v, want %v", limits, want)

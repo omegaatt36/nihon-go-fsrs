@@ -82,9 +82,10 @@
   },
   "reading": {
     "reading-and-shadowing": "5cc4f293cdad",
-    "what-there-is-to-read": "d1f227da720c",
+    "what-there-is-to-read": "2c673c0ffdcd",
     "paste-your-own-text": "d5c351a3c618",
-    "reading-a-text": "5d098c4371c4",
+    "a-text-from-the-words-you-know": "4d6c57d253dd",
+    "reading-a-text": "6b015e5211ce",
     "working-with-a-sentence": "fa62a2610298",
     "shadowing": "1b116a487060"
   },
@@ -105,6 +106,7 @@
     "after-a-voice-chat": "ba518156d911",
     "pronunciation": "c7c19732eb1a",
     "explanations": "f0bb2804cdfc",
+    "texts-to-read": "b7dbba3c2ea5",
     "limits": "dc16b57b529a"
   },
   "agents": {
@@ -156,7 +158,7 @@
     "prometheus-metrics": "90b60811289d",
     "sign-in-and-telegram": "eff249d6da6a",
     "ai-assistants": "dd35fa42b686",
-    "ai-features": "b0f004c07ebb",
+    "ai-features": "bf8653813a52",
     "offline-tools": "b3d60a31da5c"
   },
   "security": {
@@ -168,8 +170,8 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "194b8c172f6b",
-    "what-leaves-the-server-or-the-browser": "7ca5ae55fb09",
+    "what-the-server-stores": "9d97a817d22e",
+    "what-leaves-the-server-or-the-browser": "da9f24f8d8ce",
     "content-in-this-repository": "813f92c2aa9e"
   },
   "courses": {
