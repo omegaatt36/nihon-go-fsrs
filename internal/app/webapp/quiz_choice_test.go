@@ -143,7 +143,7 @@ func TestDrillOfferRejectsWhatItCannotServe(t *testing.T) {
 		{"an incomplete drill", nil, []practice.ChoiceDrill{{Kind: capitalKind}}, "needs a title"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := newDrillOffer(tt.kinds, tt.brought); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := newDrillOffer(practice.Quizzes{}, tt.kinds, tt.brought); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("newDrillOffer() error = %v, want one about %q", err, tt.want)
 			}
 		})

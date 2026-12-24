@@ -15,14 +15,14 @@ func kindTitle(kind study.ItemKind) string {
 	if d, ok := builtinDrills[kind]; ok {
 		return d.title
 	}
-	return kanaDrill.title
+	return builtinDrills[domain.ItemKana].title
 }
 
 func kindTitleEN(kind study.ItemKind) string {
 	if d, ok := builtinDrills[kind]; ok {
 		return d.titleEN
 	}
-	return kanaDrill.titleEN
+	return builtinDrills[domain.ItemKana].titleEN
 }
 
 // liveCoachInstruction appends today's study log, written for locale, to the

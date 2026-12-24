@@ -28,9 +28,8 @@ type verbQuizView struct {
 	FromDueQueue bool
 }
 
-func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if h.verbQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
+func (d verbDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	// Mirror VerbQuiz.Generate's internal resolution so picker and generator read one bucket.
@@ -55,7 +54,7 @@ func (h *Handler) handleVerbQuiz(w http.ResponseWriter, r *http.Request, userID 
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
-	vq, ok, err := h.verbQuiz.GeneratePlanned(form, poolSet, pick)
+	vq, ok, err := d.quiz.GeneratePlanned(form, poolSet, pick)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -123,14 +122,13 @@ type verbAnswerView struct {
 	NextHref string
 }
 
-// handleVerbAnswer conjugates the catalog verb the form names; exactly one form is correct.
-func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if h.verbQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
+// answer conjugates the catalog verb the form names; exactly one form is correct.
+func (d verbDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
-	q, ok := h.verbQuiz.Answer(r.PostFormValue("key"), domain.VerbForm(r.PostFormValue("form")))
+	q, ok := d.quiz.Answer(r.PostFormValue("key"), domain.VerbForm(r.PostFormValue("form")))
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
@@ -166,46 +164,45 @@ func (h *Handler) handleVerbAnswer(w http.ResponseWriter, r *http.Request, userI
 	}
 }
 
-var verbDrill = drill{
-	kind:       domain.ItemVerb,
-	title:      "動詞",
-	titleEN:    "Verbs",
-	label:      wordKeyLabel,
-	wordDetail: true,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		if h.verbQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
-			return false
-		}
-		return true
-	},
-	available: func(h *Handler) bool { return h.verbQuiz != nil },
-	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.verbProgress(ctx, userID, domain.SetAllWords), true
-	},
-	quiz:   (*Handler).handleVerbQuiz,
-	answer: (*Handler).handleVerbAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
-		return askableIn(h.verbKeys, nil)
-	},
-	ask: (*Handler).askVerb,
-	retryHref: func(key, direction string, _ bool) string {
-		return "/ui/quiz?kind=verb&form=" + url.QueryEscape(string(domain.VerbForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
-	},
-	againHref: func(r *http.Request) string {
-		form := domain.VerbForm(r.PostFormValue("form")).Default()
-		set := domain.WordSet(r.PostFormValue("set"))
-		return verbNextHref(form, set)
-	},
+// verbDrill is the verb drill over the loaded catalog.
+type verbDrill struct {
+	quizContent[practice.VerbQuiz]
 }
 
-func (h *Handler) askVerb(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	if h.verbQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "verb quiz not configured")
+func newVerbDrill(quiz *practice.VerbQuiz) drill {
+	d := verbDrill{newQuizContent("verb", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return drill{
+		kind:       domain.ItemVerb,
+		title:      "動詞",
+		titleEN:    "Verbs",
+		label:      wordKeyLabel,
+		wordDetail: true,
+		enabled:    d.enabled,
+		available:  d.available,
+		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+			return h.poolProgress(ctx, userID, domain.ItemVerb, d.keys), true
+		},
+		quiz:    d.serve,
+		answer:  d.answer,
+		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
+		ask:     d.ask,
+		retryHref: func(key, direction string, _ bool) string {
+			return "/ui/quiz?kind=verb&form=" + url.QueryEscape(string(domain.VerbForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+		},
+		againHref: func(r *http.Request) string {
+			form := domain.VerbForm(r.PostFormValue("form")).Default()
+			set := domain.WordSet(r.PostFormValue("set"))
+			return verbNextHref(form, set)
+		},
+	}
+}
+
+func (d verbDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	form := domain.VerbForm(due.Direction).Default()
-	vq := h.verbQuiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
+	vq := d.quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
 	if err := h.render(w, r, "verb_quiz", verbQuizView{
 		Form:         vq.Form,
 		Set:          vq.Set,

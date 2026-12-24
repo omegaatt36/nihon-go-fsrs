@@ -42,13 +42,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 	quizzes := practice.BuildQuizzes(cat)
 	scheduler := practice.NewScheduler(store)
 	h, err := newHandler(Params{
-		Quiz:            quizzes.Kana,
-		WordQuiz:        quizzes.Word,
-		VerbQuiz:        quizzes.Verb,
-		AdjectiveQuiz:   quizzes.Adjective,
-		ParticleQuiz:    quizzes.Particle,
-		ClozeQuiz:       quizzes.Cloze,
-		KanjiQuiz:       quizzes.Kanji,
+		Quizzes:         quizzes,
 		Scheduler:       scheduler,
 		Courses:         store,
 		Corrections:     store,

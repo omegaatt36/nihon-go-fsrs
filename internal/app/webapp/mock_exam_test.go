@@ -126,8 +126,7 @@ func TestMockExamEmptyLevelOmitsToken(t *testing.T) {
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:      quizzes.Kana,
-		WordQuiz:  quizzes.Word,
+		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word},
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

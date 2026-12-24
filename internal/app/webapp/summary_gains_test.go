@@ -41,7 +41,7 @@ func TestSummaryReportsWhatTheRoundAdded(t *testing.T) {
 			level = &g.Tracks[i]
 		}
 	}
-	if level == nil || level.Added != 1 || level.Learned != 2 || level.Total != len(h.vocabPoolKeys[domain.SetN5]) {
+	if level == nil || level.Added != 1 || level.Learned != 2 || level.Total != len(h.wordLevels[domain.SetN5]) {
 		t.Errorf("N5 gain = %+v, want 1 of 2 learned words added", level)
 	}
 }

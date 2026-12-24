@@ -73,19 +73,13 @@ func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:          quizzes.Kana,
-		WordQuiz:      quizzes.Word,
-		VerbQuiz:      quizzes.Verb,
-		AdjectiveQuiz: quizzes.Adjective,
-		ParticleQuiz:  quizzes.Particle,
-		ClozeQuiz:     quizzes.Cloze,
-		KanjiQuiz:     quizzes.Kanji,
-		Scheduler:     practice.NewScheduler(store),
-		Courses:       store,
-		Catalog:       cat,
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo()),
+		Quizzes:   quizzes,
+		Scheduler: practice.NewScheduler(store),
+		Courses:   store,
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

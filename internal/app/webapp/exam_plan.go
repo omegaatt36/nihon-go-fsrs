@@ -63,7 +63,7 @@ func (h *Handler) handleExamPlan(w http.ResponseWriter, r *http.Request) {
 				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			keys := h.vocabPoolKeys[set]
+			keys := h.wordLevels[set]
 			if len(keys) == 0 {
 				v.Error = localeText(r, "No vocabulary is loaded for this JLPT level yet.", "目前尚未載入這個 JLPT 等級的單字資料。")
 			} else {

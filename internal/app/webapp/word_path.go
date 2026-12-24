@@ -33,7 +33,7 @@ type wordPathView struct {
 // loadWordProgress reads the learner's vocabulary progress; ok is false when
 // there is no database or it failed, and the progress figures are then omitted.
 func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.Words, bool) {
-	if h.scheduler == nil || h.wordQuiz == nil {
+	if h.scheduler == nil || len(h.wordLevels) == 0 {
 		return progress.Words{}, false
 	}
 	words, err := progress.LoadWords(ctx, h.scheduler, userID)
@@ -46,7 +46,7 @@ func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.
 
 // levelView is one JLPT level's word counts, with the days left at newLimit.
 func (h *Handler) levelView(p progress.Words, set domain.WordSet, newLimit int) wordPathView {
-	keys := h.vocabPoolKeys[set]
+	keys := h.wordLevels[set]
 	v := wordPathView{Show: true, Set: string(set), Label: set.Label(), Total: len(keys)}
 	v.Learned, v.Learning, v.Unseen = p.Count(keys)
 	if v.Unseen > 0 && newLimit > 0 {
@@ -61,7 +61,7 @@ func (h *Handler) wordPath(p progress.Words, ok bool, newLimit int) wordPathView
 	}
 	anyLevel := false
 	for _, set := range wordPathLevels {
-		if len(h.vocabPoolKeys[set]) == 0 {
+		if len(h.wordLevels[set]) == 0 {
 			continue
 		}
 		anyLevel = true

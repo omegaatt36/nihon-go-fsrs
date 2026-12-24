@@ -27,9 +27,8 @@ type particleQuizView struct {
 	FromDueQueue bool
 }
 
-func (h *Handler) handleParticleQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if h.particleQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
+func (d particleDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.URL.Query().Get("set"))
@@ -38,7 +37,7 @@ func (h *Handler) handleParticleQuiz(w http.ResponseWriter, r *http.Request, use
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.ParticleSentence](focus)
 	}
-	q, ok, err := h.particleQuiz.GeneratePlanned(set, pick)
+	q, ok, err := d.quiz.GeneratePlanned(set, pick)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -80,14 +79,13 @@ type particleAnswerView struct {
 	NextHref string
 }
 
-// handleParticleAnswer scores the picked particle against the catalog sentence the form names.
-func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if h.particleQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
+// answer scores the picked particle against the catalog sentence the form names.
+func (d particleDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
-	q, ok := h.particleQuiz.Answer(r.PostFormValue("key"), r.PostFormValue("prefix"))
+	q, ok := d.quiz.Answer(r.PostFormValue("key"), r.PostFormValue("prefix"))
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
@@ -124,47 +122,46 @@ func (h *Handler) handleParticleAnswer(w http.ResponseWriter, r *http.Request, u
 	}
 }
 
-var particleDrill = drill{
-	kind:    domain.ItemParticle,
-	title:   "助詞",
-	titleEN: "Particles",
-	label:   wordKeyLabel,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		if h.particleQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
-			return false
-		}
-		return true
-	},
-	available: func(h *Handler) bool { return h.particleQuiz != nil },
-	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.particleProgress(ctx, userID, domain.SetAllWords), true
-	},
-	quiz:   (*Handler).handleParticleQuiz,
-	answer: (*Handler).handleParticleAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
-		return askableIn(h.particleKeys, nil)
-	},
-	ask: (*Handler).askParticle,
-	retryHref: func(key, _ string, _ bool) string {
-		// Single choice-only mode; focus alone pins the item.
-		return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(key)
-	},
-	againHref: func(r *http.Request) string {
-		set := domain.WordSet(r.PostFormValue("set"))
-		if !set.Valid() {
-			set = domain.SetAllWords
-		}
-		return particleNextHref(set)
-	},
+// particleDrill is the particle drill over the loaded catalog.
+type particleDrill struct {
+	quizContent[practice.ParticleQuiz]
 }
 
-func (h *Handler) askParticle(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	if h.particleQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "particle quiz not configured")
+func newParticleDrill(quiz *practice.ParticleQuiz) drill {
+	d := particleDrill{newQuizContent("particle", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return drill{
+		kind:      domain.ItemParticle,
+		title:     "助詞",
+		titleEN:   "Particles",
+		label:     wordKeyLabel,
+		enabled:   d.enabled,
+		available: d.available,
+		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+			return h.poolProgress(ctx, userID, domain.ItemParticle, d.keys), true
+		},
+		quiz:    d.serve,
+		answer:  d.answer,
+		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
+		ask:     d.ask,
+		retryHref: func(key, _ string, _ bool) string {
+			// Single choice-only mode; focus alone pins the item.
+			return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(key)
+		},
+		againHref: func(r *http.Request) string {
+			set := domain.WordSet(r.PostFormValue("set"))
+			if !set.Valid() {
+				set = domain.SetAllWords
+			}
+			return particleNextHref(set)
+		},
+	}
+}
+
+func (d particleDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
-	pq := h.particleQuiz.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence](due.ItemKey))
+	pq := d.quiz.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence](due.ItemKey))
 	if err := h.render(w, r, "particle_quiz", particleQuizView{
 		Set:          pq.Set,
 		Prompt:       pq.Prompt,

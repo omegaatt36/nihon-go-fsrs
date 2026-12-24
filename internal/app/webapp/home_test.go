@@ -97,17 +97,12 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:         quizzes.Kana,
-		WordQuiz:     quizzes.Word,
-		VerbQuiz:     quizzes.Verb,
-		ParticleQuiz: quizzes.Particle,
-		ClozeQuiz:    quizzes.Cloze,
-		KanjiQuiz:    quizzes.Kanji,
-		Catalog:      cat,
-		Allowlist:    NewAllowlist(""),
-		DevMode:      true,
-		AdminUserID:  42,
-		Sessions:     NewSessionStore(newMemorySessionRepo()),
+		Quizzes:     practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Verb: quizzes.Verb, Particle: quizzes.Particle, Cloze: quizzes.Cloze, Kanji: quizzes.Kanji},
+		Catalog:     cat,
+		Allowlist:   NewAllowlist(""),
+		DevMode:     true,
+		AdminUserID: 42,
+		Sessions:    NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
@@ -129,7 +124,7 @@ func TestHomeOmitsReminderLinkWithoutStore(t *testing.T) {
 
 func TestHomeIgnoresStaleDueCountsForDisabledDrills(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	h.particleQuiz = nil
+	h.drills[domain.ItemParticle] = newParticleDrill(nil)
 	seedDueProgress(t, store, domain.ItemParticle, domain.ParticleFill, "水\tみず")
 
 	home := getHome(t, h)
@@ -147,10 +142,7 @@ func TestHomeKanjiProgressIncludesAllLevels(t *testing.T) {
 		{Char: "四", On: []string{"シ"}, Meaning: "四", MeaningEN: "four", Level: domain.LevelN5},
 		{Char: "漢", On: []string{"カン"}, Meaning: "漢", MeaningEN: "Han", Level: domain.LevelN4},
 	}
-	h.kanjiQuiz = practice.NewKanjiQuiz(kanji)
-	for _, set := range allWordSets {
-		h.kanjiPoolKeys[set] = h.kanjiQuiz.PoolKeys(set)
-	}
+	h.drills[domain.ItemKanji] = newKanjiDrill(practice.NewKanjiQuiz(kanji))
 	seedLearnedProgress(t, store, domain.ItemKanji, string(domain.KanjiRead), "漢")
 
 	card := cardOf(t, getHome(t, h), domain.ItemKanji)
@@ -177,7 +169,7 @@ func TestHomeMarksStartedDrills(t *testing.T) {
 		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemCounter, "reading", "本\t3", false, study.InputChoice, time.Now(), study.AnswerAttempt{}); err != nil {
 			t.Fatal(err)
 		}
-		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), h.vocabPoolKeys[domain.SetN5][0])
+		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), h.wordLevels[domain.SetN5][0])
 		got := started(getHome(t, h).Cards)
 		if !got[domain.ItemCounter] || !got[domain.ItemVocab] || len(got) != 2 {
 			t.Errorf("started = %v, want the counter drill and vocabulary", got)

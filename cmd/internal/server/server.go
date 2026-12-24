@@ -66,13 +66,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		return nil, err
 	}
 	return &Setup{Store: store, Quizzes: quizzes, Params: webapp.Params{
-		Quiz:                 quizzes.Kana,
-		WordQuiz:             quizzes.Word,
-		VerbQuiz:             quizzes.Verb,
-		AdjectiveQuiz:        quizzes.Adjective,
-		ParticleQuiz:         quizzes.Particle,
-		ClozeQuiz:            quizzes.Cloze,
-		KanjiQuiz:            quizzes.Kanji,
+		Quizzes:              quizzes,
 		Scheduler:            practice.NewScheduler(store),
 		SessionRepo:          store,
 		Proxies:              webapp.Proxies{Trusted: trusted, TrustLast: c.TrustForwardedFor},

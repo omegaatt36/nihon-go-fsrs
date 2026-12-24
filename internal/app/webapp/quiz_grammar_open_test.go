@@ -35,8 +35,7 @@ func newOpenGrammarHandler(t *testing.T) *Handler {
 	cat := testutil.Catalog().WithOpenGrammar(og)
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:      quizzes.Kana,
-		WordQuiz:  quizzes.Word,
+		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word},
 		Scheduler: practice.NewScheduler(store),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),

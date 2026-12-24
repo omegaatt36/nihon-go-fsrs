@@ -45,9 +45,8 @@ func promptAudioAllowed(d domain.WordDirection) bool {
 	return d == domain.WordReadingMeaning || d.Listening()
 }
 
-func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if h.wordQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	mode := domain.WordDirection(r.URL.Query().Get("direction")).DefaultMode()
@@ -92,9 +91,9 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	var ok bool
 	var err error
 	if mode.ByShape() {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
+		wq, ok, err = d.learnerQuiz(h, r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
 	} else {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
+		wq, ok, err = d.learnerQuiz(h, r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
 	}
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -251,15 +250,14 @@ type vocabAnswerView struct {
 	NextHref   string
 }
 
-// handleVocabAnswer scores the picked answer against the catalog word the form names.
-func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if h.wordQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+// answer scores the picked answer against the catalog word the form names.
+func (d vocabDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
 	input := InputMode(r.PostFormValue("input"))
-	q, ok := h.learnerWordQuiz(r, userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
+	q, ok := d.learnerQuiz(h, r, userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
@@ -294,6 +292,12 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 }
 
+// learnerQuiz is the drill's quiz, in the request's language, over the word
+// list and the learner's own textbook words.
+func (d vocabDrill) learnerQuiz(h *Handler, r *http.Request, userID int64) *practice.WordQuiz {
+	return d.quiz.With(h.ownWords(r.Context(), userID)).InEnglish(requestLocale(r) == "en")
+}
+
 // scoreAccepted reports whether picked matches any accepted spelling.
 func scoreAccepted(picked string, accepted []string) bool {
 	normPicked := normalizeAnswer(picked)
@@ -305,50 +309,52 @@ func scoreAccepted(picked string, accepted []string) bool {
 	return false
 }
 
-var vocabDrill = drill{
-	kind:       domain.ItemVocab,
-	title:      "單字",
-	titleEN:    "Vocabulary",
-	typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
-	label:      wordKeyLabel,
-	wordDetail: true,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		if h.wordQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
-			return false
-		}
-		return true
-	},
-	available: func(h *Handler) bool { return h.wordQuiz != nil },
-	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.vocabProgress(ctx, userID, domain.SetAllWords), true
-	},
-	quiz:    (*Handler).handleVocabQuiz,
-	answer:  (*Handler).handleVocabAnswer,
-	askable: (*Handler).vocabAskable,
-	ask:     (*Handler).askVocab,
-	retryHref: func(key, direction string, typed bool) string {
-		href := "/ui/quiz?kind=vocab&direction=" + url.QueryEscape(string(domain.WordDirection(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
-		if typed {
-			href += "&input=type"
-		}
-		return href
-	},
-	againHref: func(r *http.Request) string {
-		mode := domain.WordDirection(r.PostFormValue("direction")).DefaultMode()
-		set := domain.WordSet(r.PostFormValue("set"))
-		input := InputMode(r.PostFormValue("input"))
-		scope, scoped := parseCourseScope(r.PostForm)
-		return vocabNextHref(mode, set, input) + scopeQuery(scope, scoped)
-	},
+// vocabDrill is the vocabulary drill over the loaded catalog.
+type vocabDrill struct {
+	quizContent[practice.WordQuiz]
 }
 
-// vocabAskable admits the built-in words and the words of the learner's own
+func newVocabDrill(quiz *practice.WordQuiz) drill {
+	d := vocabDrill{newQuizContent("vocabulary", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return drill{
+		kind:       domain.ItemVocab,
+		title:      "單字",
+		titleEN:    "Vocabulary",
+		typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
+		label:      wordKeyLabel,
+		wordDetail: true,
+		enabled:    d.enabled,
+		available:  d.available,
+		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+			return h.poolProgress(ctx, userID, domain.ItemVocab, d.keys), true
+		},
+		quiz:    d.serve,
+		answer:  d.answer,
+		askable: d.askable,
+		ask:     d.ask,
+		retryHref: func(key, direction string, typed bool) string {
+			href := "/ui/quiz?kind=vocab&direction=" + url.QueryEscape(string(domain.WordDirection(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+			if typed {
+				href += "&input=type"
+			}
+			return href
+		},
+		againHref: func(r *http.Request) string {
+			mode := domain.WordDirection(r.PostFormValue("direction")).DefaultMode()
+			set := domain.WordSet(r.PostFormValue("set"))
+			input := InputMode(r.PostFormValue("input"))
+			scope, scoped := parseCourseScope(r.PostForm)
+			return vocabNextHref(mode, set, input) + scopeQuery(scope, scoped)
+		},
+	}
+}
+
+// askable admits the built-in words and the words of the learner's own
 // courses, which are loaded only when a key is not built in.
-func (h *Handler) vocabAskable(ctx context.Context, userID int64) askableFunc {
+func (d vocabDrill) askable(h *Handler, ctx context.Context, userID int64) askableFunc {
 	var own map[string]struct{}
-	return func(d practice.DueItem) (bool, error) {
-		if _, ok := h.vocabKeys[d.ItemKey]; ok {
+	return func(due practice.DueItem) (bool, error) {
+		if _, ok := d.known[due.ItemKey]; ok {
 			return true, nil
 		}
 		if own == nil {
@@ -361,18 +367,17 @@ func (h *Handler) vocabAskable(ctx context.Context, userID int64) askableFunc {
 				own[w.ItemKey()] = struct{}{}
 			}
 		}
-		_, ok := own[d.ItemKey]
+		_, ok := own[due.ItemKey]
 		return ok, nil
 	}
 }
 
-func (h *Handler) askVocab(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-	if h.wordQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
+func (d vocabDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	direction := domain.WordDirection(due.Direction).Default()
-	wq, ok := h.learnerWordQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
+	wq, ok := d.learnerQuiz(h, r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
 	if !ok {
 		// The focused word is known-marked or the pool shrank below
 		// four — degrade to the queue's nothing-due state.

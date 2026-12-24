@@ -50,7 +50,7 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 	sessions := NewSessionStore(newMemorySessionRepo())
 	t.Cleanup(sessions.Close)
 	handler, err := newHTTPHandler(Params{
-		Quiz:      practice.NewQuiz(domain.All),
+		Quizzes:   practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
 		Scheduler: practice.NewScheduler(store),
 		Allowlist: NewAllowlist(""),
 		BotToken:  botToken,

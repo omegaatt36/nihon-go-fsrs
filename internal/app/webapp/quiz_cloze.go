@@ -26,9 +26,8 @@ type clozeQuizView struct {
 	FromDueQueue bool
 }
 
-func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if h.clozeQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+func (d clozeDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.URL.Query().Get("set"))
@@ -38,7 +37,7 @@ func (h *Handler) handleClozeQuiz(w http.ResponseWriter, r *http.Request, userID
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.ClozeSentence](focus)
 	}
-	q, ok, err := h.clozeQuiz.GeneratePlanned(set, pick)
+	q, ok, err := d.quiz.GeneratePlanned(set, pick)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -87,15 +86,14 @@ type clozeAnswerView struct {
 	NextHref   string
 }
 
-// handleClozeAnswer scores the picked or typed answer against the catalog sentence the form names.
-func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if h.clozeQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
+// answer scores the picked or typed answer against the catalog sentence the form names.
+func (d clozeDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
 	input := InputMode(r.PostFormValue("input"))
-	q, ok := h.clozeQuiz.Answer(r.PostFormValue("key"), r.PostFormValue("prefix"))
+	q, ok := d.quiz.Answer(r.PostFormValue("key"), r.PostFormValue("prefix"))
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
@@ -130,66 +128,65 @@ func (h *Handler) handleClozeAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 }
 
-var clozeDrill = drill{
-	kind:    domain.ItemCloze,
-	title:   "例句",
-	titleEN: "Cloze",
-	typable: func(string) bool { return true },
-	label:   wordKeyLabel,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		if h.clozeQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
-			return false
-		}
-		return true
-	},
-	available: func(h *Handler) bool { return h.clozeQuiz != nil },
-	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.clozeProgress(ctx, userID, domain.SetAllWords), true
-	},
-	quiz:   (*Handler).handleClozeQuiz,
-	answer: (*Handler).handleClozeAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
-		return askableIn(h.clozeKeys, nil)
-	},
-	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-		if h.clozeQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "cloze quiz not configured")
-			return
-		}
-		cq := h.clozeQuiz.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](due.ItemKey))
-		input := InputChoice
-		if h.loadDrillInputs(r, userID).typed(domain.ItemCloze, due.Direction) {
-			input = InputType
-		}
-		if err := h.render(w, r, "cloze_quiz", clozeQuizView{
-			Set:          cq.Set,
-			Input:        input,
-			Prompt:       cq.Prompt,
-			Answer:       cq.Answer,
-			Options:      cq.Options,
-			Sentence:     cq.Sentence,
-			Word:         cq.Word,
-			Accepted:     cq.Accepted,
-			NextHref:     nextHref,
-			FromDueQueue: queue,
-		}); err != nil {
-			slog.ErrorContext(r.Context(), "failed to render due quiz (cloze)", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-		}
-	},
-	retryHref: func(key, _ string, typed bool) string {
-		href := "/ui/quiz?kind=cloze&set=all&focus=" + url.QueryEscape(key)
-		if typed {
-			href += "&input=type"
-		}
-		return href
-	},
-	againHref: func(r *http.Request) string {
-		set := domain.WordSet(r.PostFormValue("set"))
-		if !set.Valid() {
-			set = domain.SetAllWords
-		}
-		return clozeNextHref(set, InputMode(r.PostFormValue("input")))
-	},
+// clozeDrill is the cloze drill over the loaded catalog.
+type clozeDrill struct {
+	quizContent[practice.ClozeQuiz]
+}
+
+func newClozeDrill(quiz *practice.ClozeQuiz) drill {
+	d := clozeDrill{newQuizContent("cloze", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return drill{
+		kind:      domain.ItemCloze,
+		title:     "例句",
+		titleEN:   "Cloze",
+		typable:   func(string) bool { return true },
+		label:     wordKeyLabel,
+		enabled:   d.enabled,
+		available: d.available,
+		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+			return h.poolProgress(ctx, userID, domain.ItemCloze, d.keys), true
+		},
+		quiz:    d.serve,
+		answer:  d.answer,
+		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
+		ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+			if !d.enabled(h, w, r) {
+				return
+			}
+			cq := d.quiz.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](due.ItemKey))
+			input := InputChoice
+			if h.loadDrillInputs(r, userID).typed(domain.ItemCloze, due.Direction) {
+				input = InputType
+			}
+			if err := h.render(w, r, "cloze_quiz", clozeQuizView{
+				Set:          cq.Set,
+				Input:        input,
+				Prompt:       cq.Prompt,
+				Answer:       cq.Answer,
+				Options:      cq.Options,
+				Sentence:     cq.Sentence,
+				Word:         cq.Word,
+				Accepted:     cq.Accepted,
+				NextHref:     nextHref,
+				FromDueQueue: queue,
+			}); err != nil {
+				slog.ErrorContext(r.Context(), "failed to render due quiz (cloze)", "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			}
+		},
+		retryHref: func(key, _ string, typed bool) string {
+			href := "/ui/quiz?kind=cloze&set=all&focus=" + url.QueryEscape(key)
+			if typed {
+				href += "&input=type"
+			}
+			return href
+		},
+		againHref: func(r *http.Request) string {
+			set := domain.WordSet(r.PostFormValue("set"))
+			if !set.Valid() {
+				set = domain.SetAllWords
+			}
+			return clozeNextHref(set, InputMode(r.PostFormValue("input")))
+		},
+	}
 }
