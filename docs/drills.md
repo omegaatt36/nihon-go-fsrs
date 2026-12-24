@@ -62,14 +62,16 @@ shape, and grade yourself.
 
 - **Kanji → Reading**, **Reading → Meaning** and **Meaning → Kanji** are the
   usual ones. To type the answers of the last one, you need a Japanese keyboard.
+  In the first one, a word written only in kana has no kanji to read, so it asks
+  for its meaning.
 - **Listening** plays a word that has a recording and asks for its meaning.
 - **Listening → Kanji** plays a word and asks how it is written. It uses only
   words with kanji and a recording, and never offers two that sound the same,
   such as 橋 and 箸.
-- **Reading first** is for people who already read Chinese characters. A word
-  with kanji asks for its reading, and a word in kana asks for its meaning. Each
-  word is asked in one way only, so there is less to review. The kanji drill then
-  moves to the drills to try later.
+- **Reading first** is for people who already read Chinese characters. It asks
+  each word in one way only, like **Kanji → Reading**, so there is less to review.
+  Words whose kanji mean something else in Chinese are asked for their meaning
+  too. The kanji drill then moves to the drills to try later.
 
 Words you already practise in another direction join Listening → Kanji
 [a few a day](rules.md#new-items).

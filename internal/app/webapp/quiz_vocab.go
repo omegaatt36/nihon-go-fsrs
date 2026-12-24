@@ -50,9 +50,7 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		renderError(w, r, http.StatusNotImplemented, "vocabulary quiz not configured")
 		return
 	}
-	// Match WordQuiz.Generate's internal resolution so picker and generator read one bucket.
-	requested := domain.WordDirection(r.URL.Query().Get("direction"))
-	direction := requested.Default()
+	mode := domain.WordDirection(r.URL.Query().Get("direction")).DefaultMode()
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -83,16 +81,20 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		filter, set = courseFilter, domain.SetAllWords
 	}
 	poolSet := set
-	if next := h.nextWords(r.Context(), userID); focus == "" && len(next) > 0 {
-		poolSet, filter = domain.SetAllWords, addNextWords(set, filter, next)
+	var learnNext map[string]bool
+	if focus == "" {
+		learnNext = h.nextWords(r.Context(), userID, now)
+	}
+	if len(learnNext) > 0 {
+		poolSet, filter = domain.SetAllWords, addNextWords(set, filter, learnNext)
 	}
 	var wq practice.WordQuestion
 	var ok bool
 	var err error
-	if requested == domain.WordByShape {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(poolSet, filter, pickFor)
+	if mode.ByShape() {
+		wq, ok, err = h.learnerWordQuiz(r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
 	} else {
-		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(direction, poolSet, filter, pickFor(direction))
+		wq, ok, err = h.learnerWordQuiz(r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
 	}
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -111,13 +113,6 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	} else if h.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
 		tmpl, recall = "type_vocab", true
 	}
-	// By shape, the next question keeps the mode and the learner's input
-	// choice, even when this one asks a meaning and so offers choices.
-	next := vocabNextHref(wq.Direction, set, input, vocabTypeSupported(wq.Direction))
-	if requested == domain.WordByShape {
-		next = vocabNextHref(domain.WordByShape, set, input, true)
-	}
-
 	if err := h.render(w, r, tmpl, vocabQuizView{
 		Direction:   wq.Direction,
 		Set:         set,
@@ -126,7 +121,7 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 		Options:     wq.Options,
 		Word:        wq.Word,
 		Accepted:    wq.Accepted,
-		NextHref:    next + scopeQuery(scope, scoped),
+		NextHref:    vocabNextHref(mode, set, input) + scopeQuery(scope, scoped),
 		Affixes:     wq.Affixes,
 		StemOnly:    wq.StemOnly,
 		PromptAudio: promptAudioAllowed(wq.Direction),
@@ -138,9 +133,11 @@ func (h *Handler) handleVocabQuiz(w http.ResponseWriter, r *http.Request, userID
 	}
 }
 
-// nextWords returns the item keys of the words the learner asked to learn next
-// and has not answered yet. A failed read leaves them out of this question.
-func (h *Handler) nextWords(ctx context.Context, userID int64) map[string]bool {
+// nextWords returns the item keys of the words the learner asked to learn next,
+// has not answered yet and can start now: once today's new-item slots are
+// spent, only those already given one. A failed read leaves them out of this
+// question.
+func (h *Handler) nextWords(ctx context.Context, userID int64, now time.Time) map[string]bool {
 	next := map[string]bool{}
 	for key, mark := range h.scheduler.MarksFor(ctx, userID) {
 		if mark == domain.MarkNext {
@@ -150,7 +147,7 @@ func (h *Handler) nextWords(ctx context.Context, userID int64) map[string]bool {
 	if len(next) == 0 {
 		return nil
 	}
-	answered, err := h.scheduler.RetrievabilityFor(ctx, userID, domain.ItemVocab, time.Now())
+	answered, err := h.scheduler.RetrievabilityFor(ctx, userID, domain.ItemVocab, now)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load answered words; asking without the words to learn next", "error", err)
 		return nil
@@ -158,6 +155,23 @@ func (h *Handler) nextWords(ctx context.Context, userID int64) map[string]bool {
 	maps.DeleteFunc(next, func(key string, _ bool) bool {
 		_, ok := answered[key]
 		return ok
+	})
+	plan, _, err := h.scheduler.DailyPlan(ctx, userID, now)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load the daily plan; asking without the words to learn next", "error", err)
+		return nil
+	}
+	if !plan.Spent() {
+		return next
+	}
+	introduced, err := h.scheduler.IntroducedKeys(ctx, userID, domain.ItemVocab)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load introduced words; asking without the words to learn next", "error", err)
+		return nil
+	}
+	maps.DeleteFunc(next, func(key string, _ bool) bool {
+		_, ok := introduced[key]
+		return !ok
 	})
 	return next
 }
@@ -214,10 +228,11 @@ func scopeQuery(scope courseScope, scoped bool) string {
 	return scope.query()
 }
 
-// Keeps input=type only when the direction supports typed answers.
-func vocabNextHref(direction domain.WordDirection, set domain.WordSet, input InputMode, typeSupported bool) string {
-	s := "/ui/quiz?kind=vocab&direction=" + string(direction) + "&set=" + string(set)
-	if input == InputType && typeSupported {
+// vocabNextHref links to another question in mode, a direction or
+// domain.WordByShape. It keeps input=type only when the mode takes typed answers.
+func vocabNextHref(mode domain.WordDirection, set domain.WordSet, input InputMode) string {
+	s := "/ui/quiz?kind=vocab&direction=" + string(mode) + "&set=" + string(set)
+	if input == InputType && (mode == domain.WordByShape || vocabTypeSupported(mode)) {
 		s += "&input=type"
 	}
 	return s
@@ -259,7 +274,7 @@ func (h *Handler) handleVocabAnswer(w http.ResponseWriter, r *http.Request, user
 		h.noteMistake(r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), q.Answer)
 	}
 
-	nextHref := vocabNextHref(q.Direction, set, input, vocabTypeSupported(q.Direction))
+	nextHref := vocabNextHref(q.Direction, set, input)
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
@@ -320,11 +335,11 @@ var vocabDrill = drill{
 		return href
 	},
 	againHref: func(r *http.Request) string {
-		direction := domain.WordDirection(r.PostFormValue("direction")).Default()
+		mode := domain.WordDirection(r.PostFormValue("direction")).DefaultMode()
 		set := domain.WordSet(r.PostFormValue("set"))
 		input := InputMode(r.PostFormValue("input"))
 		scope, scoped := parseCourseScope(r.PostForm)
-		return vocabNextHref(direction, set, input, vocabTypeSupported(direction)) + scopeQuery(scope, scoped)
+		return vocabNextHref(mode, set, input) + scopeQuery(scope, scoped)
 	},
 }
 

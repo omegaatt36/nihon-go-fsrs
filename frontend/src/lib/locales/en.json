@@ -721,6 +721,7 @@
   "params.vocab.byShapeHint": "Words with kanji ask for their reading, typed in romaji if you choose typing. Words written only in kana ask for their meaning. The kanji drill moves to the drills to try later, since you already know what the characters mean.",
   "params.vocab.direction": "Direction",
   "params.vocab.kanjiInputHint": "Answers are written in Japanese; you'll need a Japanese keyboard/IME.",
+  "params.vocab.kanjiReadingHint": "Words written only in kana have no kanji to read, so they ask for their meaning.",
   "params.vocab.listeningWordHint": "Hear a word and pick how it is written. Only words with kanji and a recording are asked. Words you already practice another way start here a few at a time, so reviews do not pile up.",
   "params.vocab.meaningChoiceOnlyHint": "This direction answers with definitions, so only multiple choice is supported.",
   "pitch.atamadaka": "Atamadaka (high start)",

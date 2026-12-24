@@ -721,6 +721,7 @@
   "params.vocab.byShapeHint": "有漢字的詞考讀音，選打字作答時用羅馬拼音輸入；只有假名的詞考意思。看得懂字義，所以漢字練習會收進「之後再試」的練習裡。",
   "params.vocab.direction": "練習方向",
   "params.vocab.kanjiInputHint": "答案是漢字，輸入時需要日文輸入法。",
+  "params.vocab.kanjiReadingHint": "只有假名的詞沒有漢字可以考讀音，所以改考意思。",
   "params.vocab.listeningWordHint": "聽一個詞，選出它的寫法。只考有漢字和錄音的詞。已經用其他方式練過的詞，每天只會加入幾個，複習才不會一下子堆起來。",
   "params.vocab.meaningChoiceOnlyHint": "這個方向的答案是中文釋義，只能用選擇題作答。",
   "pitch.atamadaka": "頭高",

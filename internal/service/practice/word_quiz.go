@@ -110,15 +110,17 @@ func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.W
 }
 
 // GenerateByShape asks a word the way its written shape calls for: a word
-// with kanji asks its reading, and a kana-only word asks its meaning. A false
-// friend, whose kanji mislead a Chinese reader, is asked both. pickFor
-// returns the picker for a direction. Each word is only ever picked in the
-// direction of its shape, so the mode adds no second card per word and no
-// second new-item slot. Which shape goes first is drawn by the shapes' share
-// of the pool; the other shape is tried when the first has nothing eligible.
-// Distractors widen to the whole table when the pool is short, so a small
-// textbook lesson still gets four options.
-func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFor func(domain.WordDirection) PickFunc[domain.Word]) (WordQuestion, bool, error) {
+// with kanji asks its reading, and a kana-only word, which has no kanji to
+// read, asks its meaning. Under domain.WordByShape a false friend, whose kanji
+// mislead a Chinese reader, is asked both. pickFor returns the picker for a
+// direction. Each other word is only ever picked in the direction of its
+// shape, so it costs no second card and no second new-item slot. A shape that
+// alone holds words of next goes first, or an ordinary new word of the other
+// shape could take today's slot before them; otherwise the first shape is
+// drawn by the shapes' share of the pool. The other shape is tried when the
+// first has nothing eligible. Distractors widen to the whole table when the
+// pool is short, so a small textbook lesson still gets four options.
+func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet, filter WordFilter, next map[string]bool, pickFor func(domain.WordDirection) PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -127,7 +129,9 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 		pool = filter(pool)
 	}
 	kanji := filterHasKanji(pool)
-	meaning := slices.DeleteFunc(slices.Clone(pool), func(w domain.Word) bool { return w.HasKanji() && !w.IsFalseFriend() })
+	meaning := slices.DeleteFunc(slices.Clone(pool), func(w domain.Word) bool {
+		return w.HasKanji() && (mode != domain.WordByShape || !w.IsFalseFriend())
+	})
 	type shape struct {
 		direction domain.WordDirection
 		words     []domain.Word
@@ -138,8 +142,15 @@ func (q *WordQuiz) GenerateByShape(set domain.WordSet, filter WordFilter, pickFo
 		{domain.WordKanjiReading, kanji, [][]domain.Word{filterHasKanji(q.words)}},
 		{domain.WordReadingMeaning, meaning, [][]domain.Word{pool, q.words}},
 	}
-	if total := len(kanji) + len(meaning); total > 0 && rand.IntN(total) < len(meaning) {
-		shapes[0], shapes[1] = shapes[1], shapes[0]
+	asked := func(w domain.Word) bool { return next[w.ItemKey()] }
+	askedKanji, askedMeaning := slices.ContainsFunc(kanji, asked), slices.ContainsFunc(meaning, asked)
+	total := len(kanji) + len(meaning)
+	meaningFirst := total > 0 && rand.IntN(total) < len(meaning)
+	if askedKanji != askedMeaning {
+		meaningFirst = askedMeaning
+	}
+	if meaningFirst {
+		slices.Reverse(shapes)
 	}
 	for _, sh := range shapes {
 		if len(sh.words) == 0 {
