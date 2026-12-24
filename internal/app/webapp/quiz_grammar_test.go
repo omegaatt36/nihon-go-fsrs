@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -32,9 +33,9 @@ func importSampleCourse(t *testing.T, h *Handler) string {
 func TestGrammarAnswerSharedFrame(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	importSampleCourse(t, h)
-	post := func(picked, zh string) grammarAnswerView {
+	post := func(picked, zh string) japanese.GrammarAnswerView {
 		form := url.Values{"kind": {"grammar"}, "key": {"sample-02-kore"}, "prefix": {""}, "suffix": {"は何ですか。"}, "zh": {zh}, "picked": {picked}}
-		return decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
+		return decodeEnvelope[japanese.GrammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
 	}
 	for _, picked := range []string{"それ", "あれ"} {
 		if res := post(picked, "那是什麼？"); !res.Correct || res.Answer != picked || res.Speech != picked+"は何ですか。" {
@@ -45,7 +46,7 @@ func TestGrammarAnswerSharedFrame(t *testing.T) {
 		t.Errorf("wrong pick: %+v, want a miss against それ", res)
 	}
 	for range 30 {
-		q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=sample-02-kore", nil)).Data
+		q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=sample-02-kore", nil)).Data
 		if q.Sentence.Prefix+q.Answer+q.Sentence.Suffix == "あれは何ですか。" {
 			t.Fatal("asked the repeated frame あれは何ですか。")
 		}
@@ -56,7 +57,7 @@ func TestGrammarQuizRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	id := importSampleCourse(t, h)
 	for range 10 {
-		got := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&course="+id+"&lesson=2&scope=only", nil))
+		got := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&course="+id+"&lesson=2&scope=only", nil))
 		q := got.Data
 		if got.View != "grammar_quiz" || q.Lesson != 2 || !strings.HasPrefix(q.ItemKey, "sample-02-") || q.Title == "" {
 			t.Fatalf("question = %+v (view %q), want a lesson 2 grammar point", q, got.View)
@@ -67,9 +68,9 @@ func TestGrammarQuizRoundTrip(t *testing.T) {
 		if q.Prompt != q.Sentence.Prefix+"（　）"+q.Sentence.Suffix {
 			t.Errorf("prompt %q does not blank the sentence", q.Prompt)
 		}
-		post := func(picked string) grammarAnswerView {
+		post := func(picked string) japanese.GrammarAnswerView {
 			form := url.Values{"kind": {"grammar"}, "key": {q.ItemKey}, "prefix": {q.Sentence.Prefix}, "suffix": {q.Sentence.Suffix}, "zh": {q.Sentence.Translation}, "picked": {picked}}
-			return decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
+			return decodeEnvelope[japanese.GrammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
 		}
 		res := post(q.Answer)
 		if !res.Correct || res.Note == "" || res.Speech != q.Sentence.Prefix+q.Answer+q.Sentence.Suffix {
@@ -97,13 +98,13 @@ func TestGrammarQuizFollowsTheReachedLesson(t *testing.T) {
 	id := importSampleCourse(t, h)
 	serve(t, h.handleCourseCurrent, "/ui/api/course/current", url.Values{"id": {id}, "lesson": {"2"}})
 	for range 15 {
-		q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar", nil)).Data
+		q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar", nil)).Data
 		if q.Lesson > 2 {
 			t.Fatalf("asked lesson %d past the reached lesson 2", q.Lesson)
 		}
 	}
 	// Focus reaches past the current lesson, so review links keep working.
-	q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=sample-03-koko", nil)).Data
+	q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=sample-03-koko", nil)).Data
 	if q.ItemKey != "sample-03-koko" {
 		t.Errorf("focus question = %+v", q)
 	}
@@ -134,7 +135,7 @@ func TestGrammarDueQueueAndHomeCard(t *testing.T) {
 	now := time.Now()
 	seedProgressDue(t, store, domain.ItemGrammar, domain.GrammarFill, "sample-02-kore", now.Add(-time.Hour))
 	seedProgressDue(t, store, domain.ItemGrammar, domain.GrammarFill, "removed-point", now.Add(-2*time.Hour))
-	got := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	got := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
 	if got.View != "grammar_quiz" || got.Data.ItemKey != "sample-02-kore" || !got.Data.FromDueQueue {
 		t.Fatalf("due question = %+v (view %q), want the due point, skipping the unknown one", got.Data, got.View)
 	}
@@ -204,7 +205,7 @@ func TestGrammarAudioOnCourseNotesAndQuizResults(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			res := decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", tc.form)).Data
+			res := decodeEnvelope[japanese.GrammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", tc.form)).Data
 			if res.Audio != tc.wantAudio {
 				t.Errorf("Audio = %q, want %q", res.Audio, tc.wantAudio)
 			}

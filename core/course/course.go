@@ -77,6 +77,15 @@ type Summary struct {
 // key comes from how the language writes and reads the word.
 type EntryKey func(Entry) string
 
+// LastLesson is the highest lesson number of c; 0 without lessons.
+func (c Course) LastLesson() int {
+	n := 0
+	for _, l := range c.Lessons {
+		n = max(n, l.Number)
+	}
+	return n
+}
+
 // Keys returns the distinct progress keys of the lessons numbered up to
 // through, or only lesson through when only is true, in lesson order.
 func (c Course) Keys(through int, only bool, keyOf EntryKey) []string {

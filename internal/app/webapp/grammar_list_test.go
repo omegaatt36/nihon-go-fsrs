@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -25,7 +26,7 @@ func TestGrammarListShowsEveryStarterPoint(t *testing.T) {
 		t.Fatalf("ます = %+v, want its Chinese explanation and both pack sentences", masu)
 	}
 
-	q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=open-n5-masu", nil)).Data
+	q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=open-n5-masu", nil)).Data
 	form := url.Values{"kind": {"grammar"}, "key": {q.ItemKey}, "prefix": {q.Sentence.Prefix}, "suffix": {q.Sentence.Suffix}, "zh": {q.Sentence.Translation}, "picked": {q.Answer}}
 	serve(t, h.handleAnswer, "/ui/api/answer", form)
 

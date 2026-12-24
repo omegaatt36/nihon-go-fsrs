@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -26,8 +27,15 @@ type grammarSentenceView struct {
 	Level       string
 }
 
-// grammarQuizView asks for the form that fills a grammar point's blank.
-type grammarQuizView struct {
+// grammarExampleView is a sentence that shows a grammar point in use.
+type grammarExampleView struct {
+	JA    string
+	ZH    string
+	Audio string
+}
+
+// GrammarQuizView asks for the form that fills a grammar point's blank.
+type GrammarQuizView struct {
 	Direction string
 	Prompt    string
 	Answer    string
@@ -39,7 +47,7 @@ type grammarQuizView struct {
 	Title    string
 	Sentence grammarSentenceView
 	NextHref string
-	// FromDueQueue — see quizView.FromDueQueue.
+	// FromDueQueue — see KanaQuizView.FromDueQueue.
 	FromDueQueue bool
 	// First is set when the learner has never answered the point, so the app
 	// teaches it before it asks. Pattern, Note and Example come only with it.
@@ -48,10 +56,10 @@ type grammarQuizView struct {
 	Note    string
 	// Example is another sentence of the point than the one asked, so the
 	// lesson does not give the answer away; nil when the point has no other.
-	Example *courseExampleView
+	Example *grammarExampleView
 }
 
-type grammarAnswerView struct {
+type GrammarAnswerView struct {
 	Correct bool
 	Picked  string
 	Answer  string
@@ -66,19 +74,26 @@ type grammarAnswerView struct {
 	NextHref string
 }
 
-// grammarNoteView is one grammar point on the course page, with the lesson's
-// sentences that use it.
-type grammarNoteView struct {
-	Key      string
-	Title    string
-	Pattern  string
-	Note     string
-	Examples []courseExampleView
+// learnerGrammar is every grammar point the learner's courses hold.
+type learnerGrammar struct {
+	courses []course.Course
+	catalog *domain.Catalog
+	// locale picks the language of the textbook-free points; it only matters
+	// to a question shown or scored.
+	locale string
 }
 
-// grammarReached returns the grammar points of every course up to the lesson
-// it has reached, then the textbook-free points, which need no course.
-func (l learnerSentences) grammarReached() []domain.CourseGrammar {
+func (d grammarDrill) load(ctx context.Context, userID int64, locale string) (learnerGrammar, error) {
+	courses, err := d.Courses(ctx, userID)
+	if err != nil {
+		return learnerGrammar{}, err
+	}
+	return learnerGrammar{courses: courses, catalog: d.Catalog(), locale: locale}, nil
+}
+
+// reached returns the grammar points of every course up to the lesson it has
+// reached, then the textbook-free points, which need no course.
+func (l learnerGrammar) reached() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseGrammar(c, c.CurrentLesson, false)...)
@@ -86,19 +101,19 @@ func (l learnerSentences) grammarReached() []domain.CourseGrammar {
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-// grammarAll returns every grammar point of every course, reached or not, and
-// the textbook-free points.
-func (l learnerSentences) grammarAll() []domain.CourseGrammar {
+// all returns every grammar point of every course, reached or not, and the
+// textbook-free points.
+func (l learnerGrammar) all() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
-		out = append(out, l.catalog.CourseGrammar(c, maxLesson(c), false)...)
+		out = append(out, l.catalog.CourseGrammar(c, c.LastLesson(), false)...)
 	}
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-// grammarFind returns the first course's grammar point with the given key.
-func (l learnerSentences) grammarFind(key string) (domain.CourseGrammar, bool) {
-	for _, g := range l.grammarAll() {
+// find returns the first course's grammar point with the given key.
+func (l learnerGrammar) find(key string) (domain.CourseGrammar, bool) {
+	for _, g := range l.all() {
 		if g.ItemKey() == key {
 			return g, true
 		}
@@ -106,93 +121,72 @@ func (l learnerSentences) grammarFind(key string) (domain.CourseGrammar, bool) {
 	return domain.CourseGrammar{}, false
 }
 
-// loadLearnerGrammar loads the learner's courses with the request's locale, so
-// textbook-free points are explained and translated in the learner's language.
-func (h *Handler) loadLearnerGrammar(r *http.Request, userID int64) (learnerSentences, error) {
-	sentences, err := h.loadLearnerSentences(r.Context(), userID)
-	sentences.locale = webpart.RequestLocale(r)
-	return sentences, err
-}
-
-// grammarKeys returns the progress keys of every grammar point a learner can be asked.
-func (h *Handler) grammarKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
-	sentences, err := h.loadLearnerSentences(ctx, userID)
+// keys returns the progress keys of every grammar point a learner can be asked.
+func (d grammarDrill) keys(ctx context.Context, userID int64) (map[string]struct{}, error) {
+	grammar, err := d.load(ctx, userID, "")
 	if err != nil {
 		return nil, fmt.Errorf("load course grammar: %w", err)
 	}
 	keys := map[string]struct{}{}
-	for _, g := range sentences.grammarAll() {
+	for _, g := range grammar.all() {
 		keys[g.ItemKey()] = struct{}{}
 	}
 	return keys, nil
-}
-
-// grammarNotes lists a lesson's grammar points for the course page.
-func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
-	var out []grammarNoteView
-	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
-		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
-		for _, e := range g.Examples {
-			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)})
-		}
-		out = append(out, v)
-	}
-	return out
 }
 
 func grammarNextHref(scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=grammar" + scope.Query()
 }
 
-// handleGrammarQuiz serves a grammar cloze from one course's lessons when the
-// URL names a course, otherwise from every course up to its current lesson and
-// the textbook-free points.
-func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	sentences, err := h.loadLearnerGrammar(r, userID)
+// serve asks a grammar cloze from one course's lessons when the URL names a
+// course, otherwise from every course up to its current lesson and the
+// textbook-free points.
+func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
+	grammar, err := d.load(r.Context(), userID, webpart.RequestLocale(r))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	query := r.URL.Query()
 	scope, scoped := webpart.ParseCourseScope(query)
 	var pool []domain.CourseGrammar
 	if scoped {
-		if !h.coursesEnabled(w, r) {
+		if !d.CoursesEnabled(w, r) {
 			return
 		}
 		found := false
-		for _, c := range sentences.courses {
+		for _, c := range grammar.courses {
 			if c.ID == scope.Course {
-				pool, found = h.catalog.CourseGrammar(c, scope.Lesson, scope.Only), true
+				pool, found = d.Catalog().CourseGrammar(c, scope.Lesson, scope.Only), true
 			}
 		}
 		if !found {
-			renderError(w, r, http.StatusNotFound, "course not found")
+			webpart.RenderError(w, r, http.StatusNotFound, "course not found")
 			return
 		}
 	} else {
-		pool = sentences.grammarReached()
+		pool = grammar.reached()
 	}
 
-	pick := h.scheduler.GrammarPicker(r.Context(), userID, time.Now())
+	pick := d.Scheduler().GrammarPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
 		pick = practice.Focus[domain.CourseGrammar](focus)
 		if !scoped {
-			pool = sentences.grammarAll()
+			pool = grammar.all()
 		}
 	}
 	if len(pool) == 0 {
-		renderError(w, r, http.StatusNotFound, "no grammar to practise")
+		webpart.RenderError(w, r, http.StatusNotFound, "no grammar to practise")
 		return
 	}
-	h.renderGrammarQuestion(w, r, userID, pool, pick, grammarNextHref(scope), false)
+	d.renderQuestion(w, r, userID, pool, pick, grammarNextHref(scope), false)
 }
 
-func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, fromDueQueue bool) {
+func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, fromDueQueue bool) {
 	i, err := pick(pool)
 	if err != nil {
-		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
 	}
 	ok := i >= 0 && i < len(pool)
@@ -202,14 +196,14 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 	}
 	if !ok {
 		if fromDueQueue {
-			h.renderDueUnavailable(w, r)
+			d.RenderDueUnavailable(w, r)
 		} else {
-			h.renderPlanUnavailable(w, r, userID)
+			d.RenderPlanUnavailable(w, r, userID)
 		}
 		return
 	}
 	e := q.Example
-	view := grammarQuizView{
+	view := GrammarQuizView{
 		Direction: domain.GrammarFill,
 		Prompt:    e.Before + "（　）" + e.After,
 		Answer:    q.Answer,
@@ -227,49 +221,49 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
 	}
-	if !fromDueQueue && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
+	if !fromDueQueue && d.Scheduler().NeverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
 		view.First, view.Pattern, view.Note = true, q.Point.Pattern, q.Point.Note
-		view.Example = h.grammarLessonExample(pool[i], e)
+		view.Example = d.lessonExample(pool[i], e)
 	}
-	if err := h.render(w, r, "grammar_quiz", view); err != nil {
+	if err := d.Render(w, r, "grammar_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render grammar quiz", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-// grammarLessonExample returns a sentence of g other than the one asked, to
-// show while the point is taught.
-func (h *Handler) grammarLessonExample(g domain.CourseGrammar, asked domain.GrammarBlank) *courseExampleView {
+// lessonExample returns a sentence of g other than the one asked, to show while
+// the point is taught.
+func (d grammarDrill) lessonExample(g domain.CourseGrammar, asked domain.GrammarBlank) *grammarExampleView {
 	for _, e := range g.Examples {
 		if e.Target != asked.Target {
-			return &courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)}
+			return &grammarExampleView{JA: e.Target, ZH: e.Meaning, Audio: d.Catalog().GrammarAudio(g.Point.Key, e.Target)}
 		}
 	}
 	return nil
 }
 
-// handleGrammarAnswer scores the pick against the sentence the question showed,
-// found again by its text around the blank.
-func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	sentences, err := h.loadLearnerGrammar(r, userID)
+// answer scores the pick against the sentence the question showed, found again
+// by its text around the blank.
+func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	grammar, err := d.load(r.Context(), userID, webpart.RequestLocale(r))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load course grammar", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	g, ok := sentences.grammarFind(r.PostFormValue("key"))
+	g, ok := grammar.find(r.PostFormValue("key"))
 	if !ok {
-		renderError(w, r, http.StatusBadRequest, "unknown item")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
 	prefix, suffix, picked := r.PostFormValue("prefix"), r.PostFormValue("suffix"), r.PostFormValue("picked")
 	example, found, isCorrect := grammarExample(g.Examples, prefix, suffix, r.PostFormValue("zh"), picked)
 	if !found {
-		renderError(w, r, http.StatusBadRequest, "unknown sentence")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown sentence")
 		return
 	}
 
-	if !h.recordAnswer(w, r, userID, domain.ItemGrammar, domain.GrammarFill, g.ItemKey(), isCorrect, study.InputChoice) {
+	if !d.RecordAnswer(w, r, userID, domain.ItemGrammar, domain.GrammarFill, g.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 
@@ -278,7 +272,7 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 	if fromDueQueue {
 		nextHref = webpart.DueNextHref()
 	}
-	if err := h.renderAnswer(w, r, userID, "grammar_result", isCorrect, grammarAnswerView{
+	if err := d.RenderAnswer(w, r, userID, "grammar_result", isCorrect, GrammarAnswerView{
 		Correct:  isCorrect,
 		Picked:   picked,
 		Answer:   example.Blank,
@@ -286,12 +280,12 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 		Title:    g.Point.Title,
 		Pattern:  g.Point.Pattern,
 		Note:     g.Point.Note,
-		Audio:    h.catalog.GrammarAudio(g.Point.Key, example.Target),
+		Audio:    d.Catalog().GrammarAudio(g.Point.Key, example.Target),
 		Speech:   example.Target,
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render grammar result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
@@ -323,31 +317,36 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 	return asked, true, false
 }
 
-func (h *Handler) grammarDrill() webpart.Drill {
+// grammarDrill asks for the form that fills a grammar point's blank, from the
+// learner's textbooks and the built-in points.
+type grammarDrill struct{ webpart.Host }
+
+func newGrammarDrill(h webpart.Host) webpart.Drill {
+	d := grammarDrill{h}
 	return webpart.Drill{
 		Kind:    domain.ItemGrammar,
 		Title:   "文法",
 		TitleEN: "Grammar",
-		Label:   h.grammarLabel,
+		Label:   d.label,
 		Enabled: func(w http.ResponseWriter, r *http.Request) bool {
 			// Textbook-free grammar needs no course store.
-			return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)
+			return len(d.Catalog().OpenGrammarDrill("")) > 0 || d.CoursesEnabled(w, r)
 		},
-		Available: func() bool { return h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 },
-		Coverage:  h.grammarProgress,
-		Quiz:      h.handleGrammarQuiz,
-		Answer:    h.handleGrammarAnswer,
+		Available: func() bool { return d.HasCourses() || len(d.Catalog().OpenGrammarDrill("")) > 0 },
+		Coverage:  d.progress,
+		Quiz:      d.serve,
+		Answer:    d.answer,
 		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
-			return webpart.AskableIn(h.grammarKeys(ctx, userID))
+			return webpart.AskableIn(d.keys(ctx, userID))
 		},
 		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-			sentences, err := h.loadLearnerGrammar(r, userID)
+			grammar, err := d.load(r.Context(), userID, webpart.RequestLocale(r))
 			if err != nil {
 				slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
-				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
+			d.renderQuestion(w, r, userID, grammar.all(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return grammarNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)
@@ -357,4 +356,34 @@ func (h *Handler) grammarDrill() webpart.Drill {
 			return grammarNextHref(scope)
 		},
 	}
+}
+
+// progress counts the learned grammar points of every course up to the lesson
+// it has reached, plus the textbook-free points. ok is false when there is no
+// point to ask, so the home screen leaves the drill out.
+func (d grammarDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {
+	grammar, err := d.load(ctx, userID, "")
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load course grammar for home", "error", err)
+		return webpart.Progress{}, false
+	}
+	reached := grammar.reached()
+	if len(reached) == 0 {
+		return webpart.Progress{}, false
+	}
+	keys := make([]string, len(reached))
+	for i, g := range reached {
+		keys[i] = g.ItemKey()
+	}
+	return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemGrammar, keys), true
+}
+
+func (d grammarDrill) label(key string) string {
+	if p, ok := d.Catalog().Grammar.PointByKey(key); ok {
+		return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
+	}
+	if title, ok := d.Catalog().OpenGrammar.Title(key, ""); ok {
+		return title
+	}
+	return key
 }

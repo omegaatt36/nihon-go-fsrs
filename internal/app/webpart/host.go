@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -37,6 +38,23 @@ type Renderer interface {
 	RenderProgressUnavailable(w http.ResponseWriter, r *http.Request, msg string, err error)
 	// RenderDueUnavailable shows the review queue's empty state.
 	RenderDueUnavailable(w http.ResponseWriter, r *http.Request)
+	// PreviewSentence is what to show of s before asking it, when the learner
+	// has never answered it in any drill; zero otherwise and in the review queue.
+	PreviewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) SentencePreview
+	// SentenceRuby gives a sentence the dictionary readings of its words; nil
+	// when it has none to show.
+	SentenceRuby(ctx context.Context, text string) []domain.RubySegment
+}
+
+// SentencePreview shows a textbook sentence the learner has never answered,
+// in the sentence or the word-order drill, before it is asked: First is set,
+// and Ruby comes only with it.
+type SentencePreview struct {
+	First bool
+	// Ruby is the sentence with dictionary readings over its kanji words.
+	Ruby []domain.RubySegment
+	// Audio is the sentence's clip, sent with First or a listening question.
+	Audio string
 }
 
 // Recorder keeps what the learner answered.
@@ -58,6 +76,13 @@ type Learner interface {
 	// CourseFilter keeps the words of scope's lessons, after base. It reports
 	// false when the learner has no such course.
 	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error)
+	// HasCourses reports whether this server keeps textbooks at all.
+	HasCourses() bool
+	// CoursesEnabled is HasCourses for a request; when it returns false it has
+	// rendered the reason.
+	CoursesEnabled(w http.ResponseWriter, r *http.Request) bool
+	// Courses returns the learner's textbooks in the order they were imported.
+	Courses(ctx context.Context, userID int64) ([]course.Course, error)
 	// TextbookScope returns what the learner's focused textbook has taught;
 	// false when the focus is not a textbook.
 	TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool)
