@@ -5,24 +5,13 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
-
-// dueNextHref carries no per-question state; NextDue re-evaluates what is overdue at
-// request time. A queue question must return this href or the run becomes single-drill,
-// and it must repeat the learner's "only" filter or the next question ignores it.
-func dueNextHref(only ...study.ItemKind) string {
-	params := url.Values{"kind": {"due"}}
-	for _, kind := range only {
-		params.Add("only", string(kind))
-	}
-	return "/ui/quiz?" + params.Encode()
-}
 
 // parseOnly reads the "only" drill filter; ok is false when a value names no drill.
 func (h *Handler) parseOnly(values []string) (kinds []study.ItemKind, ok bool) {
@@ -71,15 +60,15 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		return
 	}
 
-	h.renderItemQuestion(w, r, userID, due, dueNextHref(only...), true)
+	h.renderItemQuestion(w, r, userID, due, webpart.DueNextHref(only...), true)
 }
 
 // itemResolver reports whether an item can be asked now, from the drills in
 // only when it names any. Course grammar and word-order sentences live in the
 // learner's own rows, so they resolve per request, and textbook words the word
 // list lacks are the learner's own vocabulary items.
-func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.ItemKind) askableFunc {
-	askable := map[study.ItemKind]askableFunc{}
+func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.ItemKind) webpart.AskableFunc {
+	askable := map[study.ItemKind]webpart.AskableFunc{}
 	return func(d practice.DueItem) (bool, error) {
 		if len(only) > 0 && !slices.Contains(only, d.Kind) {
 			return false, nil
@@ -90,7 +79,7 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.I
 		}
 		asks, loaded := askable[d.Kind]
 		if !loaded {
-			asks = registered.askable(h, ctx, userID)
+			asks = registered.Askable(ctx, userID)
 			askable[d.Kind] = asks
 		}
 		return asks(d)
@@ -110,7 +99,7 @@ func (h *Handler) renderItemQuestion(w http.ResponseWriter, r *http.Request, use
 		h.renderDueUnavailable(w, r)
 		return
 	}
-	d.ask(h, w, r, userID, due, nextHref, queue)
+	d.Ask(w, r, userID, due, nextHref, queue)
 }
 
 func (h *Handler) renderDueUnavailable(w http.ResponseWriter, r *http.Request) {

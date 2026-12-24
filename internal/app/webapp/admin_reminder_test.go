@@ -51,8 +51,7 @@ func (s *triggerStub) SendUser(_ context.Context, userID int64) (reminder.SendOu
 
 func newAdminReminderHandler(t *testing.T, adminID int64, devMode bool, src AdminReminderStatusSource, trig AdminReminderTrigger) *Handler {
 	t.Helper()
-	h, err := newHandler(Params{
-		Quizzes:              practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
 		Allowlist:            NewAllowlist(""),
 		AdminUserID:          adminID,
 		DevMode:              devMode,

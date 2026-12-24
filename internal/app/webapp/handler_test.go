@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -17,8 +18,7 @@ func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
-	h, err := newHandler(Params{
-		Quizzes:   quizzes,
+	h, err := newJapaneseHandler(quizzes, Params{
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
@@ -65,31 +65,6 @@ func TestQuizDispatch(t *testing.T) {
 	}
 }
 
-func TestScoreAccepted(t *testing.T) {
-	accepted := []string{"会う", "逢う", "遭う"}
-	cases := []struct {
-		name     string
-		picked   string
-		accepted []string
-		want     bool
-	}{
-		{"matches primary", "会う", accepted, true},
-		{"matches alt spelling", "逢う", accepted, true},
-		{"matches second alt", "遭う", accepted, true},
-		{"no match", "誤答", accepted, false},
-		{"case-insensitive romaji", "Au", []string{"au", "あう"}, true},
-		{"whitespace-tolerant", "  会う  ", accepted, true},
-		{"empty accepted list scores nothing", "", nil, false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := scoreAccepted(tc.picked, tc.accepted); got != tc.want {
-				t.Fatalf("scoreAccepted(%q, %v) = %v, want %v", tc.picked, tc.accepted, got, tc.want)
-			}
-		})
-	}
-}
-
 // A typed alternate spelling scores correct because the server reads the word's
 // Alts from the catalog, not from anything the form sends.
 func TestVocabAnswerAcceptsCatalogAltSpelling(t *testing.T) {
@@ -105,7 +80,7 @@ func TestVocabAnswerAcceptsCatalogAltSpelling(t *testing.T) {
 	}
 	h := newTestHandler(t)
 	form := url.Values{"kind": {"vocab"}, "key": {word.ItemKey()}, "direction": {"meaning_to_reading"}, "set": {"all"}, "input": {"type"}, "picked": {word.Alts[0]}}
-	got := decodeEnvelope[vocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
+	got := decodeEnvelope[japanese.VocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
 	if got.View != "vocab_result" || !got.Data.Correct {
 		t.Errorf("alt spelling %q of %q: view %q correct %v, want vocab_result and correct", word.Alts[0], word.Kanji, got.View, got.Data.Correct)
 	}
@@ -119,7 +94,7 @@ func TestAnswerIgnoresClientAnswerFields(t *testing.T) {
 	h := newTestHandler(t)
 	word := findWord(t, domain.LevelN5)
 	form := url.Values{"kind": {"vocab"}, "key": {word.ItemKey()}, "direction": {"kanji_to_reading"}, "picked": {"forged"}, "correct": {"forged"}, "accept": {"forged"}}
-	if got := decodeEnvelope[vocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)); got.Data.Correct {
+	if got := decodeEnvelope[japanese.VocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)); got.Data.Correct {
 		t.Error("a forged correct/accept field scored the answer correct")
 	}
 }
@@ -146,14 +121,14 @@ func TestAnswerRejectsUnknownItemAndKind(t *testing.T) {
 
 func TestVerbAnswerRoundTrip(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=all", nil))
+	q := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=all", nil))
 	if q.View != "verb_quiz" || q.Data.Form != domain.FormTe || q.Data.Answer == "" {
 		t.Fatalf("question = %q %+v, want a te-form verb_quiz", q.View, q.Data)
 	}
 
-	post := func(picked string) verbAnswerView {
+	post := func(picked string) japanese.VerbAnswerView {
 		form := url.Values{"kind": {"verb"}, "form": {"te"}, "set": {"all"}, "key": {q.Data.Word.ItemKey()}, "picked": {picked}}
-		return decodeEnvelope[verbAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+		return decodeEnvelope[japanese.VerbAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	}
 	right := post(q.Data.Answer)
 	if !right.Correct || right.Answer != q.Data.Answer {
@@ -166,7 +141,7 @@ func TestVerbAnswerRoundTrip(t *testing.T) {
 			wantRows++
 		}
 	}
-	if len(right.Forms) != wantRows || !slices.ContainsFunc(right.Forms, func(r verbFormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
+	if len(right.Forms) != wantRows || !slices.ContainsFunc(right.Forms, func(r japanese.FormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
 		t.Errorf("paradigm rows = %+v, want the %d forms %s takes with the tested te-form marked", right.Forms, wantRows, q.Data.Word.Kanji)
 	}
 	wrong := post("ZZZ-WRONG-ON-PURPOSE")
@@ -190,7 +165,7 @@ func TestVerbQuizFormAndSetSelectFromQuery(t *testing.T) {
 		{domain.FormCausative, "all"},
 	} {
 		t.Run(string(tc.form)+"/"+tc.set, func(t *testing.T) {
-			q := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form="+string(tc.form)+"&set="+tc.set, nil)).Data
+			q := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form="+string(tc.form)+"&set="+tc.set, nil)).Data
 			if q.Form != tc.form {
 				t.Errorf("form = %q, want %q", q.Form, tc.form)
 			}
@@ -219,7 +194,7 @@ func TestVerbSectionsAppearInStatsAndReview(t *testing.T) {
 
 func answerVerb(t *testing.T, h *Handler, wrong bool) {
 	t.Helper()
-	q := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=masu&set=all", nil)).Data
+	q := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=masu&set=all", nil)).Data
 	picked := q.Answer
 	if wrong {
 		picked = "WRONG-ON-PURPOSE"
@@ -255,25 +230,6 @@ func TestQuizWithholdsAnswerAudio(t *testing.T) {
 	}
 }
 
-// Isolates the helper so a new direction missing from the table fails fast in
-// one lookup. Listening is the carve-out where audio IS the prompt.
-func TestPromptAudioAllowedByDirection(t *testing.T) {
-	cases := []struct {
-		d    domain.WordDirection
-		want bool
-	}{
-		{domain.WordKanjiReading, false},
-		{domain.WordReadingMeaning, true},
-		{domain.WordMeaningReading, false},
-		{domain.WordListening, true},
-	}
-	for _, c := range cases {
-		if got := promptAudioAllowed(c.d); got != c.want {
-			t.Errorf("promptAudioAllowed(%s) = %v, want %v", c.d, got, c.want)
-		}
-	}
-}
-
 // Withholding question audio is acceptable only while the result still carries
 // the clip for playback.
 func TestVocabResultKeepsAudio(t *testing.T) {
@@ -286,7 +242,7 @@ func TestVocabResultKeepsAudio(t *testing.T) {
 	}
 	h := newTestHandler(t)
 	form := url.Values{"kind": {"vocab"}, "key": {word.ItemKey()}, "direction": {"kanji_to_reading"}, "picked": {word.Kana}}
-	if got := decodeEnvelope[vocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data.Word.Audio; got != word.Audio {
+	if got := decodeEnvelope[japanese.VocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data.Word.Audio; got != word.Audio {
 		t.Errorf("result audio = %q, want %q", got, word.Audio)
 	}
 }
@@ -295,7 +251,7 @@ func TestVocabResultKeepsAudio(t *testing.T) {
 func TestVocabQuizListeningWithholdsKanjiKana(t *testing.T) {
 	h := newTestHandler(t)
 	for range 20 {
-		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=listening&set=n5", nil)).Data
+		q := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=listening&set=n5", nil)).Data
 		if !q.PromptAudio || q.Prompt != "" {
 			t.Fatalf("listening question: PromptAudio %v Prompt %q, want audio and no visible prompt", q.PromptAudio, q.Prompt)
 		}

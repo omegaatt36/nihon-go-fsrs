@@ -49,6 +49,30 @@ func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	return q
 }
 
+// wordLevels are the sets whose progress the pages count.
+var wordLevels = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
+
+// WordLevels lists the item keys of the word drill by JLPT level; nil without one.
+func (q Quizzes) WordLevels() map[domain.WordSet][]string {
+	if q.Word == nil {
+		return nil
+	}
+	keys := make(map[domain.WordSet][]string, len(wordLevels))
+	for _, set := range wordLevels {
+		keys[set] = q.Word.PoolKeys(set)
+	}
+	return keys
+}
+
+// MockExams builds mock tests over q and kanji; nil without a word drill, which
+// a test cannot do without.
+func (q Quizzes) MockExams(kanji []domain.Kanji) *MockExamBuilder {
+	if q.Word == nil {
+		return nil
+	}
+	return NewMockExamBuilder(q.Word, q.Cloze, q.Particle, kanji)
+}
+
 // Disabled lists the drill kinds q cannot serve because their engine is nil.
 // Course drills are not listed: whether a learner reached them is decided
 // per learner, not per catalog.

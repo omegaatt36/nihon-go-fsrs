@@ -5,19 +5,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestClozeQuizRoundTrip(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[clozeQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=cloze&set=all", nil))
+	q := decodeEnvelope[japanese.ClozeQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=cloze&set=all", nil))
 	if q.View != "cloze_quiz" || !strings.Contains(q.Data.Prompt, "◯") {
 		t.Fatalf("question = %q %q, want a cloze_quiz with a blank", q.View, q.Data.Prompt)
 	}
 
 	form := url.Values{"kind": {"cloze"}, "set": {"all"}, "key": {q.Data.Sentence.Key}, "prefix": {q.Data.Sentence.Prefix}, "picked": {q.Data.Answer}}
-	got := decodeEnvelope[clozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
+	got := decodeEnvelope[japanese.ClozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
 	if got.View != "cloze_result" || !got.Data.Correct || got.Data.Sentence != q.Data.Sentence {
 		t.Fatalf("result = %q %+v, want the asked sentence scored correct", got.View, got.Data)
 	}
@@ -39,7 +40,7 @@ func TestClozeTypedAnswerAcceptsReading(t *testing.T) {
 	}
 	h := newTestHandler(t)
 	form := url.Values{"kind": {"cloze"}, "set": {"all"}, "input": {"type"}, "key": {s.Key}, "prefix": {s.Prefix}, "picked": {word.Kana}}
-	got := decodeEnvelope[clozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+	got := decodeEnvelope[japanese.ClozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	if !got.Correct || !strings.Contains(got.NextHref, "input=type") {
 		t.Fatalf("typed reading %q for %q: %+v, want correct and typed mode kept", word.Kana, s.Answer, got)
 	}
@@ -72,7 +73,7 @@ func TestClozeAnswerAudioAndExplainStripsAudioFields(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			form := url.Values{"kind": {"cloze"}, "set": {"all"}, "key": {tc.sentence.Key}, "prefix": {tc.sentence.Prefix}, "picked": {tc.sentence.Answer}}
-			res := decodeEnvelope[clozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+			res := decodeEnvelope[japanese.ClozeAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 			if res.Audio != tc.wantAudio || res.Speech != tc.sentence.Full() {
 				t.Errorf("got (Audio=%q, Speech=%q), want (%q, %q)", res.Audio, res.Speech, tc.wantAudio, tc.sentence.Full())
 			}

@@ -96,8 +96,7 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
-	h, err := newHandler(Params{
-		Quizzes:     practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Verb: quizzes.Verb, Particle: quizzes.Particle, Cloze: quizzes.Cloze, Kanji: quizzes.Kanji},
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Verb: quizzes.Verb, Particle: quizzes.Particle, Cloze: quizzes.Cloze, Kanji: quizzes.Kanji}, Params{
 		Catalog:     cat,
 		Allowlist:   NewAllowlist(""),
 		DevMode:     true,
@@ -124,7 +123,7 @@ func TestHomeOmitsReminderLinkWithoutStore(t *testing.T) {
 
 func TestHomeIgnoresStaleDueCountsForDisabledDrills(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	h.drills[domain.ItemParticle] = newParticleDrill(nil)
+	h.drills[domain.ItemParticle] = japaneseDrill(t, h, practice.Quizzes{}, domain.ItemParticle)
 	seedDueProgress(t, store, domain.ItemParticle, domain.ParticleFill, "水\tみず")
 
 	home := getHome(t, h)
@@ -142,7 +141,7 @@ func TestHomeKanjiProgressIncludesAllLevels(t *testing.T) {
 		{Char: "四", On: []string{"シ"}, Meaning: "四", MeaningEN: "four", Level: domain.LevelN5},
 		{Char: "漢", On: []string{"カン"}, Meaning: "漢", MeaningEN: "Han", Level: domain.LevelN4},
 	}
-	h.drills[domain.ItemKanji] = newKanjiDrill(practice.NewKanjiQuiz(kanji))
+	h.drills[domain.ItemKanji] = japaneseDrill(t, h, practice.Quizzes{Kanji: practice.NewKanjiQuiz(kanji)}, domain.ItemKanji)
 	seedLearnedProgress(t, store, domain.ItemKanji, string(domain.KanjiRead), "漢")
 
 	card := cardOf(t, getHome(t, h), domain.ItemKanji)

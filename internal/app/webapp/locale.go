@@ -3,25 +3,18 @@ package webapp
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func requestLocale(r *http.Request) string {
-	if r != nil && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Nihongo-Locale")), "en") {
-		return "en"
-	}
-	return "zh-TW"
-}
-
 // tutor returns the AI instructions for the request's learner language.
 func (h *Handler) tutor(r *http.Request) domain.TutorInstructions {
-	return h.language.TutorFor(requestLocale(r))
+	return h.language.TutorFor(webpart.RequestLocale(r))
 }
 
 func localeText(r *http.Request, en, zh string) string {
-	if requestLocale(r) == "en" {
+	if webpart.RequestLocale(r) == "en" {
 		return en
 	}
 	return zh

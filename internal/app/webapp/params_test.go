@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestParamsNamesTheDrill(t *testing.T) {
@@ -23,8 +24,9 @@ func TestParamsNamesTheDrill(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.query, func(t *testing.T) {
-			got := decodeEnvelope[paramsView](t, serve(t, newTestHandler(t).handleParams, "/ui/params?kind="+tc.query, nil))
-			if got.View != "params" || got.Data.Kind != tc.wantKind || got.Data.Title != kindTitle(tc.wantKind) {
+			h := newTestHandler(t)
+			got := decodeEnvelope[paramsView](t, serve(t, h.handleParams, "/ui/params?kind="+tc.query, nil))
+			if got.View != "params" || got.Data.Kind != tc.wantKind || got.Data.Title != h.drills[tc.wantKind].Title {
 				t.Errorf("params = %q %+v, want the %s drill", got.View, got.Data, tc.wantKind)
 			}
 		})
@@ -46,7 +48,7 @@ func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
 }
 
 func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
-	h, err := newHandler(Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

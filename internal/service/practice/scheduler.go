@@ -186,6 +186,18 @@ func (s *Scheduler) ItemProgress(ctx context.Context, userID int64, kind study.I
 	return s.repo.ItemProgress(ctx, userID, kind, itemKey)
 }
 
+// NeverAnswered reports whether the learner has no progress on the item in
+// any direction. A failed read counts as answered, so the question is asked
+// as usual.
+func (s *Scheduler) NeverAnswered(ctx context.Context, userID int64, kind study.ItemKind, key string) bool {
+	rows, err := s.ItemProgress(ctx, userID, kind, key)
+	if err != nil {
+		slog.WarnContext(ctx, "item progress read failed; asking without the word first", "kind", kind, "error", err)
+		return false
+	}
+	return len(rows) == 0
+}
+
 // MarksFor returns the learner's word marks keyed by item key, degrading to
 // no marks on error like the internal marks helper. A nil Scheduler returns nil.
 func (s *Scheduler) MarksFor(ctx context.Context, userID int64) map[string]string {

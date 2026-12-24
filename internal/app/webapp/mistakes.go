@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -62,7 +63,7 @@ func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.
 // items take turns, so a round mixes both, and missed items of every drill
 // come most-missed first. Items the learner marked known, or that no drill
 // can ask now, are left out.
-func (m mistakes) round(resolves askableFunc, marks map[string]string) ([]practice.DueItem, error) {
+func (m mistakes) round(resolves webpart.AskableFunc, marks map[string]string) ([]practice.DueItem, error) {
 	var missed []study.Progress
 	for _, rows := range m.missed {
 		missed = append(missed, rows...)

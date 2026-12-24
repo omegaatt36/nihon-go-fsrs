@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -20,17 +20,17 @@ const typedRecallStability = 14
 // learner's card for it is in review and stable. Meaning to word is left out,
 // as its answer needs a Japanese keyboard. A failed read keeps the learner's
 // own input choice.
-func (h *Handler) recallTyped(ctx context.Context, userID int64, d domain.WordDirection, key string) bool {
-	if d != domain.WordKanjiReading {
+func (d vocabDrill) recallTyped(ctx context.Context, userID int64, direction domain.WordDirection, key string) bool {
+	if direction != domain.WordKanjiReading {
 		return false
 	}
-	rows, err := h.scheduler.ItemProgress(ctx, userID, domain.ItemVocab, key)
+	rows, err := d.Scheduler().ItemProgress(ctx, userID, domain.ItemVocab, key)
 	if err != nil {
 		slog.WarnContext(ctx, "item progress read failed; asking with options", "error", err)
 		return false
 	}
 	for _, p := range rows {
-		if p.Direction == string(d) && p.State == fsrs.Review && p.Stability >= typedRecallStability {
+		if p.Direction == string(direction) && p.State == fsrs.Review && p.Stability >= typedRecallStability {
 			return true
 		}
 	}

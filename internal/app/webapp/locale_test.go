@@ -10,18 +10,19 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestRequestLocaleAndErrorMessages(t *testing.T) {
 	reqZH := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
-	if got := requestLocale(reqZH); got != "zh-TW" {
+	if got := webpart.RequestLocale(reqZH); got != "zh-TW" {
 		t.Fatalf("default requestLocale = %q, want zh-TW", got)
 	}
 	reqEN := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
 	reqEN.Header.Set("X-Nihongo-Locale", "en")
-	if got := requestLocale(reqEN); got != "en" {
+	if got := webpart.RequestLocale(reqEN); got != "en" {
 		t.Fatalf("en requestLocale = %q, want en", got)
 	}
 
@@ -70,7 +71,7 @@ func TestRequestLocaleAndErrorMessages(t *testing.T) {
 }
 
 func TestLiveSystemInstructionEnglishLocale(t *testing.T) {
-	got := japaneseCoach(practice.Digest{
+	got := japaneseCoach(t, practice.Digest{
 		Day:    "2026-12-14",
 		Streak: 5,
 		Due:    3,
@@ -101,16 +102,6 @@ func TestAdditiveLocalizationKeysInPayloads(t *testing.T) {
 	review := decodeEnvelope[reviewView](t, reviewRec).Data
 	if len(review.Sections) == 0 || review.Sections[0].Kind != domain.ItemKana {
 		t.Fatalf("review section missing Kind: %+v", review.Sections)
-	}
-
-	rows := verbFormRows("食べる", "たべる", domain.VerbIchidan, domain.FormTe)
-	if len(rows) == 0 || rows[0].Key != string(domain.FormMasu) {
-		t.Fatalf("verbFormRows missing Key: %+v", rows)
-	}
-
-	adjRows := adjectiveFormRows("しずか", domain.AdjNa, domain.AdjPast)
-	if len(adjRows) == 0 || adjRows[0].Key != string(domain.AdjNegative) {
-		t.Fatalf("adjectiveFormRows missing Key: %+v", adjRows)
 	}
 
 	bRows := browseItemProgressRows([]study.Progress{{Direction: string(domain.WordReadingMeaning), DueAt: time.Now()}}, time.Now())

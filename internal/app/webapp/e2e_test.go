@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -49,13 +51,12 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 
 	sessions := NewSessionStore(newMemorySessionRepo())
 	t.Cleanup(sessions.Close)
-	handler, err := newHTTPHandler(Params{
-		Quizzes:   practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
+	handler, err := newHTTPHandler(japaneseParams(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
 		Scheduler: practice.NewScheduler(store),
 		Allowlist: NewAllowlist(""),
 		BotToken:  botToken,
 		Sessions:  sessions,
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHTTPHandler: %v", err)
 	}
@@ -129,13 +130,13 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 	if quizResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/quiz?kind=due status = %d, body: %s", quizResp.StatusCode, quizBody)
 	}
-	var question quizView
+	var question japanese.KanaQuizView
 	e2eDecodeData(t, quizBody, "quiz", &question)
 	if question.Hiragana != seededKana || !question.FromDueQueue {
 		t.Errorf("served question = %+v, want the seeded %q from the due queue", question, seededKana)
 	}
-	if question.NextHref != dueNextHref() {
-		t.Errorf("question NextHref = %q, want %q", question.NextHref, dueNextHref())
+	if question.NextHref != webpart.DueNextHref() {
+		t.Errorf("question NextHref = %q, want %q", question.NextHref, webpart.DueNextHref())
 	}
 
 	// 5. Answering over HTTP records the row and keeps the run in the queue.
@@ -152,9 +153,9 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 	if answerResp.StatusCode != http.StatusOK {
 		t.Fatalf("POST /ui/api/answer status = %d, body: %s", answerResp.StatusCode, answerBody)
 	}
-	var result answerView
+	var result japanese.KanaAnswerView
 	e2eDecodeData(t, answerBody, "result", &result)
-	if !result.Correct || result.NextHref != dueNextHref() {
+	if !result.Correct || result.NextHref != webpart.DueNextHref() {
 		t.Errorf("answer result = %+v, want correct with the due-queue href", result)
 	}
 

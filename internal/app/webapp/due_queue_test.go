@@ -9,6 +9,7 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -94,8 +95,8 @@ func TestDueQueueWalksAllThreeKindsInOrder(t *testing.T) {
 			t.Errorf("step %d: served item = %q, want the seeded item %q (not a random pick within the drill)", i, got, step.itemKey)
 		}
 
-		if href := answerDueCorrect(t, h, got.View, q); href != dueNextHref() {
-			t.Errorf("step %d: next-question href = %q, want %q (stay in the mixed queue)", i, href, dueNextHref())
+		if href := answerDueCorrect(t, h, got.View, q); href != webpart.DueNextHref() {
+			t.Errorf("step %d: next-question href = %q, want %q (stay in the mixed queue)", i, href, webpart.DueNextHref())
 		}
 
 		p, ok, err := store.Get(context.Background(), 0, step.itemKind, step.direction, step.itemKey)
@@ -128,8 +129,8 @@ func TestSentenceDrillDueAnswerKeepsQueueHref(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := decodeEnvelope[struct{ NextHref string }](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
-			if got.NextHref != dueNextHref() {
-				t.Errorf("NextHref = %q, want %q", got.NextHref, dueNextHref())
+			if got.NextHref != webpart.DueNextHref() {
+				t.Errorf("NextHref = %q, want %q", got.NextHref, webpart.DueNextHref())
 			}
 		})
 	}

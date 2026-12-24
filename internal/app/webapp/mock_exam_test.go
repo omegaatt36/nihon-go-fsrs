@@ -125,8 +125,7 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 func TestMockExamEmptyLevelOmitsToken(t *testing.T) {
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
-	h, err := newHandler(Params{
-		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word},
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

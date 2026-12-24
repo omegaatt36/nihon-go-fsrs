@@ -151,8 +151,11 @@ aloud in the study language's voice.
 
 The learner turns listening off or typing on in the drill's settings. Such a
 drill has the same questions for every learner. One that needs more than this,
-such as questions from the learner's own courses, still has to be written
-inside `internal/app/webapp`.
+such as questions built from a word list, is written against
+`internal/app/webpart`: build a `webpart.Drill` over the `webpart.Host` it is
+given and return it from the function in `webapp.Params.LanguageParts`.
+`internal/app/japanese` does this for the Japanese drills. The drill's view
+still has to be added to the browser app in `frontend/`.
 
 ## Before publishing core
 
@@ -179,7 +182,7 @@ depend on the Japanese app:
 | Package | Why it cannot move as it is |
 |---|---|
 | `internal/service/practice` | The question engines and drill pickers build Japanese questions. The scheduler itself is in `core/study`. |
-| `internal/app/webapp` | The shared pages sit beside the Japanese drill views and reading. |
+| `internal/app/webapp`, `internal/app/webpart` | The shared pages sit beside Japanese reading, the mock test and the word-order and grammar drills, and a drill's host lends it the Japanese catalog. The other Japanese drills are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 | `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |

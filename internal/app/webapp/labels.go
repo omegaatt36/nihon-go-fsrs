@@ -2,12 +2,13 @@ package webapp
 
 import (
 	"encoding/json"
+	"maps"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// appLabelsTable is the single source of the label strings the frontend bootstrap
-// response carries. Map keys are the client-facing enum strings.
+// appLabelsTable holds the label strings of every enum the frontend shows. Map
+// keys are the client-facing enum strings.
 var appLabelsTable = map[string]any{
 	"mode": map[domain.Mode]string{
 		domain.ModeHiragana: domain.ModeHiragana.Label(),
@@ -73,11 +74,20 @@ var appLabelsTable = map[string]any{
 		domain.KanjiPick:  domain.KanjiPick.Label(),
 		domain.KanjiWrite: domain.KanjiWrite.Label(),
 	},
-	"ui": uiLabels,
 }
 
-// uiLabels are the shared interface labels. The drill registry adds each
-// built-in drill's title under its kind.
+// labels are the label strings of the bootstrap response: the enum tables, and
+// under "ui" the shared interface labels with each drill's title by its kind.
+func (h *Handler) labels() map[string]any {
+	ui := maps.Clone(uiLabels)
+	for kind, d := range h.drills {
+		ui[string(kind)] = d.Title
+	}
+	all := maps.Clone(appLabelsTable)
+	all["ui"] = ui
+	return all
+}
+
 var uiLabels = map[string]string{
 	"inputTag":         " · 輸入",
 	"questions":        "題",

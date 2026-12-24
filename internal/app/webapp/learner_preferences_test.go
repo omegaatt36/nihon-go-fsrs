@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -147,7 +148,7 @@ func TestDueQueueHonorsTypedPreferences(t *testing.T) {
 			if envelope.View != tc.wantView {
 				t.Errorf("view = %q, want %q", envelope.View, tc.wantView)
 			}
-			if tc.kind == domain.ItemCloze && envelope.Data.Input != string(InputType) {
+			if tc.kind == domain.ItemCloze && envelope.Data.Input != string(webpart.InputType) {
 				t.Errorf("cloze input = %q, want type", envelope.Data.Input)
 			}
 		})

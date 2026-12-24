@@ -15,7 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
-	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
+	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
@@ -197,10 +197,10 @@ func importSample(ctx context.Context, store course.Store, catalog *domain.Catal
 }
 
 func flags() []cli.Flag {
-	return append(server.DevFlags(&devMode, &devUserID),
+	return append(sharedflags.DevFlags(&devMode, &devUserID),
 		bootstrap.MetricsFlag(&metricsListen),
-		server.DailyLimitFlag(domain.AIExplain, &dailyExplain),
-		server.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
+		sharedflags.DailyLimitFlag(domain.AIExplain, &dailyExplain),
+		sharedflags.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
 		&cli.StringFlag{
 			Name:        "ui-listen",
 			Sources:     cli.EnvVars("UI_LISTEN"),

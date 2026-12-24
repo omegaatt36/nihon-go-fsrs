@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestCounterQuizRoundTrip(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[counterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=counter&group=time", nil))
+	q := decodeEnvelope[japanese.CounterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=counter&group=time", nil))
 	if q.View != "counter_quiz" || q.Data.Group != domain.CounterTime || len(q.Data.Options) != 4 {
 		t.Fatalf("question = %q %+v, want a four-choice counter_quiz in the time group", q.View, q.Data)
 	}
@@ -24,9 +25,9 @@ func TestCounterQuizRoundTrip(t *testing.T) {
 		t.Errorf("next href %q, want the group kept", q.Data.NextHref)
 	}
 
-	post := func(key, picked string) counterAnswerView {
+	post := func(key, picked string) japanese.CounterAnswerView {
 		form := url.Values{"kind": {"counter"}, "group": {"time"}, "key": {key}, "picked": {picked}}
-		return decodeEnvelope[counterAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+		return decodeEnvelope[japanese.CounterAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	}
 	if got := post(q.Data.ItemKey, q.Data.Answer); !got.Correct || got.Prompt != item.Written {
 		t.Errorf("correct pick: %+v", got)
@@ -50,7 +51,7 @@ func TestCounterQuizRoundTrip(t *testing.T) {
 
 func TestCounterQuizFocusAndRetry(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[counterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=counter&group=numbers&focus="+url.QueryEscape("6本"), nil))
+	q := decodeEnvelope[japanese.CounterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=counter&group=numbers&focus="+url.QueryEscape("6本"), nil))
 	if q.Data.ItemKey != "6本" || q.Data.Answer != "ろっぽん" {
 		t.Errorf("focus question = %+v, want 6本 even outside the chosen group", q.Data)
 	}
@@ -68,7 +69,7 @@ func TestCounterDueQueueAndHomeCard(t *testing.T) {
 	seedProgressDue(t, store, domain.ItemCounter, domain.CounterRead, "4時", now.Add(-time.Hour))
 	seedProgressDue(t, store, domain.ItemCounter, domain.CounterRead, "99本", now.Add(-2*time.Hour))
 
-	got := decodeEnvelope[counterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	got := decodeEnvelope[japanese.CounterQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
 	if got.View != "counter_quiz" || got.Data.ItemKey != "4時" || !got.Data.FromDueQueue || !strings.Contains(got.Data.NextHref, "kind=due") {
 		t.Fatalf("due question = %+v (view %q), want 4時, skipping the key the table lacks", got.Data, got.View)
 	}
@@ -101,7 +102,7 @@ func TestCounterAnswerAudio(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			res := decodeEnvelope[counterAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{"kind": {"counter"}, "group": {"all"}, "key": {tc.key}, "picked": {tc.picked}})).Data
+			res := decodeEnvelope[japanese.CounterAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{"kind": {"counter"}, "group": {"all"}, "key": {tc.key}, "picked": {tc.picked}})).Data
 			if res.Audio != tc.wantAudio {
 				t.Errorf("Audio = %q, want %q", res.Audio, tc.wantAudio)
 			}

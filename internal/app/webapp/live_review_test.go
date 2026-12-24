@@ -35,7 +35,7 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 	}
 	t.Cleanup(func() { store.Close() })
 	cat := testutil.Catalog()
-	h, err := newHandler(Params{
+	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
 		Scheduler:    practice.NewScheduler(store),
 		Catalog:      cat,
 		Allowlist:    NewAllowlist(""),

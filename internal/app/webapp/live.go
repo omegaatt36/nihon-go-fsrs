@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -114,7 +115,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	if found {
 		instruction = domain.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest) + "\nInvite the learner to use this pattern naturally: " + pattern
 	} else {
-		instruction = liveCoachInstruction(h.tutor(r).LiveCoach, digest, requestLocale(r))
+		instruction = liveCoachInstruction(h.tutor(r).LiveCoach, digest, webpart.RequestLocale(r), h.drillTitle(webpart.RequestLocale(r)))
 	}
 	var sessionID int64
 	if h.liveSessions != nil {

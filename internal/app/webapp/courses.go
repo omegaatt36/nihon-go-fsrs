@@ -9,12 +9,12 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -444,43 +444,13 @@ func (h *Handler) handleCourseDelete(w http.ResponseWriter, r *http.Request) {
 	h.renderCourses(w, r, userID, coursesView{})
 }
 
-// courseScope narrows the vocabulary drill to a course's lessons: every lesson
-// up to Lesson, or that lesson alone when Only is set.
-type courseScope struct {
-	Course int64
-	Lesson int
-	Only   bool
-}
-
-// parseCourseScope reads course, lesson and scope from a quiz URL or a summary
-// form. ok is false when no course is named.
-func parseCourseScope(v url.Values) (courseScope, bool) {
-	id, err := strconv.ParseInt(v.Get("course"), 10, 64)
-	if err != nil || id <= 0 {
-		return courseScope{}, false
-	}
-	lesson, err := strconv.Atoi(v.Get("lesson"))
-	if err != nil || lesson < 1 {
-		lesson = 1
-	}
-	return courseScope{Course: id, Lesson: lesson, Only: v.Get("scope") == "only"}, true
-}
-
-func (s courseScope) query() string {
-	q := "&course=" + strconv.FormatInt(s.Course, 10) + "&lesson=" + strconv.Itoa(s.Lesson)
-	if s.Only {
-		q += "&scope=only"
-	}
-	return q
-}
-
 // courseFilter keeps the words of the scope's lessons. The vocabulary drill
 // applies it after the known-mark filter, so known words stay skipped.
-func (h *Handler) courseFilter(r *http.Request, userID int64, scope courseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
+func (h *Handler) courseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
 	if h.courses == nil {
 		return nil, false, nil
 	}
-	c, found, err := h.courses.Course(r.Context(), userID, scope.Course)
+	c, found, err := h.courses.Course(ctx, userID, scope.Course)
 	if err != nil || !found {
 		return nil, found, err
 	}

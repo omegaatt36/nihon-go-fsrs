@@ -87,8 +87,7 @@ func newJoinSite(t *testing.T) *joinSite {
 	sessions := NewSessionStore(store)
 	t.Cleanup(sessions.Close)
 	quizzes := practice.BuildQuizzes(testutil.Catalog())
-	h, err := newHandler(Params{
-		Quizzes:   quizzes,
+	h, err := newJapaneseHandler(quizzes, Params{
 		Scheduler: practice.NewScheduler(store), Catalog: testutil.Catalog(),
 		Allowlist: allowlist, Access: accounts, AdminUserID: testAdminID,
 		External: external, Identities: store, OTP: otp.NewStore(store), Sessions: sessions,
@@ -653,7 +652,7 @@ func TestJoinRequestSettings(t *testing.T) {
 			params := Params{Allowlist: allowlist, Access: accounts, AdminUserID: 1, External: external, Sessions: NewSessionStore(newMemorySessionRepo())}
 			t.Cleanup(params.Sessions.Close)
 			tt.edit(&params)
-			if _, err := newHandler(params); (err != nil) != tt.wantErr {
+			if _, err := newJapaneseHandler(practice.Quizzes{}, params); (err != nil) != tt.wantErr {
 				t.Errorf("newHandler error = %v, want error %v", err, tt.wantErr)
 			}
 		})

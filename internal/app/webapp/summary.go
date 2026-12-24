@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 )
 
 // Session-scoped miss row; drops reviewEntryView's all-time Correct and Wrong counters.
@@ -84,7 +85,7 @@ func (h *Handler) summaryMissedEntries(r *http.Request, inputs drillInputs) []su
 		if key == "" {
 			continue
 		}
-		kind := h.defaultDrill().kind
+		kind := h.defaultDrill().Kind
 		if i < len(kinds) && kinds[i] != "" {
 			kind = study.ItemKind(kinds[i])
 		}
@@ -111,7 +112,7 @@ func (h *Handler) summaryAgainHref(r *http.Request) string {
 	switch r.PostFormValue("kind") {
 	case "due":
 		only, _ := h.parseOnly(r.PostForm["only"])
-		return dueNextHref(only...)
+		return webpart.DueNextHref(only...)
 	case "checkpoint":
 		// A new start draws a new set of questions.
 		course, _ := strconv.ParseInt(r.PostFormValue("course"), 10, 64)
@@ -124,5 +125,5 @@ func (h *Handler) summaryAgainHref(r *http.Request) string {
 	if !ok {
 		d = h.defaultDrill()
 	}
-	return d.againHref(r)
+	return d.AgainHref(r)
 }

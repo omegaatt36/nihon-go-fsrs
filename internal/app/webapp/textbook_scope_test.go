@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -25,7 +26,7 @@ func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 	}
 
 	for range 5 {
-		k := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=read&set=n5", nil)).Data
+		k := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=read&set=n5", nil)).Data
 		if k.Kanji.Char != "食" && k.Kanji.Char != "赤" && k.Kanji.Char != "山" {
 			t.Fatalf("kanji = %q, want one written in lesson 1's words", k.Kanji.Char)
 		}
@@ -34,17 +35,17 @@ func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 		}
 	}
 
-	v := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=n5", nil)).Data
+	v := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=n5", nil)).Data
 	if v.Word.Kanji != "食べる" || v.Form != domain.FormMasu {
 		t.Errorf("verb question = %s in %s, want 食べる in the masu form lesson 1 taught", v.Word.Kanji, v.Form)
 	}
-	a := decodeEnvelope[adjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=past&set=n5", nil)).Data
+	a := decodeEnvelope[japanese.AdjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=past&set=n5", nil)).Data
 	if a.Word.Kanji != "赤い" || a.Form != domain.AdjNegative {
 		t.Errorf("adjective question = %s in %s, want 赤い in the negative form", a.Word.Kanji, a.Form)
 	}
 
 	prefs.rows[0] = domain.LearnerPreferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
-	if v := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=n5", nil)).Data; v.Form != domain.FormTe {
+	if v := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=n5", nil)).Data; v.Form != domain.FormTe {
 		t.Errorf("verb form = %s with an N5 focus, want the requested te form", v.Form)
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestAPIHomeAuthentication(t *testing.T) {
@@ -258,7 +259,7 @@ func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			sessions := NewSessionStore(newMemorySessionRepo())
 			t.Cleanup(sessions.Close)
-			if _, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Drills: tt.drills}); err == nil || !strings.Contains(err.Error(), "drill") {
+			if _, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, Drills: tt.drills}); err == nil || !strings.Contains(err.Error(), "drill") {
 				t.Errorf("newHandler error = %v, want the drills rejected", err)
 			}
 		})
@@ -281,7 +282,7 @@ func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 		t.Helper()
 		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
-		_, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
+		_, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
 		return err
 	}
 	if err := start(t, &englishForMandarin); err != nil {

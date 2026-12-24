@@ -1,0 +1,153 @@
+// Package webpart is what a study language builds its own drills on: the parts
+// the shared web app serves, and what the web app lends them. It keeps the
+// language's code out of the web app and lets neither import the other.
+package webpart
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+)
+
+// Parts are what a study language adds to the shared web app.
+type Parts struct {
+	// Drills are the drills only this language has.
+	Drills []Drill
+	// WordLevels holds the word list's item keys by JLPT level; empty leaves
+	// out the pages that count progress through a level.
+	WordLevels map[domain.WordSet][]string
+}
+
+// Drill is the server side of one practice drill. It owns the drill's
+// content: the routes, the review queue and the review page reach it by kind
+// and pass only item keys and progress directions. A kind with no drill, such
+// as shadowing, is never asked as a question.
+type Drill struct {
+	Kind study.ItemKind
+	// Title names the drill in Mandarin on every screen that lists drills;
+	// TitleEN names it in the Live coach's English study log.
+	Title   string
+	TitleEN string
+	// Enabled reports whether this server can serve the drill and, when it
+	// cannot, renders the reason.
+	Enabled func(w http.ResponseWriter, r *http.Request) bool
+	// Available reports whether this server can serve the drill, for the
+	// pages that list drills.
+	Available func() bool
+	// Coverage is how much of the drill the learner has learned, for the home
+	// page; false leaves the drill off it.
+	Coverage func(ctx context.Context, userID int64) (Progress, bool)
+	// Quiz serves GET /ui/quiz?kind=<kind>.
+	Quiz func(w http.ResponseWriter, r *http.Request, userID int64)
+	// Answer scores POST /ui/answer; queue sends the learner back to the review queue.
+	Answer func(w http.ResponseWriter, r *http.Request, userID int64, queue bool)
+	// Askable returns which due items the learner can be asked now. Content
+	// that lives in the learner's own rows is loaded once per call; built-in
+	// content is indexed once at startup.
+	Askable func(ctx context.Context, userID int64) AskableFunc
+	// Ask renders the question for one due item in its progress direction,
+	// linking on to nextHref.
+	Ask func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool)
+	// RetryHref links the review page to a question about one item in the
+	// direction the learner misses most; typed asks for typed input where the
+	// drill offers it.
+	RetryHref func(key, direction string, typed bool) string
+	// AgainHref starts another round from a round summary, with the settings
+	// the last answered question carried.
+	AgainHref func(r *http.Request) string
+	// Typable reports whether the drill may ask for a typed answer in a
+	// progress direction once the learner's saved settings choose typing for
+	// it; nil keeps the drill to choices.
+	Typable func(direction string) bool
+	// Label renders an item key on the review page, the mistakes notebook and
+	// round summaries; nil shows the key as it is.
+	Label func(key string) string
+	// WordDetail links the drill's items to the word detail page: the drills
+	// that practise catalog words.
+	WordDetail bool
+}
+
+// AskableFunc reports whether the learner can be asked a due item now. An
+// error means the drill's content could not be read, not that the item is gone.
+type AskableFunc func(practice.DueItem) (bool, error)
+
+// AskableIn allows the items whose key is in keys, or fails with the error met
+// while loading them.
+func AskableIn(keys map[string]struct{}, err error) AskableFunc {
+	return func(d practice.DueItem) (bool, error) {
+		_, ok := keys[d.ItemKey]
+		return ok, err
+	}
+}
+
+// QuizContent is what a drill asks from the loaded catalog. The drill owns it,
+// so a server for another language carries none of it.
+type QuizContent[Q any] struct {
+	// Quiz is nil when the catalog has too few items to ask; the drill is then
+	// left out.
+	Quiz *Q
+	// name says which quiz is missing then.
+	name string
+	// Keys are the items Quiz can ask, and Known the same as a set.
+	Keys  []string
+	Known map[string]struct{}
+}
+
+func NewQuizContent[Q any](name string, quiz *Q, keys func() []string) QuizContent[Q] {
+	c := QuizContent[Q]{Quiz: quiz, name: name}
+	if quiz != nil {
+		c.Keys = keys()
+		c.Known = KeySet(c.Keys)
+	}
+	return c
+}
+
+// Available is a Drill's Available.
+func (c QuizContent[Q]) Available() bool { return c.Quiz != nil }
+
+// Enabled is a Drill's Enabled.
+func (c QuizContent[Q]) Enabled(w http.ResponseWriter, r *http.Request) bool {
+	if c.Quiz == nil {
+		RenderError(w, r, http.StatusNotImplemented, c.name+" quiz not configured")
+		return false
+	}
+	return true
+}
+
+func KeySet(keys []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		set[key] = struct{}{}
+	}
+	return set
+}
+
+// Progress is the learned fraction of a practice set. Show=false omits the figure
+// entirely; a configured database with no progress still renders a real 0.
+type Progress struct {
+	Show  bool
+	Have  int
+	Total int
+}
+
+// PoolProgress is the learned part of keys, the items a drill of kind can ask.
+// It has nothing to show without keys or when the progress cannot be read.
+func PoolProgress(ctx context.Context, scheduler *practice.Scheduler, userID int64, kind study.ItemKind, keys []string) Progress {
+	if scheduler == nil || len(keys) == 0 {
+		return Progress{}
+	}
+	learned, err := scheduler.LearnedKeys(ctx, userID, kind)
+	if err != nil {
+		return Progress{}
+	}
+	p := Progress{Show: true, Total: len(keys)}
+	for _, k := range keys {
+		if _, ok := learned[k]; ok {
+			p.Have++
+		}
+	}
+	return p
+}

@@ -4,50 +4,33 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
-
-// progressView is the learned fraction of a practice set. Show=false omits the figure
-// entirely; a configured database with no progress still renders a real 0.
-type progressView struct {
-	Show  bool
-	Have  int
-	Total int
-}
-
-// poolProgress is the learned part of keys, the items a drill can ask.
-func (h *Handler) poolProgress(ctx context.Context, userID int64, kind study.ItemKind, keys []string) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, kind, keys))
-}
 
 // sentenceProgress counts the sentences learned from their translation, of every
 // course up to the lesson it has reached. ok is false when the learner has fewer than four, too few to
 // ask a question, so the home screen leaves the drill out.
-func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (progressView, bool) {
+func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if h.courses == nil {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load course sentences for home", "error", err)
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	reached := sentences.reached()
 	if len(reached) < 4 {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	if h.scheduler == nil {
-		return progressView{}, true
+		return webpart.Progress{}, true
 	}
 	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load learned course sentences for home", "error", err)
-		return progressView{}, true
+		return webpart.Progress{}, true
 	}
 	have := 0
 	for _, s := range reached {
@@ -55,84 +38,59 @@ func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (progressV
 			have++
 		}
 	}
-	return progressView{Show: true, Have: have, Total: len(reached)}, true
+	return webpart.Progress{Show: true, Have: have, Total: len(reached)}, true
 }
 
 // orderProgress counts the learned word-order sentences of every course up to
 // the lesson it has reached. ok is false when no course has one reached, so
 // the home screen leaves the drill out.
-func (h *Handler) orderProgress(ctx context.Context, userID int64) (progressView, bool) {
+func (h *Handler) orderProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if h.courses == nil {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load course word-order sentences for home", "error", err)
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	reached := sentences.ordersReached()
 	if len(reached) == 0 {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	if h.scheduler == nil {
-		return progressView{}, true
+		return webpart.Progress{}, true
 	}
 	keys := make([]string, len(reached))
 	for i, o := range reached {
 		keys[i] = o.ItemKey()
 	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemOrder, keys)), true
+	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemOrder, keys), true
 }
 
 // grammarProgress counts the learned grammar points of every course up to the
 // lesson it has reached, plus the textbook-free points. ok is false when there
 // is no point to ask, so the home screen leaves the drill out.
-func (h *Handler) grammarProgress(ctx context.Context, userID int64) (progressView, bool) {
+func (h *Handler) grammarProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load course grammar for home", "error", err)
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	reached := sentences.grammarReached()
 	if len(reached) == 0 {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	if h.scheduler == nil {
-		return progressView{}, true
+		return webpart.Progress{}, true
 	}
 	keys := make([]string, len(reached))
 	for i, g := range reached {
 		keys[i] = g.ItemKey()
 	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemGrammar, keys)), true
+	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemGrammar, keys), true
 }
 
-// learnedProgress counts poolKeys entries present in the scheduler's learned keys.
-// ok is false on an empty pool or repository error, so callers hide the bar.
-func learnedProgress(ctx context.Context, scheduler *practice.Scheduler, userID int64, kind study.ItemKind, poolKeys []string) (have, total int, ok bool) {
-	if len(poolKeys) == 0 {
-		return 0, 0, false
-	}
-	learned, err := scheduler.LearnedKeys(ctx, userID, kind)
-	if err != nil {
-		return 0, 0, false
-	}
-	for _, k := range poolKeys {
-		if _, ok := learned[k]; ok {
-			have++
-		}
-	}
-	return have, len(poolKeys), true
-}
-
-func progressFromKeys(have, total int, ok bool) progressView {
-	if !ok {
-		return progressView{}
-	}
-	return progressView{Show: true, Have: have, Total: total}
-}
-
-// dueCountView mirrors progressView's Show rule. Show is false only when no progress
+// dueCountView mirrors webpart.Progress's Show rule. Show is false only when no progress
 // database is configured, because a rendered 0 would read as "nothing due".
 type dueCountView struct {
 	Show  bool

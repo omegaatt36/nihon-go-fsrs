@@ -19,7 +19,7 @@ func newAuthTestHandler(t *testing.T, guestEnabled bool, botToken string) *Handl
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

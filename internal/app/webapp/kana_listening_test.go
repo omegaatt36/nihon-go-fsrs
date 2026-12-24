@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -19,7 +20,7 @@ func TestKanaListeningQuestionCarriesAudioPrompt(t *testing.T) {
 
 	var envelope struct {
 		View string
-		Data quizView
+		Data japanese.KanaQuizView
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
 		t.Fatalf("decode listening quiz: %v, body: %s", err, rec.Body.String())

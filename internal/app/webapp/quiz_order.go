@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -86,8 +87,8 @@ func (h *Handler) orderKeys(ctx context.Context, userID int64) (map[string]struc
 	return keys, nil
 }
 
-func orderNextHref(scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=order" + scopeQuery(scope, scoped)
+func orderNextHref(scope webpart.CourseScope) string {
+	return "/ui/quiz?kind=order" + scope.Query()
 }
 
 // handleOrderQuiz serves a word-order question from one course's lessons when
@@ -103,7 +104,7 @@ func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID
 		return
 	}
 	query := r.URL.Query()
-	scope, scoped := parseCourseScope(query)
+	scope, scoped := webpart.ParseCourseScope(query)
 	var pool []domain.CourseOrder
 	if scoped {
 		found := false
@@ -131,7 +132,7 @@ func (h *Handler) handleOrderQuiz(w http.ResponseWriter, r *http.Request, userID
 		renderError(w, r, http.StatusNotFound, "no sentences to arrange")
 		return
 	}
-	h.renderOrderQuestion(w, r, userID, pool, pick, orderNextHref(scope, scoped), false)
+	h.renderOrderQuestion(w, r, userID, pool, pick, orderNextHref(scope), false)
 }
 
 func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.PickFunc[domain.CourseOrder], nextHref string, fromDueQueue bool) {
@@ -194,9 +195,9 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := orderNextHref(courseScope{}, false)
+	nextHref := orderNextHref(webpart.CourseScope{})
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "order_result", isCorrect, orderAnswerView{
 		Correct:    isCorrect,
@@ -214,34 +215,34 @@ func (h *Handler) handleOrderAnswer(w http.ResponseWriter, r *http.Request, user
 	}
 }
 
-var orderDrill = drill{
-	kind:    domain.ItemOrder,
-	title:   "排語序",
-	titleEN: "Word Order",
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		return h.coursesEnabled(w, r)
-	},
-	available: func(h *Handler) bool { return h.courses != nil },
-	coverage:  (*Handler).orderProgress,
-	quiz:      (*Handler).handleOrderQuiz,
-	answer:    (*Handler).handleOrderAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
-		return askableIn(h.orderKeys(ctx, userID))
-	},
-	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-		sentences, err := h.loadLearnerSentences(r.Context(), userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course word-order sentences for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderOrderQuestion(w, r, userID, sentences.ordersAll(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, queue)
-	},
-	retryHref: func(key, _ string, _ bool) string {
-		return orderNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
-	},
-	againHref: func(r *http.Request) string {
-		scope, scoped := parseCourseScope(r.PostForm)
-		return orderNextHref(scope, scoped)
-	},
+func (h *Handler) orderDrill() webpart.Drill {
+	return webpart.Drill{
+		Kind:      domain.ItemOrder,
+		Title:     "排語序",
+		TitleEN:   "Word Order",
+		Enabled:   h.coursesEnabled,
+		Available: func() bool { return h.courses != nil },
+		Coverage:  h.orderProgress,
+		Quiz:      h.handleOrderQuiz,
+		Answer:    h.handleOrderAnswer,
+		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
+			return webpart.AskableIn(h.orderKeys(ctx, userID))
+		},
+		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+			sentences, err := h.loadLearnerSentences(r.Context(), userID)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "failed to load course word-order sentences for the due queue", "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				return
+			}
+			h.renderOrderQuestion(w, r, userID, sentences.ordersAll(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, queue)
+		},
+		RetryHref: func(key, _ string, _ bool) string {
+			return orderNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)
+		},
+		AgainHref: func(r *http.Request) string {
+			scope, _ := webpart.ParseCourseScope(r.PostForm)
+			return orderNextHref(scope)
+		},
+	}
 }

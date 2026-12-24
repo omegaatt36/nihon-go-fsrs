@@ -21,6 +21,8 @@ core/coordinator ── starts and stops the servers together
       │
       ▼
 internal/app/webapp ── HTTP JSON API under /ui/api, embedded frontend under /ui/, /mcp and /oauth for AI assistants
+internal/app/japanese ── the web side of the drills only Japanese has
+internal/app/webpart  ── what the two share: a drill, and what the web app lends it
 core/mcp            ── stateless Model Context Protocol server the webapp mounts at /mcp
 internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
       │
@@ -58,6 +60,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `cmd/web` | Web app alone, with `--dev-mode` for local work |
 | `cmd/bot` | Web app plus the Telegram bot; the container image runs this |
 | `cmd/internal/server` | Flags and wiring that `cmd/web` and `cmd/bot` share |
+| `cmd/internal/sharedflags` | The few flags the English prototype has too |
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
@@ -65,6 +68,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters and kanji. `cmd/internal/server` hands it to the web app |
+| `internal/app/webpart` | `Drill`, what the web app needs from a drill, and `Host`, what a drill may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
@@ -205,23 +210,29 @@ scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.
 
 The web handlers reach every drill through a registry
-(`internal/app/webapp/drill.go`). Each registered drill supplies its Mandarin
+(`internal/app/webapp/drill.go`) of `webpart.Drill`. Each supplies its Mandarin
 and English titles, availability check, question and answer handlers, the due
 items a learner can be asked, a focused question for the review queue in the
 item's progress direction, the review page's retry link, the round summary's
 "again" link, whether this server can serve it and how much of it the learner
 has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
-a typed answer, and whether its items link to the word detail page. A drill
-over the catalog owns its question engine and item keys, which arrive in
-`webapp.Params.Quizzes`; an app that leaves that empty, like the English one,
-carries none of them. The shared `Handler` keeps only what several pages read:
-the word list's keys by JLPT level and the mock test builder. The
-browser saves each drill's answer mode under its kind, and the labels it
-receives name every built-in drill. `webapp.Params.Drills` names the built-in
-drills a server offers, in the order the home page, statistics, drill reset,
-assistant tools and review queue list them, and defaults to every Japanese
-drill in `domain.JapaneseDrills`. A kind the server does not offer gets its
+a typed answer, and whether its items link to the word detail page.
+
+The web package builds only the drills that ask from the learner's own courses:
+sentences, grammar, word order and lesson words. The rest belong to the study
+language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
+`japanese.Parts`, whose drills own their question engines and item keys and
+reach the web app through `webpart.Host`: rendering a view, recording an answer,
+and reading the learner's settings and textbooks. The English app passes none
+and links none of that code. The parts also carry the word list's keys by JLPT
+level, which several shared pages count progress in.
+
+The browser saves each drill's answer mode under its kind, and the labels it
+receives name every drill the server built. `webapp.Params.Drills` names the
+ones a server offers, in the order the home page, statistics, drill reset,
+assistant tools and review queue list them; the Japanese servers pass
+`domain.JapaneseDrills`. A kind the server does not offer gets its
 first drill, kana for Japanese, and a lesson's path leaves out the steps of
 drills it does not offer. Shadowing has no drill, since only the reader
 presents it.
@@ -279,8 +290,9 @@ Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
 - `domain.Catalog` holds every content type in one struct.
-- The built-in drills have one file of web handlers and one view each, and
-  `webapp.Handler` holds the Japanese question engines.
+- The word-order and grammar drills, the mock test and graded reading are
+  Japanese but still live in `internal/app/webapp`.
+- The browser app holds every drill's views, Japanese ones included.
 
 When changing these areas, prefer moves that keep the language-independent
 code free of Japanese-specific types.

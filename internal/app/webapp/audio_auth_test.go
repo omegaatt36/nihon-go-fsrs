@@ -17,8 +17,7 @@ func newAudioAuthHandler(t *testing.T, allowed string) *Handler {
 	if err := os.WriteFile(filepath.Join(dir, "abc.mp3"), []byte("clip"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newHandler(Params{
-		Quizzes:   practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
 		Allowlist: NewAllowlist(allowed),
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
 		AudioDir:  dir,

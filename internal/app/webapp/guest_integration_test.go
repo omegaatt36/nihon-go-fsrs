@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -38,7 +39,7 @@ func newGuestTestHandlerWithDB(t *testing.T, guestEnabled bool) (*Handler, *sqli
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -62,7 +63,7 @@ func newTelegramTestHandlerWithDB(t *testing.T, botToken string, allowlist *Allo
 
 	quiz := practice.NewQuiz(domain.All)
 	scheduler := practice.NewScheduler(store)
-	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -163,7 +164,7 @@ func TestGuestRoundTripPersistsProgressUnderNegativeUserID(t *testing.T) {
 	if quizRec.Code != http.StatusOK {
 		t.Fatalf("follow-up handleQuiz status = %d, want 200 (the guest cookie admits the protected endpoint), body: %s", quizRec.Code, quizRec.Body.String())
 	}
-	q := decodeEnvelope[quizView](t, quizRec).Data
+	q := decodeEnvelope[japanese.KanaQuizView](t, quizRec).Data
 	hiragana := q.Hiragana
 	form := url.Values{"kind": {"kana"}, "mode": {"hiragana"}, "direction": {"forward"}, "set": {"seion"}, "key": {hiragana}, "picked": {q.Answer}, "input": {"choice"}}
 	answerReq := httptest.NewRequest(http.MethodPost, "/ui/answer", strings.NewReader(form.Encode()))

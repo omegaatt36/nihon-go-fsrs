@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
@@ -73,7 +74,7 @@ func (h *Handler) savedMnemonic(r *http.Request, userID int64, key string) *mnem
 	if h.mnemonics == nil {
 		return nil
 	}
-	m, found, err := h.mnemonics.WordMnemonic(r.Context(), userID, key, requestLocale(r))
+	m, found, err := h.mnemonics.WordMnemonic(r.Context(), userID, key, webpart.RequestLocale(r))
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load word mnemonic", "error", err)
 		return nil
@@ -163,7 +164,7 @@ func (h *Handler) handleWordMnemonic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.mnemonics != nil {
-		if err := h.mnemonics.SaveWordMnemonic(r.Context(), userID, key, requestLocale(r), m); err != nil {
+		if err := h.mnemonics.SaveWordMnemonic(r.Context(), userID, key, webpart.RequestLocale(r), m); err != nil {
 			slog.WarnContext(r.Context(), "failed to save word mnemonic", "error", err)
 		}
 	}

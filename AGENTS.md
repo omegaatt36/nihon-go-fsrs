@@ -62,6 +62,9 @@ Pragmatic clean layering; dependency direction points inward only:
   reading feeds.
 - `bootstrap/` — shared `urfave/cli` entry point for `cmd/web` and `cmd/bot`.
 - `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
+- `internal/app/japanese` — asks and grades the drills only Japanese has. It
+  reaches the web app only through `internal/app/webpart`, and the web app does
+  not import it.
 - `internal/app/bot` — Telegram bot layer (start button, reminders, admin).
 - `internal/service/practice` — question engines (`BuildQuizzes(*domain.Catalog)`)
   + the Japanese policy for the core due/new/seen scheduler (`study.Scheduler`).
@@ -112,7 +115,8 @@ Rules:
   Audio clips are served from disk (`NIHONGO_AUDIO_DIR`), never embedded.
 - Adding a drill starts with a question engine in `internal/service/practice`
   (one file per drill: `quiz.go` kana, `word_quiz.go`, `verb_quiz.go`,
-  `particle_quiz.go`, `cloze_quiz.go`) wired through `practice.BuildQuizzes`.
+  `particle_quiz.go`, `cloze_quiz.go`) wired through `practice.BuildQuizzes`,
+  then its web side in `internal/app/japanese`.
 
 ## Go style
 

@@ -55,8 +55,7 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	t.Cleanup(func() { emptyStore.Close() })
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
-	emptyH, err := newHandler(Params{
-		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word},
+	emptyH, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
 		Scheduler: practice.NewScheduler(emptyStore),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),

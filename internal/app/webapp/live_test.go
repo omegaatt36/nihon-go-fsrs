@@ -43,7 +43,7 @@ func newFakeGemini(t *testing.T, status int, reply string) *fakeGemini {
 
 func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fakeGemini) *Handler {
 	t.Helper()
-	h, err := newHandler(Params{
+	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
 		Allowlist: NewAllowlist(allowed),
 		DevMode:   devMode,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
@@ -240,7 +240,7 @@ func TestLiveDisabledWithoutAPIKey(t *testing.T) {
 
 func TestLiveSystemInstruction(t *testing.T) {
 	t.Run("lists items with flags and the omitted note", func(t *testing.T) {
-		got := japaneseCoach(practice.Digest{
+		got := japaneseCoach(t, practice.Digest{
 			Day:    "2026-11-02",
 			Streak: 3,
 			Due:    12,
@@ -263,7 +263,7 @@ func TestLiveSystemInstruction(t *testing.T) {
 	})
 
 	t.Run("empty day", func(t *testing.T) {
-		got := japaneseCoach(practice.Digest{Day: "2026-11-02"}, "zh-TW")
+		got := japaneseCoach(t, practice.Digest{Day: "2026-11-02"}, "zh-TW")
 		if !strings.Contains(got, "今天還沒練習任何項目") || strings.Contains(got, "累計答錯多的排前面") {
 			t.Errorf("empty-day instruction wrong:\n%s", got)
 		}
@@ -271,8 +271,8 @@ func TestLiveSystemInstruction(t *testing.T) {
 
 	t.Run("shadowing stays apart from reviews", func(t *testing.T) {
 		d := practice.Digest{Day: "2026-11-02", Due: 0, ShadowDue: 4}
-		zh := japaneseCoach(d, "zh-TW")
-		en := japaneseCoach(d, "en")
+		zh := japaneseCoach(t, d, "zh-TW")
+		en := japaneseCoach(t, d, "en")
 		for got, want := range map[string]string{
 			zh: "目前待複習 0 題。\n另有 4 句閱讀句子到期，可以跟讀複習。",
 			en: "0 items currently due for review.\n4 reading sentences are also due for shadowing.",
@@ -281,7 +281,7 @@ func TestLiveSystemInstruction(t *testing.T) {
 				t.Errorf("instruction missing %q:\n%s", want, got)
 			}
 		}
-		if got := japaneseCoach(practice.Digest{Day: "2026-11-02"}, "zh-TW"); strings.Contains(got, "跟讀") {
+		if got := japaneseCoach(t, practice.Digest{Day: "2026-11-02"}, "zh-TW"); strings.Contains(got, "跟讀") {
 			t.Errorf("instruction mentions shadowing with none due:\n%s", got)
 		}
 	})
@@ -441,6 +441,7 @@ func TestLiveSpeakingMission(t *testing.T) {
 }
 
 // japaneseCoach is the Live coach's instruction for a Japanese learner.
-func japaneseCoach(d practice.Digest, locale string) string {
-	return liveCoachInstruction(domain.Japanese.TutorFor(locale).LiveCoach, d, locale)
+func japaneseCoach(t *testing.T, d practice.Digest, locale string) string {
+	t.Helper()
+	return liveCoachInstruction(domain.Japanese.TutorFor(locale).LiveCoach, d, locale, newTestHandler(t).drillTitle(locale))
 }

@@ -14,15 +14,16 @@ import (
 // A drill missing one of its parts would panic on the first request that
 // reaches it, so every registered drill must supply all of them.
 func TestRegisteredDrillsAreComplete(t *testing.T) {
-	for kind, d := range builtinDrills {
+	h := newTestHandlerWithDB(t)
+	for kind, d := range h.drills {
 		t.Run(string(kind), func(t *testing.T) {
-			if d.kind != kind {
-				t.Errorf("registered under %q but names %q", kind, d.kind)
+			if d.Kind != kind {
+				t.Errorf("registered under %q but names %q", kind, d.Kind)
 			}
 			if !slices.Contains(domain.ItemKinds, kind) {
 				t.Errorf("%q is not in domain.ItemKinds", kind)
 			}
-			if d.title == "" || d.titleEN == "" || d.enabled == nil || d.available == nil || d.coverage == nil || d.againHref == nil || d.quiz == nil || d.answer == nil || d.askable == nil || d.ask == nil || d.retryHref == nil {
+			if d.Title == "" || d.TitleEN == "" || d.Enabled == nil || d.Available == nil || d.Coverage == nil || d.AgainHref == nil || d.Quiz == nil || d.Answer == nil || d.Askable == nil || d.Ask == nil || d.RetryHref == nil {
 				t.Errorf("drill %q leaves a part unset", kind)
 			}
 		})
@@ -32,8 +33,9 @@ func TestRegisteredDrillsAreComplete(t *testing.T) {
 // The review queue, the retry links and the drill screens reach drills only
 // through the registry, so a drill kind missing from it could never be asked.
 func TestEveryDrillKindIsRegistered(t *testing.T) {
+	h := newTestHandlerWithDB(t)
 	for _, kind := range domain.ItemKinds {
-		if _, ok := builtinDrills[kind]; !ok {
+		if _, ok := h.drills[kind]; !ok {
 			t.Errorf("drill kind %q is not registered", kind)
 		}
 	}

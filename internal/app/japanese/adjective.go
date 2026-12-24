@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// adjectiveQuizView is the adjective-conjugation question. Choice-only drill,
+// AdjectiveQuizView is the adjective-conjugation question. Choice-only drill,
 // so Accepted is always the single-element [Answer].
-type adjectiveQuizView struct {
+type AdjectiveQuizView struct {
 	Form     domain.AdjForm
 	Set      domain.WordSet
 	Prompt   string
@@ -23,12 +24,12 @@ type adjectiveQuizView struct {
 	Word     domain.Word
 	Accepted []string
 	NextHref string
-	// FromDueQueue — see quizView.FromDueQueue.
+	// FromDueQueue — see KanaQuizView.FromDueQueue.
 	FromDueQueue bool
 }
 
-func adjectiveQuestionView(q practice.AdjectiveQuestion, nextHref string, fromDueQueue bool) adjectiveQuizView {
-	return adjectiveQuizView{
+func adjectiveQuestionView(q practice.AdjectiveQuestion, nextHref string, fromDueQueue bool) AdjectiveQuizView {
+	return AdjectiveQuizView{
 		Form:         q.Form,
 		Set:          q.Set,
 		Prompt:       q.Prompt,
@@ -41,8 +42,8 @@ func adjectiveQuestionView(q practice.AdjectiveQuestion, nextHref string, fromDu
 	}
 }
 
-func (d adjectiveDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
-	if !d.enabled(h, w, r) {
+func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	// Resolve the form before picking so picker and generator read one bucket.
@@ -55,32 +56,32 @@ func (d adjectiveDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request
 	poolSet := set
 	var keep func(domain.Word) bool
 	focus := r.URL.Query().Get("focus")
-	if scope, ok := h.textbookScope(r.Context(), userID); ok && focus == "" {
+	if scope, ok := d.TextbookScope(r.Context(), userID); ok && focus == "" {
 		// A textbook focus drills its own adjectives in the forms it has taught.
 		form = practice.KeepForm(form, scope.AdjForms)
 		poolSet = domain.SetAllWords
 		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }
 	}
-	pick := h.scheduler.AdjectivePicker(r.Context(), userID, form, time.Now())
+	pick := d.Scheduler().AdjectivePicker(r.Context(), userID, form, time.Now())
 	if focus != "" {
 		pick = practice.Focus[domain.Word](focus)
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
-	aq, ok, err := d.quiz.GeneratePlanned(form, poolSet, pick)
+	aq, ok, err := d.Quiz.GeneratePlanned(form, poolSet, pick)
 	if err != nil {
-		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r, userID)
+		d.RenderPlanUnavailable(w, r, userID)
 		return
 	}
 	view := adjectiveQuestionView(aq, adjectiveNextHref(aq.Form, set), false)
 	view.Set = set
-	if err := h.render(w, r, "adjective_quiz", view); err != nil {
+	if err := d.Render(w, r, "adjective_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render adjective quiz", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
@@ -91,10 +92,10 @@ func adjectiveNextHref(form domain.AdjForm, set domain.WordSet) string {
 
 // adjectiveFormRows lists every drilled form after an answer, with the tested one marked,
 // so the whole い or な pattern is seen together. It reuses the verb result's row shape.
-func adjectiveFormRows(kana string, class domain.AdjClass, tested domain.AdjForm) []verbFormRow {
-	rows := make([]verbFormRow, 0, len(domain.AdjForms))
+func adjectiveFormRows(kana string, class domain.AdjClass, tested domain.AdjForm) []FormRow {
+	rows := make([]FormRow, 0, len(domain.AdjForms))
 	for _, f := range domain.AdjForms {
-		rows = append(rows, verbFormRow{
+		rows = append(rows, FormRow{
 			Key:    string(f),
 			Label:  f.Label(),
 			Value:  domain.ConjugateAdjective(kana, class, f),
@@ -111,7 +112,7 @@ func adjClassKey(class domain.AdjClass) string {
 	return "i"
 }
 
-type adjectiveAnswerView struct {
+type AdjectiveAnswerView struct {
 	Form       domain.AdjForm
 	Set        domain.WordSet
 	Correct    bool
@@ -120,36 +121,36 @@ type adjectiveAnswerView struct {
 	Word       domain.Word
 	Class      string
 	ClassLabel string
-	Forms      []verbFormRow
+	Forms      []FormRow
 	NextHref   string
 }
 
 // answer grades against the catalog adjective the form names.
-func (d adjectiveDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if !d.enabled(h, w, r) {
+func (d adjectiveDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
-	q, ok := d.quiz.Answer(r.PostFormValue("key"), domain.AdjForm(r.PostFormValue("form")))
+	q, ok := d.Quiz.Answer(r.PostFormValue("key"), domain.AdjForm(r.PostFormValue("form")))
 	if !ok {
-		renderError(w, r, http.StatusBadRequest, "unknown item")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
 	picked := r.PostFormValue("picked")
-	isCorrect := normalizeAnswer(picked) == normalizeAnswer(q.Answer)
+	isCorrect := webpart.SameAnswer(picked, q.Answer)
 
-	if !h.recordAnswer(w, r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), isCorrect, study.InputChoice) {
+	if !d.RecordAnswer(w, r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 	if !isCorrect {
-		h.noteMistake(r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), q.Answer)
+		d.NoteMistake(r, userID, domain.ItemAdjective, string(q.Form), q.Word.ItemKey(), q.Answer)
 	}
 
 	nextHref := adjectiveNextHref(q.Form, set)
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
-	if err := h.renderAnswer(w, r, userID, "adjective_result", isCorrect, adjectiveAnswerView{
+	if err := d.RenderAnswer(w, r, userID, "adjective_result", isCorrect, AdjectiveAnswerView{
 		Form:       q.Form,
 		Set:        set,
 		Correct:    isCorrect,
@@ -162,36 +163,37 @@ func (d adjectiveDrill) answer(h *Handler, w http.ResponseWriter, r *http.Reques
 		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render adjective result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // adjectiveDrill is the adjective drill over the loaded catalog.
 type adjectiveDrill struct {
-	quizContent[practice.AdjectiveQuiz]
+	webpart.Host
+	webpart.QuizContent[practice.AdjectiveQuiz]
 }
 
-func newAdjectiveDrill(quiz *practice.AdjectiveQuiz) drill {
-	d := adjectiveDrill{newQuizContent("adjective", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
-	return drill{
-		kind:       domain.ItemAdjective,
-		title:      "形容詞",
-		titleEN:    "Adjectives",
-		label:      wordKeyLabel,
-		wordDetail: true,
-		enabled:    d.enabled,
-		available:  d.available,
-		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-			return h.poolProgress(ctx, userID, domain.ItemAdjective, d.keys), true
+func newAdjectiveDrill(h webpart.Host, quiz *practice.AdjectiveQuiz) webpart.Drill {
+	d := adjectiveDrill{h, webpart.NewQuizContent("adjective", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return webpart.Drill{
+		Kind:       domain.ItemAdjective,
+		Title:      "形容詞",
+		TitleEN:    "Adjectives",
+		Label:      wordKeyLabel,
+		WordDetail: true,
+		Enabled:    d.Enabled,
+		Available:  d.Available,
+		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
+			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemAdjective, d.Keys), true
 		},
-		quiz:    d.serve,
-		answer:  d.answer,
-		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
-		ask:     d.ask,
-		retryHref: func(key, direction string, _ bool) string {
+		Quiz:    d.serve,
+		Answer:  d.answer,
+		Askable: func(context.Context, int64) webpart.AskableFunc { return webpart.AskableIn(d.Known, nil) },
+		Ask:     d.ask,
+		RetryHref: func(key, direction string, _ bool) string {
 			return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(domain.AdjForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
 		},
-		againHref: func(r *http.Request) string {
+		AgainHref: func(r *http.Request) string {
 			form := domain.AdjForm(r.PostFormValue("form")).Default()
 			set := domain.WordSet(r.PostFormValue("set"))
 			return adjectiveNextHref(form, set)
@@ -199,14 +201,14 @@ func newAdjectiveDrill(quiz *practice.AdjectiveQuiz) drill {
 	}
 }
 
-func (d adjectiveDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	if !d.enabled(h, w, r) {
+func (d adjectiveDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	form := domain.AdjForm(due.Direction).Default()
-	aq := d.quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
-	if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
+	aq := d.Quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
+	if err := d.Render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

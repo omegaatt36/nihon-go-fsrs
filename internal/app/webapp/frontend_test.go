@@ -79,7 +79,7 @@ func newGuestEntryHandler(t *testing.T, guestEnabled bool) *Handler {
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

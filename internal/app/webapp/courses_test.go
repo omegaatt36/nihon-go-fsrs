@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -110,7 +111,7 @@ func TestCourseQuizServesOnlyCourseWords(t *testing.T) {
 	}
 
 	for range 8 {
-		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=1", nil)).Data
+		q := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=1", nil)).Data
 		if !slices.Contains(lesson1, q.Word.ItemKey()) {
 			t.Fatalf("lesson 1 quiz asked %q", q.Word.ItemKey())
 		}
@@ -121,7 +122,7 @@ func TestCourseQuizServesOnlyCourseWords(t *testing.T) {
 		serve(t, h.handleAnswer, "/ui/api/answer", answer)
 	}
 
-	q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=2&scope=only", nil)).Data
+	q := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=vocab&direction=reading_to_meaning&course="+id+"&lesson=2&scope=only", nil)).Data
 	if slices.Contains(lesson1, q.Word.ItemKey()) || !strings.HasSuffix(q.NextHref, "&scope=only") {
 		t.Errorf("lesson 2 only asked %q with NextHref %q", q.Word.ItemKey(), q.NextHref)
 	}

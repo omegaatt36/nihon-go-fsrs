@@ -8,20 +8,22 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestAdjectiveAnswerRoundTrip(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[adjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=past&set=all", nil))
+	q := decodeEnvelope[japanese.AdjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=past&set=all", nil))
 	if q.View != "adjective_quiz" || q.Data.Form != domain.AdjPast || q.Data.Answer == "" || len(q.Data.Options) != 4 {
 		t.Fatalf("question = %q %+v, want a four-choice past-form adjective_quiz", q.View, q.Data)
 	}
 
-	post := func(picked string) adjectiveAnswerView {
+	post := func(picked string) japanese.AdjectiveAnswerView {
 		form := url.Values{"kind": {"adjective"}, "form": {"past"}, "set": {"all"}, "key": {q.Data.Word.ItemKey()}, "picked": {picked}}
-		return decodeEnvelope[adjectiveAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+		return decodeEnvelope[japanese.AdjectiveAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	}
 	right := post(q.Data.Answer)
 	if !right.Correct || right.Answer != q.Data.Answer {
@@ -30,7 +32,7 @@ func TestAdjectiveAnswerRoundTrip(t *testing.T) {
 	if right.ClassLabel != "い形容詞" && right.ClassLabel != "な形容詞" {
 		t.Errorf("class label = %q, want the い/な pattern name", right.ClassLabel)
 	}
-	if len(right.Forms) != len(domain.AdjForms) || !slices.ContainsFunc(right.Forms, func(r verbFormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
+	if len(right.Forms) != len(domain.AdjForms) || !slices.ContainsFunc(right.Forms, func(r japanese.FormRow) bool { return r.Tested && r.Value == q.Data.Answer }) {
 		t.Errorf("form rows = %+v, want every form with the tested past form marked", right.Forms)
 	}
 	if wrong := post("ZZZ-WRONG-ON-PURPOSE"); wrong.Correct {
@@ -57,7 +59,7 @@ func TestAdjectiveQuizFormAndSetSelectFromQuery(t *testing.T) {
 		{domain.AdjConditional, "all"},
 	} {
 		t.Run(string(tc.form)+"/"+tc.set, func(t *testing.T) {
-			q := decodeEnvelope[adjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form="+string(tc.form)+"&set="+tc.set, nil)).Data
+			q := decodeEnvelope[japanese.AdjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form="+string(tc.form)+"&set="+tc.set, nil)).Data
 			if q.Form != tc.form {
 				t.Errorf("form = %q, want %q", q.Form, tc.form)
 			}
@@ -72,7 +74,7 @@ func TestAdjectiveQuizFormAndSetSelectFromQuery(t *testing.T) {
 // surface a 形容詞 section whose retry link reopens the adjective drill.
 func TestAdjectiveSectionsAppearInStatsAndReview(t *testing.T) {
 	h := newTestHandlerWithDB(t)
-	q := decodeEnvelope[adjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=negative&set=all", nil)).Data
+	q := decodeEnvelope[japanese.AdjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=negative&set=all", nil)).Data
 	serve(t, h.handleAnswer, "/ui/answer", url.Values{"kind": {"adjective"}, "form": {"negative"}, "set": {"all"}, "key": {q.Word.ItemKey()}, "picked": {"WRONG-ON-PURPOSE"}})
 
 	if body := serve(t, h.handleStats, "/ui/stats", nil).Body.String(); !strings.Contains(body, "形容詞") {
@@ -105,7 +107,7 @@ func TestDueQueueServesAdjective(t *testing.T) {
 	if got.View != "adjective_quiz" || string(got.Data.Form) != string(domain.AdjTe) || got.Data.Word.ItemKey() != adj.ItemKey() || !got.Data.FromDueQueue {
 		t.Fatalf("due question = %q %+v, want the seeded te-form adjective from the queue", got.View, got.Data)
 	}
-	if href := answerDueCorrect(t, h, got.View, got.Data); href != dueNextHref() {
+	if href := answerDueCorrect(t, h, got.View, got.Data); href != webpart.DueNextHref() {
 		t.Errorf("next href = %q, want the queue", href)
 	}
 	p, ok, err := store.Get(context.Background(), 0, domain.ItemAdjective, string(domain.AdjTe), adj.ItemKey())
