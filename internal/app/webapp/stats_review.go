@@ -284,6 +284,8 @@ type reviewView struct {
 	MnemonicAvailable bool
 	// Recurring are the mistakes the learner keeps making, most frequent first.
 	Recurring []recurringMistakeView `json:",omitempty"`
+	// Resting are the cards out of the queue after too many missed days.
+	Resting []restingCardView `json:",omitempty"`
 }
 
 func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
@@ -292,6 +294,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	now := time.Now()
 	inputs := h.loadDrillInputs(r, userID)
 	kinds := h.reviewKinds()
 	m, err := h.loadMistakes(ctx, userID, kinds)
@@ -303,7 +306,8 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		CanSaveCorrections: h.corrections != nil,
 		Sections:           make([]reviewSectionView, 0, len(kinds)),
 		MnemonicAvailable:  h.aiAvailable(ctx, userID, domain.AIMnemonic),
-		Recurring:          h.recurringMistakes(ctx, userID, inputs, time.Now()),
+		Recurring:          h.recurringMistakes(ctx, userID, inputs, now),
+		Resting:            h.restingCards(r, userID, kinds, h.learnerNow(r, userID, now)),
 	}
 	for _, c := range m.corrections {
 		view.Corrections = append(view.Corrections, reviewCorrectionView{

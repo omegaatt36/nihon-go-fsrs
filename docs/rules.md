@@ -12,6 +12,11 @@ for you to get 90% of due reviews right.
 An item has its own schedule in each direction you practise, so 橋 can be easy to
 read and still hard to hear.
 
+A card you get wrong on five different days within 30 days rests for 14 days. Only
+misses in that one direction count, and misses from before a rest do not count
+toward the next one. Kana and shadowed sentences never rest. See
+[Cards that rest](progress.md#cards-that-rest).
+
 ## New items
 
 | What | How many |

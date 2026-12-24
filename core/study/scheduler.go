@@ -56,11 +56,25 @@ type Policy struct {
 	// SelfRatedKinds take an answer's Picked as an "again", "hard" or "good"
 	// self-rating instead of right or wrong.
 	SelfRatedKinds map[ItemKind]bool
+	// Rest takes a card the learner keeps missing out of the queue for a while.
+	Rest RestRule
+}
+
+// RestRule says when a card is stuck. A card missed on MissedDays different
+// learner-local days within Window comes back only after For, so the days it
+// would have taken go to cards that do stick. Misses from before an earlier
+// rest do not count again. A zero MissedDays never rests a card.
+type RestRule struct {
+	MissedDays int
+	Window     time.Duration
+	For        time.Duration
+	// Never names the kinds that always stay in the queue.
+	Never map[ItemKind]bool
 }
 
 // SchedulerStore is what every Scheduler reads and writes. A store can offer
 // more by also implementing AnswerRecorder, which keeps answers with request
-// IDs exactly once, AnswerHistory or MarkReader.
+// IDs exactly once, AnswerHistory, MarkReader or RestStore.
 type SchedulerStore interface {
 	CardStore
 	QueueReader
@@ -529,10 +543,54 @@ func (s *Scheduler) saveAnswer(ctx context.Context, recorder AnswerRecorder, car
 	if err != nil {
 		return err
 	}
+	if !correct {
+		next = s.restIfStuck(ctx, prev, next, now)
+	}
 	if recorder != nil {
 		return recorder.RecordAnswerOnce(ctx, prev, next, correct, mode, !ok, attempt.ID, fingerprint)
 	}
 	return s.store.Upsert(ctx, next)
+}
+
+// restIfStuck puts next, the card after a miss, to rest when the policy's rule
+// says so. A miss during a rest, from practice the learner chose, does not
+// cut the rest short. A failed read only skips the rest, so it never costs
+// the learner the answer.
+func (s *Scheduler) restIfStuck(ctx context.Context, prev, next Progress, now time.Time) Progress {
+	rule := s.policy.Rest
+	store, ok := s.store.(RestStore)
+	if !ok || rule.MissedDays <= 0 || rule.Never[next.ItemKind] {
+		return next
+	}
+	if prev.RestedUntil.After(now) {
+		next.DueAt = prev.RestedUntil
+		return next
+	}
+	since := now.Add(-rule.Window)
+	if prev.RestedUntil.After(since) {
+		since = prev.RestedUntil
+	}
+	misses, err := store.MissesSince(ctx, next.UserID, next.ItemKind, next.Direction, next.ItemKey, since)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load earlier misses; the card gets no rest", "user_id", next.UserID, "error", err)
+		return next
+	}
+	if len(misses)+1 < rule.MissedDays {
+		return next
+	}
+	local, err := s.learnerTime(ctx, next.UserID, now)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to read the learner's zone; counting missed days in the server's", "user_id", next.UserID, "error", err)
+	}
+	days := map[string]bool{local.Format(time.DateOnly): true}
+	for _, at := range misses {
+		days[at.In(local.Location()).Format(time.DateOnly)] = true
+	}
+	if len(days) >= rule.MissedDays {
+		next.RestedUntil = now.Add(rule.For)
+		next.DueAt = next.RestedUntil
+	}
+	return next
 }
 
 // AnswersSince returns the answer history since since when the store keeps

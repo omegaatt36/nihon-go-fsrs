@@ -29,6 +29,7 @@ import {
   type Question,
   type QuestionView,
   type ResultView,
+  type RestingCard,
   type Result,
   isQuestionView,
   isResultView,
@@ -852,6 +853,11 @@ class App {
 
   startReview(): Promise<void> {
     return this.start(this.reviewHref);
+  }
+
+  /** Brings a resting card back to today's reviews; the reply is the refreshed mistakes notebook. */
+  endRest(card: RestingCard): Promise<boolean> {
+    return this.post('/ui/review/rest/end', { kind: card.Kind, direction: card.Direction, key: card.Key });
   }
 
   /** Erases one drill's progress and history after the learner confirms; the reply is the refreshed home screen. */

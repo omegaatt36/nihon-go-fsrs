@@ -15,6 +15,7 @@ type ProgressRepository interface {
 	study.MarkStore
 	study.AnswerHistory
 	study.ProgressReports
+	study.RestStore
 
 	// RecallReport compares how often reviews were right with the share the
 	// scheduler aims at.

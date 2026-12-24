@@ -350,6 +350,8 @@ export interface HomeData {
   ReadingAvailable: boolean;
   /** The built-in passages the learner can read now, easiest first. */
   Readable?: { ID: string; Title: string; Pct: number }[];
+  /** How many cards rest after too many missed days. */
+  Resting?: number;
   CoursesAvailable: boolean;
   MockAvailable: boolean;
   Tracks?: Track[] | null;
@@ -615,6 +617,18 @@ export interface ReviewData {
   MnemonicAvailable?: boolean;
   /** Mistakes the learner keeps making, most frequent first. */
   Recurring?: RecurringMistake[] | null;
+  /** Cards out of the queue after too many missed days, the ones that come back first leading. */
+  Resting?: RestingCard[] | null;
+}
+
+export interface RestingCard {
+  Kind: Kind;
+  Direction: string;
+  Key: string;
+  Label: string;
+  Wrong: number;
+  /** Learner-local day 'YYYY-MM-DD' the card comes back. */
+  BackOn: string;
 }
 
 /** A kind of mistake that recurs: a reading slip, two particles mixed up, or one form missed again. */

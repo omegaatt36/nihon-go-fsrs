@@ -79,7 +79,14 @@ func upsertParams(p study.Progress) sqlitedb.UpsertProgressParams {
 // Get returns the stored progress for the given item and direction.
 // ok is false when the learner has never answered that direction.
 func (s *Store) Get(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
-	return getProgress(ctx, s.queries, userID, kind, direction, itemKey)
+	p, ok, err := getProgress(ctx, s.queries, userID, kind, direction, itemKey)
+	if err != nil || !ok {
+		return study.Progress{}, false, err
+	}
+	if p.RestedUntil, err = loadRest(ctx, s.db, p); err != nil {
+		return study.Progress{}, false, err
+	}
+	return p, true, nil
 }
 
 func getProgress(ctx context.Context, queries *sqlitedb.Queries, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
@@ -105,8 +112,19 @@ func getProgress(ctx context.Context, queries *sqlitedb.Queries, userID int64, k
 // Upsert persists p, replacing any prior row for the same
 // (UserID, ItemKind, ItemKey, Direction).
 func (s *Store) Upsert(ctx context.Context, p study.Progress) error {
-	if err := s.queries.UpsertProgress(ctx, upsertParams(p)); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: begin upsert progress: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := s.queries.WithTx(tx).UpsertProgress(ctx, upsertParams(p)); err != nil {
 		return fmt.Errorf("sqlite: upsert progress: %w", err)
+	}
+	if err := saveRest(ctx, tx, p); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: commit upsert progress: %w", err)
 	}
 	return nil
 }
@@ -439,6 +457,7 @@ var guestTables = []string{
 	"answer_history",
 	"answer_mistakes",
 	"answer_receipts",
+	"card_rests",
 	"corrections",
 	"daily_activity",
 	"daily_plan_extras",
@@ -480,8 +499,8 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	return nil
 }
 
-// ResetKind erases one drill's progress, reservations, answer history and kept
-// mistakes for the learner in one transaction, so a drill is never left
+// ResetKind erases one drill's progress, reservations, answer history, kept
+// mistakes and rests for the learner in one transaction, so a drill is never left
 // half-cleared.
 func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -489,7 +508,7 @@ func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind
 		return fmt.Errorf("sqlite: begin reset %s: %w", kind, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, table := range []string{"progress", "daily_plan_introductions", "answer_history", "answer_mistakes"} {
+	for _, table := range []string{"progress", "daily_plan_introductions", "answer_history", "answer_mistakes", "card_rests"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id=? AND item_kind=?`, userID, string(kind)); err != nil {
 			return fmt.Errorf("sqlite: reset %s in %s: %w", kind, table, err)
 		}
@@ -559,6 +578,9 @@ func (s *Store) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, 
 		p.UserID = userID
 		if err := q.UpsertProgress(ctx, upsertParams(p)); err != nil {
 			return fmt.Errorf("sqlite: upsert progress reset: %w", err)
+		}
+		if err := saveRest(ctx, tx, p); err != nil {
+			return err
 		}
 	}
 	if err := tx.Commit(); err != nil {

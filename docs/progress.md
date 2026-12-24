@@ -50,6 +50,20 @@ card and it stays away until next week.
 Corrections you saved from a [role-play or voice chat](ai.md) are here too, and
 sentences your [AI assistant](agents.md) suggested wait here until you add them.
 
+## Cards that rest
+
+A card you get wrong on five different days within 30 days takes two weeks off,
+so it stops filling your daily reviews. The notebook lists the resting cards and
+when each comes back, and Home says how many there are.
+
+- **Review today** brings a card back right away.
+- A card comes back by itself when its two weeks are over.
+- You can still practise the word elsewhere meanwhile; your answer there does not
+  change when it comes back.
+
+Kana never rest, because every word needs them, and neither do shadowed
+sentences.
+
 ## Mistakes that keep coming back
 
 The notebook also looks for a pattern. When you make the same kind of mistake

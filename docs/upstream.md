@@ -45,6 +45,7 @@ implements it, and an app adds one when it needs what it gives.
 | `AnswerRecorder` | Answers that can be sent again safely after a lost response |
 | `AnswerHistory` | Answer counts by day, and directions that start a few items a day |
 | `MarkReader` | A policy with known, weak and next marks |
+| `RestStore` | A policy with a `RestRule`: cards missed on many days take a break |
 | `MarkStore`, `DailyPlanStore` | Pages where learners change marks and their daily plan |
 | `ProgressReports` | Pages with summaries, streaks, forecasts and item details |
 
