@@ -12,10 +12,11 @@ import (
 )
 
 // Parts returns what builds the Japanese parts of a web app over quizzes. A nil
-// quiz leaves its drill out of the pages.
+// quiz leaves its drill out of the pages, and without a word quiz there is no
+// mock test.
 func Parts(quizzes practice.Quizzes) func(webpart.Host) webpart.Parts {
 	return func(h webpart.Host) webpart.Parts {
-		return webpart.Parts{WordLevels: quizzes.WordLevels(), Drills: []webpart.Drill{
+		drills := []webpart.Drill{
 			newKanaDrill(h, quizzes.Kana),
 			newVocabDrill(h, quizzes.Word),
 			newVerbDrill(h, quizzes.Verb),
@@ -26,7 +27,12 @@ func Parts(quizzes practice.Quizzes) func(webpart.Host) webpart.Parts {
 			newOrderDrill(h),
 			newCounterDrill(h),
 			newKanjiDrill(h, quizzes.Kanji),
-		}}
+		}
+		pages := []webpart.Page{newGrammarListPage(h)}
+		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
+			pages = append(pages, newMockExams(h, builder, drills).page())
+		}
+		return webpart.Parts{Drills: drills, Pages: pages, WordLevels: quizzes.WordLevels()}
 	}
 }
 

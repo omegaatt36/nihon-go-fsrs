@@ -67,9 +67,12 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/preferences", h.handlePreferences)
 	mux.HandleFunc("POST /ui/api/preferences", h.handleLearnerPreferencesSave)
 	mux.HandleFunc("GET /ui/api/exam-plan", h.handleExamPlan)
-	mux.HandleFunc("GET /ui/api/grammar", h.handleGrammarList)
-	mux.HandleFunc("GET /ui/api/mock", h.handleMockExam)
-	mux.HandleFunc("POST /ui/api/mock", h.handleMockGrade)
+	for _, page := range h.pages {
+		mux.HandleFunc("GET /ui/api/"+page.Name, h.signedIn(page.Get))
+		if page.Post != nil {
+			mux.HandleFunc("POST /ui/api/"+page.Name, h.signedIn(page.Post))
+		}
+	}
 	mux.HandleFunc("GET /ui/api/reminder", h.handleReminderSettings)
 	mux.HandleFunc("POST /ui/api/reminder", h.handleReminderSettingsSave)
 	mux.HandleFunc("POST /ui/api/reminder/push", h.handleReminderPush)

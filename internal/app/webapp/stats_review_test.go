@@ -30,7 +30,8 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 }
 
 // newTestHandlerTeaching is newTestHandlerWithStore for a deployment that
-// teaches language with the given drills; nil is Japanese with every drill.
+// teaches language with the given drills; nil is Japanese, with every drill when
+// none is given.
 func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
@@ -40,9 +41,8 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 	t.Cleanup(func() { store.Close() })
 
 	cat := testutil.Catalog()
-	quizzes := practice.BuildQuizzes(cat)
 	scheduler := practice.NewScheduler(store)
-	h, err := newJapaneseHandler(quizzes, Params{
+	params := Params{
 		Scheduler:       scheduler,
 		Courses:         store,
 		Corrections:     store,
@@ -56,7 +56,11 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
-	})
+	}
+	if language == nil {
+		params = japaneseParams(practice.BuildQuizzes(cat), params)
+	}
+	h, err := newHandler(params)
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

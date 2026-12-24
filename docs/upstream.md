@@ -182,7 +182,7 @@ depend on the Japanese app:
 | Package | Why it cannot move as it is |
 |---|---|
 | `internal/service/practice` | The question engines and drill pickers build Japanese questions. The scheduler itself is in `core/study`. |
-| `internal/app/webapp`, `internal/app/webpart` | The shared pages sit beside Japanese reading, the mock test and the grammar list, and a drill's host lends it the Japanese catalog. The Japanese drills are already apart, in `internal/app/japanese`. |
+| `internal/app/webapp`, `internal/app/webpart` | The shared pages sit beside Japanese reading, shadowing and the word pages, and a drill's host lends it the Japanese catalog. The Japanese drills, the mock test and the grammar list are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 | `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |

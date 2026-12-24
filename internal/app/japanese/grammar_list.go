@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"log/slog"
@@ -12,18 +12,18 @@ import (
 // grammarListExamples is how many of a point's sentences the list shows.
 const grammarListExamples = 2
 
-// grammarListView is the built-in N5 grammar points, to look up and practise.
-type grammarListView struct {
-	Points []grammarListPoint
+// GrammarListView is the built-in N5 grammar points, to look up and practise.
+type GrammarListView struct {
+	Points []GrammarListPoint
 	// Learned and Started count the points mastered and the points practised
 	// at least once.
 	Learned int
 	Started int
 }
 
-// grammarListPoint is one point with its original explanation. Examples come
+// GrammarListPoint is one point with its original explanation. Examples come
 // from the data pack, each with the Tatoeba number its licence asks to credit.
-type grammarListPoint struct {
+type GrammarListPoint struct {
 	Key        string
 	Pattern    string
 	Title      string
@@ -44,27 +44,29 @@ type grammarListExample struct {
 	Tatoeba int
 }
 
-func (h *Handler) handleGrammarList(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-	learned, err := h.scheduler.LearnedKeys(r.Context(), userID, domain.ItemGrammar)
+func newGrammarListPage(h webpart.Host) webpart.Page {
+	return webpart.Page{Name: "grammar", Get: grammarList{h}.serve}
+}
+
+type grammarList struct{ webpart.Host }
+
+func (g grammarList) serve(w http.ResponseWriter, r *http.Request, userID int64) {
+	learned, err := g.Scheduler().LearnedKeys(r.Context(), userID, domain.ItemGrammar)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load mastered grammar points", "error", err)
 	}
-	started, err := h.scheduler.IntroducedKeys(r.Context(), userID, domain.ItemGrammar)
+	started, err := g.Scheduler().IntroducedKeys(r.Context(), userID, domain.ItemGrammar)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load practised grammar points", "error", err)
 	}
 	en := webpart.RequestLocale(r) == "en"
-	var v grammarListView
-	for _, op := range h.catalog.OpenGrammar.Points() {
+	var v GrammarListView
+	for _, op := range g.Catalog().OpenGrammar.Points() {
 		text := op.Def.ZH
 		if en {
 			text = op.Def.EN
 		}
-		p := grammarListPoint{Key: op.Def.Key, Pattern: op.Def.Pattern, Title: text.Title, Meaning: text.Meaning, Connection: text.Connection, Drillable: len(op.Examples) > 0}
+		p := GrammarListPoint{Key: op.Def.Key, Pattern: op.Def.Pattern, Title: text.Title, Meaning: text.Meaning, Connection: text.Connection, Drillable: len(op.Examples) > 0}
 		_, p.Learned = learned[p.Key]
 		_, p.Started = started[p.Key]
 		for _, e := range op.Examples {
@@ -75,7 +77,7 @@ func (h *Handler) handleGrammarList(w http.ResponseWriter, r *http.Request) {
 			if en || meaning == "" {
 				meaning = e.EN
 			}
-			ex := grammarListExample{JA: e.JA, Meaning: meaning, Audio: h.catalog.ExampleAudio(e.JA)}
+			ex := grammarListExample{JA: e.JA, Meaning: meaning, Audio: g.Catalog().ExampleAudio(e.JA)}
 			if strings.EqualFold(e.Source, "tatoeba") {
 				ex.Tatoeba = e.ID
 			}
@@ -89,7 +91,7 @@ func (h *Handler) handleGrammarList(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Points = append(v.Points, p)
 	}
-	if err := h.render(w, r, "grammar_list", v); err != nil {
+	if err := g.Render(w, r, "grammar_list", v); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the grammar list", "error", err)
 	}
 }

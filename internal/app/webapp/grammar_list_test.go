@@ -12,11 +12,12 @@ import (
 
 func TestGrammarListShowsEveryStarterPoint(t *testing.T) {
 	h := newOpenGrammarHandler(t)
-	list := decodeEnvelope[grammarListView](t, serve(t, h.handleGrammarList, "/ui/api/grammar", nil))
+	page := pageNamed(t, h, "grammar")
+	list := decodeEnvelope[japanese.GrammarListView](t, serve(t, h.signedIn(page.Get), "/ui/api/grammar", nil))
 	if list.View != "grammar_list" || len(list.Data.Points) != len(domain.StarterGrammar) || list.Data.Started != 0 {
 		t.Fatalf("list = %s with %d points (started %d), want all %d starter points, none started", list.View, len(list.Data.Points), list.Data.Started, len(domain.StarterGrammar))
 	}
-	var masu grammarListPoint
+	var masu japanese.GrammarListPoint
 	for _, p := range list.Data.Points {
 		if p.Key == "open-n5-masu" {
 			masu = p
@@ -33,8 +34,8 @@ func TestGrammarListShowsEveryStarterPoint(t *testing.T) {
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/grammar", nil)
 	req.Header.Set("X-Nihongo-Locale", "en")
 	rec := httptest.NewRecorder()
-	h.handleGrammarList(rec, req)
-	en := decodeEnvelope[grammarListView](t, rec).Data
+	h.signedIn(page.Get)(rec, req)
+	en := decodeEnvelope[japanese.GrammarListView](t, rec).Data
 	if en.Started != 1 {
 		t.Errorf("started = %d, want the practised point counted", en.Started)
 	}

@@ -3,6 +3,7 @@ package webapp
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -62,6 +63,12 @@ func publicOrigin(publicURL string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
+func newFormKey() []byte {
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	return key
+}
+
 // oauthServer lets AI apps sign in to the MCP endpoint on a learner's behalf.
 type oauthServer struct {
 	service *oauth.Service
@@ -101,7 +108,7 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 		service: service,
 		issuer:  strings.TrimSuffix(resource, mcpPath),
 		clients: newClientResolver(hosts, fetchClientMetadata),
-		formKey: newMockKey(),
+		formKey: newFormKey(),
 		limit:   ratelimit.New(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
 		replay:  newAssertionReplay(),
 		proxies: proxies,
