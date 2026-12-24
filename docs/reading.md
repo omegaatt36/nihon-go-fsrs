@@ -13,7 +13,8 @@ Read something short, look up what you do not know, and say it aloud.
 
 The list says how much of each text you can already read: the share of its words
 you have mastered. From 90% it is marked as readable now. Names of people and
-places are left out, and a word outside the word list counts as not known.
+places are left out, and a word outside the word list counts as not known. Home
+also shows the first N5 passage you can read now, until you mark it as done.
 
 ## Reading a text
 
@@ -34,6 +35,10 @@ places are left out, and a word outside the word list counts as not known.
    reading, examples and your progress. **Learn next** puts a word you have not
    practised yet before your other new words, whichever level or lesson you are on.
    It still counts toward the [daily limit](daily-plan.md).
+
+**Words in this text** counts the words that are new to you in the whole text.
+One button puts all of them before your other new words, and another takes them
+back. Once you have learned them, the text becomes readable.
 
 With *Gemini*, you can also [ask about the sentence](ai.md) at the foot of the
 page.

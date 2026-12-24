@@ -196,6 +196,11 @@ try {
       }
       // The fixture's words are not in the built-in list, so look up a sentence whose words are.
       if (String(args[0]).includes('/api/reading/words')) return originalFetch('/ui/api/reading/words?text=' + encodeURIComponent('病院へ行きます。'));
+      const known = {Words: 20, Known: 5, Pct: 25, Readable: false};
+      if (String(args[0]).includes('/api/reading/learn-next')) {
+        const next = args[1].body.get('mark') === 'next';
+        return new Response(JSON.stringify({view: 'reading_vocabulary', data: {...known, New: next ? 0 : 2, Next: next ? ['病院\tびょういん', '紅葉\tこうよう'] : null}}));
+      }
       if (String(args[0]).includes('/api/reading')) {
         const params = new URL(String(args[0]), location.origin).searchParams;
         const sources = [
@@ -206,7 +211,7 @@ try {
         const revision = source.ID === 'n5' ? window.readingRevision ?? 'first' : 'first';
         const article = {ID: 'reading-fixture', Revision: revision, Title: revision === 'second' ? '日本の秋（更新版）' : '日本の秋', URL: source.URL + 'test', Published: '2026-11-17T00:00:00Z', Authors: ['作者與譯者'], Categories: ['生活'], Minutes: 1,
           Sentences: [[{Text: '日本', Reading: 'にほん'}, {Text: 'は秋です。', Reading: ''}], [{Text: '紅葉', Reading: 'こうよう'}, {Text: 'がきれいです。', Reading: ''}]]};
-        return new Response(JSON.stringify({view: 'reading', data: {ShadowEnabled: true, Sources: sources, Feed: {Source: source, Articles: [{...article, Sentences: null}], FetchedAt: '2026-11-17T00:00:00Z', Stale: false, Warning: ''}, Article: params.has('id') ? article : null, AIAllowed: true}}));
+        return new Response(JSON.stringify({view: 'reading', data: {ShadowEnabled: true, Sources: sources, Feed: {Source: source, Articles: [{...article, Sentences: null}], FetchedAt: '2026-11-17T00:00:00Z', Stale: false, Warning: ''}, Known: {[article.ID]: {...known, New: 2, Next: null}}, Article: params.has('id') ? article : null, AIAllowed: true}}));
       }
       const response = await originalFetch(...args);
       if (String(args[0]).includes('/api/quiz')) response.clone().json().then(e => { window.lastQuestion = e.data; }).catch(() => {});
@@ -386,6 +391,13 @@ try {
   assert.equal(await evaluate(`fetch('/ui/api/browse/item?key=' + encodeURIComponent('病院\\tびょういん')).then(r => r.json()).then(e => e.data.Mark)`), 'next', 'the server did not keep the word to learn next');
   await evaluate(`${lookedUp}.querySelector('[aria-pressed]').click()`);
   await until(() => evaluate(`!!${lookedUp}.querySelector('[aria-pressed="false"]')`), 'taking a word off the front did not stick');
+  // Every new word of the text at once, and all of them back.
+  await clickText('把這 2 個字都排進先學');
+  await waitText('這篇有 2 個字排在其他新字前面');
+  assert.equal(await evaluate(`${lookedUp}.querySelector('[aria-pressed]').getAttribute('aria-pressed')`), 'true', 'a looked-up word should show it was queued with the text');
+  await clickText('取消排入');
+  await waitText('把這 2 個字都排進先學');
+  assert.equal(await evaluate(`${lookedUp}.querySelector('[aria-pressed]').getAttribute('aria-pressed')`), 'false', 'a looked-up word should show it was taken back with the text');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'reading mobile overflow');
   assert.equal((await evaluate('window.lastReadingQuestion')).revision, 'first', 'question omitted the displayed article revision');
   await evaluate('window.readingRevision = "second"');

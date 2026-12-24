@@ -16,7 +16,7 @@ func TestReadingRequiresAuthentication(t *testing.T) {
 	h := newTestHandler(t)
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
-	for _, route := range []struct{ method, path string }{{"GET", "/ui/api/reading"}, {"POST", "/ui/api/reading/ask"}, {"GET", "/ui/api/reading/words?text=x"}} {
+	for _, route := range []struct{ method, path string }{{"GET", "/ui/api/reading"}, {"POST", "/ui/api/reading/ask"}, {"GET", "/ui/api/reading/words?text=x"}, {"POST", "/ui/api/reading/learn-next"}} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(route.method, route.path, nil))
 		if rec.Code != http.StatusUnauthorized {

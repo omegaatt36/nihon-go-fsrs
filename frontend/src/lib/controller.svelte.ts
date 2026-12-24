@@ -47,7 +47,7 @@ import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSetti
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
-type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
+type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'reading_vocabulary' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
 
 export type Screen =
   | { view: 'loading' | 'login' | 'boot_error' | 'not_found' }

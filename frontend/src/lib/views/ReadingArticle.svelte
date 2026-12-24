@@ -8,10 +8,10 @@
   import Shadowing from '../components/Shadowing.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
-  import type { ReadingArticle, ReadingSource, ReadingWord } from '../models';
+  import type { KnownWords, ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily }: { daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary }: { vocabulary?: KnownWords; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let round = $state<Round | null>(null);
@@ -87,6 +87,11 @@
   let lookingUp = $state<number | null>(null);
   let wordsError = $state('');
   let marking = $state(false);
+  // The server's count, until the learner changes it here.
+  let changed = $state<KnownWords | null>(null);
+  const passage = $derived(changed ?? vocabulary);
+  const queued = $derived(passage?.Next?.length ?? 0);
+  let passageError = $state('');
   let account = '';
   let mounted = false;
   let disposed = false;
@@ -153,8 +158,33 @@
       for (const same of Object.values(words).flat()) {
         if (same.Kanji === word.Kanji && same.Kana === word.Kana) same.State = add ? 'next' : 'new';
       }
+      if (passage) {
+        const key = `${word.Kanji}\t${word.Kana}`;
+        const next = (passage.Next ?? []).filter((k) => k !== key);
+        changed = { ...passage, New: Math.max(0, passage.New + (add ? -1 : 1)), Next: add ? [...next, key] : next };
+      }
     } catch (err) {
       if (!disposed && selected === index) wordsError = userMessage(err, app.locale);
+    }
+    finally { if (!disposed) marking = false; }
+  }
+
+  /** Asks for every new word of the text to come before the other new words, or takes all of them back. */
+  async function learnPassage(add: boolean): Promise<void> {
+    if (marking) return;
+    marking = true;
+    passageError = '';
+    try {
+      const response = await api('/ui/reading/learn-next', new URLSearchParams({ source: source.ID, id: article.ID, mark: add ? 'next' : 'unmark' }));
+      if (disposed) return;
+      if (response.view !== 'reading_vocabulary') throw new Error('unexpected reading vocabulary');
+      changed = response.data;
+      const next = new Set(response.data.Next);
+      for (const word of Object.values(words).flat()) {
+        if (word.State === 'new' || word.State === 'next') word.State = next.has(`${word.Kanji}\t${word.Kana}`) ? 'next' : 'new';
+      }
+    } catch (err) {
+      if (!disposed) passageError = userMessage(err, app.locale);
     }
     finally { if (!disposed) marking = false; }
   }
@@ -265,6 +295,24 @@
   {#if round && showTranslation && translations[selected]}<p class="hint">{translations[selected]}</p>{/if}
 {/if}
 
+{#if passage?.Words && !round}
+  <section class="card passage-words">
+    <h3>{app.t('reading.vocabulary.title')}</h3>
+    <p class="hint">{app.t(passage.Readable ? 'reading.known.readable' : 'reading.known.share', { pct: passage.Pct })}</p>
+    {#if passage.New}
+      <p>{app.t('reading.vocabulary.new', { count: passage.New })}</p>
+      <button class="btn block" disabled={marking} onclick={() => learnPassage(true)}>{app.t('reading.vocabulary.learnAll', { count: passage.New })}</button>
+    {:else if !queued}
+      <p>{app.t('reading.vocabulary.none')}</p>
+    {/if}
+    {#if queued}
+      <p role="status">{app.t('reading.vocabulary.queued', { count: queued })}</p>
+      <button class="text-link" disabled={marking} onclick={() => learnPassage(false)}>{app.t('reading.vocabulary.undo')}</button>
+    {/if}
+    {#if passageError}<p class="notice bad" role="alert">{passageError}</p>{/if}
+  </section>
+{/if}
+
 <section class="card lookup">
   <h3>{app.t('reading.lookup.title')}</h3>
   {#if words[selected]}
@@ -343,7 +391,7 @@
   .zh { display: block; margin-top: .2rem; font-family: var(--font); font-size: .9rem; line-height: 1.6; color: var(--ink-2); }
   .reading-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
   .reading-actions .btn { flex: 1; }
-  .tutor, .lookup { margin-top: 1rem; }
+  .tutor, .lookup, .passage-words { margin-top: 1rem; }
   .lookup .list { margin-top: .75rem; }
   .lookup-word { display: flex; align-items: stretch; gap: var(--space-2); }
   .lookup-word .word-row { flex: 1; min-width: 0; }
