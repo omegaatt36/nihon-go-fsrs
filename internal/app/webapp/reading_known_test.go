@@ -31,7 +31,7 @@ func TestArticleKnownWordsCountsMasteredWordsAndLeavesOutNames(t *testing.T) {
 		return progress.Words{Learned: learned}
 	}
 
-	got, err := h.articleKnownWords(article("田中さんは新聞を読みました。学校へ行きました。"), words("新聞\tしんぶん", "読む\tよむ"))
+	got, err := h.articleKnownWords(article("田中さんは新聞を読みました。学校へ行きました。"), learnerIndex{h.readingIdx}, words("新聞\tしんぶん", "読む\tよむ"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestArticleKnownWordsCountsMasteredWordsAndLeavesOutNames(t *testing.T) {
 	}
 
 	all := words("新聞\tしんぶん", "読む\tよむ", "学校\tがっこう", "行く\tいく")
-	got, err = h.articleKnownWords(article(strings.Repeat("新聞を読みました。学校へ行きました。", 3)), all)
+	got, err = h.articleKnownWords(article(strings.Repeat("新聞を読みました。学校へ行きました。", 3)), learnerIndex{h.readingIdx}, all)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestArticleKnownWordsCountsMasteredWordsAndLeavesOutNames(t *testing.T) {
 		t.Errorf("known words = %+v, want every word known and the passage readable", got)
 	}
 
-	got, err = h.articleKnownWords(article("新聞を読みました。"), all)
+	got, err = h.articleKnownWords(article("新聞を読みました。"), learnerIndex{h.readingIdx}, all)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,5 +183,89 @@ func TestHomeListsThePassagesReadableNow(t *testing.T) {
 	got := home()
 	if len(got) != 1 || got[0].ID != passage.ID || got[0].Title != passage.Title || got[0].Pct < readablePct {
 		t.Errorf("readable passages = %+v, want only %s", got, passage.Title)
+	}
+}
+
+func TestEveryBuiltInPassageCanBecomeReadable(t *testing.T) {
+	learned := map[string]struct{}{}
+	for _, w := range domain.BuiltinWords() {
+		learned[w.ItemKey()] = struct{}{}
+	}
+	h := newTestHandler(t)
+	h.reading = reading.New()
+	h.readingIdx = newReadingCatalogIndex(domain.BuiltinWords())
+	feed, err := h.reading.Load(t.Context(), "n5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range feed.Articles {
+		got, err := h.articleKnownWords(a, learnerIndex{h.readingIdx}, progress.Words{Learned: learned})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Readable {
+			t.Errorf("%s stays at %d%% with every built-in word learned", a.Title, got.Pct)
+		}
+	}
+}
+
+func TestArticleKnownWordsCountsAKnownHomophone(t *testing.T) {
+	h := newTestHandler(t)
+	h.reading = reading.New()
+	index := learnerIndex{newReadingCatalogIndex([]domain.Word{
+		{Kanji: "或る", Kana: "ある", Level: domain.LevelN3},
+		{Kanji: "在る", Kana: "ある", Level: domain.LevelN5},
+		{Kanji: "有る", Kana: "ある", Level: domain.LevelN5},
+	})}
+	article := reading.Article{Sentences: [][]domain.RubySegment{{{Text: "あります。"}}}}
+	for _, tc := range []struct {
+		name    string
+		learned string
+		known   int
+	}{
+		{"one of the easiest", "有る\tある", 1},
+		{"only a harder one", "或る\tある", 0},
+		{"none", "本\tほん", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := h.articleKnownWords(article, index, progress.Words{Learned: map[string]struct{}{tc.learned: {}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Words != 1 || got.Known != tc.known || got.New != 0 {
+				t.Errorf("known words = %+v, want %d of 1 and nothing to queue, as the text does not say which one it means", got, tc.known)
+			}
+		})
+	}
+}
+
+func TestReadingFindsTheLearnersTextbookWords(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	h.reading = reading.New()
+	const course = `{"book":"課本","lessons":[{"lesson":1,"words":[{"ja":"夜市","kana":"よいち","zh":"夜市"}]}]}`
+	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {course}})
+
+	got := decodeEnvelope[readingWordsView](t, serve(t, h.handleReadingWords, "/ui/api/reading/words?text="+url.QueryEscape("夜市へ行きました。"), nil)).Data
+	if len(got.Words) == 0 || got.Words[0].Kanji != "夜市" || got.Words[0].Summary == "" {
+		t.Errorf("words = %+v, want the textbook's 夜市 first", got.Words)
+	}
+}
+
+func TestAWordTheListGainedIsNoLongerTheLearnersOwn(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	importTestCourse(t, h)
+	own := func() int {
+		words, err := h.loadOwnWords(t.Context(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(words)
+	}
+	if own() != 1 {
+		t.Fatalf("own words = %d, want 田中 alone", own())
+	}
+	h.catalog = domain.NewCatalog([]domain.Word{{Kanji: "田中", Kana: "たなか", Level: domain.LevelN5}}, nil, nil, nil, nil)
+	if own() != 0 {
+		t.Error("田中 is both in the word list and the learner's own")
 	}
 }

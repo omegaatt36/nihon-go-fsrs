@@ -12,7 +12,7 @@ Traditional Chinese (`zh-TW`).
 | User documentation | `docs/*.md`, `docs/zh-TW/*.md` | Pull requests only |
 | Website | `site/locales/en.json`, `zh-TW.json` | Pull requests only |
 | Server error messages | Go handlers in `internal/app/webapp` | Pull requests only |
-| Built-in word meanings (`Simple` in Chinese, `SimpleEN` in English) | `internal/domain/starter_words.go` | Pull requests only |
+| Built-in word meanings (`Simple` in Chinese, `SimpleEN` in English) | `internal/domain/starter_words.go`, `passage_words.go` | Pull requests only |
 
 The web catalogs are flat JSON objects. Placeholders are written `{name}`.
 `npm --prefix frontend run test` checks that every catalog has the same keys,

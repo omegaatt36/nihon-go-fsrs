@@ -264,6 +264,10 @@ func englishTags(tag, kana string) string {
 			out = append(out, "pron")
 		case "副":
 			out = append(out, "adv")
+		case "連體":
+			out = append(out, "adj-pn")
+		case "接續":
+			out = append(out, "conj")
 		case "感":
 			out = append(out, "int")
 		case "寒暄", "連語":

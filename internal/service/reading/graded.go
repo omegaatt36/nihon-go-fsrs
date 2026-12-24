@@ -23,14 +23,16 @@ type gradedText struct {
 	Topic   string
 	TopicEN string
 	Title   string
-	Lines   []gradedLine
+	// Names — see Article.Names.
+	Names []string
+	Lines []gradedLine
 }
 
 // gradedTexts are original N5 graded passages written for this app, ordered
 // from introductory sentences to elementary grammar and counters. Each line
 // pairs furigana-annotated Japanese with Traditional Chinese and English translations.
 var gradedTexts = []gradedText{
-	{Lesson: 1, Topic: "初次見面", TopicEN: "Nice to meet you", Title: "初めまして", Lines: []gradedLine{
+	{Lesson: 1, Topic: "初次見面", TopicEN: "Nice to meet you", Title: "初めまして", Names: []string{"王", "ウメ"}, Lines: []gradedLine{
 		{"初[はじ]めまして。", "初次見面。", "Nice to meet you."},
 		{"私[わたし]は 王[おう]です。", "我姓王。", "I am Wang."},
 		{"台湾[たいわん] 人[じん]です。", "我是台灣人。", "I am Taiwanese."},
@@ -180,6 +182,7 @@ func gradedArticles() ([]Article, error) {
 		article := Article{
 			ID: fmt.Sprintf("n5-%02d", text.Lesson), Title: text.Title, Authors: []string{},
 			Categories: []string{text.Topic}, CategoriesEN: []string{text.TopicEN}, Lesson: text.Lesson,
+			Names: text.Names,
 		}
 		chars := 0
 		for _, line := range text.Lines {

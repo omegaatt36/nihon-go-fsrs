@@ -184,7 +184,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		LiveAvailable:      h.aiAvailable(r.Context(), userID, domain.AILive),
 		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, domain.AIRolePlay),
 		ReadingAvailable:   len(h.reading.Sources()) > 0,
-		Readable:           h.readablePassages(r.Context(), progress),
+		Readable:           h.readablePassages(r.Context(), userID, progress),
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,

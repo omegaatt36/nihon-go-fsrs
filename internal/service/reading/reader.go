@@ -61,6 +61,9 @@ type Article struct {
 	Minutes      int
 	// Lesson is the textbook lesson a graded passage is written for; zero for news.
 	Lesson int
+	// Names lists the names in a graded passage that the dictionary takes for
+	// ordinary words, such as a made-up school's.
+	Names []string `json:"-"`
 	// Translations holds one Chinese line per sentence of a graded passage.
 	Translations   []string
 	TranslationsEN []string `json:",omitempty"`

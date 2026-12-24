@@ -47,12 +47,13 @@ type articleWords struct {
 // when their progress cannot be read.
 func (h *Handler) knownWords(ctx context.Context, userID int64, articles []reading.Article) map[string]knownWordsView {
 	p, ok := h.loadWordProgress(ctx, userID)
-	if !ok || h.readingIdx == nil {
+	if !ok {
 		return nil
 	}
+	index := h.learnerIndex(ctx, userID)
 	out := make(map[string]knownWordsView, len(articles))
 	for _, a := range articles {
-		v, err := h.articleKnownWords(a, p)
+		v, err := h.articleKnownWords(a, index, p)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to measure an article's known words", "article", a.ID, "error", err)
 			return nil
@@ -65,9 +66,9 @@ func (h *Handler) knownWords(ctx context.Context, userID int64, articles []readi
 }
 
 // articleKnownWords counts every occurrence, so a word the passage repeats
-// weighs as much as it does while reading. A word not in the word list counts
-// as not known.
-func (h *Handler) articleKnownWords(a reading.Article, p progress.Words) (articleWords, error) {
+// weighs as much as it does while reading. A word that neither the word list
+// nor the learner's textbooks have counts as not known.
+func (h *Handler) articleKnownWords(a reading.Article, index learnerIndex, p progress.Words) (articleWords, error) {
 	var b strings.Builder
 	for _, sentence := range a.Sentences {
 		b.WriteString(domain.PlainSegments(sentence))
@@ -80,11 +81,20 @@ func (h *Handler) articleKnownWords(a reading.Article, p progress.Words) (articl
 	var v articleWords
 	seen := map[string]bool{}
 	for _, lemma := range lemmas {
-		if lemma.Proper {
+		if lemma.Proper || slices.Contains(a.Names, lemma.Surface) {
 			continue
 		}
 		v.Words++
-		word, state := pickMatch(h.catalogMatches(lemma), p)
+		matches := index.matches(lemma)
+		if len(matches) == 0 {
+			// Which homophone the text means is a guess, good enough to count
+			// one the learner knows but not to queue one.
+			if slices.ContainsFunc(index.homophones(lemma), func(w domain.Word) bool { return p.IsLearned(w.ItemKey()) }) {
+				v.Known++
+			}
+			continue
+		}
+		word, state := pickMatch(matches, p)
 		key := word.ItemKey()
 		if p.IsLearned(key) {
 			v.Known++
@@ -110,11 +120,8 @@ func (h *Handler) articleKnownWords(a reading.Article, p progress.Words) (articl
 
 // pickMatch chooses the entry that stands for a word of the text when several
 // share its spelling (私: わたし, わたくし): the one the learner is furthest
-// with, else the easiest. State is empty when nothing matches.
+// with, else the easiest.
 func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, readingWordState) {
-	if len(matches) == 0 {
-		return domain.Word{}, ""
-	}
 	rank := func(w domain.Word) int {
 		key := w.ItemKey()
 		switch {
@@ -143,7 +150,7 @@ type readablePassageView struct {
 
 // readablePassages lists the built-in N5 passages readable now, easiest first.
 // The app leaves out the ones marked as read, which only the device knows.
-func (h *Handler) readablePassages(ctx context.Context, p progress.Words) []readablePassageView {
+func (h *Handler) readablePassages(ctx context.Context, userID int64, p progress.Words) []readablePassageView {
 	// Splitting the passages into words loads the dictionary, so a learner who
 	// cannot know enough words yet is spared it.
 	learned := len(p.Learned)
@@ -160,9 +167,10 @@ func (h *Handler) readablePassages(ctx context.Context, p progress.Words) []read
 		slog.WarnContext(ctx, "failed to load the N5 passages for home", "error", err)
 		return nil
 	}
+	index := h.learnerIndex(ctx, userID)
 	var out []readablePassageView
 	for _, a := range feed.Articles {
-		v, err := h.articleKnownWords(a, p)
+		v, err := h.articleKnownWords(a, index, p)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to measure a passage's known words", "article", a.ID, "error", err)
 			return nil
@@ -195,13 +203,14 @@ func (h *Handler) handleReadingLearnNext(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
+	index := h.learnerIndex(ctx, userID)
 	measure := func() (articleWords, bool) {
 		p, ok := h.loadWordProgress(ctx, userID)
 		if !ok {
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return articleWords{}, false
 		}
-		v, err := h.articleKnownWords(article, p)
+		v, err := h.articleKnownWords(article, index, p)
 		if err != nil {
 			slog.ErrorContext(ctx, "failed to find an article's words", "article", article.ID, "error", err)
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

@@ -19,7 +19,7 @@ binary with the web frontend embedded and a single SQLite file for progress.
   home page and the drills keep to the lesson you are on.
 - **Asks just before you forget.** Every word, sentence, kanji and grammar point is
   an FSRS card of its own.
-- **Works before you add anything.** Kana, about 200 beginner words, about 100 N5
+- **Works before you add anything.** Kana, about 350 beginner words, about 100 N5
   kanji and 12 graded passages are built in. A Data Pack built from open data adds
   N5 to N1 vocabulary and more drills.
 - **AI only with your own key.** Role-play, voice chat and explanations need your

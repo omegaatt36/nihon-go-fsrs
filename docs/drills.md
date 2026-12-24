@@ -9,7 +9,7 @@ word and hearing it are two things to learn.
 | Drill | What it asks | What it needs |
 |---|---|---|
 | Kana | Romaji to kana and back, a sound to its kana, or kana written by hand | Built in |
-| Vocabulary | Kanji, reading, meaning and sound, in [six directions](#vocabulary-directions) | About 200 built-in words, more from a *Data Pack* |
+| Vocabulary | Kanji, reading, meaning and sound, in [six directions](#vocabulary-directions) | About 350 built-in words, more from a *Data Pack* |
 | Verbs | The ます, て, た, ない, potential, volitional, ば, passive and causative forms | The loaded verbs |
 | Adjectives | Negative, past, past negative, て, adverbial and conditional forms of い and な adjectives | The loaded adjectives |
 | Numbers & Counters | A written number to its reading, such as `3本` to `さんぼん` | Built in |

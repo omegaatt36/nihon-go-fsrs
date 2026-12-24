@@ -222,6 +222,10 @@ func (w Word) HasKanji() bool {
 	return ok
 }
 
+// KanaOnly reports whether w is usually written in kana, so its entry has no
+// other spelling.
+func (w Word) KanaOnly() bool { return w.Kanji == "" || w.Kanji == w.Kana }
+
 // HasAudio reports whether w can serve the listening direction: Audio names an embedded clip.
 // Entries without a clip are excluded at the candidate-pool stage, because the prompt would be silent.
 func (w Word) HasAudio() bool {

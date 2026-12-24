@@ -1,9 +1,12 @@
 package webapp
 
 import (
+	"cmp"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -40,7 +43,8 @@ type readingWordsView struct {
 	Words []readingWordView
 }
 
-// handleReadingWords matches a sentence's content words to the JLPT catalog.
+// handleReadingWords matches a sentence's content words to the word list
+// and the learner's textbooks.
 // It runs the local dictionary only; nothing leaves the server.
 func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
@@ -60,9 +64,9 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 	}
 	known, knownOK := h.loadWordProgress(r.Context(), userID)
 	view := readingWordsView{Words: []readingWordView{}}
-	seen := map[string]bool{}
+	index, seen := h.learnerIndex(r.Context(), userID), map[string]bool{}
 	for _, lemma := range lemmas {
-		for _, word := range h.catalogMatches(lemma) {
+		for _, word := range index.matches(lemma) {
 			key := word.ItemKey()
 			if seen[key] {
 				continue
@@ -98,55 +102,48 @@ func wordState(p progress.Words, key string) readingWordState {
 	return readingWordNew
 }
 
-// readingCatalogIndex maps spellings to catalog positions. byKana only lists
-// kana readings that belong to a single entry, so a kana-written word never
-// gets the gloss of a homophone (かく could be 書く, 描く or 欠く).
+// readingCatalogIndex maps spellings and kana readings to word positions.
 type readingCatalogIndex struct {
 	words      []domain.Word
 	bySpelling map[string][]int
-	byKana     map[string]int
+	byKana     map[string][]int
 }
 
 func newReadingCatalogIndex(words []domain.Word) *readingCatalogIndex {
 	idx := &readingCatalogIndex{
 		words:      words,
 		bySpelling: make(map[string][]int, len(words)),
-		byKana:     make(map[string]int, len(words)),
+		byKana:     make(map[string][]int, len(words)),
 	}
-	kanaCount := map[string]int{}
 	for i, w := range words {
 		for _, spelling := range append([]string{w.Kanji}, w.Alts...) {
 			if spelling != "" {
 				idx.bySpelling[spelling] = append(idx.bySpelling[spelling], i)
 			}
 		}
-		kanaCount[w.Kana]++
-		idx.byKana[w.Kana] = i
-	}
-	for kana, n := range kanaCount {
-		if n > 1 {
-			delete(idx.byKana, kana)
-		}
+		idx.byKana[w.Kana] = append(idx.byKana[w.Kana], i)
 	}
 	return idx
 }
 
-// catalogMatches finds the catalog entries for one lemma. A spelling shared by
-// several readings (角: かど, かく, つの; 行く: いく, ゆく) is narrowed by the
-// sentence's own reading when that leaves at least one entry.
-func (h *Handler) catalogMatches(lemma reading.Lemma) []domain.Word {
-	idx := h.readingIdx
-	if idx == nil {
-		return nil
+func (idx *readingCatalogIndex) at(positions []int) []domain.Word {
+	words := make([]domain.Word, 0, len(positions))
+	for _, i := range positions {
+		words = append(words, idx.words[i])
 	}
+	return words
+}
+
+// matches finds the entries for one lemma. A spelling shared by several
+// readings (角: かど, かく, つの; 行く: いく, ゆく) is narrowed by the
+// sentence's own reading when that leaves at least one entry. A word written
+// in kana that several entries share matches none, so it never gets the gloss
+// of a homophone (かく could be 書く, 描く or 欠く); see homophones.
+func (idx *readingCatalogIndex) matches(lemma reading.Lemma) []domain.Word {
 	for _, spelling := range []string{lemma.Base, lemma.Surface} {
-		hits := idx.bySpelling[spelling]
-		if len(hits) == 0 {
+		words := idx.at(idx.bySpelling[spelling])
+		if len(words) == 0 {
 			continue
-		}
-		words := make([]domain.Word, 0, len(hits))
-		for _, i := range hits {
-			words = append(words, idx.words[i])
 		}
 		if len(words) > 1 && lemma.Reading != "" {
 			var narrowed []domain.Word
@@ -161,11 +158,53 @@ func (h *Handler) catalogMatches(lemma reading.Lemma) []domain.Word {
 		}
 		return words
 	}
+	if words := idx.byKana[lemma.Base]; len(words) == 1 && isKanaOnly(lemma.Base) {
+		return idx.at(words)
+	}
+	return nil
+}
+
+// homophones returns the easiest entries a lemma written in kana could be,
+// such as 在る and 有る for ある. A harder one (或る) is left out, since a
+// learner's text rarely means it.
+func (idx *readingCatalogIndex) homophones(lemma reading.Lemma) []domain.Word {
 	if !isKanaOnly(lemma.Base) {
 		return nil
 	}
-	if i, ok := idx.byKana[lemma.Base]; ok {
-		return []domain.Word{idx.words[i]}
+	words := idx.at(idx.byKana[lemma.Base])
+	if len(words) == 0 {
+		return nil
+	}
+	// N5 is the easiest level, so the greatest name.
+	easiest := slices.MaxFunc(words, func(a, b domain.Word) int { return cmp.Compare(a.Level, b.Level) }).Level
+	return slices.DeleteFunc(words, func(w domain.Word) bool { return w.Level != easiest })
+}
+
+// learnerIndex looks words up in the word list first, then among the words
+// only the learner's textbooks have.
+type learnerIndex []*readingCatalogIndex
+
+func (h *Handler) learnerIndex(ctx context.Context, userID int64) learnerIndex {
+	index := learnerIndex{h.readingIdx}
+	if own := h.ownWords(ctx, userID); len(own) > 0 {
+		index = append(index, newReadingCatalogIndex(own))
+	}
+	return index
+}
+
+func (x learnerIndex) matches(lemma reading.Lemma) []domain.Word {
+	return x.first(lemma, (*readingCatalogIndex).matches)
+}
+
+func (x learnerIndex) homophones(lemma reading.Lemma) []domain.Word {
+	return x.first(lemma, (*readingCatalogIndex).homophones)
+}
+
+func (x learnerIndex) first(lemma reading.Lemma, find func(*readingCatalogIndex, reading.Lemma) []domain.Word) []domain.Word {
+	for _, idx := range x {
+		if words := find(idx, lemma); len(words) > 0 {
+			return words
+		}
 	}
 	return nil
 }

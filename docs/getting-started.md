@@ -66,7 +66,7 @@ task run-web-clean                           # start again with an empty databas
 With no extra files the app serves:
 
 - the kana tables, with handwriting practice and browser speech synthesis;
-- about 200 beginner words and about 100 N5 kanji written for this project;
+- about 350 beginner words and about 100 N5 kanji written for this project;
 - verb and adjective conjugation over those words, and numbers and counters;
 - 34 N5 grammar points (they need a Data Pack's example sentences to be drilled);
 - 12 original graded reading passages, and the Global Voices 日本語 feed;
