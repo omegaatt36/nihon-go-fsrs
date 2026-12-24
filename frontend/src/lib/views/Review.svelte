@@ -5,7 +5,7 @@
   import { app } from '../controller.svelte';
   import { localizedReviewLabel } from '../i18n';
   import type { MessageKey } from '../i18n';
-  import type { RecurringMistake, ReviewCorrection, ReviewData } from '../models';
+  import type { RecurringMistake, RestingCard, ReviewCorrection, ReviewData } from '../models';
 
   let { data }: { data: ReviewData } = $props();
 
@@ -24,6 +24,18 @@
       return app.t('review.recurring.form.title', { kind: app.kindTitle(r.Kind), form: forms?.[r.Detail ?? ''] ?? r.Detail ?? '' });
     }
     return app.t(`review.recurring.${r.Pattern}.title` as MessageKey);
+  }
+  const resting = $derived(data.Resting ?? []);
+  let woken = $state(false);
+  // Two cards of one word differ only in what they ask.
+  function restingKind(card: RestingCard): string {
+    const { labels } = app;
+    const how = { vocab: labels.vdir, kanji: labels.kdir, adjective: labels.adjform, verb: labels.vbform }[card.Kind as string]?.[card.Direction];
+    return how ? `${app.kindTitle(card.Kind)} · ${how}` : app.kindTitle(card.Kind);
+  }
+  function backOn(day: string): string {
+    const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+    return new Date(year, month - 1, date).toLocaleDateString(app.locale, { month: 'numeric', day: 'numeric' });
   }
   const active = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) > 0));
   const empty = $derived(data.Sections.filter((section) => (section.Entries?.length ?? 0) === 0));
@@ -73,6 +85,8 @@
 {#if error}<p class="notice bad" role="alert">{error}</p>{/if}
 {#if added}<p class="notice good" role="status">{app.t('review.suggestion.added')}</p>{/if}
 
+{#if woken}<p class="notice good" role="status">{app.t('review.resting.ended')}</p>{/if}
+
 {#if suggestions.length > 0}
   <section class="card">
     <h3>{app.t('review.suggestions')}</h3>
@@ -88,6 +102,24 @@
           <div class="review-correction-actions">
             <button class="btn" disabled={app.pending || answering || !!removing} onclick={() => answer(s.ID, true)}>{app.t('review.suggestion.add')}</button>
             <button class="btn ghost" disabled={app.pending || answering || !!removing} onclick={() => answer(s.ID, false)}>{app.t('review.suggestion.dismiss')}</button>
+          </div>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+{#if resting.length > 0}
+  <section class="card">
+    <h3>{app.t('review.resting')}</h3>
+    <p class="hint small">{app.t('review.resting.hint')}</p>
+    <ul class="review-corrections">
+      {#each resting as card (JSON.stringify([card.Kind, card.Direction, card.Key]))}
+        <li>
+          <p class="review-correction-ja" lang={app.targetLang}>{localizedReviewLabel(card.Label, app.locale)}</p>
+          <p class="muted small">{restingKind(card)} · {app.t('review.resting.back', { date: backOn(card.BackOn), count: card.Wrong })}</p>
+          <div class="review-correction-actions">
+            <button class="btn" disabled={app.pending || answering || !!removing} onclick={async () => { woken = await app.endRest(card); }}>{app.t('review.resting.end')}</button>
           </div>
         </li>
       {/each}

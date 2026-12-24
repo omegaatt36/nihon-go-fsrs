@@ -79,6 +79,9 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 		if err := queries.UpsertProgress(ctx, upsertParams(next)); err != nil {
 			return fmt.Errorf("sqlite: save answer progress: %w", err)
 		}
+		if err := saveRest(ctx, tx, next); err != nil {
+			return err
+		}
 	}
 	var previous any
 	if scheduled && !isNew && !prev.LastSeen.IsZero() {

@@ -113,9 +113,18 @@ func (m mistakes) round(resolves askableFunc, marks map[string]string) ([]practi
 	return out, nil
 }
 
-// mistakeRound is the learner's practice round over m.
+// mistakeRound is the learner's practice round over m. Resting cards stay out,
+// or the round would keep asking the very cards that need the break.
 func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) ([]practice.DueItem, error) {
-	return m.round(h.itemResolver(ctx, userID, nil), h.scheduler.MarksFor(ctx, userID))
+	items, err := m.round(h.itemResolver(ctx, userID, nil), h.scheduler.MarksFor(ctx, userID))
+	if err != nil {
+		return nil, err
+	}
+	resting, err := h.scheduler.RestingCards(ctx, userID, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("load resting cards: %w", err)
+	}
+	return withoutResting(items, resting), nil
 }
 
 // handleMistakesQuiz serves the next unanswered question of a notebook round.

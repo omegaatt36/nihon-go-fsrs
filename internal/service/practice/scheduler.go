@@ -31,6 +31,14 @@ var japanesePolicy = study.Policy{
 	},
 	RolloutDailyStarts: 10,
 	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},
+	Rest: study.RestRule{
+		MissedDays: 5,
+		Window:     30 * 24 * time.Hour,
+		For:        14 * 24 * time.Hour,
+		// Every word needs the kana, and in shadowing "again" is the learner's
+		// own verdict on their voice.
+		Never: map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemShadow: true},
+	},
 }
 
 // Scheduler picks which item to quiz next with the core scheduler and the
@@ -221,6 +229,23 @@ func (s *Scheduler) MostMissed(ctx context.Context, userID int64, kind study.Ite
 		return nil, nil
 	}
 	return s.repo.MostMissed(ctx, userID, kind, limit)
+}
+
+// RestingCards returns the cards resting after too many missed days, the ones
+// that come back first leading. A nil Scheduler returns nil and no error.
+func (s *Scheduler) RestingCards(ctx context.Context, userID int64, now time.Time) ([]study.Progress, error) {
+	if s == nil || s.repo == nil {
+		return nil, nil
+	}
+	return s.repo.RestingCards(ctx, userID, now)
+}
+
+// EndRest makes a resting card due now and reports whether it was resting.
+func (s *Scheduler) EndRest(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string, now time.Time) (bool, error) {
+	if s == nil || s.repo == nil {
+		return false, fmt.Errorf("scheduler: end rest without repository")
+	}
+	return s.repo.EndRest(ctx, userID, kind, direction, itemKey, now)
 }
 
 // DueCounts returns, per drill kind, its due-today count for the home cards.

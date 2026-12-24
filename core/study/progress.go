@@ -90,6 +90,10 @@ type Progress struct {
 	Correct        int
 	Wrong          int
 	LastSeen       time.Time
+	// RestedUntil is when the card's latest rest ends or ended (see RestRule);
+	// zero when it never rested. Only CardStore.Get and RestStore fill it, and
+	// a write with a zero value leaves the stored one alone.
+	RestedUntil time.Time
 }
 
 // ProgressStats is an aggregate summary for one learner and item kind.
@@ -198,6 +202,8 @@ func advanceRated(p Progress, rating fsrs.Rating, now time.Time) (Progress, erro
 }
 
 // Forget resets p to a never-answered item, as if the learner had forgotten it.
+// Its rest ends too, and the misses before now no longer count toward one.
 func Forget(p Progress, now time.Time) Progress {
+	p.RestedUntil = now
 	return p.withCard(p.card().Reset(now))
 }

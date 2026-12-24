@@ -102,6 +102,18 @@ func (s *stubProgressRepository) LearnedKeysIn(context.Context, int64, study.Ite
 	return s.learnedIn, s.learnedInErr
 }
 
+func (s *stubProgressRepository) MissesSince(context.Context, int64, study.ItemKind, string, string, time.Time) ([]time.Time, error) {
+	return nil, nil
+}
+
+func (s *stubProgressRepository) RestingCards(context.Context, int64, time.Time) ([]study.Progress, error) {
+	return nil, nil
+}
+
+func (s *stubProgressRepository) EndRest(context.Context, int64, study.ItemKind, string, string, time.Time) (bool, error) {
+	return false, nil
+}
+
 func (s *stubProgressRepository) DueCounts(context.Context, int64, time.Time) (map[study.ItemKind]int, error) {
 	return s.dueCounts, s.dueCountsErr
 }

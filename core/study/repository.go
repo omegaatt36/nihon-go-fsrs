@@ -153,6 +153,21 @@ type AnswerHistory interface {
 	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]AnswerRecord, error)
 }
 
+// RestStore reads the misses behind a rest and lets an app show and end rests.
+// A Scheduler whose store implements it applies the policy's RestRule.
+type RestStore interface {
+	// MissesSince returns when the learner answered the card wrong after since.
+	MissesSince(ctx context.Context, userID int64, kind ItemKind, direction, itemKey string, since time.Time) ([]time.Time, error)
+
+	// RestingCards returns the cards whose rest ends after now, the ones that
+	// come back first leading.
+	RestingCards(ctx context.Context, userID int64, now time.Time) ([]Progress, error)
+
+	// EndRest makes a resting card due now. It reports false when the card is
+	// not resting.
+	EndRest(ctx context.Context, userID int64, kind ItemKind, direction, itemKey string, now time.Time) (bool, error)
+}
+
 // ErrStaleProgress asks the scheduler to recompute an answer from the latest card.
 var ErrStaleProgress = errors.New("card changed during answer")
 

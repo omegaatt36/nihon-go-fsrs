@@ -66,6 +66,8 @@ type homeView struct {
 	ReadingAvailable bool
 	// Readable lists the built-in passages the learner can read now.
 	Readable []readablePassageView `json:",omitempty"`
+	// Resting counts the cards out of the queue after too many missed days.
+	Resting int `json:",omitempty"`
 	// CoursesAvailable gates the 我的課本 entry.
 	CoursesAvailable bool
 	// MockAvailable gates the mock test entry.
@@ -185,6 +187,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, domain.AIRolePlay),
 		ReadingAvailable:   len(h.reading.Sources()) > 0,
 		Readable:           h.readablePassages(r.Context(), userID, progress),
+		Resting:            len(h.restingCards(r, userID, h.reviewKinds(), now)),
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.mockExams != nil,
 		Tracks:             tracks,

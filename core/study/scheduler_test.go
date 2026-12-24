@@ -471,6 +471,100 @@ func TestRecordAnswerSelfRatedKindUsesTheRating(t *testing.T) {
 	}
 }
 
+// restingStore keeps the misses a rest is decided on.
+type restingStore struct {
+	*stubSchedulerStore
+	misses []time.Time
+	err    error
+}
+
+func (s *restingStore) MissesSince(_ context.Context, _ int64, _ ItemKind, _, _ string, since time.Time) ([]time.Time, error) {
+	var out []time.Time
+	for _, at := range s.misses {
+		if at.After(since) {
+			out = append(out, at)
+		}
+	}
+	return out, s.err
+}
+
+func (s *restingStore) RestingCards(context.Context, int64, time.Time) ([]Progress, error) {
+	return nil, nil
+}
+
+func (s *restingStore) EndRest(context.Context, int64, ItemKind, string, string, time.Time) (bool, error) {
+	return false, nil
+}
+
+func TestACardMissedOnManyDaysRests(t *testing.T) {
+	const day = 24 * time.Hour
+	rule := RestRule{MissedDays: 3, Window: 10 * day, For: 14 * day, Never: map[ItemKind]bool{ratedKind: true}}
+	daysAgo := func(days ...int) []time.Time {
+		var out []time.Time
+		for _, d := range days {
+			out = append(out, testNow.Add(-time.Duration(d)*day))
+		}
+		return out
+	}
+	rested := testNow.Add(14 * day)
+	tests := []struct {
+		name    string
+		kind    ItemKind
+		misses  []time.Time
+		readErr error
+		// restedUntil is the card's rest before the answer.
+		restedUntil time.Time
+		// want is when the card is due again after a rest; zero for no rest.
+		want time.Time
+	}{
+		{name: "missed on the third day", kind: plainKind, misses: daysAgo(2, 1), want: rested},
+		{name: "several misses in one day are one day", kind: plainKind, misses: daysAgo(1, 1, 1)},
+		{name: "misses before the window", kind: plainKind, misses: daysAgo(20, 1)},
+		{name: "misses before the last rest", kind: plainKind, misses: daysAgo(6, 5, 1), restedUntil: testNow.Add(-2 * day)},
+		{name: "practice during a rest keeps its end", kind: plainKind, restedUntil: testNow.Add(3 * day), want: testNow.Add(3 * day)},
+		{name: "a kind that never rests", kind: ratedKind, misses: daysAgo(3, 2, 1)},
+		{name: "unreadable misses", kind: plainKind, misses: daysAgo(3, 2, 1), readErr: errors.New("boom")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &restingStore{stubSchedulerStore: newStubSchedulerStore(), misses: tt.misses, err: tt.readErr}
+			id := cardID{1, tt.kind, "forward", "item"}
+			store.cards[id] = Progress{UserID: 1, ItemKind: tt.kind, Direction: "forward", ItemKey: "item", RestedUntil: tt.restedUntil}
+			s := NewScheduler(store, Policy{Rest: rule})
+			if err := s.RecordAnswer(t.Context(), 1, tt.kind, "forward", "item", false, InputChoice, testNow, AnswerAttempt{}); err != nil {
+				t.Fatal(err)
+			}
+			got := store.cards[id]
+			if got.Wrong != 1 {
+				t.Errorf("wrong = %d, want the miss recorded", got.Wrong)
+			}
+			if tt.want.IsZero() {
+				if got.RestedUntil.After(testNow) || got.DueAt.After(testNow.Add(day)) {
+					t.Errorf("card rests until %v, due %v; want it back soon", got.RestedUntil, got.DueAt)
+				}
+				return
+			}
+			if !got.RestedUntil.Equal(tt.want) || !got.DueAt.Equal(tt.want) {
+				t.Errorf("card rests until %v, due %v; want both %v", got.RestedUntil, got.DueAt, tt.want)
+			}
+		})
+	}
+}
+
+func TestARightAnswerDuringARestKeepsItsEnd(t *testing.T) {
+	store := &restingStore{stubSchedulerStore: newStubSchedulerStore()}
+	id := cardID{1, plainKind, "forward", "item"}
+	until := testNow.Add(3 * 24 * time.Hour)
+	store.cards[id] = Progress{UserID: 1, ItemKind: plainKind, Direction: "forward", ItemKey: "item", RestedUntil: until, DueAt: until}
+	s := NewScheduler(store, Policy{Rest: RestRule{MissedDays: 3, Window: 10 * 24 * time.Hour, For: 14 * 24 * time.Hour}})
+	if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "item", true, InputChoice, testNow, AnswerAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.cards[id]; !got.RestedUntil.Equal(until) || !got.DueAt.Equal(until) {
+		t.Errorf("card rests until %v, due %v; want both still %v", got.RestedUntil, got.DueAt, until)
+	}
+}
+
 func TestParseTimezoneRefusesTheServerZone(t *testing.T) {
 	for _, name := range []string{"", "Local", "Nowhere/City"} {
 		if _, err := ParseTimezone(name); err == nil {

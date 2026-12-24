@@ -357,3 +357,11 @@ CREATE TABLE IF NOT EXISTS own_texts (
     created_at TEXT    NOT NULL  -- RFC3339 UTC
 );
 CREATE INDEX IF NOT EXISTS own_texts_user ON own_texts(user_id);
+CREATE TABLE IF NOT EXISTS card_rests (
+    user_id INTEGER NOT NULL,
+    item_kind TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    rested_until TEXT NOT NULL,
+    PRIMARY KEY (user_id, item_kind, item_key, direction)
+) WITHOUT ROWID;

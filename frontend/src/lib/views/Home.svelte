@@ -214,6 +214,11 @@
         <Icon name="check" />{app.t('home.readable', { title: readable.Title })}<Icon name="next" />
       </button>
     {/if}
+    {#if data.Resting}
+      <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/review')}>
+        <Icon name="target" />{app.t('home.resting', { count: data.Resting })}<Icon name="next" />
+      </button>
+    {/if}
     {#if data.ReadingAvailable}
       <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/reading')}>
         <Icon name="reading" />{app.t('home.tools.reading')}<Icon name="next" />
