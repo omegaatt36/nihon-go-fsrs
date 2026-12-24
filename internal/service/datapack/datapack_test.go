@@ -19,8 +19,8 @@ func TestLoadEmptyDirReturnsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(\"\"): %v", err)
 	}
-	if len(loaded.Catalog.Words) != len(domain.StarterWords) {
-		t.Errorf("len(Words) = %d, want %d", len(loaded.Catalog.Words), len(domain.StarterWords))
+	if len(loaded.Catalog.Words) != len(domain.BuiltinWords()) {
+		t.Errorf("len(Words) = %d, want %d", len(loaded.Catalog.Words), len(domain.BuiltinWords()))
 	}
 	if len(loaded.Catalog.Particles) != 0 || len(loaded.Catalog.Cloze) != 0 || len(loaded.Catalog.KanaAudio) != 0 {
 		t.Errorf("unexpected non-default data: particles=%d cloze=%d kanaAudio=%d",

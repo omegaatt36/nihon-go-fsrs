@@ -542,7 +542,12 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 			}
 		}
 	}
-	words := domain.OwnWords(courses)
+	// A word the list gained after the textbook was imported is no longer the
+	// learner's own; keeping it would drill it twice.
+	words := slices.DeleteFunc(domain.OwnWords(courses), func(w domain.Word) bool {
+		_, listed := h.catalog.FindWord(w.ItemKey())
+		return listed
+	})
 	for i := range words {
 		if entry, ok := entryByKey[words[i].ItemKey()]; ok {
 			words[i].Audio, words[i].PitchDemoAudio, words[i].PitchDemoText = h.catalog.CourseEntryAudio(entry)

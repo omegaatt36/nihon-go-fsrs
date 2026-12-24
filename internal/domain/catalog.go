@@ -183,7 +183,7 @@ func (c *Catalog) KanjiExamples(char string) []Word {
 // DefaultCatalog returns the built-in starter catalog with no external data
 // pack loaded.
 func DefaultCatalog() *Catalog {
-	return NewCatalog(StarterWords, nil, nil, nil, nil)
+	return NewCatalog(BuiltinWords(), nil, nil, nil, nil)
 }
 
 // VocabIndex returns the precomputed index over Catalog.Words, or nil when c is nil.

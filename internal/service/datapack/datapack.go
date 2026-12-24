@@ -61,7 +61,7 @@ func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
 	audioDir = strings.TrimSpace(audioDir)
 
 	var files []string
-	words := domain.StarterWords
+	words := domain.BuiltinWords()
 	var particles []domain.ParticleSentence
 	var cloze []domain.ClozeSentence
 	var kanaAudio map[string]string
@@ -94,7 +94,7 @@ func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
 		if ok, err := read("words.json", &extWords); err != nil {
 			return nil, err
 		} else if ok {
-			words = domain.MergeVocabulary(extWords, domain.StarterWords)
+			words = domain.WithBuiltinWords(extWords)
 		}
 
 		if _, err := read("particles.json", &particles); err != nil {

@@ -86,8 +86,8 @@ func TestReadingWordsSkipsAmbiguousKana(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.lemma.Base, func(t *testing.T) {
-			if got := h.catalogMatches(tc.lemma); len(got) != tc.want {
-				t.Fatalf("catalogMatches(%q) = %+v, want %d entries", tc.lemma.Base, got, tc.want)
+			if got := h.readingIdx.matches(tc.lemma); len(got) != tc.want {
+				t.Fatalf("matches(%q) = %+v, want %d entries", tc.lemma.Base, got, tc.want)
 			}
 		})
 	}

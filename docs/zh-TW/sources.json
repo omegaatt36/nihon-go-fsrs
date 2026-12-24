@@ -4,7 +4,7 @@
     "run-the-container-image": "ee5e66597ee9",
     "build-from-source": "b69ae1000db8",
     "development-server": "ec6bfb91ddd9",
-    "what-you-get-out-of-the-box": "987097298b0e",
+    "what-you-get-out-of-the-box": "cb2a468f3b7a",
     "next-steps": "e76b8221bd91"
   },
   "first-day": {
@@ -70,7 +70,7 @@
   },
   "drills": {
     "drills": "17d1bc644c50",
-    "the-drills": "82722067bbb1",
+    "the-drills": "a05f988d6d7d",
     "a-question": "3a64a74b6740",
     "settings-of-a-drill": "c430db00e888",
     "vocabulary-directions": "eabb56793701",
@@ -82,9 +82,9 @@
   },
   "reading": {
     "reading-and-shadowing": "5cc4f293cdad",
-    "what-there-is-to-read": "d970b750ba94",
+    "what-there-is-to-read": "8765a1a90c2d",
     "reading-a-text": "5d098c4371c4",
-    "working-with-a-sentence": "35f3a9686856",
+    "working-with-a-sentence": "fa62a2610298",
     "shadowing": "1b116a487060"
   },
   "progress": {

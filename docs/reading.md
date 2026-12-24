@@ -13,8 +13,9 @@ Read something short, look up what you do not know, and say it aloud.
 
 The list says how much of each text you can already read: the share of its words
 you have mastered. From 90% it is marked as readable now. Names of people and
-places are left out, and a word outside the word list counts as not known. Home
-also shows the first N5 passage you can read now, until you mark it as done.
+places are left out, and a word that neither the word list nor your textbook has
+counts as not known. Home also shows the first N5 passage you can read now,
+until you mark it as done.
 
 ## Reading a text
 
@@ -31,10 +32,11 @@ also shows the first N5 passage you can read now, until you mark it as done.
 
 1. **Move** to the previous or next sentence, or mark the text as done.
 2. **Listen** at normal or slow speed, then **record** yourself and compare.
-3. **Look up its words.** The app finds the ones in its word list. Tap one for its
-   reading, examples and your progress. **Learn next** puts a word you have not
-   practised yet before your other new words, whichever level or lesson you are on.
-   It still counts toward the [daily limit](daily-plan.md).
+3. **Look up its words.** The app finds the ones in its word list and your
+   textbook. Tap one for its reading, examples and your progress. **Learn next**
+   puts a word you have not practised yet before your other new words, whichever
+   level or lesson you are on. It still counts toward the
+   [daily limit](daily-plan.md).
 
 **Words in this text** counts the words that are new to you in the whole text.
 One button puts all of them before your other new words, and another takes them
