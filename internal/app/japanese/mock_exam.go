@@ -1,11 +1,6 @@
-package webapp
+package japanese
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -91,46 +86,31 @@ type mockTicketItem struct {
 	Gloss     string `json:"g,omitempty"`
 }
 
-func newMockKey() []byte {
-	key := make([]byte, 32)
-	_, _ = rand.Read(key)
-	return key
+// mockExams builds and grades mock tests.
+type mockExams struct {
+	webpart.Host
+	builder *practice.MockExamBuilder
+	// tickets carry the answers, so a restart voids exams in progress.
+	tickets *webpart.Sealer
+	// drills link a missed question to its drill.
+	drills map[study.ItemKind]webpart.Drill
 }
 
-// sealMockTicket encrypts the ticket, so the page can neither read the
-// answers nor change them.
-func (h *Handler) sealMockTicket(t mockTicket) (string, error) {
-	payload, err := json.Marshal(t)
-	if err != nil {
-		return "", err
+func newMockExams(h webpart.Host, builder *practice.MockExamBuilder, drills []webpart.Drill) mockExams {
+	m := mockExams{Host: h, builder: builder, tickets: webpart.NewSealer("mock-exam"), drills: make(map[study.ItemKind]webpart.Drill, len(drills))}
+	for _, d := range drills {
+		m.drills[d.Kind] = d
 	}
-	aead, err := mockAEAD(h.mockKey)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(aead.Seal(nonce, nonce, payload, nil)), nil
+	return m
 }
 
-func (h *Handler) openMockTicket(token string, now time.Time) (mockTicket, bool) {
-	sealed, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return mockTicket{}, false
-	}
-	aead, err := mockAEAD(h.mockKey)
-	if err != nil || len(sealed) < aead.NonceSize() {
-		return mockTicket{}, false
-	}
-	nonce, body := sealed[:aead.NonceSize()], sealed[aead.NonceSize():]
-	payload, err := aead.Open(nil, nonce, body, nil)
-	if err != nil {
-		return mockTicket{}, false
-	}
+func (m mockExams) page() webpart.Page {
+	return webpart.Page{Name: "mock", Get: m.serve, Post: m.grade}
+}
+
+func (m mockExams) open(token string, now time.Time) (mockTicket, bool) {
 	var t mockTicket
-	if err := json.Unmarshal(payload, &t); err != nil {
+	if !m.tickets.Open(token, &t) {
 		return mockTicket{}, false
 	}
 	issued := time.Unix(t.Issued, 0)
@@ -140,41 +120,26 @@ func (h *Handler) openMockTicket(token string, now time.Time) (mockTicket, bool)
 	return t, true
 }
 
-func mockAEAD(key []byte) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(block)
-}
-
-func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAuth(w, r); !ok {
-		return
-	}
-	if h.mockExams == nil {
-		renderError(w, r, http.StatusNotFound, "not found")
-		return
-	}
+func (m mockExams) serve(w http.ResponseWriter, r *http.Request, _ int64) {
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	if !set.Valid() || set == domain.SetAllWords {
 		set = domain.SetN5
 	}
-	exam := h.mockExams.Build(set)
+	exam := m.builder.Build(set)
 	view, ticket := mockExamViews(exam, webpart.RequestLocale(r) == "en")
 	if len(ticket.Items) > 0 {
 		ticket.Issued = time.Now().Unix()
-		token, err := h.sealMockTicket(ticket)
+		token, err := m.tickets.Seal(ticket)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "failed to seal a mock test ticket", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
 		view.Token = token
 	}
-	if err := h.render(w, r, "mock", view); err != nil {
+	if err := m.Render(w, r, "mock", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render a mock test", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
@@ -207,30 +172,27 @@ func mockExamViews(exam practice.MockExam, english bool) (mockExamView, mockTick
 	return view, ticket
 }
 
-func (h *Handler) handleMockGrade(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAuth(w, r); !ok {
-		return
-	}
+func (m mockExams) grade(w http.ResponseWriter, r *http.Request, _ int64) {
 	if err := r.ParseForm(); err != nil {
-		renderError(w, r, http.StatusBadRequest, "bad request")
+		webpart.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
-	ticket, ok := h.openMockTicket(r.PostForm.Get("token"), time.Now())
+	ticket, ok := m.open(r.PostForm.Get("token"), time.Now())
 	if !ok || len(ticket.Items) == 0 {
-		renderUserError(w, r, http.StatusConflict, localeText(r, "This mock test has expired. Please start a new one.", "這份模擬考已經失效，請重新開始一份。"))
+		webpart.RenderUserError(w, r, http.StatusConflict, webpart.LocaleText(r, "This mock test has expired. Please start a new one.", "這份模擬考已經失效，請重新開始一份。"))
 		return
 	}
 	choices := r.PostForm["choice"]
 	seconds, _ := strconv.Atoi(r.PostForm.Get("seconds"))
-	if err := h.render(w, r, "mock_result", h.gradeMock(ticket, choices, seconds)); err != nil {
+	if err := m.Render(w, r, "mock_result", m.score(ticket, choices, seconds)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render a mock test result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-// gradeMock scores choices against the ticket. A missing or blank choice
+// score marks choices against the ticket. A missing or blank choice
 // counts as wrong, as an unanswered question does on the real test.
-func (h *Handler) gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
+func (m mockExams) score(t mockTicket, choices []string, seconds int) mockResultView {
 	result := mockResultView{Set: t.Set, Total: len(t.Items), Seconds: max(seconds, 0)}
 	for i, item := range t.Items {
 		choice := ""
@@ -250,7 +212,7 @@ func (h *Handler) gradeMock(t mockTicket, choices []string, seconds int) mockRes
 		result.Missed = append(result.Missed, mockMissView{
 			Section: item.Section, Prompt: item.Prompt, Choice: choice, Answer: item.Answer,
 			Spelling: item.Spelling, Reading: item.Reading, Gloss: item.Gloss,
-			RetryHref: h.drills[study.ItemKind(item.Kind)].RetryHref(item.Key, item.Direction, false),
+			RetryHref: m.drills[study.ItemKind(item.Kind)].RetryHref(item.Key, item.Direction, false),
 		})
 	}
 	return result

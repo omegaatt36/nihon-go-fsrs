@@ -120,11 +120,11 @@ func TestExplainRejectsTicketsItDidNotIssue(t *testing.T) {
 	h, _, usage := newExplainTestHandler(t, http.StatusOK, 5)
 	miss := missVerb(t, h, false)
 
-	otherUser, err := h.sealExplainTicket(explainTicket{UserID: 99, View: "verb_result", Issued: time.Now().Unix(), Result: []byte(`{}`)})
+	otherUser, err := h.explainTickets.Seal(explainTicket{UserID: 99, View: "verb_result", Issued: time.Now().Unix(), Result: []byte(`{}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	expired, err := h.sealExplainTicket(explainTicket{UserID: 0, View: "verb_result", Issued: time.Now().Add(-explainTicketTTL - time.Minute).Unix(), Result: []byte(`{}`)})
+	expired, err := h.explainTickets.Seal(explainTicket{UserID: 0, View: "verb_result", Issued: time.Now().Add(-explainTicketTTL - time.Minute).Unix(), Result: []byte(`{}`)})
 	if err != nil {
 		t.Fatal(err)
 	}

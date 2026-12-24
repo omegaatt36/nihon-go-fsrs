@@ -8,12 +8,7 @@ import (
 
 func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
-	case "/ui/", "/ui/home", "/ui/params", "/ui/preferences", "/ui/exam-plan", "/ui/grammar", "/ui/reminder", "/ui/quiz", "/ui/stats", "/ui/browse", "/ui/browse/item", "/ui/review", "/ui/summary", "/ui/reading", "/ui/courses", "/ui/course", "/ui/agents", "/ui/devices", "/ui/about":
-	case "/ui/mock":
-		if h.mockExams == nil {
-			http.NotFound(w, r)
-			return
-		}
+	case "/ui/", "/ui/home", "/ui/params", "/ui/preferences", "/ui/exam-plan", "/ui/reminder", "/ui/quiz", "/ui/stats", "/ui/browse", "/ui/browse/item", "/ui/review", "/ui/summary", "/ui/reading", "/ui/courses", "/ui/course", "/ui/agents", "/ui/devices", "/ui/about":
 	case "/ui/admin":
 		if h.adminID == 0 {
 			http.NotFound(w, r)
@@ -25,8 +20,10 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		http.NotFound(w, r)
-		return
+		if !h.hasPage(strings.TrimPrefix(r.URL.Path, "/ui/")) {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	entry, err := content.ReadFile("frontend/index.html")
 	if err != nil {

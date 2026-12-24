@@ -17,12 +17,29 @@ func RenderError(w http.ResponseWriter, _ *http.Request, status int, msg string)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
+// RenderUserError is RenderError with a message the app shows the learner as it
+// is.
+func RenderUserError(w http.ResponseWriter, _ *http.Request, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": msg, "user_facing": true})
+}
+
 // RequestLocale is the learner language the page is shown in.
 func RequestLocale(r *http.Request) string {
 	if r != nil && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Nihongo-Locale")), "en") {
 		return "en"
 	}
 	return "zh-TW"
+}
+
+// LocaleText picks the text for the language the page is shown in.
+func LocaleText(r *http.Request, en, zh string) string {
+	if RequestLocale(r) == "en" {
+		return en
+	}
+	return zh
 }
 
 // InputMode selects how the learner answers: multiple-choice or free-text typing.

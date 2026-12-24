@@ -1,8 +1,6 @@
 package webapp
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -21,10 +19,6 @@ const (
 	// result gets no explain button rather than a truncated one.
 	maxExplainResult = 12 << 10
 )
-
-// explainAAD binds a sealed ticket to this use, so no other sealed payload
-// opens as one.
-var explainAAD = []byte("explain-ticket")
 
 // explainTicket is a graded result the server sealed after a miss.
 type explainTicket struct {
@@ -46,7 +40,7 @@ func (h *Handler) renderAnswer(w http.ResponseWriter, r *http.Request, userID in
 	if err != nil || len(result) > maxExplainResult {
 		return h.render(w, r, name, view)
 	}
-	ticket, err := h.sealExplainTicket(explainTicket{UserID: userID, View: name, Issued: time.Now().Unix(), Result: result})
+	ticket, err := h.explainTickets.Seal(explainTicket{UserID: userID, View: name, Issued: time.Now().Unix(), Result: result})
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to seal explain ticket", "error", err)
 		return h.render(w, r, name, view)
@@ -59,38 +53,9 @@ func (h *Handler) renderAnswer(w http.ResponseWriter, r *http.Request, userID in
 	return h.render(w, r, name, fields)
 }
 
-func (h *Handler) sealExplainTicket(t explainTicket) (string, error) {
-	payload, err := json.Marshal(t)
-	if err != nil {
-		return "", fmt.Errorf("encode explain ticket: %w", err)
-	}
-	aead, err := mockAEAD(h.explainKey)
-	if err != nil {
-		return "", fmt.Errorf("explain cipher: %w", err)
-	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return "", fmt.Errorf("explain nonce: %w", err)
-	}
-	return base64.RawURLEncoding.EncodeToString(aead.Seal(nonce, nonce, payload, explainAAD)), nil
-}
-
 func (h *Handler) openExplainTicket(token string, now time.Time) (explainTicket, bool) {
-	sealed, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return explainTicket{}, false
-	}
-	aead, err := mockAEAD(h.explainKey)
-	if err != nil || len(sealed) < aead.NonceSize() {
-		return explainTicket{}, false
-	}
-	nonce, body := sealed[:aead.NonceSize()], sealed[aead.NonceSize():]
-	payload, err := aead.Open(nil, nonce, body, explainAAD)
-	if err != nil {
-		return explainTicket{}, false
-	}
 	var t explainTicket
-	if err := json.Unmarshal(payload, &t); err != nil {
+	if !h.explainTickets.Open(token, &t) {
 		return explainTicket{}, false
 	}
 	issued := time.Unix(t.Issued, 0)

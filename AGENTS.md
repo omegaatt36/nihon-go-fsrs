@@ -62,7 +62,7 @@ Pragmatic clean layering; dependency direction points inward only:
   reading feeds.
 - `bootstrap/` — shared `urfave/cli` entry point for `cmd/web` and `cmd/bot`.
 - `internal/app/webapp` — HTTP JSON API layer and embedded SvelteKit static frontend.
-- `internal/app/japanese` — asks and grades the drills only Japanese has. It
+- `internal/app/japanese` — the drills and pages only Japanese has. It
   reaches the web app only through `internal/app/webpart`, and the web app does
   not import it.
 - `internal/app/bot` — Telegram bot layer (start button, reminders, admin).

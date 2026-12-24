@@ -190,7 +190,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		Readable:           h.readablePassages(r.Context(), userID, progress),
 		Resting:            len(h.restingCards(r, userID, h.reviewKinds(), now)),
 		CoursesAvailable:   h.courses != nil,
-		MockAvailable:      h.mockExams != nil,
+		MockAvailable:      h.hasPage("mock"),
 		Tracks:             tracks,
 		DefaultTrack:       defaultTrack,
 	}); err != nil {

@@ -21,27 +21,22 @@ import (
 
 // Handler implements the Mini App HTTP routes.
 type Handler struct {
-	// mockExams is nil without a vocabulary quiz; mockKey signs exam tokens
-	// and is new at every start, so a restart voids exams in progress.
-	mockExams *practice.MockExamBuilder
-	mockKey   []byte
-	// explainKey seals explain tickets; like mockKey it is new at every start.
-	explainKey   []byte
-	scheduler    *practice.Scheduler
-	botToken     string
-	access       *access.Service
-	adminID      int64
-	devMode      bool
-	sessions     *SessionStore
-	cookieName   string
-	otp          *otp.Store
-	botSignIn    bool
-	external     *ExternalSignIn
-	identities   IdentityRepository
-	localUserID  int64
-	audio        *audioHandler
-	adminStatus  AdminReminderStatusSource
-	adminTrigger AdminReminderTrigger
+	explainTickets *webpart.Sealer
+	scheduler      *practice.Scheduler
+	botToken       string
+	access         *access.Service
+	adminID        int64
+	devMode        bool
+	sessions       *SessionStore
+	cookieName     string
+	otp            *otp.Store
+	botSignIn      bool
+	external       *ExternalSignIn
+	identities     IdentityRepository
+	localUserID    int64
+	audio          *audioHandler
+	adminStatus    AdminReminderStatusSource
+	adminTrigger   AdminReminderTrigger
 	// reminderSettings persists per-user reminder preferences; nil disables
 	// saving (GET still renders the defaults).
 	reminderSettings domain.ReminderSettingsStore
@@ -101,14 +96,14 @@ type Handler struct {
 	// wordLevels holds the word list's keys by JLPT level, for the pages that
 	// count progress through one; empty without a word list.
 	wordLevels map[domain.WordSet][]string
+	// pages are the study language's own.
+	pages []webpart.Page
 }
 
 // Params wires the Handler dependencies. Sessions and at least one drill are
 // required, which newHandler validates.
 type Params struct {
-	Metrics *observability.Metrics
-	// MockExams builds the mock tests; nil turns them off.
-	MockExams *practice.MockExamBuilder
+	Metrics   *observability.Metrics
 	Scheduler *practice.Scheduler
 	BotToken  string
 	Allowlist *Allowlist
@@ -265,9 +260,7 @@ func newHandler(p Params) (*Handler, error) {
 	}
 
 	h := &Handler{
-		mockExams:            p.MockExams,
-		mockKey:              newMockKey(),
-		explainKey:           newMockKey(),
+		explainTickets:       webpart.NewSealer("explain-ticket"),
 		scheduler:            p.Scheduler,
 		botToken:             p.BotToken,
 		access:               p.Access,
@@ -315,9 +308,9 @@ func newHandler(p Params) (*Handler, error) {
 	}
 	var parts webpart.Parts
 	if p.LanguageParts != nil {
-		parts = p.LanguageParts(drillHost{h})
+		parts = p.LanguageParts(languageHost{h})
 	}
-	h.wordLevels = parts.WordLevels
+	h.wordLevels, h.pages = parts.WordLevels, parts.Pages
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)

@@ -16,9 +16,21 @@ import (
 type Parts struct {
 	// Drills are the drills only this language has.
 	Drills []Drill
+	// Pages are the screens only this language has, besides its drills.
+	Pages []Page
 	// WordLevels holds the word list's item keys by JLPT level; empty leaves
 	// out the pages that count progress through a level.
 	WordLevels map[domain.WordSet][]string
+}
+
+// Page is one screen. The browser app opens it at /ui/<Name> and loads it from
+// /ui/api/<Name>, both of which exist only on a server that has the page.
+type Page struct {
+	Name string
+	// Get serves the page's data to a signed-in learner, and Post what they
+	// submit; Post is nil for a page that submits nothing.
+	Get  func(w http.ResponseWriter, r *http.Request, userID int64)
+	Post func(w http.ResponseWriter, r *http.Request, userID int64)
 }
 
 // Drill is the server side of one practice drill. It owns the drill's
