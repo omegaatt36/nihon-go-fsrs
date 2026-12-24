@@ -20,13 +20,6 @@ import (
 
 // Handler implements the Mini App HTTP routes.
 type Handler struct {
-	quiz          *practice.Quiz
-	wordQuiz      *practice.WordQuiz
-	verbQuiz      *practice.VerbQuiz
-	adjectiveQuiz *practice.AdjectiveQuiz
-	particleQuiz  *practice.ParticleQuiz
-	clozeQuiz     *practice.ClozeQuiz
-	kanjiQuiz     *practice.KanjiQuiz
 	// mockExams is nil without a vocabulary quiz; mockKey signs exam tokens
 	// and is new at every start, so a restart voids exams in progress.
 	mockExams *practice.MockExamBuilder
@@ -102,44 +95,23 @@ type Handler struct {
 	joinLimit  *ratelimit.Limiter
 	proxies    Proxies
 
-	// Pool-key caches are built once at boot; membership never changes, so reads need no lock.
-	// Vocab and verb keys are disjoint and share one set; particle keys overlap and keep their own.
-	kanaPoolKeys      map[domain.KanaSet][]string
-	vocabPoolKeys     map[domain.WordSet][]string
-	verbPoolKeys      map[domain.WordSet][]string
-	adjectivePoolKeys map[domain.WordSet][]string
-	particlePoolKeys  map[domain.WordSet][]string
-	clozePoolKeys     map[domain.WordSet][]string
-	// These index the built-in items of their drills for the drills' askable
-	// checks; pools never change after boot.
-	vocabKeys     map[string]struct{}
-	verbKeys      map[string]struct{}
-	adjectiveKeys map[string]struct{}
-	particleKeys  map[string]struct{}
-	clozeKeys     map[string]struct{}
-	kanjiKeys     map[string]struct{}
-	kanjiPoolKeys map[domain.WordSet][]string
+	// wordLevels holds the word list's keys by JLPT level, for the pages that
+	// count progress through one; empty without a word list.
+	wordLevels map[domain.WordSet][]string
 }
 
-var (
-	allKanaSets = []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetYoon, domain.SetGaikoku, domain.SetAll}
-	allWordSets = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
-)
+var allWordSets = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
 
 // Params wires the Handler dependencies. Drill fields are optional; a nil drill
 // disables that drill. Sessions is required and validated in newHandler.
 type Params struct {
-	Metrics       *observability.Metrics
-	Quiz          *practice.Quiz
-	WordQuiz      *practice.WordQuiz
-	VerbQuiz      *practice.VerbQuiz
-	AdjectiveQuiz *practice.AdjectiveQuiz
-	ParticleQuiz  *practice.ParticleQuiz
-	ClozeQuiz     *practice.ClozeQuiz
-	KanjiQuiz     *practice.KanjiQuiz
-	Scheduler     *practice.Scheduler
-	BotToken      string
-	Allowlist     *Allowlist
+	Metrics *observability.Metrics
+	// Quizzes ask the built-in drills over the catalog; a nil one leaves its
+	// drill out.
+	Quizzes   practice.Quizzes
+	Scheduler *practice.Scheduler
+	BotToken  string
+	Allowlist *Allowlist
 	// Access adds the admin's decisions about accounts and the requests to join
 	// to Allowlist, which it was built from; nil leaves Allowlist alone to say
 	// who gets in.
@@ -285,74 +257,26 @@ func newHandler(p Params) (*Handler, error) {
 	if p.Drills != nil {
 		drillKinds = p.Drills
 	}
-	offer, err := newDrillOffer(drillKinds, p.ChoiceDrills)
+	offer, err := newDrillOffer(p.Quizzes, drillKinds, p.ChoiceDrills)
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
-	kanaPoolKeys := make(map[domain.KanaSet][]string, len(allKanaSets))
-	if p.Quiz != nil {
-		for _, set := range allKanaSets {
-			kanaPoolKeys[set] = p.Quiz.PoolKeys(set)
-		}
-	}
-	vocabPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.WordQuiz != nil {
-		for _, set := range allWordSets {
-			vocabPoolKeys[set] = p.WordQuiz.PoolKeys(set)
-		}
-	}
-	verbPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.VerbQuiz != nil {
-		for _, set := range allWordSets {
-			verbPoolKeys[set] = p.VerbQuiz.PoolKeys(set)
-		}
-	}
-	adjectivePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.AdjectiveQuiz != nil {
-		for _, set := range allWordSets {
-			adjectivePoolKeys[set] = p.AdjectiveQuiz.PoolKeys(set)
-		}
-	}
-
-	particlePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.ParticleQuiz != nil {
-		for _, set := range allWordSets {
-			particlePoolKeys[set] = p.ParticleQuiz.PoolKeys(set)
-		}
-	}
-
-	clozePoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.ClozeQuiz != nil {
-		for _, set := range allWordSets {
-			clozePoolKeys[set] = p.ClozeQuiz.PoolKeys(set)
-		}
-	}
-
-	kanjiPoolKeys := make(map[domain.WordSet][]string, len(allWordSets))
-	if p.KanjiQuiz != nil {
-		for _, set := range allWordSets {
-			kanjiPoolKeys[set] = p.KanjiQuiz.PoolKeys(set)
-		}
-	}
-
 	cat := p.Catalog
 	if cat == nil {
 		cat = domain.DefaultCatalog()
 	}
 
 	var mockExams *practice.MockExamBuilder
-	if p.WordQuiz != nil {
-		mockExams = practice.NewMockExamBuilder(p.WordQuiz, p.ClozeQuiz, p.ParticleQuiz, cat.Kanji)
+	wordLevels := make(map[domain.WordSet][]string, len(allWordSets))
+	if words := p.Quizzes.Word; words != nil {
+		mockExams = practice.NewMockExamBuilder(words, p.Quizzes.Cloze, p.Quizzes.Particle, cat.Kanji)
+		for _, set := range allWordSets {
+			wordLevels[set] = words.PoolKeys(set)
+		}
 	}
 
 	h := &Handler{
-		quiz:                 p.Quiz,
-		wordQuiz:             p.WordQuiz,
-		verbQuiz:             p.VerbQuiz,
-		adjectiveQuiz:        p.AdjectiveQuiz,
-		particleQuiz:         p.ParticleQuiz,
-		clozeQuiz:            p.ClozeQuiz,
-		kanjiQuiz:            p.KanjiQuiz,
+		wordLevels:           wordLevels,
 		mockExams:            mockExams,
 		mockKey:              newMockKey(),
 		explainKey:           newMockKey(),
@@ -402,19 +326,6 @@ func newHandler(p Params) (*Handler, error) {
 		guestLimit:           ratelimit.New(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),
 		proxies:              p.Proxies,
-		kanaPoolKeys:         kanaPoolKeys,
-		vocabPoolKeys:        vocabPoolKeys,
-		verbPoolKeys:         verbPoolKeys,
-		adjectivePoolKeys:    adjectivePoolKeys,
-		particlePoolKeys:     particlePoolKeys,
-		clozePoolKeys:        clozePoolKeys,
-		vocabKeys:            keySet(vocabPoolKeys[domain.SetAllWords]),
-		verbKeys:             keySet(verbPoolKeys[domain.SetAllWords]),
-		adjectiveKeys:        keySet(adjectivePoolKeys[domain.SetAllWords]),
-		particleKeys:         keySet(particlePoolKeys[domain.SetAllWords]),
-		clozeKeys:            keySet(clozePoolKeys[domain.SetAllWords]),
-		kanjiKeys:            keySet(kanjiPoolKeys[domain.SetAllWords]),
-		kanjiPoolKeys:        kanjiPoolKeys,
 	}
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions

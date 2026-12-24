@@ -27,7 +27,7 @@ func TestHomeTracksOfferN5AndN4(t *testing.T) {
 		t.Errorf("DefaultTrack = %q, want n5", home.DefaultTrack)
 	}
 	n5 := home.Tracks[0]
-	if n5.Words == nil || n5.Words.Total != len(h.vocabPoolKeys[domain.SetN5]) || n5.Short != "N5" || n5.Title != "N5 單字" {
+	if n5.Words == nil || n5.Words.Total != len(h.wordLevels[domain.SetN5]) || n5.Short != "N5" || n5.Title != "N5 單字" {
 		t.Errorf("n5 track = %+v", n5)
 	}
 }
@@ -40,7 +40,7 @@ func TestHomeTracksHiddenWithoutDB(t *testing.T) {
 
 func TestHomeTracksDefaultFollowsWordPath(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	for _, key := range h.vocabPoolKeys[domain.SetN5] {
+	for _, key := range h.wordLevels[domain.SetN5] {
 		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
 	}
 	if got := getHome(t, h).DefaultTrack; got != "n4" {
@@ -51,7 +51,7 @@ func TestHomeTracksDefaultFollowsWordPath(t *testing.T) {
 func TestHomeTracksAddLaterLevelOnceReached(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	for _, set := range []domain.WordSet{domain.SetN5, domain.SetN4} {
-		for _, key := range h.vocabPoolKeys[set] {
+		for _, key := range h.wordLevels[set] {
 			seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
 		}
 	}

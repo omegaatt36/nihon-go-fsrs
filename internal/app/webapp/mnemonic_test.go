@@ -47,10 +47,7 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	quizzes := practice.BuildQuizzes(cat)
 	usage := newFakeAIUsage()
 	h, err := newHandler(Params{
-		Quiz:          quizzes.Kana,
-		WordQuiz:      quizzes.Word,
-		VerbQuiz:      quizzes.Verb,
-		AdjectiveQuiz: quizzes.Adjective,
+		Quizzes:       practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Verb: quizzes.Verb, Adjective: quizzes.Adjective},
 		Scheduler:     practice.NewScheduler(store),
 		Catalog:       cat,
 		Allowlist:     NewAllowlist(""),

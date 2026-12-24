@@ -41,9 +41,8 @@ func adjectiveQuestionView(q practice.AdjectiveQuestion, nextHref string, fromDu
 	}
 }
 
-func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
-	if h.adjectiveQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
+func (d adjectiveDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	// Resolve the form before picking so picker and generator read one bucket.
@@ -68,7 +67,7 @@ func (h *Handler) handleAdjectiveQuiz(w http.ResponseWriter, r *http.Request, us
 	} else if keep != nil {
 		pick = practice.ScopedPick(keep, pick)
 	}
-	aq, ok, err := h.adjectiveQuiz.GeneratePlanned(form, poolSet, pick)
+	aq, ok, err := d.quiz.GeneratePlanned(form, poolSet, pick)
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -125,14 +124,13 @@ type adjectiveAnswerView struct {
 	NextHref   string
 }
 
-// handleAdjectiveAnswer grades against the catalog adjective the form names.
-func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if h.adjectiveQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
+// answer grades against the catalog adjective the form names.
+func (d adjectiveDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
-	q, ok := h.adjectiveQuiz.Answer(r.PostFormValue("key"), domain.AdjForm(r.PostFormValue("form")))
+	q, ok := d.quiz.Answer(r.PostFormValue("key"), domain.AdjForm(r.PostFormValue("form")))
 	if !ok {
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
@@ -168,46 +166,45 @@ func (h *Handler) handleAdjectiveAnswer(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-var adjectiveDrill = drill{
-	kind:       domain.ItemAdjective,
-	title:      "形容詞",
-	titleEN:    "Adjectives",
-	label:      wordKeyLabel,
-	wordDetail: true,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		if h.adjectiveQuiz == nil {
-			renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
-			return false
-		}
-		return true
-	},
-	available: func(h *Handler) bool { return h.adjectiveQuiz != nil },
-	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.adjectiveProgress(ctx, userID, domain.SetAllWords), true
-	},
-	quiz:   (*Handler).handleAdjectiveQuiz,
-	answer: (*Handler).handleAdjectiveAnswer,
-	askable: func(h *Handler, _ context.Context, _ int64) askableFunc {
-		return askableIn(h.adjectiveKeys, nil)
-	},
-	ask: (*Handler).askAdjective,
-	retryHref: func(key, direction string, _ bool) string {
-		return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(domain.AdjForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
-	},
-	againHref: func(r *http.Request) string {
-		form := domain.AdjForm(r.PostFormValue("form")).Default()
-		set := domain.WordSet(r.PostFormValue("set"))
-		return adjectiveNextHref(form, set)
-	},
+// adjectiveDrill is the adjective drill over the loaded catalog.
+type adjectiveDrill struct {
+	quizContent[practice.AdjectiveQuiz]
 }
 
-func (h *Handler) askAdjective(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	if h.adjectiveQuiz == nil {
-		renderError(w, r, http.StatusNotImplemented, "adjective quiz not configured")
+func newAdjectiveDrill(quiz *practice.AdjectiveQuiz) drill {
+	d := adjectiveDrill{newQuizContent("adjective", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return drill{
+		kind:       domain.ItemAdjective,
+		title:      "形容詞",
+		titleEN:    "Adjectives",
+		label:      wordKeyLabel,
+		wordDetail: true,
+		enabled:    d.enabled,
+		available:  d.available,
+		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
+			return h.poolProgress(ctx, userID, domain.ItemAdjective, d.keys), true
+		},
+		quiz:    d.serve,
+		answer:  d.answer,
+		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
+		ask:     d.ask,
+		retryHref: func(key, direction string, _ bool) string {
+			return "/ui/quiz?kind=adjective&form=" + url.QueryEscape(string(domain.AdjForm(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
+		},
+		againHref: func(r *http.Request) string {
+			form := domain.AdjForm(r.PostFormValue("form")).Default()
+			set := domain.WordSet(r.PostFormValue("set"))
+			return adjectiveNextHref(form, set)
+		},
+	}
+}
+
+func (d adjectiveDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.enabled(h, w, r) {
 		return
 	}
 	form := domain.AdjForm(due.Direction).Default()
-	aq := h.adjectiveQuiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
+	aq := d.quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
 	if err := h.render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")

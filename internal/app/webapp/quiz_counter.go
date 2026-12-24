@@ -142,7 +142,7 @@ var counterDrill = drill{
 	enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
 	available: func(*Handler) bool { return true },
 	coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-		return h.counterProgress(ctx, userID), true
+		return h.poolProgress(ctx, userID, domain.ItemCounter, practice.CounterPoolKeys(domain.CounterAllGroups)), true
 	},
 	quiz:   (*Handler).handleCounterQuiz,
 	answer: (*Handler).handleCounterAnswer,

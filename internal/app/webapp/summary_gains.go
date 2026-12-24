@@ -136,7 +136,7 @@ func (h *Handler) trackGains(ctx context.Context, userID int64, added []string) 
 		}
 	}
 	for _, set := range trackLevels {
-		keys := h.vocabPoolKeys[set]
+		keys := h.wordLevels[set]
 		learned, gained := count(keys)
 		if gained > 0 {
 			out = append(out, trackGainView{ID: string(set), Level: set.Label(), Learned: learned, Total: len(keys), Added: gained})

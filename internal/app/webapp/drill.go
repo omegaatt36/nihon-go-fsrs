@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"slices"
 
@@ -75,27 +74,66 @@ type drill struct {
 	wordDetail bool
 }
 
-// builtinDrills are the drills this package ships, filled in init because the
-// drills' own handlers read them back, for the learner's saved answer modes,
-// and a package-level initializer would make that a cycle. An app adds its own
-// through Params.ChoiceDrills; Handler.drills holds both.
+// quizContent is what a drill asks from the loaded catalog. The drill owns it,
+// so a server for another language carries none of it.
+type quizContent[Q any] struct {
+	// quiz is nil when the catalog has too few items to ask; the drill is then
+	// left out.
+	quiz *Q
+	// name says which quiz is missing then.
+	name string
+	// keys are the items quiz can ask, and known the same as a set.
+	keys  []string
+	known map[string]struct{}
+}
+
+func newQuizContent[Q any](name string, quiz *Q, keys func() []string) quizContent[Q] {
+	c := quizContent[Q]{quiz: quiz, name: name}
+	if quiz != nil {
+		c.keys = keys()
+		c.known = keySet(c.keys)
+	}
+	return c
+}
+
+func (c quizContent[Q]) available(*Handler) bool { return c.quiz != nil }
+
+func (c quizContent[Q]) enabled(_ *Handler, w http.ResponseWriter, r *http.Request) bool {
+	if c.quiz == nil {
+		renderError(w, r, http.StatusNotImplemented, c.name+" quiz not configured")
+		return false
+	}
+	return true
+}
+
+// builtinDrills are the drills this package ships, without content: enough for
+// what depends on the kind alone, such as a title or a link. Handler.drills
+// holds the ones a server asks, with its content and the app's own drills.
+//
+// They are filled in init because the drills' own handlers read them back, for
+// the learner's saved answer modes, and a package-level initializer would make
+// that a cycle.
 var builtinDrills map[study.ItemKind]drill
 
-func init() {
-	builtinDrills = map[study.ItemKind]drill{
-		domain.ItemKana:       kanaDrill,
-		domain.ItemVocab:      vocabDrill,
-		domain.ItemVerb:       verbDrill,
-		domain.ItemAdjective:  adjectiveDrill,
-		domain.ItemParticle:   particleDrill,
-		domain.ItemCloze:      clozeDrill,
+func newBuiltinDrills(content practice.Quizzes) map[study.ItemKind]drill {
+	return map[study.ItemKind]drill{
+		domain.ItemKana:       newKanaDrill(content.Kana),
+		domain.ItemVocab:      newVocabDrill(content.Word),
+		domain.ItemVerb:       newVerbDrill(content.Verb),
+		domain.ItemAdjective:  newAdjectiveDrill(content.Adjective),
+		domain.ItemParticle:   newParticleDrill(content.Particle),
+		domain.ItemCloze:      newClozeDrill(content.Cloze),
 		domain.ItemSentence:   sentenceDrill,
 		domain.ItemGrammar:    grammarDrill,
 		domain.ItemOrder:      orderDrill,
 		domain.ItemCounter:    counterDrill,
-		domain.ItemKanji:      kanjiDrill,
+		domain.ItemKanji:      newKanjiDrill(content.Kanji),
 		domain.ItemLessonWord: lessonWordDrill,
 	}
+}
+
+func init() {
+	builtinDrills = newBuiltinDrills(practice.Quizzes{})
 	for kind, d := range builtinDrills {
 		uiLabels[string(kind)] = d.title
 	}
@@ -157,11 +195,11 @@ type drillOffer struct {
 	views  []offeredDrillView
 }
 
-// newDrillOffer offers the built-in drills in kinds and then the ones the app
-// brought. It rejects an offer it cannot serve: no drills, an unknown kind, a
-// kind listed twice or an incomplete drill.
-func newDrillOffer(kinds []study.ItemKind, brought []practice.ChoiceDrill) (drillOffer, error) {
-	o := drillOffer{drills: maps.Clone(builtinDrills)}
+// newDrillOffer offers the built-in drills in kinds, asking from content, and
+// then the ones the app brought. It rejects an offer it cannot serve: no
+// drills, an unknown kind, a kind listed twice or an incomplete drill.
+func newDrillOffer(content practice.Quizzes, kinds []study.ItemKind, brought []practice.ChoiceDrill) (drillOffer, error) {
+	o := drillOffer{drills: newBuiltinDrills(content)}
 	for _, kind := range kinds {
 		if _, ok := o.drills[kind]; !ok {
 			return drillOffer{}, fmt.Errorf("drill %q is not registered", kind)

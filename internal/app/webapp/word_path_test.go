@@ -17,7 +17,7 @@ func TestWordPathHiddenWithoutDB(t *testing.T) {
 
 func TestWordPathStartsAtN5(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	total := len(h.vocabPoolKeys[domain.SetN5])
+	total := len(h.wordLevels[domain.SetN5])
 	path := getHome(t, h).WordPath
 	want := wordPathView{Show: true, Set: "n5", Label: "N5", Total: total, Unseen: total, DaysLeft: (total + 4) / 5}
 	if path != want {
@@ -27,7 +27,7 @@ func TestWordPathStartsAtN5(t *testing.T) {
 
 func TestWordPathCountsLearnedLearningAndKnown(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	keys := h.vocabPoolKeys[domain.SetN5]
+	keys := h.wordLevels[domain.SetN5]
 	seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), keys[0])
 	seedDueProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), keys[1])
 	if _, err := store.IntroduceItem(context.Background(), 0, domain.ItemVocab, keys[2], time.Now()); err != nil {
@@ -45,7 +45,7 @@ func TestWordPathCountsLearnedLearningAndKnown(t *testing.T) {
 
 func TestWordPathMovesOnWhenALevelIsLearned(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	for _, key := range h.vocabPoolKeys[domain.SetN5] {
+	for _, key := range h.wordLevels[domain.SetN5] {
 		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
 	}
 	if path := getHome(t, h).WordPath; path.Set != "n4" || path.Learned != 0 {

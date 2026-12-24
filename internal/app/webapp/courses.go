@@ -560,12 +560,6 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 	return words, nil
 }
 
-// learnerWordQuiz is the vocabulary quiz, in the request's language, over the word list and the learner's
-// own textbook words.
-func (h *Handler) learnerWordQuiz(r *http.Request, userID int64) *practice.WordQuiz {
-	return h.wordQuiz.With(h.ownWords(r.Context(), userID)).InEnglish(requestLocale(r) == "en")
-}
-
 // findWord looks key up in the word list, then among the learner's own
 // textbook words.
 func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domain.Word, bool) {

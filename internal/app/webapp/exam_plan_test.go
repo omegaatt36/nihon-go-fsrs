@@ -40,7 +40,7 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 		t.Fatalf("plan = %+v, want every N5 word remaining for a learner with no reviews", base)
 	}
 
-	if err := store.Mark(context.Background(), 0, h.vocabPoolKeys[domain.SetN5][0], domain.MarkKnown); err != nil {
+	if err := store.Mark(context.Background(), 0, h.wordLevels[domain.SetN5][0], domain.MarkKnown); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
 	afterKnown := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
@@ -56,8 +56,7 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
 	emptyH, err := newHandler(Params{
-		Quiz:      quizzes.Kana,
-		WordQuiz:  quizzes.Word,
+		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word},
 		Scheduler: practice.NewScheduler(emptyStore),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),

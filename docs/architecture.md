@@ -211,7 +211,11 @@ item's progress direction, the review page's retry link, the round summary's
 "again" link, whether this server can serve it and how much of it the learner
 has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
-a typed answer, and whether its items link to the word detail page. The
+a typed answer, and whether its items link to the word detail page. A drill
+over the catalog owns its question engine and item keys, which arrive in
+`webapp.Params.Quizzes`; an app that leaves that empty, like the English one,
+carries none of them. The shared `Handler` keeps only what several pages read:
+the word list's keys by JLPT level and the mock test builder. The
 browser saves each drill's answer mode under its kind, and the labels it
 receives name every built-in drill. `webapp.Params.Drills` names the built-in
 drills a server offers, in the order the home page, statistics, drill reset,

@@ -17,46 +17,12 @@ type progressView struct {
 	Total int
 }
 
-func (h *Handler) kanaProgress(ctx context.Context, userID int64, set domain.KanaSet) progressView {
+// poolProgress is the learned part of keys, the items a drill can ask.
+func (h *Handler) poolProgress(ctx context.Context, userID int64, kind study.ItemKind, keys []string) progressView {
 	if h.scheduler == nil {
 		return progressView{}
 	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemKana, h.kanaPoolKeys[set]))
-}
-
-func (h *Handler) vocabProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemVocab, h.vocabPoolKeys[set]))
-}
-
-func (h *Handler) verbProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemVerb, h.verbPoolKeys[set]))
-}
-
-func (h *Handler) adjectiveProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemAdjective, h.adjectivePoolKeys[set]))
-}
-
-func (h *Handler) particleProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemParticle, h.particlePoolKeys[set]))
-}
-
-func (h *Handler) clozeProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemCloze, h.clozePoolKeys[set]))
+	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, kind, keys))
 }
 
 // sentenceProgress counts the sentences learned from their translation, of every
@@ -139,22 +105,6 @@ func (h *Handler) grammarProgress(ctx context.Context, userID int64) (progressVi
 		keys[i] = g.ItemKey()
 	}
 	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemGrammar, keys)), true
-}
-
-// counterProgress covers every numbers-and-counters item; the table is static, so it needs no pool map.
-func (h *Handler) counterProgress(ctx context.Context, userID int64) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemCounter, practice.CounterPoolKeys(domain.CounterAllGroups)))
-}
-
-// kanjiProgress covers the kanji of set.
-func (h *Handler) kanjiProgress(ctx context.Context, userID int64, set domain.WordSet) progressView {
-	if h.scheduler == nil {
-		return progressView{}
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemKanji, h.kanjiPoolKeys[set]))
 }
 
 // learnedProgress counts poolKeys entries present in the scheduler's learned keys.

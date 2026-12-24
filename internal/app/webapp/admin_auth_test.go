@@ -17,7 +17,7 @@ func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devM
 		allowlist = NewAllowlist("777")
 	}
 	h, err := newHandler(Params{
-		Quiz:        practice.NewQuiz(domain.All),
+		Quizzes:     practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
 		Allowlist:   allowlist,
 		AdminUserID: adminID,
 		DevMode:     devMode,
@@ -228,7 +228,7 @@ func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
 	// The warn itself is a log side effect; this test pins that construction
 	// succeeds and the handler stores the combination correctly.
 	h, err := newHandler(Params{
-		Quiz:        practice.NewQuiz(domain.All),
+		Quizzes:     practice.Quizzes{Kana: practice.NewQuiz(domain.All)},
 		Allowlist:   NewAllowlist(""),
 		AdminUserID: 42,
 		DevMode:     true,

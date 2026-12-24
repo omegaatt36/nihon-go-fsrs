@@ -86,7 +86,7 @@ func (h *Handler) homeTracks(ctx context.Context, userID int64, p progress.Words
 			levels = append(append([]domain.WordSet{}, trackLevels...), domain.WordSet(path.Set))
 		}
 		for _, set := range levels {
-			if len(h.vocabPoolKeys[set]) == 0 {
+			if len(h.wordLevels[set]) == 0 {
 				continue
 			}
 			v := h.levelView(p, set, newLimit)

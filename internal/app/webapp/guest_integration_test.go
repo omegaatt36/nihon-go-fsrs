@@ -38,7 +38,7 @@ func newGuestTestHandlerWithDB(t *testing.T, guestEnabled bool) (*Handler, *sqli
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newHandler(Params{Quiz: quiz, Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -62,7 +62,7 @@ func newTelegramTestHandlerWithDB(t *testing.T, botToken string, allowlist *Allo
 
 	quiz := practice.NewQuiz(domain.All)
 	scheduler := practice.NewScheduler(store)
-	h, err := newHandler(Params{Quiz: quiz, Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newHandler(Params{Quizzes: practice.Quizzes{Kana: quiz}, Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

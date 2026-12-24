@@ -18,17 +18,11 @@ func newTestHandler(t *testing.T) *Handler {
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
 	h, err := newHandler(Params{
-		Quiz:          quizzes.Kana,
-		WordQuiz:      quizzes.Word,
-		VerbQuiz:      quizzes.Verb,
-		AdjectiveQuiz: quizzes.Adjective,
-		ParticleQuiz:  quizzes.Particle,
-		ClozeQuiz:     quizzes.Cloze,
-		KanjiQuiz:     quizzes.Kanji,
-		Catalog:       cat,
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo()),
+		Quizzes:   quizzes,
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
 	})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)

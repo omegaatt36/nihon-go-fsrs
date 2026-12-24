@@ -83,7 +83,7 @@ func TestEveryDrillReportsAFailedProgressRead(t *testing.T) {
 // reasons to show depends on the daily plan, so a failed plan read is no reason.
 func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	for key := range h.vocabKeys {
+	for _, key := range h.wordLevels[domain.SetAllWords] {
 		if err := store.Mark(t.Context(), 0, key, domain.MarkKnown); err != nil {
 			t.Fatal(err)
 		}

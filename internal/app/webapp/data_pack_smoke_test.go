@@ -84,13 +84,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 
 	quizzes := practice.BuildQuizzes(cat)
 	handler, err := newHTTPHandler(Params{
-		Quiz:                quizzes.Kana,
-		WordQuiz:            quizzes.Word,
-		VerbQuiz:            quizzes.Verb,
-		AdjectiveQuiz:       quizzes.Adjective,
-		ParticleQuiz:        quizzes.Particle,
-		ClozeQuiz:           quizzes.Cloze,
-		KanjiQuiz:           quizzes.Kanji,
+		Quizzes:             quizzes,
 		Scheduler:           practice.NewScheduler(store),
 		SessionRepo:         store,
 		Sessions:            sessions,

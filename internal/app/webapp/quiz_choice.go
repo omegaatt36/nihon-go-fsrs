@@ -113,10 +113,7 @@ func (q choiceQuiz) label(_ *Handler, key string) string {
 }
 
 func (q choiceQuiz) coverage(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-	if h.scheduler == nil {
-		return progressView{}, true
-	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, q.Kind, q.keys)), true
+	return h.poolProgress(ctx, userID, q.Kind, q.keys), true
 }
 
 func (q choiceQuiz) quiz(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {

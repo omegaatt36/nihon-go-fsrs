@@ -56,7 +56,7 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 		return ids, nil, words, true
 	}
 	for _, set := range trackLevels {
-		keys := h.vocabPoolKeys[set]
+		keys := h.wordLevels[set]
 		if learned, _, _ := p.Count(keys); len(keys) > 0 && learned == len(keys) {
 			ids = append(ids, domain.LevelMilestone(set).ID)
 		}

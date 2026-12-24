@@ -402,15 +402,6 @@ func counterLabel(_ *Handler, key string) string {
 	return key
 }
 
-func kanjiLabel(h *Handler, key string) string {
-	if h != nil && h.kanjiQuiz != nil {
-		if item, ok := h.kanjiQuiz.Find(key); ok {
-			return item.Char + "（" + strings.Join(item.PrimaryReadings(), "・") + "）"
-		}
-	}
-	return key
-}
-
 // wordKeyLabel renders a word drill's "Kanji\tKana" key as Kanji（Kana）.
 func wordKeyLabel(_ *Handler, key string) string {
 	kanji, kana, ok := strings.Cut(key, "\t")
@@ -425,7 +416,7 @@ func wordKeyLabel(_ *Handler, key string) string {
 func (h *Handler) reviewRetryHref(kind study.ItemKind, itemKey, worstDirection string, typed bool) string {
 	d, ok := h.drills[kind]
 	if !ok {
-		d = kanaDrill
+		d = h.drills[domain.ItemKana]
 	}
 	return d.retryHref(itemKey, worstDirection, typed)
 }

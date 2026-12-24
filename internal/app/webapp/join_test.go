@@ -88,8 +88,7 @@ func newJoinSite(t *testing.T) *joinSite {
 	t.Cleanup(sessions.Close)
 	quizzes := practice.BuildQuizzes(testutil.Catalog())
 	h, err := newHandler(Params{
-		Quiz: quizzes.Kana, WordQuiz: quizzes.Word, VerbQuiz: quizzes.Verb, AdjectiveQuiz: quizzes.Adjective,
-		ParticleQuiz: quizzes.Particle, ClozeQuiz: quizzes.Cloze, KanjiQuiz: quizzes.Kanji,
+		Quizzes:   quizzes,
 		Scheduler: practice.NewScheduler(store), Catalog: testutil.Catalog(),
 		Allowlist: allowlist, Access: accounts, AdminUserID: testAdminID,
 		External: external, Identities: store, OTP: otp.NewStore(store), Sessions: sessions,

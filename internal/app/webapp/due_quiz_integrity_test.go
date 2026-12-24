@@ -149,7 +149,7 @@ func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 // Loanword sounds are katakana only, so a hiragana-direction row for one never
 // resolves; it would render a question whose answer is the only katakana option.
 func TestKanaDrillSkipsHiraganaLoanwordRows(t *testing.T) {
-	resolves := kanaDrill.askable(nil, t.Context(), 0)
+	resolves := builtinDrills[domain.ItemKana].askable(nil, t.Context(), 0)
 	loanword := domain.Gaikoku[0].ItemKey()
 	tests := []struct {
 		name      string
