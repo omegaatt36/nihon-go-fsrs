@@ -82,6 +82,18 @@ export interface ReadingWord {
   State?: 'new' | 'next' | 'met';
 }
 
+/** How much of a text the learner can read, and which of its words they can still ask to learn next. */
+export interface KnownWords {
+  Words: number;
+  Known: number;
+  Pct: number;
+  Readable: boolean;
+  /** Different words not met yet. */
+  New: number;
+  /** Item keys of the words already asked for, to be taught before other new words. */
+  Next: string[] | null;
+}
+
 export interface ReadingData {
   DailyShadow: number[] | null;
   ShadowEnabled: boolean;
@@ -98,7 +110,7 @@ export interface ReadingData {
   Article: ReadingArticle | null;
   SentenceAudio?: string[] | null;
   /** How much of each listed article the learner can already read, by article ID; absent on an article's page. */
-  Known?: Record<string, { Words: number; Known: number; Pct: number; Readable: boolean }>;
+  Known?: Record<string, KnownWords>;
   AIAllowed: boolean;
 }
 
@@ -331,6 +343,8 @@ export interface HomeData {
   RolePlayAvailable: boolean;
   /** False in an app whose study language has no reading sources. */
   ReadingAvailable: boolean;
+  /** The built-in passages the learner can read now, easiest first. */
+  Readable?: { ID: string; Title: string; Pct: number }[];
   CoursesAvailable: boolean;
   MockAvailable: boolean;
   Tracks?: Track[] | null;
@@ -1062,6 +1076,7 @@ export type Envelope =
   | { view: 'role_play_turn'; data: RolePlayTurn }
   | { view: 'correction'; data: { ID: number } }
   | { view: 'suggestion'; data: { ID: number } }
+  | { view: 'reading_vocabulary'; data: KnownWords }
   | { view: 'reading_words'; data: { Words: ReadingWord[] } }
   | { view: 'pronounce_result'; data: PronounceResult }
   | { view: 'params'; data: ParamsData }

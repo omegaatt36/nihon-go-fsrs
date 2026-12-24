@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -21,7 +22,7 @@ type readingView struct {
 	ReviewShadow  bool
 	DailyShadow   []int
 	// Known measures the listed articles against the learner's mastered
-	// words, by article ID; the reader of one article leaves it out.
+	// words, by article ID; the reader of one article gets only its own.
 	Known map[string]knownWordsView `json:",omitempty"`
 }
 
@@ -100,9 +101,11 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 			view.Article = &article
 		}
 	}
-	if view.Article == nil {
-		view.Known = h.knownWords(r.Context(), userID, feed.Articles)
+	measured := feed.Articles
+	if view.Article != nil {
+		measured = []reading.Article{*view.Article}
 	}
+	view.Known = h.knownWords(r.Context(), userID, measured)
 	// Article bodies are only needed for the reader, not the list payload.
 	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)
 	for i := range view.Feed.Articles {
@@ -113,6 +116,25 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if err := h.render(w, r, "reading", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)
 	}
+}
+
+// findArticle returns one article of a source, or renders why it cannot.
+func (h *Handler) findArticle(w http.ResponseWriter, r *http.Request, userID int64, source, id string) (reading.Article, bool) {
+	var feed reading.Feed
+	if source == courseShadowSource {
+		feed, _ = h.courseShadowFeed(r.Context(), userID)
+	} else {
+		var err error
+		if feed, err = h.reading.Load(r.Context(), source); err != nil {
+			slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
+		}
+	}
+	i := slices.IndexFunc(feed.Articles, func(a reading.Article) bool { return a.ID == id })
+	if i < 0 {
+		renderUserError(w, r, http.StatusNotFound, localeText(r, "This article is no longer in the current source list. Please return to the list and pick another article.", "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。"))
+		return reading.Article{}, false
+	}
+	return feed.Articles[i], true
 }
 
 // readingHas reports whether the app offers the reading source id; an app

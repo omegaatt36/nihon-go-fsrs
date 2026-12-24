@@ -7,6 +7,7 @@
   import { soFar } from '../guided-session';
   import { localizedTrackShort } from '../i18n';
   import type { BuiltinKind, CourseTrack, DrillCard, HomeData, Kind } from '../models';
+  import { finishedReading } from '../reading-progress';
   import { lessonRange, planInputs } from '../tracks';
 
   let { data }: { data: HomeData } = $props();
@@ -32,6 +33,9 @@
   const shownCards = $derived(data.Cards.filter(shown));
   const laterCards = $derived(data.Cards.filter((card) => !shown(card)));
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
+
+  // The first readable passage not marked as read on this device.
+  const readable = $derived(data.Readable?.find((passage) => !finishedReading(app.config?.UserID ?? '', 'n5', passage.ID)));
 
   function toggleReview(kind: Kind): void {
     const { reviewOff } = app.prefs;
@@ -205,6 +209,11 @@
 <section aria-labelledby="activities-title">
   <h2 class="section-title" id="activities-title">{app.t('home.activities')}</h2>
   <div class="grouped-list">
+    {#if readable}
+      <button class="activity" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=n5&id=${readable.ID}`)}>
+        <Icon name="check" />{app.t('home.readable', { title: readable.Title })}<Icon name="next" />
+      </button>
+    {/if}
     {#if data.ReadingAvailable}
       <button class="activity" disabled={app.pending} onclick={() => app.go('/ui/reading')}>
         <Icon name="reading" />{app.t('home.tools.reading')}<Icon name="next" />
