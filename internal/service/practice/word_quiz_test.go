@@ -768,7 +768,7 @@ func TestWordQuizGenerateByShapeAsksEachWordItsOwnWay(t *testing.T) {
 	}
 	shapes := map[domain.WordDirection]bool{}
 	for range 100 {
-		got, ok, err := q.GenerateByShape(domain.SetN5, nil, first)
+		got, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, first)
 		if err != nil || !ok {
 			t.Fatal("GenerateByShape found nothing")
 		}
@@ -804,7 +804,7 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 		}
 	}
 	for range 20 {
-		got, ok, err := q.GenerateByShape(domain.SetN5, nil, onlyKana)
+		got, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, onlyKana)
 		if err != nil || !ok || got.Word.Kana != "あれ" || got.Direction != domain.WordReadingMeaning {
 			t.Fatalf("got %+v ok=%v, want あれ asked for its meaning", got, ok)
 		}
@@ -815,7 +815,7 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 	none := func(domain.WordDirection) PickFunc[domain.Word] {
 		return func([]domain.Word) (int, error) { return -1, nil }
 	}
-	if _, ok, err := q.GenerateByShape(domain.SetN5, nil, none); ok || err != nil {
+	if _, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, none); ok || err != nil {
 		t.Error("GenerateByShape returned a question with nothing eligible")
 	}
 }
@@ -833,7 +833,7 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	// runs; 300 tries make a miss vanishingly rare.
 	asked := map[domain.WordDirection]bool{}
 	for range 300 {
-		got, ok, err := q.GenerateByShape(domain.SetN5, nil, pickFriend)
+		got, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, pickFriend)
 		if err != nil || !ok || got.Word.Kanji != "手紙" {
 			t.Fatalf("got %+v ok=%v, want 手紙", got, ok)
 		}
@@ -841,6 +841,13 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	}
 	if !asked[domain.WordKanjiReading] || !asked[domain.WordReadingMeaning] {
 		t.Errorf("手紙 asked = %v, want both its reading and its meaning", asked)
+	}
+	// Kanji → reading asks only kana-only words their meaning.
+	for range 20 {
+		got, ok, err := q.GenerateByShape(domain.WordKanjiReading, domain.SetN5, nil, nil, pickFriend)
+		if err != nil || !ok || got.Direction != domain.WordKanjiReading {
+			t.Fatalf("got %+v ok=%v err=%v, want 手紙 asked for its reading", got, ok, err)
+		}
 	}
 }
 

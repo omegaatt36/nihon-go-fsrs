@@ -54,7 +54,7 @@ func TestQuizDispatch(t *testing.T) {
 		{"kana choice", "/ui/quiz?mode=hiragana&direction=forward&set=seion", "quiz"},
 		{"kana typing", "/ui/quiz?mode=hiragana&direction=forward&set=seion&input=type", "type_kana"},
 		{"vocab choice", "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5", "vocab_quiz"},
-		{"vocab typing for kanji-reading", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&input=type", "type_vocab"},
+		{"vocab typing for kanji-reading", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&input=type&focus=%E6%B0%B4%09%E3%81%BF%E3%81%9A", "type_vocab"},
 		{"vocab typing for reading_to_meaning falls back to choice", "/ui/quiz?kind=vocab&direction=reading_to_meaning&set=n5&input=type", "vocab_quiz"},
 		{"vocab typing for meaning_to_reading", "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5&input=type", "type_vocab"},
 		{"verb choice", "/ui/quiz?kind=verb&form=te&set=n5", "verb_quiz"},
@@ -242,8 +242,8 @@ func TestQuizWithholdsAnswerAudio(t *testing.T) {
 		wantAudio bool
 		why       string
 	}{
-		{"vocab kanji to reading", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5", false, "the clip pronounces exactly the reading being asked for"},
-		{"vocab kanji to reading, typed", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&input=type", false, "typing the answer doesn't make hearing it any less of a giveaway"},
+		{"vocab kanji to reading", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&focus=%E6%B0%B4%09%E3%81%BF%E3%81%9A", false, "the clip pronounces exactly the reading being asked for"},
+		{"vocab kanji to reading, typed", "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&input=type&focus=%E6%B0%B4%09%E3%81%BF%E3%81%9A", false, "typing the answer doesn't make hearing it any less of a giveaway"},
 		{"vocab meaning to kanji", "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5", false, "hearing the reading reduces the question to matching a spelling to a sound"},
 		{"vocab reading to meaning", "/ui/quiz?kind=vocab&direction=reading_to_meaning&set=n5", true, "the prompt already is the reading, so the clip adds no answer information"},
 		{"kana romaji to glyph", "/ui/quiz?mode=hiragana&direction=forward&set=seion", false, "speaking the glyph is speaking the answer"},

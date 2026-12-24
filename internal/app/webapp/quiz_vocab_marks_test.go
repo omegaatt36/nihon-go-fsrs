@@ -37,39 +37,41 @@ func TestVocabQuizWithoutMarksServesQuestion(t *testing.T) {
 	}
 }
 
-// askNewWord asks questions at url until one is asked in direction. A round by
-// shape draws first which of its two directions to ask.
-func askNewWord(t *testing.T, h *Handler, url string, direction domain.WordDirection) vocabQuizView {
+// askNewWord asks a question at url, which must teach a word not met before.
+func askNewWord(t *testing.T, h *Handler, url string) vocabQuizView {
 	t.Helper()
-	for range 50 {
-		got := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, url, nil))
-		if got.View != "vocab_quiz" || !got.Data.First {
-			t.Fatalf("view = %q, first = %v, want a new word", got.View, got.Data.First)
-		}
-		if got.Data.Direction == direction {
-			return got.Data
-		}
+	got := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, url, nil))
+	if got.View != "vocab_quiz" || !got.Data.First {
+		t.Fatalf("view = %q, first = %v, want a new word", got.View, got.Data.First)
 	}
-	t.Fatalf("no %s question in 50", direction)
-	return vocabQuizView{}
+	return got.Data
 }
 
 func TestVocabQuizTeachesTheWordsToLearnNextFirst(t *testing.T) {
-	other := firstWord(t, domain.LevelN4)
-	tests := []struct {
-		name      string
-		url       func(t *testing.T, h *Handler) string
-		direction domain.WordDirection
-		set       domain.WordSet
-	}{
-		{"a round of another level", func(*testing.T, *Handler) string {
-			return "/ui/quiz?kind=vocab&direction=reading_to_meaning&set=n5"
-		}, domain.WordReadingMeaning, domain.SetN5},
-		{"a round by shape", func(*testing.T, *Handler) string { return "/ui/quiz?kind=vocab&direction=by_shape&set=n5" }, domain.WordKanjiReading, domain.SetN5},
-		{"a textbook lesson", func(t *testing.T, h *Handler) string {
+	kanji := wordWhere(t, domain.LevelN4, domain.Word.HasKanji)
+	kana := wordWhere(t, domain.LevelN4, kanaOnly)
+	lesson := func(direction domain.WordDirection) func(*testing.T, *Handler) string {
+		return func(t *testing.T, h *Handler) string {
 			c := importTestCourse(t, h)
-			return "/ui/quiz?kind=vocab&direction=reading_to_meaning&course=" + strconv.FormatInt(c.ID, 10) + "&lesson=1&scope=only"
-		}, domain.WordReadingMeaning, domain.SetAllWords},
+			return "/ui/quiz?kind=vocab&direction=" + string(direction) + "&course=" + strconv.FormatInt(c.ID, 10) + "&lesson=1&scope=only"
+		}
+	}
+	round := func(direction domain.WordDirection) func(*testing.T, *Handler) string {
+		return func(*testing.T, *Handler) string { return "/ui/quiz?kind=vocab&set=n5&direction=" + string(direction) }
+	}
+	tests := []struct {
+		name string
+		url  func(t *testing.T, h *Handler) string
+		word domain.Word
+		set  domain.WordSet
+	}{
+		{"a round of another level", round(domain.WordReadingMeaning), kanji, domain.SetN5},
+		{"a kanji word by shape", round(domain.WordByShape), kanji, domain.SetN5},
+		{"a kana-only word by shape", round(domain.WordByShape), kana, domain.SetN5},
+		{"a kanji word in kanji to reading", round(domain.WordKanjiReading), kanji, domain.SetN5},
+		{"a kana-only word in kanji to reading", round(domain.WordKanjiReading), kana, domain.SetN5},
+		{"a textbook lesson", lesson(domain.WordReadingMeaning), kanji, domain.SetAllWords},
+		{"a kana-only word in a textbook lesson", lesson(domain.WordKanjiReading), kana, domain.SetAllWords},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -78,30 +80,66 @@ func TestVocabQuizTeachesTheWordsToLearnNextFirst(t *testing.T) {
 			if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 100, Timezone: "UTC"}); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.Mark(t.Context(), vocabMarksTestUserID, other.ItemKey(), domain.MarkNext); err != nil {
+			if err := store.Mark(t.Context(), vocabMarksTestUserID, tt.word.ItemKey(), domain.MarkNext); err != nil {
 				t.Fatal(err)
 			}
 
-			q := askNewWord(t, h, url, tt.direction)
-			if q.Word.ItemKey() != other.ItemKey() {
-				t.Fatalf("first word = %q, want the one to learn next, %q", q.Word.ItemKey(), other.ItemKey())
+			// Leaving the round before answering must not lose the word, and no
+			// draw may put another new word before it.
+			var q vocabQuizView
+			for range 20 {
+				q = askNewWord(t, h, url)
+				if q.Word.ItemKey() != tt.word.ItemKey() {
+					t.Fatalf("new word = %q, want the one to learn next, %q", q.Word.ItemKey(), tt.word.ItemKey())
+				}
 			}
 			if q.Set != tt.set {
 				t.Errorf("set = %q, want the round to stay on %q", q.Set, tt.set)
 			}
-			// Leaving the round before answering must not lose the word.
-			if again := askNewWord(t, h, url, tt.direction); again.Word.ItemKey() != other.ItemKey() {
-				t.Errorf("after leaving the round, first word = %q, want %q", again.Word.ItemKey(), other.ItemKey())
-			}
 
-			if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(q.Direction), other.ItemKey(), true, study.InputChoice, time.Now()); err != nil {
+			if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(q.Direction), tt.word.ItemKey(), true, study.InputChoice, time.Now()); err != nil {
 				t.Fatal(err)
 			}
-			if next := h.nextWords(t.Context(), 0); len(next) != 0 {
+			if next := h.nextWords(t.Context(), 0, time.Now()); len(next) != 0 {
 				t.Errorf("words to learn next after the answer = %v, want none", next)
 			}
 		})
 	}
+}
+
+// A word to learn next that cannot start today must not hold the round to its
+// own shape while words of the other one are due.
+func TestWordsToLearnNextWaitForASlot(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	ctx, now := t.Context(), time.Now()
+	reserved, waiting := firstWord(t, domain.LevelN5), firstWord(t, domain.LevelN4)
+	for _, w := range []domain.Word{reserved, waiting} {
+		if err := store.Mark(ctx, vocabMarksTestUserID, w.ItemKey(), domain.MarkNext); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.scheduler.SaveDailyPlan(ctx, 0, study.DailyPlan{NewLimit: 1, Timezone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.IntroduceItem(ctx, 0, domain.ItemVocab, reserved.ItemKey(), now); err != nil || !ok {
+		t.Fatalf("IntroduceItem = %v, %v", ok, err)
+	}
+	if got := h.nextWords(ctx, 0, now); len(got) != 1 || !got[reserved.ItemKey()] {
+		t.Errorf("words to learn next = %v, want only the one with a slot, %q", got, reserved.ItemKey())
+	}
+}
+
+func kanaOnly(w domain.Word) bool { return !w.HasKanji() }
+
+func wordWhere(t *testing.T, level domain.JLPTLevel, ok func(domain.Word) bool) domain.Word {
+	t.Helper()
+	for _, w := range testutil.Words() {
+		if w.Level == level && ok(w) {
+			return w
+		}
+	}
+	t.Fatalf("no such %s word in the test catalog", level)
+	return domain.Word{}
 }
 
 func TestAddNextWordsKeepsTheRoundsOwnPool(t *testing.T) {

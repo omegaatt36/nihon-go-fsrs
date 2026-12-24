@@ -111,7 +111,7 @@ func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 			return ok, err
 		}},
 		{"word by shape", func() (bool, error) {
-			_, ok, err := words.GenerateByShape(domain.SetAllWords, nil, byShape)
+			_, ok, err := words.GenerateByShape(domain.WordByShape, domain.SetAllWords, nil, nil, byShape)
 			return ok, err
 		}},
 		{"verb", func() (bool, error) {

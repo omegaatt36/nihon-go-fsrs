@@ -157,6 +157,23 @@ func (d WordDirection) Default() WordDirection {
 	return WordKanjiReading
 }
 
+// DefaultMode is Default for a round's drill mode, which can also be
+// WordByShape.
+func (d WordDirection) DefaultMode() WordDirection {
+	if d == WordByShape {
+		return d
+	}
+	return d.Default()
+}
+
+// ByShape reports whether a round in mode d asks a kana-only word its meaning
+// instead of leaving it out. WordKanjiReading does too: such a word has no
+// kanji to read, and a level or lesson that never asked it could not be
+// finished.
+func (d WordDirection) ByShape() bool {
+	return d == WordByShape || d == WordKanjiReading
+}
+
 // Word is a vocabulary entry: kanji spelling, kana reading, Hepburn romaji, short gloss, long definition,
 // example sentence pair, optional audio filename, and the JLPT level.
 type Word struct {

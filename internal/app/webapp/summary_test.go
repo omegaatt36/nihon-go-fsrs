@@ -141,6 +141,7 @@ func TestSummaryAgainHref(t *testing.T) {
 	}{
 		{"kana", []string{"kind=kana", "mode=katakana", "direction=reverse", "set=yoon", "input=type"}, "/ui/quiz?mode=katakana&direction=reverse&set=yoon&input=type"},
 		{"vocab", []string{"kind=vocab", "direction=meaning_to_reading", "set=n4"}, "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n4"},
+		{"vocab by shape", []string{"kind=vocab", "direction=by_shape", "set=n5", "input=type"}, "/ui/quiz?kind=vocab&direction=by_shape&set=n5&input=type"},
 		{"verb", []string{"kind=verb", "form=te", "set=n5"}, "/ui/quiz?kind=verb&form=te&set=n5"},
 		{"adjective", []string{"kind=adjective", "form=adverb", "set=n4"}, "/ui/quiz?kind=adjective&form=adverb&set=n4"},
 		{"cloze", []string{"kind=cloze", "set=n4", "input=choice"}, "/ui/quiz?kind=cloze&set=n4"},
