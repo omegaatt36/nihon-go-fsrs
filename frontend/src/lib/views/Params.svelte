@@ -2,7 +2,7 @@
   import { app } from '../controller.svelte';
   import Choice from '../components/Choice.svelte';
   import type { ParamsData } from '../models';
-  import { canType, optionsOf } from '../settings';
+  import { canType, optionsOf, wordDrillSettings, type WordDrillSettings } from '../settings';
 
   let { data }: { data: ParamsData } = $props();
 
@@ -11,6 +11,18 @@
   const typable = $derived(canType(data.Kind, data.Kind === 'vocab' ? s.vocab.direction : data.Kind === 'kana' ? s.kana.direction : undefined));
   const INPUTS = $derived<[string, string][]>([['choice', app.t('labels.input.choice')], ['type', app.t('labels.input.type')]]);
   const SENTENCE_DIRECTIONS = $derived<[string, string][]>([['mixed', app.t('params.sentence.mixed')], ['zh_ja', app.t('params.sentence.compose')]]);
+  // The lesson word drill and the ones the study app brought share these settings.
+  const appDrill = $derived(app.appDrill(data.Kind));
+  const wordDrill = $derived(wordDrillSettings(s, data.Kind));
+  const listens = $derived(data.Kind === 'lesson_word' || !!appDrill?.ListenHint);
+  const spells = $derived(data.Kind === 'lesson_word' || !!appDrill?.Typed);
+  const LISTENING = $derived<[string, string][]>([['mixed', app.t('params.listening.on')], [data.Kind === 'lesson_word' ? 'meaning_to_word' : 'pick', app.t('params.listening.off')]]);
+  function setWordDrill(change: Partial<WordDrillSettings>): void {
+    const next = { ...wordDrill, ...change };
+    if (data.Kind === 'lesson_word') s.lesson_word = next;
+    else s.app_drills[data.Kind] = next;
+    save();
+  }
   const save = () => app.persistSettings();
 </script>
 
@@ -58,10 +70,15 @@
 {:else if data.Kind === 'cloze'}
   <Choice legend={app.t('params.cloze.set')} options={optionsOf(labels, 'vset')} bind:value={s.cloze.set} onchange={save} />
   <Choice legend={app.t('params.common.input')} options={INPUTS} bind:value={s.cloze.input} onchange={save} />
-{:else if data.Kind === 'lesson_word'}
-  <p class="hint">{app.t('params.lessonWord.hint')}</p>
 {:else}
-  <p class="hint">{app.appDrillHint(data.Kind)}</p>
+  <p class="hint">{data.Kind === 'lesson_word' ? app.t('params.lessonWord.hint') : app.appDrillHint(data.Kind)}</p>
+  {#if listens}
+    <Choice legend={app.t('params.listening.legend')} options={LISTENING} bind:value={() => wordDrill.direction, (direction) => setWordDrill({ direction })} />
+    {#if wordDrill.direction === 'mixed'}<p class="hint">{app.t('params.listening.hint')}</p>{/if}
+  {/if}
+  {#if spells}
+    <Choice legend={app.t('params.common.input')} options={INPUTS} bind:value={() => wordDrill.input, (input) => setWordDrill({ input: input as WordDrillSettings['input'] })} />
+  {/if}
 {/if}
 
 <button class="btn primary block start" disabled={app.pending} onclick={() => app.startDrill(data.Kind)}>{app.t('params.start')}</button>

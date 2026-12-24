@@ -1,6 +1,6 @@
 import type { Kind, Question } from './models.ts';
 import type { Miss } from './session.ts';
-import { canType, type Settings } from './settings.ts';
+import { canType, isListening, type Settings } from './settings.ts';
 
 // The server is stateless between question and answer: the form names the item
 // and how it was asked, and the server grades against its own catalog.
@@ -51,6 +51,8 @@ export function retryHref(miss: Miss, settings: Settings): string {
     if (settings.vocab.input === 'type' && canType('vocab', miss.direction)) params.set('input', 'type');
   } else if (miss.kind === 'cloze' && settings.cloze.input === 'type') {
     params.set('input', 'type');
+  } else if (isListening(miss.direction)) {
+    params.set('direction', miss.direction);
   }
   return `/ui/quiz?${params}`;
 }

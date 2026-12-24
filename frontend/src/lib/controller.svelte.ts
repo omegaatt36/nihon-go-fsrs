@@ -43,7 +43,7 @@ import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
-import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordPathHref, saveSettings } from './settings.ts';
+import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -156,6 +156,11 @@ class App {
   appDrillHint(kind: Kind): string {
     const drill = this.appDrill(kind);
     return (this.locale === 'en' ? drill?.HintEN : drill?.Hint) ?? '';
+  }
+
+  appListenHint(kind: Kind): string {
+    const drill = this.appDrill(kind);
+    return (this.locale === 'en' ? drill?.ListenHintEN : drill?.ListenHint) ?? '';
   }
 
   /** The drills this server offers, in the order its pages list them. */
@@ -577,8 +582,10 @@ class App {
       this.answerToRetry = null;
       this.retryQueued = false;
       this.learning = !!data.First;
-      const typed = view === 'type_kana' || view === 'type_vocab' || (view === 'cloze_quiz' && data.Input === 'type');
-      this.screen = { view: 'question', kind: kindOfQuestion(view, data), typed, data };
+      const kind = kindOfQuestion(view, data);
+      const typed = view === 'type_kana' || view === 'type_vocab' || (view === 'cloze_quiz' && data.Input === 'type')
+        || (!!data.Typable && wordDrillSettings(this.settings, kind).input === 'type');
+      this.screen = { view: 'question', kind, typed, data };
     } else if (isResultView(view)) {
       if (previous.view !== 'question') throw new Error('result without a question');
       this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };

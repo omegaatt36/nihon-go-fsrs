@@ -99,10 +99,12 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   are capped per day across drills. Once the cap is reached the learner can add
   five more for that day (`daily_plan_extras`). An item already met in another direction
   starts in a new direction for free, except in a direction that rolls out
-  gradually (listening to a word or a textbook sentence), where only ten such
+  gradually (listening to a word, a course's word or a textbook sentence), where only ten such
   items start each learner-local day, counted from the answer history.
 - A textbook sentence starts in listening once its translation card is in
-  review, and only that card decides whether the sentence counts as learned.
+  review, and only that card decides whether the sentence counts as learned. A
+  course's word and an item of a drill the app brought start in listening the
+  same way, once learned from their prompt.
 - Answers go through `practice.Scheduler.RecordAnswer`, which is also how the
   Live review writes to the schedule. Saved role-play and Live corrections
   are stored on their own and drilled by the sentence drill.
@@ -221,8 +223,9 @@ presents it.
 
 `webapp.Params.ChoiceDrills` adds drills the app brings itself, listed after
 the built-in ones. Each is a `practice.ChoiceDrill`: data only, with the texts
-and the questions, so the app writes no handler and no view. One pair of views,
-`choice_quiz` and `choice_result`, serves them all. The bootstrap response
+and the questions, so the app writes no handler and no view. The data also says
+whether the drill plays its learned answers and whether they can be typed. One
+pair of views, `choice_quiz` and `choice_result`, serves them all. The bootstrap response
 lists every drill the server offers and carries the texts of these, as the web
 app has none for them. The browser also names the offered drills from that list
 when the learner leaves some out of today's review.

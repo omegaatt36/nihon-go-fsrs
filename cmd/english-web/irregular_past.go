@@ -12,6 +12,11 @@ var irregularPast = practice.ChoiceDrill{
 	Hint:    "選出這個動詞的過去式。",
 	HintEN:  "Choose the past tense of this verb.",
 	Badge:   "過",
+
+	ListenHint:   "聽過去式，選出它是哪個動詞。",
+	ListenHintEN: "Listen to the past tense and choose its verb.",
+	Typed:        true,
+
 	Items: []practice.ChoiceItem{
 		pastOf("go", "去", "went", "went", "goed", "gone", "going"),
 		pastOf("come", "來", "came", "keɪm", "comed", "comes", "coming"),

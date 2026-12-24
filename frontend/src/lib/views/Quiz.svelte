@@ -28,21 +28,21 @@
   // reading → meaning and vocabulary listening have glosses as answers; meaning → kanji has one as the prompt.
   const glossOptions = $derived(kind === 'vocab' && (direction === 'reading_to_meaning' || direction === 'listening'));
   const glossPrompt = $derived(kind === 'vocab' && direction === 'meaning_to_reading');
-  // A played textbook sentence is answered with its translation, so the sentence itself waits for the result.
-  const sentenceListening = $derived(kind === 'sentence' && listening);
   // A course's word and a drill the study app brought: a prompt the learner reads, an answer with its pronunciation.
   const appHint = $derived(app.appDrillHint(kind));
   const wordAnswer = $derived(kind === 'lesson_word' || !!appHint);
+  // What these play is answered with its meaning, so its text waits for the result.
+  const meaningListening = $derived((kind === 'sentence' || wordAnswer) && listening);
   // Otherwise the sentence drill shows a translation and asks for the sentence.
-  const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || wordAnswer);
-  const answerLang = $derived(sentenceListening ? htmlLang(app.locale) : app.targetLang);
+  const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || (wordAnswer && !listening));
+  const answerLang = $derived(meaningListening ? htmlLang(app.locale) : app.targetLang);
   const sentence = $derived(kind === 'particle' || kind === 'cloze' || kind === 'grammar' ? q.Sentence : undefined);
   const twoColumns = $derived(!glossOptions && q.Options.every((option) => [...option].length <= 5));
 
   const kicker = $derived.by(() => {
     const labels = app.labels;
     const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' || kind === 'lesson_word' ? (q.Lesson ? app.t('quiz.kicker.lesson', { lesson: q.Lesson }) : '') : q.Set === 'all' ? labels.vset?.all : q.Set?.toUpperCase();
-    const how = sentenceListening ? app.t('quiz.kicker.listening') : kind === 'sentence' || kind === 'order' || kind === 'lesson_word' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : kind === 'kanji' ? labels.kdir?.[direction] : '';
+    const how = meaningListening ? app.t('quiz.kicker.listening') : kind === 'sentence' || kind === 'order' || kind === 'lesson_word' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : kind === 'kanji' ? labels.kdir?.[direction] : '';
     return [q.FromDueQueue ? app.t('quiz.kicker.due') : '', app.isRetry ? app.t('quiz.kicker.retry') : '', app.kindTitle(kind), kind === 'kana' ? labels.mode?.[q.Mode ?? ''] : '', where, how].filter(Boolean).join(' · ');
   });
 
@@ -125,8 +125,8 @@
   <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : app.targetLang} aria-live="polite">
     {#if q.PromptAudio && listening}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana || q.Speech || q.Glyph || '')} big />
-      {#if result && sentenceListening}<p>{#if result.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{q.Speech}{/if}</p>{/if}
-      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : sentenceListening ? app.t('quiz.promptAudioSentence') : direction === 'listening_to_word' ? app.t('quiz.promptAudioWord') : app.t('quiz.promptAudioVocab')}</p>
+      {#if result && meaningListening}<p>{#if result.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{q.Speech}{/if}{#if result.Reading} <span class="reading">{result.Reading}</span>{/if}</p>{/if}
+      <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : kind === 'sentence' ? app.t('quiz.promptAudioSentence') : appHint ? app.appListenHint(kind) : direction === 'listening_to_word' ? app.t('quiz.promptAudioWord') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
         {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
@@ -165,8 +165,8 @@
       {:else}
         <p class:theirs={outcome === 'wrong'}><span class="label">{app.t('quiz.compare.yours')}</span><span class="value">{#if glossOptions}<Gloss text={result.Picked} inline />{:else}<span lang={answerLang}>{result.Picked}</span>{/if}</span></p>
       {/if}
-      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang={answerLang}>{#if result.AnswerRuby?.length && !sentenceListening}<Ruby segments={result.AnswerRuby} />{:else}{q.Answer}{/if}</span>{/if}</span>{#if (kind === 'sentence' && !listening) || kind === 'order' || wordAnswer} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
-      {#if wordAnswer && result.Reading}<p class="hint reading" lang={app.targetLang}>{result.Reading}</p>{/if}
+      <p class="ours"><span class="label">{app.t('quiz.compare.correct')}</span><span class="value">{#if glossOptions}<Gloss text={q.Answer} inline />{:else}<span lang={answerLang}>{#if result.AnswerRuby?.length && !meaningListening}<Ruby segments={result.AnswerRuby} />{:else}{q.Answer}{/if}</span>{/if}</span>{#if (kind === 'sentence' && !listening) || kind === 'order' || (wordAnswer && !listening)} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? q.Answer} />{/if}</p>
+      {#if wordAnswer && !listening && result.Reading}<p class="hint reading" lang={app.targetLang}>{result.Reading}</p>{/if}
     </section>
     {@render verdictBlock()}
     {#if kind === 'sentence' || kind === 'order'}{#key q.ItemKey}<SpeakCheck text={q.Speech || q.Answer} />{/key}{/if}

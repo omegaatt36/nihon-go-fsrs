@@ -3,7 +3,6 @@ package practice
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -31,20 +30,9 @@ func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.T
 }
 
 // ListeningPicker asks the scheduler which sentence to play next, among those
-// learned from their translation: a sentence the learner cannot read yet is
-// not one to catch by ear.
+// learned from their translation.
 func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
-	return func(pool []course.Sentence) (int, error) {
-		learned, err := s.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
-		if err != nil {
-			return -1, fmt.Errorf("load learned sentences: %w", err)
-		}
-		keep := func(c course.Sentence) bool {
-			_, ok := learned[c.ItemKey()]
-			return ok
-		}
-		return onlyPick(keep, poolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceListening, now))(pool)
-	}
+	return learnedPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, domain.SentenceListening, now)
 }
 
 // sentenceShortlist is how many of the most similar sentences the three

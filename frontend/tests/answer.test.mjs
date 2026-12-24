@@ -123,6 +123,13 @@ test('a missed sentence is asked again the way it was asked', () => {
   assert.deepEqual([url.get('kind'), url.get('focus'), url.get('direction')], ['sentence', 'ねこです。', 'listening']);
 });
 
+test('a missed word of a course or an app\'s own drill is played again when it was played', () => {
+  const direction = (miss) => new URL(retryHref(miss, defaultSettings), 'http://x').searchParams.get('direction');
+  assert.equal(direction({ kind: 'lesson_word', key: 'teacher', direction: 'listening' }), 'listening');
+  assert.equal(direction({ kind: 'capital', key: 'fr', direction: 'listening' }), 'listening');
+  assert.equal(direction({ kind: 'capital', key: 'fr', direction: 'pick' }), null);
+});
+
 test('a grammar question names its point and the sentence around the blank', () => {
   const grammar = { ItemKey: 'sample-02-kore', Lesson: 2, Title: 'これ／それ／あれ', Prompt: '（　）は机です。', Answer: 'これ', Options: [], NextHref: '/ui/quiz?kind=grammar', Sentence: { Key: 'sample-02-kore', Prefix: '', Answer: 'これ', Suffix: 'は机です。', Translation: '這是桌子。', Level: '' } };
   const body = answerBody('grammar', grammar, 'それ', false);

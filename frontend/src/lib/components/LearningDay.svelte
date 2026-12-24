@@ -45,7 +45,7 @@
     const back = step.CatchUp;
     const hrefs: Record<Exclude<LessonStep['Kind'], 'rolePlay'>, string> = {
       words: back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true),
-      lessonWords: courseLessonWordHref(c.ID, c.CurrentLesson, true),
+      lessonWords: courseLessonWordHref(app.settings, c.ID, c.CurrentLesson, true),
       grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
       sentences: courseSentenceHref(app.settings, c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),

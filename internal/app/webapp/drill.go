@@ -129,6 +129,10 @@ type offeredDrillView struct {
 	Hint    string `json:",omitempty"`
 	HintEN  string `json:",omitempty"`
 	Badge   string `json:",omitempty"`
+	// ListenHint, ListenHintEN and Typed: see practice.ChoiceDrill.
+	ListenHint   string `json:",omitempty"`
+	ListenHintEN string `json:",omitempty"`
+	Typed        bool   `json:",omitempty"`
 }
 
 func keySet(keys []string) map[string]struct{} {
@@ -177,7 +181,10 @@ func newDrillOffer(kinds []study.ItemKind, brought []practice.ChoiceDrill) (dril
 		}
 		o.drills[d.Kind] = choiceDrill(d)
 		o.kinds = append(o.kinds, d.Kind)
-		o.views = append(o.views, offeredDrillView{Kind: d.Kind, Title: d.Title, TitleEN: d.TitleEN, Hint: d.Hint, HintEN: d.HintEN, Badge: d.Badge})
+		o.views = append(o.views, offeredDrillView{
+			Kind: d.Kind, Title: d.Title, TitleEN: d.TitleEN, Hint: d.Hint, HintEN: d.HintEN, Badge: d.Badge,
+			ListenHint: d.ListenHint, ListenHintEN: d.ListenHintEN, Typed: d.Typed,
+		})
 	}
 	if len(o.kinds) == 0 {
 		return drillOffer{}, errors.New("a server needs at least one drill")
