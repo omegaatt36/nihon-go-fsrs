@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// lessonWordQuizView asks for the course word that a meaning says.
+// lessonWordQuizView asks for the course word that a meaning says or, in
+// domain.LessonWordListening, for what a played word means.
 type lessonWordQuizView struct {
 	Direction string
 	Prompt    string
@@ -23,6 +23,13 @@ type lessonWordQuizView struct {
 	ItemKey   string
 	Lesson    int
 	NextHref  string
+	// PromptAudio marks a listening question: Speech is read aloud and Prompt
+	// waits for the result.
+	PromptAudio bool
+	Speech      string
+	// Typable lets a learner whose settings choose typing spell the answer
+	// instead of picking it.
+	Typable bool
 	// FromDueQueue — see quizView.FromDueQueue.
 	FromDueQueue bool
 	// First and Reading: see vocabQuizView.First. Reading, the word's
@@ -33,9 +40,10 @@ type lessonWordQuizView struct {
 }
 
 type lessonWordAnswerView struct {
-	Correct bool
-	Picked  string
-	Answer  string
+	Direction string
+	Correct   bool
+	Picked    string
+	Answer    string
 	// Reading is the word's pronunciation as the course writes it, such as
 	// IPA for English; empty when the course gives none.
 	Reading  string
@@ -96,8 +104,16 @@ func (l learnerWords) find(key string) (course.Word, bool) {
 	return course.Word{}, false
 }
 
-func lessonWordNextHref(scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=lesson_word" + scopeQuery(scope, scoped)
+func lessonWordNextHref(direction string, scope courseScope, scoped bool) string {
+	return "/ui/quiz?kind=lesson_word" + mixedQuery(direction) + scopeQuery(scope, scoped)
+}
+
+// focusLessonWord asks for one word in the direction of its card.
+func focusLessonWord(key, direction string) []drillAsk[course.Word] {
+	if direction != domain.LessonWordListening {
+		direction = domain.LessonWordRecall
+	}
+	return []drillAsk[course.Word]{{direction, practice.Focus[course.Word](key)}}
 }
 
 // handleLessonWordQuiz serves a word from one course's lessons when the URL
@@ -129,9 +145,12 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 	} else {
 		pool = words.reached()
 	}
-	pick := h.scheduler.LessonWordPicker(r.Context(), userID, time.Now())
+	direction, now := query.Get("direction"), time.Now()
+	asks := roundAsks(direction,
+		drillAsk[course.Word]{domain.LessonWordRecall, h.scheduler.LessonWordPicker(r.Context(), userID, now)},
+		drillAsk[course.Word]{domain.LessonWordListening, h.scheduler.LessonWordListeningPicker(r.Context(), userID, now)})
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[course.Word](focus)
+		asks = focusLessonWord(focus, direction)
 		if !scoped {
 			pool = words.all()
 		}
@@ -140,19 +159,19 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusNotFound, "no words to practise")
 		return
 	}
-	h.renderLessonWordQuestion(w, r, userID, words, pool, pick, lessonWordNextHref(scope, scoped), false)
+	h.renderLessonWordQuestion(w, r, userID, words, pool, asks, lessonWordNextHref(direction, scope, scoped), false)
 }
 
-func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, pick practice.PickFunc[course.Word], nextHref string, fromDueQueue bool) {
-	i, err := pick(pool)
+func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, fromDueQueue bool) {
+	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (practice.LessonWordQuestion, bool) {
+		if direction == domain.LessonWordListening {
+			return practice.GenerateLessonWordListening(word, words.course(word.Course))
+		}
+		return practice.GenerateLessonWord(word, words.course(word.Course))
+	})
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
-	}
-	ok := i >= 0 && i < len(pool)
-	var q practice.LessonWordQuestion
-	if ok {
-		q, ok = practice.GenerateLessonWord(pool[i], words.course(pool[i].Course))
 	}
 	if !ok {
 		if fromDueQueue {
@@ -163,7 +182,7 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	view := lessonWordQuizView{
-		Direction:    domain.LessonWordRecall,
+		Direction:    direction,
 		Prompt:       q.Prompt,
 		Answer:       q.Answer,
 		Options:      q.Options,
@@ -172,8 +191,13 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
 	}
-	if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
-		view.First, view.Reading = true, q.Word.Reading
+	if direction == domain.LessonWordListening {
+		view.PromptAudio, view.Speech = true, q.Word.Text
+	} else {
+		view.Typable = true
+		if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
+			view.First, view.Reading = true, q.Word.Reading
+		}
 	}
 	if err := h.render(w, r, "lesson_word_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render lesson word quiz", "error", err)
@@ -198,23 +222,28 @@ func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	picked := r.PostFormValue("picked")
-	isCorrect := picked == word.Text
-	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, domain.LessonWordRecall, word.ItemKey(), isCorrect, study.InputChoice) {
+	direction, prompt, answer, input := domain.LessonWordRecall, word.Meaning, word.Text, InputMode(r.PostFormValue("input"))
+	if r.PostFormValue("direction") == domain.LessonWordListening {
+		direction, prompt, answer, input = domain.LessonWordListening, word.Text, word.Meaning, InputChoice
+	}
+	isCorrect := picked == answer || input == InputType && matchesTyped(picked, answer)
+	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, direction, word.ItemKey(), isCorrect, historyInput(input)) {
 		return
 	}
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := lessonWordNextHref(courseScope{}, false)
+	nextHref := lessonWordNextHref("", courseScope{}, false)
 	if fromDueQueue {
 		nextHref = dueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "lesson_word_result", isCorrect, lessonWordAnswerView{
-		Correct:  isCorrect,
-		Picked:   picked,
-		Answer:   word.Text,
-		Reading:  word.Reading,
-		Prompt:   word.Meaning,
-		Speech:   word.Text,
-		NextHref: nextHref,
+		Direction: direction,
+		Correct:   isCorrect,
+		Picked:    picked,
+		Answer:    answer,
+		Reading:   word.Reading,
+		Prompt:    prompt,
+		Speech:    word.Text,
+		NextHref:  nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render lesson word result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -285,13 +314,17 @@ var lessonWordDrill = drill{
 			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
-		h.renderLessonWordQuestion(w, r, userID, words, words.all(), practice.Focus[course.Word](due.ItemKey), nextHref, queue)
+		h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, queue)
 	},
-	retryHref: func(key, _ string, _ bool) string {
-		return "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
+	retryHref: func(key, direction string, _ bool) string {
+		href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
+		if direction == domain.LessonWordListening {
+			href += "&direction=" + direction
+		}
+		return href
 	},
 	againHref: func(r *http.Request) string {
 		scope, scoped := parseCourseScope(r.PostForm)
-		return lessonWordNextHref(scope, scoped)
+		return lessonWordNextHref(r.PostFormValue("direction"), scope, scoped)
 	},
 }

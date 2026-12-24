@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -172,46 +171,23 @@ func (h *Handler) sentenceKeys(ctx context.Context, userID int64) (map[string]st
 	return keys, nil
 }
 
-// sentenceNextHref names direction only when a round asks for more than
-// translations.
 func sentenceNextHref(direction string, scope courseScope, scoped bool) string {
-	href := "/ui/quiz?kind=sentence"
-	if direction == domain.SentenceMixed {
-		href += "&direction=" + direction
-	}
-	return href + scopeQuery(scope, scoped)
-}
-
-// listeningShare is how many questions of a mixed round hold one listening
-// question on average, so new sentences keep coming in from their translation.
-const listeningShare = 3
-
-// sentenceAsk is one direction a sentence question can be asked in.
-type sentenceAsk struct {
-	direction string
-	pick      practice.PickFunc[course.Sentence]
+	return "/ui/quiz?kind=sentence" + mixedQuery(direction) + scopeQuery(scope, scoped)
 }
 
 // sentenceAsks returns the directions to try for the next question, in order.
-// A mixed round tries both, so it goes on while either has something to ask.
-func (h *Handler) sentenceAsks(ctx context.Context, userID int64, direction string, now time.Time) []sentenceAsk {
-	compose := sentenceAsk{domain.SentenceCompose, h.scheduler.SentencePicker(ctx, userID, now)}
-	if direction != domain.SentenceMixed {
-		return []sentenceAsk{compose}
-	}
-	listen := sentenceAsk{domain.SentenceListening, h.scheduler.ListeningPicker(ctx, userID, now)}
-	if rand.IntN(listeningShare) == 0 {
-		return []sentenceAsk{listen, compose}
-	}
-	return []sentenceAsk{compose, listen}
+func (h *Handler) sentenceAsks(ctx context.Context, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
+	return roundAsks(direction,
+		drillAsk[course.Sentence]{domain.SentenceCompose, h.scheduler.SentencePicker(ctx, userID, now)},
+		drillAsk[course.Sentence]{domain.SentenceListening, h.scheduler.ListeningPicker(ctx, userID, now)})
 }
 
 // focusSentence asks for one sentence in the direction of its card.
-func focusSentence(key, direction string) []sentenceAsk {
+func focusSentence(key, direction string) []drillAsk[course.Sentence] {
 	if direction != domain.SentenceListening {
 		direction = domain.SentenceCompose
 	}
-	return []sentenceAsk{{direction, practice.Focus[course.Sentence](key)}}
+	return []drillAsk[course.Sentence]{{direction, practice.Focus[course.Sentence](key)}}
 }
 
 // handleSentenceQuiz serves a sentence question from one course's lessons when
@@ -245,7 +221,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 	}
 
 	direction := query.Get("direction")
-	var asks []sentenceAsk
+	var asks []drillAsk[course.Sentence]
 	if focus := query.Get("focus"); focus != "" {
 		asks = focusSentence(focus, direction)
 		if !scoped {
@@ -261,30 +237,13 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope, scoped), false)
 }
 
-// nextSentence returns the first question the asks find in pool, and its
-// direction; ok is false when none does.
-func nextSentence(sentences learnerSentences, pool []course.Sentence, asks []sentenceAsk) (q practice.SentenceQuestion, direction string, ok bool, err error) {
-	for _, ask := range asks {
-		i, err := ask.pick(pool)
-		if err != nil {
-			return practice.SentenceQuestion{}, "", false, fmt.Errorf("pick a %s sentence: %w", ask.direction, err)
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, fromDueQueue bool) {
+	q, direction, ok, err := nextQuestion(pool, asks, func(s course.Sentence, direction string) (practice.SentenceQuestion, bool) {
+		if direction == domain.SentenceListening {
+			return practice.GenerateListening(s, sentences.course(s.Course))
 		}
-		if i < 0 || i >= len(pool) {
-			continue
-		}
-		generate := practice.GenerateSentence
-		if ask.direction == domain.SentenceListening {
-			generate = practice.GenerateListening
-		}
-		if q, ok = generate(pool[i], sentences.course(pool[i].Course)); ok {
-			return q, ask.direction, true, nil
-		}
-	}
-	return practice.SentenceQuestion{}, "", false, nil
-}
-
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []sentenceAsk, nextHref string, fromDueQueue bool) {
-	q, direction, ok, err := nextSentence(sentences, pool, asks)
+		return practice.GenerateSentence(s, sentences.course(s.Course))
+	})
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return

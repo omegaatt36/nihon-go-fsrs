@@ -156,6 +156,11 @@ export interface OfferedDrill {
   Hint?: string;
   HintEN?: string;
   Badge?: string;
+  /** What to do when the drill plays an answer; without one it never does. */
+  ListenHint?: string;
+  ListenHintEN?: string;
+  /** The answers have one spelling, so the learner may choose to type them. */
+  Typed?: boolean;
 }
 
 /** What the deployment teaches, as the server was started with. Tags are BCP 47. */
@@ -378,9 +383,11 @@ export interface Question {
   Affixes?: { Prefix: string; Stem: string; Suffix: string; Reading: string };
   StemOnly?: boolean;
   PromptAudio?: boolean;
-  /** The sentence a listening question plays, to speak when Audio is empty. */
+  /** The sentence or word a listening question plays, to speak when Audio is empty. */
   Speech?: string;
   FromDueQueue?: boolean;
+  /** The learner's settings decide whether this one is typed or picked. */
+  Typable?: boolean;
   /** The learner has never answered this item, so it is shown before it is asked. */
   First?: boolean;
   /** A well-known reading asked typed, though the learner answers this drill by choice. */

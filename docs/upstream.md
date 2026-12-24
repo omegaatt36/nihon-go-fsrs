@@ -139,12 +139,19 @@ aloud in the study language's voice.
 - `Kind` and each item's `Key` name the learners' progress. Keep them the same
   once anyone has answered.
 - Each item needs three wrong options or more. A question shows three of them.
+- `ListenHint` and `ListenHintEN` turn on listening. Once an item is learned,
+  about one question in three plays its answer and asks which prompt it belongs
+  to, among the prompts of three other items. Leave both empty when the answers
+  sound too much alike.
+- `Typed` lets the learner choose to type the answer. Capital letters, extra
+  spaces and curly apostrophes do not count as mistakes.
 - The server does not start when a drill is incomplete or its kind is already
   taken, and says which part is missing.
 
-Such a drill has one direction, always asks a choice, has no settings and is
-the same for every learner. A drill that needs more than this, such as typed
-answers, still has to be written inside `internal/app/webapp`.
+The learner turns listening off or typing on in the drill's settings. Such a
+drill has the same questions for every learner. One that needs more than this,
+such as questions from the learner's own courses, still has to be written
+inside `internal/app/webapp`.
 
 ## Before publishing core
 

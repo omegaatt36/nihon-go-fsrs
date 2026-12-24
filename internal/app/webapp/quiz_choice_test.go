@@ -28,6 +28,11 @@ func capitalsDrill() practice.ChoiceDrill {
 
 func newChoiceTestHandler(t *testing.T) (*Handler, *sqlite.Store) {
 	t.Helper()
+	return newChoiceTestHandlerWith(t, capitalsDrill())
+}
+
+func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *sqlite.Store) {
+	t.Helper()
 	store, err := sqlite.Open(t.Context(), ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +42,7 @@ func newChoiceTestHandler(t *testing.T) (*Handler, *sqlite.Store) {
 		Scheduler:    practice.NewScheduler(store),
 		Language:     &englishForMandarin,
 		Drills:       []study.ItemKind{},
-		ChoiceDrills: []practice.ChoiceDrill{capitalsDrill()},
+		ChoiceDrills: []practice.ChoiceDrill{d},
 		Catalog:      &domain.Catalog{},
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,

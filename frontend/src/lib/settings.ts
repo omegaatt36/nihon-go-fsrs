@@ -3,6 +3,12 @@ import type { BuiltinKind, Kind } from './models.ts';
 
 export type Input = 'choice' | 'type';
 
+/** How a drill over words asks: 'mixed' plays learned items too, any other direction leaves listening out. */
+export interface WordDrillSettings {
+  direction: string;
+  input: Input;
+}
+
 export interface Settings {
   kana: { mode: string; direction: string; set: string; input: Input };
   vocab: { direction: string; set: string; input: Input };
@@ -18,8 +24,10 @@ export interface Settings {
   order: Record<string, never>;
   counter: { group: string };
   kanji: { direction: string; set: string };
-  /** The lesson word drill has no options; it follows each textbook's current lesson. */
-  lesson_word: Record<string, never>;
+  /** The lesson word drill follows each textbook's current lesson. */
+  lesson_word: WordDrillSettings;
+  /** The drills the study app brought, by kind; one the learner never set is missing. */
+  app_drills: Record<string, WordDrillSettings>;
 }
 
 export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
@@ -44,6 +52,8 @@ export interface Prefs {
 
 export const SESSION_LENGTHS = [10, 20, 0] as const;
 
+const defaultWordDrill: WordDrillSettings = { direction: 'mixed', input: 'choice' };
+
 export const defaultSettings: Settings = {
   kana: { mode: 'hiragana', direction: 'forward', set: 'seion', input: 'choice' },
   vocab: { direction: 'kanji_to_reading', set: 'n5', input: 'choice' },
@@ -56,7 +66,8 @@ export const defaultSettings: Settings = {
   order: {},
   counter: { group: 'all' },
   kanji: { direction: 'read', set: 'n5' },
-  lesson_word: {},
+  lesson_word: defaultWordDrill,
+  app_drills: {},
 };
 
 export const defaultPrefs: Prefs = { autoAudio: true, autoNext: false, sessionLength: 10, reviewOff: [], focus: '', locale: '' };
@@ -98,7 +109,7 @@ function merge<T extends object>(defaults: T, stored: unknown): T {
 
 /** Merges a server or localStorage value over the defaults, ignoring extra and mistyped fields. */
 export function normalizeSettings(stored: unknown): Settings {
-  const section = (kind: BuiltinKind) => (isRecord(stored) ? stored[kind] : undefined);
+  const section = (key: keyof Settings) => (isRecord(stored) ? stored[key] : undefined);
   return {
     kana: merge(defaultSettings.kana, section('kana')),
     vocab: merge(defaultSettings.vocab, section('vocab')),
@@ -111,7 +122,8 @@ export function normalizeSettings(stored: unknown): Settings {
     order: {},
     counter: merge(defaultSettings.counter, section('counter')),
     kanji: merge(defaultSettings.kanji, section('kanji')),
-    lesson_word: {},
+    lesson_word: merge(defaultWordDrill, section('lesson_word')),
+    app_drills: Object.fromEntries(Object.entries(section('app_drills') ?? {}).map(([kind, drill]) => [kind, merge(defaultWordDrill, drill)])),
   };
 }
 
@@ -145,7 +157,15 @@ export function savePrefs(prefs: Prefs): void {
   write(PREFS_KEY, prefs);
 }
 
-/** Whether the server grades a typed answer for this drill and direction; the others always ask a choice. */
+/** The settings of the lesson word drill or a drill the study app brought. */
+export function wordDrillSettings(settings: Settings, kind: Kind): WordDrillSettings {
+  return kind === 'lesson_word' ? settings.lesson_word : settings.app_drills[kind] ?? defaultWordDrill;
+}
+
+/**
+ * Whether the quiz URL can ask for a typed answer in this drill and direction. A lesson word or
+ * an app's own question says itself that it can be typed, so its URL never does.
+ */
 export function canType(kind: Kind, direction?: string): boolean {
   if (kind === 'kana') return direction !== 'writing';
   if (kind === 'cloze') return true;
@@ -159,8 +179,7 @@ export function isListening(direction?: string): boolean {
 
 export function quizHref(settings: Settings, kind: Kind): string {
   const params = new URLSearchParams({ kind });
-  // A drill the study app brought has no settings.
-  const s = kind in settings ? settings[kind as BuiltinKind] : {};
+  const s = (KINDS as readonly string[]).includes(kind) ? settings[kind as BuiltinKind] : wordDrillSettings(settings, kind);
   for (const [key, value] of Object.entries(s)) {
     if (key === 'input' && !canType(kind, 'direction' in s ? s.direction : undefined)) continue;
     params.set(key, value);
@@ -206,17 +225,17 @@ export function courseSentenceHref(settings: Settings, course: number, lesson: n
   return `/ui/quiz?${params}`;
 }
 
-/** The same sentence round without listening, for a device that turned out not to play a sentence. */
+/** The same round without its listening questions, for a device that turned out not to play one. */
 export function withoutListening(href: string): string {
   const url = new URL(href, 'http://nihongo.local');
-  if (url.searchParams.get('kind') !== 'sentence') return href;
-  url.searchParams.set('direction', 'zh_ja');
+  if (url.searchParams.get('direction') !== 'mixed') return href;
+  url.searchParams.delete('direction');
   return url.pathname + url.search;
 }
 
 /** The lesson word drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
-export function courseLessonWordHref(course: number, lesson: number, only = false): string {
-  const params = new URLSearchParams({ kind: 'lesson_word', course: String(course), lesson: String(lesson) });
+export function courseLessonWordHref(settings: Settings, course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'lesson_word', direction: settings.lesson_word.direction, course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }

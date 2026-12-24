@@ -30,6 +30,16 @@ func historyInput(formInput InputMode) study.InputMode {
 	return study.InputChoice
 }
 
+// matchesTyped reports whether a typed answer spells want. A phone keyboard
+// capitalizes, doubles spaces and curls apostrophes on its own, so none of
+// those is a mistake.
+func matchesTyped(picked, want string) bool {
+	fold := func(s string) string {
+		return strings.Join(strings.Fields(strings.ReplaceAll(strings.ToLower(s), "’", "'")), " ")
+	}
+	return fold(picked) == fold(want)
+}
+
 // Case-fold so romaji compares case-insensitively; kana and kanji are unaffected.
 func normalizeAnswer(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))

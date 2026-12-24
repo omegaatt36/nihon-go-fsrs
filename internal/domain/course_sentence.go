@@ -18,6 +18,4 @@ const (
 	// understood by SentenceCompose alone, so starting to listen never undoes
 	// a finished lesson.
 	SentenceListening = "listening"
-	// SentenceMixed asks for either of the two. It names a round, never a card.
-	SentenceMixed = "mixed"
 )

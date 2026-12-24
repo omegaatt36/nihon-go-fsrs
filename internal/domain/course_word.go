@@ -10,6 +10,11 @@ import (
 // instead, against the built-in word list.
 const ItemLessonWord study.ItemKind = "lesson_word"
 
-// LessonWordRecall is the lesson word drill's single direction: read the
-// meaning and pick the word that says it.
-const LessonWordRecall = "meaning_to_word"
+// Directions of the lesson word drill.
+const (
+	// LessonWordRecall shows the meaning and asks for the word that says it.
+	LessonWordRecall = "meaning_to_word"
+	// LessonWordListening plays the word and asks what it means. Only a word
+	// learned in LessonWordRecall starts in it.
+	LessonWordListening = "listening"
+)

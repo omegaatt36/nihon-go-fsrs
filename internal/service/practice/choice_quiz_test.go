@@ -44,6 +44,52 @@ func TestChoiceDrillValidate(t *testing.T) {
 	}
 }
 
+// listeningCapitals plays its answers. Two of its items share one, so neither
+// may stand as a wrong option for the other.
+func listeningCapitals() ChoiceDrill {
+	d := capitalsDrill()
+	d.ListenHint, d.ListenHintEN = "聽首都，選出國家。", "Hear the capital and pick the country."
+	wrong := []string{"Porto", "Braga", "Faro"}
+	d.Items = append(d.Items,
+		ChoiceItem{Key: "pt", Prompt: "葡萄牙", Answer: "Lisbon", Wrong: wrong},
+		ChoiceItem{Key: "pt-old", Prompt: "葡萄牙王國", Answer: "Lisbon", Wrong: wrong},
+		ChoiceItem{Key: "es", Prompt: "西班牙", Answer: "Madrid", Wrong: wrong})
+	return d
+}
+
+func TestListeningChoiceDrillValidate(t *testing.T) {
+	if err := listeningCapitals().Validate(); err != nil {
+		t.Fatalf("complete drill: %v", err)
+	}
+	for _, tt := range []struct {
+		name  string
+		spoil func(*ChoiceDrill)
+		want  string
+	}{
+		{"a hint in one language", func(d *ChoiceDrill) { d.ListenHintEN = "" }, "both languages"},
+		{"too few other prompts", func(d *ChoiceDrill) { d.Items = d.Items[1:] }, "asked by ear"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := listeningCapitals()
+			tt.spoil(&d)
+			if err := d.Validate(); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("Validate() = %v, want an error about %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestListeningOptionsLeaveOutWhatSoundsTheSame(t *testing.T) {
+	d := listeningCapitals()
+	want := []string{"法國", "義大利", "葡萄牙", "西班牙"}
+	slices.Sort(want)
+	for range 20 {
+		if got := slices.Sorted(slices.Values(d.ListeningOptions(d.Items[2]))); !slices.Equal(got, want) {
+			t.Fatalf("options = %v, want %v without the other item answered Lisbon", got, want)
+		}
+	}
+}
+
 func TestChoiceOptions(t *testing.T) {
 	item := capitalsDrill().Items[0]
 	for range 20 {

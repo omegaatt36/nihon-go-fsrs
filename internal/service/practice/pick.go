@@ -2,6 +2,7 @@ package practice
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -35,6 +36,23 @@ func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind s
 			return -1, err
 		}
 		return slices.Index(keys, key), nil
+	}
+}
+
+// learnedPicker is poolPicker over the items the learner has learned in the
+// direction learnedIn, for a listening direction: what the learner cannot read
+// yet is not something to catch by ear.
+func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, learnedIn, direction string, now time.Time) PickFunc[T] {
+	return func(pool []T) (int, error) {
+		learned, err := s.LearnedKeysIn(ctx, userID, kind, learnedIn)
+		if err != nil {
+			return -1, fmt.Errorf("load items learned in %s: %w", learnedIn, err)
+		}
+		keep := func(item T) bool {
+			_, ok := learned[item.ItemKey()]
+			return ok
+		}
+		return onlyPick(keep, poolPicker[T](ctx, s, userID, kind, direction, now))(pool)
 	}
 }
 

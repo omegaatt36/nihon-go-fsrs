@@ -167,7 +167,7 @@ test('skipping an unplayable sentence keeps the rest of the round to translation
   await app.skipTechnical();
   assert.equal(requests.length, 2);
   assert.match(requests[0], /direction=mixed/);
-  assert.match(requests[1], /kind=sentence&direction=zh_ja&course=3&lesson=1/);
+  assert.match(requests[1], /kind=sentence&course=3&lesson=1/);
 });
 
 test('ambiguous listening submission cannot be bypassed with a technical skip', async t => {
@@ -594,10 +594,30 @@ test('a drill the study app brought runs like a built-in one, under the names th
   await app.answer('Lyon');
   assert.equal(app.screen.kind, 'capital');
   await app.next();
-  assert.equal(requests[0], '/ui/api/quiz?kind=capital');
+  assert.equal(requests[0], '/ui/api/quiz?kind=capital&direction=mixed');
   assert.equal(requests[1].kind, 'capital');
   assert.equal(requests[1].key, 'fr');
   assert.equal(requests[2], '/ui/api/quiz?kind=capital&focus=fr&set=all', 'a miss comes back in the same round');
+});
+
+test('an answer that can be typed is typed only when the learner\'s settings say so', async t => {
+  const asked = { Kind: 'capital', Direction: 'pick', ItemKey: 'fr', Prompt: '法國', Answer: 'Paris', Options: ['Paris', 'Lyon'], NextHref: '/ui/quiz?kind=capital' };
+  let typable = true;
+  const answers = [];
+  const app = await controller(t, (url, body) => {
+    if (url === '/ui/api/answer') { answers.push(body.get('input')); return { payload: { view: 'choice_result', data: { Correct: true, Picked: 'paris', Answer: 'Paris', NextHref: '' } } }; }
+    return { payload: { view: 'choice_quiz', data: { ...asked, Typable: typable } } };
+  });
+  await app.start('/ui/quiz?kind=capital');
+  assert.equal(app.screen.typed, false);
+  app.settings.app_drills.capital = { direction: 'mixed', input: 'type' };
+  await app.start('/ui/quiz?kind=capital');
+  assert.equal(app.screen.typed, true);
+  await app.answer('paris');
+  assert.deepEqual(answers, ['type']);
+  typable = false;
+  await app.start('/ui/quiz?kind=capital');
+  assert.equal(app.screen.typed, false, 'a listening question stays a choice');
 });
 
 test('a word met for the first time is shown before digits can answer it', async t => {

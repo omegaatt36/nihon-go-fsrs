@@ -22,11 +22,12 @@ var japanesePolicy = study.Policy{
 	// Kana follow the pool's table order (あいうえお before dakuon, yoon and
 	// loanword sounds) because beginners learn them in that sequence.
 	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true},
-	// Both kinds of listening were added after learners knew words and
+	// These kinds of listening were added after learners knew words and
 	// sentences by the hundred.
 	RolloutDirections: map[study.ItemKind]map[string]bool{
-		domain.ItemVocab:    {string(domain.WordListeningWord): true},
-		domain.ItemSentence: {domain.SentenceListening: true},
+		domain.ItemVocab:      {string(domain.WordListeningWord): true},
+		domain.ItemSentence:   {domain.SentenceListening: true},
+		domain.ItemLessonWord: {domain.LessonWordListening: true},
 	},
 	RolloutDailyStarts: 10,
 	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},

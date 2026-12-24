@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, canType, isListening, courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, wordPathHref } from '../src/lib/settings.ts';
+import { KINDS, canType, isListening, courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, withoutListening, wordPathHref } from '../src/lib/settings.ts';
 
 function withStorage(entries, run) {
   const original = globalThis.localStorage;
@@ -107,9 +107,23 @@ test('courseOrderHref drills a textbook scope\'s word-order sentences', () => {
 });
 
 test('courseLessonWordHref drills a textbook scope\'s own words', () => {
-  assert.equal(courseLessonWordHref(3, 2), '/ui/quiz?kind=lesson_word&course=3&lesson=2');
-  assert.equal(courseLessonWordHref(3, 2, true), '/ui/quiz?kind=lesson_word&course=3&lesson=2&scope=only');
-  assert.equal(quizHref(normalizeSettings({}), 'lesson_word'), '/ui/quiz?kind=lesson_word');
+  assert.equal(courseLessonWordHref(defaultSettings, 3, 2), '/ui/quiz?kind=lesson_word&direction=mixed&course=3&lesson=2');
+  const quiet = normalizeSettings({ lesson_word: { direction: 'meaning_to_word' } });
+  assert.equal(courseLessonWordHref(quiet, 3, 2, true), '/ui/quiz?kind=lesson_word&direction=meaning_to_word&course=3&lesson=2&scope=only');
+  assert.equal(quizHref(normalizeSettings({}), 'lesson_word'), '/ui/quiz?kind=lesson_word&direction=mixed');
+});
+
+test('a drill the study app brought keeps its own settings, and starts with listening on', () => {
+  const settings = normalizeSettings({ app_drills: { capital: { direction: 'pick', input: 'type' }, snack: { input: 3 } } });
+  assert.deepEqual(settings.app_drills, { capital: { direction: 'pick', input: 'type' }, snack: { direction: 'mixed', input: 'choice' } });
+  assert.equal(quizHref(settings, 'capital'), '/ui/quiz?kind=capital&direction=pick', 'the question itself says it can be typed');
+  assert.equal(quizHref(settings, 'never_set'), '/ui/quiz?kind=never_set&direction=mixed');
+  assert.deepEqual(normalizeSettings({ app_drills: null }).app_drills, {});
+});
+
+test('withoutListening only changes a round that mixes listening in', () => {
+  assert.equal(withoutListening('/ui/quiz?kind=lesson_word&direction=mixed&course=3'), '/ui/quiz?kind=lesson_word&course=3');
+  assert.equal(withoutListening('/ui/quiz?kind=vocab&direction=listening'), '/ui/quiz?kind=vocab&direction=listening');
 });
 
 test('courseSentenceHref drills a textbook scope\'s example sentences', () => {
