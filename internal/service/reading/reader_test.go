@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -227,5 +228,22 @@ func TestCancelledRefreshLeavesSharedFeedAndRetryWindowUntouched(t *testing.T) {
 				t.Fatalf("next caller could not refresh: %+v, calls %d, error %v", current, calls, err)
 			}
 		})
+	}
+}
+
+func TestSplitTextKeepsQuotationsWhole(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want []string
+	}{
+		{"朝です。 起きます！\r\n\n学校へ行く", []string{"朝です。", "起きます！", "学校へ行く"}},
+		{"「行きますか。」「はい、行きます。」", []string{"「行きますか。」", "「はい、行きます。」"}},
+		{"「そうですか。」と言いました。帰りました。", []string{"「そうですか。」と言いました。", "帰りました。"}},
+		{"『「本当？」』\n次。", []string{"『「本当？」』", "次。"}},
+		{" \n　\n", nil},
+	} {
+		if got := SplitText(tc.text); !slices.Equal(got, tc.want) {
+			t.Errorf("SplitText(%q) = %q, want %q", tc.text, got, tc.want)
+		}
 	}
 }

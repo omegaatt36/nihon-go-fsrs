@@ -47,7 +47,7 @@ import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSetti
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
-type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'reading_vocabulary' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
+type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'reading_vocabulary' | 'own_text' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
 
 export type Screen =
   | { view: 'loading' | 'login' | 'boot_error' | 'not_found' }
@@ -790,6 +790,38 @@ class App {
   async deleteCourse(course: number, title: string): Promise<void> {
     if (!(await confirmDialog(this.tg, this.t('confirm.deleteCourse', { title })))) return;
     await this.post('/ui/course/delete', { id: String(course) });
+  }
+
+  /** Keeps a pasted text and opens it; false leaves the form as it was, with the reason in error. */
+  async saveText(event: SubmitEvent): Promise<boolean> {
+    event.preventDefault();
+    const body = new URLSearchParams(new FormData(event.currentTarget as HTMLFormElement) as unknown as Record<string, string>);
+    const id = await this.changeText('/ui/reading/own', body);
+    return id !== undefined && this.go(`/ui/reading?source=own&id=${encodeURIComponent(id)}`);
+  }
+
+  async deleteText(id: string, title: string): Promise<void> {
+    if (!(await confirmDialog(this.tg, this.t('confirm.deleteText', { title })))) return;
+    if (await this.changeText('/ui/reading/own/delete', new URLSearchParams({ id })) === undefined) return;
+    await this.request('/ui/reading?source=own', undefined, 'replace');
+  }
+
+  /** Posts a change to the learner's own texts and returns the changed text's id, or undefined after an error. */
+  private async changeText(path: string, body: URLSearchParams): Promise<string | undefined> {
+    if (this.pending) return undefined;
+    this.pending = true;
+    this.error = '';
+    const generation = this.accountGeneration;
+    try {
+      const envelope = await api(path, body);
+      if (envelope.view !== 'own_text') throw new Error('unexpected own text reply');
+      return generation === this.accountGeneration ? envelope.data.ID : undefined;
+    } catch (err) {
+      if (generation === this.accountGeneration) this.error = userMessage(err, this.locale);
+      return undefined;
+    } finally {
+      if (generation === this.accountGeneration) this.pending = false;
+    }
   }
 
   async answerSuggestion(id: number, add: boolean): Promise<boolean> {

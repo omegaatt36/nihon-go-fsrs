@@ -198,7 +198,7 @@ func gradedArticles() ([]Article, error) {
 			chars += utf8.RuneCountInString(plain)
 		}
 		article.Revision = articleRevision(article.Title, article.Sentences)
-		article.Minutes = max(1, (chars+299)/300)
+		article.Minutes = Minutes(chars)
 		articles = append(articles, article)
 	}
 	return articles, nil

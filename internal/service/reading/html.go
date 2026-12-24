@@ -100,6 +100,16 @@ func plainText(segments []domain.RubySegment) string {
 	return b.String()
 }
 
+const (
+	sentenceEnds   = "。！？"
+	openingQuotes  = "「『（"
+	closingQuotes  = "」』）"
+	lineBreaks     = "\n\r"
+	afterQuotation = openingQuotes + lineBreaks + " 　"
+)
+
+// splitSentences cuts text into sentences. Quotation marks that close right
+// after a sentence stay with it, and so does the と of 「行きます。」と言いました。
 func splitSentences(segments []domain.RubySegment) [][]domain.RubySegment {
 	out := make([][]domain.RubySegment, 0)
 	var line []domain.RubySegment
@@ -115,11 +125,20 @@ func splitSentences(segments []domain.RubySegment) [][]domain.RubySegment {
 			continue
 		}
 		var b strings.Builder
-		for _, r := range s.Text {
-			if r != '\n' && r != '\r' {
+		runes := []rune(s.Text)
+		ended := false
+		for i, r := range runes {
+			lineBreak, closing := strings.ContainsRune(lineBreaks, r), strings.ContainsRune(closingQuotes, r)
+			if !lineBreak {
 				b.WriteRune(r)
 			}
-			if strings.ContainsRune("。！？\n\r", r) {
+			ended = strings.ContainsRune(sentenceEnds, r) || ended && closing
+			cut := lineBreak || ended
+			if ended && i+1 < len(runes) {
+				next := runes[i+1]
+				cut = !strings.ContainsRune(closingQuotes, next) && (!closing || strings.ContainsRune(afterQuotation, next))
+			}
+			if cut {
 				if b.Len() > 0 {
 					line = append(line, domain.RubySegment{Text: b.String()})
 					b.Reset()
@@ -132,5 +151,14 @@ func splitSentences(segments []domain.RubySegment) [][]domain.RubySegment {
 		}
 	}
 	flush()
+	return out
+}
+
+// SplitText cuts plain text into sentences.
+func SplitText(text string) []string {
+	var out []string
+	for _, line := range splitSentences([]domain.RubySegment{{Text: text}}) {
+		out = append(out, strings.TrimSpace(plainText(line)))
+	}
 	return out
 }

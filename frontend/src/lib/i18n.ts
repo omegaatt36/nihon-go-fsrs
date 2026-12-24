@@ -159,7 +159,7 @@ export function localizedCounterMeaning(counter: string | undefined, fallbackMea
 }
 
 export function localizedReadingSource(source: ReadingSource, locale: Locale): { name: string; license: string; notice: string } {
-  if (source.ID === 'n5' || source.ID === 'globalvoices') {
+  if (source.ID === 'n5' || source.ID === 'globalvoices' || source.ID === 'own') {
     return {
       name: formatMessage(locale, `reading.source.${source.ID}.name` as MessageKey),
       license: formatMessage(locale, `reading.source.${source.ID}.license` as MessageKey),

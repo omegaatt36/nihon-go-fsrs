@@ -92,6 +92,7 @@ func TestGuestPurgeCoversEveryTable(t *testing.T) {
 		"courses":            "guests cannot import textbooks",
 		"identities":         "guests cannot link an outside account",
 		"oauth_grants":       "guests cannot connect AI assistants",
+		"own_texts":          "guests cannot keep texts",
 		"sign_in_codes":      "guests cannot get a sign-in code",
 	}
 	s := openTestStore(t)
