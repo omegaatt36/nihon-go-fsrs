@@ -14,6 +14,11 @@
   const MAX_TEXT = 5000;
   const MAX_TEXTS = 50;
   let text = $state('');
+  let writing = $state(false);
+  async function writeStory(): Promise<void> {
+    writing = true;
+    try { await app.writeStory(); } finally { writing = false; }
+  }
   const graded = $derived(data.Feed.Source.Graded);
   const currentSource = $derived(localizedReadingSource(data.Feed.Source, app.locale));
   const articles = $derived(category === 'all' ? data.Feed.Articles : data.Feed.Articles.filter((a) => /科学|技術|テクノロジー|\b(?:IT|AI)\b|ロボット|宇宙|デジタル/i.test([a.Title, ...(a.Categories ?? [])].join(' '))));
@@ -47,7 +52,7 @@
     {@const due = data.ShadowDue?.[article.ID]?.length ?? 0}
     {@const categories = app.locale === 'en' && article.CategoriesEN?.length ? article.CategoriesEN : (article.Categories ?? [])}
     <button class="card article-link" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}`)}>
-      <span class="hint">{article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : date(article.Published)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</span>
+      <span class="hint">{article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : date(article.Published)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}{#if article.ByAI} · {app.t('reading.story.chip')}{/if}</span>
       <strong lang="ja">{article.Title}</strong>
       <span class="hint">{categories.slice(0, 3).join(' · ')}</span>
       {#if data.Known?.[article.ID]}
@@ -62,6 +67,18 @@
   {:else}
     <p class="muted center empty">{own ? app.t('reading.own.empty') : category === 'science' ? app.t('reading.emptyScience') : app.t('reading.emptyAll')}</p>
   {/each}
+  {#if data.Story}
+    {@const short = data.Story.Needed - data.Story.Words}
+    <section class="card">
+      <h3>{app.t('reading.story.title')}</h3>
+      {#if short > 0}
+        <p>{app.t('reading.story.tooFew', { needed: data.Story.Needed, count: data.Story.Words })}</p>
+      {:else}
+        <button class="btn primary block" disabled={app.pending} onclick={writeStory}>{app.t(writing ? 'reading.story.writing' : 'reading.story.write')}</button>
+      {/if}
+      <p class="hint">{app.t('reading.story.hint')}</p>
+    </section>
+  {/if}
   {#if own}
     <form class="card" onsubmit={(event) => app.saveText(event)}>
       <h3>{app.t('reading.own.add')}</h3>

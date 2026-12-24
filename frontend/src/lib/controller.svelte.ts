@@ -801,6 +801,12 @@ class App {
     return id !== undefined && this.go(`/ui/reading?source=own&id=${encodeURIComponent(id)}`);
   }
 
+  /** Has the AI write a text from the learner's words and opens it. */
+  async writeStory(): Promise<void> {
+    const id = await this.changeText('/ui/reading/own/story', new URLSearchParams());
+    if (id !== undefined) await this.go(`/ui/reading?source=own&id=${encodeURIComponent(id)}`);
+  }
+
   async deleteText(id: string, title: string): Promise<void> {
     if (!(await confirmDialog(this.tg, this.t('confirm.deleteText', { title })))) return;
     if (await this.changeText('/ui/reading/own/delete', new URLSearchParams({ id })) === undefined) return;

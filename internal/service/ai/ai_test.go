@@ -14,7 +14,7 @@ import (
 
 // textFeatures are the features Ask serves.
 var textFeatures = []domain.AIFeature{
-	domain.AIReading, domain.AIPronounce, domain.AIExplain, domain.AIMnemonic, domain.AIRolePlay, LiveReview,
+	domain.AIReading, domain.AIPronounce, domain.AIExplain, domain.AIMnemonic, domain.AIRolePlay, domain.AIStory, LiveReview,
 }
 
 // fakeUsage counts calls per feature, for one learner and one day.

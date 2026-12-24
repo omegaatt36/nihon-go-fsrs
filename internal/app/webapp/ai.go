@@ -119,6 +119,8 @@ func aiFailureText(r *http.Request, feature domain.AIFeature) string {
 		return localeText(r, "AI could not write a memory aid right now. Please try again later.", "AI 暫時無法產生記憶法，請稍後重試。")
 	case domain.AIRolePlay:
 		return localeText(r, "AI could not reply right now. Please try again.", "AI 暫時無法回應，請再試一次。")
+	case domain.AIStory:
+		return localeText(r, "AI could not write a text right now. Please try again later.", "AI 暫時寫不出短文，請稍後重試。")
 	case domain.AIPronounce:
 		return localeText(r, "Could not score pronunciation right now. Please try again later.", "暫時無法評分，請稍後重試。")
 	case ai.LiveReview:

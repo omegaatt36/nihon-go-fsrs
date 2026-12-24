@@ -90,6 +90,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | 錯題解釋 | 30 | 90 |
 | 弱點單字記憶法 | 20 | 60 |
 | 情境對話的回覆 | 60 | 180 |
+| AI 短文的草稿 | 20 | 60 |
 | Live 對話後的整理 | 20 | 60 |
 | Live 語音對話 | | 20 |
 
@@ -103,6 +104,7 @@ route 標籤使用註冊的路由樣式，對不到時是 `unmatched`。無法�
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | 兩者 | 每人每天的錯題解釋次數。 |
 | `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | 兩者 | 每人每天的弱點單字記憶法次數。 |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | 兩者 | 每人每天在情境對話裡得到的回覆次數。 |
+| `--gemini-daily-story` | `GEMINI_DAILY_STORY` | `20` | 兩者 | 每人每天的 AI 短文草稿次數。一篇用掉一次，第一稿太難時會用掉兩次。 |
 
 每個文字請求最多可以輸出 4,096 個 token，並要求模型少花一點篇幅思考（`thinkingLevel: low`），避免思考過程擠掉簡短的回答。如果文字模型不接受這項設定，伺服器會寫下一次警告，之後的請求都不再帶這項設定，直到重新啟動。如果 Gemini 沒有傳回可見的文字，或 JSON 回答在輸出上限處中斷，警告裡會包含結束原因、封鎖原因，以及能取得的 token 數。要判斷回答失敗是不是因為輸出上限，請先看有沒有 `MAX_TOKENS` 和很大的 `thoughtsTokenCount`。
 

@@ -64,6 +64,8 @@ type Article struct {
 	// Names lists the names in a graded passage that the dictionary takes for
 	// ordinary words, such as a made-up school's.
 	Names []string `json:"-"`
+	// ByAI marks a text the AI wrote, which can hold mistakes.
+	ByAI bool `json:",omitempty"`
 	// Translations holds one Chinese line per sentence of a graded passage.
 	Translations   []string
 	TranslationsEN []string `json:",omitempty"`

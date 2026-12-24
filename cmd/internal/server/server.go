@@ -111,6 +111,7 @@ func (c *Config) aiLimits() map[domain.AIFeature]int {
 		domain.AIExplain:   c.dailyExplain,
 		domain.AIMnemonic:  c.dailyMnemonic,
 		domain.AIRolePlay:  c.dailyRolePlay,
+		domain.AIStory:     c.dailyStory,
 	}
 }
 

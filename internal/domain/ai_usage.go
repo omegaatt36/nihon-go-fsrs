@@ -12,6 +12,7 @@ const (
 	AIExplain   AIFeature = "explain"
 	AIMnemonic  AIFeature = "mnemonic"
 	AIRolePlay  AIFeature = "role_play"
+	AIStory     AIFeature = "story"
 )
 
 // DefaultAIDailyLimit is how many calls of feature one learner may make per
@@ -30,6 +31,8 @@ func DefaultAIDailyLimit(feature AIFeature) int {
 		return 20
 	case AIRolePlay:
 		return 120
+	case AIStory:
+		return 20
 	default:
 		return 0
 	}

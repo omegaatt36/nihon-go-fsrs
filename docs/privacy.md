@@ -13,7 +13,7 @@ Everything is in the one SQLite file at `DB_PATH`:
   wrong answers they gave, which the mistakes notebook uses to coach recurring mistakes;
 - app settings and preferences, the daily new-card limit, time zone and reminder settings;
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
-- texts a learner pasted to read, until they delete them;
+- texts a learner pasted to read or had the AI write, until they delete them;
 - weak or known word marks and saved memory aids;
 - AI usage counters per day;
 - for each signed-in device, a hash of its session cookie, the browser and
@@ -54,7 +54,7 @@ See [Security](security.md#the-security-log).
 | Google, or the provider in `OIDC_ISSUER` | `OIDC_CLIENT_ID` is set and someone links that account, signs in with it or asks to join with it | The browser opens the provider's sign-in page, so the provider learns that the person uses this server. The server receives the account's identifier and email address, and no access to anything else in it. |
 | The browser maker's push service, such as Google, Apple or Mozilla | A learner turned on notifications on a device | The reminder, encrypted so that only that browser can read it, and the server's public address. The service sees when a notification is sent and to which device. |
 | Reading feeds | A learner opens a feed | The server fetches Global Voices 日本語 and any feeds in `reading-sources.json`. No learner data is sent. |
-| Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |
+| Gemini API (Google) | `GEMINI_API_KEY` is set and a learner uses an AI feature | The text of that request: a reading question and its sentence, a missed drill answer, a weak word, up to 300 mastered words for a story, role-play lines (with the lesson's dialogue for the dialogue scene), or a Live transcript for review. A pronunciation check sends the recorded audio. |
 | Gemini Live (Google) | A learner starts Live voice chat | The browser streams microphone audio straight to Google with a short-lived token minted by the server; the API key never reaches the browser. |
 | AI assistants | A learner connects one on the **AI assistants** page | What the assistant asks for through `/mcp`: due counts, streak, daily answer counts, textbook and lesson titles with word counts, and the learner's weakest items. An assistant allowed to suggest cards also sends the sentences it suggests. The company behind the assistant receives it under its own terms. When an app signs in, the server also fetches its client metadata document, and the public keys of an app that signs its requests, from the app's host. |
 | Browser speech synthesis | A clip is missing | Handled by the browser and the operating system. Some browsers use an online voice service. |

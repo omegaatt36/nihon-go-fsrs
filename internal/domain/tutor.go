@@ -25,6 +25,9 @@ type TutorInstructions struct {
 	LiveReview string
 	// RolePlay plays the partner in a written role-play scene.
 	RolePlay string
+	// Story writes a short text from the words the learner knows. Optional: an
+	// app without it offers no such texts.
+	Story string
 }
 
 func (t TutorInstructions) validate() error {

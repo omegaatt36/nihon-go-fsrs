@@ -50,6 +50,11 @@ marks what you really said, not what it expected.
   **Prioritize** or missed at least twice. It is saved, so opening it again does
   not use up your limit.
 
+## Texts to read
+
+The AI can write a [short story from words you have mastered](reading.md#a-text-from-the-words-you-know).
+The app checks how much of it you can read and keeps it under **My texts**.
+
 ## Limits
 
 Each account has a [daily limit](configuration.md#ai-features) for every feature.

@@ -42,7 +42,7 @@ func (h *Handler) keepsOwnTexts(userID int64) bool {
 func ownArticle(t domain.OwnText) reading.Article {
 	a := reading.Article{
 		ID: ownArticlePrefix + strconv.FormatInt(t.ID, 10), Title: t.Title, Published: t.Created, Authors: []string{},
-		Translations: t.Meanings,
+		Translations: t.Meanings, ByAI: t.ByAI,
 	}
 	runes := 0
 	for _, sentence := range t.Sentences {
@@ -107,12 +107,17 @@ func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 		return domain.OwnText{}, fmt.Sprintf(localeText(r, "Sentence %d is longer than 400 characters. Break it into lines.", "第 %d 句超過 400 個字，請在中間換行。"), i+1)
 	}
 	if title == "" {
-		title = sentences[0]
-		if runes := []rune(title); len(runes) > ownTitleFromText {
-			title = string(runes[:ownTitleFromText]) + "…"
-		}
+		title = titleFromText(sentences[0])
 	}
 	return domain.OwnText{Title: title, Sentences: sentences, Created: time.Now()}, ""
+}
+
+// titleFromText names a text without a title after its first sentence.
+func titleFromText(first string) string {
+	if runes := []rune(first); len(runes) > ownTitleFromText {
+		return string(runes[:ownTitleFromText]) + "…"
+	}
+	return first
 }
 
 func (h *Handler) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text domain.OwnText) {
@@ -123,11 +128,15 @@ func (h *Handler) saveOwnText(w http.ResponseWriter, r *http.Request, userID int
 		return
 	}
 	if !saved {
-		renderUserError(w, r, http.StatusConflict, fmt.Sprintf(localeText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
+		renderOwnTextsFull(w, r)
 		return
 	}
 	text.ID = id
 	h.renderOwnTextSaved(w, r, ownArticle(text).ID)
+}
+
+func renderOwnTextsFull(w http.ResponseWriter, r *http.Request) {
+	renderUserError(w, r, http.StatusConflict, fmt.Sprintf(localeText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
 }
 
 // handleOwnTextDelete removes one of the learner's texts. Progress on its
