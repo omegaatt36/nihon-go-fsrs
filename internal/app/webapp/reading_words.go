@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -80,7 +81,7 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 				Surface:    lemma.Surface,
 				Kanji:      word.Kanji,
 				Kana:       word.Kana,
-				Summary:    browseSummary(word, requestLocale(r) == "en"),
+				Summary:    browseSummary(word, webpart.RequestLocale(r) == "en"),
 				Level:      word.Level,
 				DetailHref: "/ui/browse/item?key=" + url.QueryEscape(key),
 				State:      state,

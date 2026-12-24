@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -28,7 +29,7 @@ func TestVocabMeaningsFollowTheInterfaceLanguage(t *testing.T) {
 			req.Header.Set("X-Nihongo-Locale", locale)
 			rec := httptest.NewRecorder()
 			h.handleQuiz(rec, req)
-			quiz := decodeEnvelope[vocabQuizView](t, rec).Data
+			quiz := decodeEnvelope[japanese.VocabQuizView](t, rec).Data
 			if quiz.Answer != money.Gloss(english) || !slices.Contains(quiz.Options, quiz.Answer) {
 				t.Fatalf("answer %q options %v, want %q", quiz.Answer, quiz.Options, money.Gloss(english))
 			}
@@ -39,7 +40,7 @@ func TestVocabMeaningsFollowTheInterfaceLanguage(t *testing.T) {
 			req.Header.Set("X-Nihongo-Locale", locale)
 			rec = httptest.NewRecorder()
 			h.handleAnswer(rec, req)
-			if result := decodeEnvelope[vocabAnswerView](t, rec).Data; !result.Correct {
+			if result := decodeEnvelope[japanese.VocabAnswerView](t, rec).Data; !result.Correct {
 				t.Errorf("the gloss in the other language scored wrong: %+v", result)
 			}
 		})

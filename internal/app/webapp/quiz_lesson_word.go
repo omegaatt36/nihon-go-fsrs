@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -104,8 +105,8 @@ func (l learnerWords) find(key string) (course.Word, bool) {
 	return course.Word{}, false
 }
 
-func lessonWordNextHref(direction string, scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=lesson_word" + mixedQuery(direction) + scopeQuery(scope, scoped)
+func lessonWordNextHref(direction string, scope webpart.CourseScope) string {
+	return "/ui/quiz?kind=lesson_word" + mixedQuery(direction) + scope.Query()
 }
 
 // focusLessonWord asks for one word in the direction of its card.
@@ -129,7 +130,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 	query := r.URL.Query()
-	scope, scoped := parseCourseScope(query)
+	scope, scoped := webpart.ParseCourseScope(query)
 	var pool []course.Word
 	if scoped {
 		found := false
@@ -159,7 +160,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusNotFound, "no words to practise")
 		return
 	}
-	h.renderLessonWordQuestion(w, r, userID, words, pool, asks, lessonWordNextHref(direction, scope, scoped), false)
+	h.renderLessonWordQuestion(w, r, userID, words, pool, asks, lessonWordNextHref(direction, scope), false)
 }
 
 func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, fromDueQueue bool) {
@@ -195,7 +196,7 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		view.PromptAudio, view.Speech = true, q.Word.Text
 	} else {
 		view.Typable = true
-		if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
+		if !fromDueQueue && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
 			view.First, view.Reading = true, q.Word.Reading
 		}
 	}
@@ -222,18 +223,18 @@ func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	picked := r.PostFormValue("picked")
-	direction, prompt, answer, input := domain.LessonWordRecall, word.Meaning, word.Text, InputMode(r.PostFormValue("input"))
+	direction, prompt, answer, input := domain.LessonWordRecall, word.Meaning, word.Text, webpart.InputMode(r.PostFormValue("input"))
 	if r.PostFormValue("direction") == domain.LessonWordListening {
-		direction, prompt, answer, input = domain.LessonWordListening, word.Text, word.Meaning, InputChoice
+		direction, prompt, answer, input = domain.LessonWordListening, word.Text, word.Meaning, webpart.InputChoice
 	}
-	isCorrect := picked == answer || input == InputType && matchesTyped(picked, answer)
-	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, direction, word.ItemKey(), isCorrect, historyInput(input)) {
+	isCorrect := picked == answer || input == webpart.InputType && matchesTyped(picked, answer)
+	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, direction, word.ItemKey(), isCorrect, input.History()) {
 		return
 	}
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := lessonWordNextHref("", courseScope{}, false)
+	nextHref := lessonWordNextHref("", webpart.CourseScope{})
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "lesson_word_result", isCorrect, lessonWordAnswerView{
 		Direction: direction,
@@ -257,27 +258,27 @@ const lessonWordOptions = 4
 // lessonWordProgress counts the learned words of every course up to the
 // lesson it has reached. ok is false below the four words a question needs,
 // so the home screen leaves the drill out.
-func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (progressView, bool) {
+func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if h.courses == nil {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	words, err := h.loadLearnerWords(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load course words for home", "error", err)
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	reached := words.reached()
 	if len(reached) < lessonWordOptions {
-		return progressView{}, false
+		return webpart.Progress{}, false
 	}
 	if h.scheduler == nil {
-		return progressView{}, true
+		return webpart.Progress{}, true
 	}
 	keys := make([]string, len(reached))
 	for i, word := range reached {
 		keys[i] = word.ItemKey()
 	}
-	return progressFromKeys(learnedProgress(ctx, h.scheduler, userID, domain.ItemLessonWord, keys)), true
+	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemLessonWord, keys), true
 }
 
 // lessonWordKeys returns the progress keys of every course word a learner can be asked.
@@ -293,38 +294,38 @@ func (h *Handler) lessonWordKeys(ctx context.Context, userID int64) (map[string]
 	return keys, nil
 }
 
-var lessonWordDrill = drill{
-	kind:    domain.ItemLessonWord,
-	title:   "課本單字",
-	titleEN: "Lesson Words",
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		return h.coursesEnabled(w, r)
-	},
-	available: func(h *Handler) bool { return h.courses != nil },
-	coverage:  (*Handler).lessonWordProgress,
-	quiz:      (*Handler).handleLessonWordQuiz,
-	answer:    (*Handler).handleLessonWordAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
-		return askableIn(h.lessonWordKeys(ctx, userID))
-	},
-	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-		words, err := h.loadLearnerWords(r.Context(), userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course words for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, queue)
-	},
-	retryHref: func(key, direction string, _ bool) string {
-		href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
-		if direction == domain.LessonWordListening {
-			href += "&direction=" + direction
-		}
-		return href
-	},
-	againHref: func(r *http.Request) string {
-		scope, scoped := parseCourseScope(r.PostForm)
-		return lessonWordNextHref(r.PostFormValue("direction"), scope, scoped)
-	},
+func (h *Handler) lessonWordDrill() webpart.Drill {
+	return webpart.Drill{
+		Kind:      domain.ItemLessonWord,
+		Title:     "課本單字",
+		TitleEN:   "Lesson Words",
+		Enabled:   h.coursesEnabled,
+		Available: func() bool { return h.courses != nil },
+		Coverage:  h.lessonWordProgress,
+		Quiz:      h.handleLessonWordQuiz,
+		Answer:    h.handleLessonWordAnswer,
+		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
+			return webpart.AskableIn(h.lessonWordKeys(ctx, userID))
+		},
+		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+			words, err := h.loadLearnerWords(r.Context(), userID)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "failed to load course words for the due queue", "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				return
+			}
+			h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, queue)
+		},
+		RetryHref: func(key, direction string, _ bool) string {
+			href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
+			if direction == domain.LessonWordListening {
+				href += "&direction=" + direction
+			}
+			return href
+		},
+		AgainHref: func(r *http.Request) string {
+			scope, _ := webpart.ParseCourseScope(r.PostForm)
+			return lessonWordNextHref(r.PostFormValue("direction"), scope)
+		},
+	}
 }

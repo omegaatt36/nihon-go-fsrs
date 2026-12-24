@@ -4,13 +4,14 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestVocabQuizMarksAWordNeverAnswered(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	const target = "/ui/quiz?kind=vocab&direction=reading_to_meaning&set=all"
-	asked := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, target, nil))
+	asked := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, target, nil))
 	if asked.View != "vocab_quiz" || !asked.Data.First {
 		t.Fatalf("question = %s First=%v, want a first sight of a word nobody answered", asked.View, asked.Data.First)
 	}
@@ -20,7 +21,7 @@ func TestVocabQuizMarksAWordNeverAnswered(t *testing.T) {
 		t.Fatalf("answer view = %q, want vocab_result", got)
 	}
 	// Another direction of the same word is no first sight.
-	again := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=all&focus="+url.QueryEscape(key), nil))
+	again := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=all&focus="+url.QueryEscape(key), nil))
 	if again.Data.Word.ItemKey() != key || again.Data.First {
 		t.Errorf("focused question = %q First=%v, want %q asked without the word first", again.Data.Word.ItemKey(), again.Data.First, key)
 	}

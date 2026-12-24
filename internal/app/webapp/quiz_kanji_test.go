@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -16,7 +17,7 @@ import (
 
 func TestKanjiQuizRoundTrip(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=read&set=n5", nil))
+	q := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=read&set=n5", nil))
 	if q.View != "kanji_quiz" || q.Data.Direction != domain.KanjiRead || len(q.Data.Options) != 4 {
 		t.Fatalf("question = %q %+v, want a four-choice kanji_quiz", q.View, q.Data)
 	}
@@ -28,9 +29,9 @@ func TestKanjiQuizRoundTrip(t *testing.T) {
 		t.Errorf("next href %q, want direction and set kept", q.Data.NextHref)
 	}
 
-	post := func(direction, key, picked string) kanjiAnswerView {
+	post := func(direction, key, picked string) japanese.KanjiAnswerView {
 		form := url.Values{"kind": {"kanji"}, "direction": {direction}, "set": {"n5"}, "key": {key}, "picked": {picked}}
-		return decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+		return decodeEnvelope[japanese.KanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	}
 	if got := post("read", q.Data.ItemKey, q.Data.Answer); !got.Correct || got.Answer != q.Data.Answer || got.Speech == "" {
 		t.Errorf("correct reading: %+v", got)
@@ -60,11 +61,11 @@ func TestKanjiQuizRoundTrip(t *testing.T) {
 
 func TestKanjiQuizWriteAndPick(t *testing.T) {
 	h := newTestHandler(t)
-	w := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=write&set=n5", nil)).Data
+	w := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=write&set=n5", nil)).Data
 	if w.Direction != domain.KanjiWrite || w.Answer != w.Kanji.Char || len(w.Options) != 0 || w.Prompt == "" {
 		t.Errorf("write question = %+v, want readings asked with no options", w)
 	}
-	p := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=pick&set=n5", nil)).Data
+	p := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=pick&set=n5", nil)).Data
 	if p.Direction != domain.KanjiPick || len(p.Options) != 4 || !slices.Contains(p.Options, p.Answer) {
 		t.Errorf("pick question = %+v", p)
 	}
@@ -72,7 +73,7 @@ func TestKanjiQuizWriteAndPick(t *testing.T) {
 
 func TestKanjiFocusRetryAndLabels(t *testing.T) {
 	h := newTestHandler(t)
-	q := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=pick&set=n5&focus="+url.QueryEscape("山"), nil))
+	q := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=kanji&direction=pick&set=n5&focus="+url.QueryEscape("山"), nil))
 	if q.Data.ItemKey != "山" || q.Data.Set != domain.SetAllWords {
 		t.Errorf("focus question = %+v, want 山 over every level", q.Data)
 	}
@@ -89,7 +90,7 @@ func TestKanjiDueQueueAndHomeCard(t *testing.T) {
 	now := time.Now()
 	seedProgressDue(t, store, domain.ItemKanji, string(domain.KanjiWrite), "川", now.Add(-time.Hour))
 
-	got := decodeEnvelope[kanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	got := decodeEnvelope[japanese.KanjiQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
 	if got.View != "kanji_quiz" || got.Data.ItemKey != "川" || got.Data.Direction != domain.KanjiWrite || !got.Data.FromDueQueue {
 		t.Fatalf("due question = %+v (view %q), want 川 to write", got.Data, got.View)
 	}
@@ -103,7 +104,7 @@ func TestKanjiDueQueueAndHomeCard(t *testing.T) {
 
 func TestKanjiDisabledWithoutQuiz(t *testing.T) {
 	h := newTestHandler(t)
-	h.drills[domain.ItemKanji] = newKanjiDrill(nil)
+	h.drills[domain.ItemKanji] = japaneseDrill(t, h, practice.Quizzes{}, domain.ItemKanji)
 	if rec := serveStatus(h.handleQuiz, "/ui/quiz?kind=kanji", nil); rec.Code != 501 {
 		t.Errorf("quiz status %d, want 501", rec.Code)
 	}
@@ -118,8 +119,7 @@ func TestKanjiEmptyLevelRendersKanjiUnavailable(t *testing.T) {
 
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
-	h, err := newHandler(Params{
-		Quizzes:   practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji},
+	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji}, Params{
 		Scheduler: practice.NewScheduler(store),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
@@ -140,7 +140,7 @@ func TestKanjiEmptyLevelRendersKanjiUnavailable(t *testing.T) {
 
 func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
 	h := newTestHandler(t)
-	got := decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
+	got := decodeEnvelope[japanese.KanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
 		"kind":      {"kanji"},
 		"direction": {"read"},
 		"set":       {"n5"},
@@ -152,7 +152,7 @@ func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
 		t.Errorf("wrong read with valid expected = %+v, want Answer=ひ Speech=ひ", got)
 	}
 
-	forged := decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
+	forged := decodeEnvelope[japanese.KanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", url.Values{
 		"kind":      {"kanji"},
 		"direction": {"read"},
 		"set":       {"n5"},
@@ -169,9 +169,9 @@ func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
 // explains ガク; a right answer shows neither.
 func TestKanjiMissShowsTheMandarinHint(t *testing.T) {
 	h := newTestHandler(t)
-	post := func(picked string) kanjiAnswerView {
+	post := func(picked string) japanese.KanjiAnswerView {
 		form := url.Values{"kind": {"kanji"}, "direction": {"pick"}, "set": {"n5"}, "key": {"学"}, "picked": {picked}}
-		return decodeEnvelope[kanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
+		return decodeEnvelope[japanese.KanjiAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form)).Data
 	}
 	miss := post("字")
 	if miss.Correct || miss.Mandarin == nil || miss.Mandarin.Pinyin != "xué" {

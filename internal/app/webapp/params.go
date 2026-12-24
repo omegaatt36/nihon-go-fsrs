@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 )
 
 type paramsView struct {
@@ -22,13 +23,13 @@ func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		d = h.defaultDrill()
 	}
-	if d.enabled(h, w, r) {
+	if d.Enabled(w, r) {
 		h.renderParams(w, r, d)
 	}
 }
 
-func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, d drill) {
-	if err := h.render(w, r, "params", paramsView{Kind: d.kind, Title: d.title}); err != nil {
+func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, d webpart.Drill) {
+	if err := h.render(w, r, "params", paramsView{Kind: d.Kind, Title: d.Title}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render params", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}

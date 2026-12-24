@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -19,14 +20,16 @@ type learnerPreferencesView struct {
 }
 
 // drillInputs is the answer mode the learner saved for each drill, by kind.
-// Only built-in drills take typed answers.
-type drillInputs map[study.ItemKind]InputMode
+type drillInputs struct {
+	drills map[study.ItemKind]webpart.Drill
+	modes  map[study.ItemKind]webpart.InputMode
+}
 
 // typed reports whether a question of kind in direction asks for a typed
 // answer: the learner chose typing and the drill can take it there.
 func (i drillInputs) typed(kind study.ItemKind, direction string) bool {
-	d, ok := builtinDrills[kind]
-	return ok && d.typable != nil && i[kind] == InputType && d.typable(direction)
+	d, ok := i.drills[kind]
+	return ok && d.Typable != nil && i.modes[kind] == webpart.InputType && d.Typable(direction)
 }
 
 // loadDrillInputs reads the learner's saved settings, degrading to choice when
@@ -52,20 +55,20 @@ func (h *Handler) loadDrillInputs(r *http.Request, userID int64) drillInputs {
 		slog.WarnContext(r.Context(), "malformed learner settings", "user_id", userID, "error", err)
 		return drillInputs{}
 	}
-	inputs := drillInputs{}
-	for kind, d := range builtinDrills {
-		if d.typable != nil {
-			inputs[kind] = storedInputMode(settings[kind].Input)
+	inputs := drillInputs{drills: h.drills, modes: map[study.ItemKind]webpart.InputMode{}}
+	for kind, d := range h.drills {
+		if d.Typable != nil {
+			inputs.modes[kind] = storedInputMode(settings[kind].Input)
 		}
 	}
 	return inputs
 }
 
-func storedInputMode(raw string) InputMode {
-	if raw == string(InputType) {
-		return InputType
+func storedInputMode(raw string) webpart.InputMode {
+	if raw == string(webpart.InputType) {
+		return webpart.InputType
 	}
-	return InputChoice
+	return webpart.InputChoice
 }
 
 // handleLearnerPreferencesSave stores the browser's settings and prefs blobs.

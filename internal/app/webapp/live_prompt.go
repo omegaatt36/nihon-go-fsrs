@@ -9,25 +9,9 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// kindTitle names a drill in the study log, which only lists items of the
-// built-in drills.
-func kindTitle(kind study.ItemKind) string {
-	if d, ok := builtinDrills[kind]; ok {
-		return d.title
-	}
-	return builtinDrills[domain.ItemKana].title
-}
-
-func kindTitleEN(kind study.ItemKind) string {
-	if d, ok := builtinDrills[kind]; ok {
-		return d.titleEN
-	}
-	return builtinDrills[domain.ItemKana].titleEN
-}
-
 // liveCoachInstruction appends today's study log, written for locale, to the
-// Live coach's opening instruction.
-func liveCoachInstruction(coach string, d practice.Digest, locale string) string {
+// Live coach's opening instruction. title names a drill for the log.
+func liveCoachInstruction(coach string, d practice.Digest, locale string, title func(study.ItemKind) string) string {
 	if locale == "en" {
 		var b strings.Builder
 		b.WriteString(coach)
@@ -41,7 +25,7 @@ func liveCoachInstruction(coach string, d practice.Digest, locale string) string
 		}
 		b.WriteString("Today's practiced items (format: [Type] Written (standard reading) = gloss; learning and frequently missed items appear first; right/wrong are today's counts):\n")
 		for _, it := range d.Items {
-			fmt.Fprintf(&b, "- [%s] %s", kindTitleEN(it.Kind), it.Text)
+			fmt.Fprintf(&b, "- [%s] %s", title(it.Kind), it.Text)
 			if it.Meaning != "" {
 				fmt.Fprintf(&b, " = %s", it.Meaning)
 			}
@@ -71,7 +55,7 @@ func liveCoachInstruction(coach string, d practice.Digest, locale string) string
 	}
 	b.WriteString("今天練習的項目（格式：[類型] 寫法（標準讀音） = 英文意思；還在學習中、今天答錯多的排前面；答對／答錯是今天的次數）：\n")
 	for _, it := range d.Items {
-		fmt.Fprintf(&b, "- [%s] %s", kindTitle(it.Kind), it.Text)
+		fmt.Fprintf(&b, "- [%s] %s", title(it.Kind), it.Text)
 		if it.Meaning != "" {
 			fmt.Fprintf(&b, " = %s", it.Meaning)
 		}
@@ -87,6 +71,17 @@ func liveCoachInstruction(coach string, d practice.Digest, locale string) string
 		fmt.Fprintf(&b, "（另有 %d 個項目未列出）\n", d.Omitted)
 	}
 	return b.String()
+}
+
+// drillTitle names a drill in the study log of locale.
+func (h *Handler) drillTitle(locale string) func(study.ItemKind) string {
+	return func(kind study.ItemKind) string {
+		d := h.drills[kind]
+		if locale == "en" {
+			return d.TitleEN
+		}
+		return d.Title
+	}
 }
 
 // missionInstruction appends the learner's vocabulary to a mission's opening.

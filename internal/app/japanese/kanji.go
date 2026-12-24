@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -44,10 +45,10 @@ func kanjiInfoOf(k domain.Kanji) kanjiInfo {
 	return info
 }
 
-// kanjiQuizView is one kanji question. For the pick and write directions the
+// KanjiQuizView is one kanji question. For the pick and write directions the
 // prompt is the readings and Kanji.Char is the answer, so the frontend shows
 // only the meaning and readings before the answer.
-type kanjiQuizView struct {
+type KanjiQuizView struct {
 	Direction domain.KanjiDirection
 	Set       domain.WordSet
 	Prompt    string
@@ -57,11 +58,11 @@ type kanjiQuizView struct {
 	ItemKey   string
 	Kanji     kanjiInfo
 	NextHref  string
-	// FromDueQueue — see quizView.FromDueQueue.
+	// FromDueQueue — see KanaQuizView.FromDueQueue.
 	FromDueQueue bool
 }
 
-type kanjiAnswerView struct {
+type KanjiAnswerView struct {
 	Direction domain.KanjiDirection
 	Set       domain.WordSet
 	Correct   bool
@@ -109,12 +110,12 @@ func kanjiNextHref(direction domain.KanjiDirection, set domain.WordSet) string {
 	return "/ui/quiz?kind=kanji&direction=" + url.QueryEscape(string(direction)) + "&set=" + url.QueryEscape(string(set))
 }
 
-func kanjiQuestionView(q practice.KanjiQuestion, nextHref string, fromDueQueue bool) kanjiQuizView {
+func kanjiQuestionView(q practice.KanjiQuestion, nextHref string, fromDueQueue bool) KanjiQuizView {
 	options := q.Options
 	if options == nil {
 		options = []string{}
 	}
-	return kanjiQuizView{
+	return KanjiQuizView{
 		Direction:    q.Direction,
 		Set:          q.Set,
 		Prompt:       q.Prompt,
@@ -128,57 +129,57 @@ func kanjiQuestionView(q practice.KanjiQuestion, nextHref string, fromDueQueue b
 	}
 }
 
-func (d kanjiDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
-	if !d.enabled(h, w, r) {
+func (d kanjiDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	direction := domain.KanjiDirection(r.URL.Query().Get("direction")).Default()
 	set := kanjiSetOf(r.URL.Query().Get("set"))
 	now := time.Now()
-	pick := h.scheduler.KanjiPicker(r.Context(), userID, direction, now)
+	pick := d.Scheduler().KanjiPicker(r.Context(), userID, direction, now)
 	poolSet := set
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// A retry link names its kanji; widen to every level so it is always found.
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
 		pick = practice.Focus[domain.Kanji](focus)
-	} else if scope, ok := h.textbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
+	} else if scope, ok := d.TextbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
 		// A textbook focus drills the kanji its words have taught, at any level.
 		poolSet = domain.SetAllWords
 		pick = practice.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
 	}
-	q, ok, err := d.quiz.Generate(direction, poolSet, pick)
+	q, ok, err := d.Quiz.Generate(direction, poolSet, pick)
 	if err != nil {
-		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
 	}
 	if !ok {
-		h.renderNothingToAsk(w, r, userID, now, h.renderKanjiUnavailable)
+		d.RenderNothingToAsk(w, r, userID, now, d.renderUnavailable)
 		return
 	}
 	view := kanjiQuestionView(q, kanjiNextHref(direction, set), false)
 	view.Set = set
-	if err := h.render(w, r, "kanji_quiz", view); err != nil {
+	if err := d.Render(w, r, "kanji_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji quiz", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-func (h *Handler) renderKanjiUnavailable(w http.ResponseWriter, r *http.Request) {
-	if err := h.render(w, r, "kanji_unavailable", nil); err != nil {
+func (d kanjiDrill) renderUnavailable(w http.ResponseWriter, r *http.Request) {
+	if err := d.Render(w, r, "kanji_unavailable", nil); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji-unavailable", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // answer scores a reading against every reading of the kanji, and a
 // picked or self-graded character against the kanji itself.
-func (d kanjiDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if !d.enabled(h, w, r) {
+func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
-	item, ok := d.quiz.Find(r.PostFormValue("key"))
+	item, ok := d.Quiz.Find(r.PostFormValue("key"))
 	if !ok {
-		renderError(w, r, http.StatusBadRequest, "unknown item")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
 	direction := domain.KanjiDirection(r.PostFormValue("direction")).Default()
@@ -201,16 +202,16 @@ func (d kanjiDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, u
 		}
 	}
 
-	if !h.recordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, study.InputChoice) {
+	if !d.RecordAnswer(w, r, userID, domain.ItemKanji, string(direction), item.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 	if !isCorrect {
-		h.noteMistake(r, userID, domain.ItemKanji, string(direction), item.ItemKey(), answer)
+		d.NoteMistake(r, userID, domain.ItemKanji, string(direction), item.ItemKey(), answer)
 	}
 
 	nextHref := kanjiNextHref(direction, set)
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 
 	info := kanjiInfoOf(item)
@@ -218,7 +219,7 @@ func (d kanjiDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, u
 	if direction == domain.KanjiRead {
 		speech = domain.KanjiReadingSound(answer)
 	}
-	if err := h.renderAnswer(w, r, userID, "kanji_result", isCorrect, kanjiAnswerView{
+	if err := d.RenderAnswer(w, r, userID, "kanji_result", isCorrect, KanjiAnswerView{
 		Direction: direction,
 		Set:       set,
 		Correct:   isCorrect,
@@ -226,65 +227,66 @@ func (d kanjiDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, u
 		Answer:    answer,
 		Accepted:  accepted,
 		Kanji:     info,
-		Examples:  h.catalog.KanjiExamples(item.Char),
+		Examples:  d.Catalog().KanjiExamples(item.Char),
 		Speech:    speech,
 		Mandarin:  mandarinAfterMiss(item, isCorrect),
 		NextHref:  nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render kanji result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // kanjiDrill is the kanji drill over the loaded catalog.
 type kanjiDrill struct {
-	quizContent[practice.KanjiQuiz]
+	webpart.Host
+	webpart.QuizContent[practice.KanjiQuiz]
 }
 
-func newKanjiDrill(quiz *practice.KanjiQuiz) drill {
-	d := kanjiDrill{newQuizContent("kanji", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
-	return drill{
-		kind:      domain.ItemKanji,
-		title:     "漢字",
-		titleEN:   "Kanji",
-		label:     d.label,
-		enabled:   d.enabled,
-		available: d.available,
-		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-			return h.poolProgress(ctx, userID, domain.ItemKanji, d.keys), true
+func newKanjiDrill(h webpart.Host, quiz *practice.KanjiQuiz) webpart.Drill {
+	d := kanjiDrill{h, webpart.NewQuizContent("kanji", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return webpart.Drill{
+		Kind:      domain.ItemKanji,
+		Title:     "漢字",
+		TitleEN:   "Kanji",
+		Label:     d.label,
+		Enabled:   d.Enabled,
+		Available: d.Available,
+		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
+			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemKanji, d.Keys), true
 		},
-		quiz:    d.serve,
-		answer:  d.answer,
-		askable: func(*Handler, context.Context, int64) askableFunc { return askableIn(d.known, nil) },
-		ask:     d.ask,
-		retryHref: func(key, direction string, _ bool) string {
+		Quiz:    d.serve,
+		Answer:  d.answer,
+		Askable: func(context.Context, int64) webpart.AskableFunc { return webpart.AskableIn(d.Known, nil) },
+		Ask:     d.ask,
+		RetryHref: func(key, direction string, _ bool) string {
 			return kanjiNextHref(domain.KanjiDirection(direction).Default(), domain.SetAllWords) + "&focus=" + url.QueryEscape(key)
 		},
-		againHref: func(r *http.Request) string {
+		AgainHref: func(r *http.Request) string {
 			return kanjiNextHref(domain.KanjiDirection(r.PostFormValue("direction")).Default(), kanjiSetOf(r.PostFormValue("set")))
 		},
 	}
 }
 
-func (d kanjiDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	if !d.enabled(h, w, r) {
+func (d kanjiDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
-	kq, ok, err := d.quiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.Focus[domain.Kanji](due.ItemKey))
+	kq, ok, err := d.Quiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.Focus[domain.Kanji](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (kanji)", "item_key", due.ItemKey, "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	if err := h.render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, queue)); err != nil {
+	if err := d.Render(w, r, "kanji_quiz", kanjiQuestionView(kq, nextHref, queue)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (kanji)", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
-func (d kanjiDrill) label(_ *Handler, key string) string {
-	if d.quiz != nil {
-		if item, ok := d.quiz.Find(key); ok {
+func (d kanjiDrill) label(key string) string {
+	if d.Quiz != nil {
+		if item, ok := d.Quiz.Find(key); ok {
 			return item.Char + "（" + strings.Join(item.PrimaryReadings(), "・") + "）"
 		}
 	}

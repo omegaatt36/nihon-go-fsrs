@@ -308,13 +308,15 @@ func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 
 // Every registered drill names itself in the labels the browser receives.
 func TestDrillTitlesReachTheLabels(t *testing.T) {
-	ui, ok := appLabelsTable["ui"].(map[string]string)
+	h := newTestHandlerWithDB(t)
+	labels := h.labels()
+	ui, ok := labels["ui"].(map[string]string)
 	if !ok {
-		t.Fatalf("ui labels have type %T", appLabelsTable["ui"])
+		t.Fatalf("ui labels have type %T", labels["ui"])
 	}
-	for kind, d := range builtinDrills {
-		if ui[string(kind)] != d.title || d.title == "" {
-			t.Errorf("label for %s = %q, want %q", kind, ui[string(kind)], d.title)
+	for kind, d := range h.drills {
+		if ui[string(kind)] != d.Title || d.Title == "" {
+			t.Errorf("label for %s = %q, want %q", kind, ui[string(kind)], d.Title)
 		}
 	}
 }

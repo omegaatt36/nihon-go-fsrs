@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -50,8 +51,8 @@ type sentencePreview struct {
 // sentence, so it needs none.
 func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) sentencePreview {
 	if fromDueQueue || s.Wrong != "" ||
-		!h.neverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
-		!h.neverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
+		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
+		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
 		return sentencePreview{}
 	}
 	return sentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.catalog.ExampleAudio(s.Target)}
@@ -171,8 +172,8 @@ func (h *Handler) sentenceKeys(ctx context.Context, userID int64) (map[string]st
 	return keys, nil
 }
 
-func sentenceNextHref(direction string, scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=sentence" + mixedQuery(direction) + scopeQuery(scope, scoped)
+func sentenceNextHref(direction string, scope webpart.CourseScope) string {
+	return "/ui/quiz?kind=sentence" + mixedQuery(direction) + scope.Query()
 }
 
 // sentenceAsks returns the directions to try for the next question, in order.
@@ -203,7 +204,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 	query := r.URL.Query()
-	scope, scoped := parseCourseScope(query)
+	scope, scoped := webpart.ParseCourseScope(query)
 	var pool []course.Sentence
 	if scoped {
 		found := false
@@ -234,7 +235,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		renderError(w, r, http.StatusNotFound, "no sentences to practise")
 		return
 	}
-	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope, scoped), false)
+	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope), false)
 }
 
 func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, fromDueQueue bool) {
@@ -307,9 +308,9 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 	}
 
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := sentenceNextHref("", courseScope{}, false)
+	nextHref := sentenceNextHref("", webpart.CourseScope{})
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "sentence_result", isCorrect, sentenceAnswerView{
 		Direction:  direction,
@@ -327,38 +328,38 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 	}
 }
 
-var sentenceDrill = drill{
-	kind:    domain.ItemSentence,
-	title:   "課本句子",
-	titleEN: "Textbook Sentences",
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		return h.coursesEnabled(w, r)
-	},
-	available: func(h *Handler) bool { return h.courses != nil },
-	coverage:  (*Handler).sentenceProgress,
-	quiz:      (*Handler).handleSentenceQuiz,
-	answer:    (*Handler).handleSentenceAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
-		return askableIn(h.sentenceKeys(ctx, userID))
-	},
-	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-		sentences, err := h.loadLearnerSentences(r.Context(), userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course sentences for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), focusSentence(due.ItemKey, due.Direction), nextHref, queue)
-	},
-	retryHref: func(key, direction string, _ bool) string {
-		href := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
-		if direction == domain.SentenceListening {
-			href += "&direction=" + direction
-		}
-		return href
-	},
-	againHref: func(r *http.Request) string {
-		scope, scoped := parseCourseScope(r.PostForm)
-		return sentenceNextHref(r.PostFormValue("direction"), scope, scoped)
-	},
+func (h *Handler) sentenceDrill() webpart.Drill {
+	return webpart.Drill{
+		Kind:      domain.ItemSentence,
+		Title:     "課本句子",
+		TitleEN:   "Textbook Sentences",
+		Enabled:   h.coursesEnabled,
+		Available: func() bool { return h.courses != nil },
+		Coverage:  h.sentenceProgress,
+		Quiz:      h.handleSentenceQuiz,
+		Answer:    h.handleSentenceAnswer,
+		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
+			return webpart.AskableIn(h.sentenceKeys(ctx, userID))
+		},
+		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+			sentences, err := h.loadLearnerSentences(r.Context(), userID)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "failed to load course sentences for the due queue", "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				return
+			}
+			h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), focusSentence(due.ItemKey, due.Direction), nextHref, queue)
+		},
+		RetryHref: func(key, direction string, _ bool) string {
+			href := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
+			if direction == domain.SentenceListening {
+				href += "&direction=" + direction
+			}
+			return href
+		},
+		AgainHref: func(r *http.Request) string {
+			scope, _ := webpart.ParseCourseScope(r.PostForm)
+			return sentenceNextHref(r.PostFormValue("direction"), scope)
+		},
+	}
 }

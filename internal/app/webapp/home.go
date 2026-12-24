@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -14,7 +15,7 @@ type homeCardView struct {
 	Kind     study.ItemKind
 	Title    string
 	Due      dueCountView
-	Coverage progressView
+	Coverage webpart.Progress
 	// Started is true once the learner has answered this drill, or when
 	// their history is unavailable, so the home screen can tuck away the
 	// drills they have not begun.
@@ -90,7 +91,7 @@ func (h *Handler) isAdmin(userID int64) bool {
 
 // homeCard builds one drill's card view. Indexing a nil dueCounts map reads zero;
 // Due.Show being false, not the zero itself, keeps the figure off the page.
-func homeCard(kind study.ItemKind, title string, dueCounts map[study.ItemKind]int, hasDueRepo bool, coverage progressView) homeCardView {
+func homeCard(kind study.ItemKind, title string, dueCounts map[study.ItemKind]int, hasDueRepo bool, coverage webpart.Progress) homeCardView {
 	return homeCardView{
 		Kind:     kind,
 		Title:    title,
@@ -143,11 +144,11 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	cards := []homeCardView{}
 	for _, kind := range h.drillKinds {
 		d := h.drills[kind]
-		if !d.available(h) {
+		if !d.Available() {
 			continue
 		}
-		if coverage, ok := d.coverage(h, r.Context(), userID); ok {
-			cards = append(cards, homeCard(kind, d.title, dueCounts, hasDueRepo, coverage))
+		if coverage, ok := d.Coverage(r.Context(), userID); ok {
+			cards = append(cards, homeCard(kind, d.Title, dueCounts, hasDueRepo, coverage))
 		}
 	}
 	total := 0

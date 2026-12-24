@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -22,8 +23,7 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 	cat := testutil.Catalog()
 	quizzes := practice.BuildQuizzes(cat)
 	usage := newFakeAIUsage()
-	h, err := newHandler(Params{
-		Quizzes:   quizzes,
+	h, err := newJapaneseHandler(quizzes, Params{
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
@@ -40,14 +40,14 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 }
 
 type explainedVerb struct {
-	verbAnswerView
+	japanese.VerbAnswerView
 	Explain string
 }
 
 // missVerb asks one te-form question and answers it, right or wrong.
 func missVerb(t *testing.T, h *Handler, correct bool) explainedVerb {
 	t.Helper()
-	q := decodeEnvelope[verbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=all", nil)).Data
+	q := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=all", nil)).Data
 	picked := "ZZZ-WRONG-ON-PURPOSE"
 	if correct {
 		picked = q.Answer

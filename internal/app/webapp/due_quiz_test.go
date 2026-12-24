@@ -10,6 +10,8 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -125,8 +127,8 @@ func TestDueQuizVocabListeningRendersQuestion(t *testing.T) {
 		t.Errorf("listening prompt = %q audio %v, want audio and no visible prompt", q.Prompt, q.PromptAudio)
 	}
 
-	result := decodeEnvelope[vocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", answerForm(got.View, q, word.Simple))).Data
-	if !result.Correct || result.NextHref != dueNextHref() {
+	result := decodeEnvelope[japanese.VocabAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", answerForm(got.View, q, word.Simple))).Data
+	if !result.Correct || result.NextHref != webpart.DueNextHref() {
 		t.Errorf("result = correct %v next %q, want correct and the queue href", result.Correct, result.NextHref)
 	}
 	// Post-answer reveal: the exposure the question withheld.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -66,7 +67,9 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		return nil, err
 	}
 	return &Setup{Store: store, Quizzes: quizzes, Params: webapp.Params{
-		Quizzes:              quizzes,
+		LanguageParts:        japanese.Parts(quizzes),
+		Drills:               domain.JapaneseDrills,
+		MockExams:            quizzes.MockExams(loaded.Catalog.Kanji),
 		Scheduler:            practice.NewScheduler(store),
 		SessionRepo:          store,
 		Proxies:              webapp.Proxies{Trusted: trusted, TrustLast: c.TrustForwardedFor},

@@ -263,9 +263,8 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newHandler(Params{
+	h, err := newJapaneseHandler(practice.Quizzes{Word: practice.NewWordQuiz(testutil.Words())}, Params{
 		Catalog:   testutil.Catalog(),
-		Quizzes:   practice.Quizzes{Word: practice.NewWordQuiz(testutil.Words())},
 		Scheduler: practice.NewScheduler(failingApplyRepo{store}),
 		Allowlist: NewAllowlist(""), DevMode: true,
 		Sessions: NewSessionStore(newMemorySessionRepo()),

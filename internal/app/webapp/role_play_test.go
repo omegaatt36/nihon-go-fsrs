@@ -28,7 +28,7 @@ const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうも
 func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
 	t.Helper()
 	usage := newFakeAIUsage()
-	h, err := newHandler(Params{
+	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
 		Catalog:   testutil.Catalog(),
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

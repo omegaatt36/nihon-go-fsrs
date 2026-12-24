@@ -1,4 +1,4 @@
-package webapp
+package webpart
 
 import (
 	"testing"
@@ -19,8 +19,8 @@ func TestHistoryInput(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := historyInput(tc.formInput); got != tc.want {
-				t.Errorf("historyInput(%q) = %d, want %d", tc.formInput, got, tc.want)
+			if got := tc.formInput.History(); got != tc.want {
+				t.Errorf("%q.History() = %d, want %d", tc.formInput, got, tc.want)
 			}
 		})
 	}

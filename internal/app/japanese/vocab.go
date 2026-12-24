@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -8,12 +8,12 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-type vocabQuizView struct {
+type VocabQuizView struct {
 	Direction domain.WordDirection
 	Set       domain.WordSet
 	Prompt    string
@@ -29,7 +29,7 @@ type vocabQuizView struct {
 	StemOnly bool
 	// Authorizes the pre-answer audio button; see promptAudioAllowed.
 	PromptAudio bool
-	// FromDueQueue — see quizView.FromDueQueue.
+	// FromDueQueue — see KanaQuizView.FromDueQueue.
 	FromDueQueue bool
 	// First is set when the learner has never answered the word in any
 	// direction, so the app shows the word before it asks.
@@ -45,8 +45,8 @@ func promptAudioAllowed(d domain.WordDirection) bool {
 	return d == domain.WordReadingMeaning || d.Listening()
 }
 
-func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
-	if !d.enabled(h, w, r) {
+func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	mode := domain.WordDirection(r.URL.Query().Get("direction")).DefaultMode()
@@ -54,27 +54,27 @@ func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, us
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
-	input := InputMode(r.URL.Query().Get("input"))
+	input := webpart.InputMode(r.URL.Query().Get("input"))
 
 	now := time.Now()
 	focus := r.URL.Query().Get("focus")
-	pickFor := func(d domain.WordDirection) practice.PickFunc[domain.Word] {
+	pickFor := func(direction domain.WordDirection) practice.PickFunc[domain.Word] {
 		if focus != "" {
 			return practice.Focus[domain.Word](focus)
 		}
-		return h.scheduler.WordPicker(r.Context(), userID, d, now)
+		return d.Scheduler().WordPicker(r.Context(), userID, direction, now)
 	}
-	filter := h.scheduler.VocabFilter(r.Context(), userID)
-	scope, scoped := parseCourseScope(r.URL.Query())
+	filter := d.Scheduler().VocabFilter(r.Context(), userID)
+	scope, scoped := webpart.ParseCourseScope(r.URL.Query())
 	if scoped {
-		courseFilter, found, err := h.courseFilter(r, userID, scope, filter)
+		courseFilter, found, err := d.CourseFilter(r.Context(), userID, scope, filter)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "failed to load course for the vocab quiz", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
 		if !found {
-			renderError(w, r, http.StatusNotFound, "course not found")
+			webpart.RenderError(w, r, http.StatusNotFound, "course not found")
 			return
 		}
 		filter, set = courseFilter, domain.SetAllWords
@@ -82,7 +82,7 @@ func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, us
 	poolSet := set
 	var learnNext map[string]bool
 	if focus == "" {
-		learnNext = h.nextWords(r.Context(), userID, now)
+		learnNext = nextWords(r.Context(), d.Scheduler(), userID, now)
 	}
 	if len(learnNext) > 0 {
 		poolSet, filter = domain.SetAllWords, addNextWords(set, filter, learnNext)
@@ -91,28 +91,28 @@ func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, us
 	var ok bool
 	var err error
 	if mode.ByShape() {
-		wq, ok, err = d.learnerQuiz(h, r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
+		wq, ok, err = d.learnerQuiz(r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
 	} else {
-		wq, ok, err = d.learnerQuiz(h, r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
+		wq, ok, err = d.learnerQuiz(r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
 	}
 	if err != nil {
-		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
 	}
 	if !ok {
 		// Nothing eligible: either today's new-item slots are spent, or known
 		// marks emptied the pool. Never a random pick over excluded words.
-		h.renderNothingToAsk(w, r, userID, now, h.renderVocabUnavailable)
+		d.RenderNothingToAsk(w, r, userID, now, d.renderUnavailable)
 		return
 	}
 
 	tmpl, recall := "vocab_quiz", false
-	if input == InputType && vocabTypeSupported(wq.Direction) {
+	if input == webpart.InputType && vocabTypeSupported(wq.Direction) {
 		tmpl = "type_vocab"
-	} else if h.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
+	} else if d.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
 		tmpl, recall = "type_vocab", true
 	}
-	if err := h.render(w, r, tmpl, vocabQuizView{
+	if err := d.Render(w, r, tmpl, VocabQuizView{
 		Direction:   wq.Direction,
 		Set:         set,
 		Prompt:      wq.Prompt,
@@ -120,15 +120,15 @@ func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, us
 		Options:     wq.Options,
 		Word:        wq.Word,
 		Accepted:    wq.Accepted,
-		NextHref:    vocabNextHref(mode, set, input) + scopeQuery(scope, scoped),
+		NextHref:    vocabNextHref(mode, set, input) + scope.Query(),
 		Affixes:     wq.Affixes,
 		StemOnly:    wq.StemOnly,
 		PromptAudio: promptAudioAllowed(wq.Direction),
-		First:       h.neverAnswered(r.Context(), userID, domain.ItemVocab, wq.Word.ItemKey()),
+		First:       d.Scheduler().NeverAnswered(r.Context(), userID, domain.ItemVocab, wq.Word.ItemKey()),
 		Recall:      recall,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab quiz", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
@@ -136,9 +136,9 @@ func (d vocabDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, us
 // has not answered yet and can start now: once today's new-item slots are
 // spent, only those already given one. A failed read leaves them out of this
 // question.
-func (h *Handler) nextWords(ctx context.Context, userID int64, now time.Time) map[string]bool {
+func nextWords(ctx context.Context, scheduler *practice.Scheduler, userID int64, now time.Time) map[string]bool {
 	next := map[string]bool{}
-	for key, mark := range h.scheduler.MarksFor(ctx, userID) {
+	for key, mark := range scheduler.MarksFor(ctx, userID) {
 		if mark == domain.MarkNext {
 			next[key] = true
 		}
@@ -146,7 +146,7 @@ func (h *Handler) nextWords(ctx context.Context, userID int64, now time.Time) ma
 	if len(next) == 0 {
 		return nil
 	}
-	answered, err := h.scheduler.RetrievabilityFor(ctx, userID, domain.ItemVocab, now)
+	answered, err := scheduler.RetrievabilityFor(ctx, userID, domain.ItemVocab, now)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load answered words; asking without the words to learn next", "error", err)
 		return nil
@@ -155,7 +155,7 @@ func (h *Handler) nextWords(ctx context.Context, userID int64, now time.Time) ma
 		_, ok := answered[key]
 		return ok
 	})
-	plan, _, err := h.scheduler.DailyPlan(ctx, userID, now)
+	plan, _, err := scheduler.DailyPlan(ctx, userID, now)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load the daily plan; asking without the words to learn next", "error", err)
 		return nil
@@ -163,7 +163,7 @@ func (h *Handler) nextWords(ctx context.Context, userID int64, now time.Time) ma
 	if !plan.Spent() {
 		return next
 	}
-	introduced, err := h.scheduler.IntroducedKeys(ctx, userID, domain.ItemVocab)
+	introduced, err := scheduler.IntroducedKeys(ctx, userID, domain.ItemVocab)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load introduced words; asking without the words to learn next", "error", err)
 		return nil
@@ -197,50 +197,30 @@ func addNextWords(set domain.WordSet, filter practice.WordFilter, next map[strin
 	}
 }
 
-// neverAnswered reports whether the learner has no progress on the item in
-// any direction. A failed read counts as answered, so the question is asked
-// as usual.
-func (h *Handler) neverAnswered(ctx context.Context, userID int64, kind study.ItemKind, key string) bool {
-	rows, err := h.scheduler.ItemProgress(ctx, userID, kind, key)
-	if err != nil {
-		slog.WarnContext(ctx, "item progress read failed; asking without the word first", "kind", kind, "error", err)
-		return false
-	}
-	return len(rows) == 0
-}
-
-// renderVocabUnavailable shows the vocab drill's "nothing to select" state:
+// renderUnavailable shows the vocab drill's "nothing to select" state:
 // every word in the requested pool is known-marked (or the pool is otherwise
 // empty), so no question can be built without resurrecting excluded words.
-func (h *Handler) renderVocabUnavailable(w http.ResponseWriter, r *http.Request) {
-	if err := h.render(w, r, "vocab_unavailable", nil); err != nil {
+func (d vocabDrill) renderUnavailable(w http.ResponseWriter, r *http.Request) {
+	if err := d.Render(w, r, "vocab_unavailable", nil); err != nil {
 		slog.Error("failed to render vocab-unavailable", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 }
 
-// scopeQuery is the course scope's URL suffix, or nothing outside a course.
-func scopeQuery(scope courseScope, scoped bool) string {
-	if !scoped {
-		return ""
-	}
-	return scope.query()
-}
-
 // vocabNextHref links to another question in mode, a direction or
 // domain.WordByShape. It keeps input=type only when the mode takes typed answers.
-func vocabNextHref(mode domain.WordDirection, set domain.WordSet, input InputMode) string {
+func vocabNextHref(mode domain.WordDirection, set domain.WordSet, input webpart.InputMode) string {
 	s := "/ui/quiz?kind=vocab&direction=" + string(mode) + "&set=" + string(set)
-	if input == InputType && (mode == domain.WordByShape || vocabTypeSupported(mode)) {
+	if input == webpart.InputType && (mode == domain.WordByShape || vocabTypeSupported(mode)) {
 		s += "&input=type"
 	}
 	return s
 }
 
-type vocabAnswerView struct {
+type VocabAnswerView struct {
 	Direction domain.WordDirection
 	Set       domain.WordSet
-	Input     InputMode
+	Input     webpart.InputMode
 	Correct   bool
 	Picked    string
 	Word      domain.Word
@@ -251,33 +231,33 @@ type vocabAnswerView struct {
 }
 
 // answer scores the picked answer against the catalog word the form names.
-func (d vocabDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if !d.enabled(h, w, r) {
+func (d vocabDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	set := domain.WordSet(r.PostFormValue("set"))
-	input := InputMode(r.PostFormValue("input"))
-	q, ok := d.learnerQuiz(h, r, userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
+	input := webpart.InputMode(r.PostFormValue("input"))
+	q, ok := d.learnerQuiz(r, userID).Answer(r.PostFormValue("key"), domain.WordDirection(r.PostFormValue("direction")), r.PostFormValue("stem") == "1")
 	if !ok {
-		renderError(w, r, http.StatusBadRequest, "unknown item")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
 	picked := r.PostFormValue("picked")
 	isCorrect := scoreAccepted(picked, q.Accepted)
 
-	if !h.recordAnswer(w, r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), isCorrect, historyInput(input)) {
+	if !d.RecordAnswer(w, r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), isCorrect, input.History()) {
 		return
 	}
 	if !isCorrect {
-		h.noteMistake(r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), q.Answer)
+		d.NoteMistake(r, userID, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), q.Answer)
 	}
 
 	nextHref := vocabNextHref(q.Direction, set, input)
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 
-	if err := h.renderAnswer(w, r, userID, "vocab_result", isCorrect, vocabAnswerView{
+	if err := d.RenderAnswer(w, r, userID, "vocab_result", isCorrect, VocabAnswerView{
 		Direction:  q.Direction,
 		Set:        set,
 		Input:      input,
@@ -288,21 +268,32 @@ func (d vocabDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, u
 		NextHref:   nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render vocab result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // learnerQuiz is the drill's quiz, in the request's language, over the word
 // list and the learner's own textbook words.
-func (d vocabDrill) learnerQuiz(h *Handler, r *http.Request, userID int64) *practice.WordQuiz {
-	return d.quiz.With(h.ownWords(r.Context(), userID)).InEnglish(requestLocale(r) == "en")
+func (d vocabDrill) learnerQuiz(r *http.Request, userID int64) *practice.WordQuiz {
+	own, err := d.OwnWords(r.Context(), userID)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load a learner's own words; asking without them", "error", err)
+	}
+	return d.Quiz.With(own).InEnglish(webpart.RequestLocale(r) == "en")
+}
+
+// vocabTypeSupported reports whether a direction can be typed. Typed answers
+// need a canonical spelling. Reading-to-meaning scores a free English gloss,
+// and listening withholds the prompt itself, so typing fits neither direction.
+func vocabTypeSupported(d domain.WordDirection) bool {
+	return d == domain.WordKanjiReading || d == domain.WordMeaningReading
 }
 
 // scoreAccepted reports whether picked matches any accepted spelling.
 func scoreAccepted(picked string, accepted []string) bool {
-	normPicked := normalizeAnswer(picked)
+	normPicked := webpart.NormalizeAnswer(picked)
 	for _, entry := range accepted {
-		if normalizeAnswer(entry) == normPicked {
+		if webpart.NormalizeAnswer(entry) == normPicked {
 			return true
 		}
 	}
@@ -311,54 +302,55 @@ func scoreAccepted(picked string, accepted []string) bool {
 
 // vocabDrill is the vocabulary drill over the loaded catalog.
 type vocabDrill struct {
-	quizContent[practice.WordQuiz]
+	webpart.Host
+	webpart.QuizContent[practice.WordQuiz]
 }
 
-func newVocabDrill(quiz *practice.WordQuiz) drill {
-	d := vocabDrill{newQuizContent("vocabulary", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
-	return drill{
-		kind:       domain.ItemVocab,
-		title:      "單字",
-		titleEN:    "Vocabulary",
-		typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
-		label:      wordKeyLabel,
-		wordDetail: true,
-		enabled:    d.enabled,
-		available:  d.available,
-		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-			return h.poolProgress(ctx, userID, domain.ItemVocab, d.keys), true
+func newVocabDrill(h webpart.Host, quiz *practice.WordQuiz) webpart.Drill {
+	d := vocabDrill{h, webpart.NewQuizContent("vocabulary", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
+	return webpart.Drill{
+		Kind:       domain.ItemVocab,
+		Title:      "單字",
+		TitleEN:    "Vocabulary",
+		Typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
+		Label:      wordKeyLabel,
+		WordDetail: true,
+		Enabled:    d.Enabled,
+		Available:  d.Available,
+		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
+			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemVocab, d.Keys), true
 		},
-		quiz:    d.serve,
-		answer:  d.answer,
-		askable: d.askable,
-		ask:     d.ask,
-		retryHref: func(key, direction string, typed bool) string {
+		Quiz:    d.serve,
+		Answer:  d.answer,
+		Askable: d.askable,
+		Ask:     d.ask,
+		RetryHref: func(key, direction string, typed bool) string {
 			href := "/ui/quiz?kind=vocab&direction=" + url.QueryEscape(string(domain.WordDirection(direction).Default())) + "&set=all&focus=" + url.QueryEscape(key)
 			if typed {
 				href += "&input=type"
 			}
 			return href
 		},
-		againHref: func(r *http.Request) string {
+		AgainHref: func(r *http.Request) string {
 			mode := domain.WordDirection(r.PostFormValue("direction")).DefaultMode()
 			set := domain.WordSet(r.PostFormValue("set"))
-			input := InputMode(r.PostFormValue("input"))
-			scope, scoped := parseCourseScope(r.PostForm)
-			return vocabNextHref(mode, set, input) + scopeQuery(scope, scoped)
+			input := webpart.InputMode(r.PostFormValue("input"))
+			scope, _ := webpart.ParseCourseScope(r.PostForm)
+			return vocabNextHref(mode, set, input) + scope.Query()
 		},
 	}
 }
 
 // askable admits the built-in words and the words of the learner's own
 // courses, which are loaded only when a key is not built in.
-func (d vocabDrill) askable(h *Handler, ctx context.Context, userID int64) askableFunc {
+func (d vocabDrill) askable(ctx context.Context, userID int64) webpart.AskableFunc {
 	var own map[string]struct{}
 	return func(due practice.DueItem) (bool, error) {
-		if _, ok := d.known[due.ItemKey]; ok {
+		if _, ok := d.Known[due.ItemKey]; ok {
 			return true, nil
 		}
 		if own == nil {
-			words, err := h.loadOwnWords(ctx, userID)
+			words, err := d.OwnWords(ctx, userID)
 			if err != nil {
 				return false, err
 			}
@@ -372,25 +364,25 @@ func (d vocabDrill) askable(h *Handler, ctx context.Context, userID int64) askab
 	}
 }
 
-func (d vocabDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-	if !d.enabled(h, w, r) {
+func (d vocabDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	direction := domain.WordDirection(due.Direction).Default()
-	wq, ok := d.learnerQuiz(h, r, userID).GenerateFiltered(direction, domain.SetAllWords, h.scheduler.VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
+	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, d.Scheduler().VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
 	if !ok {
 		// The focused word is known-marked or the pool shrank below
 		// four — degrade to the queue's nothing-due state.
-		h.renderDueUnavailable(w, r)
+		d.RenderDueUnavailable(w, r)
 		return
 	}
 	tmpl, recall := "vocab_quiz", false
-	if h.loadDrillInputs(r, userID).typed(domain.ItemVocab, string(wq.Direction)) {
+	if d.AnswersTyped(r, userID, domain.ItemVocab, string(wq.Direction)) {
 		tmpl = "type_vocab"
-	} else if h.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
+	} else if d.recallTyped(r.Context(), userID, wq.Direction, wq.Word.ItemKey()) {
 		tmpl, recall = "type_vocab", true
 	}
-	if err := h.render(w, r, tmpl, vocabQuizView{
+	if err := d.Render(w, r, tmpl, VocabQuizView{
 		Direction:    wq.Direction,
 		Set:          wq.Set,
 		Prompt:       wq.Prompt,
@@ -406,6 +398,6 @@ func (d vocabDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, user
 		Recall:       recall,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (vocab)", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

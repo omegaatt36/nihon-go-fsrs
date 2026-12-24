@@ -83,8 +83,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 	t.Cleanup(sessions.Close)
 
 	quizzes := practice.BuildQuizzes(cat)
-	handler, err := newHTTPHandler(Params{
-		Quizzes:             quizzes,
+	handler, err := newHTTPHandler(japaneseParams(quizzes, Params{
 		Scheduler:           practice.NewScheduler(store),
 		SessionRepo:         store,
 		Sessions:            sessions,
@@ -96,7 +95,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 		ReadingSources:      loaded.ReadingSources,
 		DataPackFiles:       loaded.Files,
 		DataPackAttribution: loaded.Attribution,
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHTTPHandler: %v", err)
 	}

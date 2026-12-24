@@ -6,14 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-func getDueVocab(t *testing.T, h *Handler) vocabQuizView {
+func getDueVocab(t *testing.T, h *Handler) japanese.VocabQuizView {
 	t.Helper()
-	got := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
+	got := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil))
 	if got.View != "vocab_quiz" {
 		t.Fatalf("view = %q, want vocab_quiz", got.View)
 	}
@@ -149,7 +150,7 @@ func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 // Loanword sounds are katakana only, so a hiragana-direction row for one never
 // resolves; it would render a question whose answer is the only katakana option.
 func TestKanaDrillSkipsHiraganaLoanwordRows(t *testing.T) {
-	resolves := builtinDrills[domain.ItemKana].askable(nil, t.Context(), 0)
+	resolves := newTestHandler(t).drills[domain.ItemKana].Askable(t.Context(), 0)
 	loanword := domain.Gaikoku[0].ItemKey()
 	tests := []struct {
 		name      string

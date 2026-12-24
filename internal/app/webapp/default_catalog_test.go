@@ -41,7 +41,7 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 
 	emptyCat := domain.NewCatalog(nil, nil, nil, nil, nil)
-	emptyHandler, err := newHandler(Params{
+	emptyHandler, err := newJapaneseHandler(practice.Quizzes{}, Params{
 		Catalog:   emptyCat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
@@ -72,8 +72,7 @@ func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
 
 	cat := domain.DefaultCatalog()
 	quizzes := practice.BuildQuizzes(cat)
-	h, err := newHandler(Params{
-		Quizzes:   quizzes,
+	h, err := newJapaneseHandler(quizzes, Params{
 		Scheduler: practice.NewScheduler(store),
 		Courses:   store,
 		Catalog:   cat,

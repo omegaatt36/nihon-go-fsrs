@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -160,7 +161,7 @@ func (h *Handler) handleMockExam(w http.ResponseWriter, r *http.Request) {
 		set = domain.SetN5
 	}
 	exam := h.mockExams.Build(set)
-	view, ticket := mockExamViews(exam, requestLocale(r) == "en")
+	view, ticket := mockExamViews(exam, webpart.RequestLocale(r) == "en")
 	if len(ticket.Items) > 0 {
 		ticket.Issued = time.Now().Unix()
 		token, err := h.sealMockTicket(ticket)
@@ -221,7 +222,7 @@ func (h *Handler) handleMockGrade(w http.ResponseWriter, r *http.Request) {
 	}
 	choices := r.PostForm["choice"]
 	seconds, _ := strconv.Atoi(r.PostForm.Get("seconds"))
-	if err := h.render(w, r, "mock_result", gradeMock(ticket, choices, seconds)); err != nil {
+	if err := h.render(w, r, "mock_result", h.gradeMock(ticket, choices, seconds)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render a mock test result", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
@@ -229,7 +230,7 @@ func (h *Handler) handleMockGrade(w http.ResponseWriter, r *http.Request) {
 
 // gradeMock scores choices against the ticket. A missing or blank choice
 // counts as wrong, as an unanswered question does on the real test.
-func gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
+func (h *Handler) gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
 	result := mockResultView{Set: t.Set, Total: len(t.Items), Seconds: max(seconds, 0)}
 	for i, item := range t.Items {
 		choice := ""
@@ -249,7 +250,7 @@ func gradeMock(t mockTicket, choices []string, seconds int) mockResultView {
 		result.Missed = append(result.Missed, mockMissView{
 			Section: item.Section, Prompt: item.Prompt, Choice: choice, Answer: item.Answer,
 			Spelling: item.Spelling, Reading: item.Reading, Gloss: item.Gloss,
-			RetryHref: builtinDrills[study.ItemKind(item.Kind)].retryHref(item.Key, item.Direction, false),
+			RetryHref: h.drills[study.ItemKind(item.Kind)].RetryHref(item.Key, item.Direction, false),
 		})
 	}
 	return result

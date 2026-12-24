@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -16,7 +17,7 @@ func TestVocabByShapeAsksEachWordItsOwnWay(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	seen := map[domain.WordDirection]bool{}
 	for range 40 {
-		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=by_shape&set=n5&input=type", nil)).Data
+		q := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=by_shape&set=n5&input=type", nil)).Data
 		seen[q.Direction] = true
 		switch q.Direction {
 		case domain.WordKanjiReading:
@@ -56,7 +57,7 @@ func TestKanjiToReadingTeachesALessonsKanaOnlyWords(t *testing.T) {
 		if len(asked) == 3 {
 			break
 		}
-		q := decodeEnvelope[vocabQuizView](t, serve(t, h.handleQuiz, round, nil)).Data
+		q := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, round, nil)).Data
 		if !strings.Contains(q.NextHref, "direction=kanji_to_reading") {
 			t.Fatalf("NextHref = %q, want the mode kept", q.NextHref)
 		}

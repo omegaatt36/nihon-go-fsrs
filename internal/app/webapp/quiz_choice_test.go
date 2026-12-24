@@ -38,7 +38,7 @@ func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newHandler(Params{
+	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
 		Scheduler:    practice.NewScheduler(store),
 		Language:     &englishForMandarin,
 		Drills:       []study.ItemKind{},
@@ -127,6 +127,7 @@ func TestDrillOfferRejectsWhatItCannotServe(t *testing.T) {
 		d.Kind = kind
 		return d
 	}
+	h := newTestHandler(t)
 	for _, tt := range []struct {
 		name    string
 		kinds   []study.ItemKind
@@ -143,7 +144,7 @@ func TestDrillOfferRejectsWhatItCannotServe(t *testing.T) {
 		{"an incomplete drill", nil, []practice.ChoiceDrill{{Kind: capitalKind}}, "needs a title"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := newDrillOffer(practice.Quizzes{}, tt.kinds, tt.brought); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := h.newDrillOffer(h.courseDrills(), tt.kinds, tt.brought); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("newDrillOffer() error = %v, want one about %q", err, tt.want)
 			}
 		})

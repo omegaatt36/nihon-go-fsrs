@@ -10,6 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -109,7 +110,7 @@ func (l learnerSentences) grammarFind(key string) (domain.CourseGrammar, bool) {
 // textbook-free points are explained and translated in the learner's language.
 func (h *Handler) loadLearnerGrammar(r *http.Request, userID int64) (learnerSentences, error) {
 	sentences, err := h.loadLearnerSentences(r.Context(), userID)
-	sentences.locale = requestLocale(r)
+	sentences.locale = webpart.RequestLocale(r)
 	return sentences, err
 }
 
@@ -139,8 +140,8 @@ func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	return out
 }
 
-func grammarNextHref(scope courseScope, scoped bool) string {
-	return "/ui/quiz?kind=grammar" + scopeQuery(scope, scoped)
+func grammarNextHref(scope webpart.CourseScope) string {
+	return "/ui/quiz?kind=grammar" + scope.Query()
 }
 
 // handleGrammarQuiz serves a grammar cloze from one course's lessons when the
@@ -154,7 +155,7 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 	query := r.URL.Query()
-	scope, scoped := parseCourseScope(query)
+	scope, scoped := webpart.ParseCourseScope(query)
 	var pool []domain.CourseGrammar
 	if scoped {
 		if !h.coursesEnabled(w, r) {
@@ -185,7 +186,7 @@ func (h *Handler) handleGrammarQuiz(w http.ResponseWriter, r *http.Request, user
 		renderError(w, r, http.StatusNotFound, "no grammar to practise")
 		return
 	}
-	h.renderGrammarQuestion(w, r, userID, pool, pick, grammarNextHref(scope, scoped), false)
+	h.renderGrammarQuestion(w, r, userID, pool, pick, grammarNextHref(scope), false)
 }
 
 func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, fromDueQueue bool) {
@@ -226,7 +227,7 @@ func (h *Handler) renderGrammarQuestion(w http.ResponseWriter, r *http.Request, 
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
 	}
-	if !fromDueQueue && h.neverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
+	if !fromDueQueue && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
 		view.First, view.Pattern, view.Note = true, q.Point.Pattern, q.Point.Note
 		view.Example = h.grammarLessonExample(pool[i], e)
 	}
@@ -273,9 +274,9 @@ func (h *Handler) handleGrammarAnswer(w http.ResponseWriter, r *http.Request, us
 	}
 
 	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
-	nextHref := grammarNextHref(courseScope{}, false)
+	nextHref := grammarNextHref(webpart.CourseScope{})
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 	if err := h.renderAnswer(w, r, userID, "grammar_result", isCorrect, grammarAnswerView{
 		Correct:  isCorrect,
@@ -322,36 +323,38 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 	return asked, true, false
 }
 
-var grammarDrill = drill{
-	kind:    domain.ItemGrammar,
-	title:   "文法",
-	titleEN: "Grammar",
-	label:   grammarLabel,
-	enabled: func(h *Handler, w http.ResponseWriter, r *http.Request) bool {
-		// Textbook-free grammar needs no course store.
-		return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)
-	},
-	available: func(h *Handler) bool { return h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 },
-	coverage:  (*Handler).grammarProgress,
-	quiz:      (*Handler).handleGrammarQuiz,
-	answer:    (*Handler).handleGrammarAnswer,
-	askable: func(h *Handler, ctx context.Context, userID int64) askableFunc {
-		return askableIn(h.grammarKeys(ctx, userID))
-	},
-	ask: func(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-		sentences, err := h.loadLearnerGrammar(r, userID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
-			return
-		}
-		h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
-	},
-	retryHref: func(key, _ string, _ bool) string {
-		return grammarNextHref(courseScope{}, false) + "&focus=" + url.QueryEscape(key)
-	},
-	againHref: func(r *http.Request) string {
-		scope, scoped := parseCourseScope(r.PostForm)
-		return grammarNextHref(scope, scoped)
-	},
+func (h *Handler) grammarDrill() webpart.Drill {
+	return webpart.Drill{
+		Kind:    domain.ItemGrammar,
+		Title:   "文法",
+		TitleEN: "Grammar",
+		Label:   h.grammarLabel,
+		Enabled: func(w http.ResponseWriter, r *http.Request) bool {
+			// Textbook-free grammar needs no course store.
+			return len(h.catalog.OpenGrammarDrill("")) > 0 || h.coursesEnabled(w, r)
+		},
+		Available: func() bool { return h.courses != nil || len(h.catalog.OpenGrammarDrill("")) > 0 },
+		Coverage:  h.grammarProgress,
+		Quiz:      h.handleGrammarQuiz,
+		Answer:    h.handleGrammarAnswer,
+		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
+			return webpart.AskableIn(h.grammarKeys(ctx, userID))
+		},
+		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+			sentences, err := h.loadLearnerGrammar(r, userID)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "failed to load course grammar for the due queue", "error", err)
+				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+				return
+			}
+			h.renderGrammarQuestion(w, r, userID, sentences.grammarAll(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
+		},
+		RetryHref: func(key, _ string, _ bool) string {
+			return grammarNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)
+		},
+		AgainHref: func(r *http.Request) string {
+			scope, _ := webpart.ParseCourseScope(r.PostForm)
+			return grammarNextHref(scope)
+		},
+	}
 }

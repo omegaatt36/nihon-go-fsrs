@@ -8,28 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func TestHeadwordRuby(t *testing.T) {
-	word := domain.Word{Kanji: "食べ物", Kana: "たべもの", Simple: "食物"}
-	tests := []struct {
-		name   string
-		answer string
-		word   domain.Word
-		want   []domain.RubySegment
-	}{
-		{name: "kanji headword", answer: "食べ物", word: word, want: []domain.RubySegment{{Text: "食", Reading: "た"}, {Text: "べ"}, {Text: "物", Reading: "もの"}}},
-		{name: "meaning answer", answer: "食物", word: word},
-		{name: "kana answer", answer: "たべもの", word: word},
-		{name: "kana-only word", answer: "これ", word: domain.Word{Kanji: "これ", Kana: "これ"}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := headwordRuby(tc.answer, tc.word); !slices.Equal(got, tc.want) {
-				t.Errorf("headwordRuby(%q) = %+v, want %+v", tc.answer, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestSentenceAnswerRuby(t *testing.T) {
 	tests := []struct {
 		name  string

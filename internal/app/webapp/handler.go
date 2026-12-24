@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
@@ -79,7 +80,7 @@ type Handler struct {
 	// carries it to the web app.
 	language domain.StudyLanguage
 	// drills, drillKinds and drillViews — see drillOffer.
-	drills     map[study.ItemKind]drill
+	drills     map[study.ItemKind]webpart.Drill
 	drillKinds []study.ItemKind
 	drillViews []offeredDrillView
 	reading    *reading.Reader
@@ -102,15 +103,12 @@ type Handler struct {
 	wordLevels map[domain.WordSet][]string
 }
 
-var allWordSets = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
-
-// Params wires the Handler dependencies. Drill fields are optional; a nil drill
-// disables that drill. Sessions is required and validated in newHandler.
+// Params wires the Handler dependencies. Sessions and at least one drill are
+// required, which newHandler validates.
 type Params struct {
 	Metrics *observability.Metrics
-	// Quizzes ask the built-in drills over the catalog; a nil one leaves its
-	// drill out.
-	Quizzes   practice.Quizzes
+	// MockExams builds the mock tests; nil turns them off.
+	MockExams *practice.MockExamBuilder
 	Scheduler *practice.Scheduler
 	BotToken  string
 	Allowlist *Allowlist
@@ -184,8 +182,12 @@ type Params struct {
 	// A language that is given must be complete, so a partial one is an
 	// error rather than a quiet fallback to Japanese.
 	Language *domain.StudyLanguage
+	// LanguageParts builds what only this study language has, such as
+	// japanese.Parts; nil builds nothing. The web app itself asks the drills
+	// that need only the learner's courses, such as domain.ItemSentence.
+	LanguageParts func(webpart.Host) webpart.Parts
 	// Drills are the drill kinds this server offers, in the order the pages
-	// list them. Nil offers every drill in domain.JapaneseDrills.
+	// list them.
 	Drills []study.ItemKind
 	// ChoiceDrills are drills the app brings itself, listed after Drills.
 	ChoiceDrills []practice.ChoiceDrill
@@ -257,31 +259,13 @@ func newHandler(p Params) (*Handler, error) {
 	if err := language.Validate(); err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
-	drillKinds := domain.JapaneseDrills
-	if p.Drills != nil {
-		drillKinds = p.Drills
-	}
-	offer, err := newDrillOffer(p.Quizzes, drillKinds, p.ChoiceDrills)
-	if err != nil {
-		return nil, fmt.Errorf("newHandler: %w", err)
-	}
 	cat := p.Catalog
 	if cat == nil {
 		cat = domain.DefaultCatalog()
 	}
 
-	var mockExams *practice.MockExamBuilder
-	wordLevels := make(map[domain.WordSet][]string, len(allWordSets))
-	if words := p.Quizzes.Word; words != nil {
-		mockExams = practice.NewMockExamBuilder(words, p.Quizzes.Cloze, p.Quizzes.Particle, cat.Kanji)
-		for _, set := range allWordSets {
-			wordLevels[set] = words.PoolKeys(set)
-		}
-	}
-
 	h := &Handler{
-		wordLevels:           wordLevels,
-		mockExams:            mockExams,
+		mockExams:            p.MockExams,
 		mockKey:              newMockKey(),
 		explainKey:           newMockKey(),
 		scheduler:            p.Scheduler,
@@ -316,9 +300,6 @@ func newHandler(p Params) (*Handler, error) {
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,
-		drills:               offer.drills,
-		drillKinds:           offer.kinds,
-		drillViews:           offer.views,
 		reading:              newReader(language, p.ReadingSources),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,
@@ -332,6 +313,16 @@ func newHandler(p Params) (*Handler, error) {
 		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),
 		proxies:              p.Proxies,
 	}
+	var parts webpart.Parts
+	if p.LanguageParts != nil {
+		parts = p.LanguageParts(drillHost{h})
+	}
+	h.wordLevels = parts.WordLevels
+	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
+	if err != nil {
+		return nil, fmt.Errorf("newHandler: %w", err)
+	}
+	h.drills, h.drillKinds, h.drillViews = offer.drills, offer.kinds, offer.views
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
 	}

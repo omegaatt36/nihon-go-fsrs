@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -14,7 +15,7 @@ func TestKanaWritingQuestionPromptsRomajiWithAudio(t *testing.T) {
 		"/ui/quiz?mode=katakana&direction=writing&set=seion",
 		"/ui/quiz?mode=katakana&direction=writing&set=seion&input=type",
 	} {
-		q := decodeEnvelope[quizView](t, serve(t, h.handleQuiz, target, nil))
+		q := decodeEnvelope[japanese.KanaQuizView](t, serve(t, h.handleQuiz, target, nil))
 		if q.View != "quiz" {
 			t.Fatalf("%s: view = %q, want quiz", target, q.View)
 		}
@@ -42,7 +43,7 @@ func TestKanaWritingSelfGradeScores(t *testing.T) {
 		correct bool
 	}{{"ア", true}, {"", false}} {
 		form := url.Values{"kind": {"kana"}, "key": {"あ"}, "mode": {"katakana"}, "direction": {"writing"}, "picked": {tc.picked}}
-		r := decodeEnvelope[answerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
+		r := decodeEnvelope[japanese.KanaAnswerView](t, serve(t, h.handleAnswer, "/ui/answer", form))
 		if r.Data.Correct != tc.correct {
 			t.Errorf("picked %q: Correct = %v, want %v", tc.picked, r.Data.Correct, tc.correct)
 		}

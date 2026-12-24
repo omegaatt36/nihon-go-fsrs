@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -104,7 +105,7 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	start := (page - 1) * browsePageSize
 	end := min(start+browsePageSize, len(matched))
 
-	english := requestLocale(r) == "en"
+	english := webpart.RequestLocale(r) == "en"
 	rows := make([]browseRowView, 0, end-start)
 	for _, w := range matched[start:end] {
 		r, practiced := retention[w.ItemKey()]

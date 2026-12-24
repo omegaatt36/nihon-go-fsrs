@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -7,11 +7,12 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-type quizView struct {
+type KanaQuizView struct {
 	Mode      domain.Mode
 	Direction domain.Direction
 	Set       domain.KanaSet
@@ -32,30 +33,6 @@ type quizView struct {
 	FromDueQueue bool
 }
 
-func (h *Handler) handleQuiz(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-	kind := r.URL.Query().Get("kind")
-	if d, ok := h.drillFor(kind); ok {
-		d.quiz(h, w, r, userID)
-		return
-	}
-	switch kind {
-	case "due":
-		h.handleDueQuiz(w, r, userID)
-		return
-	case "checkpoint":
-		h.handleLessonCheckQuiz(w, r, userID)
-		return
-	case "mistakes":
-		h.handleMistakesQuiz(w, r, userID)
-		return
-	}
-	h.defaultDrill().quiz(h, w, r, userID)
-}
-
 // kanaPromptAudio reports whether the question may play the kana's clip before
 // the answer: the listening prompt is the clip, and the writing prompt is the
 // romaji the clip only repeats. The other prompts would give the answer away.
@@ -64,19 +41,19 @@ func kanaPromptAudio(d domain.Direction) bool {
 }
 
 // Forwards input=type only when the current phase was typed, keeping the next question typed.
-func kanaNextHref(mode domain.Mode, direction domain.Direction, set domain.KanaSet, input InputMode) string {
+func kanaNextHref(mode domain.Mode, direction domain.Direction, set domain.KanaSet, input webpart.InputMode) string {
 	s := "/ui/quiz?mode=" + string(mode) + "&direction=" + string(direction) + "&set=" + string(set)
-	if input == InputType {
+	if input == webpart.InputType {
 		s += "&input=type"
 	}
 	return s
 }
 
-type answerView struct {
+type KanaAnswerView struct {
 	Mode      domain.Mode
 	Direction domain.Direction
 	Set       domain.KanaSet
-	Input     InputMode
+	Input     webpart.InputMode
 	Correct   bool
 	Romaji    string
 	Glyph     string
@@ -90,58 +67,38 @@ type answerView struct {
 	Audio string
 }
 
-func (h *Handler) handleAnswer(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		renderError(w, r, http.StatusBadRequest, "bad request")
-		return
-	}
-
-	fromDueQueue := r.PostFormValue("due") != ""
-
-	kind := r.PostFormValue("kind")
-	if d, ok := h.drillFor(kind); ok {
-		d.answer(h, w, r, userID, fromDueQueue)
-		return
-	}
-	renderError(w, r, http.StatusBadRequest, "unknown kind")
-}
-
 // answer scores the answer against the kana table entry the form names.
-func (d kanaDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
-	if !d.enabled(h, w, r) {
+func (d kanaDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
+	if !d.Enabled(w, r) {
 		return
 	}
 	set := domain.KanaSet(r.PostFormValue("set"))
 	if !set.Valid() {
 		set = domain.SetAll
 	}
-	q, ok := d.quiz.Answer(r.PostFormValue("key"), domain.Mode(r.PostFormValue("mode")), domain.Direction(r.PostFormValue("direction")))
+	q, ok := d.Quiz.Answer(r.PostFormValue("key"), domain.Mode(r.PostFormValue("mode")), domain.Direction(r.PostFormValue("direction")))
 	if !ok {
-		renderError(w, r, http.StatusBadRequest, "unknown item")
+		webpart.RenderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
 	mode, direction := q.Mode, q.Direction
 	picked := r.PostFormValue("picked")
-	input := InputMode(r.PostFormValue("input"))
-	isCorrect := normalizeAnswer(picked) == normalizeAnswer(q.Answer)
+	input := webpart.InputMode(r.PostFormValue("input"))
+	isCorrect := webpart.SameAnswer(picked, q.Answer)
 
-	if !h.recordAnswer(w, r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, isCorrect, historyInput(input)) {
+	if !d.RecordAnswer(w, r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, isCorrect, input.History()) {
 		return
 	}
 	if !isCorrect {
-		h.noteMistake(r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, q.Answer)
+		d.NoteMistake(r, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), q.Hiragana, q.Answer)
 	}
 
 	nextHref := kanaNextHref(mode, direction, set, input)
 	if fromDueQueue {
-		nextHref = dueNextHref()
+		nextHref = webpart.DueNextHref()
 	}
 
-	if err := h.renderAnswer(w, r, userID, "result", isCorrect, answerView{
+	if err := d.RenderAnswer(w, r, userID, "result", isCorrect, KanaAnswerView{
 		Mode:      mode,
 		Direction: direction,
 		Set:       set,
@@ -155,13 +112,13 @@ func (d kanaDrill) answer(h *Handler, w http.ResponseWriter, r *http.Request, us
 		Audio:     q.Audio,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render result", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // serve asks the kana drill, which is also what /ui/quiz asks
 // when the kind names no other drill.
-func (d kanaDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, userID int64) {
+func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	mode := domain.Mode(r.URL.Query().Get("mode"))
 	direction := domain.Direction(r.URL.Query().Get("direction"))
 	if !direction.Valid() {
@@ -171,33 +128,33 @@ func (d kanaDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, use
 	set := domain.KanaSet(r.URL.Query().Get("set"))
 	// Resolve before the picker so it reads the progress bucket the answer is recorded in.
 	mode = set.PracticeMode(mode)
-	input := InputMode(r.URL.Query().Get("input"))
+	input := webpart.InputMode(r.URL.Query().Get("input"))
 
-	pick := h.scheduler.KanaPicker(r.Context(), userID, direction, time.Now(), mode)
+	pick := d.Scheduler().KanaPicker(r.Context(), userID, direction, time.Now(), mode)
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		// /ui/review retry links target one missed item.
 		pick = practice.Focus[domain.Kana](focus)
 	}
-	q, ok, err := d.quiz.GeneratePlanned(mode, direction, set, pick)
+	q, ok, err := d.Quiz.GeneratePlanned(mode, direction, set, pick)
 	if err != nil {
-		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
+		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
 	}
 	if !ok {
-		h.renderPlanUnavailable(w, r, userID)
+		d.RenderPlanUnavailable(w, r, userID)
 		return
 	}
 
 	if q.Direction == domain.DirectionWriting {
 		// A drawing is the answer; there is no typed form of it.
-		input = InputChoice
+		input = webpart.InputChoice
 	}
 	tmpl := "quiz"
-	if input == InputType {
+	if input == webpart.InputType {
 		tmpl = "type_kana"
 	}
 
-	if err := h.render(w, r, tmpl, quizView{
+	if err := d.Render(w, r, tmpl, KanaQuizView{
 		Mode:        q.Mode,
 		Direction:   q.Direction,
 		Set:         q.Set,
@@ -212,33 +169,34 @@ func (d kanaDrill) serve(h *Handler, w http.ResponseWriter, r *http.Request, use
 		NextHref:    kanaNextHref(q.Mode, q.Direction, q.Set, input),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render quiz", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // kanaDrill is the kana drill over the loaded catalog.
 type kanaDrill struct {
-	quizContent[practice.Quiz]
+	webpart.Host
+	webpart.QuizContent[practice.Quiz]
 }
 
-func newKanaDrill(quiz *practice.Quiz) drill {
-	d := kanaDrill{newQuizContent("kana", quiz, func() []string { return quiz.PoolKeys(domain.SetAll) })}
-	return drill{
-		kind:    domain.ItemKana,
-		title:   "五十音",
-		titleEN: "Kana",
-		typable: func(string) bool { return true },
+func newKanaDrill(h webpart.Host, quiz *practice.Quiz) webpart.Drill {
+	d := kanaDrill{h, webpart.NewQuizContent("kana", quiz, func() []string { return quiz.PoolKeys(domain.SetAll) })}
+	return webpart.Drill{
+		Kind:    domain.ItemKana,
+		Title:   "五十音",
+		TitleEN: "Kana",
+		Typable: func(string) bool { return true },
 		// Built from static tables, so always available.
-		enabled:   func(*Handler, http.ResponseWriter, *http.Request) bool { return true },
-		available: func(*Handler) bool { return true },
-		coverage: func(h *Handler, ctx context.Context, userID int64) (progressView, bool) {
-			return h.poolProgress(ctx, userID, domain.ItemKana, d.keys), true
+		Enabled:   func(http.ResponseWriter, *http.Request) bool { return true },
+		Available: func() bool { return true },
+		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
+			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemKana, d.Keys), true
 		},
-		quiz:    d.serve,
-		answer:  d.answer,
-		askable: func(*Handler, context.Context, int64) askableFunc { return kanaAskable },
-		ask:     d.ask,
-		retryHref: func(key, direction string, typed bool) string {
+		Quiz:    d.serve,
+		Answer:  d.answer,
+		Askable: func(context.Context, int64) webpart.AskableFunc { return kanaAskable },
+		Ask:     d.ask,
+		RetryHref: func(key, direction string, typed bool) string {
 			mode, dir := domain.ParseKanaProgressDirection(direction)
 			if domain.IsLoanwordKey(key) {
 				// A hiragana retry could not ask a katakana-only sound.
@@ -250,7 +208,7 @@ func newKanaDrill(quiz *practice.Quiz) drill {
 			}
 			return href
 		},
-		againHref: func(r *http.Request) string {
+		AgainHref: func(r *http.Request) string {
 			mode := domain.Mode(r.PostFormValue("mode"))
 			if !mode.Valid() {
 				mode = domain.ModeHiragana
@@ -263,7 +221,7 @@ func newKanaDrill(quiz *practice.Quiz) drill {
 			if !set.Valid() {
 				set = domain.SetAll
 			}
-			input := InputMode(r.PostFormValue("input"))
+			input := webpart.InputMode(r.PostFormValue("input"))
 			return kanaNextHref(mode, direction, set, input)
 		},
 	}
@@ -287,14 +245,14 @@ func kanaAskable(d practice.DueItem) (bool, error) {
 	return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey), nil
 }
 
-func (d kanaDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
+func (d kanaDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 	mode, direction := domain.ParseKanaProgressDirection(due.Direction)
-	q := d.quiz.Generate(mode, direction, domain.SetAll, practice.Focus[domain.Kana](due.ItemKey))
+	q := d.Quiz.Generate(mode, direction, domain.SetAll, practice.Focus[domain.Kana](due.ItemKey))
 	tmpl := "quiz"
-	if h.loadDrillInputs(r, userID).typed(domain.ItemKana, due.Direction) && q.Direction != domain.DirectionWriting {
+	if d.AnswersTyped(r, userID, domain.ItemKana, due.Direction) && q.Direction != domain.DirectionWriting {
 		tmpl = "type_kana"
 	}
-	if err := h.render(w, r, tmpl, quizView{
+	if err := d.Render(w, r, tmpl, KanaQuizView{
 		Mode:         q.Mode,
 		Direction:    q.Direction,
 		Set:          q.Set,
@@ -310,6 +268,6 @@ func (d kanaDrill) ask(h *Handler, w http.ResponseWriter, r *http.Request, userI
 		FromDueQueue: queue,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (kana)", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }

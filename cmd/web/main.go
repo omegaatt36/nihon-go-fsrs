@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
+	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
@@ -83,7 +84,7 @@ func flags() []cli.Flag {
 			Usage:       "user ID that owns the imported courses (default DEV_USER_ID in dev mode)",
 		},
 	}
-	return slices.Concat(config.Flags(), server.DevFlags(&devMode, &devUserID), own)
+	return slices.Concat(config.Flags(), sharedflags.DevFlags(&devMode, &devUserID), own)
 }
 
 func main() {

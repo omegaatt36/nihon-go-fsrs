@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
@@ -71,7 +72,7 @@ func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h, err := newHandler(Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo())})
+			h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo())})
 			if h != nil {
 				t.Cleanup(h.sessions.Close)
 			}
@@ -148,7 +149,7 @@ func TestSessionsAreIndependentAcrossApps(t *testing.T) {
 	for i, name := range []string{"", "english_session"} {
 		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
-		h, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
+		h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
 		if err != nil {
 			t.Fatal(err)
 		}

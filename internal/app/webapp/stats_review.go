@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
@@ -88,7 +87,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 	now := h.learnerNow(r, userID, time.Now())
 	sections := []statsSectionView{}
 	for _, kind := range h.reviewKinds() {
-		sections = append(sections, h.statsSection(r, userID, kind, h.drills[kind].title, now))
+		sections = append(sections, h.statsSection(r, userID, kind, h.drills[kind].Title, now))
 	}
 
 	forecast, total30 := h.forecastView(r, userID, now)
@@ -323,7 +322,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		view.Suggestions = suggestionViews(suggestions)
 	}
 	for _, kind := range kinds {
-		view.Sections = append(view.Sections, h.reviewSection(kind, h.drills[kind].title, m.missed[kind], inputs))
+		view.Sections = append(view.Sections, h.reviewSection(kind, h.drills[kind].Title, m.missed[kind], inputs))
 	}
 	round, err := h.mistakeRound(ctx, userID, m)
 	if err != nil {
@@ -343,7 +342,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) reviewKinds() []study.ItemKind {
 	var kinds []study.ItemKind
 	for _, kind := range h.drillKinds {
-		if h.drills[kind].available(h) {
+		if h.drills[kind].Available() {
 			kinds = append(kinds, kind)
 		}
 	}
@@ -369,7 +368,7 @@ func (h *Handler) reviewSection(kind study.ItemKind, title string, items []study
 // wordDetailHref links the drills that practice catalog words to the word's
 // detail page.
 func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
-	if !h.drills[kind].wordDetail {
+	if !h.drills[kind].WordDetail {
 		return ""
 	}
 	if _, ok := h.catalog.FindWord(itemKey); !ok {
@@ -381,14 +380,14 @@ func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
 // reviewLabel renders an item for display the way its drill names it; a kind
 // without a label shows the key as it is.
 func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
-	if label := h.drills[kind].label; label != nil {
-		return label(h, itemKey)
+	if label := h.drills[kind].Label; label != nil {
+		return label(itemKey)
 	}
 	return itemKey
 }
 
-func grammarLabel(h *Handler, key string) string {
-	if h != nil && h.catalog != nil {
+func (h *Handler) grammarLabel(key string) string {
+	if h.catalog != nil {
 		if p, ok := h.catalog.Grammar.PointByKey(key); ok {
 			return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
 		}
@@ -399,28 +398,12 @@ func grammarLabel(h *Handler, key string) string {
 	return key
 }
 
-func counterLabel(_ *Handler, key string) string {
-	if item, ok := domain.CounterByKey(key); ok {
-		return item.Written + "（" + item.Readings[0] + "）"
-	}
-	return key
-}
-
-// wordKeyLabel renders a word drill's "Kanji\tKana" key as Kanji（Kana）.
-func wordKeyLabel(_ *Handler, key string) string {
-	kanji, kana, ok := strings.Cut(key, "\t")
-	if !ok {
-		return key
-	}
-	return kanji + "（" + kana + "）"
-}
-
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry
 // hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
 func (h *Handler) reviewRetryHref(kind study.ItemKind, itemKey, worstDirection string, typed bool) string {
 	d, ok := h.drills[kind]
 	if !ok {
-		d = h.drills[domain.ItemKana]
+		d = h.defaultDrill()
 	}
-	return d.retryHref(itemKey, worstDirection, typed)
+	return d.RetryHref(itemKey, worstDirection, typed)
 }

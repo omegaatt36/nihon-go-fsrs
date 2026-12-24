@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -56,7 +57,7 @@ func (h *Handler) handleGrammarList(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load practised grammar points", "error", err)
 	}
-	en := requestLocale(r) == "en"
+	en := webpart.RequestLocale(r) == "en"
 	var v grammarListView
 	for _, op := range h.catalog.OpenGrammar.Points() {
 		text := op.Def.ZH
