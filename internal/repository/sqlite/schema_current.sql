@@ -354,7 +354,8 @@ CREATE TABLE IF NOT EXISTS own_texts (
     sentences  TEXT    NOT NULL, -- one per line
     meanings   TEXT    NOT NULL, -- one translation per line; empty without translations
     by_ai      INTEGER NOT NULL, -- 0/1 boolean
-    created_at TEXT    NOT NULL  -- RFC3339 UTC
+    created_at TEXT    NOT NULL, -- RFC3339 UTC
+    known_pct  INTEGER           -- share of its words mastered when it was saved; NULL if not measured
 );
 CREATE INDEX IF NOT EXISTS own_texts_user ON own_texts(user_id);
 CREATE TABLE IF NOT EXISTS card_rests (

@@ -12,7 +12,8 @@ func TestOwnTextsBelongToOneLearner(t *testing.T) {
 	ctx := t.Context()
 	s := openTestStore(t)
 	at := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
-	pasted := domain.OwnText{Title: "朝", Sentences: []string{"起きます。", "食べます。"}, Created: at}
+	knownPct := 0
+	pasted := domain.OwnText{Title: "朝", Sentences: []string{"起きます。", "食べます。"}, KnownPct: &knownPct, Created: at}
 	written := domain.OwnText{Title: "夜", Sentences: []string{"寝ます。"}, Meanings: []string{"睡覺。"}, ByAI: true, Created: at}
 	first, _, err := s.SaveOwnText(ctx, 7, pasted)
 	if err != nil {
@@ -30,6 +31,9 @@ func TestOwnTextsBelongToOneLearner(t *testing.T) {
 	if len(got) != 2 || got[0].ID != second || !got[0].ByAI || !slices.Equal(got[0].Meanings, written.Meanings) ||
 		got[1].Title != "朝" || !slices.Equal(got[1].Sentences, pasted.Sentences) || got[1].Meanings != nil || !got[1].Created.Equal(at) {
 		t.Fatalf("own texts = %+v, want both as saved, newest first", got)
+	}
+	if got[0].KnownPct != nil || got[1].KnownPct == nil || *got[1].KnownPct != knownPct {
+		t.Errorf("known shares = %v, %v; want none and %d", got[0].KnownPct, got[1].KnownPct, knownPct)
 	}
 	if other, _ := s.OwnTexts(ctx, 8); len(other) != 0 {
 		t.Errorf("learner 8 sees %+v", other)

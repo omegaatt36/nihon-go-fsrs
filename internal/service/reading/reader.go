@@ -66,6 +66,9 @@ type Article struct {
 	Names []string `json:"-"`
 	// ByAI marks a text the AI wrote, which can hold mistakes.
 	ByAI bool `json:",omitempty"`
+	// SavedPct is the share of its words the learner had mastered when they saved
+	// a text of their own; nil when that was not measured.
+	SavedPct *int `json:",omitempty"`
 	// Translations holds one Chinese line per sentence of a graded passage.
 	Translations   []string
 	TranslationsEN []string `json:",omitempty"`

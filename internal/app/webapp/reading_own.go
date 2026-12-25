@@ -42,7 +42,7 @@ func (h *Handler) keepsOwnTexts(userID int64) bool {
 func ownArticle(t domain.OwnText) reading.Article {
 	a := reading.Article{
 		ID: ownArticlePrefix + strconv.FormatInt(t.ID, 10), Title: t.Title, Published: t.Created, Authors: []string{},
-		Translations: t.Meanings, ByAI: t.ByAI,
+		Translations: t.Meanings, ByAI: t.ByAI, SavedPct: t.KnownPct,
 	}
 	runes := 0
 	for _, sentence := range t.Sentences {
@@ -79,7 +79,7 @@ func (h *Handler) handleOwnTextSave(w http.ResponseWriter, r *http.Request) {
 	// Form encoding writes up to nine bytes for a kana or kanji.
 	r.Body = http.MaxBytesReader(w, r.Body, 10*(domain.OwnTextMaxRunes+domain.OwnTextTitleMaxRunes))
 	text := domain.OwnText{Created: time.Now()}
-	problem := localeText(r, "This text is too long. Paste up to 5,000 characters.", "文章太長了，最多貼 5,000 個字。")
+	problem := ownTextTooLong(r)
 	if err := r.ParseForm(); err == nil {
 		text, problem = pastedText(r, r.PostFormValue("title"), r.PostFormValue("text"))
 	}
@@ -96,7 +96,7 @@ func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 	title, text = strings.Join(strings.Fields(title), " "), strings.TrimSpace(text)
 	switch {
 	case utf8.RuneCountInString(text) > domain.OwnTextMaxRunes:
-		return domain.OwnText{}, localeText(r, "This text is too long. Paste up to 5,000 characters.", "文章太長了，最多貼 5,000 個字。")
+		return domain.OwnText{}, ownTextTooLong(r)
 	case utf8.RuneCountInString(title) > domain.OwnTextTitleMaxRunes:
 		return domain.OwnText{}, localeText(r, "The title is too long. Use up to 80 characters.", "標題太長了，最多 80 個字。")
 	case !domain.HasKana(text):
@@ -112,6 +112,10 @@ func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 	return domain.OwnText{Title: title, Sentences: sentences, Created: time.Now()}, ""
 }
 
+func ownTextTooLong(r *http.Request) string {
+	return localeText(r, "This text is too long. Keep it to 20,000 characters.", "文章太長了，最多 20,000 個字。")
+}
+
 // titleFromText names a text without a title after its first sentence.
 func titleFromText(first string) string {
 	if runes := []rune(first); len(runes) > ownTitleFromText {
@@ -121,6 +125,10 @@ func titleFromText(first string) string {
 }
 
 func (h *Handler) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text domain.OwnText) {
+	article := ownArticle(text)
+	if known, ok := h.knownWords(r.Context(), userID, []reading.Article{article})[article.ID]; ok {
+		text.KnownPct = &known.Pct
+	}
 	id, saved, err := h.ownTexts.SaveOwnText(r.Context(), userID, text)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to save an own text", "error", err)
