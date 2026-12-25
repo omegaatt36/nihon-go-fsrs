@@ -13,7 +13,7 @@ Everything is in the one SQLite file at `DB_PATH`:
   wrong answers they gave, which the mistakes notebook uses to coach recurring mistakes;
 - app settings and preferences, the daily new-card limit, time zone and reminder settings;
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
-- texts a learner pasted to read or had the AI write, until they delete them;
+- texts a learner pasted or imported to read or had the AI write, until they delete them;
 - weak or known word marks and saved memory aids;
 - AI usage counters per day;
 - for each signed-in device, a hash of its session cookie, the browser and

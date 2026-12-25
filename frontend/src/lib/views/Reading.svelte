@@ -3,6 +3,7 @@
   import { app } from '../controller.svelte';
   import { localizedFeedWarning, localizedReadingSource } from '../i18n';
   import type { ReadingData } from '../models';
+  import { MAX_SUBTITLE_BYTES, readSubtitles, subtitleTitle, type SubtitleProblem } from '../subtitles';
   import ReadingArticle from './ReadingArticle.svelte';
 
   let { data }: { data: ReadingData } = $props();
@@ -14,7 +15,24 @@
   const MAX_TEXT = 20000;
   const MAX_TEXTS = 50;
   let text = $state('');
+  let title = $state('');
   const length = $derived([...text].length);
+  let imported = $state<{ title: string; lines: number } | null>(null);
+  let importProblem = $state<SubtitleProblem | ''>('');
+  /** Reads a subtitle file here and puts its lines in the form, to look over before saving. */
+  async function pickSubtitles(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const result = file.size > MAX_SUBTITLE_BYTES ? { problem: 'tooLarge' as const } : readSubtitles(new Uint8Array(await file.arrayBuffer()));
+    // So that choosing the same file again counts as a change.
+    input.value = '';
+    if ('problem' in result) { importProblem = result.problem; return; }
+    importProblem = '';
+    text = result.lines.join('\n');
+    if (!title || title === imported?.title) title = subtitleTitle(file.name);
+    imported = { title, lines: result.lines.length };
+  }
   let writing = $state(false);
   async function writeStory(): Promise<void> {
     writing = true;
@@ -84,7 +102,12 @@
   {#if own}
     <form class="card" onsubmit={(event) => app.saveText(event)}>
       <h3>{app.t('reading.own.add')}</h3>
-      <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang="ja" autocomplete="off" /></label>
+      <!-- No accept list: phones can grey out files of a type they do not know, such as .ass. -->
+      <label class="field">{app.t('reading.own.subtitles')}<input type="file" onchange={pickSubtitles} /></label>
+      <p class="hint">{app.t('reading.own.subtitlesHint')}</p>
+      {#if importProblem}<p class="notice bad" role="alert">{app.t(`reading.own.subtitles.${importProblem}`)}</p>
+      {:else if imported && text}<p class="notice" role="status">{app.t('reading.own.subtitlesRead', { count: imported.lines })}</p>{/if}
+      <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang="ja" autocomplete="off" bind:value={title} /></label>
       <label class="field">{app.t('reading.own.text')}<textarea name="text" rows="8" lang="ja" spellcheck="false" bind:value={text} required></textarea></label>
       <p class="hint">{app.t('reading.tutor.charCount', { count: length, max: MAX_TEXT })}{length > MAX_TEXT ? app.t('reading.own.overLimit') : ''}</p>
       <button class="btn primary block" disabled={app.pending || !text.trim() || length > MAX_TEXT}>{app.t('reading.own.save')}</button>

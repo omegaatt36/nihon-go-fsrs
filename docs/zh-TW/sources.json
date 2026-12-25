@@ -50,7 +50,7 @@
     "home": "d2388e39b6c4",
     "drills": "d6ea7c5c1f1f",
     "daily-plan": "6119f0d73754",
-    "reading-and-shadowing": "28b90ee3e859",
+    "reading-and-shadowing": "947cd4a9c174",
     "progress-and-mistakes": "7f254655625b",
     "ai-features": "d11b489ef1f4",
     "reminders": "0d4b8e87903d",
@@ -82,10 +82,12 @@
   },
   "reading": {
     "reading-and-shadowing": "5cc4f293cdad",
-    "what-there-is-to-read": "2c673c0ffdcd",
-    "paste-your-own-text": "d5c351a3c618",
+    "what-there-is-to-read": "c6d72ca19628",
+    "paste-your-own-text": "bd01e25911d7",
+    "watch-with-subtitles": "fdcb281a3622",
     "a-text-from-the-words-you-know": "4d6c57d253dd",
-    "reading-a-text": "6b015e5211ce",
+    "reading-a-text": "e3327fb906cb",
+    "words-to-learn-first": "2f667a41cfa1",
     "working-with-a-sentence": "fa62a2610298",
     "shadowing": "1b116a487060"
   },
@@ -170,7 +172,7 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "9d97a817d22e",
+    "what-the-server-stores": "7eccdbf09147",
     "what-leaves-the-server-or-the-browser": "da9f24f8d8ce",
     "content-in-this-repository": "813f92c2aa9e"
   },

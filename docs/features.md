@@ -43,8 +43,9 @@ minutes. With a textbook, it follows your lesson. See
 
 ## Reading and shadowing
 
-Twelve short N5 passages and a news feed, with furigana, word lookup, and a
-recorder to repeat any sentence after the voice. See
+Twelve short N5 passages, a news feed and your own texts, with furigana, word
+lookup, and a recorder to repeat any sentence after the voice. Import an episode's
+subtitles to learn its most repeated words before you watch. See
 [Reading and shadowing](reading.md).
 
 ## Progress and mistakes

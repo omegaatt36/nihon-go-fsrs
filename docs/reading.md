@@ -9,15 +9,17 @@ Read something short, look up what you do not know, and say it aloud.
   Japanese readers, so it is much harder.
 - **Your textbook**: with a textbook as your focus and recordings of its
   sentences, one text for each lesson you have reached.
-- **My texts**: anything in Japanese you [paste yourself](#paste-your-own-text), and
-  texts [the AI writes from your words](#a-text-from-the-words-you-know).
+- **My texts**: anything in Japanese you [paste yourself](#paste-your-own-text), the
+  lines of [a subtitle file](#watch-with-subtitles), and texts
+  [the AI writes from your words](#a-text-from-the-words-you-know).
 - **More feeds**, if the server's [Data Pack](data-pack.md) adds them.
 
 The list says how much of each text you can already read: the share of its words
 you have mastered. From 90% it is marked as readable now. Names of people and
 places are left out, and a word that neither the word list nor your textbook has
 counts as not known. Home also shows the first N5 passage you can read now,
-until you mark it as done.
+until you mark it as done. For a text of your own, the list also shows the share from
+when you saved it, once it has grown.
 
 ## Paste your own text
 
@@ -26,8 +28,35 @@ cuts it into sentences and adds furigana from its dictionary, so a name may get 
 wrong reading. Everything below works on it, except that saying a sentence aloud is
 practice only: it does not come back for review.
 
-One text holds up to 5,000 characters, and you can keep 50. Only you see them.
+One text holds up to 20,000 characters, and you can keep 50. Only you see them.
 Deleting a text keeps your progress on its words. Guests cannot save texts.
+
+## Watch with subtitles
+
+Learn the words of an episode before you watch it, and read its lines afterwards.
+
+1. Under **My texts**, choose a subtitle file: `.srt`, `.ass` or `.vtt`. The
+   Japanese lines appear in the form, and the file's name becomes the title.
+2. Look the lines over, delete what you do not want, and tap **Save and read**.
+3. Under [Learn these first](#words-to-learn-first), put the words it repeats most
+   before your other new words.
+4. After watching, come back to read the lines, and see how much more of them you
+   can read.
+
+The browser reads the file on your device and sends only the lines you save. It
+leaves out:
+
+- times, colors and other styling, comments, drawings and animated songs;
+- anything in brackets, which is usually a speaker, a sound or a kanji's reading,
+  and speakers written as `母：`. A thought written in round brackets goes too;
+- lines without Japanese, and in a file with two languages the translation;
+- a line shown again while it is still on the screen.
+
+UTF-8, UTF-16, Shift_JIS and EUC-JP files work. If the lines look garbled, save the
+file as UTF-8 and choose it again.
+
+The app has no player and does not look for subtitles. Import files that you have
+the right to use, such as those that came with a video you own.
 
 ## A text from the words you know
 
@@ -51,6 +80,19 @@ sentence from it that looks odd to you.
 2. **Show translation** puts the meaning under each sentence. The N5 passages
    and the AI's texts have one.
 3. **Tap a sentence** to select it. The app remembers where you were.
+
+A text of more than 20 sentences is cut into pages, so what you can do with a
+sentence stays right below it.
+
+## Words to learn first
+
+A long text starts with **Learn these first**: up to 12 words that are new to you and
+that it uses at least twice, the most repeated first. One button puts them before
+your other new words, or pick them one by one. Once you start on a word, the next
+one takes its place.
+
+The list leaves out names, words that neither the word list nor your textbook has,
+and words in kana that could be several words, such as かく.
 
 ## Working with a sentence
 
