@@ -6,7 +6,48 @@ run:
   go: "1.27"
 linters:
   enable:
+    - bodyclose
     - copyloopvar
+    - depguard
+    - rowserrcheck
+    - sqlclosecheck
+  settings:
+    # The layers of docs/architecture.md. Tests may wire real parts together.
+    # core/doc_test.go checks the packages under core/.
+    depguard:
+      rules:
+        inward:
+          files:
+            - "**/internal/service/**"
+            - "**/internal/domain/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app
+              desc: services and the domain know nothing of the web app or the bot
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/repository
+              desc: take an interface; the store is wired in at main
+        domain:
+          files:
+            - "**/internal/domain/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service
+              desc: the domain is the innermost layer
+        webapp:
+          files:
+            - "**/internal/app/webapp/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese
+              desc: the web app reaches a language only through webpart
+        japanese:
+          files:
+            - "**/internal/app/japanese/**"
+            - "**/internal/app/webpart/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp
+              desc: a language reaches the web app only through webpart
   exclusions:
     generated: lax
     presets:
@@ -14,6 +55,10 @@ linters:
       - common-false-positives
       - legacy
       - std-error-handling
+    rules:
+      # A test's helper closes what it returns, or the process ends.
+      - path: _test\.go
+        linters: [bodyclose, rowserrcheck, sqlclosecheck]
     paths:
       - third_party$
       - builtin$

@@ -152,6 +152,7 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (course.Course, bo
 	if err != nil {
 		return course.Course{}, false, fmt.Errorf("sqlite: course lessons: %w", err)
 	}
+	defer lessons.Close()
 	index := map[int]int{}
 	for lessons.Next() {
 		var (
@@ -159,7 +160,6 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (course.Course, bo
 			verbForms, adjForms string
 		)
 		if err := lessons.Scan(&l.Number, &l.Title, &verbForms, &adjForms); err != nil {
-			lessons.Close()
 			return course.Course{}, false, fmt.Errorf("sqlite: scan course lesson: %w", err)
 		}
 		l.VerbForms = strings.Fields(verbForms)
@@ -167,7 +167,6 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (course.Course, bo
 		index[l.Number] = len(c.Lessons)
 		c.Lessons = append(c.Lessons, l)
 	}
-	lessons.Close()
 	if err := lessons.Err(); err != nil {
 		return course.Course{}, false, fmt.Errorf("sqlite: course lessons: %w", err)
 	}
