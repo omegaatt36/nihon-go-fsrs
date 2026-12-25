@@ -57,3 +57,21 @@ test('English locale errors and setAPILocale header work cleanly', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('a reply that stops halfway is a network error, not a broken answer', async t => {
+  const { userMessage } = await import('../src/lib/api.ts');
+  const giveUp = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => giveUp.signal);
+  t.mock.method(globalThis, 'fetch', async (_, { signal }) => new Response(new ReadableStream({
+    start(stream) {
+      stream.enqueue(new TextEncoder().encode('{"view":'));
+      signal.addEventListener('abort', () => stream.error(signal.reason));
+    },
+  })));
+
+  const reply = api('/ui/home');
+  setImmediate(() => giveUp.abort(new DOMException('too slow', 'TimeoutError')));
+  await assert.rejects(reply, err => userMessage(err) === '連線發生錯誤，請再試一次。');
+  // The server may spend 30 seconds on an AI answer.
+  assert.ok(timeout.mock.calls[0].arguments[0] > 30_000);
+});

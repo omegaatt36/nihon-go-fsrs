@@ -121,6 +121,9 @@ What learners see is in [Features](features.md) and
 
 - When the review queue cannot be loaded, the API answers HTTP 503. The app shows
   an empty queue only after a successful lookup, never after an error.
+- The app gives up on a reply after 35 seconds, and on a question or an answer after
+  15, so a dead connection never leaves it stuck. The learner can send the answer
+  again.
 - An answer carries an attempt ID, so one sent again after a lost response is
   recorded once.
 - A round lives in the browser until the end of the day. Answers are on the server
