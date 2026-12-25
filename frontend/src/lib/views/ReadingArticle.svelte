@@ -11,7 +11,7 @@
   import type { KnownWords, ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary }: { vocabulary?: KnownWords; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary, frequent: frequentWords = [] }: { vocabulary?: KnownWords; frequent?: ReadingWord[]; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale));
   let round = $state<Round | null>(null);
@@ -65,6 +65,16 @@
   }
 
   let selected = $state(0);
+  /** Sentences shown at once, so the tools below a long text stay within reach. */
+  const PAGE = 20;
+  const pages = $derived(Math.ceil(sentences.length / PAGE));
+  const page = $derived(Math.floor(selected / PAGE));
+  const shown = $derived(sentences.slice(page * PAGE, (page + 1) * PAGE));
+  let textTop = $state<HTMLElement>();
+  function turnPage(to: number): void {
+    select(to * PAGE);
+    textTop?.scrollIntoView();
+  }
   let ruby = $state(true);
   let showTranslation = $state(false);
   const translations = $derived(
@@ -84,6 +94,9 @@
   let failedQuestion = $state('');
   let answers = $state<Record<number, { question: string; answer: string }[]>>({});
   let words = $state<Record<number, ReadingWord[]>>({});
+  // svelte-ignore state_referenced_locally -- the reader is built anew for another article
+  let frequent = $state(frequentWords.map((word) => ({ ...word })));
+  const frequentNew = $derived(frequent.filter((word) => word.State === 'new').length);
   let lookingUp = $state<number | null>(null);
   let wordsError = $state('');
   let marking = $state(false);
@@ -147,7 +160,9 @@
   async function learnNext(word: ReadingWord): Promise<void> {
     if (marking) return;
     marking = true;
-    wordsError = '';
+    // Only the words above the text have a count; say what went wrong beside them.
+    const inFrequent = !!word.Count;
+    if (inFrequent) passageError = ''; else wordsError = '';
     const index = selected;
     const add = word.State === 'new';
     try {
@@ -155,7 +170,7 @@
       if (disposed) return;
       if (response.view !== 'browse_item') throw new Error('unexpected mark response');
       // The word can stand in several of the sentences looked up so far.
-      for (const same of Object.values(words).flat()) {
+      for (const same of [...frequent, ...Object.values(words).flat()]) {
         if (same.Kanji === word.Kanji && same.Kana === word.Kana) same.State = add ? 'next' : 'new';
       }
       if (passage) {
@@ -164,23 +179,25 @@
         changed = { ...passage, New: Math.max(0, passage.New + (add ? -1 : 1)), Next: add ? [...next, key] : next };
       }
     } catch (err) {
-      if (!disposed && selected === index) wordsError = userMessage(err, app.locale);
+      if (disposed) return;
+      if (inFrequent) passageError = userMessage(err, app.locale);
+      else if (selected === index) wordsError = userMessage(err, app.locale);
     }
     finally { if (!disposed) marking = false; }
   }
 
-  /** Asks for every new word of the text to come before the other new words, or takes all of them back. */
-  async function learnPassage(add: boolean): Promise<void> {
+  /** Asks for the new words of the text, or its frequent ones, to come before the other new words, or takes all of them back. */
+  async function learnPassage(add: boolean, which: 'all' | 'frequent' = 'all'): Promise<void> {
     if (marking) return;
     marking = true;
     passageError = '';
     try {
-      const response = await api('/ui/reading/learn-next', new URLSearchParams({ source: source.ID, id: article.ID, mark: add ? 'next' : 'unmark' }));
+      const response = await api('/ui/reading/learn-next', new URLSearchParams({ source: source.ID, id: article.ID, mark: add ? 'next' : 'unmark', words: which }));
       if (disposed) return;
       if (response.view !== 'reading_vocabulary') throw new Error('unexpected reading vocabulary');
       changed = response.data;
       const next = new Set(response.data.Next);
-      for (const word of Object.values(words).flat()) {
+      for (const word of [...frequent, ...Object.values(words).flat()]) {
         if (word.State === 'new' || word.State === 'next') word.State = next.has(`${word.Kanji}\t${word.Kana}`) ? 'next' : 'new';
       }
     } catch (err) {
@@ -223,6 +240,23 @@
   }
 </script>
 
+{#snippet wordRow(word: ReadingWord)}
+  <div class="lookup-word">
+  <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>
+    <span class="word-main">
+      <strong lang="ja">{word.Kanji || word.Kana}</strong>
+      {#if word.Kana !== word.Kanji}<small lang="ja" class="muted">{word.Kana}</small>{/if}
+      {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
+    </span>
+    <span class="word-sum"><Gloss text={word.Summary} inline /></span>
+    <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.Count}<small class="muted">{app.t('reading.frequent.count', { count: word.Count })}</small>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
+  </button>
+  {#if word.State === 'new' || word.State === 'next'}
+    <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Kanji || word.Kana })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
+  {/if}
+  </div>
+{/snippet}
+
 <header class="article-head">
   <p class="hint">{sourceInfo.name} · {article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : new Date(article.Published).toLocaleDateString(app.locale)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</p>
   <h2 lang="ja">{article.Title}</h2>
@@ -234,9 +268,27 @@
 <label class="toggle ruby-toggle"><span>{app.t('reading.article.showFurigana')}</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>
 {#if translations.length}<label class="toggle ruby-toggle"><span>{app.t('reading.article.showTranslation')}</span><input type="checkbox" bind:checked={showTranslation} /></label>{/if}
 {#if !round}
-<p class="hint">{app.t('reading.article.contextHint')}</p>
+{#if frequent.length}
+  <section class="card frequent">
+    <h3>{app.t('reading.frequent.title')}</h3>
+    <p class="hint">{app.t('reading.frequent.hint')}</p>
+    {#if frequentNew}
+      <button class="btn primary block" disabled={marking} onclick={() => learnPassage(true, 'frequent')}>{app.t('reading.frequent.learn', { count: frequentNew })}</button>
+    {:else}
+      <p role="status">{app.t('reading.frequent.queued')}</p>
+    {/if}
+    <div class="list">
+      {#each frequent as word}
+        {@render wordRow(word)}
+      {/each}
+    </div>
+    {#if passageError}<p class="notice bad" role="alert">{passageError}</p>{/if}
+  </section>
+{/if}
+<p class="hint" bind:this={textTop}>{app.t('reading.article.contextHint')}</p>
 <div class="reading-text" lang="ja" aria-label={app.t('reading.article.textAria')}>
-  {#each sentences as segments, index}
+  {#each shown as segments, offset}
+    {@const index = page * PAGE + offset}
     <button class="sentence" class:current={selected === index} aria-pressed={selected === index} onclick={() => select(index)}>
       {#if ruby}<Ruby {segments} />{:else}{segments.map((s) => s.Text).join('')}{/if}
       {#if showTranslation && translations[index]}<span class="zh" lang={htmlLang(app.locale)}>{translations[index]}</span>{/if}
@@ -249,6 +301,13 @@
   <button class="btn" disabled={selected >= sentences.length - 1} onclick={() => select(selected + 1)}>{app.t('reading.article.nextSentence')}</button>
   <button class="btn" aria-pressed={completed} onclick={() => { completed = !completed; save(); }}>{#if completed}<Icon name="check" />{/if}{completed ? app.t('reading.article.markedDone') : app.t('reading.article.markDone')}</button>
 </div>
+{#if pages > 1}
+  <nav class="reading-actions" aria-label={app.t('reading.article.pagesAria')}>
+    <button class="btn" disabled={page === 0} onclick={() => turnPage(page - 1)}>{app.t('reading.article.prevPage')}</button>
+    <button class="btn" disabled={page >= pages - 1} onclick={() => turnPage(page + 1)}>{app.t('reading.article.nextPage')}</button>
+  </nav>
+  <p class="hint center">{app.t('reading.article.page', { current: page + 1, total: pages })}</p>
+{/if}
 {#if !saved}<p class="notice" role="status">{app.t('reading.article.progressSaveError')}</p>{/if}
 
 {/if}
@@ -300,6 +359,7 @@
   <section class="card passage-words">
     <h3>{app.t('reading.vocabulary.title')}</h3>
     <p class="hint">{app.t(passage.Readable ? 'reading.known.readable' : 'reading.known.share', { pct: passage.Pct })}</p>
+    {#if (article.SavedPct ?? passage.Pct) < passage.Pct}<p class="hint">{app.t('reading.known.since', { pct: article.SavedPct ?? 0 })}</p>{/if}
     {#if passage.New}
       <p>{app.t('reading.vocabulary.new', { count: passage.New })}</p>
       <button class="btn block" disabled={marking} onclick={() => learnPassage(true)}>{app.t('reading.vocabulary.learnAll', { count: passage.New })}</button>
@@ -321,20 +381,7 @@
       <p class="hint">{app.t('reading.lookup.found', { n: selected + 1 })}</p>
       <div class="list">
         {#each words[selected] as word}
-          <div class="lookup-word">
-          <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>
-            <span class="word-main">
-              <strong lang="ja">{word.Kanji || word.Kana}</strong>
-              {#if word.Kana !== word.Kanji}<small lang="ja" class="muted">{word.Kana}</small>{/if}
-              {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
-            </span>
-            <span class="word-sum"><Gloss text={word.Summary} inline /></span>
-            <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
-          </button>
-          {#if word.State === 'new' || word.State === 'next'}
-            <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Kanji || word.Kana })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
-          {/if}
-          </div>
+          {@render wordRow(word)}
         {/each}
       </div>
     {:else}
@@ -393,7 +440,8 @@
   .reading-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
   .reading-actions .btn { flex: 1; }
   .tutor, .lookup, .passage-words { margin-top: 1rem; }
-  .lookup .list { margin-top: .75rem; }
+  .frequent { margin-bottom: 1rem; }
+  .lookup .list, .frequent .list { margin-top: .75rem; }
   .lookup-word { display: flex; align-items: stretch; gap: var(--space-2); }
   .lookup-word .word-row { flex: 1; min-width: 0; }
   .lookup-word .btn { flex: none; }

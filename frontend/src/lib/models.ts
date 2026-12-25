@@ -71,6 +71,8 @@ export interface ReadingArticle {
   TranslationsEN?: string[] | null;
   /** The AI wrote it, so it can hold mistakes. */
   ByAI?: boolean;
+  /** Share of its words mastered when the learner saved a text of their own. */
+  SavedPct?: number;
 }
 
 export interface ReadingWord {
@@ -82,6 +84,8 @@ export interface ReadingWord {
   DetailHref: string;
   /** Whether the learner can still ask to learn the word next; missing when their progress is unknown. */
   State?: 'new' | 'next' | 'met';
+  /** How often the whole article uses the word; only for the words to learn before reading it. */
+  Count?: number;
 }
 
 /** How much of a text the learner can read, and which of its words they can still ask to learn next. */
@@ -113,6 +117,8 @@ export interface ReadingData {
   SentenceAudio?: string[] | null;
   /** How much of each listed article the learner can already read, by article ID; absent on an article's page. */
   Known?: Record<string, KnownWords>;
+  /** Words to learn before reading a long article, the most repeated first; only on its own page. */
+  Frequent?: ReadingWord[];
   AIAllowed: boolean;
   /** The AI can write a text once the learner has mastered Needed words; absent where it cannot be asked. */
   Story?: { Words: number; Needed: number };
