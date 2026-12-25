@@ -1,8 +1,8 @@
 # Contributing
 
 Thanks for helping with nihon-go-fsrs. This page covers what a pull request
-needs. [AGENTS.md](AGENTS.md) has the full conventions, and they apply to
-people as much as to coding agents. [docs/architecture.md](docs/architecture.md)
+needs. [AGENTS.md](AGENTS.md) has the rules that no check enforces, and they apply
+to people as much as to coding agents. [docs/architecture.md](docs/architecture.md)
 explains how the code is laid out.
 
 For a bug or a feature idea, open an issue with one of the issue forms first.
