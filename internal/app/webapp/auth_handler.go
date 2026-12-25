@@ -61,34 +61,19 @@ func (h *Handler) admit(r *http.Request, limit *ratelimit.Limiter, reason string
 	return false
 }
 
+// requireAuth admits only a session. Telegram's signed initData is traded for
+// one at sign-in and opens nothing by itself.
 func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	userID, hasSession := h.sessionUserID(r)
 	if hasSession {
 		return userID, true
 	}
-
-	credentialStatus := http.StatusUnauthorized
-	initData := r.Header.Get(initDataHeader)
-	if initData == "" {
-		if userID != 0 {
-			renderError(w, r, http.StatusForbidden, "unauthorized")
-			return 0, false
-		}
-		renderError(w, r, credentialStatus, "missing init_data")
-		return 0, false
-	}
-
-	telegramData, err := h.verifyInitData(r, initData)
-	if err != nil {
-		renderError(w, r, credentialStatus, "invalid authentication")
-		return 0, false
-	}
-
-	if !h.access.Allowed(r.Context(), telegramData.UserID) {
+	if userID != 0 {
 		renderError(w, r, http.StatusForbidden, "unauthorized")
 		return 0, false
 	}
-	return telegramData.UserID, true
+	renderError(w, r, http.StatusUnauthorized, "not signed in")
+	return 0, false
 }
 
 // verifyInitData checks what Telegram signed. A forgery is worth a line in the
