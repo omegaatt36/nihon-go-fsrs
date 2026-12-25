@@ -1,25 +1,12 @@
 name: Known vulnerabilities
 
 # Looks for published vulnerabilities in the Go modules, the Go toolchain and the
-# npm packages. It runs weekly and when a dependency changes, not on every pull
-# request, so a vulnerability announced overnight does not block other work.
+# npm packages. They are announced while the code stands still, so this runs weekly
+# and not on pull requests. `task vulnerabilities` does the same.
 on:
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - go.mod
-      - go.sum
-      - frontend/package-lock.json
-      - .github/workflows/vulnerabilities.yml
-  pull_request:
-    paths:
-      - go.mod
-      - go.sum
-      - frontend/package-lock.json
-      - .github/workflows/vulnerabilities.yml
 
 permissions:
   contents: read

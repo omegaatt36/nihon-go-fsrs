@@ -7,11 +7,12 @@ set -eu
 image=nihon-go-fsrs:smoke
 name=nihon-go-fsrs-smoke
 DOCKER_BUILDKIT=1 docker build --quiet -f Dockerfile.buildx -t "$image" .
-docker run --detach --name "$name" --publish 127.0.0.1:7003:7003 --env DB_PATH=/data/nihon-go.db --volume /data "$image"
+docker run --detach --name "$name" --publish 127.0.0.1::7003 --env DB_PATH=/data/nihon-go.db --volume /data "$image"
 trap 'docker logs "$name"; docker rm --force --volumes "$name" >/dev/null' EXIT
 
-curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:7003/ui/health
-curl --fail --silent --show-error http://127.0.0.1:7003/ui/ | grep -q '<html'
+address=$(docker port "$name" 7003/tcp)
+curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors "http://$address/ui/health"
+curl --fail --silent --show-error "http://$address/ui/" | grep -q '<html'
 # Reads and writes the database beside the running server.
 docker exec "$name" /nihon-go-fsrs sign-in-code
 

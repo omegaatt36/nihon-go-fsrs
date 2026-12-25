@@ -1,11 +1,20 @@
 name: Test
 
+# What a merge needs, and no more: a check that takes a browser, Docker or a slow
+# build of its own runs with `task integration` instead, on a contributor's computer or by
+# hand in the Integration workflow.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A newer push to a pull request makes the run before it pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -43,12 +52,7 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      - name: Build release binaries
-        run: scripts/build-release.sh
-
-      - name: Start the container image
-        run: scripts/image-smoke.sh
-
+      # The tests of the audio pack tool fail in CI without it.
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
@@ -56,7 +60,7 @@ jobs:
       - name: Test
         run: |
           mkdir -p "$API_RESPONSES_DIR"
-          go test -race -count=1 ./...
+          go test -count=1 ./...
         env:
           API_RESPONSES_DIR: ${{ runner.temp }}/api-responses
 
@@ -65,97 +69,13 @@ jobs:
           node --test scripts/check-api-types.test.mjs
           node scripts/check-api-types.mjs "$RUNNER_TEMP/api-responses"
 
-  # Drives the committed frontend in headless Chrome against a dev-mode server.
-  # The binary embeds internal/app/webapp/frontend, which the test job checks
-  # against the sources, so no npm install is needed here. The script talks to
-  # Chrome over the DevTools protocol with Node's built-in WebSocket, and the
-  # runner image ships google-chrome, so no packages are added either.
-  acceptance:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Read Go version from go.mod
-        id: goversion
-        run: echo "version=$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ steps.goversion.outputs.version }}
-          check-latest: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "26"
-
-      - name: Build binaries
+      - name: Website builds and the Chinese documentation is up to date
         run: |
-          CGO_ENABLED=0 go build -o build/web ./cmd/web
-          CGO_ENABLED=0 go build -o build/bot ./cmd/bot
-          CGO_ENABLED=0 go build -o build/english-web ./cmd/english-web
-
-      - name: Browser acceptance
-        run: node scripts/browser-acceptance.mjs
+          node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs scripts/site-search.test.mjs
+          node scripts/build-site.mjs tmp/site
+          node scripts/doc-translations.mjs
         env:
-          CHROME_BIN: /usr/bin/google-chrome
-
-      - name: First-session screenshots
-        run: node scripts/screenshots.mjs tmp/screenshots
-        env:
-          CHROME_BIN: /usr/bin/google-chrome
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots
-          path: tmp/screenshots
-          retention-days: 14
-          if-no-files-found: ignore
-
-  # Builds the website (site/ and the pages of docs/) and opens it in the
-  # runner's Chrome.
-  site:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "26"
-
-      - name: Test the Markdown converter and the search
-        run: node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs scripts/site-search.test.mjs
-
-      - name: Build website
-        run: node scripts/build-site.mjs tmp/site
-        env:
-          RELEASE: v0.0.0 # any version, so the checks see the label
-
-      - name: Chinese documentation matches the English
-        if: ${{ !cancelled() }}
-        run: node scripts/doc-translations.mjs
-
-      - name: Website acceptance
-        run: node scripts/site-acceptance.mjs tmp/site tmp/site-screenshots
-        env:
-          CHROME_BIN: /usr/bin/google-chrome
-
-      - name: Upload website screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: site-screenshots
-          path: tmp/site-screenshots
-          retention-days: 14
-          if-no-files-found: ignore
+          RELEASE: v0.0.0 # any version, so the build uses the release strings too
 
   lint:
     runs-on: ubuntu-24.04
@@ -176,16 +96,13 @@ jobs:
         with:
           go-version: ${{ steps.goversion.outputs.version }}
           check-latest: true
+          # A cache of its own, which then holds the built linter too.
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/test.yml
 
       - name: Install golangci-lint
         run: go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
 
       - name: Lint
         run: golangci-lint run --output.text.path=stdout --output.json.path= ./...
-
-      # The generated code names the sqlc version that made it.
-      - name: Generated queries match queries.sql
-        if: ${{ !cancelled() }}
-        run: |
-          go install "github.com/sqlc-dev/sqlc/cmd/sqlc@$(sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go)"
-          sqlc diff

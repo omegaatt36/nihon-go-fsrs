@@ -27,13 +27,15 @@ No Data Pack, audio or textbook content is ever part of a release.
 ## Checklist
 
 1. `main` is green: the **Test** workflow runs vet, tests, lint, the frontend
-   checks and the browser acceptance checks.
-2. The latest **Open data pack** run passed, or run it by hand when the
+   checks and the website build.
+2. `task integration` passes on that commit, or the **Integration** workflow run by
+   hand on `main`. Nothing else runs the browser checks and the race detector.
+3. The latest **Open data pack** run passed, or run it by hand when the
    release touches pack loading or the pack builders.
-3. Publish a GitHub Release with a new tag on `main` and notes on what changed
+4. Publish a GitHub Release with a new tag on `main` and notes on what changed
    for learners and for people who run a server, including new or renamed
    settings.
-4. Check that the image for the tag appears in the package registry.
+5. Check that the image for the tag appears in the package registry.
 
 People who run a server upgrade as
 [Self-hosting](self-hosting.md#upgrading) describes. Database migrations run
