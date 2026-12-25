@@ -28,6 +28,7 @@ work is done:
 | `task frontend` | npm ci, Svelte/TS check, tests, static build |
 | `task frontend-verify` | rebuild and compare all committed frontend output |
 | `task run-web` | dev-mode Mini App on :7003, no bot/Telegram needed |
+| `task api-types` | compare the server's JSON in the Go tests with the hand-written types in `frontend/src/lib/models.ts` |
 | `task site` | build the website, `docs/` included, and check its links and translations |
 | `task sqlc` | regenerate `internal/repository/sqlite/sqlitedb` after editing `queries.sql`/`schema.sql` |
 | `task pack-open` / `pack-jmdict` | download open JMdict + Tatoeba + JLPT CSVs and generate `./tmp/open-pack` |
@@ -93,7 +94,10 @@ Pragmatic clean layering; dependency direction points inward only:
 Rules:
 
 - `service` and `domain` must never import `app` or `repository`; the concrete
-  store is injected at `main`.
+  store is injected at `main` (checked by `task lint`, like the split between
+  `webapp` and `japanese`).
+- A new field of `webapp.Params` is set in `cmd/internal/server` or listed in its
+  test, because a missing store switches its feature off without an error.
 - Packages under `core/` import only the standard library, `go-fsrs` and other
   `core/` packages (checked by `go test ./core`).
 - **Never hand-edit generated files**: `internal/repository/sqlite/sqlitedb/`
@@ -103,6 +107,7 @@ Rules:
   and append it to the ordered `migrations` slice in
   `internal/repository/sqlite/store.go`; keep `schema_current.sql` in sync.
   Existing migrations are immutable — never edit, reorder, or delete an entry.
+  A new one adds its line to `testdata/migrations.sha256`; the tests name it.
 - Docs are part of the change: update `docs/` when behaviour it describes
   changes. A new or changed flag goes in `docs/configuration.md` (checked by
   `go test ./cmd/...`), and examples in `docs/courses.md` must import
