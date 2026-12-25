@@ -43,6 +43,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ steps.goversion.outputs.version }}
+          check-latest: true
 
       - name: Install go-task
         run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
