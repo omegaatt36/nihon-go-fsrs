@@ -11,9 +11,10 @@
   const dateTime = (value: string) => new Date(value).toLocaleString(app.locale);
   const own = $derived(data.Feed.Source.ID === 'own');
   /** The server's limits on one text and on how many it keeps. */
-  const MAX_TEXT = 5000;
+  const MAX_TEXT = 20000;
   const MAX_TEXTS = 50;
   let text = $state('');
+  const length = $derived([...text].length);
   let writing = $state(false);
   async function writeStory(): Promise<void> {
     writing = true;
@@ -27,7 +28,7 @@
 {#if data.Feed.Warning}<p class="notice" role="status">{localizedFeedWarning(data.Feed.Warning, app.locale)} {data.Feed.Stale ? app.t('reading.staleNote') : ''}</p>{/if}
 {#if data.Article}
   {#key `${data.Feed.Source.ID}:${data.Article.ID}:${data.Article.Revision}`}
-    <ReadingArticle vocabulary={data.Known?.[data.Article.ID]} daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
+    <ReadingArticle vocabulary={data.Known?.[data.Article.ID]} frequent={data.Frequent} daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
   {/key}
   {#if own}
     {@const article = data.Article}
@@ -59,6 +60,7 @@
         {@const known = data.Known[article.ID]}
         {#if known.Readable}<span class="chip good known"><Icon name="check" />{app.t('reading.known.readable', { pct: known.Pct })}</span>
         {:else}<span class="hint">{app.t('reading.known.share', { pct: known.Pct })}</span>{/if}
+        {#if (article.SavedPct ?? known.Pct) < known.Pct}<span class="hint">{app.t('reading.known.since', { pct: article.SavedPct ?? 0 })}</span>{/if}
       {/if}
     </button>
     {#if due}
@@ -84,8 +86,8 @@
       <h3>{app.t('reading.own.add')}</h3>
       <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang="ja" autocomplete="off" /></label>
       <label class="field">{app.t('reading.own.text')}<textarea name="text" rows="8" lang="ja" spellcheck="false" bind:value={text} required></textarea></label>
-      <p class="hint">{app.t('reading.tutor.charCount', { count: [...text].length, max: MAX_TEXT })}</p>
-      <button class="btn primary block" disabled={app.pending || !text.trim()}>{app.t('reading.own.save')}</button>
+      <p class="hint">{app.t('reading.tutor.charCount', { count: length, max: MAX_TEXT })}{length > MAX_TEXT ? app.t('reading.own.overLimit') : ''}</p>
+      <button class="btn primary block" disabled={app.pending || !text.trim() || length > MAX_TEXT}>{app.t('reading.own.save')}</button>
       <p class="hint">{app.t('reading.own.hint', { limit: MAX_TEXTS })}</p>
     </form>
   {/if}

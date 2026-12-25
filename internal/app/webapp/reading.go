@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -26,6 +27,9 @@ type readingView struct {
 	// Known measures the listed articles against the learner's mastered
 	// words, by article ID; the reader of one article gets only its own.
 	Known map[string]knownWordsView `json:",omitempty"`
+	// Frequent lists the words to learn before reading a long article; only on
+	// its own page.
+	Frequent []readingWordView `json:",omitempty"`
 	// Story says whether the AI can write a text for the learner; nil where it
 	// cannot be asked to.
 	Story *storyOffer `json:",omitempty"`
@@ -102,7 +106,13 @@ func (h *Handler) handleReading(w http.ResponseWriter, r *http.Request) {
 	if view.Article != nil {
 		measured = []reading.Article{*view.Article}
 	}
-	view.Known = h.knownWords(r.Context(), userID, measured)
+	view.Known = map[string]knownWordsView{}
+	for id, words := range h.knownWords(r.Context(), userID, measured) {
+		view.Known[id] = words.knownWordsView
+		if view.Article != nil {
+			view.Frequent = frequentWordViews(words.frequent(), webpart.RequestLocale(r) == "en")
+		}
+	}
 	if source == ownTextSource && view.Article == nil {
 		view.Story = h.storyOffer(r, userID)
 	}

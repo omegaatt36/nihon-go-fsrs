@@ -269,3 +269,70 @@ func TestAWordTheListGainedIsNoLongerTheLearnersOwn(t *testing.T) {
 		t.Error("田中 is both in the word list and the learner's own")
 	}
 }
+
+func TestALongTextOffersTheWordsItRepeatsMost(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	page := func(id string) readingView {
+		return decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=own&id="+id, nil)).Data
+	}
+	counts := func(v readingView) map[string]int {
+		out := map[string]int{}
+		for _, w := range v.Frequent {
+			out[w.Kanji] = w.Count
+		}
+		return out
+	}
+	const rare = "病院へ行きました。"
+	long := strings.Repeat("新聞を読みました。", 60) + strings.Repeat("学校で休みました。", 40) + rare
+	id := saveOwn(t, h, "", long)
+
+	got := page(id)
+	if len(got.Frequent) != 4 || got.Frequent[0].Count != 60 || got.Frequent[2].Count != 40 {
+		t.Fatalf("frequent words = %+v, want the four repeated ones, the most repeated first", got.Frequent)
+	}
+	for _, w := range got.Frequent {
+		if w.State != readingWordNew || w.Summary == "" || w.DetailHref == "" {
+			t.Errorf("frequent word = %+v, want one to learn, with its meaning and page", w)
+		}
+	}
+
+	next := decodeEnvelope[knownWordsView](t, serve(t, h.handleReadingLearnNext, "/ui/api/reading/learn-next",
+		url.Values{"source": {ownTextSource}, "id": {id}, "mark": {domain.MarkNext}, "words": {"frequent"}})).Data
+	if len(next.Next) != 4 || next.New == 0 {
+		t.Errorf("after learning the frequent ones next = %+v, want four queued and the word used once left alone", next)
+	}
+	if after := page(id); len(after.Frequent) != 4 || after.Frequent[0].State != readingWordNext {
+		t.Errorf("frequent words once queued = %+v, want them to keep their place", after.Frequent)
+	}
+
+	if err := store.Mark(t.Context(), 0, "新聞\tしんぶん", domain.MarkKnown); err != nil {
+		t.Fatal(err)
+	}
+	after := page(id)
+	if c := counts(after); len(c) != 3 || c["新聞"] != 0 {
+		t.Errorf("frequent words = %v, want the known one gone", c)
+	}
+	if start := after.Article.SavedPct; start == nil || *start != 0 || after.Known[id].Pct <= *start {
+		t.Errorf("share when saved = %v, now %d; want it kept from before the word was known", start, after.Known[id].Pct)
+	}
+
+	if short := page(saveOwn(t, h, "", strings.Repeat("新聞を読みました。", 10))); len(short.Frequent) != 0 {
+		t.Errorf("a short text offers %+v", short.Frequent)
+	}
+}
+
+func TestFrequentWordsAreADozenAndTheEasiestFirstAmongEquals(t *testing.T) {
+	words := articleWords{knownWordsView: knownWordsView{Words: longTextWords}}
+	for i := range frequentWords + 3 {
+		words.offered = append(words.offered, &offeredWord{word: domain.Word{Kana: strings.Repeat("あ", i+1), Level: domain.LevelN3}, count: frequentAtLeast})
+	}
+	easy := &offeredWord{word: domain.Word{Kana: "い", Level: domain.LevelN5}, count: frequentAtLeast}
+	words.offered = append(words.offered, easy)
+	got := words.frequent()
+	if len(got) != frequentWords || got[0] != easy {
+		t.Errorf("frequent words = %d starting with %+v, want %d starting with the N5 one", len(got), got[0], frequentWords)
+	}
+	if words.offered[len(words.offered)-1] != easy {
+		t.Error("ranking the frequent words reordered the ones in reading order")
+	}
+}

@@ -30,6 +30,21 @@ type readingWordView struct {
 	// State says whether the learner can still ask to learn the word next;
 	// empty when their progress cannot be read.
 	State readingWordState `json:",omitempty"`
+	// Count is how often a whole article uses the word; zero in the words of one
+	// sentence.
+	Count int `json:",omitempty"`
+}
+
+func newReadingWordView(word domain.Word, surface string, state readingWordState, english bool) readingWordView {
+	return readingWordView{
+		Surface:    surface,
+		Kanji:      word.Kanji,
+		Kana:       word.Kana,
+		Summary:    browseSummary(word, english),
+		Level:      word.Level,
+		DetailHref: "/ui/browse/item?key=" + url.QueryEscape(word.ItemKey()),
+		State:      state,
+	}
 }
 
 type readingWordState string
@@ -77,15 +92,7 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 			if knownOK {
 				state = wordState(known, key)
 			}
-			view.Words = append(view.Words, readingWordView{
-				Surface:    lemma.Surface,
-				Kanji:      word.Kanji,
-				Kana:       word.Kana,
-				Summary:    browseSummary(word, webpart.RequestLocale(r) == "en"),
-				Level:      word.Level,
-				DetailHref: "/ui/browse/item?key=" + url.QueryEscape(key),
-				State:      state,
-			})
+			view.Words = append(view.Words, newReadingWordView(word, lemma.Surface, state, webpart.RequestLocale(r) == "en"))
 		}
 	}
 	if err := h.render(w, r, "reading_words", view); err != nil {
