@@ -29,6 +29,7 @@ work is done:
 | `task frontend-verify` | rebuild and compare all committed frontend output |
 | `task run-web` | dev-mode Mini App on :7003, no bot/Telegram needed |
 | `task api-types` | compare the server's JSON in the Go tests with the hand-written types in `frontend/src/lib/models.ts` |
+| `task integration` | the checks CI does not run: race detector, sqlc output, known vulnerabilities, browser and website acceptance, container image. Needs Chrome and Docker; without them run the parts that work and say which did not |
 | `task site` | build the website, `docs/` included, and check its links and translations |
 | `task sqlc` | regenerate `internal/repository/sqlite/sqlitedb` after editing `queries.sql`/`schema.sql` |
 | `task pack-open` / `pack-jmdict` | download open JMdict + Tatoeba + JLPT CSVs and generate `./tmp/open-pack` |

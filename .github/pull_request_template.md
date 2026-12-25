@@ -8,6 +8,7 @@
 - [ ] `task` (go vet and the Go test suite) passes
 - [ ] `task lint` passes
 - [ ] `task frontend` and `task frontend-verify` pass, if `frontend/` changed
+- [ ] `task integration` passes, or the parts of it that cover this change
 - [ ] Generated files were rebuilt with `task frontend` or `task sqlc`, not edited by hand
 - [ ] New interface strings are in both `en.json` and `zh-TW.json`
 - [ ] Changed user documentation has its Chinese version updated, and `task site` passes

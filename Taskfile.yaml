@@ -18,7 +18,36 @@ tasks:
     cmds:
       - go test ./...
 
+  integration:
+    desc: Run the checks CI leaves out, before a release or after a change they cover (needs Chrome or CHROME_BIN, Docker, and ffmpeg for the audio tests)
+    cmds:
+      - task: sqlc-verify
+      - task: vulnerabilities
+      - task: test-race
+      - task: frontend-acceptance
+      - task: screenshots
+      - task: site-acceptance
+      - task: image-smoke
+
+  test-race:
+    desc: Run the Go tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  vulnerabilities:
+    desc: Look for known vulnerabilities in the Go toolchain, the Go modules and the npm packages
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - npm --prefix frontend audit --audit-level=high
+
+  image-smoke:
+    desc: Build the container image and start it once (needs Docker)
+    cmds:
+      - scripts/build-release.sh
+      - scripts/image-smoke.sh
+
   build:
+    run: once
     deps: [frontend]
     cmds:
       - mkdir -p build
@@ -27,6 +56,7 @@ tasks:
 
   frontend:
     desc: Check and build the embedded SvelteKit frontend
+    run: once
     cmds:
       - npm --prefix frontend ci
       - npm --prefix frontend run check
@@ -135,6 +165,14 @@ tasks:
   sqlc:
     cmds:
       - sqlc generate
+
+  sqlc-verify:
+    desc: Check that the generated queries match queries.sql, with the sqlc version that made them
+    vars:
+      VERSION:
+        sh: sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go
+    cmds:
+      - go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.VERSION}} diff
 
   # Run the Mini App server alone in dev mode for local browser testing.
   # Open http://localhost:7003/ui/ — no bot or Telegram needed. Set

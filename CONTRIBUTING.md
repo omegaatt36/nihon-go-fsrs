@@ -17,12 +17,10 @@ Report security problems privately as [SECURITY.md](SECURITY.md) describes.
   sign-in code in the terminal. No Telegram bot is needed.
 - `task pack-open` builds an open-data pack into `./tmp/open-pack`; run the dev
   server on it with `task run-web -- --data-dir=./tmp/open-pack`.
-- `task frontend-acceptance` runs the headless Chrome checks that CI runs.
+- `task frontend-acceptance` walks through the app in headless Chrome.
 - `task screenshots` walks a fresh install's first session in English, with
   built-in data only, and saves phone-sized screenshots to `tmp/screenshots`;
   `task screenshots -- zh-TW` does it in Traditional Chinese.
-  CI uploads the same pictures as the `screenshots` artifact of every run, so a
-  pull request that changes the interface can be looked at without running it.
 
 ## Before you open a pull request
 
@@ -35,6 +33,12 @@ task lint             # golangci-lint
 task frontend         # svelte-check, frontend tests and the static build
 task frontend-verify  # the committed build output matches the sources
 ```
+
+CI runs these too, but not `task integration`: the race detector, the sqlc output,
+known vulnerabilities, the browser and website checks and the container image. Run
+it when a change touches one of those. It needs Chrome and Docker; without them,
+start the **Integration** workflow on your branch from the Actions page, which
+also keeps the screenshots.
 
 - The built frontend in `internal/app/webapp/frontend/` and the sqlc code in
   `internal/repository/sqlite/sqlitedb/` are generated. Edit `frontend/` or the
