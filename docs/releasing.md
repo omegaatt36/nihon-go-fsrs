@@ -11,7 +11,9 @@ workflow (`.github/workflows/release.yml`). It:
 1. checks out the release tag and reads the Go version from `go.mod`;
 2. checks, tests and builds the frontend, and verifies the committed output;
 3. cross-compiles `cmd/bot` for `linux/amd64` and `linux/arm64`;
-4. pushes `ghcr.io/omegaatt36/nihon-go-fsrs:<tag>`, and moves `latest` unless
+4. starts the `amd64` image once and checks that it answers, makes a sign-in code
+   and stops cleanly;
+5. pushes `ghcr.io/omegaatt36/nihon-go-fsrs:<tag>`, and moves `latest` unless
    the release is marked as a pre-release.
 
 Pushing a tag on its own builds nothing. A release created by another workflow

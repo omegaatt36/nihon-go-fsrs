@@ -45,11 +45,24 @@ jobs:
       - name: Build release binaries
         run: scripts/build-release.sh
 
+      - name: Start the container image
+        run: scripts/image-smoke.sh
+
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
+      # -count=1 because a cached result would save no answers.
       - name: Test
-        run: go test ./...
+        run: |
+          mkdir -p "$API_RESPONSES_DIR"
+          go test -race -count=1 ./...
+        env:
+          API_RESPONSES_DIR: ${{ runner.temp }}/api-responses
+
+      - name: Server answers match the frontend's types
+        run: |
+          node --test scripts/check-api-types.test.mjs
+          node scripts/check-api-types.mjs "$RUNNER_TEMP/api-responses"
 
   # Drives the committed frontend in headless Chrome against a dev-mode server.
   # The binary embeds internal/app/webapp/frontend, which the test job checks
@@ -166,3 +179,10 @@ jobs:
 
       - name: Lint
         run: golangci-lint run --output.text.path=stdout --output.json.path= ./...
+
+      # The generated code names the sqlc version that made it.
+      - name: Generated queries match queries.sql
+        if: ${{ !cancelled() }}
+        run: |
+          go install "github.com/sqlc-dev/sqlc/cmd/sqlc@$(sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go)"
+          sqlc diff

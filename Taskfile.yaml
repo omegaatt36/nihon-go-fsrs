@@ -40,6 +40,14 @@ tasks:
       - node --test scripts/verify-frontend.test.mjs
       - node scripts/verify-frontend.mjs
 
+  api-types:
+    desc: Compare the server's answers in the Go tests with the types in frontend/src/lib/models.ts (needs `npm --prefix frontend ci`)
+    cmds:
+      - rm -rf tmp/api-responses
+      - mkdir -p tmp/api-responses
+      - API_RESPONSES_DIR="$PWD/tmp/api-responses" go test -count=1 ./internal/app/webapp
+      - node scripts/check-api-types.mjs tmp/api-responses
+
   reading-check:
     desc: Check configured reading feeds without storing article content or calling Gemini
     cmds:

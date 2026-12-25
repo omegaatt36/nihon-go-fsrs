@@ -1,0 +1,56 @@
+name: Known vulnerabilities
+
+# Looks for published vulnerabilities in the Go modules, the Go toolchain and the
+# npm packages. It runs weekly and when a dependency changes, not on every pull
+# request, so a vulnerability announced overnight does not block other work.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - go.mod
+      - go.sum
+      - frontend/package-lock.json
+      - .github/workflows/vulnerabilities.yml
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - frontend/package-lock.json
+      - .github/workflows/vulnerabilities.yml
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.event_name != 'schedule' || github.repository == 'omegaatt36/nihon-go-fsrs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Read Go version from go.mod
+        id: goversion
+        run: echo "version=$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ steps.goversion.outputs.version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      # Fails only for a vulnerable function the code can reach.
+      - name: Go modules and toolchain
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      - name: npm packages
+        if: ${{ !cancelled() }}
+        run: npm --prefix frontend audit --audit-level=high

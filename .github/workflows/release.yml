@@ -61,6 +61,9 @@ jobs:
       - name: Build Go binaries
         run: scripts/build-release.sh
 
+      - name: Start the container image
+        run: scripts/image-smoke.sh
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 

@@ -41,6 +41,8 @@ task frontend-verify  # the committed build output matches the sources
   SQL files and regenerate with `task frontend` or `task sqlc`, and commit the
   whole output.
 - Database changes go in a new migration file. Never edit an existing one.
+- When the JSON of a page changes, change its type in
+  `frontend/src/lib/models.ts` too. `task api-types` compares the two.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/),
   for example `feat(webapp): …` or `fix(practice): …`. Write commits, pull
   requests and code comments in English.
