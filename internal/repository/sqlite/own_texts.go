@@ -16,10 +16,10 @@ func (s *Store) SaveOwnText(ctx context.Context, userID int64, t domain.OwnText)
 	var id int64
 	// One statement counts and inserts, so two saves at once cannot pass the limit.
 	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO own_texts(user_id, title, sentences, meanings, by_ai, created_at)
-		 SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM own_texts WHERE user_id=?) < ?
+		`INSERT INTO own_texts(user_id, title, sentences, meanings, by_ai, known_pct, created_at)
+		 SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM own_texts WHERE user_id=?) < ?
 		 RETURNING id`,
-		userID, t.Title, strings.Join(t.Sentences, "\n"), strings.Join(t.Meanings, "\n"), t.ByAI, formatTime(t.Created),
+		userID, t.Title, strings.Join(t.Sentences, "\n"), strings.Join(t.Meanings, "\n"), t.ByAI, t.KnownPct, formatTime(t.Created),
 		userID, domain.OwnTextLimit).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
@@ -32,7 +32,7 @@ func (s *Store) SaveOwnText(ctx context.Context, userID int64, t domain.OwnText)
 
 func (s *Store) OwnTexts(ctx context.Context, userID int64) ([]domain.OwnText, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, title, sentences, meanings, by_ai, created_at FROM own_texts WHERE user_id=? ORDER BY id DESC`, userID)
+		`SELECT id, title, sentences, meanings, by_ai, known_pct, created_at FROM own_texts WHERE user_id=? ORDER BY id DESC`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list own texts: %w", err)
 	}
@@ -41,7 +41,7 @@ func (s *Store) OwnTexts(ctx context.Context, userID int64) ([]domain.OwnText, e
 	for rows.Next() {
 		var t domain.OwnText
 		var sentences, meanings, created string
-		if err := rows.Scan(&t.ID, &t.Title, &sentences, &meanings, &t.ByAI, &created); err != nil {
+		if err := rows.Scan(&t.ID, &t.Title, &sentences, &meanings, &t.ByAI, &t.KnownPct, &created); err != nil {
 			return nil, fmt.Errorf("sqlite: scan own text: %w", err)
 		}
 		t.Sentences = strings.Split(sentences, "\n")
