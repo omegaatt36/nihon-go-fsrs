@@ -1,10 +1,14 @@
 package webapp
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,11 +24,26 @@ type envelope[T any] struct {
 
 func decodeEnvelope[T any](t *testing.T, rec *httptest.ResponseRecorder) envelope[T] {
 	t.Helper()
+	keepResponse(t, rec.Body.Bytes())
 	var e envelope[T]
 	if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil {
 		t.Fatalf("decode envelope (status %d): %v: %s", rec.Code, err, firstLineExcerpt(rec.Body.String()))
 	}
 	return e
+}
+
+// keepResponse saves an answer to API_RESPONSES_DIR, when that is set, for
+// scripts/check-api-types.mjs to compare with the frontend's types.
+func keepResponse(t *testing.T, body []byte) {
+	t.Helper()
+	dir := os.Getenv("API_RESPONSES_DIR")
+	if dir == "" {
+		return
+	}
+	name := fmt.Sprintf("%x.json", sha256.Sum256(body))
+	if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // serve runs handler on an authenticated request for user 0 and requires 200.

@@ -119,7 +119,7 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 	shuffleStrings(options)
 	if direction == domain.DirectionWriting {
 		// The learner draws the answer, so there is nothing to choose from.
-		options = nil
+		options = options[:0]
 	}
 
 	var romaji, glyph string
