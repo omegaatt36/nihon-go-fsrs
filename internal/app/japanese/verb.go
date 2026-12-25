@@ -118,7 +118,6 @@ type VerbAnswerView struct {
 	Picked   string
 	Answer   string
 	Word     domain.Word
-	Class    domain.VerbClass
 	Forms    []FormRow
 	NextHref string
 }
@@ -156,7 +155,6 @@ func (d verbDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, 
 		Picked:   picked,
 		Answer:   q.Answer,
 		Word:     q.Word,
-		Class:    q.Class,
 		Forms:    verbFormRows(q.Word.Kanji, q.Word.Kana, q.Class, q.Form),
 		NextHref: nextHref,
 	}); err != nil {

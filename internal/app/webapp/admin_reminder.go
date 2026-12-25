@@ -30,11 +30,11 @@ type adminView struct {
 	StatusError         string
 	HasLast             bool
 	Last                reminder.CycleResult
-	Triggered           *reminder.CycleResult
+	Triggered           *reminder.CycleResult `json:",omitempty"`
 	TriggerError        string
 	// SendResult is the outcome of a single-user send, when the trigger was
 	// scoped to one user rather than the whole base.
-	SendResult *reminder.SendOutcome
+	SendResult *reminder.SendOutcome `json:",omitempty"`
 	// RequestsOpen says strangers may ask to join.
 	RequestsOpen bool
 	Requests     []adminRequestView
