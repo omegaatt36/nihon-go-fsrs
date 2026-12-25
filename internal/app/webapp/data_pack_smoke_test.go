@@ -83,7 +83,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 	t.Cleanup(sessions.Close)
 
 	quizzes := practice.BuildQuizzes(cat)
-	handler, err := newHTTPHandler(japaneseParams(quizzes, Params{
+	handler, err := newHandler(japaneseParams(quizzes, Params{
 		Scheduler:           practice.NewScheduler(store),
 		SessionRepo:         store,
 		Sessions:            sessions,
@@ -97,9 +97,9 @@ func TestOpenDataPackSmoke(t *testing.T) {
 		DataPackAttribution: loaded.Attribution,
 	}))
 	if err != nil {
-		t.Fatalf("newHTTPHandler: %v", err)
+		t.Fatalf("newHandler: %v", err)
 	}
-	srv := httptest.NewTLSServer(handler)
+	srv := httptest.NewTLSServer(handler.serve(nil))
 	t.Cleanup(srv.Close)
 
 	jar, err := cookiejar.New(nil)

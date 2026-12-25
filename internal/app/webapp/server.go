@@ -8,45 +8,60 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 )
 
 // Server is the Mini App HTTP server. It implements coordinator.Server so the
 // coordinator can register it next to the Telegram bot.
 type Server struct {
-	listen string
-	params Params
-	srv    *http.Server
+	listen  string
+	params  Params
+	handler *Handler
+	// ownSessions is the session store the server opened itself, and closes.
+	ownSessions *SessionStore
+	srv         *http.Server
 }
 
 // NewServer creates a Mini App server bound to listen. All dependencies travel
 // in Params, the same struct newHandler consumes.
-func NewServer(listen string, params Params) *Server {
-	return &Server{
-		listen: listen,
-		params: params,
-	}
-}
-
-func (s *Server) Start(ctx context.Context) error {
-	params := s.params
+func NewServer(listen string, params Params) (*Server, error) {
+	s := &Server{listen: listen}
 	if params.Sessions == nil && params.SessionRepo != nil {
-		params.Sessions = newSessionStoreWithJanitor(params.SessionRepo, janitorInterval, janitorTasks(
+		s.ownSessions = newSessionStoreWithJanitor(params.SessionRepo, janitorInterval, janitorTasks(
 			buildGuestPurgeCallback(params.Scheduler, params.Allowlist.Unrestricted()),
 			buildAccessTokenPurgeCallback(params.AccessTokens),
 			buildOAuthPurgeCallback(params.OAuth),
 			buildAccessPurgeCallback(params.Access),
 		))
-		defer params.Sessions.Close()
+		params.Sessions = s.ownSessions
 	}
-	handler, err := newHTTPHandler(params)
+	handler, err := newHandler(params)
 	if err != nil {
-		return err
+		if s.ownSessions != nil {
+			s.ownSessions.Close()
+		}
+		return nil, err
+	}
+	s.params, s.handler = params, handler
+	return s, nil
+}
+
+// DueCounts counts, by drill, what a learner has to review now, as their home
+// page shows it. The reminder asks it, so both name the same number.
+func (s *Server) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
+	return s.handler.dueCounts(ctx, userID, now)
+}
+
+// Start blocks until ctx is cancelled or listening fails.
+func (s *Server) Start(ctx context.Context) error {
+	if s.ownSessions != nil {
+		defer s.ownSessions.Close()
 	}
 
 	s.srv = &http.Server{
 		Addr:         s.listen,
-		Handler:      handler,
+		Handler:      s.handler.serve(s.params.Metrics),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -82,16 +97,8 @@ func (s *Server) Stop(ctx context.Context) error {
 
 func (s *Server) Name() string { return "Mini App Server" }
 
-// newHTTPHandler assembles the shipped middleware chain. Server.Start and the
-// end-to-end test share it, so the composition under test is the real one.
-func newHTTPHandler(params Params) (http.Handler, error) {
-	handler, err := newHandler(params)
-	if err != nil {
-		return nil, err
-	}
-	return handler.serve(params.Metrics), nil
-}
-
+// serve assembles the shipped middleware chain. Server.Start and the end-to-end
+// test share it, so the composition under test is the real one.
 func (h *Handler) serve(metrics *observability.Metrics) http.Handler {
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)

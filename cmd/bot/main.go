@@ -86,8 +86,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		}
 		reminders = &reminder.Deps{
 			Users:         reminder.NewAllowedUsers(store, accounts),
-			Dues:          params.Scheduler,
-			Disabled:      setup.Quizzes.Disabled(),
 			Streak:        params.Scheduler,
 			Dedup:         store,
 			Settings:      settings,
@@ -118,13 +116,20 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			params.AdminReminderTrigger = adminReminders
 		}
 	}
-	coord.Register(webapp.NewServer(config.UIListen, params))
+	web, err := webapp.NewServer(config.UIListen, params)
+	if err != nil {
+		return err
+	}
+	coord.Register(web)
 	if config.BotToken == "" {
 		slog.Info("BOT_TOKEN is empty, running the web app without the Telegram bot; the sign-in-code command signs in the first device")
 	} else {
 		coord.Register(bot)
 	}
 	if reminders != nil {
+		// The web app takes the reminder's admin page above, and in turn counts
+		// what the reminder names.
+		reminders.Dues = web
 		coord.Register(reminder.NewServer(reminders))
 	}
 	return coord.Run(ctx)

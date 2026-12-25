@@ -24,6 +24,14 @@ func seedDue(t *testing.T, s *Store, userID int64, kind study.ItemKind, key stri
 	}
 }
 
+// forecast reads the scheduler's forecast from a real store, whose rows it sorts
+// into days by their stored due times.
+func forecast(t *testing.T, s *Store, userID int64, days int) ([]study.ForecastDay, error) {
+	t.Helper()
+	everything := func(study.DueItem) (bool, error) { return true, nil }
+	return study.NewScheduler(s, study.Policy{}).Forecast(t.Context(), userID, forecastNow, days, everything)
+}
+
 // Seeds every item kind at once, spread across the forecast horizon: two
 // overdue rows and one due today all fold into today's bucket, days +1..+5
 // and +8 exercise the buckets and the horizon cut, and a row due exactly at
@@ -49,7 +57,7 @@ func TestForecastBucketsLearnerLocalDays(t *testing.T) {
 	s := openTestStore(t)
 	seedForecast(t, s)
 
-	got, err := s.Forecast(context.Background(), 1, forecastNow, 7)
+	got, err := forecast(t, s, 1, 7)
 	if err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
@@ -77,7 +85,7 @@ func TestForecastTruncatesToDays(t *testing.T) {
 	s := openTestStore(t)
 	seedForecast(t, s)
 
-	got, err := s.Forecast(context.Background(), 1, forecastNow, 3)
+	got, err := forecast(t, s, 1, 3)
 	if err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
@@ -100,7 +108,7 @@ func TestForecastIsolatedPerUser(t *testing.T) {
 	s := openTestStore(t)
 	seedForecast(t, s)
 
-	got, err := s.Forecast(context.Background(), 2, forecastNow, 7)
+	got, err := forecast(t, s, 2, 7)
 	if err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
@@ -120,7 +128,7 @@ func TestForecastIsolatedPerUser(t *testing.T) {
 func TestForecastEmptyUserAllZeros(t *testing.T) {
 	s := openTestStore(t)
 
-	got, err := s.Forecast(context.Background(), 42, forecastNow, 7)
+	got, err := forecast(t, s, 42, 7)
 	if err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
@@ -137,7 +145,7 @@ func TestForecastEmptyUserAllZeros(t *testing.T) {
 func TestForecastNonPositiveDays(t *testing.T) {
 	s := openTestStore(t)
 
-	got, err := s.Forecast(context.Background(), 1, forecastNow, 0)
+	got, err := forecast(t, s, 1, 0)
 	if err != nil {
 		t.Fatalf("forecast days=0: %v", err)
 	}

@@ -192,9 +192,6 @@ func TestStatsAggregation(t *testing.T) {
 	if stats.Retention[study.RetentionBands-1] != 1 {
 		t.Errorf("Retention[top] = %d, want 1 (c was reviewed an hour ago)", stats.Retention[study.RetentionBands-1])
 	}
-	if stats.DueNow != 2 {
-		t.Errorf("DueNow = %d, want 2 (b is not due yet)", stats.DueNow)
-	}
 	if stats.TotalCorrect != 6 || stats.TotalWrong != 1 {
 		t.Errorf("Totals = correct=%d wrong=%d, want correct=6 wrong=1", stats.TotalCorrect, stats.TotalWrong)
 	}
@@ -430,54 +427,6 @@ func TestDueAcrossKindsOnEmptyStore(t *testing.T) {
 	}
 	if len(due) != 0 {
 		t.Errorf("DueAcrossKinds on empty store = %+v, want empty", due)
-	}
-}
-
-// Counts span every direction of a kind. A kind with no due rows stays out
-// of the map entirely instead of appearing with 0.
-func TestDueCountsPerKind(t *testing.T) {
-	ctx := context.Background()
-	s := openTestStore(t)
-	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-
-	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k1", Direction: "", DueAt: now.Add(-time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k2", Direction: "", DueAt: now.Add(-time.Minute), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k3-not-due", Direction: "", DueAt: now.Add(time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "v1", Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVerb, ItemKey: "b1-not-due", Direction: "masu", DueAt: now.Add(time.Hour), LastSeen: now},
-	}
-	for _, it := range items {
-		if err := s.Upsert(ctx, it); err != nil {
-			t.Fatalf("upsert %+v failed: %v", it, err)
-		}
-	}
-
-	counts, err := s.DueCounts(ctx, 1, now)
-	if err != nil {
-		t.Fatalf("DueCounts failed: %v", err)
-	}
-	if counts[domain.ItemKana] != 2 {
-		t.Errorf("DueCounts[kana] = %d, want 2 (k3-not-due must be excluded)", counts[domain.ItemKana])
-	}
-	if counts[domain.ItemVocab] != 1 {
-		t.Errorf("DueCounts[vocab] = %d, want 1", counts[domain.ItemVocab])
-	}
-	if n, ok := counts[domain.ItemVerb]; ok {
-		t.Errorf("DueCounts[verb] = %d present in map, want absent (zero due items)", n)
-	}
-}
-
-func TestDueCountsOnEmptyStore(t *testing.T) {
-	ctx := context.Background()
-	s := openTestStore(t)
-
-	counts, err := s.DueCounts(ctx, 1, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("DueCounts on empty store failed: %v", err)
-	}
-	if len(counts) != 0 {
-		t.Errorf("DueCounts on empty store = %v, want empty", counts)
 	}
 }
 

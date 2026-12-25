@@ -10,6 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -84,6 +85,36 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.I
 		}
 		return asks(d)
 	}
+}
+
+// countsAsDue reports whether a due card belongs in the figures the learner
+// sees: what the review queue can ask, plus shadowing, which the reader reviews.
+func (h *Handler) countsAsDue(ctx context.Context, userID int64) webpart.AskableFunc {
+	resolves := h.itemResolver(ctx, userID, nil)
+	return func(d practice.DueItem) (bool, error) {
+		if d.Kind == domain.ItemShadow {
+			return true, nil
+		}
+		return resolves(d)
+	}
+}
+
+// dueCounts is every due figure the learner sees, by drill, so that Home, the
+// statistics, reminders and AI assistants agree with the review queue. It is nil
+// without a progress database.
+func (h *Handler) dueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
+	return h.scheduler.DueCounts(ctx, userID, now, h.countsAsDue(ctx, userID))
+}
+
+// reportSchedule is the scheduler a progress report reads, with the learner's
+// due figures.
+type reportSchedule struct {
+	*practice.Scheduler
+	h *Handler
+}
+
+func (s reportSchedule) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
+	return s.h.dueCounts(ctx, userID, now)
 }
 
 // renderItemQuestion asks the one item due names through its drill's own

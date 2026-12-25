@@ -118,7 +118,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	if planAvailable {
 		now = inPlanZone(plan, now)
 	}
-	dueCounts, err := h.scheduler.DueCounts(r.Context(), userID, now)
+	dueCounts, err := h.dueCounts(r.Context(), userID, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load due counts", "error", err)
 	}

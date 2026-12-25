@@ -19,7 +19,7 @@ func TestProgressResetErasesOnlyTheChosenDrill(t *testing.T) {
 
 	serve(t, h.handleProgressReset, "/ui/progress/reset", url.Values{"kind": {"verb"}})
 
-	counts, err := h.scheduler.DueCounts(t.Context(), 0, now)
+	counts, err := h.dueCounts(t.Context(), 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}

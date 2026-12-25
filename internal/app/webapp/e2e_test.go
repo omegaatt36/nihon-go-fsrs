@@ -51,16 +51,16 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 
 	sessions := NewSessionStore(newMemorySessionRepo())
 	t.Cleanup(sessions.Close)
-	handler, err := newHTTPHandler(japaneseParams(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
+	handler, err := newHandler(japaneseParams(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
 		Scheduler: practice.NewScheduler(store),
 		Allowlist: NewAllowlist(""),
 		BotToken:  botToken,
 		Sessions:  sessions,
 	}))
 	if err != nil {
-		t.Fatalf("newHTTPHandler: %v", err)
+		t.Fatalf("newHandler: %v", err)
 	}
-	srv := httptest.NewTLSServer(handler)
+	srv := httptest.NewTLSServer(handler.serve(nil))
 	t.Cleanup(srv.Close)
 
 	jar, err := cookiejar.New(nil)

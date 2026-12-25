@@ -20,8 +20,7 @@ import (
 // Setup is what both binaries build the same way.
 type Setup struct {
 	// Store is open; the caller closes it.
-	Store   *sqlite.Store
-	Quizzes practice.Quizzes
+	Store *sqlite.Store
 	// Params serve the web app. Each binary adds how its learners sign in and
 	// the features only it has.
 	Params webapp.Params
@@ -66,7 +65,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		_ = store.Close()
 		return nil, err
 	}
-	return &Setup{Store: store, Quizzes: quizzes, Params: webapp.Params{
+	return &Setup{Store: store, Params: webapp.Params{
 		LanguageParts:        japanese.Parts(quizzes),
 		Drills:               domain.JapaneseDrills,
 		Scheduler:            practice.NewScheduler(store),

@@ -34,9 +34,6 @@ type stubProgressRepository struct {
 	dueAcrossErr    error
 	dueAcrossLimits []int // records the limit argument of every DueAcrossKinds call
 
-	dueCounts    map[study.ItemKind]int
-	dueCountsErr error
-
 	learnedIn    map[string]struct{}
 	learnedInErr error
 
@@ -112,10 +109,6 @@ func (s *stubProgressRepository) RestingCards(context.Context, int64, time.Time)
 
 func (s *stubProgressRepository) EndRest(context.Context, int64, study.ItemKind, string, string, time.Time) (bool, error) {
 	return false, nil
-}
-
-func (s *stubProgressRepository) DueCounts(context.Context, int64, time.Time) (map[study.ItemKind]int, error) {
-	return s.dueCounts, s.dueCountsErr
 }
 
 func (s *stubProgressRepository) TouchedSince(_ context.Context, _ int64, since time.Time) ([]study.Progress, error) {
@@ -689,34 +682,11 @@ func TestNextDueNilRepoReportsNothingDue(t *testing.T) {
 	}
 }
 
-func TestDueCountsDelegatesToRepo(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	want := map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemVocab: 1}
-	repo := &stubProgressRepository{dueCounts: want}
-	s := NewScheduler(repo)
-
-	got, err := s.DueCounts(context.Background(), 1, now)
-	if err != nil {
-		t.Fatalf("DueCounts failed: %v", err)
-	}
-	if got[domain.ItemKana] != 3 || got[domain.ItemVocab] != 1 || got[domain.ItemVerb] != 0 {
-		t.Errorf("DueCounts = %+v, want %+v", got, want)
-	}
-}
-
-func TestDueCountsRepoErrorPropagates(t *testing.T) {
-	repo := &stubProgressRepository{dueCountsErr: errors.New("boom")}
-	s := NewScheduler(repo)
-	if _, err := s.DueCounts(context.Background(), 1, time.Now()); err == nil {
-		t.Error("DueCounts: want error propagated from repo.DueCounts")
-	}
-}
-
 // Nil-safety convention: a missing database degrades to no figures (nil map,
 // no error), never an error page or misleading all-zeros.
 func TestDueCountsNilSchedulerReturnsNilNoError(t *testing.T) {
 	var s *Scheduler // deliberately nil (no DB configured)
-	got, err := s.DueCounts(context.Background(), 1, time.Now())
+	got, err := s.DueCounts(context.Background(), 1, time.Now(), nil)
 	if err != nil || got != nil {
 		t.Errorf("DueCounts(nil scheduler) = (%v, %v), want (nil, nil)", got, err)
 	}
@@ -724,7 +694,7 @@ func TestDueCountsNilSchedulerReturnsNilNoError(t *testing.T) {
 
 func TestDueCountsNilRepoReturnsNilNoError(t *testing.T) {
 	s := NewScheduler(nil)
-	got, err := s.DueCounts(context.Background(), 1, time.Now())
+	got, err := s.DueCounts(context.Background(), 1, time.Now(), nil)
 	if err != nil || got != nil {
 		t.Errorf("DueCounts(nil repo) = (%v, %v), want (nil, nil)", got, err)
 	}
@@ -734,7 +704,7 @@ func TestDueCountsNilRepoReturnsNilNoError(t *testing.T) {
 // no chart data (nil slice, no error), never an error page.
 func TestForecastNilSchedulerReturnsNilNoError(t *testing.T) {
 	var s *Scheduler // deliberately nil (no DB configured)
-	got, err := s.Forecast(context.Background(), 1, time.Now(), 7)
+	got, err := s.Forecast(context.Background(), 1, time.Now(), 7, nil)
 	if err != nil || got != nil {
 		t.Errorf("Forecast(nil scheduler) = (%v, %v), want (nil, nil)", got, err)
 	}
@@ -742,7 +712,7 @@ func TestForecastNilSchedulerReturnsNilNoError(t *testing.T) {
 
 func TestForecastNilRepoReturnsNilNoError(t *testing.T) {
 	s := NewScheduler(nil)
-	got, err := s.Forecast(context.Background(), 1, time.Now(), 7)
+	got, err := s.Forecast(context.Background(), 1, time.Now(), 7, nil)
 	if err != nil || got != nil {
 		t.Errorf("Forecast(nil repo) = (%v, %v), want (nil, nil)", got, err)
 	}

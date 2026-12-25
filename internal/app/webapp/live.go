@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
@@ -97,7 +98,10 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
-		digest, err = h.digester.Today(r.Context(), userID, localNow)
+		var due map[study.ItemKind]int
+		if due, err = h.dueCounts(r.Context(), userID, localNow); err == nil {
+			digest, err = h.digester.Today(r.Context(), userID, localNow, due)
+		}
 	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to build study digest", "error", err)

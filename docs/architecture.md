@@ -121,6 +121,10 @@ What learners see is in [Features](features.md) and
 
 - When the review queue cannot be loaded, the API answers HTTP 503. The app shows
   an empty queue only after a successful lookup, never after an error.
+- Every number of due reviews, on Home, in the statistics, in reminders and for AI
+  assistants, comes from `Handler.dueCounts`, which counts what the queue can ask. A
+  card of a word marked as known or of a deleted course stays stored and is not
+  counted.
 - The app gives up on a reply after 35 seconds, and on a question or an answer after
   15, so a dead connection never leaves it stuck. The learner can send the answer
   again.

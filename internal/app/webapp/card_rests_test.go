@@ -35,7 +35,7 @@ func TestACardMissedForDaysRestsUntilCalledBack(t *testing.T) {
 	soon := now.Add(48 * time.Hour)
 	due := func() int {
 		t.Helper()
-		counts, err := h.scheduler.DueCounts(t.Context(), userID, soon)
+		counts, err := h.dueCounts(t.Context(), userID, soon)
 		if err != nil {
 			t.Fatal(err)
 		}

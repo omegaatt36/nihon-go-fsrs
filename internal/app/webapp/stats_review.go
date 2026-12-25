@@ -84,9 +84,13 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := h.learnerNow(r, userID, time.Now())
+	due, err := h.dueCounts(r.Context(), userID, now)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load due counts", "error", err)
+	}
 	sections := []statsSectionView{}
 	for _, kind := range h.reviewKinds() {
-		sections = append(sections, h.statsSection(r, userID, kind, h.drills[kind].Title, now))
+		sections = append(sections, h.statsSection(r, userID, kind, h.drills[kind].Title, due[kind], now))
 	}
 
 	forecast, total30 := h.forecastView(r, userID, now)
@@ -130,7 +134,7 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 // forecast section — a flat all-zero chart would mislead, so the section is
 // omitted instead, matching the stats page's informational tone.
 func (h *Handler) forecastView(r *http.Request, userID int64, now time.Time) ([]forecastDayView, int) {
-	days, err := h.scheduler.Forecast(r.Context(), userID, now, forecastHorizonDays)
+	days, err := h.scheduler.Forecast(r.Context(), userID, now, forecastHorizonDays, h.countsAsDue(r.Context(), userID))
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load due forecast", "error", err)
 		return nil, 0
@@ -216,7 +220,7 @@ func (h *Handler) dailyAnswerView(r *http.Request, userID int64, now time.Time) 
 }
 
 // Degrades to an all-zero section on error; the stats page is informational, not load-bearing.
-func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKind, title string, now time.Time) statsSectionView {
+func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKind, title string, due int, now time.Time) statsSectionView {
 	stats, err := h.scheduler.Stats(r.Context(), userID, kind, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load stats", "error", err, "kind", kind)
@@ -230,7 +234,7 @@ func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKin
 		Kind:        kind,
 		Title:       title,
 		Bands:       bands,
-		DueNow:      stats.DueNow,
+		DueNow:      due,
 		AccuracyPct: int(stats.Accuracy() * 100),
 		Last7Days:   stats.Last7Days,
 	}

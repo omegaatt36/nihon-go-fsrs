@@ -260,13 +260,11 @@ func (s *Scheduler) EndRest(ctx context.Context, userID int64, kind study.ItemKi
 	return s.repo.EndRest(ctx, userID, kind, direction, itemKey, now)
 }
 
-// DueCounts returns, per drill kind, its due-today count for the home cards.
-// A nil Scheduler returns nil, so the home view omits figures instead of a misleading zero.
-func (s *Scheduler) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
-	if s == nil || s.repo == nil {
-		return nil, nil
-	}
-	return s.repo.DueCounts(ctx, userID, now)
+// DueCounts counts, by drill, the due cards the review queue would ask, given
+// what asks says can be asked (see study.Scheduler.DueCounts). A nil Scheduler
+// returns nil, so the home view omits figures instead of a misleading zero.
+func (s *Scheduler) DueCounts(ctx context.Context, userID int64, now time.Time, asks func(DueItem) (bool, error)) (map[study.ItemKind]int, error) {
+	return s.core().DueCounts(ctx, userID, now, asks)
 }
 
 // Streak returns the learner's current consecutive active-day count,
@@ -288,15 +286,12 @@ func (s *Scheduler) TouchedSince(ctx context.Context, userID int64, since time.T
 	return s.repo.TouchedSince(ctx, userID, since)
 }
 
-// Forecast returns due-item counts for each of the next days learner-local
-// calendar days, the first bucket today with overdue folded in, for
-// the stats page's bar chart. A nil Scheduler returns nil, so a missing
+// Forecast counts the cards due on each of the next days learner-local calendar
+// days, the first bucket today with overdue folded in, for the stats page's bar
+// chart (see study.Scheduler.Forecast). A nil Scheduler returns nil, so a missing
 // database degrades to no chart instead of a misleading flat zero.
-func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]study.ForecastDay, error) {
-	if s == nil || s.repo == nil {
-		return nil, nil
-	}
-	return s.repo.Forecast(ctx, userID, now, days)
+func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, days int, asks func(DueItem) (bool, error)) ([]study.ForecastDay, error) {
+	return s.core().Forecast(ctx, userID, now, days, asks)
 }
 
 // ResetKind erases one drill's learning records. Like the mark writes it never

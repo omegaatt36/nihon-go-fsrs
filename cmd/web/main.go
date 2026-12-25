@@ -58,7 +58,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	params.DevMode = devMode
 	coord := coordinator.New()
 	params.Metrics = observability.Register(coord, config.MetricsListen)
-	coord.Register(webapp.NewServer(config.UIListen, params))
+	web, err := webapp.NewServer(config.UIListen, params)
+	if err != nil {
+		return err
+	}
+	coord.Register(web)
 
 	return coord.Run(ctx)
 }

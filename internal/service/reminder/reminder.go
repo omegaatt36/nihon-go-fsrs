@@ -19,8 +19,8 @@ import (
 // day, so a one-minute scan granularity is far finer than needed.
 const reminderScanInterval = time.Minute
 
-// DueCounter reports, per drill kind, how many items are due for a user at
-// the given moment.
+// DueCounter reports, per drill kind, how many items a user would be asked in
+// their reviews at the given moment, as Home counts them.
 type DueCounter interface {
 	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 }
@@ -58,10 +58,6 @@ type Dedup interface {
 type Deps struct {
 	Users UserLister
 	Dues  DueCounter
-	// Disabled lists drills this server cannot serve, such as particles after
-	// their data pack was removed. Their due rows stay out of the reminder,
-	// matching the home page, which shows no card for them.
-	Disabled []study.ItemKind
 	// Streak, when set, adds the week's practice days to the message.
 	Streak WeekStreaker
 	Dedup  Dedup
@@ -191,9 +187,6 @@ func sendToUser(ctx context.Context, deps Deps, id int64, settings domain.Remind
 	}
 	prefs := readPrefs(ctx, deps.Preferences, id)
 	counts = maps.Clone(counts)
-	for _, kind := range deps.Disabled {
-		delete(counts, kind)
-	}
 	// The review count must match Home's, which counts only the drills the
 	// learner reviews and leaves shadow cards to the reader; a shadow-only day
 	// gets its own message.
