@@ -30,7 +30,16 @@ export class APIError extends Error {
   }
 }
 
-export async function api(path: string, body?: URLSearchParams | Blob, headers?: HeadersInit): Promise<Envelope> {
+/**
+ * How long to wait for a whole reply. The server ends its own slowest ones, which ask the AI,
+ * after 30 seconds, so a longer wait means that the connection died without saying so.
+ */
+export const REPLY_LIMIT_MS = 35_000;
+
+/** The wait for a question or a graded answer, which the server gives at once. */
+export const PRACTICE_LIMIT_MS = 15_000;
+
+export async function api(path: string, body?: URLSearchParams | Blob, headers?: HeadersInit, limit = REPLY_LIMIT_MS): Promise<Envelope> {
   const url = path.startsWith('/ui/api/') ? path : path.replace(/^\/ui\//, '/ui/api/');
   let requestHeaders = headers;
   if (apiLocale) {
@@ -38,14 +47,16 @@ export async function api(path: string, body?: URLSearchParams | Blob, headers?:
     if (!merged.has('X-Nihongo-Locale')) merged.set('X-Nihongo-Locale', apiLocale);
     requestHeaders = merged;
   }
-  const response = await fetch(url, { method: body ? 'POST' : 'GET', body, headers: requestHeaders, credentials: 'same-origin' });
+  const signal = AbortSignal.timeout(limit);
+  const response = await fetch(url, { method: body ? 'POST' : 'GET', body, headers: requestHeaders, credentials: 'same-origin', signal });
   const total = Number(response.headers.get('X-Nihongo-Round-Total'));
   roundTotal = Number.isInteger(total) && total > 0 ? total : 0;
   const fallbackLocale: Locale = apiLocale || 'zh-TW';
   let payload: Envelope & { error?: string; user_facing?: boolean };
   try {
     payload = await response.json();
-  } catch {
+  } catch (err) {
+    if (signal.aborted) throw err;
     throw new APIError(response.status, formatMessage(fallbackLocale, 'error.badJson'));
   }
   if (!response.ok) {

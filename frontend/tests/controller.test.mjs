@@ -15,8 +15,13 @@ async function controller(t, respond) {
     location: { pathname: '/ui/home', search: '' },
     history: { state: {}, replaceState() {}, pushState() {} },
     fetch: async (url, init) => {
-      const { body = null } = init;
+      const { body = null, signal } = init;
       const response = respond(url, body);
+      // An answer that never comes ends only when the caller gives up on it.
+      if (response === 'hangs') return new Promise((_, reject) => {
+        if (signal.aborted) reject(signal.reason);
+        signal.addEventListener('abort', () => reject(signal.reason));
+      });
       return new Response(JSON.stringify(response.payload), { status: response.status ?? 200 });
     },
   };
@@ -109,6 +114,35 @@ test('failed submission keeps its ID and chosen answer for an explicit retry', a
   assert.ok(answers[0].get('request_id'));
   assert.equal(answers[0].get('request_id'), answers[1].get('request_id'));
   assert.equal(app.tally.total, 1);
+});
+
+test('an answer on a dead connection gives up and can be sent again', async t => {
+  const limits = [];
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    limits.push(ms);
+    return hanging ? AbortSignal.abort(new DOMException('too slow', 'TimeoutError')) : new AbortController().signal;
+  });
+  let hanging = false;
+  const ids = [];
+  const app = await controller(t, (url, body) => {
+    if (url !== '/ui/api/answer') return { payload: { view: 'quiz', data: question } };
+    ids.push(body.get('request_id'));
+    return hanging ? 'hangs' : { payload: result(true, body.get('picked')) };
+  });
+  await app.start('/ui/quiz?kind=kana');
+
+  hanging = true;
+  await app.answer('あ');
+  assert.equal(app.pending, false);
+  assert.equal(app.error, app.t('error.network'));
+  assert.equal(app.answerToRetry, 'あ');
+
+  hanging = false;
+  await app.answer('あ');
+  assert.equal(app.screen.view, 'result');
+  assert.equal(ids[0], ids[1]);
+  assert.equal(app.tally.total, 1);
+  assert.ok(limits.every(ms => ms === 15_000), `limits ${limits}`);
 });
 
 test('unheard listening cannot be graded and technical skip sends no answer', async t => {

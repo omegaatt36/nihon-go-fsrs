@@ -4,7 +4,7 @@
 
 import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
-import { APIError, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
+import { APIError, PRACTICE_LIMIT_MS, REPLY_LIMIT_MS, api, lastRoundTotal, setAPILocale, userMessage } from './api.ts';
 import { Player, kanaSpeech, type AudioState } from './audio.ts';
 import { type JoinOutcome, authResponse, embeddedHeader, isJoinOutcome, signInHeaders, takeSignInOutcome } from './auth.ts';
 import {
@@ -344,6 +344,7 @@ class App {
         method: 'POST',
         headers: signInHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ link: purpose === 'link', join: purpose === 'join' }),
+        signal: AbortSignal.timeout(REPLY_LIMIT_MS),
       });
       if (!response.ok) throw new Error(`external sign-in answered ${response.status}`);
       location.assign((await response.json()).url);
@@ -365,6 +366,7 @@ class App {
         method: 'POST',
         headers: signInHeaders(body ? { ...headers, 'Content-Type': 'application/json' } : headers),
         body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(REPLY_LIMIT_MS),
       });
       const payload = await response.json();
       if (generation !== this.accountGeneration) return;
@@ -473,7 +475,7 @@ class App {
     this.error = '';
     let ended = false;
     try {
-      ended = (await fetch('/ui/api/auth/sign-out', { method: 'POST' })).ok;
+      ended = (await fetch('/ui/api/auth/sign-out', { method: 'POST', signal: AbortSignal.timeout(REPLY_LIMIT_MS) })).ok;
     } catch {
       // Reported below.
     }
@@ -519,7 +521,8 @@ class App {
     this.error = '';
     const generation = this.accountGeneration;
     try {
-      const envelope = await api(path, body);
+      const practice = path === '/ui/answer' || path.startsWith('/ui/quiz?');
+      const envelope = await api(path, body, undefined, practice ? PRACTICE_LIMIT_MS : REPLY_LIMIT_MS);
       if (generation !== this.accountGeneration) return false;
       const state = navigationState(globalThis.history.state);
       // A word detail opened from the word list or from a reading article returns there.
