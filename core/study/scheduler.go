@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -407,23 +408,17 @@ func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Tim
 	for _, item := range excluded {
 		skipped[item] = true
 	}
-	var marks map[string]string
-	fetched := false
+	known := s.knownItems(ctx, userID)
 	for limit := dueAcrossKindsLimit + len(skipped); ; limit *= 2 {
 		due, err := s.store.DueAcrossKinds(ctx, userID, now, limit)
 		if err != nil {
 			return DueItem{}, false, fmt.Errorf("load due items: %w", err)
 		}
 		for _, p := range due { // already ordered due_at ASC
-			marked := s.policy.MarkedKinds[p.ItemKind]
-			if marked && !fetched {
-				marks = s.marks(ctx, userID)
-				fetched = true
-			}
-			if marked && marks[p.ItemKey] == s.policy.KnownMark && s.policy.KnownMark != "" {
+			item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
+			if known(item) {
 				continue
 			}
-			item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
 			if skipped[item] {
 				continue
 			}
@@ -439,6 +434,94 @@ func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Tim
 			return DueItem{}, false, nil
 		}
 	}
+}
+
+// knownItems reports which items the learner marked as known. The marks are read
+// once, when an item of a marked kind first comes up.
+func (s *Scheduler) knownItems(ctx context.Context, userID int64) func(DueItem) bool {
+	var marks map[string]string
+	fetched := false
+	return func(item DueItem) bool {
+		if s.policy.KnownMark == "" || !s.policy.MarkedKinds[item.Kind] {
+			return false
+		}
+		if !fetched {
+			marks = s.marks(ctx, userID)
+			fetched = true
+		}
+		return marks[item.ItemKey] == s.policy.KnownMark
+	}
+}
+
+// DueCounts counts, by kind, the cards due at now that NextDueWhere would hand
+// out one after another with the same resolves. A kind with none is absent, and
+// the map is nil without a store.
+func (s *Scheduler) DueCounts(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) (bool, error)) (map[ItemKind]int, error) {
+	if !s.ready() {
+		return nil, nil
+	}
+	cards, err := s.askableDue(ctx, userID, now, resolves)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[ItemKind]int{}
+	for _, p := range cards {
+		counts[p.ItemKind]++
+	}
+	return counts, nil
+}
+
+// Forecast counts the cards that come due on each of the next days, leaving out
+// the ones DueCounts leaves out. The first day is today in now's location and
+// holds everything overdue. It returns nil without a store.
+func (s *Scheduler) Forecast(ctx context.Context, userID int64, now time.Time, days int, resolves func(DueItem) (bool, error)) ([]ForecastDay, error) {
+	if !s.ready() {
+		return nil, nil
+	}
+	if days <= 0 {
+		return []ForecastDay{}, nil
+	}
+	midnight := func(day int) time.Time {
+		return time.Date(now.Year(), now.Month(), now.Day()+day, 0, 0, 0, 0, now.Location())
+	}
+	cards, err := s.askableDue(ctx, userID, midnight(days), resolves)
+	if err != nil {
+		return nil, err
+	}
+	forecast := make([]ForecastDay, days)
+	next := 0 // cards come in the order they fall due
+	for day := range forecast {
+		forecast[day].Date = midnight(day).Format(time.DateOnly)
+		for end := midnight(day + 1); next < len(cards) && cards[next].DueAt.Before(end); next++ {
+			forecast[day].DueCount++
+		}
+	}
+	return forecast, nil
+}
+
+// askableDue returns every card due by until that the queue would ask, most
+// overdue first.
+func (s *Scheduler) askableDue(ctx context.Context, userID int64, until time.Time, resolves func(DueItem) (bool, error)) ([]Progress, error) {
+	due, err := s.store.DueAcrossKinds(ctx, userID, until, math.MaxInt)
+	if err != nil {
+		return nil, fmt.Errorf("load due items: %w", err)
+	}
+	known := s.knownItems(ctx, userID)
+	kept := due[:0]
+	for _, p := range due {
+		item := DueItem{Kind: p.ItemKind, Direction: p.Direction, ItemKey: p.ItemKey}
+		if known(item) {
+			continue
+		}
+		ok, err := resolves(item)
+		if err != nil {
+			return nil, fmt.Errorf("check a due %s item: %w", item.Kind, err)
+		}
+		if ok {
+			kept = append(kept, p)
+		}
+	}
+	return kept, nil
 }
 
 func (s *Scheduler) randFloat64() float64 {

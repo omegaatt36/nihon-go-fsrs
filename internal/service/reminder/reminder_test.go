@@ -796,27 +796,3 @@ func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 		}
 	}
 }
-
-func TestRunOnceLeavesDisabledDrillsOut(t *testing.T) {
-	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 2, domain.ItemParticle: 7},
-		2: {domain.ItemParticle: 3},
-	}}
-	sender := &senderStub{}
-	deps := testDeps([]int64{1, 2}, counter, sender, newDedupFake(), now)
-	deps.Disabled = []study.ItemKind{domain.ItemParticle}
-
-	if err := runOnce(context.Background(), deps, now); err != nil {
-		t.Fatalf("runOnce: %v", err)
-	}
-	if want := reminderMessage(texts[domain.LocaleEN], 2, 0, now, domain.WeekStreak{}, now); sender.sent[1] != want {
-		t.Errorf("user 1 reminder = %q, want %q", sender.sent[1], want)
-	}
-	if text, ok := sender.sent[2]; ok {
-		t.Errorf("user 2 reminder = %q, want none for a disabled drill only", text)
-	}
-	if counter.counts[1][domain.ItemParticle] != 7 {
-		t.Errorf("counter counts changed: %v", counter.counts[1])
-	}
-}

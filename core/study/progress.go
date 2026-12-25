@@ -101,15 +101,14 @@ type Progress struct {
 type ProgressStats struct {
 	// Retention counts practiced items by RetentionBand of their weakest direction.
 	Retention    [RetentionBands]int
-	DueNow       int
 	TotalCorrect int
 	TotalWrong   int
 	Last7Days    int
 }
 
-// ForecastDay is one learner-local calendar day of the due forecast:
-// the number of progress rows due that day, across every item kind, with
-// overdue rows (due before today) folded into the first day.
+// ForecastDay is one learner-local calendar day of the due forecast: the number
+// of cards due that day, across every item kind, with overdue cards folded into
+// the first day.
 type ForecastDay struct {
 	// Date is the learner-local calendar date, 'YYYY-MM-DD'.
 	Date string

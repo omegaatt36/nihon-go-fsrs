@@ -79,23 +79,6 @@ FROM progress
 WHERE user_id = ? AND item_kind = ? AND item_key = ?
 ORDER BY direction ASC;
 
--- name: DueCount :one
-SELECT COUNT(*) AS n
-FROM progress
-WHERE user_id = ? AND item_kind = ? AND due_at <= ?;
-
--- name: DueCountsByKind :many
--- Per-kind twin of DueCount, for the home view's three drill cards: one
--- query grouped by item_kind instead of three separate DueCount calls. Like
--- DueCount, this counts due (item, direction) pairs, not deduplicated per
--- item - see Store.Stats' doc comment for why DueCount/DueNow is a raw row
--- count rather than a per-item one. A kind with zero due rows produces no
--- row here at all, rather than a row with n = 0.
-SELECT item_kind, COUNT(*) AS n
-FROM progress
-WHERE user_id = ? AND due_at <= ?
-GROUP BY item_kind;
-
 -- name: Totals :one
 SELECT COALESCE(SUM(correct), 0) AS total_correct, COALESCE(SUM(wrong), 0) AS total_wrong
 FROM progress

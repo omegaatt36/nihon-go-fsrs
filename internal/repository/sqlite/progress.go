@@ -258,7 +258,7 @@ func (s *Store) ItemProgress(ctx context.Context, userID int64, kind study.ItemK
 const recentWindow = 7 * 24 * time.Hour
 
 // Stats summarizes a learner's progress for the item kind. Items count once
-// at their weakest direction's retrievability, while DueNow counts each due row.
+// at their weakest direction's retrievability.
 func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (study.ProgressStats, error) {
 	var stats study.ProgressStats
 
@@ -276,16 +276,6 @@ func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, no
 	for _, r := range weakest {
 		stats.Retention[study.RetentionBand(r)]++
 	}
-
-	dueNow, err := s.queries.DueCount(ctx, sqlitedb.DueCountParams{
-		UserID:   userID,
-		ItemKind: string(kind),
-		DueAt:    formatTime(now),
-	})
-	if err != nil {
-		return stats, fmt.Errorf("sqlite: due count: %w", err)
-	}
-	stats.DueNow = int(dueNow)
 
 	totals, err := s.queries.Totals(ctx, sqlitedb.TotalsParams{UserID: userID, ItemKind: string(kind)})
 	if err != nil {
@@ -388,23 +378,6 @@ func (s *Store) KnownUsers(ctx context.Context) ([]int64, error) {
 		return nil, fmt.Errorf("sqlite: known users: %w", err)
 	}
 	return users, nil
-}
-
-// DueCounts returns the number of due rows for each item kind at or before
-// now. A kind with nothing due is absent from the map.
-func (s *Store) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
-	rows, err := s.queries.DueCountsByKind(ctx, sqlitedb.DueCountsByKindParams{
-		UserID: userID,
-		DueAt:  formatTime(now),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: due counts by kind: %w", err)
-	}
-	out := make(map[study.ItemKind]int, len(rows))
-	for _, row := range rows {
-		out[study.ItemKind(row.ItemKind)] = int(row.N)
-	}
-	return out, nil
 }
 
 // DueAcrossKinds returns up to limit due items across every kind and

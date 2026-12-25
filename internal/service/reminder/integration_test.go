@@ -9,7 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 // TestRunOnceRealStoreSkipsSentAfterRestart drives runOnce end to end against
@@ -44,10 +43,11 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 
+	dues := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 1, domain.ItemVocab: 1}}}
 	first := &senderStub{}
 	deps1 := Deps{
 		Users:    store1,
-		Dues:     practice.NewScheduler(store1),
+		Dues:     dues,
 		Dedup:    store1,
 		Settings: settings,
 		Telegram: first,
@@ -72,7 +72,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	second := &senderStub{}
 	deps2 := Deps{
 		Users:    store2,
-		Dues:     practice.NewScheduler(store2),
+		Dues:     dues,
 		Dedup:    store2,
 		Settings: sqlite.ReminderSettingsStore{Store: store2},
 		Telegram: second,

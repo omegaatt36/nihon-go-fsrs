@@ -3,7 +3,6 @@ package practice
 import (
 	"slices"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -71,25 +70,4 @@ func (q Quizzes) MockExams(kanji []domain.Kanji) *MockExamBuilder {
 		return nil
 	}
 	return NewMockExamBuilder(q.Word, q.Cloze, q.Particle, kanji)
-}
-
-// Disabled lists the drill kinds q cannot serve because their engine is nil.
-// Course drills are not listed: whether a learner reached them is decided
-// per learner, not per catalog.
-func (q Quizzes) Disabled() []study.ItemKind {
-	off := map[study.ItemKind]bool{
-		domain.ItemVocab:     q.Word == nil,
-		domain.ItemVerb:      q.Verb == nil,
-		domain.ItemAdjective: q.Adjective == nil,
-		domain.ItemParticle:  q.Particle == nil,
-		domain.ItemCloze:     q.Cloze == nil,
-		domain.ItemKanji:     q.Kanji == nil,
-	}
-	var kinds []study.ItemKind
-	for _, kind := range domain.ItemKinds {
-		if off[kind] {
-			kinds = append(kinds, kind)
-		}
-	}
-	return kinds
 }

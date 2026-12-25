@@ -4,12 +4,13 @@ import (
 	"net/http"
 	"testing"
 	"testing/synctest"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestServerReleasesJanitorOnHandlerFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := NewServer("127.0.0.1:0", Params{SessionRepo: newMemorySessionRepo(), SessionCookieName: "bad cookie"})
-		if err := s.Start(t.Context()); err == nil {
+		if _, err := NewServer("127.0.0.1:0", japaneseParams(practice.Quizzes{}, Params{SessionRepo: newMemorySessionRepo(), SessionCookieName: "bad cookie"})); err == nil {
 			t.Fatal("invalid cookie accepted")
 		}
 		synctest.Wait()
@@ -19,7 +20,10 @@ func TestServerReleasesJanitorOnHandlerFailure(t *testing.T) {
 func TestServerStopLeavesInjectedSessionsOpen(t *testing.T) {
 	sessions := NewSessionStore(newMemorySessionRepo())
 	defer sessions.Close()
-	s := NewServer("", Params{Sessions: sessions})
+	s, err := NewServer("", japaneseParams(practice.Quizzes{}, Params{Sessions: sessions}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	s.srv = &http.Server{}
 	if err := s.Stop(t.Context()); err != nil {
 		t.Fatal(err)

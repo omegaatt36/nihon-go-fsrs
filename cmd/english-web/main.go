@@ -78,7 +78,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return fmt.Errorf("set up AI features: %w", err)
 	}
 	coord := coordinator.New()
-	coord.Register(webapp.NewServer(listen, webapp.Params{
+	web, err := webapp.NewServer(listen, webapp.Params{
 		Metrics:            observability.Register(coord, metricsListen),
 		Scheduler:          practice.NewScheduler(store),
 		SessionRepo:        store,
@@ -98,7 +98,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Drills:             englishDrills,
 		ChoiceDrills:       []practice.ChoiceDrill{irregularPast},
 		Catalog:            catalog,
-	}))
+	})
+	if err != nil {
+		return err
+	}
+	coord.Register(web)
 	return coord.Run(ctx)
 }
 

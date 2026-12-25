@@ -83,23 +83,17 @@ type digestKey struct {
 }
 
 // Today digests everything the learner answered since local midnight of now.
+// due holds what Scheduler.DueCounts gave for the same moment.
 // Rows whose key no catalog resolves (stale progress after a data change) are skipped.
-func (d *Digester) Today(ctx context.Context, userID int64, now time.Time) (Digest, error) {
+func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due map[study.ItemKind]int) (Digest, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	digest := Digest{Day: midnight.Format(time.DateOnly)}
+	digest := Digest{Day: midnight.Format(time.DateOnly), Due: domain.DrillDue(due), ShadowDue: due[domain.ItemShadow]}
 
 	streak, err := d.scheduler.Streak(ctx, userID, now)
 	if err != nil {
 		return Digest{}, fmt.Errorf("digest streak: %w", err)
 	}
 	digest.Streak = streak
-
-	dueCounts, err := d.scheduler.DueCounts(ctx, userID, now)
-	if err != nil {
-		return Digest{}, fmt.Errorf("digest due counts: %w", err)
-	}
-	digest.Due = domain.DrillDue(dueCounts)
-	digest.ShadowDue = dueCounts[domain.ItemShadow]
 
 	rows, err := d.scheduler.TouchedSince(ctx, userID, midnight)
 	if err != nil {

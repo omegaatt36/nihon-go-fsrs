@@ -36,7 +36,9 @@ type QueueReader interface {
 	SeenKeys(ctx context.Context, userID int64, kind ItemKind, direction string) (map[string]struct{}, error)
 
 	// DueAcrossKinds returns up to limit items due at or before now across every kind and direction,
-	// most-overdue first. Each row carries its own ItemKind and Direction.
+	// most-overdue first. Each row carries its own ItemKind and Direction, and
+	// some may be of items the app can no longer ask, so a count for the learner
+	// comes from Scheduler.DueCounts.
 	DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]Progress, error)
 }
 
@@ -64,10 +66,6 @@ type ProgressReports interface {
 	// MostMissed returns up to limit items ordered by wrong-answer count descending.
 	MostMissed(ctx context.Context, userID int64, kind ItemKind, limit int) ([]Progress, error)
 
-	// DueCounts returns each ItemKind's count of due rows at or before now.
-	// A kind absent from the map has none.
-	DueCounts(ctx context.Context, userID int64, now time.Time) (map[ItemKind]int, error)
-
 	// TouchedSince returns every progress row last answered at or after
 	// since, across every kind and direction, newest first.
 	TouchedSince(ctx context.Context, userID int64, since time.Time) ([]Progress, error)
@@ -76,12 +74,6 @@ type ProgressReports interface {
 	// counted on the learner's local calendar days: today or yesterday
 	// must be active for a non-zero streak. now anchors "today".
 	Streak(ctx context.Context, userID int64, now time.Time) (int, error)
-
-	// Forecast returns due-item counts for the days learner-local calendar
-	// days starting with today: overdue rows (due_at before today's local
-	// midnight) count into today's bucket, zero-count days are present, and
-	// every item kind is included. now anchors "today" in its own location.
-	Forecast(ctx context.Context, userID int64, now time.Time, days int) ([]ForecastDay, error)
 }
 
 // MarkReader reads the marks learners put on items. A Scheduler whose store

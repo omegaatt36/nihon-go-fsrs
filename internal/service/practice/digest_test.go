@@ -45,7 +45,7 @@ func TestDigestTodayCutoffIsLocalMidnight(t *testing.T) {
 	repo := &stubProgressRepository{}
 	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
 
-	got, err := d.Today(context.Background(), 1, now)
+	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestDigestTodayItems(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &stubProgressRepository{touched: tt.rows, marks: tt.marks}
 			d := NewDigester(NewScheduler(repo), digestWords, digestKana)
-			got, err := d.Today(context.Background(), 1, now)
+			got, err := d.Today(context.Background(), 1, now, nil)
 			if err != nil {
 				t.Fatalf("Today failed: %v", err)
 			}
@@ -169,7 +169,7 @@ func TestDigestUsesTodaysAnswerHistoryCounts(t *testing.T) {
 	}
 	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
 
-	got, err := d.Today(context.Background(), 1, now)
+	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestDigestTodayCapsItems(t *testing.T) {
 	}
 	d := NewDigester(NewScheduler(&stubProgressRepository{touched: rows}), words, nil)
 
-	got, err := d.Today(context.Background(), 1, now)
+	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}
@@ -202,10 +202,10 @@ func TestDigestTodayCapsItems(t *testing.T) {
 }
 
 func TestDigestTodayTotalsDue(t *testing.T) {
-	repo := &stubProgressRepository{dueCounts: map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}}
-	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
+	d := NewDigester(NewScheduler(&stubProgressRepository{}), digestWords, digestKana)
 
-	got, err := d.Today(context.Background(), 1, time.Now())
+	due := map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}
+	got, err := d.Today(context.Background(), 1, time.Now(), due)
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}
@@ -217,14 +217,14 @@ func TestDigestTodayTotalsDue(t *testing.T) {
 func TestDigestTodayRepoErrorPropagates(t *testing.T) {
 	repo := &stubProgressRepository{touchedErr: errors.New("boom")}
 	d := NewDigester(NewScheduler(repo), digestWords, digestKana)
-	if _, err := d.Today(context.Background(), 1, time.Now()); err == nil {
+	if _, err := d.Today(context.Background(), 1, time.Now(), nil); err == nil {
 		t.Error("Today: want error propagated from repo.TouchedSince")
 	}
 }
 
 func TestDigestTodayNilSchedulerIsEmpty(t *testing.T) {
 	d := NewDigester(nil, digestWords, digestKana)
-	got, err := d.Today(context.Background(), 1, time.Now())
+	got, err := d.Today(context.Background(), 1, time.Now(), nil)
 	if err != nil {
 		t.Fatalf("Today failed: %v", err)
 	}

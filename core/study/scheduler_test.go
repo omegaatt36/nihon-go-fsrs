@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -44,11 +45,12 @@ type cardID struct {
 type stubSchedulerStore struct {
 	cards map[cardID]Progress
 
-	due        []Progress
-	dueErr     error
-	dueAcross  []Progress
-	seen       map[string]struct{}
-	introduced map[string]struct{}
+	due          []Progress
+	dueErr       error
+	dueAcross    []Progress
+	dueAcrossErr error
+	seen         map[string]struct{}
+	introduced   map[string]struct{}
 	// noSlots makes IntroduceItem refuse every unmet item, as a spent daily plan does.
 	noSlots bool
 	// introducedCalls records every key IntroduceItem admitted.
@@ -92,7 +94,7 @@ func (s *stubSchedulerStore) SeenKeys(context.Context, int64, ItemKind, string) 
 }
 
 func (s *stubSchedulerStore) DueAcrossKinds(_ context.Context, _ int64, _ time.Time, limit int) ([]Progress, error) {
-	return s.dueAcross[:min(limit, len(s.dueAcross))], nil
+	return slices.Clone(s.dueAcross[:min(limit, len(s.dueAcross))]), s.dueAcrossErr
 }
 
 func (s *stubSchedulerStore) DailyPlan(context.Context, int64, time.Time) (DailyPlan, error) {
@@ -573,5 +575,60 @@ func TestParseTimezoneRefusesTheServerZone(t *testing.T) {
 	}
 	if loc, err := ParseTimezone("Asia/Taipei"); err != nil || loc.String() != "Asia/Taipei" {
 		t.Errorf("ParseTimezone(Asia/Taipei) = %v, %v", loc, err)
+	}
+}
+
+func TestDueFiguresLeaveOutWhatCannotBeAsked(t *testing.T) {
+	zone := time.FixedZone("UTC+8", 8*60*60)
+	now := time.Date(2026, 3, 1, 9, 0, 0, 0, zone)
+	card := func(kind ItemKind, key string, due time.Time) Progress {
+		return Progress{ItemKind: kind, Direction: "forward", ItemKey: key, DueAt: due}
+	}
+	s := seededScheduler(&stubSchedulerStore{
+		marks: map[string]string{"mastered": "known", "shaky": "weak"},
+		dueAcross: []Progress{
+			card(markedKind, "mastered", now.AddDate(0, 0, -3)),
+			card(plainKind, "deleted", now.AddDate(0, 0, -2)),
+			card(markedKind, "shaky", now.AddDate(0, 0, -1)),
+			// A mark on another kind's item with the same key means nothing.
+			card(plainKind, "mastered", now),
+		},
+	})
+	asks := func(d DueItem) (bool, error) { return d.ItemKey != "deleted", nil }
+
+	counts, err := s.DueCounts(t.Context(), 1, now, asks)
+	if want := map[ItemKind]int{markedKind: 1, plainKind: 1}; err != nil || !maps.Equal(counts, want) {
+		t.Errorf("DueCounts = %v, %v; want %v", counts, err, want)
+	}
+	forecast, err := s.Forecast(t.Context(), 1, now, 2, asks)
+	if want := []ForecastDay{{Date: "2026-03-01", DueCount: 2}, {Date: "2026-03-02"}}; err != nil || !slices.Equal(forecast, want) {
+		t.Errorf("Forecast = %v, %v; want %v", forecast, err, want)
+	}
+}
+
+// A count that quietly left out what it could not check would tell a learner
+// with reviews waiting that they are done.
+func TestDueFiguresReportFailedReads(t *testing.T) {
+	boom := errors.New("boom")
+	card := []Progress{{ItemKind: plainKind, Direction: "forward", ItemKey: "a"}}
+	asks := func(DueItem) (bool, error) { return true, nil }
+	tests := []struct {
+		name  string
+		store *stubSchedulerStore
+		asks  func(DueItem) (bool, error)
+	}{
+		{"the queue", &stubSchedulerStore{dueAcrossErr: boom}, asks},
+		{"what can be asked", &stubSchedulerStore{dueAcross: card}, func(DueItem) (bool, error) { return false, boom }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := seededScheduler(tt.store)
+			if _, err := s.DueCounts(t.Context(), 1, testNow, tt.asks); !errors.Is(err, boom) {
+				t.Errorf("DueCounts error = %v, want boom", err)
+			}
+			if _, err := s.Forecast(t.Context(), 1, testNow, 7, tt.asks); !errors.Is(err, boom) {
+				t.Errorf("Forecast error = %v, want boom", err)
+			}
+		})
 	}
 }
