@@ -160,8 +160,7 @@ func (h *Handler) canAddDevice(userID int64) bool {
 	return h.otp != nil && userID >= 0
 }
 
-// currentSessionID is empty for a Mini App request that signs itself with
-// initData and carries no cookie.
+// currentSessionID is empty when the request carries no live session.
 func (h *Handler) currentSessionID(r *http.Request) string {
 	session, _ := h.sessions.Session(r.Context(), h.readSessionCookie(r))
 	return session.ID

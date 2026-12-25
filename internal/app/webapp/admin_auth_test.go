@@ -145,62 +145,6 @@ func TestRequireAdminDevModeRequiresSession(t *testing.T) {
 	}
 }
 
-// The WebView has been observed navigating top-level links without the
-// session cookie; the initData fallback is what keeps the 管理 anchor
-// usable. Admits only the exact admin ID, same rule as the cookie path.
-func TestRequireAdminInitDataFallbackAdmitsAdmin(t *testing.T) {
-	const botToken = "test-bot-token"
-	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
-	h.botToken = botToken
-
-	initData := makeInitData(t, botToken, 777, "admin", time.Now())
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/ui/admin", nil)
-	req.Header.Set(initDataHeader, initData)
-
-	userID, ok := h.requireAdmin(rec, req)
-	if !ok {
-		t.Fatal("requireAdmin(valid admin init_data) = false, want true")
-	}
-	if userID != 777 {
-		t.Fatalf("requireAdmin userID = %d, want 777", userID)
-	}
-}
-
-func TestRequireAdminInitDataFallbackRejectsNonAdmin(t *testing.T) {
-	const botToken = "test-bot-token"
-	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
-	h.botToken = botToken
-
-	initData := makeInitData(t, botToken, 999, "someone", time.Now())
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/ui/admin", nil)
-	req.Header.Set(initDataHeader, initData)
-
-	if _, ok := h.requireAdmin(rec, req); ok {
-		t.Fatal("requireAdmin(valid non-admin init_data) = true, want false")
-	}
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", rec.Code)
-	}
-}
-
-func TestRequireAdminInitDataFallbackRejectsTampered(t *testing.T) {
-	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
-	h.botToken = "test-bot-token"
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/ui/admin", nil)
-	req.Header.Set(initDataHeader, "tampered")
-
-	if _, ok := h.requireAdmin(rec, req); ok {
-		t.Fatal("requireAdmin(tampered init_data) = true, want false")
-	}
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", rec.Code)
-	}
-}
-
 func TestParseAdminUserID(t *testing.T) {
 	cases := []struct {
 		raw         string
@@ -242,19 +186,23 @@ func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
 	}
 }
 
-// A signed credential in the URL would end up in proxy access logs, so only the header counts.
-func TestInitDataInQueryStringIsIgnored(t *testing.T) {
+// A signed credential only buys a session at sign-in. It must open nothing by
+// itself, or every page would need its own copy of the sign-in checks.
+func TestInitDataAloneOpensNothing(t *testing.T) {
 	const botToken = "test-bot-token"
 	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
 	h.botToken = botToken
 
 	initData := makeInitData(t, botToken, 777, "admin", time.Now())
-	req := httptest.NewRequest(http.MethodGet, "/ui/admin?init_data="+url.QueryEscape(initData), nil)
-
-	if _, ok := h.requireAdmin(httptest.NewRecorder(), req); ok {
-		t.Fatal("requireAdmin accepted init_data from the query string")
-	}
-	if _, ok := h.requireAuth(httptest.NewRecorder(), req); ok {
-		t.Fatal("requireAuth accepted init_data from the query string")
+	inHeader := httptest.NewRequest(http.MethodGet, "/ui/admin", nil)
+	inHeader.Header.Set(initDataHeader, initData)
+	inURL := httptest.NewRequest(http.MethodGet, "/ui/admin?init_data="+url.QueryEscape(initData), nil)
+	for name, req := range map[string]*http.Request{"header": inHeader, "URL": inURL} {
+		if _, ok := h.requireAdmin(httptest.NewRecorder(), req); ok {
+			t.Errorf("requireAdmin accepted init_data from the %s", name)
+		}
+		if _, ok := h.requireAuth(httptest.NewRecorder(), req); ok {
+			t.Errorf("requireAuth accepted init_data from the %s", name)
+		}
 	}
 }

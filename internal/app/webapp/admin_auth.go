@@ -44,16 +44,7 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (int64, b
 		}
 	}
 
-	// The Mini App WebView does not always replay the session cookie, so
-	// accept freshly signed initData under the same rules as requireAuth.
-	if initData := r.Header.Get(initDataHeader); initData != "" {
-		telegramData, err := ValidateTelegramInitData(initData, h.botToken, initDataMaxAge)
-		if err == nil && telegramData.UserID == h.adminID {
-			return telegramData.UserID, true
-		}
-	}
-
-	slog.WarnContext(r.Context(), "denied admin access", "reason", "no valid session or init_data", "path", r.URL.Path)
+	slog.WarnContext(r.Context(), "denied admin access", "reason", "no valid session", "path", r.URL.Path)
 	renderError(w, r, http.StatusForbidden, "unauthorized")
 	return 0, false
 }

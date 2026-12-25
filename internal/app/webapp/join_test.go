@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -507,9 +508,19 @@ func TestOnlyListedRoutesAnswerWithoutAnAccount(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		body, err := io.ReadAll(resp.Body)
 		resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
 		if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s answered a pending visitor with %d, want 401 or 403", pattern, resp.StatusCode)
+		}
+		// A handler that goes on after refusing sends its data behind the error.
+		var refusal map[string]string
+		plain := strings.TrimSpace(string(body)) == http.StatusText(http.StatusUnauthorized)
+		if err := json.Unmarshal(body, &refusal); !plain && (err != nil || len(refusal) != 1 || refusal["error"] == "") {
+			t.Errorf("%s answered a pending visitor with more than an error: %.200s", pattern, body)
 		}
 	}
 }
