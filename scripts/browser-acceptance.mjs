@@ -437,40 +437,6 @@ try {
   await waitText('訓練主題');
   console.log('PASS reading source switch, ruby, saved position, AI retry, article revision recovery and attribution');
 
-  await goto('/ui/reading?source=own');
-  await waitText('選字幕檔');
-  const pickFile = (name, content) => evaluate(`(() => {
-    const files = new DataTransfer();
-    files.items.add(new File([${JSON.stringify(content)}], ${JSON.stringify(name)}));
-    const input = document.querySelector('form input[type=file]');
-    input.files = files.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  })()`);
-  await pickFile('notes.srt', '今日は学校へ行きます。');
-  await waitText('讀不出這個檔案的台詞');
-  const clock = seconds => `00:${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-  const cues = Array.from({ length: 80 }, (_, i) => `${i + 1}\n${clock(i * 3)},000 --> ${clock(i * 3 + 2)},000\n（花子）${i % 2 ? '学校で本を読む。' : '<i>明日は休む。</i>'}\n`);
-  await pickFile('朝の駅 01 [1080p].ja.srt', cues.join('\n'));
-  await waitText('取出 80 句台詞');
-  assert.equal(await evaluate('document.querySelector("form input[name=title]").value'), '朝の駅 01', 'the file did not name the text');
-  assert.equal(await evaluate('document.querySelector("form textarea").value.split("\\n")[1]'), '学校で本を読む。', 'subtitle marks were kept');
-  await clickText('存起來開始讀');
-  await waitText('先學常出現的字');
-  await clickText('個字排進先學');
-  await waitText('都排在其他新字前面了');
-  assert.ok(await evaluate('[...document.querySelectorAll(".frequent .lookup-word .btn")].every(button => button.getAttribute("aria-pressed") === "true")'), 'a frequent word was not queued');
-  assert.equal(await evaluate('document.querySelectorAll(".reading-text .sentence").length'), 20, 'a long text is not cut into pages');
-  await clickText('下一頁');
-  await waitText('第 2 / 4 頁');
-  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'imported text mobile overflow');
-  // Leave the fresh account's new words and texts as they were.
-  await clickText('取消排入');
-  await waitText('個字排進先學');
-  await evaluate('window.confirm = () => true');
-  await clickText('刪除這篇文章');
-  await waitText('還沒有文章。');
-  console.log('PASS subtitle import, the words to learn first and the pages of a long text');
-
   await goto('/ui/live');
   await waitText('AI 日語對話');
   await clickText('開始語音對話');
@@ -1038,6 +1004,41 @@ try {
   await clickText('解除連結');
   await until(() => evaluate('!document.body.textContent.includes("learner@example.com")'), 'the linked account was not removed');
   console.log('PASS linking an outside account and signing in with it');
+
+  // Guests keep no texts, so this waits for a signed-in learner.
+  await goto('/ui/reading?source=own');
+  await waitText('選字幕檔');
+  const pickFile = (name, content) => evaluate(`(() => {
+    const files = new DataTransfer();
+    files.items.add(new File([${JSON.stringify(content)}], ${JSON.stringify(name)}));
+    const input = document.querySelector('form input[type=file]');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await pickFile('notes.srt', '今日は学校へ行きます。');
+  await waitText('讀不出這個檔案的台詞');
+  const clock = seconds => `00:${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  const cues = Array.from({ length: 80 }, (_, i) => `${i + 1}\n${clock(i * 3)},000 --> ${clock(i * 3 + 2)},000\n（花子）${i % 2 ? '学校で本を読む。' : '<i>明日は休む。</i>'}\n`);
+  await pickFile('朝の駅 01 [1080p].ja.srt', cues.join('\n'));
+  await waitText('取出 80 句台詞');
+  assert.equal(await evaluate('document.querySelector("form input[name=title]").value'), '朝の駅 01', 'the file did not name the text');
+  assert.equal(await evaluate('document.querySelector("form textarea").value.split("\\n")[1]'), '学校で本を読む。', 'subtitle marks were kept');
+  await clickText('存起來開始讀');
+  await waitText('先學常出現的字');
+  await clickText('個字排進先學');
+  await waitText('都排在其他新字前面了');
+  assert.ok(await evaluate('[...document.querySelectorAll(".frequent .lookup-word .btn")].every(button => button.getAttribute("aria-pressed") === "true")'), 'a frequent word was not queued');
+  assert.equal(await evaluate('document.querySelectorAll(".reading-text .sentence").length'), 20, 'a long text is not cut into pages');
+  await clickText('下一頁');
+  await waitText('第 2 / 4 頁');
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'imported text mobile overflow');
+  // Leave the account's words and texts as they were.
+  await clickText('取消排入');
+  await waitText('個字排進先學');
+  await evaluate('window.confirm = () => true');
+  await clickText('刪除這篇文章');
+  await waitText('還沒有文章。');
+  console.log('PASS subtitle import, the words to learn first and the pages of a long text');
 
   assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
   await evaluate('navigator.serviceWorker.ready.then(() => true)');
