@@ -2,10 +2,14 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,24 +65,6 @@ func userVersion(t *testing.T, db *sql.DB) int {
 		t.Fatalf("read user_version: %v", err)
 	}
 	return v
-}
-
-func progressColumns(t *testing.T, db *sql.DB) []string {
-	t.Helper()
-	rows, err := db.Query("SELECT name || ' ' || type FROM pragma_table_info('progress') ORDER BY cid")
-	if err != nil {
-		t.Fatalf("table_info(progress): %v", err)
-	}
-	defer rows.Close()
-	var cols []string
-	for rows.Next() {
-		var c string
-		if err := rows.Scan(&c); err != nil {
-			t.Fatalf("scan column: %v", err)
-		}
-		cols = append(cols, c)
-	}
-	return cols
 }
 
 func count(t *testing.T, db *sql.DB, table string) int {
@@ -144,7 +130,7 @@ func TestFSRSMigrationDiscardsProgressKeepsOtherTables(t *testing.T) {
 }
 
 // Every step from the oldest deployed schema must reach the current version, and land on the same
-// progress shape a fresh install gets from schema_current.sql directly.
+// schema a fresh install gets from schema_current.sql directly.
 func TestMigrationFromOldestVersionMatchesFreshSchema(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -171,7 +157,97 @@ func TestMigrationFromOldestVersionMatchesFreshSchema(t *testing.T) {
 	if got := userVersion(t, fresh.db); got != len(migrations) {
 		t.Errorf("fresh user_version = %d, want %d", got, len(migrations))
 	}
-	if got, want := progressColumns(t, migrated.db), progressColumns(t, fresh.db); !slices.Equal(got, want) {
-		t.Errorf("migrated progress columns = %v, want the fresh schema's %v", got, want)
+	got, want := schemaOf(t, migrated.db), schemaOf(t, fresh.db)
+	if len(want) < 30 {
+		t.Fatalf("only %d schema objects were read", len(want))
+	}
+	for object := range want {
+		if _, ok := got[object]; !ok {
+			t.Errorf("schema_current.sql has %s, which no migration makes", object)
+		}
+	}
+	for object, parts := range got {
+		if w, ok := want[object]; !ok {
+			t.Errorf("a migration makes %s, which schema_current.sql lacks", object)
+		} else if !slices.Equal(parts, w) {
+			t.Errorf("%s\nmigrated: %q\nfresh:    %q", object, parts, w)
+		}
+	}
+}
+
+// tableOption matches what SQLite's pragmas do not report about a table.
+var tableOption = regexp.MustCompile(`(?i)CHECK\s*\([^)]*\)|AUTOINCREMENT|WITHOUT ROWID|STRICT`)
+
+// schemaOf describes every table, index and trigger so that two databases can
+// be compared. A column added by ALTER TABLE comes last and is written another
+// way than in CREATE TABLE, so a table is described by its parts in name order.
+func schemaOf(t *testing.T, db *sql.DB) map[string][]string {
+	t.Helper()
+	read := func(query string, args ...any) [][2]string {
+		t.Helper()
+		rows, err := db.Query(query, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out [][2]string
+		for rows.Next() {
+			var pair [2]string
+			if err := rows.Scan(&pair[0], &pair[1]); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, pair)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	schema := map[string][]string{}
+	for _, object := range read(`SELECT type || ' ' || name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'`) {
+		name, definition := object[0], object[1]
+		table, isTable := strings.CutPrefix(name, "table ")
+		if !isTable {
+			schema[name] = strings.Fields(strings.ReplaceAll(definition, "IF NOT EXISTS ", ""))
+			continue
+		}
+		var parts []string
+		for _, part := range read(`
+			SELECT 'column ' || name, concat_ws(' ', type, "notnull", dflt_value, pk) FROM pragma_table_info(?1)
+			UNION ALL
+			SELECT 'reference ' || "from", concat_ws(' ', "table", "to", on_update, on_delete) FROM pragma_foreign_key_list(?1)
+			UNION ALL
+			SELECT 'unique', (SELECT group_concat(name) FROM pragma_index_info(i.name)) FROM pragma_index_list(?1) i WHERE origin <> 'c'
+			ORDER BY 1, 2`, table) {
+			parts = append(parts, part[0]+": "+part[1])
+		}
+		for _, option := range tableOption.FindAllString(definition, -1) {
+			parts = append(parts, strings.Join(strings.Fields(option), " "))
+		}
+		schema[name] = parts
+	}
+	return schema
+}
+
+// Databases already past a migration never run it again, so an edit to one
+// would split them from new installs. testdata/migrations.sha256 holds the hash
+// of each in order. Only add lines to it.
+func TestReleasedMigrationsNeverChange(t *testing.T) {
+	recorded, err := os.ReadFile("testdata/migrations.sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashes := strings.Fields(string(recorded))
+	for i, migration := range migrations {
+		hash := fmt.Sprintf("%x", sha256.Sum256([]byte(migration)))
+		switch {
+		case i >= len(hashes):
+			t.Errorf("migration %d is new: add %s to testdata/migrations.sha256", i+1, hash)
+		case hashes[i] != hash:
+			t.Errorf("migration %d changed or moved; write a new migration instead", i+1)
+		}
+	}
+	if len(hashes) > len(migrations) {
+		t.Errorf("%d migrations are recorded and %d are left; never remove one", len(hashes), len(migrations))
 	}
 }
