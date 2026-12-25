@@ -17,6 +17,11 @@ func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 
+	// Without a plan the learner's days follow the computer's zone, where these
+	// two times can be different dates.
+	if err := s.InitializeDailyPlan(ctx, 7, "UTC"); err != nil {
+		t.Fatalf("InitializeDailyPlan failed: %v", err)
+	}
 	sched := practice.NewScheduler(s)
 	morning := time.Date(2026, 8, 29, 8, 0, 0, 0, time.UTC)
 	evening := morning.Add(11 * time.Hour)
