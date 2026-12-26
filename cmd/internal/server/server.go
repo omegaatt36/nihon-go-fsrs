@@ -66,7 +66,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		return nil, err
 	}
 	return &Setup{Store: store, Params: webapp.Params{
-		LanguageParts:        japanese.Parts(quizzes),
+		LanguageParts:        japanese.Parts(japanese.Options{Quizzes: quizzes, Mnemonics: store}),
 		Drills:               domain.JapaneseDrills,
 		Scheduler:            practice.NewScheduler(store),
 		SessionRepo:          store,
@@ -78,7 +78,6 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		LocalUserID:          c.LocalUserID,
 		AudioDir:             c.AudioDir,
 		AI:                   assistant,
-		WordMnemonics:        store,
 		LearnerPreferences:   store,
 		LiveSessions:         store,
 		MissionHistory:       store,

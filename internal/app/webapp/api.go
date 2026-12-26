@@ -67,11 +67,8 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/preferences", h.handlePreferences)
 	mux.HandleFunc("POST /ui/api/preferences", h.handleLearnerPreferencesSave)
 	mux.HandleFunc("GET /ui/api/exam-plan", h.handleExamPlan)
-	for _, page := range h.pages {
-		mux.HandleFunc("GET /ui/api/"+page.Name, h.signedIn(page.Get))
-		if page.Post != nil {
-			mux.HandleFunc("POST /ui/api/"+page.Name, h.signedIn(page.Post))
-		}
+	for _, request := range h.pageRequests() {
+		mux.HandleFunc(request.Method+" /ui/api/"+request.Path, h.signedIn(request.Serve))
 	}
 	mux.HandleFunc("GET /ui/api/reminder", h.handleReminderSettings)
 	mux.HandleFunc("POST /ui/api/reminder", h.handleReminderSettingsSave)
@@ -79,9 +76,6 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/quiz", h.handleQuiz)
 	mux.HandleFunc("POST /ui/api/answer", h.handleAnswer)
 	mux.HandleFunc("GET /ui/api/stats", h.handleStats)
-	mux.HandleFunc("GET /ui/api/browse", h.handleBrowse)
-	mux.HandleFunc("GET /ui/api/browse/item", h.handleBrowseItem)
-	mux.HandleFunc("POST /ui/api/browse/item/mark", h.handleBrowseItemMark)
 	mux.HandleFunc("GET /ui/api/review", h.handleReview)
 	mux.HandleFunc("POST /ui/api/review/rest/end", h.handleRestEnd)
 	mux.HandleFunc("GET /ui/api/reading", h.handleReading)
@@ -94,7 +88,6 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("POST /ui/api/reading/learn-next", h.handleReadingLearnNext)
 	mux.HandleFunc("POST /ui/api/pronounce", h.handlePronounce)
 	mux.HandleFunc("POST /ui/api/explain", h.handleExplain)
-	mux.HandleFunc("POST /ui/api/mnemonic", h.handleWordMnemonic)
 	mux.HandleFunc("POST /ui/api/summary", h.handleSummary)
 	mux.HandleFunc("GET /ui/api/courses", h.handleCourses)
 	mux.HandleFunc("POST /ui/api/courses/import", h.handleCourseImport)

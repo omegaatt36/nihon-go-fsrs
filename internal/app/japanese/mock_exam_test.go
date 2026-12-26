@@ -39,7 +39,7 @@ func (h *stubHost) Render(_ http.ResponseWriter, _ *http.Request, view string, d
 func newTestMockExams(t *testing.T, cat *domain.Catalog, quizzes practice.Quizzes) (mockExams, *stubHost) {
 	t.Helper()
 	h := &stubHost{}
-	return newMockExams(h, quizzes.MockExams(cat.Kanji), Parts(quizzes)(catalogHost{h, cat}).Drills), h
+	return newMockExams(h, quizzes.MockExams(cat.Kanji), Parts(Options{Quizzes: quizzes})(catalogHost{h, cat}).Drills), h
 }
 
 func takeMock(t *testing.T, m mockExams, h *stubHost, query string) mockExamView {

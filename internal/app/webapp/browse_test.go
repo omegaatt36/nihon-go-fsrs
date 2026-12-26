@@ -12,19 +12,20 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-func browseGet(t *testing.T, h *Handler, query string) browseView {
+func browseGet(t *testing.T, h *Handler, query string) japanese.BrowseView {
 	t.Helper()
-	return decodeEnvelope[browseView](t, serve(t, h.handleBrowse, "/ui/browse"+query, nil)).Data
+	return decodeEnvelope[japanese.BrowseView](t, serve(t, pageHandler(t, h, "GET browse"), "/ui/browse"+query, nil)).Data
 }
 
-func browseRow(v browseView, w domain.Word) (browseRowView, bool) {
-	i := slices.IndexFunc(v.Rows, func(r browseRowView) bool { return r.DetailHref == detailHref(w) })
+func browseRow(v japanese.BrowseView, w domain.Word) (japanese.BrowseRowView, bool) {
+	i := slices.IndexFunc(v.Rows, func(r japanese.BrowseRowView) bool { return r.DetailHref == detailHref(w) })
 	if i < 0 {
-		return browseRowView{}, false
+		return japanese.BrowseRowView{}, false
 	}
 	return v.Rows[i], true
 }
@@ -125,24 +126,25 @@ func TestBrowseEmptyResult(t *testing.T) {
 }
 
 func TestBrowsePaginationPreservesFilters(t *testing.T) {
+	const pageSize = 50
 	h := newTestHandler(t)
 
 	first := browseGet(t, h, "?set=n1")
-	if len(first.Rows) != browsePageSize {
-		t.Errorf("page 1 of set=n1 rendered %d rows, want %d", len(first.Rows), browsePageSize)
+	if len(first.Rows) != pageSize {
+		t.Errorf("page 1 of set=n1 rendered %d rows, want %d", len(first.Rows), pageSize)
 	}
-	if want := browseHref(domain.SetN1, "", "", 2); first.NextHref != want {
+	if want := "/ui/browse?page=2&set=n1"; first.NextHref != want {
 		t.Errorf("next-page href = %q, want %q (filters must ride along)", first.NextHref, want)
 	}
 
 	// A keyword + band filter must survive the trip to page 2 unchanged.
-	if got, want := browseGet(t, h, "?set=n1&q=あ&band=none").NextHref, browseHref(domain.SetN1, "あ", "none", 2); got != want {
+	if got, want := browseGet(t, h, "?set=n1&q=あ&band=none").NextHref, "/ui/browse?band=none&page=2&q="+url.QueryEscape("あ")+"&set=n1"; got != want {
 		t.Errorf("filtered next-page href = %q, want %q", got, want)
 	}
 
-	lastPage := countAtLevel(domain.LevelN1)/browsePageSize + 1
+	lastPage := countAtLevel(domain.LevelN1)/pageSize + 1
 	last := browseGet(t, h, "?set=n1&page=9999")
-	if want := browseHref(domain.SetN1, "", "", lastPage-1); last.PrevHref != want || last.NextHref != "" {
+	if want := "/ui/browse?page=" + strconv.Itoa(lastPage-1) + "&set=n1"; last.PrevHref != want || last.NextHref != "" {
 		t.Errorf("oversized page did not clamp: prev %q next %q, want prev %q and no next", last.PrevHref, last.NextHref, want)
 	}
 }
@@ -173,7 +175,7 @@ func TestBrowseShowsRetentionAndMarks(t *testing.T) {
 	if !ok || !row.Practiced || row.Percent != 100 || row.Mark != domain.MarkWeak {
 		t.Errorf("practiced row = %+v, want 100%% recall and a weak mark", row)
 	}
-	if !slices.ContainsFunc(page.Rows, func(r browseRowView) bool { return !r.Practiced }) {
+	if !slices.ContainsFunc(page.Rows, func(r japanese.BrowseRowView) bool { return !r.Practiced }) {
 		t.Error("browse list has no unpracticed row")
 	}
 }

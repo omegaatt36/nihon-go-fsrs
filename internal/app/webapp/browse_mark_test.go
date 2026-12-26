@@ -13,17 +13,18 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-func decodeMarkResponse(t *testing.T, body string) browseItemView {
+func decodeMarkResponse(t *testing.T, body string) japanese.BrowseItemView {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	rec.Body.WriteString(body)
-	got := decodeEnvelope[browseItemView](t, rec)
+	got := decodeEnvelope[japanese.BrowseItemView](t, rec)
 	if got.View != "browse_item" {
 		t.Fatalf("mark response view = %q, want browse_item", got.View)
 	}
@@ -36,7 +37,7 @@ func browseMarkPost(t *testing.T, h *Handler, key, mark string) (int, string) {
 	req := authenticatedTestRequest(http.MethodPost, "/ui/browse/item/mark", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	h.handleBrowseItemMark(rec, req)
+	pageHandler(t, h, "POST browse/item/mark")(rec, req)
 	return rec.Code, rec.Body.String()
 }
 
@@ -119,7 +120,7 @@ func TestLearnNextShowsUntilTheWordIsPracticed(t *testing.T) {
 		t.Fatalf("mark next = %d %s, want the mark shown", code, body)
 	}
 	seedVocabProgress(t, store, key, domain.WordKanjiReading)
-	got := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/browse/item?key="+url.QueryEscape(key), nil)).Data
+	got := decodeEnvelope[japanese.BrowseItemView](t, serve(t, pageHandler(t, h, "GET browse/item"), "/ui/browse/item?key="+url.QueryEscape(key), nil)).Data
 	if got.Mark != "" || !got.Practiced {
 		t.Errorf("practiced word shows mark %q, want none", got.Mark)
 	}
@@ -131,7 +132,7 @@ func TestForgottenResetsAllDirectionsInOneTx(t *testing.T) {
 	key := w.ItemKey()
 	seedVocabProgress(t, store, key, domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordListening)
 
-	code, body := browseMarkPost(t, h, key, markForgotten)
+	code, body := browseMarkPost(t, h, key, "forgotten")
 	if code != http.StatusOK {
 		t.Fatalf("mark weak status = %d, body: %s", code, body)
 	}
@@ -188,10 +189,10 @@ func TestUnmarkKeepsProgressWhereItIs(t *testing.T) {
 	key := w.ItemKey()
 	seedVocabProgress(t, store, key, domain.WordKanjiReading)
 
-	if code, _ := browseMarkPost(t, h, key, markForgotten); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "forgotten"); code != http.StatusOK {
 		t.Fatalf("weak mark failed")
 	}
-	if code, _ := browseMarkPost(t, h, key, markUnmark); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "unmark"); code != http.StatusOK {
 		t.Fatalf("unmark failed")
 	}
 	if _, marked := userMark(t, store, key); marked {
@@ -211,7 +212,7 @@ func TestSwitchForgottenToKnownKeepsResets(t *testing.T) {
 	key := w.ItemKey()
 	seedVocabProgress(t, store, key, domain.WordKanjiReading)
 
-	if code, _ := browseMarkPost(t, h, key, markForgotten); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "forgotten"); code != http.StatusOK {
 		t.Fatalf("weak mark failed")
 	}
 	if code, _ := browseMarkPost(t, h, key, domain.MarkKnown); code != http.StatusOK {
@@ -238,7 +239,7 @@ func TestSwitchKnownToForgottenAppliesResets(t *testing.T) {
 	if rows := progressRows(t, store, key); len(rows) != 1 || rows[0].State != fsrs.Review {
 		t.Fatalf("known mark moved progress: %+v", rows)
 	}
-	if code, _ := browseMarkPost(t, h, key, markForgotten); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "forgotten"); code != http.StatusOK {
 		t.Fatalf("switch to weak failed")
 	}
 	if rows := progressRows(t, store, key); len(rows) != 1 || rows[0].State != fsrs.New {
@@ -279,7 +280,7 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 	key := w.ItemKey()
 	seedVocabProgress(t, store, key, domain.WordKanjiReading, domain.WordListening)
 
-	code, body := browseMarkPost(t, h, key, markForgotten)
+	code, body := browseMarkPost(t, h, key, "forgotten")
 	if code != http.StatusInternalServerError {
 		t.Fatalf("failed apply status = %d, want 500, body: %s", code, body)
 	}
@@ -299,7 +300,7 @@ func TestMarkUnmarkWithoutMarkIsNoop(t *testing.T) {
 	w := firstWord(t, domain.LevelN5)
 	key := w.ItemKey()
 
-	if code, _ := browseMarkPost(t, h, key, markUnmark); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "unmark"); code != http.StatusOK {
 		t.Fatalf("unmark of unmarked word status = %d", code)
 	}
 	if _, marked := userMark(t, store, key); marked {
@@ -379,7 +380,7 @@ func TestUnmarkReturnsWordToSelection(t *testing.T) {
 		t.Fatal("known-marked word still in selection pool")
 	}
 
-	if code, _ := browseMarkPost(t, h, key, markUnmark); code != http.StatusOK {
+	if code, _ := browseMarkPost(t, h, key, "unmark"); code != http.StatusOK {
 		t.Fatalf("unmark failed")
 	}
 	if !inPool() {

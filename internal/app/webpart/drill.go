@@ -1,4 +1,4 @@
-// Package webpart is what a study language builds its own drills on: the parts
+// Package webpart is what a study language builds its own parts on: the drills and pages
 // the shared web app serves, and what the web app lends them. It keeps the
 // language's code out of the web app and lets neither import the other.
 package webpart
@@ -31,6 +31,16 @@ type Page struct {
 	// submit; Post is nil for a page that submits nothing.
 	Get  func(w http.ResponseWriter, r *http.Request, userID int64)
 	Post func(w http.ResponseWriter, r *http.Request, userID int64)
+	// Requests are what the page asks of the server besides its data.
+	Requests []Request
+}
+
+// Request is one thing a page asks of the server, such as saving a change. It
+// is served at /ui/api/<Path> to signed-in learners.
+type Request struct {
+	Method string
+	Path   string
+	Serve  func(w http.ResponseWriter, r *http.Request, userID int64)
 }
 
 // Drill is the server side of one practice drill. It owns the drill's
@@ -77,9 +87,9 @@ type Drill struct {
 	// Label renders an item key on the review page, the mistakes notebook and
 	// round summaries; nil shows the key as it is.
 	Label func(key string) string
-	// WordDetail links the drill's items to the word detail page: the drills
-	// that practise catalog words.
-	WordDetail bool
+	// DetailHref links an item to the page about it, or is empty for an item
+	// without one; nil links none of the drill's items.
+	DetailHref func(key string) string
 }
 
 // AskableFunc reports whether the learner can be asked a due item now. An

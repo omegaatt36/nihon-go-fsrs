@@ -93,7 +93,7 @@ func newJoinSite(t *testing.T) *joinSite {
 		Allowlist: allowlist, Access: accounts, AdminUserID: testAdminID,
 		External: external, Identities: store, OTP: otp.NewStore(store), Sessions: sessions,
 		Courses: store, Corrections: store, CardSuggestions: store, LessonChecks: store, Milestones: store,
-		Mistakes: store, LearnerPreferences: store, LiveSessions: store, LiveReviews: store, WordMnemonics: store,
+		Mistakes: store, LearnerPreferences: store, LiveSessions: store, LiveReviews: store,
 		AudioDir: audio, AI: testAI(t, newFakeGemini(t, http.StatusOK, `{}`), store, nil),
 		AccessTokens: tokens, OAuth: oauthService, PublicURL: server.URL,
 		DataPackFiles: []string{"words.json", "grammar/secret-book-1.json", "grammar/secret-book-2.json"},

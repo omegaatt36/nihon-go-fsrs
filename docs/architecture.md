@@ -69,7 +69,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, grammar and word order. Serves the pages only it has: the mock test and the grammar list. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the word list and a word's own page with its memory aid. `cmd/internal/server` hands it to the web app |
 | `internal/app/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
@@ -226,20 +226,22 @@ item's progress direction, the review page's retry link, the round summary's
 "again" link, whether this server can serve it and how much of it the learner
 has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
-a typed answer, and whether its items link to the word detail page.
+a typed answer, and which page is about an item, such as a word's.
 
 The web package builds only the drills that work for any language's courses,
 sentences and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
 `japanese.Parts`, whose drills own their question engines and item keys and
 reach the web app through `webpart.Host`: rendering a view, recording an answer,
-and reading the learner's settings and textbooks. The English app passes none
+reading the learner's settings and textbooks, and asking the AI. The English app passes none
 and links none of that code.
 
 The parts also carry pages. A `webpart.Page` has a name, and the web app serves
 the browser app at `/ui/<name>` and the page's data to signed-in learners at
-`/ui/api/<name>`; without the page both answer 404. Japanese brings the mock
-test and the grammar list. Last, the parts carry the word list's keys by JLPT
-level, which several shared pages count progress in.
+`/ui/api/<name>`; without the page both answer 404. It also lists the other
+requests it makes, such as saving a word's mark. Japanese brings the mock test,
+the grammar list, the word list and a word's own page. The home page links to the
+word list only where there is one. Last, the parts carry the word list's keys by
+JLPT level, which several shared pages count progress in.
 
 The browser saves each drill's answer mode under its kind, and the labels it
 receives name every drill the server built. `webapp.Params.Drills` names the
@@ -303,9 +305,8 @@ Places where the two are still tangled, and which a split would need to loosen:
 
 - `domain.Word` and item keys are built from `Kanji` and `Kana`.
 - `domain.Catalog` holds every content type in one struct.
-- Graded reading, shadowing and the word pages are Japanese but still live in
-  `internal/app/webapp`, since the home page, the day's plan and the lesson path
-  read from them.
+- Graded reading and shadowing are Japanese but still live in
+  `internal/app/webapp`, since the home page and the day's plan read from them.
 - The course page lists a lesson's grammar points and counts its word-order
   sentences.
 - The browser app holds every drill's views, Japanese ones included.

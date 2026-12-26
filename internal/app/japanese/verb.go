@@ -176,7 +176,7 @@ func newVerbDrill(h webpart.Host, quiz *practice.VerbQuiz) webpart.Drill {
 		Title:      "動詞",
 		TitleEN:    "Verbs",
 		Label:      wordKeyLabel,
-		WordDetail: true,
+		DetailHref: wordDetail(h),
 		Enabled:    d.Enabled,
 		Available:  d.Available,
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {

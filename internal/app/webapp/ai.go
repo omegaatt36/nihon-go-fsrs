@@ -62,12 +62,17 @@ func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, 
 // the answer to read. When that fails it writes the error response and
 // returns false.
 func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) bool {
-	call := ai.Call{UserID: userID, Now: h.learnerNow(r, userID, time.Now())}
-	if err := h.ai.Ask(r.Context(), call, feature, prompt, read); err != nil {
+	if err := h.askAI(r.Context(), userID, feature, prompt, read); err != nil {
 		h.renderAIError(w, r, feature, err)
 		return false
 	}
 	return true
+}
+
+// askAI is ask for a caller that handles the failure itself.
+func (h *Handler) askAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error {
+	call := ai.Call{UserID: userID, Now: h.learnerLocalTime(ctx, userID, time.Now())}
+	return h.ai.Ask(ctx, call, feature, prompt, read)
 }
 
 // renderAIError answers a call that ai.Service refused or that failed.

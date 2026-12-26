@@ -7,9 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -102,10 +100,5 @@ func TestAdditiveLocalizationKeysInPayloads(t *testing.T) {
 	review := decodeEnvelope[reviewView](t, reviewRec).Data
 	if len(review.Sections) == 0 || review.Sections[0].Kind != domain.ItemKana {
 		t.Fatalf("review section missing Kind: %+v", review.Sections)
-	}
-
-	bRows := browseItemProgressRows([]study.Progress{{Direction: string(domain.WordReadingMeaning), DueAt: time.Now()}}, time.Now())
-	if len(bRows) != 1 || bRows[0].DirectionKey != string(domain.WordReadingMeaning) {
-		t.Fatalf("browseItemProgressRows missing DirectionKey: %+v", bRows)
 	}
 }

@@ -122,7 +122,7 @@
 <nav class="tiles" aria-label={app.t('home.shortcuts')}>
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/review')}><Icon name="target" />{app.t('home.tiles.review')}</button>
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/stats')}><Icon name="stats" />{app.t('home.tiles.stats')}</button>
-  <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><Icon name="book" />{app.t('home.tiles.browse')}</button>
+  {#if data.WordListAvailable}<button class="tile" disabled={app.pending} onclick={() => app.go('/ui/browse')}><Icon name="book" />{app.t('home.tiles.browse')}</button>{/if}
   <button class="tile" disabled={app.pending} onclick={() => app.go('/ui/preferences')}><Icon name="settings" />{app.t('home.tiles.preferences')}</button>
 </nav>
 

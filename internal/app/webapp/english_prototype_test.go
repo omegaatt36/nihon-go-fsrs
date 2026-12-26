@@ -234,14 +234,17 @@ func TestEnglishCorrectionBecomesDue(t *testing.T) {
 	}
 }
 
-// The built-in reading is Japanese, so an English app neither offers it on
-// the home page nor puts its passages in the daily plan.
+// The built-in reading and word list are Japanese, so an English app neither
+// offers them on the home page nor puts the passages in the daily plan.
 func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 	importEnglishCourse(t, h)
 	home := getHome(t, h)
 	if home.ReadingAvailable {
 		t.Error("home offers reading in the English app")
+	}
+	if home.WordListAvailable {
+		t.Error("home offers the word list in the English app")
 	}
 	if home.Day != nil && (home.Day.Article != "" || home.Day.ShadowSource != "") {
 		t.Errorf("daily plan shadowing = %q from %q, want none", home.Day.Article, home.Day.ShadowSource)
@@ -251,15 +254,15 @@ func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	}
 
 	japanese, _ := newTestHandlerWithStore(t)
-	if !getHome(t, japanese).ReadingAvailable {
-		t.Error("the Japanese app lost its reading")
+	if home := getHome(t, japanese); !home.ReadingAvailable || !home.WordListAvailable {
+		t.Errorf("the Japanese app offers reading %v and the word list %v, want both", home.ReadingAvailable, home.WordListAvailable)
 	}
 }
 
 // The answer shapes the model fills name no language, so a second study
 // language can use them as they are.
 func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
-	for name, schema := range map[string]any{"role-play": rolePlaySchema, "memory aid": mnemonicSchema, "Live review": liveReviewSchema} {
+	for name, schema := range map[string]any{"role-play": rolePlaySchema, "Live review": liveReviewSchema} {
 		raw, err := json.Marshal(schema)
 		if err != nil {
 			t.Fatal(err)

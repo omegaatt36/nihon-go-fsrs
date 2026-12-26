@@ -358,6 +358,8 @@ export interface HomeData {
   RolePlayAvailable: boolean;
   /** False in an app whose study language has no reading sources. */
   ReadingAvailable: boolean;
+  /** False in an app whose study language comes with no word list. */
+  WordListAvailable: boolean;
   /** The built-in passages the learner can read now, easiest first. */
   Readable?: { ID: string; Title: string; Pct: number }[];
   /** How many cards rest after too many missed days. */

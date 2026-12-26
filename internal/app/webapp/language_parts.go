@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
@@ -62,6 +63,10 @@ func (d languageHost) OwnWords(ctx context.Context, userID int64) ([]domain.Word
 	return d.h.loadOwnWords(ctx, userID)
 }
 
+func (d languageHost) FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool) {
+	return d.h.findWord(ctx, userID, key)
+}
+
 func (d languageHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
 	return d.h.courseFilter(ctx, userID, scope, base)
 }
@@ -86,6 +91,33 @@ func (d languageHost) SentenceRuby(ctx context.Context, text string) []domain.Ru
 
 func (d languageHost) TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool) {
 	return d.h.textbookScope(ctx, userID)
+}
+
+func (d languageHost) AIAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool {
+	return d.h.aiAvailable(ctx, userID, feature)
+}
+
+func (d languageHost) Tutor(r *http.Request) domain.TutorInstructions { return d.h.tutor(r) }
+
+func (d languageHost) AskAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error {
+	return d.h.askAI(ctx, userID, feature, prompt, read)
+}
+
+func (d languageHost) RenderAIError(w http.ResponseWriter, r *http.Request, feature domain.AIFeature, err error) {
+	d.h.renderAIError(w, r, feature, err)
+}
+
+// pageRequests lists every request the study language's pages are served with.
+func (h *Handler) pageRequests() []webpart.Request {
+	var requests []webpart.Request
+	for _, p := range h.pages {
+		requests = append(requests, webpart.Request{Method: http.MethodGet, Path: p.Name, Serve: p.Get})
+		if p.Post != nil {
+			requests = append(requests, webpart.Request{Method: http.MethodPost, Path: p.Name, Serve: p.Post})
+		}
+		requests = append(requests, p.Requests...)
+	}
+	return requests
 }
 
 // hasPage reports whether the study language brought the page of that name.

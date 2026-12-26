@@ -50,9 +50,9 @@ func TestVocabMeaningsFollowTheInterfaceLanguage(t *testing.T) {
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/browse?"+browse.Encode(), nil)
 	req.Header.Set("X-Nihongo-Locale", "en")
 	rec := httptest.NewRecorder()
-	h.handleBrowse(rec, req)
-	view := decodeEnvelope[browseView](t, rec).Data
-	if !slices.ContainsFunc(view.Rows, func(row browseRowView) bool { return row.Summary == money.SimpleEN }) {
+	pageHandler(t, h, "GET browse")(rec, req)
+	view := decodeEnvelope[japanese.BrowseView](t, rec).Data
+	if !slices.ContainsFunc(view.Rows, func(row japanese.BrowseRowView) bool { return row.Summary == money.SimpleEN }) {
 		t.Errorf("English browse rows %+v lack %q", view.Rows, money.SimpleEN)
 	}
 }

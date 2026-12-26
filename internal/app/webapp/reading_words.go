@@ -40,7 +40,7 @@ func newReadingWordView(word domain.Word, surface string, state readingWordState
 		Surface:    surface,
 		Kanji:      word.Kanji,
 		Kana:       word.Kana,
-		Summary:    browseSummary(word, english),
+		Summary:    wordSummary(word, english),
 		Level:      word.Level,
 		DetailHref: "/ui/browse/item?key=" + url.QueryEscape(word.ItemKey()),
 		State:      state,
@@ -240,4 +240,11 @@ func isKanaOnly(s string) bool {
 		}
 	}
 	return true
+}
+
+func wordSummary(w domain.Word, english bool) string {
+	if gloss := w.Gloss(english); gloss != "" {
+		return gloss
+	}
+	return w.English
 }

@@ -8,15 +8,17 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// Host is the web app as a study language's drills see it.
+// Host is the web app as a study language's drills and pages see it.
 type Host interface {
 	Renderer
 	Recorder
 	Learner
+	Assistant
 	// Catalog is the content this server loaded.
 	Catalog() *domain.Catalog
 	Scheduler() *practice.Scheduler
@@ -73,6 +75,8 @@ type Learner interface {
 	AnswersTyped(r *http.Request, userID int64, kind study.ItemKind, direction string) bool
 	// OwnWords returns the learner's textbook words the word list lacks.
 	OwnWords(ctx context.Context, userID int64) ([]domain.Word, error)
+	// FindWord looks an item key up in the word list, then among OwnWords.
+	FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool)
 	// CourseFilter keeps the words of scope's lessons, after base. It reports
 	// false when the learner has no such course.
 	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error)
@@ -86,4 +90,18 @@ type Learner interface {
 	// TextbookScope returns what the learner's focused textbook has taught;
 	// false when the focus is not a textbook.
 	TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool)
+}
+
+// Assistant asks the AI for a learner, within the limits all its features share.
+type Assistant interface {
+	// AIAvailable reports whether the learner may see and use feature. The
+	// daily quota is checked only by AskAI.
+	AIAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool
+	// Tutor returns the AI's instructions for the request's learner language.
+	Tutor(r *http.Request) domain.TutorInstructions
+	// AskAI sends prompt to the model and hands the answer to read. An answer
+	// read refuses costs the learner none of the day's uses.
+	AskAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error
+	// RenderAIError answers a request whose AskAI failed.
+	RenderAIError(w http.ResponseWriter, r *http.Request, feature domain.AIFeature, err error)
 }

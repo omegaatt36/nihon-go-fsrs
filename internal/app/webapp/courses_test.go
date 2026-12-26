@@ -214,7 +214,7 @@ func TestCourseOwnWordReviews(t *testing.T) {
 		t.Errorf("due quiz asked %q with answer %q, want the own word %q", q.Word.ItemKey(), q.Answer, key)
 	}
 
-	got := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/api/browse/item?key="+url.QueryEscape(key), nil))
+	got := decodeEnvelope[japanese.BrowseItemView](t, serve(t, pageHandler(t, h, "GET browse/item"), "/ui/api/browse/item?key="+url.QueryEscape(key), nil))
 	if got.View != "browse_item" {
 		t.Errorf("browse view = %q, want browse_item for the own word", got.View)
 	}
@@ -348,7 +348,7 @@ func TestCourseViewAudioResolution(t *testing.T) {
 	}
 
 	ownKey := "独自語\tどくじご"
-	browseGot := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/api/browse/item?key="+url.QueryEscape(ownKey), nil)).Data
+	browseGot := decodeEnvelope[japanese.BrowseItemView](t, serve(t, pageHandler(t, h, "GET browse/item"), "/ui/api/browse/item?key="+url.QueryEscape(ownKey), nil)).Data
 	if browseGot.Word.Audio != "words/dokuji.mp3?v=u111" || !browseGot.HasAudio {
 		t.Errorf("browse own word audio = %q (hasAudio=%v), want manifest clip", browseGot.Word.Audio, browseGot.HasAudio)
 	}
