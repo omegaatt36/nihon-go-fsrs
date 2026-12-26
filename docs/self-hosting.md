@@ -299,8 +299,7 @@ if it did not. The database is updated at the first start of a new version.
 `compose.yaml` takes the newest release, but only when you run `pull`. To stay
 on one version, set it in `.env`, for example `NIHON_GO_VERSION=v0.1.18`.
 
-**There is no way back without a backup.** An older version does not undo what
-a newer one did to the database, and it does not warn you. To go back, set
+**There is no way back without a backup.** Startup rejects unrecognized databases and newer schema versions. Older releases may silently accept an incompatible database. To go back, set
 `NIHON_GO_VERSION` to the older version and
 [restore the backup](#restoring-a-backup) you made before the upgrade.
 
