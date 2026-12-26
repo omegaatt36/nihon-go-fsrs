@@ -1,6 +1,9 @@
 package domain
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // JLPTLevel tags a vocabulary entry with its JLPT band (N5..N1).
 // It is a string so the UI can surface it without an extra mapping table.
@@ -236,6 +239,15 @@ func (w Word) HasAudio() bool {
 // key keeps homophones — same Kana, different Kanji — in separate memory states.
 func (w Word) ItemKey() string {
 	return w.Kanji + "\t" + w.Kana
+}
+
+// WordKeyLabel writes a word's item key as 漢字(かな), or the kana alone.
+func WordKeyLabel(key string) string {
+	spelling, reading, _ := strings.Cut(key, "\t")
+	if reading == "" || reading == spelling {
+		return spelling
+	}
+	return spelling + "(" + reading + ")"
 }
 
 // smallMoraKana are the contracted-sound (拗音) and small-vowel kana in both syllabaries

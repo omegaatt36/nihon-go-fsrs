@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"cmp"
@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -26,13 +27,11 @@ const (
 	frequentWords = 12
 	// frequentAtLeast keeps out words that a text uses only once.
 	frequentAtLeast = 2
-	// markUnmark is the form value that clears a word's mark.
-	markUnmark = "unmark"
 )
 
-// knownWordsView is how much of one article the learner can already read and
+// KnownWordsView is how much of one article the learner can already read and
 // which of its words they can still ask to learn next.
-type knownWordsView struct {
+type KnownWordsView struct {
 	// Words counts the article's content words, names left out; Known counts
 	// those the learner has mastered, and Pct their share.
 	Words    int
@@ -49,7 +48,7 @@ type knownWordsView struct {
 // different words not met yet, in reading order, and unknown the different words
 // not mastered, as the dictionary spells them.
 type articleWords struct {
-	knownWordsView
+	KnownWordsView
 	offered []*offeredWord
 	unknown []string
 }
@@ -89,8 +88,8 @@ func (v articleWords) frequent() []*offeredWord {
 	return words[:min(len(words), frequentWords)]
 }
 
-func frequentWordViews(words []*offeredWord, english bool) []readingWordView {
-	views := make([]readingWordView, 0, len(words))
+func frequentWordViews(words []*offeredWord, english bool) []ReadingWordView {
+	views := make([]ReadingWordView, 0, len(words))
 	for _, w := range words {
 		view := newReadingWordView(w.word, w.surface, w.state, english)
 		view.Count = w.count
@@ -101,15 +100,15 @@ func frequentWordViews(words []*offeredWord, english bool) []readingWordView {
 
 // knownWords measures each article against the learner's mastered words, leaving
 // out one without any; nil when their progress cannot be read.
-func (h *Handler) knownWords(ctx context.Context, userID int64, articles []reading.Article) map[string]articleWords {
-	p, ok := h.loadWordProgress(ctx, userID)
+func (rd readingPages) knownWords(ctx context.Context, userID int64, articles []reading.Article) map[string]articleWords {
+	p, ok := rd.WordProgress(ctx, userID)
 	if !ok {
 		return nil
 	}
-	index := h.learnerIndex(ctx, userID)
+	index := rd.learnerIndex(ctx, userID)
 	out := make(map[string]articleWords, len(articles))
 	for _, a := range articles {
-		v, err := h.articleKnownWords(a, index, p)
+		v, err := rd.articleKnownWords(a, index, p)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to measure an article's known words", "article", a.ID, "error", err)
 			return nil
@@ -124,13 +123,13 @@ func (h *Handler) knownWords(ctx context.Context, userID int64, articles []readi
 // articleKnownWords counts every occurrence, so a word the passage repeats
 // weighs as much as it does while reading. A word that neither the word list
 // nor the learner's textbooks have counts as not known.
-func (h *Handler) articleKnownWords(a reading.Article, index learnerIndex, p progress.Words) (articleWords, error) {
+func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, p progress.Words) (articleWords, error) {
 	var b strings.Builder
 	for _, sentence := range a.Sentences {
 		b.WriteString(domain.PlainSegments(sentence))
 		b.WriteString("\n")
 	}
-	lemmas, err := h.reading.Lemmas(b.String())
+	lemmas, err := rd.reader.Lemmas(b.String())
 	if err != nil {
 		return articleWords{}, err
 	}
@@ -211,16 +210,9 @@ func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, readingWor
 	return word, wordState(p, word.ItemKey())
 }
 
-// readablePassageView is a built-in passage the learner can read now.
-type readablePassageView struct {
-	ID    string
-	Title string
-	Pct   int
-}
-
-// readablePassages lists the built-in N5 passages readable now, easiest first.
-// The app leaves out the ones marked as read, which only the device knows.
-func (h *Handler) readablePassages(ctx context.Context, userID int64, p progress.Words) []readablePassageView {
+// readable lists the built-in N5 passages readable now, easiest first. The app
+// leaves out the ones marked as read, which only the device knows.
+func (rd readingPages) readable(ctx context.Context, userID int64, p progress.Words) []webpart.ReadablePassage {
 	// Splitting the passages into words loads the dictionary, so a learner who
 	// cannot know enough words yet is spared it.
 	learned := len(p.Learned)
@@ -229,62 +221,57 @@ func (h *Handler) readablePassages(ctx context.Context, userID int64, p progress
 			learned++
 		}
 	}
-	if learned == 0 || !h.readingHas("n5") {
+	if learned == 0 {
 		return nil
 	}
-	feed, err := h.reading.Load(ctx, "n5")
+	feed, err := rd.reader.Load(ctx, "n5")
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load the N5 passages for home", "error", err)
 		return nil
 	}
-	index := h.learnerIndex(ctx, userID)
-	var out []readablePassageView
+	index := rd.learnerIndex(ctx, userID)
+	var out []webpart.ReadablePassage
 	for _, a := range feed.Articles {
-		v, err := h.articleKnownWords(a, index, p)
+		v, err := rd.articleKnownWords(a, index, p)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to measure a passage's known words", "article", a.ID, "error", err)
 			return nil
 		}
 		if v.Readable {
-			out = append(out, readablePassageView{ID: a.ID, Title: a.Title, Pct: v.Pct})
+			out = append(out, webpart.ReadablePassage{ID: a.ID, Title: a.Title, Pct: v.Pct})
 		}
 	}
 	return out
 }
 
-// handleReadingLearnNext puts every word of an article the learner has not met
-// before their other new words, or only its frequent ones, or takes all of them
-// back.
-func (h *Handler) handleReadingLearnNext(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
+// learnNext puts every word of an article the learner has not met before their
+// other new words, or only its frequent ones, or takes all of them back.
+func (rd readingPages) learnNext(w http.ResponseWriter, r *http.Request, userID int64) {
 	if err := r.ParseForm(); err != nil {
-		renderError(w, r, http.StatusBadRequest, "bad request")
+		webpart.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 	undo := r.PostFormValue("mark") == markUnmark
 	if !undo && r.PostFormValue("mark") != domain.MarkNext {
-		renderError(w, r, http.StatusBadRequest, "bad request")
+		webpart.RenderError(w, r, http.StatusBadRequest, "bad request")
 		return
 	}
 	ctx := r.Context()
-	article, ok := h.findArticle(w, r, userID, r.PostFormValue("source"), r.PostFormValue("id"))
+	article, ok := rd.findArticle(w, r, userID, r.PostFormValue("source"), r.PostFormValue("id"))
 	if !ok {
 		return
 	}
-	index := h.learnerIndex(ctx, userID)
+	index := rd.learnerIndex(ctx, userID)
 	measure := func() (articleWords, bool) {
-		p, ok := h.loadWordProgress(ctx, userID)
+		p, ok := rd.WordProgress(ctx, userID)
 		if !ok {
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return articleWords{}, false
 		}
-		v, err := h.articleKnownWords(article, index, p)
+		v, err := rd.articleKnownWords(article, index, p)
 		if err != nil {
 			slog.ErrorContext(ctx, "failed to find an article's words", "article", article.ID, "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return articleWords{}, false
 		}
 		return v, true
@@ -297,21 +284,21 @@ func (h *Handler) handleReadingLearnNext(w http.ResponseWriter, r *http.Request)
 	if r.PostFormValue("words") == "frequent" {
 		offered = words.frequent()
 	}
-	keys, apply := newKeys(offered), func(key string) error { return h.scheduler.Mark(ctx, userID, key, domain.MarkNext) }
+	keys, apply := newKeys(offered), func(key string) error { return rd.Scheduler().Mark(ctx, userID, key, domain.MarkNext) }
 	if undo {
-		keys, apply = words.Next, func(key string) error { return h.scheduler.Unmark(ctx, userID, key) }
+		keys, apply = words.Next, func(key string) error { return rd.Scheduler().Unmark(ctx, userID, key) }
 	}
 	for _, key := range keys {
 		if err := apply(key); err != nil {
 			slog.ErrorContext(ctx, "failed to mark an article's words", "article", article.ID, "item_key", key, "error", err)
-			renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+			webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 			return
 		}
 	}
 	if words, ok = measure(); !ok {
 		return
 	}
-	if err := h.render(w, r, "reading_vocabulary", words.knownWordsView); err != nil {
+	if err := rd.Render(w, r, "reading_vocabulary", words.KnownWordsView); err != nil {
 		slog.ErrorContext(ctx, "failed to render an article's words", "error", err)
 	}
 }

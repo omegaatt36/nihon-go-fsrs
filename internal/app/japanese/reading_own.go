@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -28,15 +29,15 @@ const (
 // ownReadingSource lists the learner's own texts; the web app names it.
 var ownReadingSource = reading.Source{ID: ownTextSource, Graded: true}
 
-// ownTextSavedView names the article a saved text opens as; empty after a delete.
-type ownTextSavedView struct {
+// OwnTextSavedView names the article a saved text opens as; empty after a delete.
+type OwnTextSavedView struct {
 	ID string
 }
 
 // keepsOwnTexts reports whether the learner can keep texts of their own to
 // read. Guests cannot: their data is purged and nothing would clean the texts up.
-func (h *Handler) keepsOwnTexts(userID int64) bool {
-	return h.ownTexts != nil && userID >= 0 && h.readingHas("n5")
+func (rd readingPages) keepsOwnTexts(userID int64) bool {
+	return rd.ownTexts != nil && userID >= 0
 }
 
 func ownArticle(t domain.OwnText) reading.Article {
@@ -54,9 +55,9 @@ func ownArticle(t domain.OwnText) reading.Article {
 	return a
 }
 
-func (h *Handler) ownTextFeed(ctx context.Context, userID int64) (reading.Feed, error) {
+func (rd readingPages) ownTextFeed(ctx context.Context, userID int64) (reading.Feed, error) {
 	feed := reading.Feed{Source: ownReadingSource, Articles: []reading.Article{}}
-	texts, err := h.ownTexts.OwnTexts(ctx, userID)
+	texts, err := rd.ownTexts.OwnTexts(ctx, userID)
 	if err != nil {
 		return feed, fmt.Errorf("load own texts: %w", err)
 	}
@@ -66,14 +67,10 @@ func (h *Handler) ownTextFeed(ctx context.Context, userID int64) (reading.Feed, 
 	return feed, nil
 }
 
-// handleOwnTextSave keeps a pasted text for the learner to read.
-func (h *Handler) handleOwnTextSave(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-	if !h.keepsOwnTexts(userID) {
-		renderUserError(w, r, http.StatusForbidden, localeText(r, "Guest mode cannot keep texts. Please sign in first.", "訪客模式不能保存文章，請先登入。"))
+// saveOwn keeps a pasted text for the learner to read.
+func (rd readingPages) saveOwn(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !rd.keepsOwnTexts(userID) {
+		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "Guest mode cannot keep texts. Please sign in first.", "訪客模式不能保存文章，請先登入。"))
 		return
 	}
 	// Form encoding writes up to nine bytes for a kana or kanji.
@@ -84,10 +81,10 @@ func (h *Handler) handleOwnTextSave(w http.ResponseWriter, r *http.Request) {
 		text, problem = pastedText(r, r.PostFormValue("title"), r.PostFormValue("text"))
 	}
 	if problem != "" {
-		renderUserError(w, r, http.StatusUnprocessableEntity, problem)
+		webpart.RenderUserError(w, r, http.StatusUnprocessableEntity, problem)
 		return
 	}
-	h.saveOwnText(w, r, userID, text)
+	rd.saveOwnText(w, r, userID, text)
 }
 
 // pastedText cuts a pasted text into sentences, or says what the learner can
@@ -98,13 +95,13 @@ func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 	case utf8.RuneCountInString(text) > domain.OwnTextMaxRunes:
 		return domain.OwnText{}, ownTextTooLong(r)
 	case utf8.RuneCountInString(title) > domain.OwnTextTitleMaxRunes:
-		return domain.OwnText{}, localeText(r, "The title is too long. Use up to 80 characters.", "標題太長了，最多 80 個字。")
+		return domain.OwnText{}, webpart.LocaleText(r, "The title is too long. Use up to 80 characters.", "標題太長了，最多 80 個字。")
 	case !domain.HasKana(text):
-		return domain.OwnText{}, localeText(r, "Paste a text in Japanese. This one has no kana.", "請貼上日文文章，這段文字裡沒有假名。")
+		return domain.OwnText{}, webpart.LocaleText(r, "Paste a text in Japanese. This one has no kana.", "請貼上日文文章，這段文字裡沒有假名。")
 	}
 	sentences := reading.SplitText(text)
 	if i := slices.IndexFunc(sentences, func(s string) bool { return utf8.RuneCountInString(s) > domain.OwnTextLineMaxRunes }); i >= 0 {
-		return domain.OwnText{}, fmt.Sprintf(localeText(r, "Sentence %d is longer than 400 characters. Break it into lines.", "第 %d 句超過 400 個字，請在中間換行。"), i+1)
+		return domain.OwnText{}, fmt.Sprintf(webpart.LocaleText(r, "Sentence %d is longer than 400 characters. Break it into lines.", "第 %d 句超過 400 個字，請在中間換行。"), i+1)
 	}
 	if title == "" {
 		title = titleFromText(sentences[0])
@@ -113,7 +110,7 @@ func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 }
 
 func ownTextTooLong(r *http.Request) string {
-	return localeText(r, "This text is too long. Keep it to 20,000 characters.", "文章太長了，最多 20,000 個字。")
+	return webpart.LocaleText(r, "This text is too long. Keep it to 20,000 characters.", "文章太長了，最多 20,000 個字。")
 }
 
 // titleFromText names a text without a title after its first sentence.
@@ -124,15 +121,15 @@ func titleFromText(first string) string {
 	return first
 }
 
-func (h *Handler) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text domain.OwnText) {
+func (rd readingPages) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text domain.OwnText) {
 	article := ownArticle(text)
-	if known, ok := h.knownWords(r.Context(), userID, []reading.Article{article})[article.ID]; ok {
+	if known, ok := rd.knownWords(r.Context(), userID, []reading.Article{article})[article.ID]; ok {
 		text.KnownPct = &known.Pct
 	}
-	id, saved, err := h.ownTexts.SaveOwnText(r.Context(), userID, text)
+	id, saved, err := rd.ownTexts.SaveOwnText(r.Context(), userID, text)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to save an own text", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	if !saved {
@@ -140,36 +137,31 @@ func (h *Handler) saveOwnText(w http.ResponseWriter, r *http.Request, userID int
 		return
 	}
 	text.ID = id
-	h.renderOwnTextSaved(w, r, ownArticle(text).ID)
+	rd.renderOwnTextSaved(w, r, ownArticle(text).ID)
 }
 
 func renderOwnTextsFull(w http.ResponseWriter, r *http.Request) {
-	renderUserError(w, r, http.StatusConflict, fmt.Sprintf(localeText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
+	webpart.RenderUserError(w, r, http.StatusConflict, fmt.Sprintf(webpart.LocaleText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
 }
 
-// handleOwnTextDelete removes one of the learner's texts. Progress on its
-// words stays.
-func (h *Handler) handleOwnTextDelete(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
+// deleteOwn removes one of the learner's texts. Progress on its words stays.
+func (rd readingPages) deleteOwn(w http.ResponseWriter, r *http.Request, userID int64) {
 	id, err := strconv.ParseInt(strings.TrimPrefix(r.PostFormValue("id"), ownArticlePrefix), 10, 64)
-	if err != nil || !h.keepsOwnTexts(userID) {
-		renderError(w, r, http.StatusBadRequest, "bad id")
+	if err != nil || !rd.keepsOwnTexts(userID) {
+		webpart.RenderError(w, r, http.StatusBadRequest, "bad id")
 		return
 	}
 	// A text that is already gone, as after a second tap, is what was asked for.
-	if _, err := h.ownTexts.DeleteOwnText(r.Context(), userID, id); err != nil {
+	if _, err := rd.ownTexts.DeleteOwnText(r.Context(), userID, id); err != nil {
 		slog.ErrorContext(r.Context(), "failed to delete an own text", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	h.renderOwnTextSaved(w, r, "")
+	rd.renderOwnTextSaved(w, r, "")
 }
 
-func (h *Handler) renderOwnTextSaved(w http.ResponseWriter, r *http.Request, id string) {
-	if err := h.render(w, r, "own_text", ownTextSavedView{ID: id}); err != nil {
+func (rd readingPages) renderOwnTextSaved(w http.ResponseWriter, r *http.Request, id string) {
+	if err := rd.Render(w, r, "own_text", OwnTextSavedView{ID: id}); err != nil {
 		slog.WarnContext(r.Context(), "failed to render a saved text", "error", err)
 	}
 }

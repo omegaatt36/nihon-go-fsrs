@@ -3,7 +3,6 @@ package webapp
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -92,7 +91,7 @@ func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
 	inLesson := map[string]bool{}
 	for _, key := range c.Keys(lesson.Number, true, domain.CourseEntryKey) {
 		inLesson[key] = true
-		v.LessonWords = append(v.LessonWords, keyLabel(key))
+		v.LessonWords = append(v.LessonWords, domain.WordKeyLabel(key))
 	}
 	for _, e := range lesson.Examples {
 		if len(v.LessonExamples) == maxRolePlayExamples {
@@ -108,7 +107,7 @@ func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
 			return
 		}
 		known[key] = true
-		v.KnownWords = append(v.KnownWords, keyLabel(key))
+		v.KnownWords = append(v.KnownWords, domain.WordKeyLabel(key))
 	}
 	for _, key := range c.Keys(lesson.Number, false, domain.CourseEntryKey) {
 		add(key)
@@ -130,13 +129,4 @@ func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
 		add(key)
 	}
 	return v
-}
-
-// keyLabel writes a vocabulary key as 漢字(かな), or the kana alone.
-func keyLabel(key string) string {
-	spelling, reading, _ := strings.Cut(key, "\t")
-	if reading == "" || reading == spelling {
-		return spelling
-	}
-	return spelling + "(" + reading + ")"
 }

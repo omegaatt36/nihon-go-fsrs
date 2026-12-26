@@ -358,7 +358,7 @@ func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
 		if !ok {
 			return nil, false
 		}
-		out = append(out, keyLabel(key)+" = "+meaning)
+		out = append(out, domain.WordKeyLabel(key)+" = "+meaning)
 	}
 	return out, true
 }

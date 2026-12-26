@@ -67,6 +67,18 @@ func (d languageHost) FindWord(ctx context.Context, userID int64, key string) (d
 	return d.h.findWord(ctx, userID, key)
 }
 
+func (d languageHost) WordProgress(ctx context.Context, userID int64) (progress.Words, bool) {
+	return d.h.loadWordProgress(ctx, userID)
+}
+
+func (d languageHost) LocalTime(ctx context.Context, userID int64, now time.Time) time.Time {
+	return d.h.learnerLocalTime(ctx, userID, now)
+}
+
+func (d languageHost) FocusedSeries(ctx context.Context, userID int64) (course.Series, bool) {
+	return d.h.focusedSeries(ctx, userID)
+}
+
 func (d languageHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
 	return d.h.courseFilter(ctx, userID, scope, base)
 }

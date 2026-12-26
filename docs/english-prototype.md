@@ -61,8 +61,8 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   and Live grades Japanese words, so these stay off. Role-play scenes are
   shared with the Japanese app, and one of them is set at a Japanese language
   school.
-- English reading. The built-in passages and feeds are Japanese, so the app
-  offers no reading page and its daily plan has no shadowing step.
+- English reading and an English word list. The Japanese app brings its own pages
+  for both, so this one has neither, and its daily plan has no shadowing step.
 - Sign-in through Telegram, the bot, data packs, audio and assistant access.
 
 ## Flags

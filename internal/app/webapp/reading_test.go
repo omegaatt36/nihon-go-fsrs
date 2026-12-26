@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -39,9 +40,9 @@ func TestReadingUnknownSourceAndNoKey(t *testing.T) {
 		signIn(h, req, 0)
 		rec := httptest.NewRecorder()
 		if tc.method == "GET" {
-			h.handleReading(rec, req)
+			pageHandler(t, h, "GET reading")(rec, req)
 		} else {
-			h.handleReadingAsk(rec, req)
+			pageHandler(t, h, "POST reading/ask")(rec, req)
 		}
 		if rec.Code != tc.status {
 			t.Fatalf("%s: %d, %s", tc.path, rec.Code, rec.Body.String())
@@ -51,9 +52,7 @@ func TestReadingUnknownSourceAndNoKey(t *testing.T) {
 
 func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 	gemini := newFakeGemini(t, http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"private reasoning","thought":true},{"text":"這裡的「は」提示主題。"}]}}]}`)
-	h := newLiveTestHandler(t, true, "", gemini)
 	usage := newFakeAIUsage()
-	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIReading: 100})
 	feedData := `<rss><channel><item><title>日本</title><link>https://news.example.com/a</link><pubDate>2026-11-17T00:00:00Z</pubDate><description><![CDATA[<p>日本は秋です。紅葉がきれいです。</p>]]></description></item></channel></rss>`
 	// The source service uses fixed URLs; intercept its requests without opening a network port.
 	original := http.DefaultTransport
@@ -63,17 +62,27 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		return w.Result(), nil
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	h.reading = reading.New(reading.Source{
+	h, err := newHandler(japaneseParams(japanese.Options{ReadingSources: []reading.Source{{
 		ID:      "news",
 		Name:    "News",
 		URL:     "https://news.example.com/",
 		FeedURL: "https://news.example.com/rss.xml",
-	})
-	feed, err := h.reading.Load(t.Context(), "news")
+	}}}, Params{
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
+		AI:        testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIReading: 100}),
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	articleID := feed.Articles[0].ID
+	t.Cleanup(h.sessions.Close)
+	putSession(t, h.sessions, "test-session", 0)
+	list := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=news", nil)).Data
+	if len(list.Feed.Articles) == 0 {
+		t.Fatalf("news feed = %+v, want its article", list.Feed)
+	}
+	articleID := list.Feed.Articles[0].ID
 	var revision string
 	for _, detail := range []bool{false, true} {
 		path := "/ui/api/reading?source=news"
@@ -83,10 +92,10 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		signIn(h, req, 0)
 		rec := httptest.NewRecorder()
-		h.handleReading(rec, req)
+		pageHandler(t, h, "GET reading")(rec, req)
 		var view struct {
 			View string
-			Data readingView
+			Data japanese.ReadingView
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("reading page: %d %s (%v)", rec.Code, rec.Body.String(), err)
@@ -107,7 +116,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		signIn(h, req, 0)
 		rec := httptest.NewRecorder()
-		h.handleReadingAsk(rec, req)
+		pageHandler(t, h, "POST reading/ask")(rec, req)
 		return rec
 	}
 	body := url.Values{"source": {"news"}, "id": {articleID}, "revision": {revision}, "sentence": {"0"}, "question": {"這裡的は是什麼意思？"}, "context": {"forged content"}}
@@ -203,8 +212,8 @@ func TestReadingDefaultsToGradedPassages(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		signIn(h, req, 0)
 		rec := httptest.NewRecorder()
-		h.handleReading(rec, req)
-		var view struct{ Data readingView }
+		pageHandler(t, h, "GET reading")(rec, req)
+		var view struct{ Data japanese.ReadingView }
 		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s (%v)", path, rec.Code, rec.Body.String(), err)
 		}
@@ -223,7 +232,7 @@ func TestReadingDefaultsToGradedPassages(t *testing.T) {
 
 func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
 	h := newTestHandler(t)
-	feed, err := h.reading.Load(t.Context(), "n5")
+	feed, err := reading.New().Load(t.Context(), "n5")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,13 +262,13 @@ func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
 	})
 
 	t.Run("list view omits SentenceAudio", func(t *testing.T) {
-		list := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5", nil)).Data
+		list := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
 		if list.SentenceAudio != nil {
 			t.Errorf("SentenceAudio = %v, want nil on list view", list.SentenceAudio)
 		}
 	})
 
-	detail := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5&id="+article.ID, nil)).Data
+	detail := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+article.ID, nil)).Data
 	if len(detail.SentenceAudio) != len(article.Sentences) {
 		t.Fatalf("SentenceAudio len = %d, want %d", len(detail.SentenceAudio), len(article.Sentences))
 	}

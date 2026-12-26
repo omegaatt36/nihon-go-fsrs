@@ -9,6 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
 // Options are what the Japanese parts work on.
@@ -19,6 +20,10 @@ type Options struct {
 	// Mnemonics keeps the memory aids learners asked for; nil keeps none, so
 	// every visit has to ask again.
 	Mnemonics domain.WordMnemonicStore
+	// OwnTexts keeps the texts learners paste to read; nil turns that off.
+	OwnTexts domain.OwnTextStore
+	// ReadingSources are RSS feeds to read besides the built-in ones.
+	ReadingSources []reading.Source
 }
 
 // Parts returns what builds the Japanese parts of a web app.
@@ -37,11 +42,17 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 			newCounterDrill(h),
 			newKanjiDrill(h, quizzes.Kanji),
 		}
-		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), newGrammarListPage(h))
+		reader := reading.New(o.ReadingSources...)
+		texts := newReadingPages(h, reader, o.OwnTexts)
+		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h))
 		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}
-		return webpart.Parts{Drills: drills, Pages: pages, WordLevels: quizzes.WordLevels()}
+		return webpart.Parts{
+			Drills: drills, Pages: pages, WordLevels: quizzes.WordLevels(),
+			Dictionary: reader, Shadowing: texts.shadowRound, Readable: texts.readable,
+			Credits: []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
+		}
 	}
 }
 

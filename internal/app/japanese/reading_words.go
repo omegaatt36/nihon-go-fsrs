@@ -1,11 +1,10 @@
-package webapp
+package japanese
 
 import (
 	"cmp"
 	"context"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode"
@@ -20,7 +19,7 @@ import (
 // maxLookupRunes bounds one lookup to a long sentence; the reader only sends one sentence at a time.
 const maxLookupRunes = 400
 
-type readingWordView struct {
+type ReadingWordView struct {
 	Surface    string
 	Kanji      string
 	Kana       string
@@ -35,14 +34,14 @@ type readingWordView struct {
 	Count int `json:",omitempty"`
 }
 
-func newReadingWordView(word domain.Word, surface string, state readingWordState, english bool) readingWordView {
-	return readingWordView{
+func newReadingWordView(word domain.Word, surface string, state readingWordState, english bool) ReadingWordView {
+	return ReadingWordView{
 		Surface:    surface,
 		Kanji:      word.Kanji,
 		Kana:       word.Kana,
 		Summary:    wordSummary(word, english),
 		Level:      word.Level,
-		DetailHref: "/ui/browse/item?key=" + url.QueryEscape(word.ItemKey()),
+		DetailHref: wordHref(word.ItemKey()),
 		State:      state,
 	}
 }
@@ -55,32 +54,28 @@ const (
 	readingWordMet  readingWordState = "met"
 )
 
-type readingWordsView struct {
-	Words []readingWordView
+type ReadingWordsView struct {
+	Words []ReadingWordView
 }
 
-// handleReadingWords matches a sentence's content words to the word list
+// sentenceWords matches a sentence's content words to the word list
 // and the learner's textbooks.
 // It runs the local dictionary only; nothing leaves the server.
-func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
+func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, userID int64) {
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
 	if text == "" || utf8.RuneCountInString(text) > maxLookupRunes {
-		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Select a sentence of up to 400 characters.", "請選一句 400 字以內的句子。"))
+		webpart.RenderUserError(w, r, http.StatusBadRequest, webpart.LocaleText(r, "Select a sentence of up to 400 characters.", "請選一句 400 字以內的句子。"))
 		return
 	}
-	lemmas, err := h.reading.Lemmas(text)
+	lemmas, err := rd.reader.Lemmas(text)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to split reading sentence", "error", err)
-		renderUserError(w, r, http.StatusInternalServerError, localeText(r, "Could not analyze this sentence right now. Please try again later.", "目前無法分析這一句，請稍後重試。"))
+		webpart.RenderUserError(w, r, http.StatusInternalServerError, webpart.LocaleText(r, "Could not analyze this sentence right now. Please try again later.", "目前無法分析這一句，請稍後重試。"))
 		return
 	}
-	known, knownOK := h.loadWordProgress(r.Context(), userID)
-	view := readingWordsView{Words: []readingWordView{}}
-	index, seen := h.learnerIndex(r.Context(), userID), map[string]bool{}
+	known, knownOK := rd.WordProgress(r.Context(), userID)
+	view := ReadingWordsView{Words: []ReadingWordView{}}
+	index, seen := rd.learnerIndex(r.Context(), userID), map[string]bool{}
 	for _, lemma := range lemmas {
 		for _, word := range index.matches(lemma) {
 			key := word.ItemKey()
@@ -95,7 +90,7 @@ func (h *Handler) handleReadingWords(w http.ResponseWriter, r *http.Request) {
 			view.Words = append(view.Words, newReadingWordView(word, lemma.Surface, state, webpart.RequestLocale(r) == "en"))
 		}
 	}
-	if err := h.render(w, r, "reading_words", view); err != nil {
+	if err := rd.Render(w, r, "reading_words", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading words", "error", err)
 	}
 }
@@ -192,9 +187,13 @@ func (idx *readingCatalogIndex) homophones(lemma reading.Lemma) []domain.Word {
 // only the learner's textbooks have.
 type learnerIndex []*readingCatalogIndex
 
-func (h *Handler) learnerIndex(ctx context.Context, userID int64) learnerIndex {
-	index := learnerIndex{h.readingIdx}
-	if own := h.ownWords(ctx, userID); len(own) > 0 {
+func (rd readingPages) learnerIndex(ctx context.Context, userID int64) learnerIndex {
+	index := learnerIndex{rd.index}
+	own, err := rd.OwnWords(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load a learner's own words", "error", err)
+	}
+	if len(own) > 0 {
 		index = append(index, newReadingCatalogIndex(own))
 	}
 	return index
@@ -240,11 +239,4 @@ func isKanaOnly(s string) bool {
 		}
 	}
 	return true
-}
-
-func wordSummary(w domain.Word, english bool) string {
-	if gloss := w.Gloss(english); gloss != "" {
-		return gloss
-	}
-	return w.English
 }

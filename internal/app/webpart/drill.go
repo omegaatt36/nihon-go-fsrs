@@ -1,15 +1,18 @@
-// Package webpart is what a study language builds its own parts on: the drills and pages
-// the shared web app serves, and what the web app lends them. It keeps the
-// language's code out of the web app and lets neither import the other.
+// Package webpart is what a study language builds its own parts on: the
+// drills and pages the shared web app serves, and what the web app lends them.
+// It keeps the language's code out of the web app and lets neither import the
+// other.
 package webpart
 
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // Parts are what a study language adds to the shared web app.
@@ -21,6 +24,53 @@ type Parts struct {
 	// WordLevels holds the word list's item keys by JLPT level; empty leaves
 	// out the pages that count progress through a level.
 	WordLevels map[domain.WordSet][]string
+	// Dictionary reads the language's text; nil shows sentences without
+	// readings and leaves pronunciation unscored.
+	Dictionary Dictionary
+	// Credits name what the parts are built on, and Feeds the remote sources
+	// the pages read from, for the about page.
+	Credits []Credit
+	Feeds   []Credit
+	// Shadowing plans the day's shadowing step; nil leaves it out of the day.
+	// done holds the item keys of the sentences shadowed since the day began.
+	Shadowing func(ctx context.Context, userID int64, now time.Time, done map[string]bool) ShadowRound
+	// Readable lists the built-in texts the learner can read with the words
+	// they know, easiest first, for the home page; nil lists none.
+	Readable func(ctx context.Context, userID int64, known progress.Words) []ReadablePassage
+}
+
+// Dictionary tells how the language's text is read.
+type Dictionary interface {
+	// Ruby splits text into words with their readings.
+	Ruby(text string) ([]domain.RubySegment, error)
+	// Reading is text as it sounds; false when a word's reading is unknown.
+	Reading(text string) (string, bool, error)
+}
+
+// Credit names one piece of software or content the app is built on.
+type Credit struct {
+	Name    string
+	URL     string
+	License string
+}
+
+// ShadowRound is what is left of the day's shadowing step. Article is empty once
+// the step is done or when there is nothing to shadow.
+type ShadowRound struct {
+	// ShadowSource is the reading source of Article: the focused textbook's
+	// example sentences when they have clips, otherwise the built-in passages.
+	ShadowSource string
+	Article      string
+	Title        string
+	Sentences    []int
+}
+
+// ReadablePassage is a built-in text the learner can read now.
+type ReadablePassage struct {
+	ID    string
+	Title string
+	// Pct is the share of its words the learner knows.
+	Pct int
 }
 
 // Page is one screen. The browser app opens it at /ui/<Name> and loads it from

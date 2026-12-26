@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -29,11 +30,11 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
 
 	day := getHome(t, h).Day
-	if day == nil || day.ShadowSource != courseShadowSource || len(day.Sentences) != 1 {
+	if day == nil || day.ShadowSource != "course" || len(day.Sentences) != 1 {
 		t.Fatalf("day = %+v, want one textbook sentence to shadow", day)
 	}
 
-	view := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/reading?source=course&shadow=daily", nil)).Data
+	view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/reading?source=course&shadow=daily", nil)).Data
 	a := view.Article
 	if a == nil || a.ID != day.Article || len(a.Sentences) != 1 || a.Translations[0] != "我是學生。" {
 		t.Fatalf("article = %+v, want lesson 1's sentence that has a clip", a)
@@ -47,12 +48,12 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	if !slices.ContainsFunc(a.Sentences[0], func(s domain.RubySegment) bool { return s.Reading != "" }) {
 		t.Errorf("sentence = %+v, want furigana", a.Sentences[0])
 	}
-	if view.AIAllowed || !slices.ContainsFunc(view.Sources, func(s reading.Source) bool { return s.ID == courseShadowSource }) {
+	if view.AIAllowed || !slices.ContainsFunc(view.Sources, func(s reading.Source) bool { return s.ID == "course" }) {
 		t.Errorf("AIAllowed = %v, sources = %+v; want no tutor and the textbook listed", view.AIAllowed, view.Sources)
 	}
 
 	form := url.Values{"article": {a.ID}, "revision": {a.Revision}, "rating": {"good"}, "attempt": {"attempt-good"}, "sentence": {"0"}}
-	serve(t, h.handleShadow, "/ui/api/reading/shadow", form)
+	serve(t, pageHandler(t, h, "POST reading/shadow"), "/ui/api/reading/shadow", form)
 	if _, found, err := store.Get(t.Context(), 0, domain.ItemShadow, "repeat", shadowKey(*a, 0)); err != nil || !found {
 		t.Fatalf("textbook shadow card found = %v, err = %v", found, err)
 	}
@@ -81,12 +82,12 @@ func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
 	})
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
 	ctx := t.Context()
-	n5, err := h.reading.Load(ctx, "n5")
+	n5, err := reading.New().Load(ctx, "n5")
 	if err != nil {
 		t.Fatal(err)
 	}
-	course, ok := h.courseShadowFeed(ctx, 0)
-	if !ok || len(course.Articles) == 0 {
+	course := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=course", nil)).Data.Feed
+	if len(course.Articles) == 0 {
 		t.Fatal("textbook has no sentence to shadow")
 	}
 	shadow := func(key, picked string, at time.Time) {
@@ -104,9 +105,9 @@ func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
 		due  string
 		want string
 	}{
-		{name: "nothing due opens the textbook", want: courseShadowSource},
+		{name: "nothing due opens the textbook", want: "course"},
 		{name: "an N5 sentence due opens the N5 passages", due: shadowKey(n5.Articles[0], 0), want: "n5"},
-		{name: "a textbook sentence due opens the textbook first", due: shadowKey(course.Articles[0], 0), want: courseShadowSource},
+		{name: "a textbook sentence due opens the textbook first", due: shadowKey(course.Articles[0], 0), want: "course"},
 	}
 	for _, step := range steps {
 		if step.due != "" {

@@ -1,8 +1,11 @@
 package webapp
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
@@ -15,8 +18,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
 // Handler implements the Mini App HTTP routes.
@@ -52,8 +55,6 @@ type Handler struct {
 	missions     MissionHistory
 	courses      course.Store
 	corrections  domain.CorrectionStore
-	// ownTexts keeps the texts learners paste to read; nil leaves them out.
-	ownTexts domain.OwnTextStore
 	// cardSuggestions keeps the cards AI assistants suggest; nil unless
 	// corrections is set too, as an added suggestion becomes a correction.
 	cardSuggestions domain.CardSuggestionStore
@@ -78,14 +79,12 @@ type Handler struct {
 	drills     map[study.ItemKind]webpart.Drill
 	drillKinds []study.ItemKind
 	drillViews []offeredDrillView
-	reading    *reading.Reader
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
 	packAttribution      string
 	audioPackFiles       []string
 	audioPackAttribution string
 	audioPackClips       int
-	readingIdx           *readingCatalogIndex
 
 	guestLimit *ratelimit.Limiter
 	codeLimit  *ratelimit.Limiter
@@ -95,8 +94,14 @@ type Handler struct {
 	// wordLevels holds the word list's keys by JLPT level, for the pages that
 	// count progress through one; empty without a word list.
 	wordLevels map[domain.WordSet][]string
-	// pages are the study language's own.
-	pages []webpart.Page
+	// pages and the fields below are the study language's own; see
+	// webpart.Parts.
+	pages      []webpart.Page
+	dictionary webpart.Dictionary
+	credits    []webpart.Credit
+	feeds      []webpart.Credit
+	shadowing  func(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound
+	readable   func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
 }
 
 // Params wires the Handler dependencies. Sessions and at least one drill are
@@ -158,8 +163,6 @@ type Params struct {
 	// Corrections keeps the role-play corrections learners save for the
 	// sentence drill; nil keeps none.
 	Corrections domain.CorrectionStore
-	// OwnTexts keeps the texts learners paste to read; nil turns that off.
-	OwnTexts domain.OwnTextStore
 	// CardSuggestions keeps the sentence cards AI assistants suggest until
 	// the learner adds or dismisses them; nil, or nil Corrections, lets no
 	// assistant suggest cards.
@@ -188,8 +191,6 @@ type Params struct {
 	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
 	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
 	Catalog *domain.Catalog
-	// ReadingSources appends optional RSS reading sources to the built-in ones.
-	ReadingSources []reading.Source
 	// DataPackFiles and DataPackAttribution describe the loaded data pack for
 	// the about page; both are empty when the app runs on built-in content.
 	DataPackFiles       []string
@@ -282,20 +283,17 @@ func newHandler(p Params) (*Handler, error) {
 		liveReviews:          p.LiveReviews,
 		courses:              p.Courses,
 		corrections:          p.Corrections,
-		ownTexts:             p.OwnTexts,
 		lessonChecks:         p.LessonChecks,
 		mistakes:             p.Mistakes,
 		milestones:           p.Milestones,
 		accessTokens:         p.AccessTokens,
 		catalog:              cat,
 		language:             language,
-		reading:              newReader(language, p.ReadingSources),
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,
 		audioPackFiles:       p.AudioPackFiles,
 		audioPackAttribution: p.AudioPackAttribution,
 		audioPackClips:       p.AudioPackClips,
-		readingIdx:           newReadingCatalogIndex(cat.Words),
 		codeLimit:            ratelimit.New(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
 		guestLimit:           ratelimit.New(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),
@@ -305,7 +303,9 @@ func newHandler(p Params) (*Handler, error) {
 	if p.LanguageParts != nil {
 		parts = p.LanguageParts(languageHost{h})
 	}
-	h.wordLevels, h.pages = parts.WordLevels, parts.Pages
+	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
+	h.shadowing, h.readable = parts.Shadowing, parts.Readable
+	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
@@ -381,13 +381,4 @@ func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte("ok"))
-}
-
-// newReader offers the built-in Japanese reading only to a Japanese app, so
-// another study language's daily plan and reading page never show it.
-func newReader(language domain.StudyLanguage, extra []reading.Source) *reading.Reader {
-	if language.Target != domain.Japanese.Target {
-		return reading.NewFeeds(extra...)
-	}
-	return reading.New(extra...)
 }

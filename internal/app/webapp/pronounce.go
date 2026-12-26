@@ -68,8 +68,10 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 	view := pronounceView{Text: text}
 	if reading, known := domain.NormalizeKana(kana); kana != "" && known && reading != "" {
 		view.Expected, view.Scored = reading, true
-	} else if reading, known, err := h.reading.Reading(text); err == nil && known {
-		view.Expected, view.Scored = reading, true
+	} else if h.dictionary != nil {
+		if reading, known, err := h.dictionary.Reading(text); err == nil && known {
+			view.Expected, view.Scored = reading, true
+		}
 	}
 	var parsed struct {
 		Heard string `json:"heard"`

@@ -2,6 +2,7 @@ package webpart
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +25,16 @@ func RenderUserError(w http.ResponseWriter, _ *http.Request, status int, msg str
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": msg, "user_facing": true})
+}
+
+// RenderAnswerConflict answers an attempt already saved with another answer;
+// false for any other error, which it leaves to the caller.
+func RenderAnswerConflict(w http.ResponseWriter, r *http.Request, err error) bool {
+	if !errors.Is(err, study.ErrAnswerConflict) {
+		return false
+	}
+	RenderUserError(w, r, http.StatusConflict, LocaleText(r, "A different answer was already saved for this attempt.", "這次作答已儲存另一個答案。"))
+	return true
 }
 
 // RequestLocale is the learner language the page is shown in.

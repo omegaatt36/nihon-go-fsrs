@@ -62,14 +62,14 @@ type homeView struct {
 	LiveAvailable bool
 	// RolePlayAvailable gates the scene practice entry the same way.
 	RolePlayAvailable bool
-	// ReadingAvailable gates the reading entry: an app for another study
-	// language has no reading sources.
+	// ReadingAvailable gates the reading entry: only some study languages come
+	// with reading pages.
 	ReadingAvailable bool
 	// WordListAvailable gates the word list entry: only some study languages
 	// come with one.
 	WordListAvailable bool
 	// Readable lists the built-in passages the learner can read now.
-	Readable []readablePassageView `json:",omitempty"`
+	Readable []webpart.ReadablePassage `json:",omitempty"`
 	// Resting counts the cards out of the queue after too many missed days.
 	Resting int `json:",omitempty"`
 	// CoursesAvailable gates the 我的課本 entry.
@@ -171,6 +171,10 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	progress, progressOK := h.loadWordProgress(r.Context(), userID)
 	path := h.wordPath(progress, progressOK, newLimit)
 	tracks, defaultTrack := h.homeTracks(r.Context(), userID, progress, progressOK, path, newLimit, day)
+	var readable []webpart.ReadablePassage
+	if h.readable != nil {
+		readable = h.readable(r.Context(), userID, progress)
+	}
 	if err := h.render(w, r, "home", homeView{
 		Day:                day,
 		Plan:               plan,
@@ -189,9 +193,9 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		AgentsConfigured:   h.accessTokens != nil,
 		LiveAvailable:      h.aiAvailable(r.Context(), userID, domain.AILive),
 		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, domain.AIRolePlay),
-		ReadingAvailable:   len(h.reading.Sources()) > 0,
+		ReadingAvailable:   h.hasPage("reading"),
 		WordListAvailable:  h.hasPage("browse"),
-		Readable:           h.readablePassages(r.Context(), userID, progress),
+		Readable:           readable,
 		Resting:            len(h.restingCards(r, userID, h.reviewKinds(), now)),
 		CoursesAvailable:   h.courses != nil,
 		MockAvailable:      h.hasPage("mock"),

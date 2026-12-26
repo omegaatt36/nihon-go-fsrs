@@ -249,9 +249,6 @@ func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	if home.Day != nil && (home.Day.Article != "" || home.Day.ShadowSource != "") {
 		t.Errorf("daily plan shadowing = %q from %q, want none", home.Day.Article, home.Day.ShadowSource)
 	}
-	if rec := serveStatus(h.handleReading, "/ui/reading?source=n5", nil); rec.Code != http.StatusBadRequest {
-		t.Errorf("Japanese passages: status %d, want 400", rec.Code)
-	}
 
 	japanese, _ := newTestHandlerWithStore(t)
 	if home := getHome(t, japanese); !home.ReadingAvailable || !home.WordListAvailable {

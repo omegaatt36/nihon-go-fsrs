@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
 func TestLearningDay(t *testing.T) {
@@ -15,7 +17,7 @@ func TestLearningDay(t *testing.T) {
 	ctx := t.Context()
 	now := time.Date(2026, 1, 1, 0, 5, 0, 0, time.FixedZone("local", 8*3600))
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
-	feed, err := h.reading.Load(ctx, "n5")
+	feed, err := reading.New().Load(ctx, "n5")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +48,7 @@ func TestHomeOffersDailyReading(t *testing.T) {
 	if day == nil || day.Article == "" {
 		t.Fatalf("missing plan: %+v", day)
 	}
-	data := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=n5&shadow=daily", nil)).Data
+	data := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&shadow=daily", nil)).Data
 	if data.Article == nil || data.Article.ID != day.Article || len(data.DailyShadow) != 3 {
 		t.Fatalf("unexpected daily queue: %v", data.DailyShadow)
 	}
@@ -54,7 +56,7 @@ func TestHomeOffersDailyReading(t *testing.T) {
 
 func TestHomeCountsShadowingApartFromReviews(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	feed, err := h.reading.Load(t.Context(), "n5")
+	feed, err := reading.New().Load(t.Context(), "n5")
 	if err != nil {
 		t.Fatal(err)
 	}

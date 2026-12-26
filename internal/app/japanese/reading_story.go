@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
@@ -58,15 +59,15 @@ type storyOffer struct {
 	Needed int
 }
 
-func (h *Handler) canWriteStories(r *http.Request, userID int64) bool {
-	return h.keepsOwnTexts(userID) && h.tutor(r).Story != "" && h.aiAvailable(r.Context(), userID, domain.AIStory)
+func (rd readingPages) canWriteStories(r *http.Request, userID int64) bool {
+	return rd.keepsOwnTexts(userID) && rd.Tutor(r).Story != "" && rd.AIAvailable(r.Context(), userID, domain.AIStory)
 }
 
-func (h *Handler) storyOffer(r *http.Request, userID int64) *storyOffer {
-	if !h.canWriteStories(r, userID) {
+func (rd readingPages) storyOffer(r *http.Request, userID int64) *storyOffer {
+	if !rd.canWriteStories(r, userID) {
 		return nil
 	}
-	p, ok := h.loadWordProgress(r.Context(), userID)
+	p, ok := rd.WordProgress(r.Context(), userID)
 	if !ok {
 		return nil
 	}
@@ -87,32 +88,28 @@ func masteredKeys(p progress.Words) []string {
 	return keys
 }
 
-// handleStory has the AI write a short text from the words the learner knows
-// and keeps it with their own texts.
-func (h *Handler) handleStory(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
+// story has the AI write a short text from the words the learner knows and
+// keeps it with their own texts.
+func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !rd.canWriteStories(r, userID) {
+		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI texts require Gemini to be configured and an allowlisted account.", "AI 短文需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
-	if !h.canWriteStories(r, userID) {
-		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI texts require Gemini to be configured and an allowlisted account.", "AI 短文需要設定 Gemini，並以允許的帳號登入。"))
-		return
-	}
-	p, ok := h.loadWordProgress(r.Context(), userID)
+	p, ok := rd.WordProgress(r.Context(), userID)
 	if !ok {
-		renderError(w, r, http.StatusServiceUnavailable, "word progress is unavailable")
+		webpart.RenderError(w, r, http.StatusServiceUnavailable, "word progress is unavailable")
 		return
 	}
 	keys := masteredKeys(p)
 	if len(keys) < storyMinWords {
-		renderUserError(w, r, http.StatusConflict, fmt.Sprintf(localeText(r,
+		webpart.RenderUserError(w, r, http.StatusConflict, fmt.Sprintf(webpart.LocaleText(r,
 			"Master %d words first, and the AI can write from them.", "先練熟 %d 個字，AI 才有字可以寫。"), storyMinWords))
 		return
 	}
-	kept, err := h.ownTexts.OwnTexts(r.Context(), userID)
+	kept, err := rd.ownTexts.OwnTexts(r.Context(), userID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load own texts", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	// Before the request, or a full list would cost the learner one of the day's uses.
@@ -120,12 +117,12 @@ func (h *Handler) handleStory(w http.ResponseWriter, r *http.Request) {
 		renderOwnTextsFull(w, r)
 		return
 	}
-	story, err := h.writeStory(r, userID, p, storyWords(keys))
+	story, err := rd.writeStory(r, userID, p, storyWords(keys))
 	if err != nil {
-		h.renderAIError(w, r, domain.AIStory, err)
+		rd.RenderAIError(w, r, domain.AIStory, err)
 		return
 	}
-	h.saveOwnText(w, r, userID, story)
+	rd.saveOwnText(w, r, userID, story)
 }
 
 // storyWords samples the words to build on, spelled as the prompt says.
@@ -133,7 +130,7 @@ func storyWords(keys []string) []string {
 	rand.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
 	words := make([]string, 0, min(len(keys), maxStoryWords))
 	for _, key := range keys[:min(len(keys), maxStoryWords)] {
-		words = append(words, keyLabel(key))
+		words = append(words, domain.WordKeyLabel(key))
 	}
 	return words
 }
@@ -141,11 +138,11 @@ func storyWords(keys []string) []string {
 // writeStory asks for a draft and checks it against the learner's words, as
 // the reading list measures any text. A draft that is too hard gets one second
 // try that names the words to avoid; the easier of the two is kept.
-func (h *Handler) writeStory(r *http.Request, userID int64, p progress.Words, words []string) (domain.OwnText, error) {
+func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Words, words []string) (domain.OwnText, error) {
 	ctx, cancel := context.WithTimeout(r.Context(), storyTimeout)
 	defer cancel()
-	instruction := h.tutor(r).Story
-	index := h.learnerIndex(ctx, userID)
+	instruction := rd.Tutor(r).Story
+	index := rd.learnerIndex(ctx, userID)
 	draft := func(avoid []string) (domain.OwnText, articleWords, error) {
 		prompt, err := json.Marshal(struct {
 			Words []string
@@ -155,14 +152,13 @@ func (h *Handler) writeStory(r *http.Request, userID int64, p progress.Words, wo
 			return domain.OwnText{}, articleWords{}, fmt.Errorf("encode story words: %w", err)
 		}
 		var story domain.OwnText
-		call := ai.Call{UserID: userID, Now: h.learnerNow(r, userID, time.Now())}
-		if err := h.ai.Ask(ctx, call, domain.AIStory, ai.Prompt{Instruction: instruction, Text: string(prompt), Schema: storySchema}, func(answer string) (err error) {
+		if err := rd.AskAI(ctx, userID, domain.AIStory, ai.Prompt{Instruction: instruction, Text: string(prompt), Schema: storySchema}, func(answer string) (err error) {
 			story, err = parseStory(answer, time.Now())
 			return err
 		}); err != nil {
 			return domain.OwnText{}, articleWords{}, err
 		}
-		known, err := h.articleKnownWords(ownArticle(story), index, p)
+		known, err := rd.articleKnownWords(ownArticle(story), index, p)
 		if err != nil {
 			return domain.OwnText{}, articleWords{}, fmt.Errorf("measure a story: %w", err)
 		}

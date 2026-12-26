@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -54,7 +55,7 @@ func TestAboutDescribesTheRunningContent(t *testing.T) {
 			if got.Words != len(h.catalog.Words) || got.Kanji != len(h.catalog.Kanji) {
 				t.Errorf("counts = %d words %d kanji, want %d %d", got.Words, got.Kanji, len(h.catalog.Words), len(h.catalog.Kanji))
 			}
-			if !slices.Equal(got.Credits, builtinCredits) {
+			if n := len(got.Credits); n != len(builtinCredits)+1 || !slices.Equal(got.Credits[:n-1], builtinCredits) || !strings.HasPrefix(got.Credits[n-1].Name, "Kagome") {
 				t.Errorf("credits = %+v", got.Credits)
 			}
 			for _, feed := range got.Reading {

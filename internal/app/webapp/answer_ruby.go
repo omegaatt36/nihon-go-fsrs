@@ -8,11 +8,14 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// sentenceRuby gives a correct Japanese sentence the dictionary readings of
-// its kanji words; nil when it has none or the dictionary fails to load, so
-// the sentence shows plainly.
+// sentenceRuby gives a correct sentence the dictionary readings of its words;
+// nil when it has none, the study language has no dictionary or it fails to
+// load, so the sentence shows plainly.
 func (h *Handler) sentenceRuby(ctx context.Context, text string) []domain.RubySegment {
-	segs, err := h.reading.Ruby(text)
+	if h.dictionary == nil {
+		return nil
+	}
+	segs, err := h.dictionary.Ruby(text)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to add readings to an answer", "error", err)
 		return nil

@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"context"
@@ -6,11 +6,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -26,8 +24,8 @@ const courseArticlePrefix = "course-"
 // shadowing articles, one per lesson, each holding the lesson's example
 // sentences that have a clip; a sentence without one has nothing to shadow.
 // ok is false when the home focus is not a textbook.
-func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.Feed, bool) {
-	series, ok := h.focusedSeries(ctx, userID)
+func (rd readingPages) courseShadowFeed(ctx context.Context, userID int64) (reading.Feed, bool) {
+	series, ok := rd.FocusedSeries(ctx, userID)
 	if !ok {
 		return reading.Feed{}, false
 	}
@@ -41,7 +39,7 @@ func (h *Handler) courseShadowFeed(ctx context.Context, userID int64) (reading.F
 			Minutes: 1,
 		}
 		for _, ex := range r.Lesson.Examples {
-			if h.catalog.ExampleAudio(ex.Target) == "" {
+			if rd.Catalog().ExampleAudio(ex.Target) == "" {
 				continue
 			}
 			a.Sentences = append(a.Sentences, []domain.RubySegment{{Text: ex.Target}})
@@ -76,11 +74,11 @@ func articleRevision(a reading.Article) string {
 
 // withRuby gives a textbook article's sentences their dictionary readings,
 // keeping a sentence plain when the dictionary fails.
-func (h *Handler) withRuby(ctx context.Context, a reading.Article) reading.Article {
+func (rd readingPages) withRuby(ctx context.Context, a reading.Article) reading.Article {
 	sentences := make([][]domain.RubySegment, len(a.Sentences))
 	for i, sentence := range a.Sentences {
 		sentences[i] = sentence
-		if segs := h.sentenceRuby(ctx, domain.PlainSegments(sentence)); segs != nil {
+		if segs := rd.SentenceRuby(ctx, domain.PlainSegments(sentence)); segs != nil {
 			sentences[i] = segs
 		}
 	}
@@ -89,21 +87,14 @@ func (h *Handler) withRuby(ctx context.Context, a reading.Article) reading.Artic
 }
 
 // shadowFeed loads the reading feed a shadowing article belongs to.
-func (h *Handler) shadowFeed(ctx context.Context, userID int64, articleID string) (reading.Feed, error) {
+func (rd readingPages) shadowFeed(ctx context.Context, userID int64, articleID string) (reading.Feed, error) {
 	if strings.HasPrefix(articleID, courseArticlePrefix) {
-		feed, _ := h.courseShadowFeed(ctx, userID)
+		feed, _ := rd.courseShadowFeed(ctx, userID)
 		return feed, nil
 	}
-	feed, err := h.reading.Load(ctx, "n5")
+	feed, err := rd.reader.Load(ctx, "n5")
 	if err != nil {
 		return reading.Feed{}, fmt.Errorf("load n5 reading feed: %w", err)
 	}
 	return feed, nil
-}
-
-// liveMissions ranks the speaking missions, preferring the words of the
-// lessons the focused textbook has reached.
-func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
-	scope, _ := h.textbookScope(ctx, userID)
-	return h.digester.MissionsFor(ctx, userID, now, scope.Words)
 }

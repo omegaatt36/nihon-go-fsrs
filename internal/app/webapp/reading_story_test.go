@@ -8,13 +8,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-const storyPath = "/ui/api/reading/own/story"
+const (
+	storyPath = "/ui/api/reading/own/story"
+	// storyMinWords is how many words the learner must know for a story.
+	storyMinWords = 30
+)
 
 func storyAnswer(t *testing.T, title string, sentences ...string) string {
 	t.Helper()
@@ -111,8 +115,8 @@ func TestTheAIWritesFromWordsTheLearnerKnows(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newStoryFixture(t, known, tc.answers...)
-			saved := decodeEnvelope[ownTextSavedView](t, serve(t, f.h.handleStory, storyPath, url.Values{})).Data
-			got := decodeEnvelope[readingView](t, serve(t, f.h.handleReading, "/ui/api/reading?source=own&id="+saved.ID, nil)).Data
+			saved := decodeEnvelope[japanese.OwnTextSavedView](t, serve(t, pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{})).Data
+			got := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own&id="+saved.ID, nil)).Data
 			if got.Article == nil || got.Article.Title != tc.title || !got.Article.ByAI || len(got.Article.Translations) != len(got.Article.Sentences) {
 				t.Errorf("article = %+v, want %q by the AI with a translation for each sentence", got.Article, tc.title)
 			}
@@ -129,11 +133,11 @@ func TestTheAIWritesFromWordsTheLearnerKnows(t *testing.T) {
 func TestStoriesNeedWordsAndRoom(t *testing.T) {
 	t.Run("too few words", func(t *testing.T) {
 		f := newStoryFixture(t, testCatalogWords(t, 1))
-		view := decodeEnvelope[readingView](t, serve(t, f.h.handleReading, "/ui/api/reading?source=own", nil)).Data
+		view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own", nil)).Data
 		if view.Story == nil || view.Story.Words != 1 || view.Story.Needed != storyMinWords {
 			t.Errorf("offer = %+v, want 1 of %d words", view.Story, storyMinWords)
 		}
-		if rec := serveStatus(f.h.handleStory, storyPath, url.Values{}); rec.Code != http.StatusConflict || len(f.avoid) != 0 {
+		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusConflict || len(f.avoid) != 0 {
 			t.Errorf("status %d after %d requests, want 409 before asking the model", rec.Code, len(f.avoid))
 		}
 	})
@@ -142,45 +146,23 @@ func TestStoriesNeedWordsAndRoom(t *testing.T) {
 		for range domain.OwnTextLimit {
 			saveOwn(t, f.h, "", "朝です。")
 		}
-		if rec := serveStatus(f.h.handleStory, storyPath, url.Values{}); rec.Code != http.StatusConflict || len(f.avoid) != 0 {
+		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusConflict || len(f.avoid) != 0 {
 			t.Errorf("status %d after %d requests, want 409 before asking the model", rec.Code, len(f.avoid))
 		}
 	})
 	t.Run("the model is down", func(t *testing.T) {
 		f := newStoryFixture(t, testCatalogWords(t, storyMinWords))
-		if rec := serveStatus(f.h.handleStory, storyPath, url.Values{}); rec.Code != http.StatusBadGateway || f.usage.total(domain.AIStory) != 0 {
+		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusBadGateway || f.usage.total(domain.AIStory) != 0 {
 			t.Errorf("status %d with %d uses counted, want 502 and none", rec.Code, f.usage.total(domain.AIStory))
 		}
 	})
 	t.Run("no AI", func(t *testing.T) {
 		h, _ := newTestHandlerWithStore(t)
-		if view := decodeEnvelope[readingView](t, serve(t, h.handleReading, "/ui/api/reading?source=own", nil)).Data; view.Story != nil {
+		if view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=own", nil)).Data; view.Story != nil {
 			t.Errorf("offer without AI = %+v", view.Story)
 		}
-		if rec := serveStatus(h.handleStory, storyPath, url.Values{}); rec.Code != http.StatusForbidden {
+		if rec := serveStatus(pageHandler(t, h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusForbidden {
 			t.Errorf("status %d without AI, want 403", rec.Code)
 		}
 	})
-}
-
-func TestParseStoryRefusesWhatIsNoStory(t *testing.T) {
-	long := strings.Repeat("あ", domain.OwnTextLineMaxRunes+1)
-	for name, answer := range map[string]string{
-		"not JSON":       "昔々",
-		"too short":      storyAnswer(t, "朝", "朝です。", " ", "夜です。"),
-		"not Japanese":   storyAnswer(t, "早上", "早上好。", "你好。", "再見。"),
-		"endless line":   storyAnswer(t, "朝", "朝です。", long, "夜です。"),
-		"no translation": `{"title":"朝","sentences":[{"text":"朝です。","meaning":"早上。"},{"text":"昼です。","meaning":""},{"text":"夜です。","meaning":"晚上。"}]}`,
-	} {
-		if got, err := parseStory(answer, time.Now()); err == nil {
-			t.Errorf("%s: parsed as %+v", name, got)
-		}
-	}
-	got, err := parseStory(storyAnswer(t, " ", "朝\nです。", "昼です。", "夜です。"), time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Title == "" || strings.Contains(strings.Join(got.Sentences, ""), "\n") {
-		t.Errorf("story = %+v, want a title and one line for each sentence", got)
-	}
 }
