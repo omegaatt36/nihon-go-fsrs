@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
-	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -279,6 +280,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("sqlite: set busy_timeout: %w", err)
 	}
+	if _, _, err := inspectDatabase(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if path != ":memory:" {
 		if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL;"); err != nil {
 			db.Close()
@@ -300,41 +305,50 @@ func (s *Store) Close() error {
 // migrate applies steps beyond the current PRAGMA user_version, each in a
 // transaction that also bumps user_version, so a crash cannot desync them.
 func migrate(ctx context.Context, db *sql.DB) error {
-	var version int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return fmt.Errorf("sqlite: read user_version: %w", err)
+	version, fresh, err := inspectDatabase(ctx, db)
+	if err != nil {
+		return err
 	}
-
-	if version == 0 {
-		fresh, err := isFreshDatabase(ctx, db)
-		if err != nil {
-			return err
-		}
-		if fresh {
-			return applyCurrentSchema(ctx, db)
-		}
+	if fresh {
+		return applyCurrentSchema(ctx, db)
 	}
-
 	for i := version; i < len(migrations); i++ {
+		start := time.Now()
 		if err := applyMigration(ctx, db, i); err != nil {
 			return err
 		}
+		slog.InfoContext(ctx, "sqlite migration committed", "from", i, "to", i+1, "elapsed", time.Since(start))
 	}
 	return nil
 }
 
-// isFreshDatabase tells a new file from a legacy deployed database. Both
-// read PRAGMA user_version 0, but only a new file can take the fast path.
-func isFreshDatabase(ctx context.Context, db *sql.DB) (bool, error) {
-	var name string
-	err := db.QueryRowContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'progress'").Scan(&name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return true, nil
+// Check the legacy progress columns before enabling WAL on a user-supplied file.
+func inspectDatabase(ctx context.Context, db *sql.DB) (version int, fresh bool, err error) {
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return 0, false, fmt.Errorf("sqlite: read user_version: %w", err)
 	}
-	if err != nil {
-		return false, fmt.Errorf("sqlite: check for existing progress table: %w", err)
+	if version < 0 || version > len(migrations) {
+		return 0, false, fmt.Errorf("sqlite: unsupported schema version %d (supported 0..%d), use a compatible binary or restore a backup", version, len(migrations))
 	}
-	return false, nil
+	if version == 0 {
+		if err := db.QueryRowContext(ctx, "SELECT NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*')").Scan(&fresh); err != nil {
+			return 0, false, fmt.Errorf("sqlite: inspect schema: %w", err)
+		}
+		if fresh {
+			return 0, true, nil
+		}
+	}
+	var known bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='progress')
+        AND (SELECT count(*) FROM pragma_table_info('progress') WHERE name IN
+        ('user_id','item_kind','item_key','due_at','correct','wrong','last_seen')) = 7
+        AND EXISTS(SELECT 1 FROM pragma_table_info('progress') WHERE name = CASE WHEN ? < 8 THEN 'box' ELSE 'stability' END)`, version).Scan(&known); err != nil {
+		return 0, false, fmt.Errorf("sqlite: inspect progress: %w", err)
+	}
+	if !known {
+		return 0, false, fmt.Errorf("sqlite: unrecognized database, check the configured path")
+	}
+	return version, false, nil
 }
 
 // applyCurrentSchema creates the final table shape and sets user_version to
@@ -361,19 +375,19 @@ func applyCurrentSchema(ctx context.Context, db *sql.DB) error {
 func applyMigration(ctx context.Context, db *sql.DB, i int) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("sqlite: begin migration %d: %w", i, err)
+		return fmt.Errorf("sqlite: begin migration %d: %w", i+1, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
-		return fmt.Errorf("sqlite: apply migration %d: %w", i, err)
+		return fmt.Errorf("sqlite: apply migration %d: %w", i+1, err)
 	}
 	// PRAGMA user_version rejects bound parameters, and i+1 is never user input.
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
 		return fmt.Errorf("sqlite: bump user_version to %d: %w", i+1, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("sqlite: commit migration %d: %w", i, err)
+		return fmt.Errorf("sqlite: commit migration %d: %w", i+1, err)
 	}
 	return nil
 }

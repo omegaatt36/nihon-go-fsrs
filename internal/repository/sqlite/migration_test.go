@@ -251,3 +251,51 @@ func TestReleasedMigrationsNeverChange(t *testing.T) {
 		t.Errorf("%d migrations are recorded and %d are left; never remove one", len(hashes), len(migrations))
 	}
 }
+
+func TestRejectUnknownDatabase(t *testing.T) {
+	for _, v := range []int{-1, 0, 1, len(migrations) + 1} {
+		t.Run(fmt.Sprint(v), func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "unknown.db")
+			seedLegacyDB(t, p, 0, func(db *sql.DB) {
+				mustExec(t, db, "CREATE TABLE progress(x)")
+				mustExec(t, db, fmt.Sprintf("PRAGMA user_version = %d", v))
+			})
+			before, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s, err := Open(t.Context(), p); err == nil {
+				s.Close()
+				t.Fatal("accepted unknown database")
+			}
+			after, err := os.ReadFile(p)
+			if err != nil || string(before) != string(after) {
+				t.Fatal("changed unknown database")
+			}
+		})
+	}
+}
+
+func TestMigrationRollbackAndRetry(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "retry.db")
+	seedLegacyDB(t, p, 11, func(db *sql.DB) { mustExec(t, db, "ALTER TABLE daily_plan_settings ADD COLUMN timezone TEXT") })
+	if s, err := Open(t.Context(), p); err == nil {
+		s.Close()
+		t.Fatal("expected migration failure")
+	}
+	db, err := sql.Open("sqlite", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if userVersion(t, db) != 11 {
+		t.Fatal("advanced version after failure")
+	}
+	mustExec(t, db, "ALTER TABLE daily_plan_settings DROP COLUMN timezone")
+	if err := migrate(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	if userVersion(t, db) != len(migrations) {
+		t.Fatal("retry failed")
+	}
+}
