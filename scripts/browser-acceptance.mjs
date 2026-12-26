@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer as createHTTPServer } from 'node:http';
 import { createServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 
 const chrome = process.env.CHROME_BIN ?? [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -183,6 +184,13 @@ try {
       if (String(args[0]).includes('/api/live-token')) return new Response(JSON.stringify({token: 'fake', model: 'fake', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString()}));
       if (String(args[0]).endsWith('/api/live')) return new Response(JSON.stringify({view: 'live', data: { Selected: '', Missions: [{ ID: 'cafe', Pattern: '〜をください', Targets: [] }] }}));
       if (window.failPreferences && String(args[0]).includes('/api/preferences') && args[1]?.method === 'POST') return new Response('{}', {status: window.failPreferences});
+      // No AI answers here: the first request fails, and the next one waits for finishStory and is kept as a pasted text.
+      if (String(args[0]).endsWith('/api/reading/own/story')) {
+        window.storyRequests = (window.storyRequests ?? 0) + 1;
+        if (window.storyRequests === 1) return new Response(JSON.stringify({error: 'AI 暫時無法回答，請稍後重試。'}), {status: 503});
+        await new Promise(resolve => { window.finishStory = resolve; });
+        return originalFetch('/ui/api/reading/own', {method: 'POST', body: new URLSearchParams({title: '公園の猫', text: '公園に猫がいます。猫は水を飲みます。'})});
+      }
       // The learner's own texts come from the server; the other sources are fixtures.
       if (/\\/api\\/reading(\\/own|.*source=own)/.test(String(args[0])) || args[1]?.body?.get?.('source') === 'own') return originalFetch(...args);
       if (String(args[0]).includes('/api/reading/shadow')) {
@@ -1039,6 +1047,88 @@ try {
   await clickText('刪除這篇文章');
   await waitText('還沒有文章。');
   console.log('PASS subtitle import, the words to learn first and the pages of a long text');
+
+  const fill = (selector, value) => evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.value = ${JSON.stringify(value)}; field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const emptyForm = () => evaluate(`document.querySelector('form textarea').value === '' && document.querySelector('form input[name=title]').value === '' && document.querySelector('form .btn.primary').disabled`);
+  assert.ok(await emptyForm(), 'the form still holds the text that was just saved');
+  await fill('form textarea', 'No Japanese here.');
+  await clickText('存起來開始讀');
+  await waitText('這段文字裡沒有假名');
+  assert.equal(await evaluate('document.querySelector("form textarea").value'), 'No Japanese here.', 'a rejected text was thrown away');
+  await fill('form textarea', '朝、駅で友だちに会いました。\nパンを買って、公園で食べました。');
+  await clickText('存起來開始讀');
+  await waitText('目前選擇第 1 / 2 句');
+  assert.equal(await evaluate('document.querySelector(".article-head h2").textContent'), '朝、駅で友だちに会いました。', 'a text without a title is named after its first sentence');
+  assert.match(await evaluate('location.search'), /^\?source=own&id=own-\d+$/);
+  await reload();
+  await waitText('目前選擇第 1 / 2 句');
+  await click('.back');
+  await waitText('選字幕檔');
+  assert.equal(await evaluate('document.querySelectorAll(".article-link").length'), 1, 'the saved text is not in the list');
+  await clickText('朝、駅で友だちに会いました。');
+  await waitText('目前選擇第 1 / 2 句');
+  await evaluate('window.confirm = () => false');
+  await clickText('刪除這篇文章');
+  assert.ok((await text()).includes('目前選擇第 1 / 2 句'), 'a text was deleted without a yes');
+  await evaluate('window.confirm = () => true');
+  await clickText('刪除這篇文章');
+  await waitText('還沒有文章。');
+  console.log('PASS a pasted text, from a rejected one to reading it again and deleting it');
+
+  await waitText('先練熟 30 個字');
+  const markWords = mark => evaluate(`(async () => {
+    const keys = [];
+    for (let href = '/ui/browse?set=n5'; keys.length < 30;) {
+      const { data } = await (await fetch(href.replace('/ui/', '/ui/api/'))).json();
+      keys.push(...data.Rows.map(row => row.Kanji + '\\t' + row.Kana));
+      href = data.NextHref;
+    }
+    for (const key of keys) await fetch('/ui/api/browse/item/mark', { method: 'POST', body: new URLSearchParams({ key, mark: ${JSON.stringify(mark)} }) });
+  })()`);
+  await markWords('known');
+  await goto('/ui/reading?source=own');
+  await clickText('用我會的字寫一篇');
+  await waitText('AI 暫時無法回答');
+  await clickText('用我會的字寫一篇');
+  await waitText('正在寫，可能要半分鐘');
+  assert.ok(await evaluate('[...document.querySelectorAll("section.card .btn")].find(button => button.textContent.includes("正在寫")).disabled'), 'a second text can be asked for while one is being written');
+  assert.ok(!(await text()).includes('AI 暫時無法回答'), 'the old failure is still shown');
+  await until(() => evaluate('!!window.finishStory'), 'the second request for a text was not sent');
+  await evaluate('window.finishStory()');
+  await waitText('目前選擇第 1 / 2 句');
+  assert.equal(await evaluate('document.querySelector(".article-head h2").textContent'), '公園の猫', 'the text the AI wrote did not open');
+  assert.equal(await evaluate('window.storyRequests'), 2);
+  await evaluate('window.confirm = () => true');
+  await clickText('刪除這篇文章');
+  await waitText('還沒有文章。');
+  await markWords('unmark');
+  console.log('PASS a text from the AI, once enough words are known, after a failure (fake AI)');
+
+  // A card rests after misses on five different days, so the test puts one there itself.
+  const missed = '病院\tびょういん';
+  assert.equal(await evaluate(`fetch('/ui/api/answer', { method: 'POST', body: new URLSearchParams({ kind: 'vocab', key: ${JSON.stringify(missed)}, direction: 'kanji_to_reading', picked: '', input: 'choice', set: 'n5' }) }).then(r => r.status)`), 200);
+  const restedUntil = `${new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 19)}Z`;
+  const db = new DatabaseSync(join(dir, 'test.db'), { timeout: 5000 });
+  try {
+    db.prepare(`INSERT OR REPLACE INTO card_rests (user_id, item_kind, item_key, direction, rested_until)
+      SELECT user_id, item_kind, item_key, direction, ? FROM progress WHERE item_kind = 'vocab' AND item_key = ? AND direction = 'kanji_to_reading'`).run(restedUntil, missed);
+    db.prepare(`UPDATE progress SET due_at = ? WHERE item_kind = 'vocab' AND item_key = ? AND direction = 'kanji_to_reading'`).run(restedUntil, missed);
+  } finally { db.close(); }
+  const restingCards = () => evaluate(`fetch('/ui/api/home').then(r => r.json()).then(e => e.data.Resting ?? 0)`);
+  assert.equal(await restingCards(), 1);
+  await goto('/ui/review');
+  await waitText('休息中的卡');
+  assert.ok((await text()).includes('病院（びょういん）'), 'the resting card is not named');
+  assert.match(await text(), /回來，累計錯 \d+ 次/);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'resting cards mobile overflow');
+  await clickText('今天就複習');
+  await waitText('已排進今天的複習。');
+  assert.ok(!(await text()).includes('休息中的卡'), 'a card called back is still shown as resting');
+  assert.equal(await restingCards(), 0);
+  await reload();
+  await waitText('錯誤本');
+  assert.ok(!(await text()).includes('休息中的卡'), 'a card called back rests again after a reload');
+  console.log('PASS a resting card, called back to today');
 
   assert.deepEqual((await send('Page.getInstallabilityErrors')).installabilityErrors, [], 'Chrome should offer to install the app');
   await evaluate('navigator.serviceWorker.ready.then(() => true)');
