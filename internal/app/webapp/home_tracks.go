@@ -145,16 +145,13 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 	tracks := make([]trackView, 0, len(series))
 	for i, s := range series {
 		c := s.Current()
-		v := courseTrack(s, p)
-		v.CanDo = c.CanDo(v.CurrentLesson, domain.CourseEntryKey, p.IsLearned, knowsSentence)
+		v := courseTrack(s, p, h.words.Key)
+		v.CanDo = c.CanDo(v.CurrentLesson, h.words.Key, p.IsLearned, knowsSentence)
 		if askable != nil {
 			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
 		}
 		if day != nil {
-			v.Today = h.lessonPath(c, v.CurrentLesson, day, rolePlay)
-			if _, words := h.drill(domain.ItemVocab); words {
-				v.Today = catchUpWords(v.Today, s, p, day)
-			}
+			v.Today = h.catchUpWords(h.lessonPath(c, v.CurrentLesson, day, rolePlay), s, p, day)
 		}
 		t := trackView{ID: progress.CourseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
 		if len(s.Volumes) > 1 {
@@ -169,7 +166,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 }
 
 // courseTrack counts a series' progress at the lesson reached in its current volume.
-func courseTrack(s course.Series, p progress.Words) courseTrackView {
+func courseTrack(s course.Series, p progress.Words, keyOf course.EntryKey) courseTrackView {
 	c := s.Current()
 	lesson := c.Reached()
 	_, volume := course.SeriesOf(c)
@@ -177,10 +174,10 @@ func courseTrack(s course.Series, p progress.Words) courseTrackView {
 		ID: c.ID, Lessons: len(c.Lessons), CurrentLesson: lesson.Number, LessonTitle: lesson.Title,
 		Volume: volume, Volumes: len(s.Volumes), VolumeTitle: c.Title,
 	}
-	lessonKeys := c.Keys(lesson.Number, true, domain.CourseEntryKey)
+	lessonKeys := c.Keys(lesson.Number, true, keyOf)
 	v.LessonTotal = len(lessonKeys)
 	v.LessonLearned, v.LessonLearning, _ = p.Count(lessonKeys)
-	all := s.AllKeys(domain.CourseEntryKey)
+	all := s.AllKeys(keyOf)
 	v.Total = len(all)
 	v.Learned, _, _ = p.Count(all)
 	if next, l, ok := s.Next(); ok {

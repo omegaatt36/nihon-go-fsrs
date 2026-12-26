@@ -44,7 +44,7 @@ import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
-import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
+import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseLessonWordHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
@@ -167,6 +167,17 @@ class App {
   /** The drills this server offers, in the order its pages list them. */
   get drillKinds(): readonly Kind[] {
     return this.config?.Drills?.map((drill) => drill.Kind) ?? KINDS;
+  }
+
+  /** The drill that asks the words of a textbook's lessons. */
+  get courseWordKind(): Kind {
+    return this.config?.Drills?.find((drill) => drill.CourseWords)?.Kind ?? 'vocab';
+  }
+
+  /** A drill over the words of a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
+  courseWordsHref(course: number, lesson: number, only = false): string {
+    const href = this.courseWordKind === 'lesson_word' ? courseLessonWordHref : courseHref;
+    return href(this.settings, course, lesson, only);
   }
 
   get reviewHref(): string {
@@ -770,7 +781,7 @@ class App {
 
   /** Practises a textbook's words without changing the saved vocabulary set. */
   startCourse(course: number, lesson: number, only = false): Promise<void> {
-    return this.start(courseHref(this.settings, course, lesson, only));
+    return this.start(this.courseWordsHref(course, lesson, only));
   }
 
   startCourseSentences(course: number, lesson: number, only = false): Promise<void> {

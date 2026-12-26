@@ -228,6 +228,16 @@ has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
 a typed answer, and which page is about an item, such as a word's.
 
+A drill that asks the words of a course also says which progress key it asks an
+entry under (`webpart.Drill.CourseKey`). The first one a server offers is where
+its pages count a lesson's words: the home page, the textbook map, the course
+page, the lesson path and its check, round summaries, weekly figures,
+milestones, role-play and progress reports. The Japanese app offers its
+vocabulary drill, which keys an entry with `domain.CourseEntryKey` and asks the
+word list too. The English app offers the shared lesson word drill, which uses
+`course.WordKey`, the word as the course writes it. The bootstrap response
+marks the drill, so the browser opens a lesson's words in it.
+
 The web package builds only the drills that work for any language's courses,
 sentences and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
 `japanese.Parts`, whose drills own their question engines and item keys and
@@ -276,7 +286,7 @@ language's `course.LessonRules` on each lesson. The Japanese ones,
 word list each word is. `domain.VocabIndex` answers that for Japanese readings.
 A word the list lacks drills as its own word. Its progress key comes from how
 the language writes and reads it, so the methods that count words take a
-`course.EntryKey`; the Japanese one is `domain.CourseEntryKey`.
+`course.EntryKey`, which comes from the drill that asks them.
 
 `domain.StudyLanguage` describes what a deployment teaches: the target
 language and its English name, the learner languages, the reading aid

@@ -30,13 +30,14 @@ type wordPathView struct {
 	Done bool
 }
 
-// loadWordProgress reads the learner's vocabulary progress; ok is false when
+// loadWordProgress reads the learner's progress in the drill that asks their
+// course words, which is also the word list's drill; ok is false when
 // there is no database or it failed, and the progress figures are then omitted.
 func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.Words, bool) {
-	if h.scheduler == nil || len(h.wordLevels) == 0 {
+	if h.scheduler == nil {
 		return progress.Words{}, false
 	}
-	words, err := progress.LoadWords(ctx, h.scheduler, userID)
+	words, err := progress.LoadWords(ctx, h.scheduler, userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load word progress", "error", err)
 		return progress.Words{}, false

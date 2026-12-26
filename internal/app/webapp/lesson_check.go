@@ -75,24 +75,25 @@ func (c lessonCheckRequest) seed(userID int64) uint64 {
 	return h.Sum64()
 }
 
-// checkableWords reports whether a check may ask a word: one on the word
-// list or among the learner's own textbook words that they have not marked
-// known.
+// checkableWords reports whether a check may ask a word: one its drill can ask
+// that the learner has not marked known.
 func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key string) bool {
-	marks := h.scheduler.MarksFor(ctx, userID)
-	own := map[string]bool{}
-	for _, w := range h.ownWords(ctx, userID) {
-		own[w.ItemKey()] = true
+	d, offered := h.drill(h.words.Kind)
+	if !offered {
+		return func(string) bool { return false }
 	}
+	marks, askable := h.scheduler.MarksFor(ctx, userID), d.Askable(ctx, userID)
+	unreadable := false
 	return func(key string) bool {
-		if marks[key] == domain.MarkKnown {
+		if unreadable || marks[key] == domain.MarkKnown {
 			return false
 		}
-		if own[key] {
-			return true
+		ok, err := askable(practice.DueItem{Kind: h.words.Kind, ItemKey: key})
+		if err != nil {
+			slog.WarnContext(ctx, "failed to load the words a lesson check can ask", "error", err)
+			unreadable = true
 		}
-		_, ok := h.catalog.FindWord(key)
-		return ok
+		return ok && !unreadable
 	}
 }
 
@@ -100,8 +101,8 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 // askable allows, its sentences when there are enough of them for wrong
 // options, and its grammar points and word-order questions.
 func (h *Handler) lessonCheckPool(c course.Course, lesson int, askable func(key string) bool) domain.LessonCheckPool {
-	var pool domain.LessonCheckPool
-	for _, key := range c.Keys(lesson, true, domain.CourseEntryKey) {
+	pool := domain.LessonCheckPool{WordKind: h.words.Kind}
+	for _, key := range c.Keys(lesson, true, h.words.Key) {
 		if askable(key) {
 			pool.Words = append(pool.Words, key)
 		}

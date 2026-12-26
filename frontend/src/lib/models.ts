@@ -166,6 +166,8 @@ export interface OfferedDrill {
   Hint?: string;
   HintEN?: string;
   Badge?: string;
+  /** Asks the words of a textbook's lessons; at most one drill does. */
+  CourseWords?: boolean;
   /** What to do when the drill plays an answer; without one it never does. */
   ListenHint?: string;
   ListenHintEN?: string;
@@ -272,7 +274,7 @@ export interface LessonCanDo {
 
 /** One step of the day's lesson path: today's answers on the lesson's items of that kind, or role-play lines sent. */
 export interface LessonStep {
-  Kind: 'words' | 'lessonWords' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
+  Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
   Count: number;
   Goal: number;
   /** Set on a words step that goes back to an earlier lesson whose words are not all met yet. */

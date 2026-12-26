@@ -79,6 +79,8 @@ type Handler struct {
 	drills     map[study.ItemKind]webpart.Drill
 	drillKinds []study.ItemKind
 	drillViews []offeredDrillView
+	// words is how the learners' course words are practised; see drillOffer.
+	words progress.CourseWords
 	// packFiles and packAttribution feed the about page.
 	packFiles            []string
 	packAttribution      string
@@ -310,7 +312,7 @@ func newHandler(p Params) (*Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
-	h.drills, h.drillKinds, h.drillViews = offer.drills, offer.kinds, offer.views
+	h.drills, h.drillKinds, h.drillViews, h.words = offer.drills, offer.kinds, offer.views, offer.words
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
 	}

@@ -154,7 +154,9 @@ drill has the same questions for every learner. One that needs more than this,
 such as questions built from a word list, is written against
 `internal/app/webpart`: build a `webpart.Drill` over the `webpart.Host` it is
 given and return it from the function in `webapp.Params.LanguageParts`.
-`internal/app/japanese` does this for the Japanese drills. The drill's view
+`internal/app/japanese` does this for the Japanese drills. A drill that asks the
+words of a learner's courses sets `CourseKey`, and the course pages then count
+those words in it instead of in the shared lesson word drill. The drill's view
 still has to be added to the browser app in `frontend/`.
 
 ## Before publishing core

@@ -1172,6 +1172,15 @@ try {
   await until(() => evaluate('!!document.querySelector(".compare .reading")'), 'the answer should show its pronunciation');
   console.log('PASS a drill the English app brings itself, from home to an answer');
 
+  await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
+  await waitText('可練習的 5 個字裡已熟練 0 個');
+  await waitText('做這一課的小測');
+  await clickText('複習到這一課');
+  await waitQuestion('選出意思相同的單字');
+  assert.equal(await evaluate('new URLSearchParams(location.search).get("kind")'), 'lesson_word');
+  assert.equal(await evaluate('document.querySelectorAll(".opt").length'), 4);
+  console.log('PASS a lesson of the English course counts its words and drills them');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
   // A step that gave up says only what it missed, so show what was there.

@@ -75,7 +75,7 @@ func (h *Handler) summaryGains(ctx context.Context, userID int64, since time.Tim
 	}
 	v.Met = len(met)
 
-	learnedAt, err := h.scheduler.LearnedAt(ctx, userID, domain.ItemVocab)
+	learnedAt, err := h.scheduler.LearnedAt(ctx, userID, h.words.Kind)
 	if err != nil {
 		return v, fmt.Errorf("load when words were learned: %w", err)
 	}
@@ -88,7 +88,7 @@ func (h *Handler) summaryGains(ctx context.Context, userID int64, since time.Tim
 	slices.SortFunc(added, func(a, b string) int { return learnedAt[a].Compare(learnedAt[b]) })
 	v.Learned = len(added)
 	for _, key := range added[:min(len(added), maxGainWords)] {
-		v.Words = append(v.Words, h.reviewLabel(domain.ItemVocab, key))
+		v.Words = append(v.Words, h.reviewLabel(h.words.Kind, key))
 	}
 	if len(added) > 0 {
 		v.Tracks = h.trackGains(ctx, userID, added)
@@ -122,7 +122,7 @@ func (h *Handler) trackGains(ctx context.Context, userID int64, added []string) 
 		for _, s := range course.GroupSeries(courses) {
 			c := s.Current()
 			lesson := c.Reached()
-			keys := c.Keys(lesson.Number, true, domain.CourseEntryKey)
+			keys := c.Keys(lesson.Number, true, h.words.Key)
 			learned, gained := count(keys)
 			if gained == 0 {
 				continue

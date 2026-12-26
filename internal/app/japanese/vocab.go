@@ -315,6 +315,7 @@ func newVocabDrill(h webpart.Host, quiz *practice.WordQuiz) webpart.Drill {
 		Typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
 		Label:      wordKeyLabel,
 		DetailHref: wordDetail(h),
+		CourseKey:  domain.CourseEntryKey,
 		Enabled:    d.Enabled,
 		Available:  d.Available,
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {

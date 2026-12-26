@@ -50,21 +50,21 @@ const (
 // stay as they are when the current lesson still has a word to meet, when
 // every reached word is met, or when that lesson's volume has too few words
 // up to it for a drill.
-func catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
+func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
 	current := s.Current()
-	for _, key := range current.Keys(current.Reached().Number, true, domain.CourseEntryKey) {
+	for _, key := range current.Keys(current.Reached().Number, true, h.words.Key) {
 		if !p.Met(key) {
 			return steps
 		}
 	}
-	c, l, unmet, ok := s.FirstUnmet(domain.CourseEntryKey, p.Met)
-	if !ok || len(c.Keys(l.Number, false, domain.CourseEntryKey)) < lessonMinWords {
+	c, l, unmet, ok := s.FirstUnmet(h.words.Key, p.Met)
+	if !ok || len(c.Keys(l.Number, false, h.words.Key)) < lessonMinWords {
 		return steps
 	}
-	keys := c.Keys(l.Number, true, domain.CourseEntryKey)
+	keys := c.Keys(l.Number, true, h.words.Key)
 	done := 0
 	for _, key := range keys {
-		if day.answered[domain.ItemVocab][key] {
+		if day.answered[h.words.Kind][key] {
 			done++
 		}
 	}
@@ -96,14 +96,7 @@ func (h *Handler) lessonPath(c course.Course, lesson int, day *learningDay, role
 		}
 		steps = append(steps, lessonStepView{Kind: kind, Count: done, Goal: min(goal, len(keys))})
 	}
-	add("words", domain.ItemVocab, c.Keys(lesson, true, domain.CourseEntryKey), lessonMinWords, lessonWordGoal)
-	if _, vocab := h.drill(domain.ItemVocab); !vocab {
-		var words []string
-		for _, w := range c.Words(lesson, true) {
-			words = append(words, w.ItemKey())
-		}
-		add("lessonWords", domain.ItemLessonWord, words, lessonMinWords, lessonWordGoal)
-	}
+	add("words", h.words.Kind, c.Keys(lesson, true, h.words.Key), lessonMinWords, lessonWordGoal)
 	var keys []string
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
 		keys = append(keys, g.ItemKey())

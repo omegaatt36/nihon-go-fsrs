@@ -16,7 +16,17 @@ func (w Word) ItemKey() string {
 	return w.Text
 }
 
-// Words returns the course's words that have a meaning for every lesson up
+// WordKey is the EntryKey of an app that drills a course's words as the course
+// writes them, without matching them to a word list. An entry with no text or
+// no meaning cannot be asked.
+func WordKey(e Entry) string {
+	if strings.TrimSpace(e.Meaning) == "" {
+		return ""
+	}
+	return strings.TrimSpace(e.Word)
+}
+
+// Words returns the course's words that WordKey can key for every lesson up
 // to through, or that lesson alone when only is set, without repeats.
 func (c Course) Words(through int, only bool) []Word {
 	seen := map[string]bool{}
@@ -26,12 +36,12 @@ func (c Course) Words(through int, only bool) []Word {
 			continue
 		}
 		for _, e := range l.Entries {
-			text, meaning := strings.TrimSpace(e.Word), strings.TrimSpace(e.Meaning)
-			if text == "" || meaning == "" || seen[text] {
+			key := WordKey(e)
+			if key == "" || seen[key] {
 				continue
 			}
-			seen[text] = true
-			out = append(out, Word{Text: text, Reading: strings.TrimSpace(e.Reading), Meaning: meaning, Course: c.ID, Lesson: l.Number})
+			seen[key] = true
+			out = append(out, Word{Text: key, Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning), Course: c.ID, Lesson: l.Number})
 		}
 	}
 	return out

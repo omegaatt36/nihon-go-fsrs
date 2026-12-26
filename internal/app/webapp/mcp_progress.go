@@ -137,7 +137,7 @@ func progressTool(h *Handler, describer progress.Describer, run func(ctx context
 		if !ok {
 			return nil, errors.New("no learner on the request")
 		}
-		r, err := progress.NewReporter(reportSchedule{h.scheduler, h}, h.textbooks(), describer)
+		r, err := progress.NewReporter(progress.ReporterParams{Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: describer})
 		if err != nil {
 			return nil, err
 		}

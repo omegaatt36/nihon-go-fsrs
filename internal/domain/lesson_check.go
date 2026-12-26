@@ -33,6 +33,8 @@ type LessonCheckItem struct {
 
 // LessonCheckPool holds a lesson's item keys by drill, in lesson order.
 type LessonCheckPool struct {
+	// WordKind is the drill that asks Words.
+	WordKind  study.ItemKind
 	Words     []string
 	Sentences []string
 	Grammar   []string
@@ -58,7 +60,7 @@ func (p LessonCheckPool) Pick(seed uint64) []LessonCheckItem {
 	items = append(items, take(ItemSentence, p.Sentences, lessonCheckSentences)...)
 	items = append(items, take(ItemGrammar, p.Grammar, lessonCheckGrammar)...)
 	items = append(items, take(ItemOrder, p.Orders, lessonCheckOrders)...)
-	items = append(items, take(ItemVocab, p.Words, LessonCheckSize-len(items))...)
+	items = append(items, take(p.WordKind, p.Words, LessonCheckSize-len(items))...)
 	if len(items) < LessonCheckMinItems {
 		return nil
 	}
