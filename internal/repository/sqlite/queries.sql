@@ -177,3 +177,20 @@ FROM daily_activity
 WHERE user_id = ?
 ORDER BY day ASC;
 
+
+-- name: DeleteMilestone :execrows
+DELETE FROM milestones WHERE user_id = ? AND milestone = ?;
+
+-- name: InsertMilestone :execrows
+INSERT INTO milestones(user_id, milestone, reached_at) VALUES (?, ?, ?)
+ON CONFLICT DO NOTHING;
+
+-- name: ListMilestones :many
+SELECT milestone, reached_at FROM milestones WHERE user_id = ? AND milestone <> ?;
+
+-- name: GetWordMnemonic :one
+SELECT body, created_at FROM word_mnemonics WHERE user_id = ? AND item_key = ? AND locale = ?;
+
+-- name: SaveWordMnemonic :exec
+INSERT INTO word_mnemonics(user_id, item_key, locale, body, created_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(user_id, item_key, locale) DO UPDATE SET body = excluded.body, created_at = excluded.created_at;
