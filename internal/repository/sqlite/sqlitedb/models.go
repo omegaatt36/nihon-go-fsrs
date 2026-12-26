@@ -4,46 +4,6 @@
 
 package sqlitedb
 
-import (
-	"database/sql"
-)
-
-type AnswerHistory struct {
-	ID         int64
-	UserID     int64
-	ItemKind   string
-	ItemKey    string
-	Direction  string
-	AnsweredAt string
-	PreviousAt sql.NullString
-	Correct    int64
-	InputMode  int64
-	IsNew      int64
-}
-
-type AnswerReceipt struct {
-	UserID      int64
-	RequestID   string
-	Fingerprint string
-}
-
-type DailyActivity struct {
-	UserID int64
-	Day    string
-}
-
-type DailyPlanIntroduction struct {
-	UserID  int64
-	ItemKey string
-	Day     string
-}
-
-type DailyPlanSetting struct {
-	UserID   int64
-	NewLimit int64
-	Timezone string
-}
-
 type Progress struct {
 	UserID         int64
 	ItemKind       string
@@ -57,22 +17,4 @@ type Progress struct {
 	Correct        int64
 	Wrong          int64
 	LastSeen       string
-}
-
-type ReminderDedup struct {
-	UserID int64
-	Day    string
-}
-
-type ReminderSetting struct {
-	UserID      int64
-	Enabled     int64
-	MinuteOfDay int64
-	Timezone    string
-}
-
-type WordMark struct {
-	UserID  int64
-	ItemKey string
-	Mark    string
 }

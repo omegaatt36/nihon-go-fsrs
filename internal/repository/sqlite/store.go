@@ -21,43 +21,24 @@ var schemaSQL string
 //go:embed schema_current.sql
 var currentSchemaSQL string
 
-// migrationAddProgressDirection rekeys progress to include direction. The
-// file stays standalone so sqlc.yaml can include it in its schema list.
-//
 //go:embed migration_add_progress_direction.sql
 var migrationAddProgressDirection string
 
 //go:embed migration_repair_legacy_direction.sql
 var migrationRepairLegacyDirection string
 
-// migrationAddReminderDedup adds the daily reminder dedup table. The file
-// stays standalone so sqlc.yaml can include it in its schema list.
-//
 //go:embed migration_add_reminder_dedup.sql
 var migrationAddReminderDedup string
 
-// migrationAddDailyActivity adds the daily activity table. The file
-// stays standalone so sqlc.yaml can include it in its schema list.
-//
 //go:embed migration_add_daily_activity.sql
 var migrationAddDailyActivity string
 
-// migrationAddReminderSettings adds the per-user reminder settings table. See
-// the .sql twin for why the file exists standalone.
-//
 //go:embed migration_add_reminder_settings.sql
 var migrationAddReminderSettings string
 
-// migrationAddWordMarks adds the per-user word mark table. The file stays
-// standalone so sqlc.yaml can include it in its schema list.
-//
 //go:embed migration_add_word_marks.sql
 var migrationAddWordMarks string
 
-// migrationFSRSProgress replaces the Leitner progress table with the FSRS
-// one, discarding existing progress. The file stays standalone so sqlc.yaml
-// can include it in its schema list.
-//
 //go:embed migration_fsrs_progress.sql
 var migrationFSRSProgress string
 

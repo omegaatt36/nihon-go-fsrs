@@ -24,13 +24,12 @@ themselves. Read the page that fits the work before you start:
   Svelte's tools still need the API of 6.
 - **Never edit generated files by hand.** For `internal/app/webapp/frontend/`, edit
   `frontend/` and run `task frontend`. For `internal/repository/sqlite/sqlitedb/`,
-  edit `queries.sql` and run `task sqlc`; CI does not notice when you forget. If
+  edit `queries.sql` and run `task sqlc`. CI checks the generated output. If
   `npm` or `sqlc` is missing, stop and report.
 - **Never edit, reorder or remove an existing migration**, and `schema.sql` is the
   first one. A schema change is a new `.sql` file with its own `//go:embed`
   variable at the end of `migrations` in `internal/repository/sqlite/store.go`,
-  and the same change in `schema_current.sql`. When `queries.sql` uses it, list
-  the file in `sqlc.yaml` too.
+  and the same change in `schema_current.sql`. Run `task sqlc` after schema changes.
 
 ## Before work is done
 
@@ -45,7 +44,7 @@ run every command the change touches; for Go that is at least the first three:
 | `task frontend-verify` | Checks, tests and rebuilds the frontend, then compares the output with the git index, so stage the rebuilt files first |
 | `task api-types` | Compares the server's JSON with `frontend/src/lib/models.ts`, which is written by hand |
 | `task site` | Builds the website from `docs/` and lists Chinese sections that are behind |
-| `task integration` | What CI leaves out: race detector, sqlc output, known vulnerabilities, browser checks and the container image. Needs Chrome and Docker; without them, run the parts that work and say which did not |
+| `task integration` | What CI leaves out: race detector, known vulnerabilities, browser checks and the container image. Needs Chrome and Docker; without them, run the parts that work and say which did not |
 
 ## Docs
 
