@@ -41,8 +41,8 @@ type Renderer interface {
 	// RenderDueUnavailable shows the review queue's empty state.
 	RenderDueUnavailable(w http.ResponseWriter, r *http.Request)
 	// PreviewSentence is what to show of s before asking it, when the learner
-	// has never answered it in any drill; zero otherwise and in the review queue.
-	PreviewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) SentencePreview
+	// has never answered it in any drill; zero otherwise and where at does not teach.
+	PreviewSentence(ctx context.Context, userID int64, s course.Sentence, at Asking) SentencePreview
 	// SentenceRuby gives a sentence the dictionary readings of its words; nil
 	// when it has none to show.
 	SentenceRuby(ctx context.Context, text string) []domain.RubySegment
