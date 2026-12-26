@@ -33,6 +33,12 @@
     if (!title || title === imported?.title) title = subtitleTitle(file.name);
     imported = { title, lines: result.lines.length };
   }
+  async function save(event: SubmitEvent): Promise<void> {
+    if (!(await app.saveText(event))) return;
+    // The list and the text it opens share this component, so the form would still be filled in on the way back.
+    text = title = '';
+    imported = null;
+  }
   let writing = $state(false);
   async function writeStory(): Promise<void> {
     writing = true;
@@ -100,7 +106,7 @@
     </section>
   {/if}
   {#if own}
-    <form class="card" onsubmit={(event) => app.saveText(event)}>
+    <form class="card" onsubmit={save}>
       <h3>{app.t('reading.own.add')}</h3>
       <!-- No accept list: phones can grey out files of a type they do not know, such as .ass. -->
       <label class="field">{app.t('reading.own.subtitles')}<input type="file" onchange={pickSubtitles} /></label>
