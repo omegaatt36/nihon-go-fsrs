@@ -1,6 +1,6 @@
-// Package japanese holds the drills only a server that teaches Japanese offers:
-// kana, words, conjugation, particles, counters and kanji. It plugs into the
-// web app through webpart.
+// Package japanese holds the drills and pages only a server that teaches
+// Japanese offers: kana, words, conjugation, particles, counters and kanji. It
+// plugs into the web app through webpart.
 package japanese
 
 import (
@@ -11,11 +11,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// Parts returns what builds the Japanese parts of a web app over quizzes. A nil
-// quiz leaves its drill out of the pages, and without a word quiz there is no
-// mock test.
-func Parts(quizzes practice.Quizzes) func(webpart.Host) webpart.Parts {
+// Options are what the Japanese parts work on.
+type Options struct {
+	// Quizzes ask the drills. A nil quiz leaves its drill out of the pages, and
+	// without a word quiz there is no mock test.
+	Quizzes practice.Quizzes
+	// Mnemonics keeps the memory aids learners asked for; nil keeps none, so
+	// every visit has to ask again.
+	Mnemonics domain.WordMnemonicStore
+}
+
+// Parts returns what builds the Japanese parts of a web app.
+func Parts(o Options) func(webpart.Host) webpart.Parts {
 	return func(h webpart.Host) webpart.Parts {
+		quizzes := o.Quizzes
 		drills := []webpart.Drill{
 			newKanaDrill(h, quizzes.Kana),
 			newVocabDrill(h, quizzes.Word),
@@ -28,7 +37,7 @@ func Parts(quizzes practice.Quizzes) func(webpart.Host) webpart.Parts {
 			newCounterDrill(h),
 			newKanjiDrill(h, quizzes.Kanji),
 		}
-		pages := []webpart.Page{newGrammarListPage(h)}
+		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), newGrammarListPage(h))
 		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}

@@ -11,13 +11,14 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-func browseItemGet(t *testing.T, h *Handler, key string) browseItemView {
+func browseItemGet(t *testing.T, h *Handler, key string) japanese.BrowseItemView {
 	t.Helper()
-	got := decodeEnvelope[browseItemView](t, serve(t, h.handleBrowseItem, "/ui/browse/item?key="+url.QueryEscape(key), nil))
+	got := decodeEnvelope[japanese.BrowseItemView](t, serve(t, pageHandler(t, h, "GET browse/item"), "/ui/browse/item?key="+url.QueryEscape(key), nil))
 	if got.View != "browse_item" {
 		t.Fatalf("view = %q, want browse_item", got.View)
 	}
@@ -61,7 +62,7 @@ func TestBrowseItemFound(t *testing.T) {
 }
 
 func TestBrowseItemNotFound(t *testing.T) {
-	rec := serveStatus(newTestHandler(t).handleBrowseItem, "/ui/browse/item?key="+url.QueryEscape("存在しない語\tないよ"), nil)
+	rec := serveStatus(pageHandler(t, newTestHandler(t), "GET browse/item"), "/ui/browse/item?key="+url.QueryEscape("存在しない語\tないよ"), nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown key status = %d, want 404, body: %s", rec.Code, rec.Body.String())
 	}
@@ -75,7 +76,7 @@ func TestBrowseItemOkuriganaRuby(t *testing.T) {
 	}
 	got := browseItemGet(t, newTestHandler(t), w.ItemKey()).KanjiRuby
 	// The stem wears its reading; the visible affixes stay plain.
-	if !slices.Contains(got, rubySegView{Text: affixes.Stem, Reading: affixes.Reading}) || !slices.Contains(got, rubySegView{Text: affixes.Suffix}) {
+	if !slices.Contains(got, japanese.RubySegView{Text: affixes.Stem, Reading: affixes.Reading}) || !slices.Contains(got, japanese.RubySegView{Text: affixes.Suffix}) {
 		t.Errorf("okurigana word %q ruby = %+v, want stem %q over %q and plain suffix %q", w.Kanji, got, affixes.Stem, affixes.Reading, affixes.Suffix)
 	}
 }
@@ -134,7 +135,7 @@ func TestBrowseItemProgressPerDirection(t *testing.T) {
 	}
 	wantDue := due.Local().Format("2006-01-02 15:04")
 	// Each direction gets its own row; the two seeded rows must not blur.
-	for _, want := range []progressRowView{
+	for _, want := range []japanese.ProgressRowView{
 		{DirectionKey: string(domain.WordKanjiReading), Direction: domain.WordKanjiReading.Label(), Percent: 100, Correct: 5, Wrong: 1, Due: wantDue},
 		{DirectionKey: string(domain.WordListening), Direction: domain.WordListening.Label(), Percent: 0, Correct: 1, Wrong: 3, Due: wantDue},
 	} {

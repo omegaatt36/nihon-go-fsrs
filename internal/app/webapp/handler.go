@@ -86,7 +86,6 @@ type Handler struct {
 	audioPackAttribution string
 	audioPackClips       int
 	readingIdx           *readingCatalogIndex
-	mnemonics            domain.WordMnemonicStore
 
 	guestLimit *ratelimit.Limiter
 	codeLimit  *ratelimit.Limiter
@@ -202,9 +201,6 @@ type Params struct {
 	AudioPackClips       int
 	// AI runs the AI features; nil turns all of them off.
 	AI *ai.Service
-	// WordMnemonics keeps the memory aids learners asked for; nil keeps none,
-	// so every visit has to ask again.
-	WordMnemonics domain.WordMnemonicStore
 	// AccessTokens lets learners issue tokens that AI assistants read their
 	// progress with; nil turns that off.
 	AccessTokens *accesstoken.Service
@@ -300,7 +296,6 @@ func newHandler(p Params) (*Handler, error) {
 		audioPackAttribution: p.AudioPackAttribution,
 		audioPackClips:       p.AudioPackClips,
 		readingIdx:           newReadingCatalogIndex(cat.Words),
-		mnemonics:            p.WordMnemonics,
 		codeLimit:            ratelimit.New(codeTriesPerWindow, codeTryWindow, guestLimiterKeys),
 		guestLimit:           ratelimit.New(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),

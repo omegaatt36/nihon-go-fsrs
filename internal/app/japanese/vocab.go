@@ -314,7 +314,7 @@ func newVocabDrill(h webpart.Host, quiz *practice.WordQuiz) webpart.Drill {
 		TitleEN:    "Vocabulary",
 		Typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
 		Label:      wordKeyLabel,
-		WordDetail: true,
+		DetailHref: wordDetail(h),
 		Enabled:    d.Enabled,
 		Available:  d.Available,
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {

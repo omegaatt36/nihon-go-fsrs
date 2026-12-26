@@ -26,6 +26,8 @@ const (
 	frequentWords = 12
 	// frequentAtLeast keeps out words that a text uses only once.
 	frequentAtLeast = 2
+	// markUnmark is the form value that clears a word's mark.
+	markUnmark = "unmark"
 )
 
 // knownWordsView is how much of one article the learner can already read and

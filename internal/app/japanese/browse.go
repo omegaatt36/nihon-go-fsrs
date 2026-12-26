@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"log/slog"
@@ -17,10 +17,10 @@ import (
 // ride in the query string, so pagination links re-encode them verbatim.
 const browsePageSize = 50
 
-// browseRowView holds one word entry for the browse list. The summary shows
+// BrowseRowView holds one word entry for the browse list. The summary shows
 // the short gloss in the interface language (domain.Word.Gloss) and falls back
 // to English when a word has no short gloss.
-type browseRowView struct {
+type BrowseRowView struct {
 	Kanji     string
 	Kana      string
 	Summary   string
@@ -29,8 +29,7 @@ type browseRowView struct {
 	// Percent is the word's best recall probability across directions, floored to a whole percent.
 	Percent int
 	Mark    string
-	// DetailHref points at the detail page; the "Kanji\tKana" key is
-	// query-escaped so it survives as one URL-safe parameter.
+	// DetailHref points at the detail page.
 	DetailHref string
 }
 
@@ -49,8 +48,8 @@ var browseBands = func() []browseBandView {
 	return bands
 }()
 
-type browseView struct {
-	Rows       []browseRowView
+type BrowseView struct {
+	Rows       []BrowseRowView
 	Query      string
 	Set        domain.WordSet
 	Band       string
@@ -62,11 +61,7 @@ type browseView struct {
 	NextHref   string
 }
 
-func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
+func (p wordPages) serveList(w http.ResponseWriter, r *http.Request, userID int64) {
 	params := r.URL.Query()
 
 	set := domain.WordSet(params.Get("set"))
@@ -76,20 +71,20 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(params.Get("q"))
 	band := params.Get("band")
 	page := 1
-	if p, err := strconv.Atoi(params.Get("page")); err == nil && p > 0 {
-		page = p
+	if n, err := strconv.Atoi(params.Get("page")); err == nil && n > 0 {
+		page = n
 	}
 
 	now := time.Now()
-	retention, err := h.scheduler.RetrievabilityFor(r.Context(), userID, domain.ItemVocab, now)
+	retention, err := p.Scheduler().RetrievabilityFor(r.Context(), userID, domain.ItemVocab, now)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load retention for browse", "error", err)
 		retention = nil
 	}
-	marks := h.scheduler.MarksFor(r.Context(), userID)
+	marks := p.Scheduler().MarksFor(r.Context(), userID)
 
-	matched := make([]domain.Word, 0, len(h.catalog.Words))
-	for _, w := range h.catalog.Words {
+	matched := make([]domain.Word, 0, len(p.Catalog().Words))
+	for _, w := range p.Catalog().Words {
 		if browseMatches(w, set, query, band, retention) {
 			matched = append(matched, w)
 		}
@@ -106,22 +101,22 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	end := min(start+browsePageSize, len(matched))
 
 	english := webpart.RequestLocale(r) == "en"
-	rows := make([]browseRowView, 0, end-start)
+	rows := make([]BrowseRowView, 0, end-start)
 	for _, w := range matched[start:end] {
 		r, practiced := retention[w.ItemKey()]
-		rows = append(rows, browseRowView{
+		rows = append(rows, BrowseRowView{
 			Kanji:      w.Kanji,
 			Kana:       w.Kana,
-			Summary:    browseSummary(w, english),
+			Summary:    wordSummary(w, english),
 			Level:      string(w.Level),
 			Practiced:  practiced,
 			Percent:    int(r * 100),
 			Mark:       shownMark(marks[w.ItemKey()], practiced),
-			DetailHref: "/ui/browse/item?key=" + url.QueryEscape(w.ItemKey()),
+			DetailHref: wordHref(w.ItemKey()),
 		})
 	}
 
-	view := browseView{
+	view := BrowseView{
 		Rows:       rows,
 		Query:      query,
 		Set:        set,
@@ -138,9 +133,9 @@ func (h *Handler) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		view.NextHref = browseHref(set, query, band, page+1)
 	}
 
-	if err := h.render(w, r, "browse", view); err != nil {
+	if err := p.Render(w, r, "browse", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render browse", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
@@ -168,7 +163,7 @@ func browseMatches(w domain.Word, set domain.WordSet, query, band string, retent
 	return true
 }
 
-func browseSummary(w domain.Word, english bool) string {
+func wordSummary(w domain.Word, english bool) string {
 	if gloss := w.Gloss(english); gloss != "" {
 		return gloss
 	}

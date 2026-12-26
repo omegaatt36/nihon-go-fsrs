@@ -309,7 +309,7 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .drill-gear { display: grid; place-items: center; flex: 0 0 var(--target); color: var(--ink-2); }
 .badge { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent); font-size: var(--text-title); font-weight: 700; }
 .drill-body { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); }
 .tile { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; border-radius: var(--radius-control); font-size: var(--text-caption); font-weight: 600; }
 @media (hover: hover) {
   :is(.tile, .activity, .drill-main, .drill-gear):hover:not(:disabled) { background: var(--surface-2); }

@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
@@ -362,22 +361,18 @@ func (h *Handler) reviewSection(kind study.ItemKind, title string, items []study
 			Correct:    p.Correct,
 			Wrong:      p.Wrong,
 			RetryHref:  h.reviewRetryHref(kind, p.ItemKey, p.Direction, inputs.typed(kind, p.Direction)),
-			DetailHref: h.wordDetailHref(kind, p.ItemKey),
+			DetailHref: h.detailHref(kind, p.ItemKey),
 		})
 	}
 	return reviewSectionView{Kind: kind, Title: title, Entries: entries}
 }
 
-// wordDetailHref links the drills that practice catalog words to the word's
-// detail page.
-func (h *Handler) wordDetailHref(kind study.ItemKind, itemKey string) string {
-	if !h.drills[kind].WordDetail {
-		return ""
+// detailHref links an item to the page about it, if its drill has one.
+func (h *Handler) detailHref(kind study.ItemKind, itemKey string) string {
+	if href := h.drills[kind].DetailHref; href != nil {
+		return href(itemKey)
 	}
-	if _, ok := h.catalog.FindWord(itemKey); !ok {
-		return ""
-	}
-	return "/ui/browse/item?key=" + url.QueryEscape(itemKey)
+	return ""
 }
 
 // reviewLabel renders an item for display the way its drill names it; a kind

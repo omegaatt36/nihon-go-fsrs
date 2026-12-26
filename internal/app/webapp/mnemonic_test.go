@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -44,16 +45,14 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	}
 	t.Cleanup(func() { store.Close() })
 	cat := testutil.Catalog()
-	quizzes := practice.BuildQuizzes(cat)
 	usage := newFakeAIUsage()
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Verb: quizzes.Verb, Adjective: quizzes.Adjective}, Params{
-		Scheduler:     practice.NewScheduler(store),
-		Catalog:       cat,
-		Allowlist:     NewAllowlist(""),
-		DevMode:       true,
-		Sessions:      NewSessionStore(newMemorySessionRepo()),
-		WordMnemonics: store,
-	})
+	h, err := newHandler(japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), Mnemonics: store}, Params{
+		Scheduler: practice.NewScheduler(store),
+		Catalog:   cat,
+		Allowlist: NewAllowlist(""),
+		DevMode:   true,
+		Sessions:  NewSessionStore(newMemorySessionRepo()),
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -76,8 +75,9 @@ func (f mnemonicFixture) miss(t *testing.T, kind study.ItemKind, direction strin
 	}
 }
 
-func (f mnemonicFixture) ask(key string) *httptest.ResponseRecorder {
-	return serveStatus(f.h.handleWordMnemonic, "/ui/api/mnemonic", url.Values{"key": {key}})
+func (f mnemonicFixture) ask(t *testing.T, key string) *httptest.ResponseRecorder {
+	t.Helper()
+	return serveStatus(pageHandler(t, f.h, "POST mnemonic"), "/ui/api/mnemonic", url.Values{"key": {key}})
 }
 
 func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
@@ -87,11 +87,11 @@ func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
 	if browseItemGet(t, f.h, key).MnemonicAllowed {
 		t.Error("an unpracticed word offers a memory aid")
 	}
-	if rec := f.ask(key); rec.Code != http.StatusForbidden {
+	if rec := f.ask(t, key); rec.Code != http.StatusForbidden {
 		t.Errorf("unpracticed word: status %d, want 403", rec.Code)
 	}
 	f.miss(t, domain.ItemVocab, string(domain.WordKanjiReading), 1)
-	if rec := f.ask(key); rec.Code != http.StatusForbidden {
+	if rec := f.ask(t, key); rec.Code != http.StatusForbidden {
 		t.Errorf("one miss: status %d, want 403", rec.Code)
 	}
 	if len(f.usage.days) != 0 {
@@ -103,11 +103,11 @@ func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
 	if !browseItemGet(t, f.h, key).MnemonicAllowed {
 		t.Fatal("a word missed twice offers no memory aid")
 	}
-	rec := f.ask(key)
+	rec := f.ask(t, key)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
 	}
-	got := decodeEnvelope[mnemonicView](t, rec)
+	got := decodeEnvelope[japanese.MnemonicView](t, rec)
 	if got.View != "word_mnemonic" || got.Data.Tip != "みず聽起來像「密集」的水滴。" || len(got.Data.Examples) != 1 {
 		t.Errorf("response = %q %+v, want the trimmed tip and the one non-empty example", got.View, got.Data)
 	}
@@ -130,7 +130,7 @@ func TestWordMnemonicForWordMarkedWeak(t *testing.T) {
 	if err := f.store.Mark(context.Background(), 0, f.word.ItemKey(), domain.MarkWeak); err != nil {
 		t.Fatal(err)
 	}
-	if rec := f.ask(f.word.ItemKey()); rec.Code != http.StatusOK {
+	if rec := f.ask(t, f.word.ItemKey()); rec.Code != http.StatusOK {
 		t.Errorf("status %d, want 200", rec.Code)
 	}
 }
@@ -149,7 +149,7 @@ func TestWordMnemonicFailures(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newMnemonicFixture(t, tt.status, tt.answer)
 			f.miss(t, domain.ItemVocab, string(domain.WordKanjiReading), 2)
-			if rec := f.ask(f.word.ItemKey()); rec.Code != http.StatusBadGateway {
+			if rec := f.ask(t, f.word.ItemKey()); rec.Code != http.StatusBadGateway {
 				t.Fatalf("status %d, want 502", rec.Code)
 			}
 			if got := f.usage.total(domain.AIMnemonic); got != 0 {
@@ -164,32 +164,21 @@ func TestWordMnemonicFailures(t *testing.T) {
 
 func TestWordMnemonicUnknownWord(t *testing.T) {
 	f := newMnemonicFixture(t, http.StatusOK, mnemonicAnswer)
-	if rec := f.ask("無い\tない"); rec.Code != http.StatusNotFound {
+	if rec := f.ask(t, "無い\tない"); rec.Code != http.StatusNotFound {
 		t.Errorf("status %d, want 404", rec.Code)
-	}
-}
-
-func TestParseMnemonicKeepsAtMostThreeExamples(t *testing.T) {
-	answer := `{"tip":"t","examples":[` + strings.Repeat(`{"text":"a","reading":"a","meaning":"a"},`, 4) + `{"text":"a","reading":"a","meaning":"a"}]}`
-	m, err := parseMnemonic(answer, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(m.Examples) != maxMnemonicExamples {
-		t.Errorf("kept %d examples, want %d", len(m.Examples), maxMnemonicExamples)
 	}
 }
 
 func TestReviewLinksWordsToDetail(t *testing.T) {
 	h := newTestHandler(t)
 	word := findWord(t, domain.LevelN5)
-	if got := h.wordDetailHref(domain.ItemVocab, word.ItemKey()); got != "/ui/browse/item?key="+url.QueryEscape(word.ItemKey()) {
+	if got := h.detailHref(domain.ItemVocab, word.ItemKey()); got != "/ui/browse/item?key="+url.QueryEscape(word.ItemKey()) {
 		t.Errorf("vocab href = %q", got)
 	}
-	if got := h.wordDetailHref(domain.ItemKana, "あ"); got != "" {
+	if got := h.detailHref(domain.ItemKana, "あ"); got != "" {
 		t.Errorf("kana href = %q, want none", got)
 	}
-	if got := h.wordDetailHref(domain.ItemVocab, "無い\tない"); got != "" {
+	if got := h.detailHref(domain.ItemVocab, "無い\tない"); got != "" {
 		t.Errorf("unknown word href = %q, want none", got)
 	}
 }

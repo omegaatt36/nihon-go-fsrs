@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"log/slog"
@@ -7,19 +7,20 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// rubySegView is one piece of the detail page's kanji display: plain text, or
+// RubySegView is one piece of the detail page's kanji display: plain text, or
 // text wearing furigana. It flattens both sources — SplitAffixes for the
 // headword's okurigana and ParseRuby for the example sentence — into one shape.
-type rubySegView struct {
+type RubySegView struct {
 	Text    string
 	Reading string
 }
 
-// progressRowView is one direction's row in the detail page's progress table.
-type progressRowView struct {
+// ProgressRowView is one direction's row in the detail page's progress table.
+type ProgressRowView struct {
 	DirectionKey string
 	Direction    string
 	// Percent is the direction's recall probability now, floored to a whole percent.
@@ -29,7 +30,7 @@ type progressRowView struct {
 	Due     string
 }
 
-type browseItemView struct {
+type BrowseItemView struct {
 	Word     domain.Word
 	Level    string
 	Mark     string
@@ -37,19 +38,19 @@ type browseItemView struct {
 	// KanjiRuby splits the headword into affix/stem segments so the stem can
 	// wear its reading as ruby. Nil when SplitAffixes can't split the pair
 	// (kana-only words, loanwords), which then show Kanji plainly.
-	KanjiRuby []rubySegView
+	KanjiRuby []RubySegView
 	// ExampleRuby parses the ruby markup ExampleJP carries. 例句 shows
 	// plainly with furigana annotations, never masked.
 	ExampleRuby []domain.RubySegment
 	ExampleEN   string
 	Practiced   bool
-	Rows        []progressRowView
+	Rows        []ProgressRowView
 	// MnemonicAllowed offers the AI memory aid: AI is open to the learner and
 	// this is one of their weak cards.
 	MnemonicAllowed bool
 	// Mnemonic is the aid the learner asked for earlier, shown even after the
 	// word stops being weak.
-	Mnemonic *mnemonicView
+	Mnemonic *MnemonicView
 }
 
 // browseItemDirectionOrder pins the progress table's row order to the practice
@@ -63,23 +64,23 @@ var browseItemDirectionOrder = []domain.WordDirection{
 	domain.WordListeningWord,
 }
 
-// loadBrowseItemView assembles the detail page for one catalog word. Progress
+// loadItem assembles the detail page for one catalog word. Progress
 // and marks degrade to nil on load failure, showing 尚未練習; only the mark write path may not degrade.
-func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) (browseItemView, bool) {
+func (p wordPages) loadItem(r *http.Request, userID int64, key string) (BrowseItemView, bool) {
 	ctx := r.Context()
-	word, found := h.findWord(r.Context(), userID, key)
+	word, found := p.FindWord(ctx, userID, key)
 	if !found {
-		return browseItemView{}, false
+		return BrowseItemView{}, false
 	}
 
-	view := browseItemView{
+	view := BrowseItemView{
 		Word:      word,
 		Level:     string(word.Level),
 		HasAudio:  word.HasAudio(),
 		ExampleEN: word.ExampleEN,
 	}
 	if affixes, ok := domain.SplitAffixes(word.Kanji, word.Kana); ok {
-		view.KanjiRuby = []rubySegView{
+		view.KanjiRuby = []RubySegView{
 			{Text: affixes.Prefix},
 			{Text: affixes.Stem, Reading: affixes.Reading},
 			{Text: affixes.Suffix},
@@ -89,7 +90,7 @@ func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) 
 		view.ExampleRuby = domain.ParseRuby(word.ExampleJP)
 	}
 
-	rows, err := h.scheduler.ItemProgress(ctx, userID, domain.ItemVocab, key)
+	rows, err := p.Scheduler().ItemProgress(ctx, userID, domain.ItemVocab, key)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load item progress for browse detail", "error", err)
 		rows = nil
@@ -97,10 +98,10 @@ func (h *Handler) loadBrowseItemView(r *http.Request, userID int64, key string) 
 	view.Practiced = len(rows) > 0
 	view.Rows = browseItemProgressRows(rows, time.Now())
 
-	marks := h.scheduler.MarksFor(ctx, userID)
+	marks := p.Scheduler().MarksFor(ctx, userID)
 	view.Mark = shownMark(marks[key], view.Practiced)
-	view.MnemonicAllowed = h.mnemonicAllowed(ctx, userID, key, view.Mark)
-	view.Mnemonic = h.savedMnemonic(r, userID, key)
+	view.MnemonicAllowed = p.mnemonicAllowed(ctx, userID, key, view.Mark)
+	view.Mnemonic = p.savedMnemonic(r, userID, key)
 	return view, true
 }
 
@@ -112,28 +113,23 @@ func shownMark(mark string, practiced bool) string {
 	return mark
 }
 
-func (h *Handler) handleBrowseItem(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-
-	view, found := h.loadBrowseItemView(r, userID, r.URL.Query().Get("key"))
+func (p wordPages) serveItem(w http.ResponseWriter, r *http.Request, userID int64) {
+	view, found := p.loadItem(r, userID, r.URL.Query().Get("key"))
 	if !found {
-		renderError(w, r, http.StatusNotFound, "not found")
+		webpart.RenderError(w, r, http.StatusNotFound, "not found")
 		return
 	}
 
-	if err := h.render(w, r, "browse_item", view); err != nil {
+	if err := p.Render(w, r, "browse_item", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render browse item", "error", err)
-		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 	}
 }
 
 // browseItemProgressRows orders the direction rows for display. When the load
 // degraded to nil the view reports the item unpracticed instead —
 // practiced-ness is derived from the rows themselves.
-func browseItemProgressRows(rows []study.Progress, now time.Time) []progressRowView {
+func browseItemProgressRows(rows []study.Progress, now time.Time) []ProgressRowView {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -141,14 +137,14 @@ func browseItemProgressRows(rows []study.Progress, now time.Time) []progressRowV
 	for _, p := range rows {
 		byDirection[p.Direction] = p
 	}
-	out := make([]progressRowView, 0, len(rows))
+	out := make([]ProgressRowView, 0, len(rows))
 	for _, d := range browseItemDirectionOrder {
 		p, ok := byDirection[string(d)]
 		if !ok {
 			continue
 		}
 		delete(byDirection, string(d))
-		out = append(out, progressRowView{
+		out = append(out, ProgressRowView{
 			DirectionKey: string(d),
 			Direction:    d.Label(),
 			Percent:      int(p.Retrievability(now) * 100),
@@ -166,7 +162,7 @@ func browseItemProgressRows(rows []study.Progress, now time.Time) []progressRowV
 	sort.Strings(rest)
 	for _, d := range rest {
 		p := byDirection[d]
-		out = append(out, progressRowView{
+		out = append(out, ProgressRowView{
 			DirectionKey: d,
 			Direction:    d,
 			Percent:      int(p.Retrievability(now) * 100),

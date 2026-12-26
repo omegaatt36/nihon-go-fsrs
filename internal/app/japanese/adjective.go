@@ -180,7 +180,7 @@ func newAdjectiveDrill(h webpart.Host, quiz *practice.AdjectiveQuiz) webpart.Dri
 		Title:      "形容詞",
 		TitleEN:    "Adjectives",
 		Label:      wordKeyLabel,
-		WordDetail: true,
+		DetailHref: wordDetail(h),
 		Enabled:    d.Enabled,
 		Available:  d.Available,
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
