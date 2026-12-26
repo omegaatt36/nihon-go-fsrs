@@ -1,3 +1,5 @@
+import type { StudyLanguage } from './models.ts';
+
 // Reusing one element keeps playback unlocked after a gesture in iOS WebViews.
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
@@ -35,6 +37,15 @@ export function kanaSpeech(glyph: string): string {
   if (glyph === 'は') return 'ハ';
   if (glyph === 'へ') return 'ヘ';
   return glyph;
+}
+
+/**
+ * What to say for a textbook word. Kana settles how a Japanese word is read
+ * aloud, but speech engines spell out phonetic symbols, so a word with an IPA
+ * reading is said from its spelling.
+ */
+export function wordSpeech(entry: { Word: string; Reading: string }, notation?: StudyLanguage['Reading']): string {
+  return notation === 'ipa' ? entry.Word : entry.Reading || entry.Word;
 }
 
 export class Player {

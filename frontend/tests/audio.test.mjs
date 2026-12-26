@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Player, SLOW_RATE, SPEECH_START_TIMEOUT, kanaSpeech, matchVoice } from '../src/lib/audio.ts';
+import { Player, SLOW_RATE, SPEECH_START_TIMEOUT, kanaSpeech, matchVoice, wordSpeech } from '../src/lib/audio.ts';
 
 function audio() {
   return { src: '', preload: '', pause() {}, play: async () => {} };
@@ -221,6 +221,13 @@ test('kanaSpeech maps particle homographs to katakana and preserves other kana',
   assert.equal(kanaSpeech('あ'), 'あ');
   assert.equal(kanaSpeech('ハ'), 'ハ');
   assert.equal(kanaSpeech(''), '');
+});
+
+test('wordSpeech says kana for a Japanese word and the spelling of a word with an IPA reading', () => {
+  assert.equal(wordSpeech({ Word: '今日', Reading: 'きょう' }, 'furigana'), 'きょう');
+  assert.equal(wordSpeech({ Word: 'テレビ', Reading: '' }, 'furigana'), 'テレビ');
+  assert.equal(wordSpeech({ Word: '今日', Reading: 'きょう' }), 'きょう');
+  assert.equal(wordSpeech({ Word: 'teacher', Reading: 'ˈtiː.tʃɚ' }, 'ipa'), 'teacher');
 });
 
 test('versioned manifest refs keep cache-busting query params when setting Audio src', () => {
