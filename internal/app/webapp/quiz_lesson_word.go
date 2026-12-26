@@ -160,19 +160,10 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusNotFound, "no words to practise")
 		return
 	}
-	h.renderLessonWordQuestion(w, r, userID, words, pool, asks, lessonWordNextHref(direction, scope), lessonWordContext{teach: true})
+	h.renderLessonWordQuestion(w, r, userID, words, pool, asks, lessonWordNextHref(direction, scope), webpart.Asking{Teach: true})
 }
 
-// lessonWordContext is where a question is asked.
-type lessonWordContext struct {
-	// queue marks a review-queue question.
-	queue bool
-	// teach shows a word the learner has never answered before asking it, which
-	// a review or a lesson check must not.
-	teach bool
-}
-
-func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, at lessonWordContext) {
+func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, at webpart.Asking) {
 	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (practice.LessonWordQuestion, bool) {
 		if direction == domain.LessonWordListening {
 			return practice.GenerateLessonWordListening(word, words.course(word.Course))
@@ -184,7 +175,7 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !ok {
-		if at.queue {
+		if at.Queue {
 			h.renderDueUnavailable(w, r)
 		} else {
 			h.renderPlanUnavailable(w, r, userID)
@@ -199,13 +190,13 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		ItemKey:      q.Word.ItemKey(),
 		Lesson:       q.Word.Lesson,
 		NextHref:     nextHref,
-		FromDueQueue: at.queue,
+		FromDueQueue: at.Queue,
 	}
 	if direction == domain.LessonWordListening {
 		view.PromptAudio, view.Speech = true, q.Word.Text
 	} else {
 		view.Typable = true
-		if at.teach && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
+		if at.Teach && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
 			view.First, view.Reading = true, q.Word.Reading
 		}
 	}
@@ -324,7 +315,7 @@ func (h *Handler) lessonWordDrill() webpart.Drill {
 				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, lessonWordContext{queue: queue})
+			h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, direction string, _ bool) string {
 			href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)

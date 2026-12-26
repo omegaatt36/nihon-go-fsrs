@@ -213,7 +213,8 @@ A lesson with at least four things to ask has a short check, on the home page
 for the lesson you are at and on each lesson in **My Textbooks**. It asks up to
 ten of the lesson's own items once each: two example sentences when the lesson
 has four or more, one grammar point and one word-order question when it has
-them, and its words for the rest. Words you marked as known are left out.
+them, and its words for the rest. Words you marked as known are left out. Unlike
+a drill, the check never shows you a new item before asking it.
 
 Only your first answer to each item counts, so a missed item you retry in the
 same round stays missed. Get eight in ten right and the check is passed: the

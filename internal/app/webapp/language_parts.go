@@ -93,8 +93,8 @@ func (d languageHost) Courses(ctx context.Context, userID int64) ([]course.Cours
 	return d.h.loadCourses(ctx, userID)
 }
 
-func (d languageHost) PreviewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) webpart.SentencePreview {
-	return d.h.previewSentence(ctx, userID, s, fromDueQueue)
+func (d languageHost) PreviewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
+	return d.h.previewSentence(ctx, userID, s, at)
 }
 
 func (d languageHost) SentenceRuby(ctx context.Context, text string) []domain.RubySegment {

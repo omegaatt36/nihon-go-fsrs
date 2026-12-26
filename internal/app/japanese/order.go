@@ -148,10 +148,10 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 		webpart.RenderError(w, r, http.StatusNotFound, "no sentences to arrange")
 		return
 	}
-	d.renderQuestion(w, r, userID, pool, pick, orderNextHref(scope), false)
+	d.renderQuestion(w, r, userID, pool, pick, orderNextHref(scope), webpart.Asking{Teach: true})
 }
 
-func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.PickFunc[domain.CourseOrder], nextHref string, fromDueQueue bool) {
+func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.PickFunc[domain.CourseOrder], nextHref string, at webpart.Asking) {
 	i, err := pick(pool)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -163,7 +163,7 @@ func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userI
 		q, ok = practice.GenerateOrder(pool[i])
 	}
 	if !ok {
-		if fromDueQueue {
+		if at.Queue {
 			d.RenderDueUnavailable(w, r)
 		} else {
 			d.RenderPlanUnavailable(w, r, userID)
@@ -179,8 +179,8 @@ func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userI
 		ItemKey:         s.ItemKey(),
 		Lesson:          s.Lesson,
 		NextHref:        nextHref,
-		FromDueQueue:    fromDueQueue,
-		SentencePreview: d.PreviewSentence(r.Context(), userID, s.Sentence, fromDueQueue),
+		FromDueQueue:    at.Queue,
+		SentencePreview: d.PreviewSentence(r.Context(), userID, s.Sentence, at),
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render word-order quiz", "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
@@ -255,7 +255,7 @@ func newOrderDrill(h webpart.Host) webpart.Drill {
 				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			d.renderQuestion(w, r, userID, orders.all(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, queue)
+			d.renderQuestion(w, r, userID, orders.all(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return orderNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)

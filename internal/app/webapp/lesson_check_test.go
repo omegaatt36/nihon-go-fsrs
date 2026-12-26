@@ -32,6 +32,7 @@ type checkQuestion struct {
 	ItemKey  string
 	Word     domain.Word
 	NextHref string
+	First    bool
 }
 
 var kindOfCheckView = map[string]study.ItemKind{
@@ -124,6 +125,37 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	}
 	if ch := page.Lessons[1].Check; ch == nil || ch.Ready || ch.Passed {
 		t.Errorf("lesson 2 check = %+v, want too little to ask", ch)
+	}
+}
+
+// The drills teach a sentence or a grammar point nobody answered before asking
+// it. A check would give its answer away, so it asks straight off.
+func TestLessonCheckNeverShowsAnItemFirst(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
+	href := "/ui/api/quiz?kind=checkpoint&course=" + importSampleCourse(t, h) + "&lesson=1"
+	asked := map[study.ItemKind]bool{}
+	for range domain.LessonCheckSize + 1 {
+		got := decodeEnvelope[checkQuestion](t, serve(t, h.handleQuiz, href, nil))
+		if got.View == "due_unavailable" {
+			break
+		}
+		kind, key := kindOfCheckView[got.View], got.Data.ItemKey
+		if kind == domain.ItemVocab {
+			key = got.Data.Word.ItemKey()
+		}
+		asked[kind] = true
+		if got.Data.First {
+			t.Errorf("the check shows %s %q before asking it", got.View, key)
+		}
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, kind, "", key, true, study.InputChoice, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		href = got.Data.NextHref
+	}
+	for _, kind := range []study.ItemKind{domain.ItemVocab, domain.ItemSentence, domain.ItemGrammar, domain.ItemOrder} {
+		if !asked[kind] {
+			t.Errorf("the check asked no %s question, want one of each drill", kind)
+		}
 	}
 }
 

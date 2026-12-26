@@ -132,8 +132,8 @@ func TestEnglishLessonWordsCountAsLearnedWords(t *testing.T) {
 	}
 }
 
-// A lesson check asks an English lesson's words without showing one first,
-// and passing it marks the lesson and offers the next.
+// A lesson check asks an English lesson's words and sentences without showing
+// one first, and passing it marks the lesson and offers the next.
 func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 	h, _, imported := newEnglishLessons(t)
 	id := strconv.FormatInt(imported.ID, 10)
@@ -148,9 +148,9 @@ func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 		}
 		if got.View == "lesson_word_quiz" {
 			words++
-			if got.Data.First {
-				t.Errorf("the check shows %q before asking it", got.Data.ItemKey)
-			}
+		}
+		if got.Data.First {
+			t.Errorf("the check shows %s %q before asking it", got.View, got.Data.ItemKey)
 		}
 		answer := url.Values{"kind": {strings.TrimSuffix(got.View, "_quiz")}, "key": {got.Data.ItemKey}, "picked": {got.Data.Answer}}
 		if rec := serveStatus(h.handleAnswer, "/ui/api/answer", answer); rec.Code != http.StatusOK {

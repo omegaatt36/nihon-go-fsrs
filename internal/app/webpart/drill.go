@@ -94,6 +94,15 @@ type Request struct {
 	Serve  func(w http.ResponseWriter, r *http.Request, userID int64)
 }
 
+// Asking is where a drill asks a question.
+type Asking struct {
+	// Queue marks a review-queue question.
+	Queue bool
+	// Teach shows an item the learner has never answered before asking it,
+	// which a review or a lesson check must not.
+	Teach bool
+}
+
 // Drill is the server side of one practice drill. It owns the drill's
 // content: the routes, the review queue and the review page reach it by kind
 // and pass only item keys and progress directions. A kind with no drill, such

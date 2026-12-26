@@ -38,8 +38,8 @@ type sentenceQuizView struct {
 // previewSentence returns the preview of s when the learner has never
 // answered it in either drill. A saved correction is the learner's own
 // sentence, so it needs none.
-func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, fromDueQueue bool) webpart.SentencePreview {
-	if fromDueQueue || s.Wrong != "" ||
+func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
+	if !at.Teach || s.Wrong != "" ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
 		return webpart.SentencePreview{}
@@ -212,10 +212,10 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		renderError(w, r, http.StatusNotFound, "no sentences to practise")
 		return
 	}
-	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope), false)
+	h.renderSentenceQuestion(w, r, userID, sentences, pool, asks, sentenceNextHref(direction, scope), webpart.Asking{Teach: true})
 }
 
-func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, fromDueQueue bool) {
+func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, at webpart.Asking) {
 	q, direction, ok, err := nextQuestion(pool, asks, func(s course.Sentence, direction string) (practice.SentenceQuestion, bool) {
 		if direction == domain.SentenceListening {
 			return practice.GenerateListening(s, sentences.course(s.Course))
@@ -227,7 +227,7 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if !ok {
-		if fromDueQueue {
+		if at.Queue {
 			h.renderDueUnavailable(w, r)
 		} else {
 			h.renderPlanUnavailable(w, r, userID)
@@ -242,14 +242,14 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		ItemKey:      q.Sentence.ItemKey(),
 		Lesson:       q.Sentence.Lesson,
 		NextHref:     nextHref,
-		FromDueQueue: fromDueQueue,
+		FromDueQueue: at.Queue,
 	}
 	if direction == domain.SentenceListening {
 		view.PromptAudio = true
 		view.Speech = q.Sentence.Target
 		view.Audio = h.catalog.ExampleAudio(q.Sentence.Target)
 	} else {
-		view.SentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, fromDueQueue)
+		view.SentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, at)
 	}
 	if err := h.render(w, r, "sentence_quiz", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render sentence quiz", "error", err)
@@ -325,7 +325,7 @@ func (h *Handler) sentenceDrill() webpart.Drill {
 				renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), focusSentence(due.ItemKey, due.Direction), nextHref, queue)
+			h.renderSentenceQuestion(w, r, userID, sentences, sentences.all(), focusSentence(due.ItemKey, due.Direction), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, direction string, _ bool) string {
 			href := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)

@@ -180,10 +180,10 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 		webpart.RenderError(w, r, http.StatusNotFound, "no grammar to practise")
 		return
 	}
-	d.renderQuestion(w, r, userID, pool, pick, grammarNextHref(scope), false)
+	d.renderQuestion(w, r, userID, pool, pick, grammarNextHref(scope), webpart.Asking{Teach: true})
 }
 
-func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, fromDueQueue bool) {
+func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, at webpart.Asking) {
 	i, err := pick(pool)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -195,7 +195,7 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 		q, ok = practice.GenerateGrammar(pool[i])
 	}
 	if !ok {
-		if fromDueQueue {
+		if at.Queue {
 			d.RenderDueUnavailable(w, r)
 		} else {
 			d.RenderPlanUnavailable(w, r, userID)
@@ -219,9 +219,9 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 			Translation: e.Meaning,
 		},
 		NextHref:     nextHref,
-		FromDueQueue: fromDueQueue,
+		FromDueQueue: at.Queue,
 	}
-	if !fromDueQueue && d.Scheduler().NeverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
+	if at.Teach && d.Scheduler().NeverAnswered(r.Context(), userID, domain.ItemGrammar, pool[i].ItemKey()) {
 		view.First, view.Pattern, view.Note = true, q.Point.Pattern, q.Point.Note
 		view.Example = d.lessonExample(pool[i], e)
 	}
@@ -346,7 +346,7 @@ func newGrammarDrill(h webpart.Host) webpart.Drill {
 				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			d.renderQuestion(w, r, userID, grammar.all(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, queue)
+			d.renderQuestion(w, r, userID, grammar.all(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return grammarNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)
