@@ -14,7 +14,7 @@ import (
 // run twice.
 func seedPreDailyActivityDB(t *testing.T, path string) {
 	t.Helper()
-	seedLegacyDB(t, path, migrationIndex(t, migrationAddDailyActivity), func(db *sql.DB) {
+	seedLegacyDB(t, path, 4, func(db *sql.DB) {
 		mustExec(t, db, "INSERT INTO reminder_dedup (user_id, day) VALUES (7, '2026-08-28')")
 	})
 }

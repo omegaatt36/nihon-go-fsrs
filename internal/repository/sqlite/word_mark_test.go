@@ -19,7 +19,7 @@ func seedPreWordMarkDB(t *testing.T, path string) {
 	}
 	defer db.Close()
 
-	wordMarkIndex := migrationIndex(t, migrationAddWordMarks)
+	wordMarkIndex := 6
 	for i := range wordMarkIndex {
 		if _, err := db.Exec(migrations[i]); err != nil {
 			t.Fatalf("seedPreWordMarkDB: apply migration %d: %v", i, err)

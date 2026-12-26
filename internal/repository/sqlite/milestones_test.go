@@ -47,7 +47,7 @@ func TestMilestonesOfEarlierProgressAreKeptWithoutATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Rerun the milestone migration as an upgrade from the release before it would.
-	if _, err := s.db.ExecContext(ctx, migrationMilestones); err != nil {
+	if _, err := s.db.ExecContext(ctx, migrations[31]); err != nil {
 		t.Fatal(err)
 	}
 

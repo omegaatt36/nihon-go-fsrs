@@ -74,7 +74,7 @@ func TestLiveReviewMigrationMatchesFreshSchema(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "before.db")
-	seedLegacyDB(t, path, migrationIndex(t, migrationLiveReview), func(db *sql.DB) {
+	seedLegacyDB(t, path, 20, func(db *sql.DB) {
 		mustExec(t, db, `INSERT INTO live_sessions(user_id, started_at, model, system_instruction) VALUES (7, '2026-12-01T00:00:00Z', 'm', 'p')`)
 	})
 	migrated, err := Open(ctx, path)

@@ -3,11 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -15,227 +16,33 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
-//go:embed schema.sql
-var schemaSQL string
-
 //go:embed schema_current.sql
 var currentSchemaSQL string
 
-//go:embed migration_add_progress_direction.sql
-var migrationAddProgressDirection string
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
 
-//go:embed migration_repair_legacy_direction.sql
-var migrationRepairLegacyDirection string
+var migrations = loadMigrations()
 
-//go:embed migration_add_reminder_dedup.sql
-var migrationAddReminderDedup string
-
-//go:embed migration_add_daily_activity.sql
-var migrationAddDailyActivity string
-
-//go:embed migration_add_reminder_settings.sql
-var migrationAddReminderSettings string
-
-//go:embed migration_add_word_marks.sql
-var migrationAddWordMarks string
-
-//go:embed migration_fsrs_progress.sql
-var migrationFSRSProgress string
-
-//go:embed migration_answer_history.sql
-var migrationAnswerHistory string
-
-//go:embed migration_daily_plan.sql
-var migrationDailyPlan string
-
-// migrationTimezone replaces the UTC offset columns with IANA zone names. The
-// file stays standalone so sqlc.yaml can include it in its schema list.
-//
-//go:embed migration_timezone.sql
-var migrationTimezone string
-
-// migrationSessions adds the persistent session table.
-//
-//go:embed migration_sessions.sql
-var migrationSessions string
-
-// migrationLearnerPreferences adds the per-user settings/prefs blob table.
-//
-//go:embed migration_learner_preferences.sql
-var migrationLearnerPreferences string
-
-// migrationItemIntroductions keys daily-plan reservations by item kind.
-//
-//go:embed migration_item_introductions.sql
-var migrationItemIntroductions string
-
-//go:embed migration_answer_receipts.sql
-var migrationAnswerReceipts string
-
-//go:embed migration_drop_plan_minutes.sql
-var migrationDropPlanMinutes string
-
-//go:embed migration_live_sessions.sql
-var migrationLiveSessions string
-
-// migrationCourses adds learner-imported textbook courses.
-//
-//go:embed migration_courses.sql
-var migrationCourses string
-
-//go:embed migration_ai_usage.sql
-var migrationAIUsage string
-
-//go:embed migration_word_mnemonics.sql
-var migrationWordMnemonics string
-
-//go:embed migration_live_review.sql
-var migrationLiveReview string
-
-//go:embed migration_corrections.sql
-var migrationCorrections string
-
-// migrationCourseSeries adds a course's series, volume and the order its
-// lesson was last set in.
-//
-//go:embed migration_course_series.sql
-var migrationCourseSeries string
-
-// migrationCourseLessonForms adds the conjugation forms a lesson teaches.
-//
-//go:embed migration_course_lesson_forms.sql
-var migrationCourseLessonForms string
-
-// migrationAccessTokens adds the tokens AI assistants read progress with.
-//
-//go:embed migration_access_tokens.sql
-var migrationAccessTokens string
-
-// migrationOAuthGrants adds the permissions AI apps sign in with.
-//
-//go:embed migration_oauth_grants.sql
-var migrationOAuthGrants string
-
-// migrationLessonChecks adds each learner's best end-of-lesson check.
-//
-//go:embed migration_lesson_checks.sql
-var migrationLessonChecks string
-
-// migrationCourseDialogue adds each textbook lesson's dialogue.
-//
-//go:embed migration_course_dialogue.sql
-var migrationCourseDialogue string
-
-// migrationCardSuggestions adds the cards AI assistants suggest.
-//
-//go:embed migration_card_suggestions.sql
-var migrationCardSuggestions string
-
-// migrationAnswerMistakes keeps recent wrong answers for the mistake coach.
-//
-//go:embed migration_answer_mistakes.sql
-var migrationAnswerMistakes string
-
-// migrationAnswerState records the state each answer left its card in.
-//
-//go:embed migration_answer_state.sql
-var migrationAnswerState string
-
-// migrationMilestones adds the milestones each learner has reached.
-//
-//go:embed migration_milestones.sql
-var migrationMilestones string
-
-// migrationSessionDevices names each session's device and lets it renew.
-//
-//go:embed migration_session_devices.sql
-var migrationSessionDevices string
-
-// migrationSignInCodes adds pending one-time sign-in codes.
-//
-//go:embed migration_sign_in_codes.sql
-var migrationSignInCodes string
-
-// migrationIdentities adds the outside sign-ins learners linked.
-//
-//go:embed migration_identities.sql
-var migrationIdentities string
-
-// migrationPush adds browser notification subscriptions and the choice to get
-// reminders over Telegram.
-//
-//go:embed migration_push.sql
-var migrationPush string
-
-// migrationAccounts adds the admin's decisions about accounts, the requests to
-// join and the record of both.
-//
-//go:embed migration_accounts.sql
-var migrationAccounts string
-
-// migrationDailyPlanExtras adds the new items learners ask for beyond their
-// daily limit.
-//
-//go:embed migration_daily_plan_extras.sql
-var migrationDailyPlanExtras string
-
-//go:embed migration_own_texts.sql
-var migrationOwnTexts string
-
-//go:embed migration_card_rests.sql
-var migrationCardRests string
-
-//go:embed migration_own_text_known.sql
-var migrationOwnTextKnown string
-
-//go:embed migration_application_id.sql
-var migrationApplicationID string
-
-// migrations is append-only once released. Index i+1 is the PRAGMA
-// user_version after step i applies, so old versions keep their meaning.
-var migrations = []string{
-	schemaSQL,
-	migrationAddProgressDirection,
-	migrationRepairLegacyDirection,
-	migrationAddReminderDedup,
-	migrationAddDailyActivity,
-	migrationAddReminderSettings,
-	migrationAddWordMarks,
-	migrationFSRSProgress,
-	migrationAnswerHistory,
-	migrationDailyPlan,
-	migrationSessions,
-	migrationTimezone,
-	migrationLearnerPreferences,
-	migrationItemIntroductions,
-	migrationAnswerReceipts,
-	migrationDropPlanMinutes,
-	migrationLiveSessions,
-	migrationCourses,
-	migrationAIUsage,
-	migrationWordMnemonics,
-	migrationLiveReview,
-	migrationCorrections,
-	migrationCourseSeries,
-	migrationCourseLessonForms,
-	migrationAccessTokens,
-	migrationOAuthGrants,
-	migrationLessonChecks,
-	migrationCourseDialogue,
-	migrationCardSuggestions,
-	migrationAnswerMistakes,
-	migrationAnswerState,
-	migrationMilestones,
-	migrationSessionDevices,
-	migrationSignInCodes,
-	migrationIdentities,
-	migrationPush,
-	migrationAccounts,
-	migrationDailyPlanExtras,
-	migrationOwnTexts,
-	migrationCardRests,
-	migrationOwnTextKnown,
-	migrationApplicationID,
+// ReadDir sorts by filename. A gap or duplicate would change the meaning
+// of user_version, so reject a broken build before opening any database.
+func loadMigrations() []string {
+	entries, err := migrationFiles.ReadDir("migrations")
+	if err != nil {
+		panic(err)
+	}
+	steps := make([]string, len(entries))
+	for i, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), fmt.Sprintf("%04d_", i+1)) {
+			panic("unexpected migration sequence at " + entry.Name())
+		}
+		data, err := migrationFiles.ReadFile("migrations/" + entry.Name())
+		if err != nil {
+			panic(err)
+		}
+		steps[i] = string(data)
+	}
+	return steps
 }
 
 // Store wraps the *sql.DB and generated sqlc queries for the progress table.

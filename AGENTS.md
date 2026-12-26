@@ -26,10 +26,10 @@ themselves. Read the page that fits the work before you start:
   `frontend/` and run `task frontend`. For `internal/repository/sqlite/sqlitedb/`,
   edit `queries.sql` and run `task sqlc`. CI checks the generated output. If
   `npm` or `sqlc` is missing, stop and report.
-- **Never edit, reorder or remove an existing migration**, and `schema.sql` is the
-  first one. A schema change is a new `.sql` file with its own `//go:embed`
-  variable at the end of `migrations` in `internal/repository/sqlite/store.go`,
-  and the same change in `schema_current.sql`. Run `task sqlc` after schema changes.
+- **Never edit, reorder or remove an existing migration.** Append the next
+  four-digit numbered SQL file in `internal/repository/sqlite/migrations/`,
+  append its SHA-256 to `testdata/migrations.sha256`, and update
+  `schema_current.sql`. Run `task sqlc` after schema changes.
 
 ## Before work is done
 

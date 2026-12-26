@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -38,17 +39,6 @@ func seedLegacyDB(t *testing.T, path string, fsrsIndex int, seed func(db *sql.DB
 		t.Fatalf("seedLegacyDB: set user_version: %v", err)
 	}
 	seed(db)
-}
-
-// migrationIndex is the position of step in migrations, so a test seeds "one version behind"
-// that step without hard-coding an offset from the end of the slice.
-func migrationIndex(t *testing.T, step string) int {
-	t.Helper()
-	i := slices.Index(migrations, step)
-	if i < 0 {
-		t.Fatal("migration is not in the migrations slice")
-	}
-	return i
 }
 
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
@@ -297,5 +287,34 @@ func TestMigrationRollbackAndRetry(t *testing.T) {
 	}
 	if userVersion(t, db) != len(migrations) {
 		t.Fatal("retry failed")
+	}
+}
+
+func TestUpgradeEveryVersion(t *testing.T) {
+	fresh := openTestStore(t)
+	want := schemaOf(t, fresh.db)
+	for version := 1; version <= len(migrations); version++ {
+		t.Run(fmt.Sprint(version), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "study.db")
+			seedLegacyDB(t, path, version, func(db *sql.DB) {
+				if version >= 8 {
+					mustExec(t, db, `INSERT INTO progress(user_id,item_kind,item_key,direction,due_at,last_seen,stability,correct) VALUES(1,'kana','あ','forward','2026-01-01','2025-12-31',2.5,7)`)
+				}
+			})
+			s, err := Open(t.Context(), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if userVersion(t, s.db) != len(migrations) || !maps.EqualFunc(schemaOf(t, s.db), want, slices.Equal[[]string]) {
+				t.Fatal("upgrade differs from fresh install")
+			}
+			if version >= 8 {
+				var n int
+				if err := s.db.QueryRow("SELECT count(*) FROM progress WHERE user_id=1 AND item_key='あ' AND stability=2.5 AND correct=7").Scan(&n); err != nil || n != 1 {
+					t.Fatalf("missing FSRS progress: %v", err)
+				}
+			}
+		})
 	}
 }
