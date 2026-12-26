@@ -161,7 +161,7 @@ tasks:
       - go run ./cmd/gen-cloze {{.CLI_ARGS}}
 
   # Regenerate internal/repository/sqlite/sqlitedb from queries.sql +
-  # schema.sql. Requires the sqlc CLI.
+  # schema_current.sql. Requires the sqlc CLI.
   sqlc:
     cmds:
       - sqlc generate

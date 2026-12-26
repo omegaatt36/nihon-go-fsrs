@@ -34,7 +34,7 @@ task frontend         # svelte-check, frontend tests and the static build
 task frontend-verify  # the committed build output matches the sources
 ```
 
-CI runs these too, but not `task integration`: the race detector, the sqlc output,
+CI runs these too, but not `task integration`: the race detector,
 known vulnerabilities, the browser and website checks and the container image. Run
 it when a change touches one of those. It needs Chrome and Docker; without them,
 start the **Integration** workflow on your branch from the Actions page, which
