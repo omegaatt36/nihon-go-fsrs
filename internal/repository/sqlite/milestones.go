@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 var _ domain.MilestoneStore = (*Store)(nil)
@@ -22,25 +23,15 @@ func (s *Store) ReachMilestones(ctx context.Context, userID int64, ids []string,
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	result, err := tx.ExecContext(ctx, `DELETE FROM milestones WHERE user_id=? AND milestone=?`, userID, backfillMilestone)
+	q := s.queries.WithTx(tx)
+	backfilled, err := q.DeleteMilestone(ctx, sqlitedb.DeleteMilestoneParams{UserID: userID, Milestone: backfillMilestone})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: read milestone backfill: %w", err)
 	}
-	backfilled, err := result.RowsAffected()
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: read milestone backfill: %w", err)
-	}
-	reachedAt := any(formatTime(at))
-	if backfilled > 0 {
-		reachedAt = nil
-	}
+	reachedAt := sql.NullString{String: formatTime(at), Valid: backfilled == 0}
 	var reached []string
 	for _, id := range ids {
-		result, err := tx.ExecContext(ctx, `INSERT INTO milestones(user_id, milestone, reached_at) VALUES(?,?,?) ON CONFLICT DO NOTHING`, userID, id, reachedAt)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: save milestone: %w", err)
-		}
-		n, err := result.RowsAffected()
+		n, err := q.InsertMilestone(ctx, sqlitedb.InsertMilestoneParams{UserID: userID, Milestone: id, ReachedAt: reachedAt})
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: save milestone: %w", err)
 		}
@@ -55,28 +46,19 @@ func (s *Store) ReachMilestones(ctx context.Context, userID int64, ids []string,
 }
 
 func (s *Store) Milestones(ctx context.Context, userID int64) (map[string]time.Time, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT milestone, reached_at FROM milestones WHERE user_id=? AND milestone<>?`, userID, backfillMilestone)
+	rows, err := s.queries.ListMilestones(ctx, sqlitedb.ListMilestonesParams{UserID: userID, Milestone: backfillMilestone})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list milestones: %w", err)
 	}
-	defer rows.Close()
-	out := make(map[string]time.Time)
-	for rows.Next() {
-		var id string
-		var reachedAt sql.NullString
-		if err := rows.Scan(&id, &reachedAt); err != nil {
-			return nil, fmt.Errorf("sqlite: scan milestone: %w", err)
-		}
+	out := make(map[string]time.Time, len(rows))
+	for _, row := range rows {
 		var at time.Time
-		if reachedAt.Valid {
-			if at, err = parseTime(reachedAt.String); err != nil {
-				return nil, fmt.Errorf("sqlite: milestone time %q: %w", reachedAt.String, err)
+		if row.ReachedAt.Valid {
+			if at, err = parseTime(row.ReachedAt.String); err != nil {
+				return nil, fmt.Errorf("sqlite: milestone time %q: %w", row.ReachedAt.String, err)
 			}
 		}
-		out[id] = at
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: read milestones: %w", err)
+		out[row.Milestone] = at
 	}
 	return out, nil
 }

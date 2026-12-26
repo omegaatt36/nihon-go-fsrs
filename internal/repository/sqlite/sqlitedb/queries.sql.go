@@ -7,6 +7,7 @@ package sqlitedb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const activityDays = `-- name: ActivityDays :many
@@ -52,6 +53,23 @@ WHERE user_id < 0 AND last_seen < ?
 func (q *Queries) DeleteGuestProgressBefore(ctx context.Context, lastSeen string) error {
 	_, err := q.db.ExecContext(ctx, deleteGuestProgressBefore, lastSeen)
 	return err
+}
+
+const deleteMilestone = `-- name: DeleteMilestone :execrows
+DELETE FROM milestones WHERE user_id = ? AND milestone = ?
+`
+
+type DeleteMilestoneParams struct {
+	UserID    int64
+	Milestone string
+}
+
+func (q *Queries) DeleteMilestone(ctx context.Context, arg DeleteMilestoneParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteMilestone, arg.UserID, arg.Milestone)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteWordMark = `-- name: DeleteWordMark :exec
@@ -219,6 +237,47 @@ func (q *Queries) GetProgress(ctx context.Context, arg GetProgressParams) (Progr
 		&i.LastSeen,
 	)
 	return i, err
+}
+
+const getWordMnemonic = `-- name: GetWordMnemonic :one
+SELECT body, created_at FROM word_mnemonics WHERE user_id = ? AND item_key = ? AND locale = ?
+`
+
+type GetWordMnemonicParams struct {
+	UserID  int64
+	ItemKey string
+	Locale  string
+}
+
+type GetWordMnemonicRow struct {
+	Body      string
+	CreatedAt string
+}
+
+func (q *Queries) GetWordMnemonic(ctx context.Context, arg GetWordMnemonicParams) (GetWordMnemonicRow, error) {
+	row := q.db.QueryRowContext(ctx, getWordMnemonic, arg.UserID, arg.ItemKey, arg.Locale)
+	var i GetWordMnemonicRow
+	err := row.Scan(&i.Body, &i.CreatedAt)
+	return i, err
+}
+
+const insertMilestone = `-- name: InsertMilestone :execrows
+INSERT INTO milestones(user_id, milestone, reached_at) VALUES (?, ?, ?)
+ON CONFLICT DO NOTHING
+`
+
+type InsertMilestoneParams struct {
+	UserID    int64
+	Milestone string
+	ReachedAt sql.NullString
+}
+
+func (q *Queries) InsertMilestone(ctx context.Context, arg InsertMilestoneParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertMilestone, arg.UserID, arg.Milestone, arg.ReachedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const itemProgressRows = `-- name: ItemProgressRows :many
@@ -415,6 +474,43 @@ func (q *Queries) LearnedItemKeysIn(ctx context.Context, arg LearnedItemKeysInPa
 			return nil, err
 		}
 		items = append(items, item_key)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMilestones = `-- name: ListMilestones :many
+SELECT milestone, reached_at FROM milestones WHERE user_id = ? AND milestone <> ?
+`
+
+type ListMilestonesParams struct {
+	UserID    int64
+	Milestone string
+}
+
+type ListMilestonesRow struct {
+	Milestone string
+	ReachedAt sql.NullString
+}
+
+func (q *Queries) ListMilestones(ctx context.Context, arg ListMilestonesParams) ([]ListMilestonesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMilestones, arg.UserID, arg.Milestone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMilestonesRow
+	for rows.Next() {
+		var i ListMilestonesRow
+		if err := rows.Scan(&i.Milestone, &i.ReachedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -631,6 +727,30 @@ func (q *Queries) ReminderSettings(ctx context.Context, userID int64) (ReminderS
 	var i ReminderSettingsRow
 	err := row.Scan(&i.Enabled, &i.MinuteOfDay, &i.Timezone)
 	return i, err
+}
+
+const saveWordMnemonic = `-- name: SaveWordMnemonic :exec
+INSERT INTO word_mnemonics(user_id, item_key, locale, body, created_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(user_id, item_key, locale) DO UPDATE SET body = excluded.body, created_at = excluded.created_at
+`
+
+type SaveWordMnemonicParams struct {
+	UserID    int64
+	ItemKey   string
+	Locale    string
+	Body      string
+	CreatedAt string
+}
+
+func (q *Queries) SaveWordMnemonic(ctx context.Context, arg SaveWordMnemonicParams) error {
+	_, err := q.db.ExecContext(ctx, saveWordMnemonic,
+		arg.UserID,
+		arg.ItemKey,
+		arg.Locale,
+		arg.Body,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const seenItemKeys = `-- name: SeenItemKeys :many

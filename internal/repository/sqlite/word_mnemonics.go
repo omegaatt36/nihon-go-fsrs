@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 var _ domain.WordMnemonicStore = (*Store)(nil)
@@ -18,10 +19,7 @@ type wordMnemonicBody struct {
 }
 
 func (s *Store) WordMnemonic(ctx context.Context, userID int64, itemKey, locale string) (domain.WordMnemonic, bool, error) {
-	var body, created string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT body, created_at FROM word_mnemonics WHERE user_id=? AND item_key=? AND locale=?`,
-		userID, itemKey, locale).Scan(&body, &created)
+	row, err := s.queries.GetWordMnemonic(ctx, sqlitedb.GetWordMnemonicParams{UserID: userID, ItemKey: itemKey, Locale: locale})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.WordMnemonic{}, false, nil
 	}
@@ -29,10 +27,10 @@ func (s *Store) WordMnemonic(ctx context.Context, userID int64, itemKey, locale 
 		return domain.WordMnemonic{}, false, fmt.Errorf("sqlite: load word mnemonic: %w", err)
 	}
 	var b wordMnemonicBody
-	if err := json.Unmarshal([]byte(body), &b); err != nil {
+	if err := json.Unmarshal([]byte(row.Body), &b); err != nil {
 		return domain.WordMnemonic{}, false, fmt.Errorf("sqlite: decode word mnemonic: %w", err)
 	}
-	at, err := parseTime(created)
+	at, err := parseTime(row.CreatedAt)
 	if err != nil {
 		return domain.WordMnemonic{}, false, fmt.Errorf("sqlite: word mnemonic time: %w", err)
 	}
@@ -46,10 +44,9 @@ func (s *Store) SaveWordMnemonic(ctx context.Context, userID int64, itemKey, loc
 	if err != nil {
 		return fmt.Errorf("sqlite: encode word mnemonic: %w", err)
 	}
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO word_mnemonics(user_id, item_key, locale, body, created_at) VALUES(?,?,?,?,?)
-		 ON CONFLICT(user_id, item_key, locale) DO UPDATE SET body=excluded.body, created_at=excluded.created_at`,
-		userID, itemKey, locale, string(body), formatTime(m.Created)); err != nil {
+	if err := s.queries.SaveWordMnemonic(ctx, sqlitedb.SaveWordMnemonicParams{
+		UserID: userID, ItemKey: itemKey, Locale: locale, Body: string(body), CreatedAt: formatTime(m.Created),
+	}); err != nil {
 		return fmt.Errorf("sqlite: save word mnemonic: %w", err)
 	}
 	return nil
