@@ -91,7 +91,7 @@ func TestReminderSettingsMissingUserReportsNotFound(t *testing.T) {
 func TestTimezoneMigrationReplacesOffsetColumns(t *testing.T) {
 	ctx := context.Background()
 	path := t.TempDir() + "/legacy.db"
-	seedLegacyDB(t, path, migrationIndex(t, migrationTimezone), func(db *sql.DB) {
+	seedLegacyDB(t, path, 11, func(db *sql.DB) {
 		mustExec(t, db, "INSERT INTO reminder_settings (user_id, enabled, minute_of_day, utc_offset_minutes) VALUES (1, 1, 600, 540)")
 		mustExec(t, db, "INSERT INTO daily_plan_settings (user_id, new_limit, minutes, utc_offset_minutes) VALUES (1, 9, 30, 540)")
 	})

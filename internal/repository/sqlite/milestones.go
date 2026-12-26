@@ -13,7 +13,7 @@ import (
 var _ domain.MilestoneStore = (*Store)(nil)
 
 // backfillMilestone marks a learner whose progress predates milestones; see
-// migration_milestones.sql.
+// migrations/0032_milestones.sql.
 const backfillMilestone = "backfill"
 
 func (s *Store) ReachMilestones(ctx context.Context, userID int64, ids []string, at time.Time) ([]string, error) {
