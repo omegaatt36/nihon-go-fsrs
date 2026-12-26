@@ -105,12 +105,13 @@ func summarizeWeeks(mondays []time.Time, days []string, answers []study.AnswerRe
 
 // comebackWord picks the word that waited longest before a right review in
 // [start, end), among words missed before that review and not missed again
-// after it in the window; empty when there is none.
-func comebackWord(answers []study.AnswerRecord, start, end time.Time) string {
+// after it in the window; empty when there is none. words is the drill that
+// asks them.
+func comebackWord(answers []study.AnswerRecord, words study.ItemKind, start, end time.Time) string {
 	missed := make(map[string]bool)
 	candidate := make(map[string]time.Duration)
 	for _, a := range answers {
-		if a.ItemKind != domain.ItemVocab || !a.AnsweredAt.Before(end) {
+		if a.ItemKind != words || !a.AnsweredAt.Before(end) {
 			continue
 		}
 		inWeek := !a.AnsweredAt.Before(start)
@@ -157,7 +158,7 @@ func (h *Handler) weekInputs(ctx context.Context, userID int64) ([]string, map[s
 	if err != nil {
 		return nil, nil, err
 	}
-	learnedAt, err := h.scheduler.LearnedAt(ctx, userID, domain.ItemVocab)
+	learnedAt, err := h.scheduler.LearnedAt(ctx, userID, h.words.Kind)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load when words were learned: %w", err)
 	}
@@ -187,8 +188,8 @@ func (h *Handler) weeklyRecap(ctx context.Context, userID int64, now time.Time) 
 		return nil
 	}
 	v := &weeklyRecapView{Week: week, Milestones: h.milestonesBetween(ctx, userID, start, end)}
-	if key := comebackWord(answers, start, end); key != "" {
-		v.Comeback = h.reviewLabel(domain.ItemVocab, key)
+	if key := comebackWord(answers, h.words.Kind, start, end); key != "" {
+		v.Comeback = h.reviewLabel(h.words.Kind, key)
 	}
 	return v
 }

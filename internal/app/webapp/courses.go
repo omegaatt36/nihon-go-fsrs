@@ -78,8 +78,8 @@ type courseLessonView struct {
 	Number int
 	Title  string
 	Words  int
-	// Matched counts the lesson's drillable words: those on the word list and
-	// those drilled as the textbook's own words.
+	// Matched counts the lesson's drillable words, whether or not a word list
+	// has them.
 	Matched  int
 	Learned  int
 	Entries  []courseEntryView
@@ -109,7 +109,8 @@ type courseImportView struct {
 	// lists the first of them.
 	Own       int
 	Unmatched []string
-	// Skipped counts the words that cannot be drilled: no kana reading.
+	// Skipped counts the words that cannot be drilled: in Japanese those with no
+	// kana reading, elsewhere those with no meaning.
 	Skipped int
 }
 
@@ -145,7 +146,7 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	// The store counts words on the word list; own words drill too.
+	// The store counts words on the word list; the others may drill too.
 	full, err := h.loadCourses(r.Context(), userID)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to count own course words", "error", err)
@@ -154,7 +155,7 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 	for _, c := range full {
 		for _, l := range c.Lessons {
 			for _, e := range l.Entries {
-				if domain.CourseEntryKey(e) != "" {
+				if h.words.Key(e) != "" {
 					drillable[c.ID]++
 				}
 			}
@@ -273,20 +274,27 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 		imported.Lessons = append(imported.Lessons, l.Number)
 		for _, e := range l.Entries {
 			imported.Entries++
-			switch _, own := domain.OwnWord(e); {
-			case e.ItemKey != "":
-				imported.Matched++
-			case own:
+			switch key := h.words.Key(e); {
+			case key == "":
+				imported.Skipped++
+			case h.ownEntry(e, key):
 				imported.Own++
 				if len(imported.Unmatched) < 30 {
 					imported.Unmatched = append(imported.Unmatched, entryLabel(e))
 				}
 			default:
-				imported.Skipped++
+				imported.Matched++
 			}
 		}
 	}
 	h.renderCourse(w, r, userID, id, &imported)
+}
+
+// ownEntry reports whether an entry that drills under key does so as the
+// textbook's own word, because the word list has no match for it. Without a word
+// list there is nothing to miss.
+func (h *Handler) ownEntry(e course.Entry, key string) bool {
+	return key != "" && e.ItemKey == "" && h.hasPage("browse")
 }
 
 func entryLabel(e course.Entry) string {
@@ -326,7 +334,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
-	learned, err := h.scheduler.LearnedKeys(r.Context(), userID, domain.ItemVocab)
+	learned, err := h.scheduler.LearnedKeys(r.Context(), userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load learned words for a course", "error", err)
 	}
@@ -340,7 +348,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		askable = h.checkableWords(r.Context(), userID)
 	}
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, domain.CourseEntryKey, knowsWord, knowsSentence)}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
 		if askable != nil {
 			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
 		}
@@ -357,7 +365,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.Target, ZH: d.Meaning, Audio: h.catalog.ExampleAudio(d.Target)})
 		}
 		for _, e := range l.Entries {
-			key := domain.CourseEntryKey(e)
+			key := h.words.Key(e)
 			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(e)
 			ev := courseEntryView{
 				Word:           e.Word,
@@ -365,7 +373,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 				Meaning:        e.Meaning,
 				POS:            e.POS,
 				Key:            key,
-				Own:            e.ItemKey == "" && key != "",
+				Own:            h.ownEntry(e, key),
 				Audio:          audio,
 				PitchDemoAudio: demoAudio,
 				PitchDemoText:  demoText,

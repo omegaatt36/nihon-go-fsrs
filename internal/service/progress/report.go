@@ -32,19 +32,33 @@ type Describer interface {
 type Reporter struct {
 	schedule  Schedule
 	textbooks *Textbooks
+	words     CourseWords
 	describer Describer
 }
 
-// NewReporter builds a Reporter. A nil describer shows word keys as their
-// written form and reading.
-func NewReporter(schedule Schedule, textbooks *Textbooks, describer Describer) (*Reporter, error) {
-	if schedule == nil {
+// ReporterParams is what a Reporter reads from.
+type ReporterParams struct {
+	Schedule Schedule
+	// Textbooks and Words are needed together; nil Textbooks means the learner
+	// has none.
+	Textbooks *Textbooks
+	Words     CourseWords
+	// Describer is optional; without it word keys show as their written form
+	// and reading.
+	Describer Describer
+}
+
+// NewReporter builds a Reporter.
+func NewReporter(p ReporterParams) (*Reporter, error) {
+	if p.Schedule == nil {
 		return nil, fmt.Errorf("progress reporter needs a schedule")
 	}
-	if textbooks == nil {
-		textbooks = NewTextbooks(nil, nil)
+	if p.Textbooks == nil {
+		p.Textbooks = NewTextbooks(nil, nil)
+	} else if p.Words.Key == nil {
+		return nil, fmt.Errorf("progress reporter needs the key of a textbook's words")
 	}
-	return &Reporter{schedule: schedule, textbooks: textbooks, describer: describer}, nil
+	return &Reporter{schedule: p.Schedule, textbooks: p.Textbooks, words: p.Words, describer: p.Describer}, nil
 }
 
 // Today is the learner's work for one local day.
@@ -149,7 +163,7 @@ func (r *Reporter) Position(ctx context.Context, userID int64) (Position, bool, 
 	if err != nil || !ok {
 		return Position{}, false, err
 	}
-	words, err := LoadWords(ctx, r.schedule, userID)
+	words, err := LoadWords(ctx, r.schedule, userID, r.words.Kind)
 	if err != nil {
 		return Position{}, false, err
 	}
@@ -159,10 +173,10 @@ func (r *Reporter) Position(ctx context.Context, userID int64) (Position, bool, 
 	p := Position{
 		Series: series.Name, Volume: volume, Volumes: len(series.Volumes),
 		Course: c.Title, Lesson: lesson.Number, LessonTitle: lesson.Title, Lessons: len(c.Lessons),
-		LessonWords: countWords(words, c.Keys(lesson.Number, true, domain.CourseEntryKey)),
-		SeriesWords: countWords(words, series.AllKeys(domain.CourseEntryKey)),
+		LessonWords: countWords(words, c.Keys(lesson.Number, true, r.words.Key)),
+		SeriesWords: countWords(words, series.AllKeys(r.words.Key)),
 	}
-	if uc, ul, unmet, ok := series.FirstUnmet(domain.CourseEntryKey, words.Met); ok {
+	if uc, ul, unmet, ok := series.FirstUnmet(r.words.Key, words.Met); ok {
 		_, v := course.SeriesOf(uc)
 		p.FirstUnmet = &LessonRef{Course: uc.Title, Volume: v, Lesson: ul.Number, Title: ul.Title, Unmet: unmet}
 	}

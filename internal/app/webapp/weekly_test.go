@@ -53,10 +53,10 @@ func TestComebackWordIsTheLongestWaitAfterAMiss(t *testing.T) {
 		vocab("車", day(-3), time.Time{}, false),
 		vocab("車", day(1), day(0), true),
 	}
-	if got := comebackWord(answers, start, end); got != "本" {
+	if got := comebackWord(answers, domain.ItemVocab, start, end); got != "本" {
 		t.Errorf("comebackWord = %q, want 本: 水 was missed again, 花 was never missed and 車 waited a day", got)
 	}
-	if got := comebackWord(answers[:1], start, end); got != "" {
+	if got := comebackWord(answers[:1], domain.ItemVocab, start, end); got != "" {
 		t.Errorf("comebackWord without a right review = %q, want none", got)
 	}
 }

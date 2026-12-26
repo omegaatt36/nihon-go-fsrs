@@ -323,8 +323,8 @@ func TestDrillTitlesReachTheLabels(t *testing.T) {
 
 // The lesson word drill asks an English course's own words: the meaning as
 // the prompt and four words of the course to choose from. It records the
-// answer under the word and shows its IPA, and the day's lesson path offers
-// it in place of the Japanese vocabulary drill.
+// answer under the word and shows its IPA, and the day's lesson path starts
+// with it.
 func TestEnglishLessonWords(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemLessonWord, domain.ItemSentence)
 	course := importEnglishCourse(t, h)
@@ -361,8 +361,8 @@ func TestEnglishLessonWords(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Contains(steps, "lessonWords") || slices.Contains(steps, "words") {
-		t.Errorf("lesson steps = %v, want the lesson word step in place of the vocabulary step", steps)
+	if !slices.Equal(steps, []string{"words", "sentences"}) {
+		t.Errorf("lesson steps = %v, want the lesson's words, then its sentences", steps)
 	}
 	if !slices.ContainsFunc(home.Cards, func(c homeCardView) bool { return c.Kind == domain.ItemLessonWord }) {
 		t.Errorf("home cards = %+v, want the lesson word drill", home.Cards)

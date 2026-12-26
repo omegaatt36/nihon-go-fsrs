@@ -15,16 +15,22 @@ var testNow = time.Date(2026, 3, 4, 20, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60
 
 func newTestReporter(t *testing.T, schedule stubSchedule, courses ...course.Course) *Reporter {
 	t.Helper()
-	r, err := NewReporter(schedule, NewTextbooks(stubCourses{courses: courses}, nil), nil)
+	r, err := NewReporter(ReporterParams{
+		Schedule: schedule, Textbooks: NewTextbooks(stubCourses{courses: courses}, nil),
+		Words: CourseWords{Kind: domain.ItemVocab, Key: domain.CourseEntryKey},
+	})
 	if err != nil {
 		t.Fatalf("NewReporter: %v", err)
 	}
 	return r
 }
 
-func TestNewReporterNeedsSchedule(t *testing.T) {
-	if _, err := NewReporter(nil, nil, nil); err == nil {
-		t.Error("NewReporter(nil) = nil error, want an error")
+func TestNewReporterNeedsItsParts(t *testing.T) {
+	if _, err := NewReporter(ReporterParams{}); err == nil {
+		t.Error("NewReporter without a schedule = nil error, want an error")
+	}
+	if _, err := NewReporter(ReporterParams{Schedule: stubSchedule{}, Textbooks: NewTextbooks(nil, nil)}); err == nil {
+		t.Error("NewReporter without a key for the textbooks' words = nil error, want an error")
 	}
 }
 
@@ -103,7 +109,7 @@ func TestWeakMergesDirectionsAndDescribesKeys(t *testing.T) {
 		{ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "en-ja", Correct: 2, Wrong: 1},
 		{ItemKind: domain.ItemVocab, ItemKey: "パン\tパン", Wrong: 2},
 	}}
-	r, err := NewReporter(schedule, nil, stubDescriber{})
+	r, err := NewReporter(ReporterParams{Schedule: schedule, Describer: stubDescriber{}})
 	if err != nil {
 		t.Fatalf("NewReporter: %v", err)
 	}

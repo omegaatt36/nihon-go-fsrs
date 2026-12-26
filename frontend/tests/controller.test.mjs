@@ -204,6 +204,19 @@ test('skipping an unplayable sentence keeps the rest of the round to translation
   assert.match(requests[1], /kind=sentence&course=3&lesson=1/);
 });
 
+test('a textbook\'s words open in the drill the server names for them', async t => {
+  const requests = [];
+  const app = await controller(t, url => {
+    requests.push(url);
+    return { payload: { view: 'due_unavailable', data: null } };
+  });
+  await app.startCourse(3, 2);
+  assert.match(requests[0], /kind=vocab&.*course=3&lesson=2$/);
+  app.config = { Drills: [{ Kind: 'sentence' }, { Kind: 'lesson_word', CourseWords: true }] };
+  await app.startCourse(3, 2, true);
+  assert.equal(requests[1], '/ui/api/quiz?kind=lesson_word&direction=mixed&course=3&lesson=2&scope=only');
+});
+
 test('ambiguous listening submission cannot be bypassed with a technical skip', async t => {
   const requests = [];
   const app = await controller(t, (url, body) => {

@@ -64,7 +64,7 @@
     {#if imported.Unmatched?.length}
       <p>{app.t('course.importedUnmatched')} <span lang={app.targetLang}>{imported.Unmatched.join(app.t('common.listSep'))}</span>{#if imported.Own > imported.Unmatched.length}…{/if}</p>
     {/if}
-    {#if imported.Skipped > 0}<p>{app.t('course.importedSkipped', { count: imported.Skipped })}</p>{/if}
+    {#if imported.Skipped > 0}<p>{app.t(app.courseWordKind === 'lesson_word' ? 'course.importedSkippedNoMeaning' : 'course.importedSkipped', { count: imported.Skipped })}</p>{/if}
     <button class="btn block use-course" disabled={app.pending} onclick={useCourse}>{app.t('course.useForPlan')}</button>
     <button class="btn ghost block keep-track" disabled={app.pending} onclick={() => app.go('/ui/home')}>{app.t('course.keepPlan')}</button>
   </section>

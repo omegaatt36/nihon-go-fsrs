@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -140,6 +141,10 @@ type Drill struct {
 	// DetailHref links an item to the page about it, or is empty for an item
 	// without one; nil links none of the drill's items.
 	DetailHref func(key string) string
+	// CourseKey is set by a drill that asks the words of a course, and returns
+	// the progress key it asks an entry under. The first offered drill with one
+	// is where the course pages count, link to and check a lesson's words.
+	CourseKey course.EntryKey
 }
 
 // AskableFunc reports whether the learner can be asked a due item now. An

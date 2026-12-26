@@ -29,7 +29,8 @@ type rolePlayCourseView struct {
 
 // rolePlayVocabulary is what a scene keeps to: the reached lesson's words and
 // sentences, and the words the learner already met, learned or marked known,
-// with the textbook's earlier lessons. Words read "漢字(かな)", or kana alone.
+// with the textbook's earlier lessons. Japanese words read
+// "漢字(かな)", or kana alone.
 type rolePlayVocabulary struct {
 	LessonWords    []string
 	LessonExamples []string
@@ -69,7 +70,7 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 		return rolePlayVocabulary{}, nil, false, err
 	}
 	p, _ := h.loadWordProgress(ctx, userID)
-	return courseVocabulary(c, p), c.Reached().Dialogue, true, nil
+	return courseVocabulary(c, p, h.words.Key), c.Reached().Dialogue, true, nil
 }
 
 // dialogueLines writes a dialogue for the model, one "speaker: line" each,
@@ -85,11 +86,11 @@ func dialogueLines(lines []course.Line) []string {
 	return out
 }
 
-func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
+func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey) rolePlayVocabulary {
 	lesson := c.Reached()
 	var v rolePlayVocabulary
 	inLesson := map[string]bool{}
-	for _, key := range c.Keys(lesson.Number, true, domain.CourseEntryKey) {
+	for _, key := range c.Keys(lesson.Number, true, keyOf) {
 		inLesson[key] = true
 		v.LessonWords = append(v.LessonWords, domain.WordKeyLabel(key))
 	}
@@ -109,7 +110,7 @@ func courseVocabulary(c course.Course, p progress.Words) rolePlayVocabulary {
 		known[key] = true
 		v.KnownWords = append(v.KnownWords, domain.WordKeyLabel(key))
 	}
-	for _, key := range c.Keys(lesson.Number, false, domain.CourseEntryKey) {
+	for _, key := range c.Keys(lesson.Number, false, keyOf) {
 		add(key)
 	}
 	var practised []string

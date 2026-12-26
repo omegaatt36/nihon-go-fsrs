@@ -260,7 +260,7 @@ func TestCourseVocabulary(t *testing.T) {
 		Learned:    map[string]struct{}{"水\tみず": {}},
 		Marks:      map[string]string{"猫\tねこ": domain.MarkKnown, "犬\tいぬ": domain.MarkWeak},
 	}
-	got := courseVocabulary(c, p)
+	got := courseVocabulary(c, p, domain.CourseEntryKey)
 	want := rolePlayVocabulary{
 		LessonWords:    []string{"学生(がくせい)", "ピアノ"},
 		LessonExamples: []string{"私は学生です。"},

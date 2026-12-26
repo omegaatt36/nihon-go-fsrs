@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 // courseDrills are the drills every study language shares, as they ask from
@@ -45,6 +47,8 @@ type offeredDrillView struct {
 	Hint    string `json:",omitempty"`
 	HintEN  string `json:",omitempty"`
 	Badge   string `json:",omitempty"`
+	// CourseWords marks the drill the course pages open for a lesson's words.
+	CourseWords bool `json:",omitempty"`
 	// ListenHint, ListenHintEN and Typed: see practice.ChoiceDrill.
 	ListenHint   string `json:",omitempty"`
 	ListenHintEN string `json:",omitempty"`
@@ -63,6 +67,9 @@ type drillOffer struct {
 	// saved corrections can still name.
 	drills map[study.ItemKind]webpart.Drill
 	views  []offeredDrillView
+	// words names the offered drill that asks a course's words; without one its
+	// Key finds none.
+	words progress.CourseWords
 }
 
 // newDrillOffer offers the drills of kinds, out of own, and then the ones the
@@ -84,7 +91,11 @@ func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, bro
 			return drillOffer{}, fmt.Errorf("drill %q is listed twice", kind)
 		}
 		o.kinds = append(o.kinds, kind)
-		o.views = append(o.views, offeredDrillView{Kind: kind})
+		view := offeredDrillView{Kind: kind}
+		if key := o.drills[kind].CourseKey; key != nil && o.words.Key == nil {
+			o.words, view.CourseWords = progress.CourseWords{Kind: kind, Key: key}, true
+		}
+		o.views = append(o.views, view)
 	}
 	for _, d := range brought {
 		if err := d.Validate(); err != nil {
@@ -102,6 +113,9 @@ func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, bro
 	}
 	if len(o.kinds) == 0 {
 		return drillOffer{}, errors.New("a server needs at least one drill")
+	}
+	if o.words.Key == nil {
+		o.words.Key = func(course.Entry) string { return "" }
 	}
 	return o, nil
 }

@@ -38,7 +38,7 @@ type milestonesView struct {
 // reachedNow lists the milestones the learner's progress reaches now, with
 // the courses that lesson milestones name and the mastered word count.
 func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, courses map[int64]course.Course, words int, ok bool) {
-	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemVocab)
+	learned, err := h.scheduler.LearnedKeys(ctx, userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load mastered words for milestones", "error", err)
 		return nil, nil, 0, false
@@ -80,7 +80,7 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 			if lesson.Number > reached {
 				break
 			}
-			if checks[lesson.Number].Passed() || c.CanDo(lesson.Number, domain.CourseEntryKey, p.IsLearned, knowsSentence).Done {
+			if checks[lesson.Number].Passed() || c.CanDo(lesson.Number, h.words.Key, p.IsLearned, knowsSentence).Done {
 				ids = append(ids, domain.LessonMilestone(c.ID, lesson.Number).ID)
 			}
 		}

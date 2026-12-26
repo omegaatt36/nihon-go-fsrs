@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
-  import { courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, wordPathHref } from '../settings';
+  import { courseGrammarHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
   import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
@@ -19,7 +19,7 @@
   }
   function drillHref() {
     if (beginner) return quizHref(defaultSettings, 'kana');
-    if (track?.Course?.LessonTotal) return courseHref(app.settings, track.Course.ID, track.Course.CurrentLesson, true);
+    if (track?.Course?.LessonTotal) return app.courseWordsHref(track.Course.ID, track.Course.CurrentLesson, true);
     if (track?.Words && track.Words.Learned < track.Words.Total) return wordPathHref(app.settings, track.Words.Set);
     return quizHref(app.settings, 'kana');
   }
@@ -44,8 +44,7 @@
     const left = Math.max(step.Goal - step.Count, 1);
     const back = step.CatchUp;
     const hrefs: Record<Exclude<LessonStep['Kind'], 'rolePlay'>, string> = {
-      words: back ? courseHref(app.settings, back.Course, back.Lesson) : courseHref(app.settings, c.ID, c.CurrentLesson, true),
-      lessonWords: courseLessonWordHref(app.settings, c.ID, c.CurrentLesson, true),
+      words: back ? app.courseWordsHref(back.Course, back.Lesson) : app.courseWordsHref(c.ID, c.CurrentLesson, true),
       grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
       sentences: courseSentenceHref(app.settings, c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),

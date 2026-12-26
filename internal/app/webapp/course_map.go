@@ -5,7 +5,6 @@ import (
 	"log/slog"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
@@ -42,7 +41,7 @@ const (
 
 // courseMaps measures every lesson of every course, keyed by course ID.
 func (h *Handler) courseMaps(ctx context.Context, userID int64, courses []course.Course) map[int64][]lessonMapView {
-	learned, err := h.scheduler.LearnedKeys(ctx, userID, domain.ItemVocab)
+	learned, err := h.scheduler.LearnedKeys(ctx, userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load mastered words for the textbook map", "error", err)
 	}
@@ -53,7 +52,7 @@ func (h *Handler) courseMaps(ctx context.Context, userID int64, courses []course
 		checks := h.lessonChecksFor(ctx, userID, c.ID)
 		cells := make([]lessonMapView, 0, len(c.Lessons))
 		for _, l := range c.Lessons {
-			can := c.CanDo(l.Number, domain.CourseEntryKey, knowsWord, knowsSentence)
+			can := c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)
 			cell := lessonMapView{Number: l.Number, Title: l.Title, Words: can.Words, Known: can.Known, State: lessonAhead, Current: l.Number == c.CurrentLesson}
 			switch {
 			case checks[l.Number].Passed() || can.Done:

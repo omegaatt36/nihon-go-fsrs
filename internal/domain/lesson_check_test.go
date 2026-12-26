@@ -24,22 +24,22 @@ func TestLessonCheckPoolPick(t *testing.T) {
 	}{
 		{
 			"full lesson keeps the quotas",
-			LessonCheckPool{Words: keys("w", 20), Sentences: keys("s", 6), Grammar: keys("g", 3), Orders: keys("o", 4)},
+			LessonCheckPool{WordKind: ItemVocab, Words: keys("w", 20), Sentences: keys("s", 6), Grammar: keys("g", 3), Orders: keys("o", 4)},
 			map[study.ItemKind]int{ItemVocab: 6, ItemSentence: 2, ItemGrammar: 1, ItemOrder: 1},
 		},
 		{
 			"words fill what the lesson lacks",
-			LessonCheckPool{Words: keys("w", 20), Sentences: keys("s", 1)},
+			LessonCheckPool{WordKind: ItemVocab, Words: keys("w", 20), Sentences: keys("s", 1)},
 			map[study.ItemKind]int{ItemVocab: 9, ItemSentence: 1},
 		},
 		{
 			"small lesson asks everything",
-			LessonCheckPool{Words: keys("w", 3), Orders: keys("o", 1)},
+			LessonCheckPool{WordKind: ItemVocab, Words: keys("w", 3), Orders: keys("o", 1)},
 			map[study.ItemKind]int{ItemVocab: 3, ItemOrder: 1},
 		},
 		{
 			"too little to ask",
-			LessonCheckPool{Words: keys("w", 2), Grammar: keys("g", 1)},
+			LessonCheckPool{WordKind: ItemVocab, Words: keys("w", 2), Grammar: keys("g", 1)},
 			map[study.ItemKind]int{},
 		},
 	}
