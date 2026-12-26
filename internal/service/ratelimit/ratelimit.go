@@ -15,6 +15,8 @@ type Limiter struct {
 	window  time.Duration
 	maxKeys int
 	hits    map[string]windowCount
+	// A renewed window can leave this bound early, but never too late.
+	nextExpiry time.Time
 }
 
 type windowCount struct {
@@ -41,15 +43,29 @@ func (l *Limiter) Allow(key string, now time.Time) bool {
 		return true
 	}
 	if !ok && len(l.hits) >= l.maxKeys {
+		if now.Before(l.nextExpiry) {
+			return false
+		}
+		l.nextExpiry = time.Time{}
 		for k, v := range l.hits {
 			if now.Sub(v.start) >= l.window {
 				delete(l.hits, k)
+				continue
 			}
+			l.trackExpiry(v.start)
 		}
 		if len(l.hits) >= l.maxKeys {
 			return false
 		}
 	}
+	l.trackExpiry(now)
 	l.hits[key] = windowCount{start: now, n: 1}
 	return true
+}
+
+func (l *Limiter) trackExpiry(start time.Time) {
+	expiry := start.Add(l.window)
+	if l.nextExpiry.IsZero() || expiry.Before(l.nextExpiry) {
+		l.nextExpiry = expiry
+	}
 }
