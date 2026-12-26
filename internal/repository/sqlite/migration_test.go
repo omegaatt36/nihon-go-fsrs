@@ -292,7 +292,7 @@ func TestMigrationRollbackAndRetry(t *testing.T) {
 		t.Fatal("advanced version after failure")
 	}
 	mustExec(t, db, "ALTER TABLE daily_plan_settings DROP COLUMN timezone")
-	if err := migrate(t.Context(), db); err != nil {
+	if err := migrate(t.Context(), db, p); err != nil {
 		t.Fatal(err)
 	}
 	if userVersion(t, db) != len(migrations) {

@@ -366,3 +366,5 @@ CREATE TABLE IF NOT EXISTS card_rests (
     rested_until TEXT NOT NULL,
     PRIMARY KEY (user_id, item_kind, item_key, direction)
 ) WITHOUT ROWID;
+
+PRAGMA application_id = 0x4E474653;

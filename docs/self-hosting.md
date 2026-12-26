@@ -303,6 +303,16 @@ on one version, set it in `.env`, for example `NIHON_GO_VERSION=v0.1.18`.
 `NIHON_GO_VERSION` to the older version and
 [restore the backup](#restoring-a-backup) you made before the upgrade.
 
+Before a schema upgrade, the server saves a private SQLite snapshot in
+`data/backups/nihon-go.db/` and logs its path. Keep space for a full copy
+and the upgrade itself. If the backup fails, startup stops before migration.
+The server keeps the latest copy for each of the last three upgrade paths.
+A fresh install or a restart at the same schema version creates no copy.
+
+To roll back, stop the service and follow [Restoring a backup](#restoring-a-backup)
+with the snapshot from before the upgrade and the matching image. Restoring
+loses later writes. Keep separate off-host backups in case the volume fails.
+
 ## Storage
 
 | What | Where | Notes |

@@ -149,7 +149,11 @@ What learners see is in [Features](features.md) and
 
 ## Storage
 
-- `sqlite.Open` sets WAL mode and a busy timeout, then applies migrations.
+- `sqlite.Open` checks the schema version and application ID before enabling WAL.
+  Since version 42, the application ID is `0x4E474653` (NGFS). Earlier files
+  are identified by their progress columns. Under `BEGIN IMMEDIATE`, the server
+  checks the version again, snapshots existing data through a separate reader
+  with `VACUUM INTO`, then commits all pending steps and the version together.
 - Migrations are embedded `.sql` files in an ordered, append-only list in
   `internal/repository/sqlite/store.go`, tracked by `PRAGMA user_version`.
   `schema_current.sql` is kept in sync. Never edit or reorder a released one.
