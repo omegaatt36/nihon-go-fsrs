@@ -44,11 +44,14 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
   lesson pages, listing only these three drills. A lesson's path starts with
-  its words in the lesson word drill.
+  its words in the lesson word drill, and every page counts words learned
+  there: a lesson's progress, its end-of-lesson check, the textbook map, round
+  summaries, weekly figures and milestones.
 - Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
   answer and role-play with an English-speaking partner, hints and
-  corrections in Mandarin. They are open to the one-tap local account and, in
-  dev mode, the dev account. The model's answers use the same fields as the
+  corrections in Mandarin. A scene that keeps to a course gives the partner
+  its lesson's words. Both features are open to the one-tap local account and,
+  in dev mode, the dev account. The model's answers use the same fields as the
   Japanese app's, none of them named after a language.
 - Tests that run the English flow on the shared storage contract: an answer
   sent again after a lost response is recorded once, and a saved correction
