@@ -1265,11 +1265,18 @@ try {
   await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
   await waitText('可練習的 5 個字裡已熟練 0 個');
   await waitText('做這一課的小測');
+  // Headless Chrome has no voice, so a fixture notes what the page asks one to say.
+  await evaluate(`void Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+    getVoices: () => [], cancel() {},
+    speak(line) { window.spokenWord = line.text; setTimeout(() => { line.onstart?.(); line.onend?.(); }, 0); },
+  } })`);
+  await click('.entry-audio .audio');
+  assert.equal(await evaluate('window.spokenWord'), await evaluate('document.querySelector(".entry-word").textContent.trim()'), 'the audio button should say the word, not its IPA');
   await clickText('複習到這一課');
   await waitQuestion('選出意思相同的單字');
   assert.equal(await evaluate('new URLSearchParams(location.search).get("kind")'), 'lesson_word');
   assert.equal(await evaluate('document.querySelectorAll(".opt").length'), 4);
-  console.log('PASS a lesson of the English course counts its words and drills them');
+  console.log('PASS a lesson of the English course counts, says and drills its words');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {

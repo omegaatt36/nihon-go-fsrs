@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { wordSpeech } from '../audio';
   import { app } from '../controller.svelte';
   import AudioButton from '../components/AudioButton.svelte';
   import LessonDialogue from '../components/LessonDialogue.svelte';
@@ -116,7 +117,7 @@
             <td class="entry-meaning">{entry.Meaning}{#if entry.POS}<small class="muted entry-tag">{entry.POS}</small>{/if}{#if !entry.Key}<small class="muted entry-tag">{app.t('course.notDrilled')}</small>{:else if entry.Own}<small class="muted entry-tag">{app.t('course.ownWord')}</small>{/if}</td>
             <td class="entry-audio">
               <div class="entry-audio-stack">
-                <AudioButton audio={entry.Audio ?? ''} text={entry.Reading || entry.Word} />
+                <AudioButton audio={entry.Audio ?? ''} text={wordSpeech(entry, app.config?.Language?.Reading)} />
                 {#if entry.PitchDemoAudio}
                   <div class="entry-pitch-demo">
                     {#if entry.PitchDemoText}<span class="chip" lang={app.targetLang}>{entry.PitchDemoText}</span>{:else}<span class="chip">{app.t('word.pitchDemo')}</span>{/if}
