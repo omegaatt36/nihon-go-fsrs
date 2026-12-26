@@ -22,7 +22,7 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 	if len(learned) == 0 {
 		return map[string]time.Time{}, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT item_key,direction,answered_at,state_after FROM answer_history WHERE user_id=? AND item_kind=? ORDER BY id`, userID, string(kind))
+	rows, err := s.db.QueryContext(ctx, `SELECT item_key,direction,answered_at,state_after FROM answer_history WHERE user_id=? AND item_kind=? ORDER BY item_key,direction,id`, userID, string(kind))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query learned times: %w", err)
 	}
@@ -36,7 +36,17 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 		state   fsrs.State
 		entered time.Time
 	}
-	cards := make(map[card]*entry)
+	// The card index groups each direction's answers in insertion order.
+	// Only its final review transition contributes to the item's latest time.
+	out := make(map[string]time.Time, len(learned))
+	var current card
+	var e entry
+	haveCard := false
+	finish := func() {
+		if !e.entered.IsZero() && e.entered.After(out[current.key]) {
+			out[current.key] = e.entered
+		}
+	}
 	for rows.Next() {
 		var key, direction, answered string
 		var state sql.NullInt64
@@ -47,10 +57,10 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 			continue
 		}
 		c := card{key, direction}
-		e, ok := cards[c]
-		if !ok {
-			e = &entry{known: true, state: fsrs.New}
-			cards[c] = e
+		if !haveCard || current != c {
+			finish()
+			current, haveCard = c, true
+			e = entry{known: true, state: fsrs.New}
 		}
 		if !state.Valid {
 			e.known, e.entered = false, time.Time{}
@@ -73,16 +83,6 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 		return nil, fmt.Errorf("sqlite: read learned times: %w", err)
 	}
 
-	// A direction with no known entry time entered review earlier than any
-	// direction that has one, so the item's time is the latest known one.
-	out := make(map[string]time.Time, len(learned))
-	for c, e := range cards {
-		if e.entered.IsZero() {
-			continue
-		}
-		if at, ok := out[c.key]; !ok || e.entered.After(at) {
-			out[c.key] = e.entered
-		}
-	}
+	finish()
 	return out, nil
 }

@@ -2,6 +2,8 @@ module github.com/omegaatt36/nihon-go-fsrs
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/ikawaha/kagome-dict/ipa v1.2.7
 	github.com/ikawaha/kagome/v2 v2.11.1

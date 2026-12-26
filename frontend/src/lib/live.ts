@@ -215,6 +215,8 @@ class LiveSession {
 
   private sendAudio(pcm: ArrayBuffer): void {
     if (!this.ready || this.ws?.readyState !== WebSocket.OPEN) return;
+    // Drop stale microphone frames once roughly a second of encoded audio is queued.
+    if (this.ws.bufferedAmount >= 44 * 1024) return;
     this.ws.send(
       JSON.stringify({
         realtimeInput: { audio: { data: bytesToBase64(new Uint8Array(pcm)), mimeType: `audio/pcm;rate=${CAPTURE_RATE}` } },
@@ -262,11 +264,15 @@ class LiveSession {
   private flushTranscript(): void {
     if (!this.sessionId || !this.unsent) return;
     this.unsent = false;
+    const body = JSON.stringify({ session_id: this.sessionId, turns: this.turns });
     fetch("/ui/api/live-transcript", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: this.sessionId, turns: this.turns }),
-      keepalive: true,
+      body,
+      // The browser limits in-flight keepalive bodies to 64 KiB.
+      keepalive: new TextEncoder().encode(body).byteLength <= 64 * 1024,
+    }).then((response) => {
+      if (!response.ok) this.unsent = true;
     }).catch(() => { this.unsent = true; });
   }
 

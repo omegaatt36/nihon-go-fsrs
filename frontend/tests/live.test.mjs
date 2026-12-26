@@ -27,7 +27,8 @@ function setup(t, grant = {}) {
     close() { this.closed = true; return Promise.resolve(); }
     createMediaStreamSource() { return { connect() {} }; }
   });
-  global('AudioWorkletNode', class { port = {}; });
+  const port = {};
+  global('AudioWorkletNode', class { port = port; });
   global('WebSocket', class {
     static OPEN = 1;
     readyState = 1;
@@ -36,15 +37,16 @@ function setup(t, grant = {}) {
     close() { this.closed = true; }
   });
   let signal;
+  let uploadOK = true;
   const uploads = [];
   global('fetch', async (url, options) => {
-    if (url === '/ui/api/live-transcript') { uploads.push({ options, body: JSON.parse(options.body) }); return { ok: true }; }
+    if (url === '/ui/api/live-transcript') { uploads.push({ options, body: JSON.parse(options.body) }); return { ok: uploadOK }; }
     signal = options.signal;
     return { ok: true, json: async () => ({ session_id: 7, token: 'test', model: 'test', system_instruction: '', expires_at: new Date(Date.now() + 900000).toISOString(), ...grant }) };
   });
   const finished = [];
   const ui = { status: key => states.push(key), retryAfter: at => retryTimes.push(at), running() {}, expires() {}, transcript() {}, finished: (id, turns) => finished.push({ id, turns }) };
-  return { ui, finished, states, retryTimes, sockets, timers, track, mic, contexts, uploads, signal: () => signal };
+  return { port, failUploads() { uploadOK = false; }, ui, finished, states, retryTimes, sockets, timers, track, mic, contexts, uploads, signal: () => signal };
 }
 
 test('Live mute disables microphone tracks; stopping aborts and closes all resources', async t => {
@@ -203,4 +205,35 @@ test('no review is offered when the server cannot grade or the learner never spo
   const silent = setup(t, { review: true });
   await talk(silent, [['model', '「水」は？']]);
   assert.deepEqual(silent.finished, []);
+});
+
+test('stopping retries a turn rejected by the server', async t => {
+  const f = setup(t);
+  f.failUploads();
+  await talk(f, [['user', 'こんにちは']]);
+  assert.equal(f.uploads.length, 2);
+  assert.deepEqual(f.uploads[1].body, f.uploads[0].body);
+});
+
+test('large transcripts use regular uploads based on UTF-8 size', async t => {
+  const f = setup(t);
+  await talk(f, [['user', 'あ'.repeat(22000)]]);
+  assert.equal(f.uploads[0].options.keepalive, false);
+});
+
+test('mic frames resume after the socket backlog drains', async t => {
+  const f = setup(t);
+  toggleLive(f.ui, 'ja-JP');
+  await flush();
+  const ws = f.sockets[0];
+  ws.onmessage({ data: JSON.stringify({ setupComplete: {} }) });
+  await flush();
+  let sent = 0;
+  ws.send = () => sent++;
+  ws.bufferedAmount = 64 * 1024;
+  f.port.onmessage({ data: new ArrayBuffer(3200) });
+  assert.equal(sent, 0);
+  ws.bufferedAmount = 0;
+  f.port.onmessage({ data: new ArrayBuffer(3200) });
+  assert.equal(sent, 1);
 });
