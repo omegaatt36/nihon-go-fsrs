@@ -77,6 +77,11 @@ type Learner interface {
 	OwnWords(ctx context.Context, userID int64) ([]domain.Word, error)
 	// FindWord looks an item key up in the word list, then among OwnWords.
 	FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool)
+	// WordProgress returns what the learner knows of the word list; false when
+	// there is no word list or their progress cannot be read.
+	WordProgress(ctx context.Context, userID int64) (progress.Words, bool)
+	// LocalTime is now in the time zone of the learner's daily plan.
+	LocalTime(ctx context.Context, userID int64, now time.Time) time.Time
 	// CourseFilter keeps the words of scope's lessons, after base. It reports
 	// false when the learner has no such course.
 	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error)
@@ -90,6 +95,9 @@ type Learner interface {
 	// TextbookScope returns what the learner's focused textbook has taught;
 	// false when the focus is not a textbook.
 	TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool)
+	// FocusedSeries returns the learner's focused textbook series; false when
+	// the focus is not a textbook.
+	FocusedSeries(ctx context.Context, userID int64) (course.Series, bool)
 }
 
 // Assistant asks the AI for a learner, within the limits all its features share.

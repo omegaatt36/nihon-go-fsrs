@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -349,7 +350,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		// The request ID makes a retried apply a no-op for an item already written.
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}
 		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, string(it.Direction), it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
-			if renderAnswerConflict(w, r, err) {
+			if webpart.RenderAnswerConflict(w, r, err) {
 				return
 			}
 			slog.ErrorContext(ctx, "failed to record live answer", "error", err, "item_key", it.Item.Key)

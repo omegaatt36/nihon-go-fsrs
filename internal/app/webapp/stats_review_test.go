@@ -46,7 +46,6 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Scheduler:       scheduler,
 		Courses:         store,
 		Corrections:     store,
-		OwnTexts:        store,
 		CardSuggestions: store,
 		LessonChecks:    store,
 		Milestones:      store,
@@ -58,7 +57,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	}
 	if language == nil {
-		params = japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat)}, params)
+		params = japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), OwnTexts: store}, params)
 	}
 	h, err := newHandler(params)
 	if err != nil {

@@ -5,26 +5,20 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 )
 
-// aboutCredit names one piece of software or content the app is built on.
-type aboutCredit struct {
-	Name    string
-	URL     string
-	License string
-}
-
 // builtinCredits are the parts every installation ships with.
-var builtinCredits = []aboutCredit{
+var builtinCredits = []webpart.Credit{
 	{Name: "nihon-go-fsrs", URL: "https://github.com/omegaatt36/nihon-go-fsrs", License: "MIT"},
 	{Name: "go-fsrs (FSRS scheduler)", URL: "https://github.com/open-spaced-repetition/go-fsrs", License: "MIT"},
-	{Name: "Kagome + IPA dictionary", URL: "https://github.com/ikawaha/kagome", License: "MIT / IPA Dictionary License"},
 }
 
 type aboutView struct {
-	Credits []aboutCredit
+	Credits []webpart.Credit
 	// Reading lists the remote reading feeds and their licences.
-	Reading []aboutCredit
+	Reading []webpart.Credit
 	Words   int
 	Kanji   int
 	// Grammar counts the built-in N5 grammar points that have pack sentences.
@@ -43,8 +37,8 @@ type aboutView struct {
 // It needs no session: attribution belongs to anyone who can open the app.
 func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	view := aboutView{
-		Credits:              builtinCredits,
-		Reading:              []aboutCredit{},
+		Credits:              h.credits,
+		Reading:              h.feeds,
 		PackFiles:            h.packFiles,
 		PackAttribution:      h.packAttribution,
 		Audio:                h.audio != nil && h.audio.root != nil,
@@ -64,11 +58,8 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	view.Words = len(h.catalog.Words)
 	view.Kanji = len(h.catalog.Kanji)
 	view.Grammar = len(h.catalog.OpenGrammarDrill(""))
-	for _, s := range h.reading.Sources() {
-		if s.Graded {
-			continue
-		}
-		view.Reading = append(view.Reading, aboutCredit{Name: s.Name, URL: s.URL, License: s.License})
+	if view.Reading == nil {
+		view.Reading = []webpart.Credit{}
 	}
 	if err := h.render(w, r, "about", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the about page", "error", err)

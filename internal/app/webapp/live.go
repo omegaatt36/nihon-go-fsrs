@@ -212,3 +212,10 @@ func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request
 		slog.WarnContext(r.Context(), "failed to encode live sessions", "error", err)
 	}
 }
+
+// liveMissions ranks the speaking missions, preferring the words of the
+// lessons the focused textbook has reached.
+func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
+	scope, _ := h.textbookScope(ctx, userID)
+	return h.digester.MissionsFor(ctx, userID, now, scope.Words)
+}

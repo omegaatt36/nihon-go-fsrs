@@ -66,7 +66,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		return nil, err
 	}
 	return &Setup{Store: store, Params: webapp.Params{
-		LanguageParts:        japanese.Parts(japanese.Options{Quizzes: quizzes, Mnemonics: store}),
+		LanguageParts:        japanese.Parts(japaneseOptions(loaded, quizzes, store)),
 		Drills:               domain.JapaneseDrills,
 		Scheduler:            practice.NewScheduler(store),
 		SessionRepo:          store,
@@ -84,13 +84,11 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		LiveReviews:          store,
 		Courses:              store,
 		Corrections:          store,
-		OwnTexts:             store,
 		CardSuggestions:      store,
 		LessonChecks:         store,
 		Milestones:           store,
 		Mistakes:             store,
 		Catalog:              loaded.Catalog,
-		ReadingSources:       loaded.ReadingSources,
 		DataPackFiles:        loaded.Files,
 		DataPackAttribution:  loaded.Attribution,
 		AudioPackFiles:       loaded.AudioFiles,
@@ -101,6 +99,15 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		PublicURL:            c.PublicURL,
 		OAuthClientHosts:     strings.Split(c.OAuthClientHosts, ","),
 	}}, nil
+}
+
+func japaneseOptions(loaded *datapack.Loaded, quizzes practice.Quizzes, store *sqlite.Store) japanese.Options {
+	return japanese.Options{
+		Quizzes:        quizzes,
+		Mnemonics:      store,
+		OwnTexts:       store,
+		ReadingSources: loaded.ReadingSources,
+	}
 }
 
 func (c *Config) aiLimits() map[domain.AIFeature]int {

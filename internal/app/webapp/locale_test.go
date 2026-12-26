@@ -52,7 +52,7 @@ func TestRequestLocaleAndErrorMessages(t *testing.T) {
 	readReq.Header.Set("X-Nihongo-Locale", "en")
 	signIn(h, readReq, 0)
 	readRec := httptest.NewRecorder()
-	h.handleReading(readRec, readReq)
+	pageHandler(t, h, "GET reading")(readRec, readReq)
 	if readRec.Code != http.StatusBadRequest {
 		t.Fatalf("unknown reading source status = %d", readRec.Code)
 	}
