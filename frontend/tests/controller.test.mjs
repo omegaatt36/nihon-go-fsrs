@@ -1,51 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import { compileModule } from 'svelte/compiler';
-
-const controllerURL = new URL('../src/lib/controller.svelte.ts', import.meta.url);
-let instance = 0;
-
-async function controller(t, respond) {
-  const originals = new Map();
-  const globals = {
-    Audio: class { src = ''; pause() {} async play() {} },
-    window: { scrollY: 0, scrollTo() {} },
-    location: { pathname: '/ui/home', search: '' },
-    history: { state: {}, replaceState() {}, pushState() {} },
-    fetch: async (url, init) => {
-      const { body = null, signal } = init;
-      const response = respond(url, body);
-      // An answer that never comes ends only when the caller gives up on it.
-      if (response === 'hangs') return new Promise((_, reject) => {
-        if (signal.aborted) reject(signal.reason);
-        signal.addEventListener('abort', () => reject(signal.reason));
-      });
-      return new Response(JSON.stringify(response.payload), { status: response.status ?? 200 });
-    },
-  };
-  for (const [key, value] of Object.entries(globals)) {
-    originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
-  t.after(() => {
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else delete globalThis[key];
-    }
-  });
-  const source = stripTypeScriptTypes(readFileSync(controllerURL, 'utf8'));
-  const compiled = compileModule(source, { filename: 'controller.svelte.ts', generate: 'client' }).js.code;
-  const code = compiled.replace(/from '([^']+)'/g, (_, specifier) => {
-    const url = specifier.startsWith('.') ? new URL(specifier, controllerURL).href : import.meta.resolve(specifier);
-    return `from '${url}'`;
-  });
-  const { app } = await import(`data:text/javascript;base64,${Buffer.from(`${code}\n// instance ${instance++}`).toString('base64')}`);
-  app.loggedIn = true;
-  app.prefs = { autoAudio: false, autoNext: false, sessionLength: 1 };
-  return app;
-}
+import { controller } from './controller-tab.mjs';
 
 const question = { Mode: 'hiragana', Direction: 'forward', Hiragana: 'あ', Prompt: 'a', Answer: 'あ', Options: ['あ', 'い'], NextHref: '/ui/quiz?kind=kana' };
 const result = (correct, picked) => ({ view: 'result', data: { Correct: correct, Picked: picked, NextHref: '/ui/quiz?kind=kana' } });
