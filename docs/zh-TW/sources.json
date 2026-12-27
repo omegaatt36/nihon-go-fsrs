@@ -47,8 +47,8 @@
   },
   "features": {
     "features": "377f6eef497e",
-    "home": "d2388e39b6c4",
-    "drills": "d6ea7c5c1f1f",
+    "home": "2dd53fe83763",
+    "drills": "543b2a67e05b",
     "daily-plan": "6119f0d73754",
     "reading-and-shadowing": "947cd4a9c174",
     "progress-and-mistakes": "7f254655625b",
@@ -70,12 +70,13 @@
   },
   "drills": {
     "drills": "17d1bc644c50",
-    "the-drills": "a05f988d6d7d",
+    "the-drills": "c570b4f4fb6b",
     "a-question": "3a64a74b6740",
     "settings-of-a-drill": "c430db00e888",
     "vocabulary-directions": "eabb56793701",
     "textbook-sentences-by-ear": "2dcc7309703e",
     "help-if-you-read-chinese": "0a7fa55b6ded",
+    "onyomi-by-sound": "89fe1ba3db3e",
     "n5-grammar-list": "464850a47642",
     "mock-test": "72ce1cd9cdb1",
     "audio": "bd7d06c72b24"
@@ -129,6 +130,7 @@
     "figures-in-stats": "2439a1f0fde6",
     "last-week-on-home": "f55a3c740d93",
     "mistakes-that-keep-coming-back": "754525805d78",
+    "guesses-at-new-kanji": "1013aa5baa8b",
     "how-much-of-a-text-you-can-read": "9bab07901d39"
   },
   "self-hosting": {
@@ -172,7 +174,7 @@
   },
   "privacy": {
     "privacy-and-data-flow": "bf0f5ffcade8",
-    "what-the-server-stores": "7eccdbf09147",
+    "what-the-server-stores": "00b6ab2e33ed",
     "what-leaves-the-server-or-the-browser": "da9f24f8d8ce",
     "content-in-this-repository": "813f92c2aa9e"
   },

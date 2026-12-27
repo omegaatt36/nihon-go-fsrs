@@ -89,6 +89,19 @@ particle, verb and adjective drills for 90 days, and looks at the last 30. A kin
 mistake needs two of them to be shown, and at most three kinds are. Retries in the
 same round do not count.
 
+## Guesses at new kanji
+
+The [on'yomi drill](drills.md#onyomi-by-sound) keeps your first guess at each
+kanji you had not studied, right or wrong, and counts the guesses made before you
+saw the rule apart from those made after. A kanji counts as studied once the kanji
+drill, or a word written with it, has come up, or you marked such a word as known.
+
+Later questions about the same kanji change nothing in these figures, and neither
+does an exception: a wrong reading is a wrong guess, even when the rule led you
+there. A question has four options, so picking at random gets about 25% right.
+
+The shares of kanji a rule holds for count a kanji's most common on'yomi only.
+
 ## How much of a text you can read
 
 Every word counts each time it appears. A text is marked as readable from ten

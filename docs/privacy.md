@@ -11,6 +11,8 @@ Everything is in the one SQLite file at `DB_PATH`:
 
 - each learner's FSRS cards, answers and daily activity, and for 90 days the
   wrong answers they gave, which the mistakes notebook uses to coach recurring mistakes;
+- for each kanji guessed in the on'yomi drill, whether the first guess was right and
+  whether the rule had been taught;
 - app settings and preferences, the daily new-card limit, time zone and reminder settings;
 - imported textbook courses, end-of-lesson check results and saved role-play and voice-chat corrections;
 - texts a learner pasted or imported to read or had the AI write, until they delete them;

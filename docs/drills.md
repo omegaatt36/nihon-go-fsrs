@@ -14,6 +14,7 @@ word and hearing it are two things to learn.
 | Adjectives | Negative, past, past negative, て, adverbial and conditional forms of い and な adjectives | The loaded adjectives |
 | Numbers & Counters | A written number to its reading, such as `3本` to `さんぼん` | Built in |
 | Kanji | Kanji to its readings, a meaning and readings to the kanji, or the kanji written by hand | About 100 built-in N5 kanji, more from a *Data Pack* |
+| On'yomi by Sound | The on'yomi of a kanji you have not studied, from [how it sounds in Chinese](#onyomi-by-sound) | Built in |
 | Particles | A sentence with one particle left out | *Data Pack* |
 | Cloze | A sentence with its main word left out | *Data Pack* |
 | Grammar | A sentence with a grammar point left out, then a short explanation | 34 built-in N5 points, with sentences from a *Data Pack* |
@@ -99,6 +100,41 @@ and the rule that links it to the Japanese reading, when it follows one:
 **False friends** are words that mean something else in Chinese, such as 手紙 (a
 letter, not toilet paper) or 勉強 (to study). The vocabulary drill marks them
 before you answer and explains them after. About twenty common ones are built in.
+
+## On'yomi by sound
+
+Japanese borrowed its on'yomi from Chinese long ago, so if you know how a kanji
+sounds in Mandarin or Taiwanese, you can often work out its on'yomi. This drill
+teaches ten rules for that, one at a time, and asks each with a kanji you have
+not studied yet.
+
+The first question about a rule comes before the rule. Guess by feel, and the
+answer then shows the rule. After that the rule comes back like any other item,
+with another kanji each time.
+
+| Rule | Holds for, of the kanji in the drill |
+|---|---|
+| Mandarin *-n* becomes ン | 93 of 93 |
+| Mandarin *-ng* becomes a long vowel, ウ or イ | 77 of 77 |
+| Taiwanese *-k* becomes ク or キ | 43 of 44 |
+| Mandarin *h-* becomes カ or ガ row | 19 of 24 |
+| Mandarin *j-*, *q-*, *x-* become カ or サ row, as Taiwanese tells apart | 79 of 79 |
+| Taiwanese *-t* becomes ツ or チ | 20 of 24 |
+| Mandarin *f-* becomes ハ or バ row | 13 of 13 |
+| Mandarin *-ao* becomes ウ | 24 of 26 |
+| Mandarin *-ian* becomes エン | 20 of 23 |
+| Taiwanese *-p* becomes ウ | 11 of 12 |
+
+The rules are not laws. Over about 1,700 common kanji, the first two still hold
+for 97% or more, and the weakest, Taiwanese *-p*, for 83%. If you pick what the
+rule predicts and the kanji is an exception, the answer counts as wrong, but the
+rule counts as remembered. The readings are shown as you need them, so you do not
+have to speak Taiwanese.
+
+**On'yomi rules**, under **More tools** on Home, lists the rules you have met
+with examples and every exception. It also shows how often you guess a new kanji
+right before and after learning a rule. How that is counted is in
+[How practice is counted](rules.md#guesses-at-new-kanji).
 
 ## N5 grammar list
 
