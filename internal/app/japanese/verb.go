@@ -29,6 +29,13 @@ type VerbQuizView struct {
 	FromDueQueue bool
 }
 
+func renderConjugationUnavailable(h webpart.Host, w http.ResponseWriter, r *http.Request) {
+	if err := h.Render(w, r, "conjugation_unavailable", nil); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render conjugation-unavailable", "error", err)
+		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
+	}
+}
+
 func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !d.Enabled(w, r) {
 		return
@@ -44,7 +51,10 @@ func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	var keep func(domain.Word) bool
 	focus := r.URL.Query().Get("focus")
 	if scope, ok := d.TextbookScope(r.Context(), userID); ok && focus == "" {
-		// A textbook focus drills its own verbs in the forms it has taught.
+		if scope.VerbFormsPending {
+			renderConjugationUnavailable(d.Host, w, r)
+			return
+		}
 		form = practice.KeepForm(form, scope.VerbForms)
 		poolSet = domain.SetAllWords
 		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }

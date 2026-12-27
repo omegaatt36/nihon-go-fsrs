@@ -49,3 +49,26 @@ func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 		t.Errorf("verb form = %s with an N5 focus, want the requested te form", v.Form)
 	}
 }
+
+func TestTextbookConjugationBeforeFirstForm(t *testing.T) {
+	const book = `{"book":"Starter","lessons":[
+		{"lesson":1,"words":[{"ja":"食べる","kana":"たべる","zh":"吃"},{"ja":"赤い","kana":"あかい","zh":"紅"}]},
+		{"lesson":2,"words":[{"ja":"山","kana":"やま","zh":"山"}], "verb_forms":["te"],"adjective_forms":["past"]}]}`
+	h, _ := newTestHandlerWithStore(t)
+	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {book}})
+	for _, tc := range []struct{ kind, key string }{
+		{"verb", "食べる\tたべる"},
+		{"adjective", "赤い\tあかい"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			target := "/ui/api/quiz?kind=" + tc.kind
+			if got := decodeEnvelope[any](t, serve(t, h.handleQuiz, target, nil)).View; got != "conjugation_unavailable" {
+				t.Errorf("view = %q before the first form, want conjugation_unavailable", got)
+			}
+			target += "&focus=" + url.QueryEscape(tc.key)
+			if got := decodeEnvelope[any](t, serve(t, h.handleQuiz, target, nil)).View; got != tc.kind+"_quiz" {
+				t.Errorf("focused view = %q, want %s_quiz", got, tc.kind)
+			}
+		})
+	}
+}

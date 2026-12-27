@@ -187,7 +187,7 @@ test('a missed card that fails to load is asked again', async t => {
 });
 
 test('a drill with nothing to ask says so and shows no summary', async t => {
-  for (const [view, reason] of [['due_unavailable', 'due'], ['vocab_unavailable', 'vocab'], ['kanji_unavailable', 'kanji']]) {
+  for (const [view, reason] of [['due_unavailable', 'due'], ['vocab_unavailable', 'vocab'], ['kanji_unavailable', 'kanji'], ['conjugation_unavailable', 'conjugation']]) {
     await t.test(reason, async t => {
       const { app, calls } = await openTab(t, HREF, { replies: { '/ui/api/quiz': { view, data: null } } });
       assert.deepEqual({ ...app.screen }, { view: 'unavailable', reason });

@@ -237,12 +237,15 @@ manifest, and the book appears as its own source in the reader. Live speaking
 missions rank the scenes that use the book's words first.
 
 A lesson can name the conjugations it teaches in `verb_forms` and
-`adjective_forms`. Once a lesson that names a form is reached, the conjugation
-drills offer it; asking for a form the book has not taught yet falls back to
-the latest form it has. A book that names no forms leaves the drills' own form
-choice alone. In CSV or TSV, put the forms in `verb_forms` and
-`adjective_forms` columns, separated by spaces or commas; the first row of a
-lesson that fills them wins.
+`adjective_forms`. With textbook focus, each drill starts when you reach
+the first lesson that teaches a form for that drill. If you select a later
+form, the drill uses the most recent form you learned. If the series lists
+no forms for a drill, that drill keeps your selection. You can still review
+individual words you studied outside the textbook.
+
+In CSV or TSV, separate forms with spaces or commas in the `verb_forms`
+and `adjective_forms` columns. For each column, the app uses the first
+nonempty value in the lesson.
 
 ```json
 {

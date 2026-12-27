@@ -57,7 +57,10 @@ func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int
 	var keep func(domain.Word) bool
 	focus := r.URL.Query().Get("focus")
 	if scope, ok := d.TextbookScope(r.Context(), userID); ok && focus == "" {
-		// A textbook focus drills its own adjectives in the forms it has taught.
+		if scope.AdjFormsPending {
+			renderConjugationUnavailable(d.Host, w, r)
+			return
+		}
 		form = practice.KeepForm(form, scope.AdjForms)
 		poolSet = domain.SetAllWords
 		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }

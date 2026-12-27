@@ -128,6 +128,8 @@
   "app.round.progressAria": "本回合進度",
   "app.round.streakTitle": "連對",
   "app.title": "nihon-go-fsrs 日語練習",
+  "app.unavailable.conjugation.body": "上到第一次教這類變化的課，就可以開始練習。",
+  "app.unavailable.conjugation.title": "課本還沒教到這類變化",
   "app.unavailable.due.body": "目前沒有需要複習的項目。",
   "app.unavailable.due.title": "今日複習",
   "app.unavailable.kanji.body": "目前的資料包裡沒有這個等級的漢字題目。",
