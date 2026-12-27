@@ -195,13 +195,14 @@ dd { color: var(--ink-2); }
 .opts button:disabled { cursor: default; }
 .opts button.right { border-color: var(--good); background: var(--good-soft); color: var(--good); font-weight: 700; }
 .opts button.missed { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
-/* Room for the verdict, so the page keeps still when it comes. */
 .verdict { min-height: 3.5rem; text-align: center; }
 .verdict p:first-child { font-weight: 700; }
 .verdict .why { font-size: .9375rem; color: var(--ink-2); }
 .sheet .btn { cursor: pointer; }
 .sheet .btn[data-next] { display: flex; margin-inline: auto; }
 .sheet [data-next][hidden] { display: none; }
+.sheet [data-next]:disabled { visibility: hidden; }
+[data-traditional]:not(:empty) { margin-right: .75rem; }
 .guesses { display: flex; flex-wrap: wrap; gap: .5rem; }
 .guesses li { padding: .375rem .75rem; border: 1px solid var(--bad); border-radius: .75rem; font-weight: 600; }
 .guesses .right { border-color: var(--good); background: var(--good-soft); color: var(--good); }
