@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 func testFixtureWords() []Word {
@@ -52,10 +53,10 @@ func testFixtureWords() []Word {
 	return MergeVocabulary(base, StarterWords)
 }
 
-func testSampleGrammarBook() GrammarBookFile {
-	return GrammarBookFile{
+func testSampleGrammarBook() course.GrammarBookFile {
+	return course.GrammarBookFile{
 		Book: "Sample Japanese 1",
-		Points: []GrammarPointDef{
+		Points: []course.GrammarPointDef{
 			{
 				Key: "sample-01-wa", Lesson: 1, Title: "「は」標出主題", Pattern: "N1 は N2 です",
 				Note: "「は」放在主題後面。", Blanks: []string{`(?:私|さん)(は)`}, Options: []string{"は", "も", "の", "を"},
@@ -130,7 +131,7 @@ func testSampleCourseJSON() string {
 }
 
 func testSampleCourse(idx *VocabIndex) course.Course {
-	in, err := course.Parse(strings.NewReader(testSampleCourseJSON()), JapaneseLessonRules)
+	in, err := course.Parse(strings.NewReader(testSampleCourseJSON()), jpcourse.LessonRules)
 	if err != nil {
 		panic(err)
 	}

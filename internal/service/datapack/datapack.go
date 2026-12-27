@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -44,7 +45,7 @@ func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
 	var particles []domain.ParticleSentence
 	var cloze []domain.ClozeSentence
 	var kanaAudio map[string]string
-	var grammar *domain.GrammarCatalog
+	var grammar *course.GrammarCatalog
 	var sources []reading.Source
 	var extKanji []domain.Kanji
 	var hasKanji bool
@@ -201,7 +202,7 @@ func readOptionalJSON(path string, target any) (bool, error) {
 	return true, nil
 }
 
-func loadGrammarDir(dir string) (*domain.GrammarCatalog, []string, error) {
+func loadGrammarDir(dir string) (*course.GrammarCatalog, []string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -220,20 +221,20 @@ func loadGrammarDir(dir string) (*domain.GrammarCatalog, []string, error) {
 	if len(names) == 0 {
 		return nil, nil, nil
 	}
-	files := make([]domain.GrammarBookFile, 0, len(names))
+	files := make([]course.GrammarBookFile, 0, len(names))
 	for _, name := range names {
 		p := filepath.Join(dir, name)
 		raw, err := os.ReadFile(p)
 		if err != nil {
 			return nil, nil, fmt.Errorf("datapack: read %s: %w", p, err)
 		}
-		var book domain.GrammarBookFile
+		var book course.GrammarBookFile
 		if err := json.Unmarshal(raw, &book); err != nil {
 			return nil, nil, fmt.Errorf("datapack: parse %s: %w", p, err)
 		}
 		files = append(files, book)
 	}
-	gc, err := domain.NewGrammarCatalog(files...)
+	gc, err := course.NewGrammarCatalog(files...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("datapack: grammar rules: %w", err)
 	}

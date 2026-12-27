@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 var docExample = regexp.MustCompile("(?s)```(json|csv)\n(.*?)```")
@@ -24,7 +24,7 @@ func TestCourseGuideExamplesImport(t *testing.T) {
 				t.Fatal("no json or csv examples")
 			}
 			for i, m := range examples {
-				if _, err := course.Parse(strings.NewReader(m[2]), domain.JapaneseLessonRules); err != nil {
+				if _, err := course.Parse(strings.NewReader(m[2]), jpcourse.LessonRules); err != nil {
 					t.Errorf("example %d (%s): %v", i+1, m[1], err)
 				}
 			}

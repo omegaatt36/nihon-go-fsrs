@@ -75,29 +75,29 @@ func (d grammarDrill) load(ctx context.Context, userID int64, locale string) (le
 	return learnerGrammar{courses: courses, catalog: d.Catalog(), locale: locale}, nil
 }
 
-func (l learnerGrammar) reached() []domain.CourseGrammar {
-	var out []domain.CourseGrammar
+func (l learnerGrammar) reached() []course.CourseGrammar {
+	var out []course.CourseGrammar
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseGrammar(c, c.CurrentLesson, false)...)
 	}
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-func (l learnerGrammar) all() []domain.CourseGrammar {
-	var out []domain.CourseGrammar
+func (l learnerGrammar) all() []course.CourseGrammar {
+	var out []course.CourseGrammar
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseGrammar(c, c.LastLesson(), false)...)
 	}
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-func (l learnerGrammar) find(key string) (domain.CourseGrammar, bool) {
+func (l learnerGrammar) find(key string) (course.CourseGrammar, bool) {
 	for _, g := range l.all() {
 		if g.ItemKey() == key {
 			return g, true
 		}
 	}
-	return domain.CourseGrammar{}, false
+	return course.CourseGrammar{}, false
 }
 
 func (d grammarDrill) keys(ctx context.Context, userID int64) (map[string]struct{}, error) {
@@ -125,7 +125,7 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	}
 	query := r.URL.Query()
 	scope, scoped := webpart.ParseCourseScope(query)
-	var pool []domain.CourseGrammar
+	var pool []course.CourseGrammar
 	if scoped {
 		if !d.CoursesEnabled(w, r) {
 			return
@@ -146,7 +146,7 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 
 	pick := d.Scheduler().GrammarPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[domain.CourseGrammar](focus)
+		pick = practice.Focus[course.CourseGrammar](focus)
 		if !scoped {
 			pool = grammar.all()
 		}
@@ -158,7 +158,7 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	d.renderQuestion(w, r, userID, pool, pick, grammarNextHref(scope), webpart.Asking{Teach: true})
 }
 
-func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseGrammar, pick practice.PickFunc[domain.CourseGrammar], nextHref string, at webpart.Asking) {
+func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []course.CourseGrammar, pick practice.PickFunc[course.CourseGrammar], nextHref string, at webpart.Asking) {
 	i, err := pick(pool)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -206,7 +206,7 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-func (d grammarDrill) lessonExample(g domain.CourseGrammar, asked domain.GrammarBlank) *grammarExampleView {
+func (d grammarDrill) lessonExample(g course.CourseGrammar, asked course.GrammarBlank) *grammarExampleView {
 	for _, e := range g.Examples {
 		if e.Target != asked.Target {
 			return &grammarExampleView{JA: e.Target, ZH: e.Meaning, Audio: d.Catalog().GrammarAudio(g.Point.Key, e.Target)}
@@ -259,8 +259,8 @@ func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked string) (domain.GrammarBlank, bool, bool) {
-	var asked domain.GrammarBlank
+func grammarExample(examples []course.GrammarBlank, prefix, suffix, zh, picked string) (course.GrammarBlank, bool, bool) {
+	var asked course.GrammarBlank
 	found := false
 	for _, e := range examples {
 		if e.Before == prefix && e.After == suffix && (zh == "" || e.Meaning == zh) && !e.Repeat {
@@ -308,7 +308,7 @@ func newGrammarDrill(h webpart.Host) webpart.Drill {
 				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			d.renderQuestion(w, r, userID, grammar.all(), practice.Focus[domain.CourseGrammar](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
+			d.renderQuestion(w, r, userID, grammar.all(), practice.Focus[course.CourseGrammar](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return grammarNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)

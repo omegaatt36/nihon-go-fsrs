@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type memStore struct {
@@ -65,7 +66,7 @@ func TestImportFS(t *testing.T) {
 		"README.md":           {Data: []byte("not a course")},
 	}
 	store := &memStore{courses: map[string]course.Course{}, current: map[string]int{}}
-	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys, domain.JapaneseLessonRules)
+	res, err := importFS(context.Background(), store, testutil.Catalog(), 7, fsys, jpcourse.LessonRules)
 	if err != nil {
 		t.Fatalf("importFS: %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 const ItemAdjective study.ItemKind = "adjective"
@@ -36,12 +37,7 @@ const (
 var AdjForms = []AdjForm{AdjNegative, AdjPast, AdjPastNegative, AdjTe, AdjAdverb, AdjConditional}
 
 func (f AdjForm) Valid() bool {
-	switch f {
-	case AdjNegative, AdjPast, AdjPastNegative, AdjTe, AdjAdverb, AdjConditional:
-		return true
-	default:
-		return false
-	}
+	return jpcourse.ValidAdjForm(string(f))
 }
 
 func (f AdjForm) Default() AdjForm {

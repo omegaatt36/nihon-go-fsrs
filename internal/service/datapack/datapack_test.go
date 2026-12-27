@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -156,9 +157,9 @@ func TestLoadErrors(t *testing.T) {
 
 	t.Run("invalid grammar regex", func(t *testing.T) {
 		dir := t.TempDir()
-		book := domain.GrammarBookFile{
+		book := course.GrammarBookFile{
 			Book: "Bad Regex Book",
-			Points: []domain.GrammarPointDef{
+			Points: []course.GrammarPointDef{
 				{Key: "bad-01", Lesson: 1, Blanks: []string{"([unclosed"}},
 			},
 		}

@@ -21,6 +21,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type planConfig struct {
@@ -814,7 +815,7 @@ func parseCourseFile(path string) (course.Import, error) {
 		return course.Import{}, fmt.Errorf("open course file %s: %w", path, err)
 	}
 	defer f.Close()
-	parsed, err := course.Parse(f, domain.JapaneseLessonRules)
+	parsed, err := course.Parse(f, jpcourse.LessonRules)
 	if err != nil {
 		return course.Import{}, fmt.Errorf("parse course file %s: %w", path, err)
 	}

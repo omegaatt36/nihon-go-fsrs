@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 func TestRepoHoldsNoCourseFiles(t *testing.T) {
@@ -31,7 +31,7 @@ func TestRepoHoldsNoCourseFiles(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		if _, err := course.Parse(bytes.NewReader(raw), domain.JapaneseLessonRules); err == nil {
+		if _, err := course.Parse(bytes.NewReader(raw), jpcourse.LessonRules); err == nil {
 			t.Errorf("%s parses as a textbook course; keep course files out of the repository, or put a self-written fixture under testdata/", p)
 		}
 	}
