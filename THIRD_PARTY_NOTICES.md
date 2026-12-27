@@ -2,7 +2,10 @@
 
 nihon-go-fsrs ships only original source code, built-in beginner vocabulary
 (`internal/domain/starter_words.go`), built-in beginner kanji
-(`internal/domain/starter_kanji.go`), graded N5 reading passages
+(`internal/domain/starter_kanji.go`), on'yomi rules with the Japanese, Mandarin
+and Taiwanese readings they are asked with, written for this project and only
+checked against dictionaries (`internal/domain/onyomi.go`,
+`internal/domain/onyomi_kanji.go`), graded N5 reading passages
 (`internal/service/reading/graded.go`), N5 grammar explanations written for
 this project without a textbook or website as reference
 (`internal/domain/starter_grammar.go`; their example sentences come only from a
