@@ -20,8 +20,9 @@ var japanesePolicy = study.Policy{
 	WeakWeight:  domain.WeakWeightFactor,
 	NextMark:    domain.MarkNext,
 	// Kana follow the pool's table order (あいうえお before dakuon, yoon and
-	// loanword sounds) because beginners learn them in that sequence.
-	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true},
+	// loanword sounds) because beginners learn them in that sequence. The
+	// on'yomi rules start with the ones that hold almost always.
+	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemOnyomi: true},
 	// These kinds of listening were added after learners knew words and
 	// sentences by the hundred.
 	RolloutDirections: map[study.ItemKind]map[string]bool{

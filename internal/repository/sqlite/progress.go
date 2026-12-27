@@ -10,6 +10,7 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
@@ -440,6 +441,7 @@ var guestTables = []string{
 	"lesson_checks",
 	"live_sessions",
 	"milestones",
+	"onyomi_guesses",
 	"reminder_dedup",
 	"reminder_settings",
 	"word_mark",
@@ -473,8 +475,8 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 }
 
 // ResetKind erases one drill's progress, reservations, answer history, kept
-// mistakes and rests for the learner in one transaction, so a drill is never left
-// half-cleared.
+// mistakes, rests and, for the on'yomi drill, first guesses for the learner in one
+// transaction, so a drill is never left half-cleared.
 func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -484,6 +486,11 @@ func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind
 	for _, table := range []string{"progress", "daily_plan_introductions", "answer_history", "answer_mistakes", "card_rests"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id=? AND item_kind=?`, userID, string(kind)); err != nil {
 			return fmt.Errorf("sqlite: reset %s in %s: %w", kind, table, err)
+		}
+	}
+	if kind == domain.ItemOnyomi {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM onyomi_guesses WHERE user_id=?`, userID); err != nil {
+			return fmt.Errorf("sqlite: reset on'yomi guesses: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {

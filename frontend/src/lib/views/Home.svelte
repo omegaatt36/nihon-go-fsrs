@@ -13,7 +13,7 @@
   let { data }: { data: HomeData } = $props();
 
   // A glyph from the very thing being drilled stands in for an icon.
-  const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', lesson_word: '詞' };
+  const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', onyomi: '音', lesson_word: '詞' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
   const reviewed = (kind: Kind) => !app.prefs.reviewOff.includes(kind);
@@ -29,7 +29,10 @@
   // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
   const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
   // A learner who reads kanji learns readings through words, so the kanji drill waits with the later ones.
-  const shown = (card: DrillCard) => (card.Started || STARTER.has(card.Kind)) && !(card.Kind === 'kanji' && app.settings.vocab.direction === 'by_shape');
+  // The on'yomi drill is for learners who already read kanji, once they have begun the kana its answers are written in.
+  const readsKanji = $derived(app.locale === 'zh-TW' || app.settings.vocab.direction === 'by_shape');
+  const kanaStarted = $derived(data.Cards.some((card) => card.Kind === 'kana' && card.Started));
+  const shown = (card: DrillCard) => (card.Started || STARTER.has(card.Kind) || (card.Kind === 'onyomi' && readsKanji && kanaStarted)) && !(card.Kind === 'kanji' && app.settings.vocab.direction === 'by_shape');
   const shownCards = $derived(data.Cards.filter(shown));
   const laterCards = $derived(data.Cards.filter((card) => !shown(card)));
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
@@ -296,6 +299,7 @@
   <nav class="links">
     <button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>
     {#if data.Cards.some((card) => card.Kind === 'grammar')}<button onclick={() => app.go('/ui/grammar')}>{app.t('home.links.grammar')}</button>{/if}
+    {#if data.Cards.some((card) => card.Kind === 'onyomi')}<button onclick={() => app.go('/ui/onyomi')}>{app.t('onyomi.title')}</button>{/if}
     {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
     {#if data.AgentsConfigured}<button onclick={() => app.go('/ui/agents')}>{app.t('home.links.agents')}</button>{/if}
     {#if data.IsAdmin}<button onclick={() => app.go('/ui/admin')}>{app.t('home.links.admin')}</button>{/if}

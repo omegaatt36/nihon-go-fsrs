@@ -366,5 +366,14 @@ CREATE TABLE IF NOT EXISTS card_rests (
     rested_until TEXT NOT NULL,
     PRIMARY KEY (user_id, item_kind, item_key, direction)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS onyomi_guesses (
+    user_id INTEGER NOT NULL,
+    kanji TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    taught INTEGER NOT NULL,
+    correct INTEGER NOT NULL,
+    guessed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, kanji)
+) WITHOUT ROWID;
 
 PRAGMA application_id = 0x4E474653;

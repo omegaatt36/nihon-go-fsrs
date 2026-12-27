@@ -7,6 +7,7 @@
   import ExplainWrong from '../components/ExplainWrong.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
+  import OnyomiSound from '../components/OnyomiSound.svelte';
   import NextButton from '../components/NextButton.svelte';
   import SpeakCheck from '../components/SpeakCheck.svelte';
   import ResultDetail from './ResultDetail.svelte';
@@ -122,7 +123,7 @@
       </div>
     </section>
   {:else}
-  <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read')} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : app.targetLang} aria-live="polite">
+  <section class="prompt" class:sentence class:gloss={glossPrompt} class:kana={kind === 'kana' || (kind === 'kanji' && direction === 'read') || kind === 'onyomi'} class:translation-prompt={translationPrompt} lang={glossPrompt || translationPrompt ? undefined : app.targetLang} aria-live="polite">
     {#if q.PromptAudio && listening}
       <AudioButton audio={q.Word?.Audio ?? q.Audio ?? ''} text={kind === 'kana' ? kanaSpeech(q.Glyph ?? '') : (q.Word?.Kana || q.Speech || q.Glyph || '')} big />
       {#if result && meaningListening}<p>{#if result.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{q.Speech}{/if}{#if result.Reading} <span class="reading">{result.Reading}</span>{/if}</p>{/if}
@@ -141,6 +142,10 @@
     {:else if kind === 'counter'}
       <p>{q.Prompt}</p>
       {#if counterMeaning}<p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.counterHint', { meaning: counterMeaning })}</p>{/if}
+    {:else if q.Onyomi}
+      <p>{q.Prompt}</p>
+      <p class="hint sounds" lang={htmlLang(app.locale)}><OnyomiSound sound={q.Onyomi} /></p>
+      {#if !result}<p class="hint" lang={htmlLang(app.locale)}>{app.t(q.Onyomi.Untaught ? 'quiz.onyomi.first' : 'quiz.onyomi.hint')}</p>{/if}
     {:else if kanjiFromReadings}
       <p>{q.Prompt}</p>
       {#if kanjiMeaning}<p class="hint" lang={htmlLang(app.locale)}>{app.t('quiz.kanjiMeaningHint', { meaning: kanjiMeaning })}</p>{/if}
@@ -186,7 +191,7 @@
       {#each q.Options as option, index}
         <button
           class="opt"
-          class:good={result && option === q.Answer}
+          class:good={result && (option === q.Answer || (result.Correct && option === result.Picked))}
           class:bad={result && !result.Correct && option === result.Picked}
           class:dim={result && option !== q.Answer && option !== result.Picked}
           disabled={!!result || app.pending || listeningBlocked || app.answerToRetry !== null}
@@ -221,7 +226,7 @@
       {#key result.Explain}<ExplainWrong ticket={result.Explain} />{/key}
     {/if}
     <div class="dock">
-      <NextButton label={app.roundDone ? app.t('quiz.next.done') : app.firstAttemptsDone ? app.t('quiz.next.retry') : app.t('quiz.next.next')} auto={result.Correct && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
+      <NextButton label={app.roundDone ? app.t('quiz.next.done') : app.firstAttemptsDone ? app.t('quiz.next.retry') : app.t('quiz.next.next')} auto={result.Correct && !result.Onyomi?.Untaught && app.prefs.autoNext && !app.roundDone} ms={autoDelay} />
     </div>
   {/if}
   {/if}

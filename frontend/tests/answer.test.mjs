@@ -99,6 +99,16 @@ test('a counters question names its item and group, and a miss retries it', () =
   assert.equal(url.get('focus'), '4時');
 });
 
+test("an on'yomi question names its rule and its kanji, and a miss retries the rule", () => {
+  const onyomi = { Direction: 'guess', ItemKey: 'k', Prompt: '国', Answer: 'コク', Options: [], Onyomi: { Zhuyin: 'ㄍㄨㄛˊ', Pinyin: 'guó', Taiwanese: 'kok', Untaught: false }, NextHref: '/ui/quiz?kind=onyomi' };
+  const body = answerBody('onyomi', onyomi, 'コツ', false);
+  assert.equal(body.get('key'), 'k');
+  assert.equal(body.get('char'), '国');
+  const miss = missOf('onyomi', onyomi);
+  assert.deepEqual(miss, { kind: 'onyomi', key: 'k', direction: 'guess' });
+  assert.equal(new URL(retryHref(miss, defaultSettings), 'http://x').searchParams.get('focus'), 'k');
+});
+
 test('a kanji question names its character and direction, and a miss retries it the same way', () => {
   const kanji = { Direction: 'write', Set: 'n5', ItemKey: '山', Prompt: 'サン・やま', Answer: '山', Options: [], NextHref: '/ui/quiz?kind=kanji&direction=write&set=n5' };
   const body = answerBody('kanji', kanji, '山', false);

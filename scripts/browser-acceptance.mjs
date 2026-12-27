@@ -653,6 +653,19 @@ try {
   await until(() => evaluate('!!document.querySelector(".opt") && !!window.lastQuestion?.Kanji?.Char && window.lastQuestion?.Direction === "pick"'), 'kanji quiz did not load');
   assert.equal(await evaluate('(() => { const h = document.querySelector(".prompt .hint")?.textContent ?? ""; return h.includes(window.lastQuestion.Kanji.Char); })()'), false, 'kanji meaning hint leaked the answer char');
 
+  await goto('/ui/quiz?kind=onyomi');
+  await waitText('先憑感覺猜');
+  assert.equal(await evaluate('document.querySelector(".prompt").textContent.includes(window.lastQuestion.Onyomi.Zhuyin)'), true, 'the on\'yomi question should show the Mandarin sound');
+  assert.equal((await text()).includes('這題背後的規則'), false, 'the rule should wait for the first guess');
+  await click('.opt');
+  await waitText('這題背後的規則');
+  await waitText('看規則之前猜對');
+  await goto('/ui/onyomi');
+  await waitText('音讀規則');
+  assert.equal(await evaluate('document.querySelectorAll(".rule").length'), 10);
+  assert.equal(await evaluate('[...document.querySelectorAll(".rule .sound")].filter(rule => rule.textContent.includes("→")).length'), 1, 'only the rule already met should be shown');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'on\'yomi rules overflow');
+
   await goto('/ui/home');
   await waitText('今日學習計畫');
   await click('.more > summary');
@@ -716,7 +729,7 @@ try {
   await click('input[type="radio"][value="zh-TW"]');
   await waitText('自動播放語音');
   await waitText('設定已儲存至帳號');
-  console.log('PASS direct SPA routes, kanji leak check, mock keyboard flow, and i18n switch');
+  console.log('PASS direct SPA routes, kanji leak check, on\'yomi rules, mock keyboard flow, and i18n switch');
 
   await evaluate('sessionStorage.testTelegram = "yes"');
   await goto('/ui/live');
