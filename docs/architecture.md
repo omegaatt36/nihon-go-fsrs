@@ -69,7 +69,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the word list, a word's own page with its memory aid, and graded reading with shadowing, the learner's own texts and stories by the AI. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, and graded reading with shadowing, the learner's own texts and stories by the AI. `cmd/internal/server` hands it to the web app |
 | `internal/app/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
@@ -99,7 +99,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
   fuzz on.
 - A card is one `(item_kind, direction, item_key)` per learner. The kinds are
   kana, vocab, verb, adjective, particle, cloze, sentence, grammar, order,
-  counter and kanji, plus shadow for shadowing sentences. A course word that
+  counter, kanji and onyomi, plus shadow for shadowing sentences. An on'yomi card
+  is a rule, and each question asks it with another kanji. A course word that
   matches the vocabulary uses the vocabulary item's key, so both share progress.
 - The next question is drawn from the due bucket 60% of the time, new 25% and
   already-seen 15%. An empty bucket falls through to the others, and new items
@@ -218,7 +219,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 
-The eleven drill pickers share `practice.poolPicker`. A pool item only needs
+The drill pickers share `practice.poolPicker`. A pool item only needs
 an `ItemKey()` method. Each drill supplies its kind and direction. The
 scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.

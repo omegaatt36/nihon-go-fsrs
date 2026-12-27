@@ -25,12 +25,12 @@ left out of the app.
    right opens that drill's settings.
 
 **More tools**, at the foot of the page, holds the mock test, the N5 grammar
-list, the daily limit on new items, and reminders.
+list, the on'yomi rules, the daily limit on new items, and reminders.
 
 ## Drills
 
-Twelve drills cover kana, words, kanji, conjugation, counters, particles, grammar
-and whole sentences. Something new is shown to you first and asked after that,
+Thirteen drills cover kana, words, kanji and their on'yomi, conjugation, counters,
+particles, grammar and whole sentences. Something new is shown to you first and asked after that,
 and each item comes back when you are about to forget it. See
 [Drills](drills.md).
 
