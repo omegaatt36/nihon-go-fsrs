@@ -7,9 +7,9 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-func loadSampleGrammar(t *testing.T) (course.Course, *GrammarCatalog) {
+func loadSampleGrammar(t *testing.T) (course.Course, *course.GrammarCatalog) {
 	t.Helper()
-	cat, err := NewGrammarCatalog(testSampleGrammarBook())
+	cat, err := course.NewGrammarCatalog(testSampleGrammarBook())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func TestGrammarPointsCoverSampleBook(t *testing.T) {
 		t.Fatalf("no grammar points for %q", c.Title)
 	}
 	grammar := cat.CourseGrammar(c, 3, false)
-	byKey := map[string]CourseGrammar{}
+	byKey := map[string]course.CourseGrammar{}
 	for _, g := range grammar {
 		byKey[g.ItemKey()] = g
 	}

@@ -3,6 +3,7 @@ package testutil
 import (
 	"fmt"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -183,10 +184,10 @@ func KanaAudio() map[string]string {
 	return m
 }
 
-func SampleGrammarBook() domain.GrammarBookFile {
-	return domain.GrammarBookFile{
+func SampleGrammarBook() course.GrammarBookFile {
+	return course.GrammarBookFile{
 		Book: "Sample Japanese 1",
-		Points: []domain.GrammarPointDef{
+		Points: []course.GrammarPointDef{
 			{
 				Key:     "sample-01-wa",
 				Lesson:  1,
@@ -303,8 +304,8 @@ func SampleCourseJSON() string {
 }`
 }
 
-func GrammarCatalog() *domain.GrammarCatalog {
-	gc, err := domain.NewGrammarCatalog(SampleGrammarBook())
+func GrammarCatalog() *course.GrammarCatalog {
+	gc, err := course.NewGrammarCatalog(SampleGrammarBook())
 	if err != nil {
 		panic(err)
 	}

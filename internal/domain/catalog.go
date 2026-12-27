@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type Catalog struct {
@@ -13,7 +14,7 @@ type Catalog struct {
 	Particles     []ParticleSentence
 	Cloze         []ClozeSentence
 	KanaAudio     map[string]string
-	Grammar       *GrammarCatalog
+	Grammar       *course.GrammarCatalog
 	OpenGrammar   *OpenGrammar
 	Kanji         []Kanji
 	AudioManifest *AudioManifest
@@ -23,7 +24,7 @@ type Catalog struct {
 	kanjiWords     map[string][]Word
 }
 
-func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentence, kanaAudio map[string]string, grammar *GrammarCatalog) *Catalog {
+func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentence, kanaAudio map[string]string, grammar *course.GrammarCatalog) *Catalog {
 	words = MarkFalseFriends(words)
 	var audio map[string]string
 	if len(kanaAudio) > 0 {
@@ -145,7 +146,7 @@ func (c *Catalog) CourseEntryAudio(e course.Entry) (audio, demoAudio, demoText s
 	return audio, demoAudio, demoText
 }
 
-func (c *Catalog) OpenGrammarDrill(locale string) []CourseGrammar {
+func (c *Catalog) OpenGrammarDrill(locale string) []course.CourseGrammar {
 	if c == nil {
 		return nil
 	}
@@ -192,7 +193,7 @@ func (c *Catalog) BuildCourse(in course.Import) course.Course {
 	return c.VocabIndex().BuildCourse(in)
 }
 
-func (c *Catalog) CourseGrammar(book course.Course, through int, only bool) []CourseGrammar {
+func (c *Catalog) CourseGrammar(book course.Course, through int, only bool) []course.CourseGrammar {
 	if c == nil || c.Grammar == nil {
 		return nil
 	}
@@ -206,6 +207,6 @@ func (c *Catalog) OrderKanaWords() map[string]bool {
 	return c.orderKanaWords
 }
 
-func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []CourseOrder {
-	return CourseOrders(book, through, only, c.OrderKanaWords())
+func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []jpcourse.CourseOrder {
+	return jpcourse.CourseOrders(book, through, only, c.OrderKanaWords())
 }

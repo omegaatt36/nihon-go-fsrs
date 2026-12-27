@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type OrderQuizView struct {
@@ -52,29 +53,29 @@ func (d orderDrill) load(ctx context.Context, userID int64) (learnerOrders, erro
 	return learnerOrders{courses: courses, catalog: d.Catalog()}, nil
 }
 
-func (l learnerOrders) reached() []domain.CourseOrder {
-	var out []domain.CourseOrder
+func (l learnerOrders) reached() []jpcourse.CourseOrder {
+	var out []jpcourse.CourseOrder
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseOrders(c, c.CurrentLesson, false)...)
 	}
 	return out
 }
 
-func (l learnerOrders) all() []domain.CourseOrder {
-	var out []domain.CourseOrder
+func (l learnerOrders) all() []jpcourse.CourseOrder {
+	var out []jpcourse.CourseOrder
 	for _, c := range l.courses {
 		out = append(out, l.catalog.CourseOrders(c, c.LastLesson(), false)...)
 	}
 	return out
 }
 
-func (l learnerOrders) find(key string) (domain.CourseOrder, bool) {
+func (l learnerOrders) find(key string) (jpcourse.CourseOrder, bool) {
 	for _, o := range l.all() {
 		if o.ItemKey() == key {
 			return o, true
 		}
 	}
-	return domain.CourseOrder{}, false
+	return jpcourse.CourseOrder{}, false
 }
 
 func (d orderDrill) keys(ctx context.Context, userID int64) (map[string]struct{}, error) {
@@ -105,7 +106,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	}
 	query := r.URL.Query()
 	scope, scoped := webpart.ParseCourseScope(query)
-	var pool []domain.CourseOrder
+	var pool []jpcourse.CourseOrder
 	if scoped {
 		found := false
 		for _, c := range orders.courses {
@@ -123,7 +124,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 
 	pick := d.Scheduler().OrderPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[domain.CourseOrder](focus)
+		pick = practice.Focus[jpcourse.CourseOrder](focus)
 		if !scoped {
 			pool = orders.all()
 		}
@@ -135,7 +136,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	d.renderQuestion(w, r, userID, pool, pick, orderNextHref(scope), webpart.Asking{Teach: true})
 }
 
-func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []domain.CourseOrder, pick practice.PickFunc[domain.CourseOrder], nextHref string, at webpart.Asking) {
+func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []jpcourse.CourseOrder, pick practice.PickFunc[jpcourse.CourseOrder], nextHref string, at webpart.Asking) {
 	i, err := pick(pool)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -236,7 +237,7 @@ func newOrderDrill(h webpart.Host) webpart.Drill {
 				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			d.renderQuestion(w, r, userID, orders.all(), practice.Focus[domain.CourseOrder](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
+			d.renderQuestion(w, r, userID, orders.all(), practice.Focus[jpcourse.CourseOrder](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return orderNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)

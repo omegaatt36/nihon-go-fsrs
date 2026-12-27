@@ -5,11 +5,10 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-func grammarFixture() domain.CourseGrammar {
+func grammarFixture() course.CourseGrammar {
 	c := course.Course{ID: 3, Title: "Sample Japanese 1", Lessons: []course.Lesson{{
 		Number: 2,
 		Examples: []course.Example{

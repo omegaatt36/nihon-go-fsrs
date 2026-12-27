@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type ReadingAid string
@@ -32,7 +33,7 @@ var Japanese = StudyLanguage{
 	LearnerLanguages: []string{"en", "zh-TW"},
 	Reading:          ReadingFurigana,
 	SpeechVoice:      "ja-JP",
-	CourseRules:      JapaneseLessonRules,
+	CourseRules:      jpcourse.LessonRules,
 	Tutor:            japaneseTutor,
 }
 

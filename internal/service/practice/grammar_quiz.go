@@ -5,25 +5,26 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type GrammarQuestion struct {
-	Point   domain.GrammarPoint
-	Example domain.GrammarBlank
+	Point   course.GrammarPoint
+	Example course.GrammarBlank
 	Answer  string
 	Options []string
 }
 
-func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseGrammar] {
-	return poolPicker[domain.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
+func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.CourseGrammar] {
+	return poolPicker[course.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 
-func GenerateGrammar(g domain.CourseGrammar) (GrammarQuestion, bool) {
+func GenerateGrammar(g course.CourseGrammar) (GrammarQuestion, bool) {
 	if len(g.Examples) == 0 {
 		return GrammarQuestion{}, false
 	}
-	asked := make([]domain.GrammarBlank, 0, len(g.Examples))
+	asked := make([]course.GrammarBlank, 0, len(g.Examples))
 	for _, e := range g.Examples {
 		if !e.Repeat {
 			asked = append(asked, e)

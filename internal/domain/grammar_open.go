@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 type GrammarText struct {
@@ -47,7 +49,7 @@ type GrammarExampleSet struct {
 
 type OpenGrammarPoint struct {
 	Def      OpenGrammarDef
-	point    GrammarPoint
+	point    course.GrammarPoint
 	Examples []GrammarExample
 }
 
@@ -91,31 +93,30 @@ func NewOpenGrammar(defs []OpenGrammarDef, sets []GrammarExampleSet) (*OpenGramm
 	return og, nil
 }
 
-func compileOpenGrammar(def OpenGrammarDef) (GrammarPoint, error) {
+func compileOpenGrammar(def OpenGrammarDef) (course.GrammarPoint, error) {
 	key := strings.TrimSpace(def.Key)
 	if key == "" {
-		return GrammarPoint{}, fmt.Errorf("open grammar point has an empty key")
+		return course.GrammarPoint{}, fmt.Errorf("open grammar point has an empty key")
 	}
 	if len(def.Blanks) == 0 || len(def.Options) == 0 {
-		return GrammarPoint{}, fmt.Errorf("open grammar point %q needs blank patterns and options", key)
+		return course.GrammarPoint{}, fmt.Errorf("open grammar point %q needs blank patterns and options", key)
 	}
 	if def.EN.Title == "" || def.ZH.Title == "" {
-		return GrammarPoint{}, fmt.Errorf("open grammar point %q needs an English and a Chinese title", key)
+		return course.GrammarPoint{}, fmt.Errorf("open grammar point %q needs an English and a Chinese title", key)
 	}
-	p := GrammarPoint{Key: key, Pattern: def.Pattern, Options: def.Options, Alike: def.Alike}
-	for _, pattern := range def.Blanks {
-		re, err := regexp.Compile(pattern)
-		if err != nil {
-			return GrammarPoint{}, fmt.Errorf("open grammar point %q invalid blank regex %q: %w", key, pattern, err)
-		}
-		if re.NumSubexp() < 1 {
-			return GrammarPoint{}, fmt.Errorf("open grammar point %q blank regex %q must contain a capturing group", key, pattern)
-		}
-		p.blanks = append(p.blanks, re)
+	p, err := course.NewGrammarPoint(course.GrammarPointDef{
+		Key:     key,
+		Pattern: def.Pattern,
+		Blanks:  def.Blanks,
+		Options: def.Options,
+		Alike:   def.Alike,
+	})
+	if err != nil {
+		return course.GrammarPoint{}, fmt.Errorf("open %w", err)
 	}
 	if def.Skip != "" {
 		if _, err := regexp.Compile(def.Skip); err != nil {
-			return GrammarPoint{}, fmt.Errorf("open grammar point %q invalid skip regex %q: %w", key, def.Skip, err)
+			return course.GrammarPoint{}, fmt.Errorf("open grammar point %q invalid skip regex %q: %w", key, def.Skip, err)
 		}
 	}
 	return p, nil
@@ -152,11 +153,11 @@ func (p OpenGrammarPoint) HasOption(form string) bool {
 	return slices.Contains(p.Def.Options, form)
 }
 
-func (og *OpenGrammar) Grammar(locale string) []CourseGrammar {
+func (og *OpenGrammar) Grammar(locale string) []course.CourseGrammar {
 	if og == nil {
 		return nil
 	}
-	var out []CourseGrammar
+	var out []course.CourseGrammar
 	for _, op := range og.points {
 		if len(op.Examples) == 0 {
 			continue
@@ -168,7 +169,7 @@ func (og *OpenGrammar) Grammar(locale string) []CourseGrammar {
 		p := op.point
 		p.Title = text.Title
 		p.Note = strings.TrimSpace(text.Meaning + " " + text.Connection)
-		g := CourseGrammar{Point: p}
+		g := course.CourseGrammar{Point: p}
 		seen := map[string]bool{}
 		frames := map[string]bool{}
 		for _, e := range op.Examples {
@@ -185,7 +186,7 @@ func (og *OpenGrammar) Grammar(locale string) []CourseGrammar {
 				tr = e.ZH
 			}
 			frame := before + "\x00" + after + "\x00" + tr
-			g.Examples = append(g.Examples, GrammarBlank{
+			g.Examples = append(g.Examples, course.GrammarBlank{
 				Target: e.JA, Meaning: tr, Before: before, Blank: blank, After: after, Repeat: frames[frame],
 			})
 			frames[frame] = true

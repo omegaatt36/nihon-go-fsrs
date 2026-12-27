@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type Result struct {
@@ -23,7 +24,7 @@ type Result struct {
 }
 
 func ImportDir(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
-	return ImportDirFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
+	return ImportDirFor(ctx, store, catalog, userID, dir, jpcourse.LessonRules)
 }
 
 func ImportDirFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) (Result, error) {
@@ -94,7 +95,7 @@ func AtStartup(ctx context.Context, store course.Store, catalog *domain.Catalog,
 		slog.WarnContext(ctx, "course import skipped: set NIHONGO_COURSES_USER_ID or ADMIN_USER_ID to the account that owns the courses", "dir", dir)
 		return
 	}
-	AtStartupFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
+	AtStartupFor(ctx, store, catalog, userID, dir, jpcourse.LessonRules)
 }
 
 func AtStartupFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) {

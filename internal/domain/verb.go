@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 type VerbClass int
@@ -47,13 +49,7 @@ var VerbForms = []VerbForm{
 }
 
 func (f VerbForm) Valid() bool {
-	switch f {
-	case FormMasu, FormTe, FormTa, FormNai,
-		FormPotential, FormVolitional, FormConditional, FormPassive, FormCausative:
-		return true
-	default:
-		return false
-	}
+	return jpcourse.ValidVerbForm(string(f))
 }
 
 func (f VerbForm) Default() VerbForm {

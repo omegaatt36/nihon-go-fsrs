@@ -4,36 +4,34 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
-func TestOrderChunksCutsAtParticles(t *testing.T) {
-	words := map[string]bool{"たまご": true, "子ども": true}
-	cases := map[string][]string{
-		"私は友達に写真をもらいました。":         {"私は", "友達に", "写真を", "もらいました。"},
-		"それはどこのかばんですか。":           {"それは", "どこの", "かばんですか。"},
-		"李さんはあの店でコーヒーを飲みません。":     {"李さんは", "あの店で", "コーヒーを", "飲みません。"},
-		"私は昨日たまごとお肉を食べませんでした。":    {"私は", "昨日", "たまごと", "お肉を", "食べませんでした。"},
-		"私は1週間に2回映画を見ます。":         {"私は", "1週間に", "2回", "映画を", "見ます。"},
-		"王さんは午前8時半から午後4時まで勉強します。": {"王さんは", "午前8時半から", "午後4時まで", "勉強します。"},
-		"時間がありませんから、どこへも行きません。":   {"時間が", "ありませんから、", "どこへも", "行きません。"},
-		"公園に犬や猫や子どもなどがいます。":       {"公園に", "犬や", "猫や", "子どもなどが", "います。"},
-		"日本は きれいな国です。":            nil,
-		"奈良はきれいな町ですね。":            {"奈良は", "きれいな", "町ですね。"},
-		"こんにちは。これは雑誌です。":          nil,
-		"「好吃」は日本語で何ですか。":          nil,
-		"きれいです。":                  nil,
+func TestFormListsMatchJPCourse(t *testing.T) {
+	verbNames := make([]string, len(VerbForms))
+	for i, f := range VerbForms {
+		verbNames[i] = string(f)
 	}
-	for ja, want := range cases {
-		got, ok := OrderChunks(ja, words)
-		if want == nil {
-			if ok {
-				t.Errorf("OrderChunks(%q) = %q, want it skipped", ja, got)
-			}
-			continue
-		}
-		if !ok || !slices.Equal(got, want) {
-			t.Errorf("OrderChunks(%q) = %q, %v; want %q", ja, got, ok, want)
-		}
+	if !slices.Equal(verbNames, jpcourse.VerbForms) {
+		t.Errorf("domain.VerbForms = %v, jpcourse.VerbForms = %v", verbNames, jpcourse.VerbForms)
+	}
+	adjNames := make([]string, len(AdjForms))
+	for i, f := range AdjForms {
+		adjNames[i] = string(f)
+	}
+	if !slices.Equal(adjNames, jpcourse.AdjForms) {
+		t.Errorf("domain.AdjForms = %v, jpcourse.AdjForms = %v", adjNames, jpcourse.AdjForms)
+	}
+
+	in, err := course.Parse(strings.NewReader(`{"book":"W","lessons":[{"lesson":1,"title":"A","verb_forms":[" te ","nai"],"adjective_forms":["past"],"words":[{"ja":"本","kana":"ほん","zh":"書"}]}]}`), jpcourse.LessonRules)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	c := (*VocabIndex)(nil).BuildCourse(in)
+	if l := c.Lessons[0]; len(l.VerbForms) != 2 || l.VerbForms[0] != string(FormTe) || l.VerbForms[1] != string(FormNai) || len(l.AdjForms) != 1 || l.AdjForms[0] != string(AdjPast) {
+		t.Errorf("lesson forms = %v and %v, want te, nai and past", l.VerbForms, l.AdjForms)
 	}
 }
 
@@ -41,7 +39,7 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 	words := testFixtureWords()
 	c := testSampleCourse(NewVocabIndex(words))
 	ov := OrderVocabulary(words)
-	orders := CourseOrders(c, 3, false, ov)
+	orders := jpcourse.CourseOrders(c, 3, false, ov)
 	if len(orders) < 5 {
 		t.Fatalf("only %d of sample course sentences cut into chunks", len(orders))
 	}
@@ -51,7 +49,7 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 		if strings.Join(o.Chunks, "") != o.Target {
 			t.Errorf("chunks %q do not rejoin to %q", o.Chunks, o.Target)
 		}
-		if len(o.Chunks) < orderMinChunks || len(o.Chunks) > orderMaxChunks {
+		if len(o.Chunks) < jpcourse.OrderMinChunks || len(o.Chunks) > jpcourse.OrderMaxChunks {
 			t.Errorf("%q has %d chunks", o.Target, len(o.Chunks))
 		}
 		for _, chunk := range o.Chunks {
@@ -68,7 +66,7 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 			t.Errorf("lesson %d has no word-order sentence", l)
 		}
 	}
-	for _, o := range CourseOrders(c, 3, true, ov) {
+	for _, o := range jpcourse.CourseOrders(c, 3, true, ov) {
 		if o.Lesson != 3 {
 			t.Errorf("only lesson 3 asked, got lesson %d", o.Lesson)
 		}
