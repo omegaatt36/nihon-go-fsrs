@@ -35,7 +35,7 @@
 {#each rules as rule (rule.ID)}
   <details class="card rule">
     <summary>
-      <span class="sound">{rule.From}{#if rule.Started} → {rule.To}{/if}</span>
+      <span class="sound">{rule.Started ? `${rule.From} → ${rule.To}` : rule.From}</span>
       {#if rule.Learned}<span class="chip good">{app.t('onyomi.learned')}</span>{:else if rule.Started}<span class="chip">{app.t('onyomi.started')}</span>{/if}
     </summary>
     {#if rule.Started}
