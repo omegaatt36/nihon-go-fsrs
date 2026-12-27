@@ -147,6 +147,8 @@ type Drill struct {
 	// Label renders an item key on the review page, the mistakes notebook and
 	// round summaries; nil shows the key as it is.
 	Label func(key string) string
+	// LabelEN is Label for the English interface; nil shows Label there too.
+	LabelEN func(key string) string
 	// DetailHref links an item to the page about it, or is empty for an item
 	// without one; nil links none of the drill's items.
 	DetailHref func(key string) string
