@@ -1,0 +1,96 @@
+# Course Editor (Wails v3.2 + FluidUI Preview)
+
+Experimental desktop course authoring and inspection tool for `nihon-go-fsrs`.
+It lives in its own nested Go module (`tools/course-editor/go.mod`) so Wails and
+GPU dependencies never enter the root `nihon-go-fsrs` module, and can later be
+extracted cleanly into a standalone repository.
+
+It reuses the root module's public packages directly via a local `replace`:
+
+- `core/course`: course parsing (`Parse`), textbook grammar rule files
+  (`ParseGrammarFile`, `NewGrammarPoint`, `NormalizeBookTitle`).
+- `jpcourse`: `LessonRules`, `VerbForms`, `AdjForms`, `IsPureKana`,
+  `FileOrderWords`, and `InspectOrderChunks`.
+
+## Run Against Your Course Repository or Files
+
+Folder mode (auto-pairs `courses/` and `grammar/` by normalized book title, then
+by filename stem, and lets you switch books in the sidebar):
+
+```sh
+cd tools/course-editor
+go run . --dir=/home/raiven/dev/nihon-go-fsrs-course
+```
+
+Single-file mode:
+
+```sh
+cd tools/course-editor
+go run . \
+  --course=/home/raiven/dev/nihon-go-fsrs-course/courses/book1.json \
+  --grammar=/home/raiven/dev/nihon-go-fsrs-course/grammar/book1.json
+```
+
+Optional integrations:
+
+- `--data-dir=/path/to/open-pack`: loads `words.json` read-only and marks each
+  word as `[PACK <level>]` (shared progress/audio) or `[OWN]`.
+- `--voicevox=http://127.0.0.1:50121 --speaker=10005`: enables live audio
+  preview buttons on the Words, Examples and Dialogue tabs via local VOICEVOX
+  Nemo (`pw-play`, `paplay`, `aplay`, `ffplay` or `afplay`).
+- `Ctrl+S` (or `Cmd+S` on macOS): saves modified course and/or grammar files.
+  Switching books or opening another file prompts before discarding unsaved
+  changes.
+
+Headless validation smoke test (no GUI window):
+
+```sh
+cd tools/course-editor
+go run . --check --dir=/home/raiven/dev/nihon-go-fsrs-course
+go run . --check --dir=/home/raiven/dev/nihon-go-fsrs-course --data-dir=/path/to/open-pack
+```
+
+Without `--dir`, `--course` or `--grammar`, the editor opens an original
+synthetic sample workspace held only in memory.
+
+### Font Flags
+
+On Linux, FluidUI enables `SystemFonts: true` by default on top of Inter. To
+keep mixed ASCII, Japanese kanji/kana and Traditional Chinese metrics aligned,
+this preview automatically probes static/VF CJK fonts in order unless disabled:
+
+1. `--font=/path/to/font.otf` (explicit override)
+2. `/usr/share/fonts/truetype/SourceHanSansTW-Regular.otf`
+3. `/usr/share/fonts/truetype/NotoSansCJKtc-VF.otf`
+4. `/usr/share/fonts/truetype/SourceHanSansTW-Light.otf`
+5. `/usr/share/fonts/truetype/wqy-zenhei.ttc`
+
+Pass `--system-font` to compare against FluidUI's default Inter + system
+font fallback path. Pass `--theme=light` or `--theme=dark` for the initial
+appearance.
+
+## Linux / Wayland / fcitx5 IME Testing Checklist
+
+Verified working on openSUSE Tumbleweed (KDE Wayland, GTK 4.24.2, AMD Radeon
+RX 6650 XT OpenGL) with **fcitx5 新酷音** and **fcitx5 Anthy**. When checking
+other environments, use the **IME 測試 / 總覽** tab to verify:
+
+1. **Preedit & underline**: composing text renders inline before commit.
+2. **Candidate window anchor**: popup tracks the caret in single-line `Input`
+   and multi-line `Textarea`.
+3. **Commit vs. action keys**: `Enter` commits without triggering unintended
+   actions.
+4. **Backspace / arrows / Escape**: mid-composition edits and cancellation keep
+   focus intact.
+5. **Mixed CJK + ASCII + regex**: glyphs render without tofu and selection
+   aligns cleanly.
+6. **Copy / paste**: multi-line Japanese/Traditional Chinese JSON preserves all
+   characters and newlines.
+
+## Extracting to a Standalone Repo Later
+
+When ready to split out:
+
+1. Move `tools/course-editor/` into its own repository.
+2. Replace `replace github.com/omegaatt36/nihon-go-fsrs => ../..` in `go.mod`
+   with a pinned module version of `github.com/omegaatt36/nihon-go-fsrs`.

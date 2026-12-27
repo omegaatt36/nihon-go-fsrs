@@ -1,0 +1,150 @@
+package editor
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+)
+
+func TestNewTemplateWorkspaceIsValid(t *testing.T) {
+	ws := NewTemplateWorkspace()
+	report := Validate(ws.Book, ws.Grammar)
+	if report.ErrorCount != 0 || report.WarningCount != 0 {
+		t.Fatalf("template diagnostics = %+v (errors=%d warnings=%d)", report.Diagnostics, report.ErrorCount, report.WarningCount)
+	}
+	if !report.BookTitleMatchesGrammar {
+		t.Fatal("expected book title to match grammar")
+	}
+	lr := report.Lessons[1]
+	if lr.WordCount != 4 || lr.OrderPassed != 4 || lr.GrammarCount != 1 {
+		t.Fatalf("unexpected lesson report: %+v", lr)
+	}
+	if len(lr.GrammarReports[0].Matches) != 3 {
+		t.Fatalf("expected 3 grammar matches, got %d", len(lr.GrammarReports[0].Matches))
+	}
+}
+
+func TestLoadSaveRoundTripJSONAndCSV(t *testing.T) {
+	dir := t.TempDir()
+	ws := NewTemplateWorkspace()
+
+	coursePath := filepath.Join(dir, "book.json")
+	if err := SaveCourseFile(coursePath, ws.Book); err != nil {
+		t.Fatalf("SaveCourseFile: %v", err)
+	}
+	loaded, err := LoadCourseFile(coursePath)
+	if err != nil {
+		t.Fatalf("LoadCourseFile json: %v", err)
+	}
+	if loaded.Book != ws.Book.Book || len(loaded.Lessons) != 1 || len(loaded.Lessons[0].Words) != 4 {
+		t.Fatalf("round-tripped course = %+v", loaded)
+	}
+
+	grammarPath := filepath.Join(dir, "grammar.json")
+	if err := SaveGrammarFile(grammarPath, ws.Grammar); err != nil {
+		t.Fatalf("SaveGrammarFile: %v", err)
+	}
+	loadedGrammar, err := LoadGrammarFile(grammarPath)
+	if err != nil {
+		t.Fatalf("LoadGrammarFile: %v", err)
+	}
+	if loadedGrammar.Book != ws.Grammar.Book || len(loadedGrammar.Points) != 1 {
+		t.Fatalf("round-tripped grammar = %+v", loadedGrammar)
+	}
+
+	csvPath := filepath.Join(dir, "sample.csv")
+	csv := "book,lesson,title,type,ja,kana,zh,pos,speaker\n" +
+		"Demo,1,Station,word,駅,えき,車站,名詞,\n" +
+		"Demo,1,,example,駅で切符を買います。,,在車站買票。,,\n"
+	if err := os.WriteFile(csvPath, []byte(csv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromCSV, err := LoadCourseFile(csvPath)
+	if err != nil {
+		t.Fatalf("LoadCourseFile csv: %v", err)
+	}
+	if fromCSV.Book != "Demo" || len(fromCSV.Lessons[0].Words) != 1 || len(fromCSV.Lessons[0].Examples) != 1 {
+		t.Fatalf("csv course = %+v", fromCSV)
+	}
+}
+
+func TestValidateOrderAndGrammarDiagnostics(t *testing.T) {
+	book := course.File{
+		Book: "Test Book",
+		Lessons: []course.FileLesson{
+			{
+				Lesson: 1,
+				Title:  "Lesson 1",
+				Words: []course.FileWord{
+					{Target: "駅", Reading: "えき", Meaning: "車站", POS: "名詞"},
+					{Target: "切符", Reading: "kanji切符", Meaning: "車票", POS: "名詞"},
+				},
+				Examples: []course.FileExample{
+					{Target: "これは本です。", Meaning: "這是書。"},
+					{Target: "それは本です。", Meaning: "這是書。"},
+					{Target: "きれいです。", Meaning: "很漂亮。"},
+				},
+			},
+		},
+	}
+	grammar := course.GrammarBookFile{
+		Book: "Wrong Book",
+		Points: []course.GrammarPointDef{
+			{
+				Key:     "g-bad-regex",
+				Lesson:  1,
+				Blanks:  []string{"([unclosed"},
+				Options: []string{"これ", "それ", "あれ", "どれ"},
+			},
+			{
+				Key:     "g-alike",
+				Lesson:  1,
+				Blanks:  []string{`^(これ|それ)は`},
+				Options: []string{"これ", "それ", "あれ"},
+				Alike:   [][]string{{"これ", "それ"}},
+			},
+		},
+	}
+
+	report := Validate(book, grammar)
+	if report.BookTitleMatchesGrammar {
+		t.Error("expected BookTitleMatchesGrammar = false")
+	}
+	if report.ErrorCount == 0 || report.WarningCount == 0 {
+		t.Fatalf("expected errors and warnings, got %+v", report)
+	}
+	lr := report.Lessons[1]
+	if lr.NonPureKanaCount != 1 {
+		t.Errorf("NonPureKanaCount = %d, want 1", lr.NonPureKanaCount)
+	}
+	if lr.OrderPassed != 0 || lr.OrderPreviews[2].OK || !strings.Contains(lr.OrderPreviews[2].Reason, "outside [3,7]") {
+		t.Errorf("unexpected order preview: %+v", lr.OrderPreviews)
+	}
+	if lr.GrammarReports[0].CompileError == "" {
+		t.Error("expected compile error for invalid regex")
+	}
+	matches := lr.GrammarReports[1].Matches
+	if len(matches) != 2 || !matches[1].Repeat || matches[0].EnoughDistractors {
+		t.Errorf("unexpected grammar matches: %+v", matches)
+	}
+}
+
+func TestWorkspaceMutators(t *testing.T) {
+	ws := NewTemplateWorkspace()
+	ws.ToggleVerbForm(0, "te")
+	ws.ToggleVerbForm(0, "nai")
+	if !slices.Equal(ws.Book.Lessons[0].VerbForms, []string{"masu", "te", "nai"}) {
+		t.Fatalf("verb forms = %v", ws.Book.Lessons[0].VerbForms)
+	}
+	ws.ToggleVerbForm(0, "te")
+	if !slices.Equal(ws.Book.Lessons[0].VerbForms, []string{"masu", "nai"}) {
+		t.Fatalf("verb forms after remove = %v", ws.Book.Lessons[0].VerbForms)
+	}
+	if idx, ok := ws.MoveDialogueLine(0, 0, 1); !ok || idx != 1 || ws.Book.Lessons[0].Dialogue[1].Speaker != "佐藤" {
+		t.Fatalf("MoveDialogueLine failed: idx=%d ok=%v lines=%+v", idx, ok, ws.Book.Lessons[0].Dialogue)
+	}
+}
