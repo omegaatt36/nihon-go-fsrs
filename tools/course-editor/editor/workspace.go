@@ -1,5 +1,3 @@
-// Package editor holds the pure-Go workspace state, file I/O and live
-// validation for the course editor, independent of the UI toolkit.
 package editor
 
 import (
@@ -17,8 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
-// Workspace tracks one editable textbook course file and its optional paired
-// grammar rule file.
 type Workspace struct {
 	CoursePath   string
 	ImportOnly   bool
@@ -29,7 +25,6 @@ type Workspace struct {
 	DirtyGrammar bool
 }
 
-// LoadCourseFile preserves whether the source needs conversion to a whole book.
 func LoadCourseFile(path string) (course.Import, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -46,7 +41,6 @@ func (w *Workspace) SetCourse(path string, in course.Import) {
 	w.DirtyCourse = false
 }
 
-// Snapshot detaches every mutable slice before the UI releases its lock.
 func (w *Workspace) Snapshot() Workspace {
 	out := *w
 	out.Book.Lessons = slices.Clone(w.Book.Lessons)
@@ -71,7 +65,6 @@ func (w *Workspace) Snapshot() Workspace {
 	return out
 }
 
-// File operations are serialized, but edits may continue during a save.
 func (w *Workspace) CourseSaved(path string, book course.File) {
 	w.CoursePath = path
 	w.ImportOnly = false
@@ -98,7 +91,6 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(i, j)
 }
 
-// WriteCourse writes a snapshot while protecting its import source and paired file.
 func (ws *Workspace) WriteCourse(path string) error {
 	if ws.ImportOnly && sameFile(path, ws.CoursePath) {
 		return fmt.Errorf("choose a new JSON file to preserve the import source")
@@ -109,7 +101,6 @@ func (ws *Workspace) WriteCourse(path string) error {
 	return SaveCourseFile(path, ws.Book)
 }
 
-// WriteGrammar protects both the original import and its new destination.
 func (ws *Workspace) WriteGrammar(path, savedCoursePath string) error {
 	if sameFile(path, ws.CoursePath) || sameFile(path, savedCoursePath) {
 		return fmt.Errorf("course and grammar need different files")
@@ -117,8 +108,6 @@ func (ws *Workspace) WriteGrammar(path, savedCoursePath string) error {
 	return SaveGrammarFile(path, ws.Grammar)
 }
 
-// MarshalJSONPretty encodes v with 2-space indentation without HTML escaping so
-// Japanese text, quotes and regex operators stay readable in diffs.
 func MarshalJSONPretty(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -130,8 +119,6 @@ func MarshalJSONPretty(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// SaveCourseFile validates book with course.Parse and jpcourse.LessonRules,
-// then writes formatted JSON atomically via a temporary file in the same dir.
 func SaveCourseFile(path string, book course.File) error {
 	if !strings.EqualFold(filepath.Ext(path), ".json") {
 		return fmt.Errorf("choose a .json destination")
@@ -146,14 +133,12 @@ func SaveCourseFile(path string, book course.File) error {
 	return writeFileAtomic(path, data)
 }
 
-// LoadGrammarFile strictly parses a grammar book JSON file.
 func LoadGrammarFile(path string) (course.GrammarBookFile, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return course.GrammarBookFile{}, err
 	}
 	defer f.Close()
-	// The data pack loader uses encoding/json directly and rejects a BOM.
 	r := bufio.NewReader(f)
 	if prefix, _ := r.Peek(3); string(prefix) == "\ufeff" {
 		return course.GrammarBookFile{}, fmt.Errorf("grammar JSON must be UTF-8 without a BOM")
@@ -161,8 +146,6 @@ func LoadGrammarFile(path string) (course.GrammarBookFile, error) {
 	return course.ParseGrammarFile(r)
 }
 
-// SaveGrammarFile writes formatted grammar JSON atomically after checking that
-// the serialized document round-trips through ParseGrammarFile.
 func SaveGrammarFile(path string, g course.GrammarBookFile) error {
 	data, err := MarshalJSONPretty(g)
 	if err != nil {
@@ -215,8 +198,6 @@ func writeFileAtomic(path string, data []byte) error {
 	return nil
 }
 
-// NewTemplateWorkspace returns an original synthetic starter course and
-// matching grammar rule kept only in memory.
 func NewTemplateWorkspace() *Workspace {
 	return &Workspace{
 		Book: course.File{
@@ -265,7 +246,6 @@ func NewTemplateWorkspace() *Workspace {
 	}
 }
 
-// AddLesson appends a new lesson numbered one above the current maximum.
 func (w *Workspace) AddLesson() int {
 	nextNum := 1
 	for _, l := range w.Book.Lessons {
@@ -281,7 +261,6 @@ func (w *Workspace) AddLesson() int {
 	return len(w.Book.Lessons) - 1
 }
 
-// DeleteLesson removes the lesson at idx if valid.
 func (w *Workspace) DeleteLesson(idx int) bool {
 	if idx < 0 || idx >= len(w.Book.Lessons) {
 		return false
@@ -291,7 +270,6 @@ func (w *Workspace) DeleteLesson(idx int) bool {
 	return true
 }
 
-// AddWord appends a blank word entry to the lesson at lessonIdx.
 func (w *Workspace) AddWord(lessonIdx int) int {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return -1
@@ -308,7 +286,6 @@ func (w *Workspace) AddWord(lessonIdx int) int {
 	return len(l.Words) - 1
 }
 
-// DeleteWord removes a word entry from the lesson at lessonIdx.
 func (w *Workspace) DeleteWord(lessonIdx, wordIdx int) bool {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return false
@@ -322,7 +299,6 @@ func (w *Workspace) DeleteWord(lessonIdx, wordIdx int) bool {
 	return true
 }
 
-// AddExample appends a blank example sentence to the lesson at lessonIdx.
 func (w *Workspace) AddExample(lessonIdx int) int {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return -1
@@ -333,7 +309,6 @@ func (w *Workspace) AddExample(lessonIdx int) int {
 	return len(l.Examples) - 1
 }
 
-// DeleteExample removes an example sentence from the lesson at lessonIdx.
 func (w *Workspace) DeleteExample(lessonIdx, exIdx int) bool {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return false
@@ -347,7 +322,6 @@ func (w *Workspace) DeleteExample(lessonIdx, exIdx int) bool {
 	return true
 }
 
-// AddDialogueLine appends a blank dialogue line to the lesson at lessonIdx.
 func (w *Workspace) AddDialogueLine(lessonIdx int) int {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return -1
@@ -366,7 +340,6 @@ func (w *Workspace) AddDialogueLine(lessonIdx int) int {
 	return len(l.Dialogue) - 1
 }
 
-// DeleteDialogueLine removes a dialogue line from the lesson at lessonIdx.
 func (w *Workspace) DeleteDialogueLine(lessonIdx, lineIdx int) bool {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return false
@@ -380,7 +353,6 @@ func (w *Workspace) DeleteDialogueLine(lessonIdx, lineIdx int) bool {
 	return true
 }
 
-// MoveDialogueLine shifts lineIdx by delta (-1 or +1) within the lesson.
 func (w *Workspace) MoveDialogueLine(lessonIdx, lineIdx, delta int) (int, bool) {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) {
 		return lineIdx, false
@@ -395,7 +367,6 @@ func (w *Workspace) MoveDialogueLine(lessonIdx, lineIdx, delta int) (int, bool) 
 	return target, true
 }
 
-// AddGrammarPoint appends a starter grammar rule for lessonNum.
 func (w *Workspace) AddGrammarPoint(lessonNum int) int {
 	if strings.TrimSpace(w.Grammar.Book) == "" {
 		w.Grammar.Book = w.Book.Book
@@ -417,7 +388,6 @@ func (w *Workspace) AddGrammarPoint(lessonNum int) int {
 	return len(w.Grammar.Points) - 1
 }
 
-// DeleteGrammarPoint removes the grammar point at pointIdx.
 func (w *Workspace) DeleteGrammarPoint(pointIdx int) bool {
 	if pointIdx < 0 || pointIdx >= len(w.Grammar.Points) {
 		return false
@@ -427,8 +397,6 @@ func (w *Workspace) DeleteGrammarPoint(pointIdx int) bool {
 	return true
 }
 
-// ToggleVerbForm adds or removes form from the lesson's verb_forms, keeping
-// teaching order.
 func (w *Workspace) ToggleVerbForm(lessonIdx int, form string) bool {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) || !jpcourse.ValidVerbForm(form) {
 		return false
@@ -439,8 +407,6 @@ func (w *Workspace) ToggleVerbForm(lessonIdx int, form string) bool {
 	return true
 }
 
-// ToggleAdjForm adds or removes form from the lesson's adjective_forms, keeping
-// teaching order.
 func (w *Workspace) ToggleAdjForm(lessonIdx int, form string) bool {
 	if lessonIdx < 0 || lessonIdx >= len(w.Book.Lessons) || !jpcourse.ValidAdjForm(form) {
 		return false

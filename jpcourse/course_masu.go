@@ -199,8 +199,6 @@ func dictionaryForms(masu string, class verbClass) []string {
 	return forms
 }
 
-// godanIrregularMasu holds the い-stem of honorific さる verbs (なさる →
-// なさいます), which the regular row-swap table gets wrong.
 var godanIrregularMasu = map[string]string{
 	"なさる\tなさる":       "なさいます",
 	"下さる\tくださる":      "くださいます",
@@ -210,5 +208,4 @@ var godanIrregularMasu = map[string]string{
 	"ござる\tござる":       "ございます",
 }
 
-// IrregularMasu looks up the polite form of an honorific verb by item key.
 func IrregularMasu(key string) (string, bool) { v, ok := godanIrregularMasu[key]; return v, ok }

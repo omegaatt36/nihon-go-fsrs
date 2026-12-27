@@ -1,5 +1,3 @@
-// Package jpcourse holds Japanese-specific course validation rules and
-// word-order chunking shared by the server and external course tooling.
 package jpcourse
 
 import (
@@ -11,31 +9,23 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// VerbForms lists every verb conjugation form name accepted in course files,
-// in teaching order.
 var VerbForms = []string{
 	"masu", "te", "ta", "nai",
 	"potential", "volitional", "conditional", "passive", "causative",
 }
 
-// AdjForms lists every adjective conjugation form name accepted in course
-// files, in teaching order.
 var AdjForms = []string{
 	"negative", "past", "past_negative", "te", "adverb", "conditional",
 }
 
-// ValidVerbForm reports whether form is a recognized verb conjugation name.
 func ValidVerbForm(form string) bool {
 	return slices.Contains(VerbForms, form)
 }
 
-// ValidAdjForm reports whether form is a recognized adjective conjugation name.
 func ValidAdjForm(form string) bool {
 	return slices.Contains(AdjForms, form)
 }
 
-// LessonRules trims and checks a Japanese lesson's conjugation forms against
-// the verb and adjective drills' form names.
 func LessonRules(l *course.FileLesson) error {
 	if err := validForms(l.Lesson, "verb_forms", l.VerbForms, ValidVerbForm); err != nil {
 		return err
@@ -58,8 +48,6 @@ func validForms(lesson int, field string, forms []string, valid func(string) boo
 	return nil
 }
 
-// IsPureKana reports whether s is non-empty and contains only hiragana,
-// katakana or the prolonged sound mark ー.
 func IsPureKana(s string) bool {
 	if s == "" {
 		return false
@@ -73,7 +61,6 @@ func IsPureKana(s string) bool {
 	return true
 }
 
-// IsKanaWord reports whether s is non-empty and consists entirely of hiragana.
 func IsKanaWord(s string) bool {
 	if s == "" {
 		return false

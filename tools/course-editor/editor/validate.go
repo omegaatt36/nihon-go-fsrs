@@ -18,7 +18,6 @@ const (
 	minGrammarMatches = 2
 )
 
-// Diagnostic reports one validation issue on the course or grammar data.
 type Diagnostic struct {
 	Severity string
 	Lesson   int
@@ -26,7 +25,6 @@ type Diagnostic struct {
 	Message  string
 }
 
-// OrderPreview captures the live word-order chunking result for one example.
 type OrderPreview struct {
 	Index  int
 	JA     string
@@ -36,7 +34,6 @@ type OrderPreview struct {
 	Reason string
 }
 
-// GrammarMatchPreview shows how one grammar rule blanks an example sentence.
 type GrammarMatchPreview struct {
 	JA                string
 	ZH                string
@@ -49,7 +46,6 @@ type GrammarMatchPreview struct {
 	EnoughDistractors bool
 }
 
-// GrammarPointReport holds compilation status and example matches for one point.
 type GrammarPointReport struct {
 	PointIndex   int
 	Key          string
@@ -59,7 +55,6 @@ type GrammarPointReport struct {
 	Issues       []string
 }
 
-// LessonReport summarizes counts, previews and diagnostics for one lesson.
 type LessonReport struct {
 	Lesson           int
 	WordCount        int
@@ -76,7 +71,6 @@ type LessonReport struct {
 	Diagnostics      []Diagnostic
 }
 
-// BookReport summarizes validation across the entire course and grammar file.
 type BookReport struct {
 	ParseError              string
 	BookTitleMatchesGrammar bool
@@ -86,8 +80,6 @@ type BookReport struct {
 	WarningCount            int
 }
 
-// Validate checks book and grammar with the same course, Japanese form,
-// word-order chunking and grammar compilation rules the server uses.
 func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 	report := BookReport{
 		BookTitleMatchesGrammar: true,

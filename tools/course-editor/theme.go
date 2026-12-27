@@ -7,8 +7,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/fluidui/skins"
 )
 
-// Keep Borealis widget geometry and motion, with the Flexoki tokens from
-// frontend/src/lib/style.css and no coloured lighting over the surfaces.
 func flexokiFamily() skins.Family {
 	family, _ := skins.Lookup(skins.Borealis)
 	rgb := fluidui.RGB
