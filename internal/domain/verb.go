@@ -379,15 +379,6 @@ var godanIrregularTeTa = map[string][2]string{
 	"問う\tとう":       {"とうて", "とうた"},
 }
 
-var godanIrregularMasu = map[string]string{
-	"なさる\tなさる":       "なさいます",
-	"下さる\tくださる":      "くださいます",
-	"くださる\tくださる":     "くださいます",
-	"いらっしゃる\tいらっしゃる": "いらっしゃいます",
-	"おっしゃる\tおっしゃる":   "おっしゃいます",
-	"ござる\tござる":       "ございます",
-}
-
 var godanIrregularNai = map[string]string{
 	"有る\tある": "ない",
 	"ある\tある": "ない",
@@ -405,7 +396,7 @@ func godanSpecialCase(kanji, kana string, form VerbForm) (string, bool) {
 			return v[1], true
 		}
 	case FormMasu:
-		if v, ok := godanIrregularMasu[key]; ok {
+		if v, ok := jpcourse.IrregularMasu(key); ok {
 			return v, true
 		}
 	case FormNai:

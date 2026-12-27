@@ -1,0 +1,158 @@
+package editor
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func TestImportRequiresSeparateJSON(t *testing.T) {
+	for name, source := range map[string]string{
+		"words.csv":    "book,lesson,title,type,ja,kana,zh,pos\nDemo,1,L1,word,山,やま,山,名詞\n",
+		"words.tsv":    "book\tlesson\ttitle\ttype\tja\tkana\tzh\tpos\nDemo\t1\tL1\tword\t山\tやま\t山\t名詞\n",
+		"lesson.json":  `{"book":"Demo","lesson":1,"title":"L1"}`,
+		"lessons.json": `[{"book":"Demo","lesson":1,"title":"L1"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, name)
+			if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			in, err := LoadCourseFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var w Workspace
+			w.SetCourse(path, in)
+			if !w.ImportOnly || w.WriteCourse(path) == nil {
+				t.Fatal("import could overwrite its source")
+			}
+			dest := filepath.Join(dir, "out.json")
+			if err := w.WriteCourse(dest); err != nil {
+				t.Fatal(err)
+			}
+			if w.WriteGrammar(path, dest) == nil || w.WriteGrammar(dest, dest) == nil {
+				t.Fatal("grammar could overwrite course")
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil || string(raw) != source {
+				t.Fatalf("source changed: %v", err)
+			}
+			out, err := LoadCourseFile(dest)
+			if err != nil || out.Partial || out.Book != "Demo" {
+				t.Fatalf("converted book: %+v, %v", out, err)
+			}
+			w.CourseSaved(dest, w.Book)
+			if w.ImportOnly || w.CoursePath != dest || w.DirtyCourse {
+				t.Fatal("saved book still treated as import")
+			}
+		})
+	}
+}
+
+func TestSnapshotKeepsEditsDirty(t *testing.T) {
+	w := NewTemplateWorkspace()
+	w.Grammar.Points[0].Alike = [][]string{{"a", "b"}}
+	saved := w.Snapshot()
+	w.Book.Lessons[0].Words[0].Target = "山"
+	w.Grammar.Points[0].Alike[0][0] = "c"
+	w.CourseSaved("course.json", saved.Book)
+	w.GrammarSaved("grammar.json", saved.Grammar)
+	if !w.DirtyCourse || !w.DirtyGrammar {
+		t.Fatal("save cleared edits made after snapshot")
+	}
+	if saved.Book.Lessons[0].Words[0].Target == "山" || saved.Grammar.Points[0].Alike[0][0] != "a" {
+		t.Fatal("snapshot mutated")
+	}
+	current := w.Snapshot()
+	w.CourseSaved("course.json", current.Book)
+	w.GrammarSaved("grammar.json", current.Grammar)
+	if w.DirtyCourse || w.DirtyGrammar {
+		t.Fatal("unchanged snapshot still dirty")
+	}
+}
+
+func TestAtomicSavePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits")
+	}
+	path := filepath.Join(t.TempDir(), "book.json")
+	for i, mode := range []os.FileMode{0o600, 0o640, 0o600} {
+		if i > 0 {
+			if err := os.Chmod(path, mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := SaveCourseFile(path, NewTemplateWorkspace().Book); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != mode {
+			t.Fatalf("got %o, want %o", info.Mode().Perm(), mode)
+		}
+	}
+}
+
+func TestLessonRetainsDiagnostics(t *testing.T) {
+	w := NewTemplateWorkspace()
+	w.Book.Lessons[0].Words[0].Reading = ""
+	r := Validate(w.Book, w.Grammar)
+	ds := r.Lessons[1].Diagnostics
+	if r.WarningCount == 0 || len(ds) == 0 || !strings.Contains(ds[0].Message, "kana is empty") {
+		t.Fatalf("missing lesson warning: %+v", ds)
+	}
+}
+
+func TestFolderReportsBrokenAndConflictingGrammar(t *testing.T) {
+	dir := t.TempDir()
+	w := NewTemplateWorkspace()
+	if err := w.WriteCourse(filepath.Join(dir, "book.json")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"first", "second"} {
+		w.Grammar.Book = name
+		if err := SaveGrammarFile(filepath.Join(dir, "grammar", name+".json"), w.Grammar); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "grammar", "bad.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	slots, err := ScanCourseDir(dir)
+	if len(slots) != 1 || err == nil || !strings.Contains(err.Error(), "bad.json") || !strings.Contains(err.Error(), "duplicate grammar point key") {
+		t.Fatalf("slots=%v errors=%v", slots, err)
+	}
+}
+
+func TestGeneratedKeysIncludeBookAndSurviveDeletion(t *testing.T) {
+	var a, b Workspace
+	a.Book.Book = "First"
+	b.Book.Book = "Second"
+	a.AddGrammarPoint(1)
+	b.AddGrammarPoint(1)
+	if a.Grammar.Points[0].Key == b.Grammar.Points[0].Key {
+		t.Fatal("same key across books")
+	}
+	a.AddGrammarPoint(1)
+	a.DeleteGrammarPoint(0)
+	a.AddGrammarPoint(1)
+	if a.Grammar.Points[0].Key == a.Grammar.Points[1].Key {
+		t.Fatal("key reused after deletion")
+	}
+}
+
+func TestPackGrammarRejectsBOM(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "grammar.json")
+	if err := os.WriteFile(path, []byte("\ufeff"+`{"book":"Demo","points":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadGrammarFile(path); err == nil {
+		t.Fatal("accepted a file the data pack loader rejects")
+	}
+}

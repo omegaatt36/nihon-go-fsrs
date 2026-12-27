@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
@@ -22,19 +22,15 @@ type VocabMatch struct {
 }
 
 type vocabEntry struct {
-	Kanji  string   `json:"Kanji"`
-	Kana   string   `json:"Kana"`
-	Simple string   `json:"Simple"`
-	Level  string   `json:"Level"`
-	Alts   []string `json:"Alts"`
-	Audio  string   `json:"Audio"`
+	jpcourse.VocabEntry
+	Level string
+	Audio string `json:"Audio"`
 }
 
 // VocabCatalog indexes a Data Pack's words.json for read-only match previews.
 type VocabCatalog struct {
-	entries    []vocabEntry
-	bySpelling map[string][]int
-	byKana     map[string][]int
+	entries []vocabEntry
+	matcher *jpcourse.VocabIndex
 }
 
 // LoadVocabDir reads <dataDir>/words.json. An empty dataDir returns (nil, nil).
@@ -51,25 +47,11 @@ func LoadVocabDir(dataDir string) (*VocabCatalog, error) {
 	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	cat := &VocabCatalog{
-		entries:    entries,
-		bySpelling: make(map[string][]int, len(entries)),
-		byKana:     make(map[string][]int, len(entries)),
-	}
+	words := make([]jpcourse.VocabEntry, len(entries))
 	for i, e := range entries {
-		if e.Kanji != "" {
-			cat.bySpelling[e.Kanji] = append(cat.bySpelling[e.Kanji], i)
-		}
-		for _, alt := range e.Alts {
-			if alt != "" {
-				cat.bySpelling[alt] = append(cat.bySpelling[alt], i)
-			}
-		}
-		if k := foldKana(e.Kana); k != "" {
-			cat.byKana[k] = append(cat.byKana[k], i)
-		}
+		words[i] = e.VocabEntry
 	}
-	return cat, nil
+	return &VocabCatalog{entries: entries, matcher: jpcourse.NewVocabIndex(words)}, nil
 }
 
 // Count returns the number of indexed Data Pack entries.
@@ -81,42 +63,15 @@ func (v *VocabCatalog) Count() int {
 }
 
 // Lookup matches a textbook word against the indexed Data Pack entries.
-func (v *VocabCatalog) Lookup(target, reading string) VocabMatch {
+func (v *VocabCatalog) Lookup(w course.FileWord) VocabMatch {
 	if v == nil {
 		return VocabMatch{}
 	}
-	target = strings.TrimSpace(target)
-	reading = strings.TrimSpace(reading)
-	folded := foldKana(reading)
-	written := target
-	if written == "" {
-		written = folded
-	}
-	if hits := v.bySpelling[written]; len(hits) > 0 {
-		if len(hits) == 1 {
-			return toVocabMatch(v.entries[hits[0]])
-		}
-		var narrowed []int
-		for _, i := range hits {
-			if folded != "" && foldKana(v.entries[i].Kana) == folded {
-				narrowed = append(narrowed, i)
-			}
-		}
-		if len(narrowed) == 1 {
-			return toVocabMatch(v.entries[narrowed[0]])
-		}
+	i, ok := v.matcher.MatchCourseWord(w.Target, w.Reading, w.POS, w.Meaning)
+	if !ok {
 		return VocabMatch{}
 	}
-	if folded == "" && jpcourse.IsPureKana(target) {
-		folded = foldKana(target)
-	}
-	if folded == "" {
-		return VocabMatch{}
-	}
-	if hits := v.byKana[folded]; len(hits) == 1 && sharesKanji(target, v.entries[hits[0]]) {
-		return toVocabMatch(v.entries[hits[0]])
-	}
-	return VocabMatch{}
+	return toVocabMatch(v.entries[i])
 }
 
 func toVocabMatch(e vocabEntry) VocabMatch {
@@ -128,36 +83,4 @@ func toVocabMatch(e vocabEntry) VocabMatch {
 		Simple:   e.Simple,
 		HasAudio: strings.TrimSpace(e.Audio) != "",
 	}
-}
-
-func foldKana(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'ァ' && r <= 'ヶ' {
-			return r - 'ァ' + 'ぁ'
-		}
-		return r
-	}, s)
-}
-
-func sharesKanji(word string, e vocabEntry) bool {
-	spellings := append([]string{e.Kanji}, e.Alts...)
-	if !strings.ContainsFunc(strings.Join(spellings, ""), func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
-		return true
-	}
-	for _, r := range word {
-		if !unicode.Is(unicode.Han, r) {
-			continue
-		}
-		found := false
-		for _, s := range spellings {
-			if strings.ContainsRune(s, r) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
 }

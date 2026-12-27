@@ -233,6 +233,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 		}
 		lr.DialogueDistinct = len(seenDlgJA)
 		lr.DialogueSpeakers = len(seenSpeakers)
+		lr.Diagnostics = report.Lessons[l.Lesson].Diagnostics
 		report.Lessons[l.Lesson] = lr
 	}
 

@@ -43,8 +43,8 @@ func TestScanCourseDirSubdirsPairing(t *testing.T) {
 	}
 
 	slots, err := ScanCourseDir(root)
-	if err != nil {
-		t.Fatalf("ScanCourseDir: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "ignore.json") {
+		t.Fatalf("missing broken file diagnostic: %v", err)
 	}
 	if len(slots) != 2 {
 		t.Fatalf("got %d slots: %+v", len(slots), slots)

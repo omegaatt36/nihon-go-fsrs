@@ -9,7 +9,6 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
-	"github.com/wailsapp/wails/v3/pkg/fluidui/skins"
 	"github.com/wailsapp/wails/v3/pkg/fluidui/window"
 
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
@@ -59,11 +58,16 @@ func main() {
 	}
 
 	var folderBooks []editor.BookSlot
+	var scanErr error
 	var ws *editor.Workspace
 	if *dirPath != "" {
 		slots, err := editor.ScanCourseDir(*dirPath)
-		if err != nil {
+		scanErr = err
+		if len(slots) == 0 {
 			log.Fatal(err)
+		}
+		if err != nil {
+			log.Print(err)
 		}
 		folderBooks = slots
 		ws, err = loadInitialWorkspace(slots[0].CoursePath, slots[0].GrammarPath)
@@ -89,7 +93,7 @@ func main() {
 	}
 
 	dark := !strings.EqualFold(strings.TrimSpace(*themeName), "light")
-	family, _ := skins.Lookup(skins.Borealis)
+	family := flexokiFamily()
 	initialTheme := family.Light
 	if dark {
 		initialTheme = family.Dark
@@ -104,6 +108,9 @@ func main() {
 
 	tts := &editor.TTSClient{Endpoint: *voicevoxURL, Speaker: *speakerID}
 	s := newStudio(app, ws, family, dark, fontLabel, vocab, tts, *dirPath, folderBooks)
+	if scanErr != nil {
+		s.statusText.Set(scanErr.Error())
+	}
 	app.OnShutdown(func() { s.player.Stop() })
 
 	win := app.Window.NewFluidUIWindow(application.FluidUIWindowOptions{
@@ -118,7 +125,7 @@ func main() {
 		},
 		Content: window.Content(
 			s.buildUI,
-			window.Skin(skins.Borealis),
+			window.Theme(family),
 			window.WithView(func(v *window.View) {
 				v.OnSystemPreferences = func(fluidui.SystemPreferences) {}
 				v.Theme = initialTheme
@@ -139,10 +146,11 @@ func main() {
 
 func runFolderCheck(dir string, vocab *editor.VocabCatalog) int {
 	slots, err := editor.ScanCourseDir(dir)
-	if err != nil {
-		log.Fatal(err)
-	}
 	exitCode := 0
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		exitCode = 1
+	}
 	for i, slot := range slots {
 		if i > 0 {
 			fmt.Println()
@@ -172,8 +180,7 @@ func loadInitialWorkspace(coursePath, grammarPath string) (*editor.Workspace, er
 		if err != nil {
 			return nil, fmt.Errorf("load course %s: %w", coursePath, err)
 		}
-		ws.CoursePath = coursePath
-		ws.Book = book
+		ws.SetCourse(coursePath, book)
 	}
 	if grammarPath != "" {
 		grammar, err := editor.LoadGrammarFile(grammarPath)
@@ -218,7 +225,7 @@ func printCheckReport(ws *editor.Workspace, report editor.BookReport, vocab *edi
 		if vocab != nil {
 			matched := 0
 			for _, w := range l.Words {
-				if vocab.Lookup(w.Target, w.Reading).Matched {
+				if vocab.Lookup(w).Matched {
 					matched++
 				}
 			}

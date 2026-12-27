@@ -1,4 +1,4 @@
-package domain
+package jpcourse
 
 import (
 	"cmp"
@@ -19,29 +19,29 @@ var godanDictEnding = map[string]string{
 	"に": "ぬ", "び": "ぶ", "み": "む", "り": "る",
 }
 
-func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (Word, bool) {
+func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (int, bool) {
 	if idx == nil {
-		return Word{}, false
+		return 0, false
 	}
-	spellings := courseSpellings(word, reading)
+	spellings := CourseSpellings(word, reading)
 	for _, sp := range spellings {
-		if w, ok := matchCourseForm(sp[0], sp[1], pos, idx.MatchCatalogWord); ok {
+		if w, ok := idx.matchCourseForm(sp[0], sp[1], pos, idx.MatchCatalogWord); ok {
 			return w, true
 		}
 	}
 	if meaning == "" {
-		return Word{}, false
+		return 0, false
 	}
-	byMeaning := func(word, reading string) (Word, bool) { return idx.matchByMeaning(word, reading, meaning) }
+	byMeaning := func(word, reading string) (int, bool) { return idx.matchByMeaning(word, reading, meaning) }
 	for _, sp := range spellings {
-		if w, ok := matchCourseForm(sp[0], sp[1], pos, byMeaning); ok {
+		if w, ok := idx.matchCourseForm(sp[0], sp[1], pos, byMeaning); ok {
 			return w, true
 		}
 	}
-	return Word{}, false
+	return 0, false
 }
 
-func courseSpellings(word, reading string) [][2]string {
+func CourseSpellings(word, reading string) [][2]string {
 	words := courseAlternatives(word)
 	readings := courseAlternatives(reading)
 	var pairs [][2]string
@@ -95,14 +95,14 @@ func courseAlternatives(s string) []string {
 	return out
 }
 
-func matchCourseForm(word, reading, pos string, match func(word, reading string) (Word, bool)) (Word, bool) {
+func (idx *VocabIndex) matchCourseForm(word, reading, pos string, match func(word, reading string) (int, bool)) (int, bool) {
 	if w, ok := match(word, reading); ok {
 		return w, true
 	}
 	written := strings.TrimSpace(word)
 	kana := strings.TrimSpace(reading)
 	if !strings.HasSuffix(written, "ます") && !strings.HasSuffix(kana, "ます") {
-		return Word{}, false
+		return 0, false
 	}
 	if dict, ok := honorificDictionaryForm(cmp.Or(kana, written)); ok {
 		return match(dict, dict)
@@ -111,20 +111,25 @@ func matchCourseForm(word, reading, pos string, match func(word, reading string)
 	writtenForms := dictionaryForms(written, class)
 	kanaForms := dictionaryForms(kana, class)
 
-	var found []Word
-	seen := map[string]bool{}
+	var found []int
+	seen := map[[2]string]bool{}
 	for i := range max(len(writtenForms), len(kanaForms)) {
 		w, ok := match(formAt(writtenForms, i), formAt(kanaForms, i))
-		if !ok || seen[w.ItemKey()] {
+		if !ok {
 			continue
 		}
-		seen[w.ItemKey()] = true
+		entry := idx.words[w]
+		key := [2]string{entry.Kanji, entry.Kana}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
 		found = append(found, w)
 	}
 	if len(found) == 1 {
 		return found[0], true
 	}
-	return Word{}, false
+	return 0, false
 }
 
 func honorificDictionaryForm(masuKana string) (string, bool) {
@@ -193,3 +198,17 @@ func dictionaryForms(masu string, class verbClass) []string {
 	}
 	return forms
 }
+
+// godanIrregularMasu holds the い-stem of honorific さる verbs (なさる →
+// なさいます), which the regular row-swap table gets wrong.
+var godanIrregularMasu = map[string]string{
+	"なさる\tなさる":       "なさいます",
+	"下さる\tくださる":      "くださいます",
+	"くださる\tくださる":     "くださいます",
+	"いらっしゃる\tいらっしゃる": "いらっしゃいます",
+	"おっしゃる\tおっしゃる":   "おっしゃいます",
+	"ござる\tござる":       "ございます",
+}
+
+// IrregularMasu looks up the polite form of an honorific verb by item key.
+func IrregularMasu(key string) (string, bool) { v, ok := godanIrregularMasu[key]; return v, ok }

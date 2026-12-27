@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
 func TestVocabCatalogLookup(t *testing.T) {
-	if m := (*VocabCatalog)(nil).Lookup("駅", "えき"); m.Matched {
+	if m := (*VocabCatalog)(nil).Lookup(course.FileWord{Target: "駅", Reading: "えき"}); m.Matched {
 		t.Fatal("nil catalog should not match")
 	}
 	if got, err := LoadVocabDir(""); err != nil || got != nil {
@@ -32,19 +34,22 @@ func TestVocabCatalogLookup(t *testing.T) {
 		t.Fatalf("Count = %d, want 4", cat.Count())
 	}
 
-	if m := cat.Lookup("逢う", "あう"); !m.Matched || m.Kanji != "会う" || !m.HasAudio || m.Level != "N5" {
+	if m := cat.Lookup(course.FileWord{Target: "逢う", Reading: "あう"}); !m.Matched || m.Kanji != "会う" || !m.HasAudio || m.Level != "N5" {
 		t.Errorf("alt match = %+v", m)
 	}
-	if m := cat.Lookup("私", "わたくし"); !m.Matched || m.Level != "N3" {
+	if m := cat.Lookup(course.FileWord{Target: "私", Reading: "わたくし"}); !m.Matched || m.Level != "N3" {
 		t.Errorf("homograph disambiguation = %+v", m)
 	}
-	if m := cat.Lookup("私", ""); m.Matched {
+	if m := cat.Lookup(course.FileWord{Target: "私", Reading: ""}); m.Matched {
 		t.Errorf("ambiguous homograph without reading should not match: %+v", m)
 	}
-	if m := cat.Lookup("子ども", "こども"); !m.Matched || m.Kanji != "子供" {
+	if m := cat.Lookup(course.FileWord{Target: "子ども", Reading: "こども"}); !m.Matched || m.Kanji != "子供" {
 		t.Errorf("kana fallback matching shared kanji failed: %+v", m)
 	}
-	if m := cat.Lookup("山", "やま"); m.Matched {
+	if m := cat.Lookup(course.FileWord{Target: "山", Reading: "やま"}); m.Matched {
 		t.Errorf("unknown word matched: %+v", m)
+	}
+	if m := cat.Lookup(course.FileWord{Target: "会います", Reading: "あいます", POS: "動詞I"}); !m.Matched || m.Kanji != "会う" {
+		t.Errorf("masu match = %+v", m)
 	}
 }
