@@ -8,8 +8,8 @@
 
 {#if tally.Before + tally.After}
   <dl class="tally">
-    <dt>{app.t('onyomi.tally.before')}</dt><dd>{app.t('onyomi.tally.count', { right: tally.BeforeRight, total: tally.Before })}</dd>
-    <dt>{app.t('onyomi.tally.after')}</dt><dd>{app.t('onyomi.tally.count', { right: tally.AfterRight, total: tally.After })}</dd>
+    {#if tally.Before}<dt>{app.t('onyomi.tally.before')}</dt><dd>{app.t('onyomi.tally.count', { right: tally.BeforeRight, total: tally.Before })}</dd>{/if}
+    {#if tally.After}<dt>{app.t('onyomi.tally.after')}</dt><dd>{app.t('onyomi.tally.count', { right: tally.AfterRight, total: tally.After })}</dd>{/if}
   </dl>
 {/if}
 
