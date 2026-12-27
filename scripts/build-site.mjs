@@ -1,6 +1,7 @@
 // Builds the website into static files for GitHub Pages, in every language of
 // site/locales: the introduction page from site/page.html, and the user
-// documentation from docs/ (English) and docs/zh-TW/. No npm dependencies. It
+// documentation from docs/ (English) and docs/zh-TW/, and one page to try a round
+// of a drill from site/trial.html. No npm dependencies. It
 // fails on a string only one language has, an unknown placeholder, Markdown it
 // cannot show, a link to a missing file or anchor, and anything a page would
 // load from another host.
@@ -52,7 +53,7 @@ const out = resolve(process.argv[2] ?? join(root, 'tmp/site'));
 const site = join(root, 'site');
 const read = file => readFileSync(join(root, file), 'utf8');
 const locales = readdirSync(join(site, 'locales')).map(file => JSON.parse(read(`site/locales/${file}`)));
-const templates = Object.fromEntries(['page', 'docs', 'side', 'search', 'head', 'header', 'footer'].map(name => [name, read(`site/${name}.html`)]));
+const templates = Object.fromEntries(['page', 'trial', 'docs', 'side', 'search', 'head', 'header', 'footer'].map(name => [name, read(`site/${name}.html`)]));
 
 const release = process.env.RELEASE ?? '';
 if (release && !/^v\d+\.\d+\.\d+$/.test(release)) throw new Error(`RELEASE is not a version: ${release}`);
@@ -180,6 +181,22 @@ function docIndex(all, strings) {
   };
 }
 
+// The rules of the trial round in one language. Taiwan reads Mandarin in Zhuyin
+// first, everyone else in Pinyin.
+function trial(strings) {
+  const rules = JSON.parse(read('site/trial.json')).map(rule => ({
+    id: rule.id, from: rule.from[strings.lang], to: rule.to[strings.lang], text: rule.text[strings.lang],
+    kanji: rule.kanji.map(({ zhuyin, pinyin, ...kanji }) => ({ ...kanji, sound: strings.lang === 'zh-TW' ? `${zhuyin} ${pinyin}` : pinyin })),
+  }));
+  return {
+    ...shared(strings, 'try/'),
+    title: '{{t.trial.title}} · nihon-go-fsrs',
+    description: '{{t.trial.lead}}',
+    rules: JSON.stringify(rules).replaceAll('<', '\\u003c'),
+    cards: rules.map(rule => `<div class="rule"><h3>${rule.from} → ${rule.to}</h3><p>${rule.text}</p></div>`).join('\n  '),
+  };
+}
+
 // Every section of a language's documentation as [page title, heading, address,
 // text], for site/search.js.
 function searchIndex(all) {
@@ -212,6 +229,7 @@ function build(strings) {
   };
   const made = [
     make('', templates.page, landing),
+    make('try/', templates.trial, trial(strings)),
     make('docs/', templates.docs, docIndex(all, strings)),
     ...all.map(doc => make(`docs/${doc.name}/`, templates.docs, docPage(doc, all, strings, filler(strings, {}, used)))),
   ];
@@ -245,7 +263,7 @@ function checkPage({ path, html }, all) {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const file of ['style.css', 'motion.js', 'search.js', 'favicon.svg']) cpSync(join(site, file), join(out, file));
+for (const file of ['style.css', 'motion.js', 'search.js', 'trial.js', 'favicon.svg']) cpSync(join(site, file), join(out, file));
 for (const folder of ['screenshots', 'schema']) cpSync(join(root, 'docs', folder), join(out, folder), { recursive: true });
 
 const built = locales.flatMap(build);

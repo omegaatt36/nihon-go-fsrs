@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="{{t.lang}}">
+<head>
+{{v.head}}<script type="module" src="{{v.root}}trial.js"></script>
+</head>
+<body>
+{{v.header}}
+<main id="main" class="trial wrap">
+<h1>{{t.trial.title}}</h1>
+<p class="lead">{{t.trial.lead}}</p>
+<noscript><p class="warn">{{t.trial.noscript}}</p></noscript>
+<script type="application/json" id="trial-rules">{{v.rules}}</script>
+
+<section class="sheet" data-stage="ask" hidden>
+  <p class="count" data-count data-before="{{t.trial.count.before}}" data-after="{{t.trial.count.after}}"></p>
+  <h2 class="ask" lang="ja" tabindex="-1" data-kanji></h2>
+  <p class="sound"><span data-traditional data-format="{{t.trial.traditional}}"></span> <span>{{t.trial.mandarin}} <b data-sound></b></span></p>
+  <p class="question" data-question data-before="{{t.trial.question.before}}" data-after="{{t.trial.question.after}}"></p>
+  <div class="opts" lang="ja" data-options></div>
+  <div class="verdict" role="status"><p data-verdict data-right="{{t.trial.right}}" data-wrong="{{t.trial.wrong}}"></p><p class="why" data-why data-format="{{t.trial.why}}"></p></div>
+  <button type="button" class="btn primary" data-next hidden>{{t.trial.next}}</button>
+</section>
+
+<section class="sheet" data-stage="rules" hidden>
+  <h2 tabindex="-1">{{t.trial.rules.title}}</h2>
+  <p data-guessed data-format="{{t.trial.rules.before}}"></p>
+  <ul class="guesses" data-guesses></ul>
+  {{v.cards}}
+  <p>{{t.trial.rules.holds}}</p>
+  <button type="button" class="btn primary" data-learned>{{t.trial.rules.go}}</button>
+</section>
+
+<section class="sheet" data-stage="done" hidden>
+  <h2 tabindex="-1" data-result data-better="{{t.trial.done.better}}" data-perfect="{{t.trial.done.perfect}}" data-same="{{t.trial.done.same}}"></h2>
+  <dl class="score">
+    <div><dt>{{t.trial.done.before}}</dt><dd data-score-before data-format="{{t.trial.done.score}}"></dd></div>
+    <div><dt>{{t.trial.done.after}}</dt><dd data-score-after data-format="{{t.trial.done.score}}"></dd></div>
+  </dl>
+  <p class="fine">{{t.trial.done.fine}}</p>
+  <p>{{t.trial.done.app}}</p>
+  <p class="actions"><button type="button" class="btn primary" data-again>{{t.trial.done.again}}</button> <a class="btn" href="{{v.start}}#run">{{t.hero.run}}</a></p>
+</section>
+
+<p class="fine">{{t.trial.private}}</p>
+</main>
+
+{{v.footer}}</body>
+</html>

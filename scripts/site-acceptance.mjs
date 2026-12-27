@@ -1,7 +1,8 @@
 // Opens the built website in headless Chrome and checks what a visitor needs:
 // no sideways scrolling, no script errors, nothing loaded from another host,
 // every animation ending with all content visible, the whole page shown at
-// once with reduced motion, and documentation whose menu and Copy buttons work. Saves screenshots for a person to look at. No npm
+// once with reduced motion, and documentation whose menu and Copy buttons work,
+// and a trial round that can be played to its end. Saves screenshots for a person to look at. No npm
 // dependencies.
 //
 //   node scripts/site-acceptance.mjs [site directory] [screenshot directory]
@@ -146,6 +147,32 @@ try {
         await shoot(name);
         clean(name);
       }
+    }
+  }
+  // Always the first option, to see right and wrong answers alike.
+  for (const [language, path] of [['en', '/try/'], ['zh-TW', '/zh-TW/try/']]) {
+    for (const [size, screen] of [['phone', { width: 390, height: 844 }], ['narrow', { width: 320, height: 640, motion: 'reduce' }], ['desktop', { width: 1366, height: 860, scheme: 'dark' }]]) {
+      const name = `${language}-try-${size}`;
+      await open(path, screen);
+      const look = async stage => {
+        assert.equal(await evaluate(`document.querySelector('[data-stage]:not([hidden])')?.dataset.stage`), stage, `${name}: not at ${stage}`);
+        await fits(`${name}-${stage}`);
+        await sleep(300);
+        await shoot(`${name}-${stage}`);
+      };
+      await look('ask');
+      for (let question = 0; question < 4; question++) await evaluate(`document.querySelector('[data-options] button').click()`);
+      await look('rules');
+      await evaluate(`document.querySelector('[data-learned]').click()`);
+      for (let question = 0; question < 6; question++) {
+        assert.equal(await evaluate(`document.activeElement.matches('[data-kanji]')`), true, `${name}: the focus did not follow to the question`);
+        await evaluate(`document.querySelector('[data-options] button').click()`);
+        if (!question) await look('ask');
+        await evaluate(`document.querySelector('[data-next]').click()`);
+      }
+      await look('done');
+      assert.deepEqual(await hidden(), [], `${name}: text hidden`);
+      clean(name);
     }
   }
   // A word from the page's language finds a section, and Enter opens it.
