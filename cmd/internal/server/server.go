@@ -106,6 +106,7 @@ func japaneseOptions(loaded *datapack.Loaded, quizzes practice.Quizzes, store *s
 		Quizzes:        quizzes,
 		Mnemonics:      store,
 		OwnTexts:       store,
+		OnyomiGuesses:  store,
 		ReadingSources: loaded.ReadingSources,
 	}
 }

@@ -2,7 +2,7 @@
 // API reply is an envelope: `view` names the screen and `data` is its model.
 
 /** The drills the web app has screens and texts for. */
-export type BuiltinKind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'lesson_word';
+export type BuiltinKind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'onyomi' | 'lesson_word';
 /** Any drill, including those a study app brings itself, which arrive in Bootstrap.Drills. */
 export type Kind = BuiltinKind | (string & {});
 
@@ -428,7 +428,53 @@ export interface Question {
   Meaning?: string;
   /** The kanji drill's character with its readings and gloss. */
   Kanji?: KanjiInfo;
+  /** How the on'yomi drill's kanji sounds in Mandarin. */
+  Onyomi?: OnyomiPrompt;
   NextHref: string;
+}
+
+/** What a learner who reads Chinese knows about the kanji whose on'yomi is asked. */
+export interface OnyomiPrompt {
+  /** The form written in Taiwan, when it differs. */
+  Traditional?: string;
+  Zhuyin: string;
+  Pinyin: string;
+  /** Tâi-lô reading, for a rule Mandarin alone cannot answer. */
+  Taiwanese?: string;
+  /** The learner has not been shown the rule behind the question yet. */
+  Untaught: boolean;
+}
+
+/** The rule behind an on'yomi answer. */
+export interface OnyomiResult {
+  Rule: OnyomiRule;
+  Untaught: boolean;
+  /** The kanji breaks the rule; FitsRule says the picked reading followed it. */
+  Exception: boolean;
+  FitsRule: boolean;
+  /** The kanji's other on'yomi, scored right too. */
+  Others: string[] | null;
+  Word: string;
+  WordReading: string;
+  Tally?: OnyomiTally;
+}
+
+/** What one Mandarin or Taiwanese sound becomes in Japanese; Holds of Total kanji in the drill follow it. */
+export interface OnyomiRule {
+  ID: string;
+  From: string;
+  To: string;
+  Text: string;
+  Holds: number;
+  Total: number;
+}
+
+/** First guesses at kanji the learner had not studied, before and after being shown the rule. */
+export interface OnyomiTally {
+  BeforeRight: number;
+  Before: number;
+  AfterRight: number;
+  After: number;
 }
 
 /** A kanji's Mandarin reading and each rule that links it to the on'yomi listed with it. */
@@ -490,6 +536,8 @@ export interface Result {
   Examples?: Word[] | null;
   /** After a kanji miss: its Mandarin reading and the on'yomi rules it follows. */
   Mandarin?: MandarinHelp;
+  /** The on'yomi drill's rule and how well the learner guesses by the rules. */
+  Onyomi?: OnyomiResult;
   /** Present after a miss when AI explanations are on: the server-sealed ticket that asks why. */
   Explain?: string;
   NextHref: string;
@@ -840,6 +888,28 @@ export interface GrammarListPoint {
   Started: boolean;
 }
 
+/** The on'yomi rules. One the learner has not met holds back To, Text and its kanji, so the first guess stays a guess. */
+export interface OnyomiRulesData {
+  Rules: OnyomiRuleItem[] | null;
+  Tally: OnyomiTally;
+}
+
+export interface OnyomiRuleItem extends OnyomiRule {
+  Started: boolean;
+  Learned: boolean;
+  Examples: OnyomiExample[] | null;
+  Exceptions: OnyomiExample[] | null;
+  Tally: OnyomiTally;
+}
+
+export interface OnyomiExample {
+  Char: string;
+  Zhuyin: string;
+  Pinyin: string;
+  Reading: string;
+  Taiwanese?: string;
+}
+
 export interface ExamPlanData {
   Set: string;
   Date: string;
@@ -1093,8 +1163,8 @@ export interface AdminAccount {
 
 export type AccessAction = 'approve' | 'decline' | 'suspend' | 'restore' | 'sign_out' | 'ai_on' | 'ai_off' | 'audio_on' | 'audio_off';
 
-export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'lesson_word_quiz', 'choice_quiz'] as const;
-export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'lesson_word_result', 'choice_result'] as const;
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'onyomi_quiz', 'lesson_word_quiz', 'choice_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'onyomi_result', 'lesson_word_result', 'choice_result'] as const;
 export type QuestionView = (typeof QUESTION_VIEWS)[number];
 export type ResultView = (typeof RESULT_VIEWS)[number];
 
@@ -1129,6 +1199,7 @@ export type Envelope =
   | { view: 'browse_item'; data: BrowseItemData }
   | { view: 'exam_plan'; data: ExamPlanData }
   | { view: 'grammar_list'; data: GrammarListData }
+  | { view: 'onyomi_rules'; data: OnyomiRulesData }
   | { view: 'about'; data: AboutData }
   | { view: 'mock'; data: MockExamData }
   | { view: 'mock_result'; data: MockResultData }
@@ -1153,6 +1224,7 @@ export function kindOfQuestion(view: string, question: Question): Kind {
   if (view.startsWith('order')) return 'order';
   if (view.startsWith('counter')) return 'counter';
   if (view.startsWith('kanji')) return 'kanji';
+  if (view.startsWith('onyomi')) return 'onyomi';
   return 'kana';
 }
 

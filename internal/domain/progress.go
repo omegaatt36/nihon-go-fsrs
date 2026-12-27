@@ -23,7 +23,7 @@ var ItemKinds = append(slices.Clone(JapaneseDrills), ItemLessonWord)
 
 // JapaneseDrills are the drills the Japanese app offers. It drills course
 // words through the vocabulary drill, so the lesson word drill is not one.
-var JapaneseDrills = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji}
+var JapaneseDrills = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji, ItemOnyomi}
 
 // DrillDue totals the due counts of every drill, those an app brought itself
 // included. Shadow cards are left out because only the reader presents them,

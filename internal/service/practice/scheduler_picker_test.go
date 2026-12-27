@@ -134,6 +134,10 @@ func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 			_, ok, err := GenerateCounter(domain.CounterAllGroups, s.CounterPicker(ctx, 1, now))
 			return ok, err
 		}},
+		{"onyomi", func() (bool, error) {
+			_, ok, err := GenerateOnyomi(s.OnyomiPicker(ctx, 1, now), nil)
+			return ok, err
+		}},
 		{"kanji", func() (bool, error) {
 			_, ok, err := NewKanjiQuiz(kanjiFixture()).Generate(domain.KanjiRead, domain.SetAllWords, s.KanjiPicker(ctx, 1, domain.KanjiRead, now))
 			return ok, err

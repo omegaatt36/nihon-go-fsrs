@@ -22,6 +22,9 @@ type Options struct {
 	Mnemonics domain.WordMnemonicStore
 	// OwnTexts keeps the texts learners paste to read; nil turns that off.
 	OwnTexts domain.OwnTextStore
+	// OnyomiGuesses keeps first guesses at kanji the learner had not studied;
+	// nil leaves out how well the rules work for them.
+	OnyomiGuesses domain.OnyomiGuessStore
 	// ReadingSources are RSS feeds to read besides the built-in ones.
 	ReadingSources []reading.Source
 }
@@ -42,9 +45,11 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 			newCounterDrill(h),
 			newKanjiDrill(h, quizzes.Kanji),
 		}
+		sounds := onyomiParts{h, o.OnyomiGuesses}
+		drills = append(drills, sounds.drill())
 		reader := reading.New(o.ReadingSources...)
 		texts := newReadingPages(h, reader, o.OwnTexts)
-		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h))
+		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page())
 		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}

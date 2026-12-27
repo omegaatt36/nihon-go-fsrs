@@ -12,6 +12,7 @@
   import Devices from './views/Devices.svelte';
   import ExamPlan from './views/ExamPlan.svelte';
   import GrammarList from './views/GrammarList.svelte';
+  import OnyomiRules from './views/OnyomiRules.svelte';
   import MockExam from './views/MockExam.svelte';
   import MockResult from './views/MockResult.svelte';
   import Home from './views/Home.svelte';
@@ -124,6 +125,7 @@
     {:else if screen.view === 'browse_item'}<BrowseItem data={screen.data} />
     {:else if screen.view === 'exam_plan'}<ExamPlan data={screen.data} />
     {:else if screen.view === 'grammar_list'}<GrammarList data={screen.data} />
+    {:else if screen.view === 'onyomi_rules'}<OnyomiRules data={screen.data} />
     {:else if screen.view === 'mock'}{#key screen.data.Token}<MockExam data={screen.data} />{/key}
     {:else if screen.view === 'mock_result'}<MockResult data={screen.data} />
     {:else if screen.view === 'courses'}<Courses data={screen.data} />

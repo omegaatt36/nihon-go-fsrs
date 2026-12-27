@@ -24,13 +24,15 @@ export interface Settings {
   order: Record<string, never>;
   counter: { group: string };
   kanji: { direction: string; set: string };
+  /** The on'yomi drill has no options; every rule keeps its own schedule. */
+  onyomi: Record<string, never>;
   /** The lesson word drill follows each textbook's current lesson. */
   lesson_word: WordDrillSettings;
   /** The drills the study app brought, by kind; one the learner never set is missing. */
   app_drills: Record<string, WordDrillSettings>;
 }
 
-export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'lesson_word'];
+export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word'];
 
 // Preferences used to list the drills to review instead of the ones left out. The drills here
 // existed before the adjective drill: a list holding all of them was saved as "every drill",
@@ -66,6 +68,7 @@ export const defaultSettings: Settings = {
   order: {},
   counter: { group: 'all' },
   kanji: { direction: 'read', set: 'n5' },
+  onyomi: {},
   lesson_word: defaultWordDrill,
   app_drills: {},
 };
@@ -122,6 +125,7 @@ export function normalizeSettings(stored: unknown): Settings {
     order: {},
     counter: merge(defaultSettings.counter, section('counter')),
     kanji: merge(defaultSettings.kanji, section('kanji')),
+    onyomi: {},
     lesson_word: merge(defaultWordDrill, section('lesson_word')),
     app_drills: Object.fromEntries(Object.entries(section('app_drills') ?? {}).map(([kind, drill]) => [kind, merge(defaultWordDrill, drill)])),
   };

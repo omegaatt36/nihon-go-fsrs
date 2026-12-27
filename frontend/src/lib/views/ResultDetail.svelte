@@ -4,6 +4,7 @@
   import { localizedAdjClass, localizedKanjiMeaning, localizedWordGloss } from '../i18n';
   import AudioButton from '../components/AudioButton.svelte';
   import Gloss from '../components/Gloss.svelte';
+  import OnyomiTally from '../components/OnyomiTally.svelte';
   import WordDetail from '../components/WordDetail.svelte';
   import type { Kind, Question, Result } from '../models';
 
@@ -40,6 +41,20 @@
   <section class="card counter-card">
     <p lang="ja">{q.Prompt}：{q.Answer} <AudioButton audio={result.Audio ?? ''} text={q.Answer} /></p>
     {#if result.Accepted && result.Accepted.length > 1}<p class="hint">{app.t('result.alsoAccepted')} <span lang="ja">{result.Accepted.slice(1).join(app.t('common.listSep'))}</span></p>{/if}
+  </section>
+{:else if result.Onyomi}
+  {@const o = result.Onyomi}
+  <section class="card onyomi-card">
+    <p><span lang="ja">{o.Word}（{o.WordReading}）</span> <AudioButton text={o.WordReading} /></p>
+    {#if o.Others?.length}<p class="hint">{app.t('result.onyomi.others')} <span lang="ja">{o.Others.join('・')}</span></p>{/if}
+    <p class="label">{app.t(o.Untaught ? 'result.onyomi.newRule' : 'result.onyomi.rule')}</p>
+    <p class="onyomi-rule"><strong>{o.Rule.From} → {o.Rule.To}</strong></p>
+    {#if o.Exception}<p>{app.t(o.FitsRule && !result.Correct ? 'result.onyomi.exceptionFits' : 'result.onyomi.exception')}</p>{/if}
+    {#if o.Untaught || !result.Correct}
+      <p>{o.Rule.Text}</p>
+      <p class="hint">{app.t('onyomi.holds', { holds: o.Rule.Holds, total: o.Rule.Total })}</p>
+    {/if}
+    {#if o.Tally}<OnyomiTally tally={o.Tally} />{/if}
   </section>
 {:else if kind === 'kanji' && kanji}
   <section class="card kanji-card">

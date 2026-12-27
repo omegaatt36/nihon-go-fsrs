@@ -57,7 +57,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	}
 	if language == nil {
-		params = japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), OwnTexts: store}, params)
+		params = japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: store}, params)
 	}
 	h, err := newHandler(params)
 	if err != nil {

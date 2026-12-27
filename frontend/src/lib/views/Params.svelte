@@ -65,6 +65,9 @@
   <Choice legend={app.t('params.kanji.direction')} options={optionsOf(labels, 'kdir')} bind:value={s.kanji.direction} onchange={save} stacked />
   <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.kanji.set} onchange={save} />
   <p class="hint">{app.t('params.kanji.hint')}</p>
+{:else if data.Kind === 'onyomi'}
+  <p class="hint">{app.t('params.onyomi.hint')}</p>
+  <button class="btn block" disabled={app.pending} onclick={() => app.go('/ui/onyomi')}>{app.t('onyomi.title')}</button>
 {:else if data.Kind === 'particle'}
   <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.particle.set} onchange={save} />
 {:else if data.Kind === 'cloze'}
