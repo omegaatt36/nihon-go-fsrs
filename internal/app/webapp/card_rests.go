@@ -42,7 +42,7 @@ func (h *Handler) restingCards(r *http.Request, userID int64, kinds []study.Item
 			Kind:      p.ItemKind,
 			Direction: p.Direction,
 			Key:       p.ItemKey,
-			Label:     h.reviewLabel(p.ItemKind, p.ItemKey),
+			Label:     h.localReviewLabel(r, p.ItemKind, p.ItemKey),
 			Wrong:     p.Wrong,
 			BackOn:    p.RestedUntil.In(now.Location()).Format(time.DateOnly),
 		})

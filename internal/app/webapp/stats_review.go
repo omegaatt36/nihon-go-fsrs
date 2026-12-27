@@ -8,6 +8,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -324,7 +325,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		view.Suggestions = suggestionViews(suggestions)
 	}
 	for _, kind := range kinds {
-		view.Sections = append(view.Sections, h.reviewSection(kind, h.drills[kind].Title, m.missed[kind], inputs))
+		view.Sections = append(view.Sections, h.reviewSection(r, kind, h.drills[kind].Title, m.missed[kind], inputs))
 	}
 	round, err := h.mistakeRound(ctx, userID, m)
 	if err != nil {
@@ -353,11 +354,11 @@ func (h *Handler) reviewKinds() []study.ItemKind {
 
 // reviewSection lists one drill's most-missed items; a failed read left
 // items empty, which shows the drill as having none.
-func (h *Handler) reviewSection(kind study.ItemKind, title string, items []study.Progress, inputs drillInputs) reviewSectionView {
+func (h *Handler) reviewSection(r *http.Request, kind study.ItemKind, title string, items []study.Progress, inputs drillInputs) reviewSectionView {
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
 		entries = append(entries, reviewEntryView{
-			Label:      h.reviewLabel(kind, p.ItemKey),
+			Label:      h.localReviewLabel(r, kind, p.ItemKey),
 			Correct:    p.Correct,
 			Wrong:      p.Wrong,
 			RetryHref:  h.reviewRetryHref(kind, p.ItemKey, p.Direction, inputs.typed(kind, p.Direction)),
@@ -382,6 +383,14 @@ func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
 		return label(itemKey)
 	}
 	return itemKey
+}
+
+// localReviewLabel is reviewLabel in the language the learner reads.
+func (h *Handler) localReviewLabel(r *http.Request, kind study.ItemKind, itemKey string) string {
+	if label := h.drills[kind].LabelEN; label != nil && webpart.RequestLocale(r) == "en" {
+		return label(itemKey)
+	}
+	return h.reviewLabel(kind, itemKey)
 }
 
 // reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry

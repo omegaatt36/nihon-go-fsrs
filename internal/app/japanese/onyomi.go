@@ -104,7 +104,8 @@ func (d onyomiParts) drill() webpart.Drill {
 		Kind:      domain.ItemOnyomi,
 		Title:     "音讀推導",
 		TitleEN:   "On'yomi by Sound",
-		Label:     onyomiLabel,
+		Label:     func(key string) string { return onyomiLabel(key, onyomiSoundsZH) },
+		LabelEN:   func(key string) string { return onyomiLabel(key, onyomiSoundsEN) },
 		Enabled:   func(http.ResponseWriter, *http.Request) bool { return true },
 		Available: func() bool { return true },
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
@@ -121,12 +122,17 @@ func (d onyomiParts) drill() webpart.Drill {
 	}
 }
 
-func onyomiLabel(key string) string {
-	if rule, ok := domain.OnyomiRuleByID(key); ok {
-		return rule.From + " → " + rule.To
+func onyomiLabel(key string, sounds func(domain.OnyomiRule) (from, to string)) string {
+	rule, ok := domain.OnyomiRuleByID(key)
+	if !ok {
+		return key
 	}
-	return key
+	from, to := sounds(rule)
+	return from + " → " + to
 }
+
+func onyomiSoundsZH(r domain.OnyomiRule) (from, to string) { return r.From, r.To }
+func onyomiSoundsEN(r domain.OnyomiRule) (from, to string) { return r.FromEN, r.ToEN }
 
 func (d onyomiParts) serveQuestion(w http.ResponseWriter, r *http.Request, userID int64) {
 	pick := d.Scheduler().OnyomiPicker(r.Context(), userID, time.Now())

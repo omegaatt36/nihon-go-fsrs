@@ -1,6 +1,8 @@
 package webapp
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -127,6 +129,11 @@ func TestOnyomiDueQueueAndRetry(t *testing.T) {
 	}
 	if label := h.reviewLabel(domain.ItemOnyomi, "k"); label != "台語 -k 收尾 → ク 或 キ" {
 		t.Errorf("review label = %q", label)
+	}
+	english := httptest.NewRequest(http.MethodGet, "/ui/api/review", nil)
+	english.Header.Set("X-Nihongo-Locale", "en")
+	if label := h.localReviewLabel(english, domain.ItemOnyomi, "k"); label != "Taiwanese -k → ク or キ" {
+		t.Errorf("review label in English = %q", label)
 	}
 }
 
