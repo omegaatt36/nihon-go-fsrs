@@ -47,7 +47,7 @@ import { Session } from './session.ts';
 import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseLessonWordHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
-type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable';
+type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable' | 'conjugation_unavailable';
 type Plain = Exclude<Envelope, { view: 'bootstrap' | 'reading_answer' | 'explain_answer' | 'word_mnemonic' | 'live_review' | 'role_play_turn' | 'reading_words' | 'reading_vocabulary' | 'own_text' | 'pronounce_result' | QuestionView | ResultView | Unavailable }>;
 
 export type Screen =
@@ -56,14 +56,14 @@ export type Screen =
   | { view: 'restricted'; message: string }
   | { view: 'question'; kind: Kind; typed: boolean; data: Question }
   | { view: 'result'; kind: Kind; typed: boolean; question: Question; data: Result }
-  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'kanji' }
+  | { view: 'unavailable'; reason: 'due' | 'vocab' | 'kanji' | 'conjugation' }
   | { view: 'unavailable'; reason: 'plan'; data: PlanUnavailable };
 
 type History = 'push' | 'replace' | 'none';
 
 const HOME = '/ui/home';
 const ABOUT = '/ui/about';
-const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', kanji_unavailable: 'kanji' } as const;
+const UNAVAILABLE = { due_unavailable: 'due', vocab_unavailable: 'vocab', kanji_unavailable: 'kanji', conjugation_unavailable: 'conjugation' } as const;
 
 class App {
   screen = $state.raw<Screen>({ view: 'loading' });
@@ -606,7 +606,7 @@ class App {
       this.screen = { view: 'result', kind: previous.kind, typed: previous.typed, question: previous.data, data: envelope.data as Result };
     } else if (view === 'plan_unavailable') {
       this.screen = { view: 'unavailable', reason: 'plan', data: envelope.data };
-    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'kanji_unavailable') {
+    } else if (view === 'due_unavailable' || view === 'vocab_unavailable' || view === 'kanji_unavailable' || view === 'conjugation_unavailable') {
       this.screen = { view: 'unavailable', reason: UNAVAILABLE[view] };
     } else if (view === 'bootstrap') {
       throw new Error('unexpected bootstrap view');

@@ -7,12 +7,15 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// TextbookScope includes only reached lessons. Forms keep their first teaching order.
+// TextbookScope includes reached words and keeps forms in first teaching order.
 type TextbookScope struct {
 	Words     map[string]bool
 	Kanji     map[string]bool
 	VerbForms []domain.VerbForm
 	AdjForms  []domain.AdjForm
+	// A series with no annotations for a drill leaves its form choice unrestricted.
+	VerbFormsPending bool
+	AdjFormsPending  bool
 }
 
 // ScopeFor collects the words, kanji and conjugation forms that series has
@@ -33,6 +36,18 @@ func ScopeFor(series course.Series) TextbookScope {
 		}
 		scope.VerbForms = appendNew(scope.VerbForms, l.VerbForms...)
 		scope.AdjForms = appendNew(scope.AdjForms, l.AdjForms...)
+	}
+	if len(scope.VerbForms) == 0 || len(scope.AdjForms) == 0 {
+		for _, book := range series.Volumes[series.Active:] {
+			for _, lesson := range book.Lessons {
+				if len(scope.VerbForms) == 0 && len(lesson.VerbForms) != 0 {
+					scope.VerbFormsPending = true
+				}
+				if len(scope.AdjForms) == 0 && len(lesson.AdjForms) != 0 {
+					scope.AdjFormsPending = true
+				}
+			}
+		}
 	}
 	return scope
 }

@@ -1118,7 +1118,7 @@ export type Envelope =
   | { view: 'params'; data: ParamsData }
   | { view: 'preferences'; data: PreferencesData }
   | { view: 'live'; data: { Missions: Mission[]; Selected: string } }
-  | { view: 'due_unavailable' | 'vocab_unavailable' | 'kanji_unavailable'; data: null }
+  | { view: 'due_unavailable' | 'vocab_unavailable' | 'kanji_unavailable' | 'conjugation_unavailable'; data: null }
   | { view: 'plan_unavailable'; data: PlanUnavailable }
   | { view: QuestionView; data: Question }
   | { view: ResultView; data: Result }

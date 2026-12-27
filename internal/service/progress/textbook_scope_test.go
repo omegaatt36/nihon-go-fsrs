@@ -24,3 +24,17 @@ func TestScopeForPreservesFirstTeachingOrderThroughCurrentLesson(t *testing.T) {
 		t.Fatalf("words: %v, kanji: %v", got.Words, got.Kanji)
 	}
 }
+
+func TestScopeForWaitsOnlyForFormsTheSeriesTeaches(t *testing.T) {
+	series := course.Series{Volumes: []course.Course{
+		{Lessons: []course.Lesson{{Number: 1}}},
+		{Lessons: []course.Lesson{{Number: 2, VerbForms: []string{"te"}}}},
+	}}
+	if s := ScopeFor(series); !s.VerbFormsPending || s.AdjFormsPending {
+		t.Fatalf("only verb forms should be pending in volume 1: %+v", s)
+	}
+	series.Active = 1
+	if s := ScopeFor(series); s.VerbFormsPending || s.AdjFormsPending {
+		t.Fatalf("no forms should be pending in volume 2: %+v", s)
+	}
+}

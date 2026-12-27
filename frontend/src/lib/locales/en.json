@@ -128,6 +128,8 @@
   "app.round.progressAria": "Session progress",
   "app.round.streakTitle": "Streak",
   "app.title": "nihon-go-fsrs — Japanese Practice",
+  "app.unavailable.conjugation.body": "You can start this drill when you reach the first lesson that teaches this type of conjugation.",
+  "app.unavailable.conjugation.title": "Your textbook introduces these forms later",
   "app.unavailable.due.body": "Nothing is due right now.",
   "app.unavailable.due.title": "Today's Review",
   "app.unavailable.kanji.body": "No kanji are available for this level in the current data pack.",
