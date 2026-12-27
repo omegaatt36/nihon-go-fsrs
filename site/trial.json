@@ -1,0 +1,2265 @@
+[
+ {
+  "id": "n",
+  "from": {
+   "en": "Mandarin -n",
+   "zh-TW": "ㄢ、ㄣ 收尾"
+  },
+  "to": {
+   "en": "ン",
+   "zh-TW": "ン"
+  },
+  "text": {
+   "en": "A kanji that ends in -n in Mandarin ends in ン in Japanese. A rare exception is 肯 (コウ).",
+   "zh-TW": "國語以 ㄢ 或 ㄣ 收尾的字，音讀也以 ン 收尾。ㄧㄢ、ㄨㄢ、ㄧㄣ、ㄨㄣ 都算。少見的例外有 肯（コウ）。"
+  },
+  "kanji": [
+   {
+    "char": "安",
+    "zhuyin": "ㄢ",
+    "pinyin": "ān",
+    "options": [
+     "アン",
+     "アツ",
+     "アク",
+     "アイ"
+    ],
+    "word": "安全",
+    "wordReading": "あんぜん"
+   },
+   {
+    "char": "飲",
+    "zhuyin": "ㄧㄣˇ",
+    "pinyin": "yǐn",
+    "options": [
+     "イン",
+     "イツ",
+     "イク",
+     "イ"
+    ],
+    "word": "飲食",
+    "wordReading": "いんしょく"
+   },
+   {
+    "char": "円",
+    "traditional": "圓",
+    "zhuyin": "ㄩㄢˊ",
+    "pinyin": "yuán",
+    "options": [
+     "エン",
+     "エツ",
+     "エイ",
+     "エ"
+    ],
+    "word": "円形",
+    "wordReading": "えんけい"
+   },
+   {
+    "char": "間",
+    "zhuyin": "ㄐㄧㄢ",
+    "pinyin": "jiān",
+    "options": [
+     "カン",
+     "カツ",
+     "カク",
+     "カイ"
+    ],
+    "word": "時間",
+    "wordReading": "じかん"
+   },
+   {
+    "char": "金",
+    "zhuyin": "ㄐㄧㄣ",
+    "pinyin": "jīn",
+    "options": [
+     "キン",
+     "キツ",
+     "キ",
+     "キク"
+    ],
+    "word": "現金",
+    "wordReading": "げんきん"
+   },
+   {
+    "char": "見",
+    "zhuyin": "ㄐㄧㄢˋ",
+    "pinyin": "jiàn",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "見学",
+    "wordReading": "けんがく"
+   },
+   {
+    "char": "言",
+    "zhuyin": "ㄧㄢˊ",
+    "pinyin": "yán",
+    "options": [
+     "ゲン",
+     "ゲツ",
+     "ゲ",
+     "ゲク"
+    ],
+    "word": "言語",
+    "wordReading": "げんご"
+   },
+   {
+    "char": "今",
+    "zhuyin": "ㄐㄧㄣ",
+    "pinyin": "jīn",
+    "options": [
+     "コン",
+     "コツ",
+     "コク",
+     "コウ"
+    ],
+    "word": "今週",
+    "wordReading": "こんしゅう"
+   },
+   {
+    "char": "三",
+    "zhuyin": "ㄙㄢ",
+    "pinyin": "sān",
+    "options": [
+     "サン",
+     "サツ",
+     "サク",
+     "サイ"
+    ],
+    "word": "三月",
+    "wordReading": "さんがつ"
+   },
+   {
+    "char": "山",
+    "zhuyin": "ㄕㄢ",
+    "pinyin": "shān",
+    "options": [
+     "サン",
+     "サツ",
+     "サク",
+     "サイ"
+    ],
+    "word": "山脈",
+    "wordReading": "さんみゃく"
+   },
+   {
+    "char": "新",
+    "zhuyin": "ㄒㄧㄣ",
+    "pinyin": "xīn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "新聞",
+    "wordReading": "しんぶん"
+   },
+   {
+    "char": "人",
+    "zhuyin": "ㄖㄣˊ",
+    "pinyin": "rén",
+    "options": [
+     "ジン",
+     "ジツ",
+     "ジ",
+     "ジク"
+    ],
+    "word": "人生",
+    "wordReading": "じんせい"
+   },
+   {
+    "char": "川",
+    "zhuyin": "ㄔㄨㄢ",
+    "pinyin": "chuān",
+    "options": [
+     "セン",
+     "セツ",
+     "セイ",
+     "セ"
+    ],
+    "word": "河川",
+    "wordReading": "かせん"
+   },
+   {
+    "char": "千",
+    "zhuyin": "ㄑㄧㄢ",
+    "pinyin": "qiān",
+    "options": [
+     "セン",
+     "セツ",
+     "セイ",
+     "セ"
+    ],
+    "word": "千円",
+    "wordReading": "せんえん"
+   },
+   {
+    "char": "先",
+    "zhuyin": "ㄒㄧㄢ",
+    "pinyin": "xiān",
+    "options": [
+     "セン",
+     "セツ",
+     "セイ",
+     "セ"
+    ],
+    "word": "先月",
+    "wordReading": "せんげつ"
+   },
+   {
+    "char": "前",
+    "zhuyin": "ㄑㄧㄢˊ",
+    "pinyin": "qián",
+    "options": [
+     "ゼン",
+     "ゼツ",
+     "ゼイ",
+     "ゼク"
+    ],
+    "word": "前後",
+    "wordReading": "ぜんご"
+   },
+   {
+    "char": "男",
+    "zhuyin": "ㄋㄢˊ",
+    "pinyin": "nán",
+    "options": [
+     "ダン",
+     "ダツ",
+     "ダイ",
+     "ダ"
+    ],
+    "word": "男性",
+    "wordReading": "だんせい"
+   },
+   {
+    "char": "天",
+    "zhuyin": "ㄊㄧㄢ",
+    "pinyin": "tiān",
+    "options": [
+     "テン",
+     "テツ",
+     "テイ",
+     "テク"
+    ],
+    "word": "天才",
+    "wordReading": "てんさい"
+   },
+   {
+    "char": "店",
+    "zhuyin": "ㄉㄧㄢˋ",
+    "pinyin": "diàn",
+    "options": [
+     "テン",
+     "テツ",
+     "テイ",
+     "テク"
+    ],
+    "word": "店員",
+    "wordReading": "てんいん"
+   },
+   {
+    "char": "電",
+    "zhuyin": "ㄉㄧㄢˋ",
+    "pinyin": "diàn",
+    "options": [
+     "デン",
+     "デツ",
+     "デ",
+     "デク"
+    ],
+    "word": "電話",
+    "wordReading": "でんわ"
+   },
+   {
+    "char": "南",
+    "zhuyin": "ㄋㄢˊ",
+    "pinyin": "nán",
+    "options": [
+     "ナン",
+     "ナツ",
+     "ナイ",
+     "ナク"
+    ],
+    "word": "南北",
+    "wordReading": "なんぼく"
+   },
+   {
+    "char": "年",
+    "zhuyin": "ㄋㄧㄢˊ",
+    "pinyin": "nián",
+    "options": [
+     "ネン",
+     "ネツ",
+     "ネク",
+     "ネイ"
+    ],
+    "word": "去年",
+    "wordReading": "きょねん"
+   },
+   {
+    "char": "半",
+    "zhuyin": "ㄅㄢˋ",
+    "pinyin": "bàn",
+    "options": [
+     "ハン",
+     "ハツ",
+     "ハク",
+     "ハイ"
+    ],
+    "word": "半分",
+    "wordReading": "はんぶん"
+   },
+   {
+    "char": "分",
+    "zhuyin": "ㄈㄣ",
+    "pinyin": "fēn",
+    "options": [
+     "ブン",
+     "ブツ",
+     "ブク",
+     "ブイ"
+    ],
+    "word": "自分",
+    "wordReading": "じぶん"
+   },
+   {
+    "char": "聞",
+    "zhuyin": "ㄨㄣˊ",
+    "pinyin": "wén",
+    "options": [
+     "ブン",
+     "ブツ",
+     "ブ",
+     "ブク"
+    ],
+    "word": "新聞",
+    "wordReading": "しんぶん"
+   },
+   {
+    "char": "本",
+    "zhuyin": "ㄅㄣˇ",
+    "pinyin": "běn",
+    "options": [
+     "ホン",
+     "ホツ",
+     "ホク",
+     "ホウ"
+    ],
+    "word": "本当",
+    "wordReading": "ほんとう"
+   },
+   {
+    "char": "万",
+    "traditional": "萬",
+    "zhuyin": "ㄨㄢˋ",
+    "pinyin": "wàn",
+    "options": [
+     "マン",
+     "マツ",
+     "マイ",
+     "マ"
+    ],
+    "word": "一万",
+    "wordReading": "いちまん"
+   },
+   {
+    "char": "暗",
+    "zhuyin": "ㄢˋ",
+    "pinyin": "àn",
+    "options": [
+     "アン",
+     "アツ",
+     "アク",
+     "アイ"
+    ],
+    "word": "暗記",
+    "wordReading": "あんき"
+   },
+   {
+    "char": "員",
+    "zhuyin": "ㄩㄢˊ",
+    "pinyin": "yuán",
+    "options": [
+     "イン",
+     "イツ",
+     "イク",
+     "イ"
+    ],
+    "word": "店員",
+    "wordReading": "てんいん"
+   },
+   {
+    "char": "引",
+    "zhuyin": "ㄧㄣˇ",
+    "pinyin": "yǐn",
+    "options": [
+     "イン",
+     "イツ",
+     "イク",
+     "イ"
+    ],
+    "word": "引用",
+    "wordReading": "いんよう"
+   },
+   {
+    "char": "院",
+    "zhuyin": "ㄩㄢˋ",
+    "pinyin": "yuàn",
+    "options": [
+     "イン",
+     "イツ",
+     "イク",
+     "イ"
+    ],
+    "word": "病院",
+    "wordReading": "びょういん"
+   },
+   {
+    "char": "運",
+    "zhuyin": "ㄩㄣˋ",
+    "pinyin": "yùn",
+    "options": [
+     "ウン",
+     "ウツ",
+     "ウ",
+     "ウク"
+    ],
+    "word": "運動",
+    "wordReading": "うんどう"
+   },
+   {
+    "char": "遠",
+    "zhuyin": "ㄩㄢˇ",
+    "pinyin": "yuǎn",
+    "options": [
+     "エン",
+     "エツ",
+     "エイ",
+     "エ"
+    ],
+    "word": "永遠",
+    "wordReading": "えいえん"
+   },
+   {
+    "char": "音",
+    "zhuyin": "ㄧㄣ",
+    "pinyin": "yīn",
+    "options": [
+     "オン",
+     "オツ",
+     "オク",
+     "オウ"
+    ],
+    "word": "音楽",
+    "wordReading": "おんがく"
+   },
+   {
+    "char": "寒",
+    "zhuyin": "ㄏㄢˊ",
+    "pinyin": "hán",
+    "options": [
+     "カン",
+     "カツ",
+     "カク",
+     "カイ"
+    ],
+    "word": "寒冷",
+    "wordReading": "かんれい"
+   },
+   {
+    "char": "漢",
+    "zhuyin": "ㄏㄢˋ",
+    "pinyin": "hàn",
+    "options": [
+     "カン",
+     "カツ",
+     "カク",
+     "カイ"
+    ],
+    "word": "漢字",
+    "wordReading": "かんじ"
+   },
+   {
+    "char": "館",
+    "zhuyin": "ㄍㄨㄢˇ",
+    "pinyin": "guǎn",
+    "options": [
+     "カン",
+     "カツ",
+     "カク",
+     "カイ"
+    ],
+    "word": "旅館",
+    "wordReading": "りょかん"
+   },
+   {
+    "char": "顔",
+    "zhuyin": "ㄧㄢˊ",
+    "pinyin": "yán",
+    "options": [
+     "ガン",
+     "ガツ",
+     "ガク",
+     "ガイ"
+    ],
+    "word": "洗顔",
+    "wordReading": "せんがん"
+   },
+   {
+    "char": "近",
+    "zhuyin": "ㄐㄧㄣˋ",
+    "pinyin": "jìn",
+    "options": [
+     "キン",
+     "キツ",
+     "キ",
+     "キク"
+    ],
+    "word": "最近",
+    "wordReading": "さいきん"
+   },
+   {
+    "char": "銀",
+    "zhuyin": "ㄧㄣˊ",
+    "pinyin": "yín",
+    "options": [
+     "ギン",
+     "ギツ",
+     "ギク",
+     "ギ"
+    ],
+    "word": "銀行",
+    "wordReading": "ぎんこう"
+   },
+   {
+    "char": "建",
+    "zhuyin": "ㄐㄧㄢˋ",
+    "pinyin": "jiàn",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "建設",
+    "wordReading": "けんせつ"
+   },
+   {
+    "char": "研",
+    "zhuyin": "ㄧㄢˊ",
+    "pinyin": "yán",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "研究",
+    "wordReading": "けんきゅう"
+   },
+   {
+    "char": "犬",
+    "zhuyin": "ㄑㄩㄢˇ",
+    "pinyin": "quǎn",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "愛犬",
+    "wordReading": "あいけん"
+   },
+   {
+    "char": "県",
+    "traditional": "縣",
+    "zhuyin": "ㄒㄧㄢˋ",
+    "pinyin": "xiàn",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "県庁",
+    "wordReading": "けんちょう"
+   },
+   {
+    "char": "験",
+    "traditional": "驗",
+    "zhuyin": "ㄧㄢˋ",
+    "pinyin": "yàn",
+    "options": [
+     "ケン",
+     "ケツ",
+     "ケイ",
+     "ケ"
+    ],
+    "word": "試験",
+    "wordReading": "しけん"
+   },
+   {
+    "char": "元",
+    "zhuyin": "ㄩㄢˊ",
+    "pinyin": "yuán",
+    "options": [
+     "ゲン",
+     "ゲツ",
+     "ゲ",
+     "ゲク"
+    ],
+    "word": "元気",
+    "wordReading": "げんき"
+   },
+   {
+    "char": "産",
+    "traditional": "產",
+    "zhuyin": "ㄔㄢˇ",
+    "pinyin": "chǎn",
+    "options": [
+     "サン",
+     "サツ",
+     "サク",
+     "サイ"
+    ],
+    "word": "産業",
+    "wordReading": "さんぎょう"
+   },
+   {
+    "char": "春",
+    "zhuyin": "ㄔㄨㄣ",
+    "pinyin": "chūn",
+    "options": [
+     "シュン",
+     "シュツ",
+     "シュク",
+     "シュウ"
+    ],
+    "word": "青春",
+    "wordReading": "せいしゅん"
+   },
+   {
+    "char": "心",
+    "zhuyin": "ㄒㄧㄣ",
+    "pinyin": "xīn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "安心",
+    "wordReading": "あんしん"
+   },
+   {
+    "char": "森",
+    "zhuyin": "ㄙㄣ",
+    "pinyin": "sēn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "森林",
+    "wordReading": "しんりん"
+   },
+   {
+    "char": "真",
+    "zhuyin": "ㄓㄣ",
+    "pinyin": "zhēn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "写真",
+    "wordReading": "しゃしん"
+   },
+   {
+    "char": "親",
+    "zhuyin": "ㄑㄧㄣ",
+    "pinyin": "qīn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "両親",
+    "wordReading": "りょうしん"
+   },
+   {
+    "char": "進",
+    "zhuyin": "ㄐㄧㄣˋ",
+    "pinyin": "jìn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "進学",
+    "wordReading": "しんがく"
+   },
+   {
+    "char": "村",
+    "zhuyin": "ㄘㄨㄣ",
+    "pinyin": "cūn",
+    "options": [
+     "ソン",
+     "ソツ",
+     "ソク",
+     "ソウ"
+    ],
+    "word": "村長",
+    "wordReading": "そんちょう"
+   },
+   {
+    "char": "短",
+    "zhuyin": "ㄉㄨㄢˇ",
+    "pinyin": "duǎn",
+    "options": [
+     "タン",
+     "タツ",
+     "タク",
+     "タイ"
+    ],
+    "word": "短期",
+    "wordReading": "たんき"
+   },
+   {
+    "char": "転",
+    "traditional": "轉",
+    "zhuyin": "ㄓㄨㄢˇ",
+    "pinyin": "zhuǎn",
+    "options": [
+     "テン",
+     "テツ",
+     "テイ",
+     "テク"
+    ],
+    "word": "運転",
+    "wordReading": "うんてん"
+   },
+   {
+    "char": "田",
+    "zhuyin": "ㄊㄧㄢˊ",
+    "pinyin": "tián",
+    "options": [
+     "デン",
+     "デツ",
+     "デ",
+     "デク"
+    ],
+    "word": "水田",
+    "wordReading": "すいでん"
+   },
+   {
+    "char": "飯",
+    "zhuyin": "ㄈㄢˋ",
+    "pinyin": "fàn",
+    "options": [
+     "ハン",
+     "ハツ",
+     "ハク",
+     "ハイ"
+    ],
+    "word": "赤飯",
+    "wordReading": "せきはん"
+   },
+   {
+    "char": "品",
+    "zhuyin": "ㄆㄧㄣˇ",
+    "pinyin": "pǐn",
+    "options": [
+     "ヒン",
+     "ヒツ",
+     "ヒ",
+     "ヒク"
+    ],
+    "word": "商品",
+    "wordReading": "しょうひん"
+   },
+   {
+    "char": "文",
+    "zhuyin": "ㄨㄣˊ",
+    "pinyin": "wén",
+    "options": [
+     "ブン",
+     "ブツ",
+     "ブ",
+     "ブク"
+    ],
+    "word": "文化",
+    "wordReading": "ぶんか"
+   },
+   {
+    "char": "便",
+    "zhuyin": "ㄅㄧㄢˋ",
+    "pinyin": "biàn",
+    "options": [
+     "ベン",
+     "ベツ",
+     "ベイ",
+     "ベク"
+    ],
+    "word": "便利",
+    "wordReading": "べんり"
+   },
+   {
+    "char": "勉",
+    "zhuyin": "ㄇㄧㄢˇ",
+    "pinyin": "miǎn",
+    "options": [
+     "ベン",
+     "ベツ",
+     "ベイ",
+     "ベク"
+    ],
+    "word": "勉強",
+    "wordReading": "べんきょう"
+   },
+   {
+    "char": "民",
+    "zhuyin": "ㄇㄧㄣˊ",
+    "pinyin": "mín",
+    "options": [
+     "ミン",
+     "ミツ",
+     "ミ",
+     "ミク"
+    ],
+    "word": "市民",
+    "wordReading": "しみん"
+   },
+   {
+    "char": "問",
+    "zhuyin": "ㄨㄣˋ",
+    "pinyin": "wèn",
+    "options": [
+     "モン",
+     "モツ",
+     "モク",
+     "モウ"
+    ],
+    "word": "質問",
+    "wordReading": "しつもん"
+   },
+   {
+    "char": "門",
+    "zhuyin": "ㄇㄣˊ",
+    "pinyin": "mén",
+    "options": [
+     "モン",
+     "モツ",
+     "モク",
+     "モウ"
+    ],
+    "word": "専門",
+    "wordReading": "せんもん"
+   },
+   {
+    "char": "林",
+    "zhuyin": "ㄌㄧㄣˊ",
+    "pinyin": "lín",
+    "options": [
+     "リン",
+     "リツ",
+     "リク",
+     "リ"
+    ],
+    "word": "森林",
+    "wordReading": "しんりん"
+   },
+   {
+    "char": "雲",
+    "zhuyin": "ㄩㄣˊ",
+    "pinyin": "yún",
+    "options": [
+     "ウン",
+     "ウツ",
+     "ウ",
+     "ウク"
+    ],
+    "word": "雲海",
+    "wordReading": "うんかい"
+   },
+   {
+    "char": "園",
+    "zhuyin": "ㄩㄢˊ",
+    "pinyin": "yuán",
+    "options": [
+     "エン",
+     "エツ",
+     "エイ",
+     "エ"
+    ],
+    "word": "公園",
+    "wordReading": "こうえん"
+   },
+   {
+    "char": "温",
+    "traditional": "溫",
+    "zhuyin": "ㄨㄣ",
+    "pinyin": "wēn",
+    "options": [
+     "オン",
+     "オツ",
+     "オク",
+     "オウ"
+    ],
+    "word": "温度",
+    "wordReading": "おんど"
+   },
+   {
+    "char": "感",
+    "zhuyin": "ㄍㄢˇ",
+    "pinyin": "gǎn",
+    "options": [
+     "カン",
+     "カツ",
+     "カク",
+     "カイ"
+    ],
+    "word": "感動",
+    "wordReading": "かんどう"
+   },
+   {
+    "char": "丸",
+    "zhuyin": "ㄨㄢˊ",
+    "pinyin": "wán",
+    "options": [
+     "ガン",
+     "ガツ",
+     "ガク",
+     "ガイ"
+    ],
+    "word": "弾丸",
+    "wordReading": "だんがん"
+   },
+   {
+    "char": "岸",
+    "zhuyin": "ㄢˋ",
+    "pinyin": "àn",
+    "options": [
+     "ガン",
+     "ガツ",
+     "ガク",
+     "ガイ"
+    ],
+    "word": "海岸",
+    "wordReading": "かいがん"
+   },
+   {
+    "char": "岩",
+    "zhuyin": "ㄧㄢˊ",
+    "pinyin": "yán",
+    "options": [
+     "ガン",
+     "ガツ",
+     "ガク",
+     "ガイ"
+    ],
+    "word": "岩石",
+    "wordReading": "がんせき"
+   },
+   {
+    "char": "君",
+    "zhuyin": "ㄐㄩㄣ",
+    "pinyin": "jūn",
+    "options": [
+     "クン",
+     "クツ",
+     "クウ",
+     "ク"
+    ],
+    "word": "君主",
+    "wordReading": "くんしゅ"
+   },
+   {
+    "char": "原",
+    "zhuyin": "ㄩㄢˊ",
+    "pinyin": "yuán",
+    "options": [
+     "ゲン",
+     "ゲツ",
+     "ゲ",
+     "ゲク"
+    ],
+    "word": "原因",
+    "wordReading": "げんいん"
+   },
+   {
+    "char": "根",
+    "zhuyin": "ㄍㄣ",
+    "pinyin": "gēn",
+    "options": [
+     "コン",
+     "コツ",
+     "コク",
+     "コウ"
+    ],
+    "word": "大根",
+    "wordReading": "だいこん"
+   },
+   {
+    "char": "算",
+    "zhuyin": "ㄙㄨㄢˋ",
+    "pinyin": "suàn",
+    "options": [
+     "サン",
+     "サツ",
+     "サク",
+     "サイ"
+    ],
+    "word": "計算",
+    "wordReading": "けいさん"
+   },
+   {
+    "char": "深",
+    "zhuyin": "ㄕㄣ",
+    "pinyin": "shēn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "深夜",
+    "wordReading": "しんや"
+   },
+   {
+    "char": "申",
+    "zhuyin": "ㄕㄣ",
+    "pinyin": "shēn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "申請",
+    "wordReading": "しんせい"
+   },
+   {
+    "char": "神",
+    "zhuyin": "ㄕㄣˊ",
+    "pinyin": "shén",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "神経",
+    "wordReading": "しんけい"
+   },
+   {
+    "char": "身",
+    "zhuyin": "ㄕㄣ",
+    "pinyin": "shēn",
+    "options": [
+     "シン",
+     "シツ",
+     "シ",
+     "シク"
+    ],
+    "word": "身長",
+    "wordReading": "しんちょう"
+   },
+   {
+    "char": "線",
+    "zhuyin": "ㄒㄧㄢˋ",
+    "pinyin": "xiàn",
+    "options": [
+     "セン",
+     "セツ",
+     "セイ",
+     "セ"
+    ],
+    "word": "線路",
+    "wordReading": "せんろ"
+   },
+   {
+    "char": "船",
+    "zhuyin": "ㄔㄨㄢˊ",
+    "pinyin": "chuán",
+    "options": [
+     "セン",
+     "セツ",
+     "セイ",
+     "セ"
+    ],
+    "word": "船長",
+    "wordReading": "せんちょう"
+   },
+   {
+    "char": "全",
+    "zhuyin": "ㄑㄩㄢˊ",
+    "pinyin": "quán",
+    "options": [
+     "ゼン",
+     "ゼツ",
+     "ゼイ",
+     "ゼク"
+    ],
+    "word": "全部",
+    "wordReading": "ぜんぶ"
+   },
+   {
+    "char": "炭",
+    "zhuyin": "ㄊㄢˋ",
+    "pinyin": "tàn",
+    "options": [
+     "タン",
+     "タツ",
+     "タク",
+     "タイ"
+    ],
+    "word": "石炭",
+    "wordReading": "せきたん"
+   },
+   {
+    "char": "談",
+    "zhuyin": "ㄊㄢˊ",
+    "pinyin": "tán",
+    "options": [
+     "ダン",
+     "ダツ",
+     "ダイ",
+     "ダ"
+    ],
+    "word": "相談",
+    "wordReading": "そうだん"
+   },
+   {
+    "char": "点",
+    "traditional": "點",
+    "zhuyin": "ㄉㄧㄢˇ",
+    "pinyin": "diǎn",
+    "options": [
+     "テン",
+     "テツ",
+     "テイ",
+     "テク"
+    ],
+    "word": "点数",
+    "wordReading": "てんすう"
+   },
+   {
+    "char": "反",
+    "zhuyin": "ㄈㄢˇ",
+    "pinyin": "fǎn",
+    "options": [
+     "ハン",
+     "ハツ",
+     "ハク",
+     "ハイ"
+    ],
+    "word": "反対",
+    "wordReading": "はんたい"
+   },
+   {
+    "char": "板",
+    "zhuyin": "ㄅㄢˇ",
+    "pinyin": "bǎn",
+    "options": [
+     "バン",
+     "バツ",
+     "バイ",
+     "バ"
+    ],
+    "word": "黒板",
+    "wordReading": "こくばん"
+   },
+   {
+    "char": "番",
+    "zhuyin": "ㄈㄢ",
+    "pinyin": "fān",
+    "options": [
+     "バン",
+     "バツ",
+     "バイ",
+     "バ"
+    ],
+    "word": "番号",
+    "wordReading": "ばんごう"
+   },
+   {
+    "char": "返",
+    "zhuyin": "ㄈㄢˇ",
+    "pinyin": "fǎn",
+    "options": [
+     "ヘン",
+     "ヘツ",
+     "ヘイ",
+     "ヘク"
+    ],
+    "word": "返事",
+    "wordReading": "へんじ"
+   },
+   {
+    "char": "面",
+    "zhuyin": "ㄇㄧㄢˋ",
+    "pinyin": "miàn",
+    "options": [
+     "メン",
+     "メツ",
+     "メイ",
+     "メク"
+    ],
+    "word": "面接",
+    "wordReading": "めんせつ"
+   },
+   {
+    "char": "練",
+    "zhuyin": "ㄌㄧㄢˋ",
+    "pinyin": "liàn",
+    "options": [
+     "レン",
+     "レツ",
+     "レイ",
+     "レク"
+    ],
+    "word": "練習",
+    "wordReading": "れんしゅう"
+   }
+  ]
+ },
+ {
+  "id": "ng",
+  "from": {
+   "en": "Mandarin -ng",
+   "zh-TW": "ㄤ、ㄥ 收尾"
+  },
+  "to": {
+   "en": "long vowel ウ or イ",
+   "zh-TW": "長音 ウ 或 イ"
+  },
+  "text": {
+   "en": "Japanese has no -ng, so it became a long vowel: イ after an e sound (セイ, メイ), ウ after the others (トウ, ジョウ). Rare exceptions are 夢 (ム), 瓶 (ビン) and 種 (シュ).",
+   "zh-TW": "日文沒有 -ng，借字的時候改成長音。前面是 エ 段接 イ（セイ、メイ），其他接 ウ（トウ、ジョウ）。所以分得清 ㄣ 和 ㄥ，就分得清 ン 和長音。少見的例外有 夢（ム）、瓶（ビン）、種（シュ）。"
+  },
+  "kanji": [
+   {
+    "char": "空",
+    "zhuyin": "ㄎㄨㄥ",
+    "pinyin": "kōng",
+    "options": [
+     "クウ",
+     "クン",
+     "ク",
+     "クク"
+    ],
+    "word": "空港",
+    "wordReading": "くうこう"
+   },
+   {
+    "char": "行",
+    "zhuyin": "ㄒㄧㄥˊ",
+    "pinyin": "xíng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "旅行",
+    "wordReading": "りょこう"
+   },
+   {
+    "char": "上",
+    "zhuyin": "ㄕㄤˋ",
+    "pinyin": "shàng",
+    "options": [
+     "ジョウ",
+     "ジョン",
+     "ジョ",
+     "ジョク"
+    ],
+    "word": "以上",
+    "wordReading": "いじょう"
+   },
+   {
+    "char": "生",
+    "zhuyin": "ㄕㄥ",
+    "pinyin": "shēng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "先生",
+    "wordReading": "せんせい"
+   },
+   {
+    "char": "中",
+    "zhuyin": "ㄓㄨㄥ",
+    "pinyin": "zhōng",
+    "options": [
+     "チュウ",
+     "チュン",
+     "チュク",
+     "チュツ"
+    ],
+    "word": "中心",
+    "wordReading": "ちゅうしん"
+   },
+   {
+    "char": "長",
+    "zhuyin": "ㄔㄤˊ",
+    "pinyin": "cháng",
+    "options": [
+     "チョウ",
+     "チョン",
+     "チョク",
+     "チョツ"
+    ],
+    "word": "社長",
+    "wordReading": "しゃちょう"
+   },
+   {
+    "char": "東",
+    "zhuyin": "ㄉㄨㄥ",
+    "pinyin": "dōng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "ト"
+    ],
+    "word": "東洋",
+    "wordReading": "とうよう"
+   },
+   {
+    "char": "名",
+    "zhuyin": "ㄇㄧㄥˊ",
+    "pinyin": "míng",
+    "options": [
+     "メイ",
+     "メン",
+     "メク",
+     "メツ"
+    ],
+    "word": "有名",
+    "wordReading": "ゆうめい"
+   },
+   {
+    "char": "映",
+    "zhuyin": "ㄧㄥˋ",
+    "pinyin": "yìng",
+    "options": [
+     "エイ",
+     "エン",
+     "エキ",
+     "エ"
+    ],
+    "word": "映画",
+    "wordReading": "えいが"
+   },
+   {
+    "char": "英",
+    "zhuyin": "ㄧㄥ",
+    "pinyin": "yīng",
+    "options": [
+     "エイ",
+     "エン",
+     "エキ",
+     "エ"
+    ],
+    "word": "英語",
+    "wordReading": "えいご"
+   },
+   {
+    "char": "強",
+    "zhuyin": "ㄑㄧㄤˊ",
+    "pinyin": "qiáng",
+    "options": [
+     "キョウ",
+     "キョン",
+     "キョク",
+     "キョ"
+    ],
+    "word": "勉強",
+    "wordReading": "べんきょう"
+   },
+   {
+    "char": "京",
+    "zhuyin": "ㄐㄧㄥ",
+    "pinyin": "jīng",
+    "options": [
+     "キョウ",
+     "キョン",
+     "キョク",
+     "キョ"
+    ],
+    "word": "東京",
+    "wordReading": "とうきょう"
+   },
+   {
+    "char": "兄",
+    "zhuyin": "ㄒㄩㄥ",
+    "pinyin": "xiōng",
+    "options": [
+     "キョウ",
+     "キョン",
+     "キョク",
+     "キョ"
+    ],
+    "word": "兄弟",
+    "wordReading": "きょうだい"
+   },
+   {
+    "char": "軽",
+    "traditional": "輕",
+    "zhuyin": "ㄑㄧㄥ",
+    "pinyin": "qīng",
+    "options": [
+     "ケイ",
+     "ケン",
+     "ケツ",
+     "ケ"
+    ],
+    "word": "軽食",
+    "wordReading": "けいしょく"
+   },
+   {
+    "char": "光",
+    "zhuyin": "ㄍㄨㄤ",
+    "pinyin": "guāng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "観光",
+    "wordReading": "かんこう"
+   },
+   {
+    "char": "工",
+    "zhuyin": "ㄍㄨㄥ",
+    "pinyin": "gōng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "工場",
+    "wordReading": "こうじょう"
+   },
+   {
+    "char": "広",
+    "traditional": "廣",
+    "zhuyin": "ㄍㄨㄤˇ",
+    "pinyin": "guǎng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "広告",
+    "wordReading": "こうこく"
+   },
+   {
+    "char": "終",
+    "zhuyin": "ㄓㄨㄥ",
+    "pinyin": "zhōng",
+    "options": [
+     "シュウ",
+     "シュン",
+     "シュク",
+     "シュツ"
+    ],
+    "word": "終了",
+    "wordReading": "しゅうりょう"
+   },
+   {
+    "char": "重",
+    "zhuyin": "ㄓㄨㄥˋ",
+    "pinyin": "zhòng",
+    "options": [
+     "ジュウ",
+     "ジュン",
+     "ジュ",
+     "ジュク"
+    ],
+    "word": "体重",
+    "wordReading": "たいじゅう"
+   },
+   {
+    "char": "乗",
+    "traditional": "乘",
+    "zhuyin": "ㄔㄥˊ",
+    "pinyin": "chéng",
+    "options": [
+     "ジョウ",
+     "ジョン",
+     "ジョ",
+     "ジョク"
+    ],
+    "word": "乗客",
+    "wordReading": "じょうきゃく"
+   },
+   {
+    "char": "場",
+    "zhuyin": "ㄔㄤˇ",
+    "pinyin": "chǎng",
+    "options": [
+     "ジョウ",
+     "ジョン",
+     "ジョ",
+     "ジョク"
+    ],
+    "word": "工場",
+    "wordReading": "こうじょう"
+   },
+   {
+    "char": "正",
+    "zhuyin": "ㄓㄥˋ",
+    "pinyin": "zhèng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "正解",
+    "wordReading": "せいかい"
+   },
+   {
+    "char": "声",
+    "traditional": "聲",
+    "zhuyin": "ㄕㄥ",
+    "pinyin": "shēng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "音声",
+    "wordReading": "おんせい"
+   },
+   {
+    "char": "青",
+    "zhuyin": "ㄑㄧㄥ",
+    "pinyin": "qīng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "青年",
+    "wordReading": "せいねん"
+   },
+   {
+    "char": "送",
+    "zhuyin": "ㄙㄨㄥˋ",
+    "pinyin": "sòng",
+    "options": [
+     "ソウ",
+     "ソン",
+     "ソク",
+     "ソ"
+    ],
+    "word": "放送",
+    "wordReading": "ほうそう"
+   },
+   {
+    "char": "町",
+    "zhuyin": "ㄉㄧㄥ",
+    "pinyin": "dīng",
+    "options": [
+     "チョウ",
+     "チョン",
+     "チョク",
+     "チョツ"
+    ],
+    "word": "市町村",
+    "wordReading": "しちょうそん"
+   },
+   {
+    "char": "通",
+    "zhuyin": "ㄊㄨㄥ",
+    "pinyin": "tōng",
+    "options": [
+     "ツウ",
+     "ツン",
+     "ツク",
+     "ツツ"
+    ],
+    "word": "交通",
+    "wordReading": "こうつう"
+   },
+   {
+    "char": "冬",
+    "zhuyin": "ㄉㄨㄥ",
+    "pinyin": "dōng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "ト"
+    ],
+    "word": "冬季",
+    "wordReading": "とうき"
+   },
+   {
+    "char": "動",
+    "zhuyin": "ㄉㄨㄥˋ",
+    "pinyin": "dòng",
+    "options": [
+     "ドウ",
+     "ドン",
+     "ドク",
+     "ド"
+    ],
+    "word": "運動",
+    "wordReading": "うんどう"
+   },
+   {
+    "char": "働",
+    "zhuyin": "ㄉㄨㄥˋ",
+    "pinyin": "dòng",
+    "options": [
+     "ドウ",
+     "ドン",
+     "ドク",
+     "ド"
+    ],
+    "word": "労働",
+    "wordReading": "ろうどう"
+   },
+   {
+    "char": "同",
+    "zhuyin": "ㄊㄨㄥˊ",
+    "pinyin": "tóng",
+    "options": [
+     "ドウ",
+     "ドン",
+     "ドク",
+     "ド"
+    ],
+    "word": "同時",
+    "wordReading": "どうじ"
+   },
+   {
+    "char": "堂",
+    "zhuyin": "ㄊㄤˊ",
+    "pinyin": "táng",
+    "options": [
+     "ドウ",
+     "ドン",
+     "ドク",
+     "ド"
+    ],
+    "word": "食堂",
+    "wordReading": "しょくどう"
+   },
+   {
+    "char": "病",
+    "zhuyin": "ㄅㄧㄥˋ",
+    "pinyin": "bìng",
+    "options": [
+     "ビョウ",
+     "ビョン",
+     "ビョク",
+     "ビョツ"
+    ],
+    "word": "病気",
+    "wordReading": "びょうき"
+   },
+   {
+    "char": "風",
+    "zhuyin": "ㄈㄥ",
+    "pinyin": "fēng",
+    "options": [
+     "フウ",
+     "フン",
+     "フク",
+     "フツ"
+    ],
+    "word": "台風",
+    "wordReading": "たいふう"
+   },
+   {
+    "char": "方",
+    "zhuyin": "ㄈㄤ",
+    "pinyin": "fāng",
+    "options": [
+     "ホウ",
+     "ホン",
+     "ホク",
+     "ホツ"
+    ],
+    "word": "方法",
+    "wordReading": "ほうほう"
+   },
+   {
+    "char": "明",
+    "zhuyin": "ㄇㄧㄥˊ",
+    "pinyin": "míng",
+    "options": [
+     "メイ",
+     "メン",
+     "メク",
+     "メツ"
+    ],
+    "word": "説明",
+    "wordReading": "せつめい"
+   },
+   {
+    "char": "洋",
+    "zhuyin": "ㄧㄤˊ",
+    "pinyin": "yáng",
+    "options": [
+     "ヨウ",
+     "ヨン",
+     "ヨ",
+     "ヨク"
+    ],
+    "word": "洋服",
+    "wordReading": "ようふく"
+   },
+   {
+    "char": "用",
+    "zhuyin": "ㄩㄥˋ",
+    "pinyin": "yòng",
+    "options": [
+     "ヨウ",
+     "ヨン",
+     "ヨ",
+     "ヨク"
+    ],
+    "word": "利用",
+    "wordReading": "りよう"
+   },
+   {
+    "char": "泳",
+    "zhuyin": "ㄩㄥˇ",
+    "pinyin": "yǒng",
+    "options": [
+     "エイ",
+     "エン",
+     "エキ",
+     "エ"
+    ],
+    "word": "水泳",
+    "wordReading": "すいえい"
+   },
+   {
+    "char": "央",
+    "zhuyin": "ㄧㄤ",
+    "pinyin": "yāng",
+    "options": [
+     "オウ",
+     "オン",
+     "オク",
+     "オ"
+    ],
+    "word": "中央",
+    "wordReading": "ちゅうおう"
+   },
+   {
+    "char": "横",
+    "traditional": "橫",
+    "zhuyin": "ㄏㄥˊ",
+    "pinyin": "héng",
+    "options": [
+     "オウ",
+     "オン",
+     "オク",
+     "オ"
+    ],
+    "word": "横断",
+    "wordReading": "おうだん"
+   },
+   {
+    "char": "王",
+    "zhuyin": "ㄨㄤˊ",
+    "pinyin": "wáng",
+    "options": [
+     "オウ",
+     "オン",
+     "オク",
+     "オ"
+    ],
+    "word": "国王",
+    "wordReading": "こくおう"
+   },
+   {
+    "char": "黄",
+    "traditional": "黃",
+    "zhuyin": "ㄏㄨㄤˊ",
+    "pinyin": "huáng",
+    "options": [
+     "オウ",
+     "オン",
+     "オク",
+     "オ"
+    ],
+    "word": "卵黄",
+    "wordReading": "らんおう"
+   },
+   {
+    "char": "宮",
+    "zhuyin": "ㄍㄨㄥ",
+    "pinyin": "gōng",
+    "options": [
+     "キュウ",
+     "キュン",
+     "キュク",
+     "キュツ"
+    ],
+    "word": "宮殿",
+    "wordReading": "きゅうでん"
+   },
+   {
+    "char": "形",
+    "zhuyin": "ㄒㄧㄥˊ",
+    "pinyin": "xíng",
+    "options": [
+     "ケイ",
+     "ケン",
+     "ケツ",
+     "ケ"
+    ],
+    "word": "図形",
+    "wordReading": "ずけい"
+   },
+   {
+    "char": "公",
+    "zhuyin": "ㄍㄨㄥ",
+    "pinyin": "gōng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "公園",
+    "wordReading": "こうえん"
+   },
+   {
+    "char": "向",
+    "zhuyin": "ㄒㄧㄤˋ",
+    "pinyin": "xiàng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "方向",
+    "wordReading": "ほうこう"
+   },
+   {
+    "char": "幸",
+    "zhuyin": "ㄒㄧㄥˋ",
+    "pinyin": "xìng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "幸福",
+    "wordReading": "こうふく"
+   },
+   {
+    "char": "港",
+    "zhuyin": "ㄍㄤˇ",
+    "pinyin": "gǎng",
+    "options": [
+     "コウ",
+     "コン",
+     "コク",
+     "コ"
+    ],
+    "word": "空港",
+    "wordReading": "くうこう"
+   },
+   {
+    "char": "勝",
+    "zhuyin": "ㄕㄥˋ",
+    "pinyin": "shèng",
+    "options": [
+     "ショウ",
+     "ション",
+     "ショク",
+     "ショ"
+    ],
+    "word": "優勝",
+    "wordReading": "ゆうしょう"
+   },
+   {
+    "char": "商",
+    "zhuyin": "ㄕㄤ",
+    "pinyin": "shāng",
+    "options": [
+     "ショウ",
+     "ション",
+     "ショク",
+     "ショ"
+    ],
+    "word": "商店",
+    "wordReading": "しょうてん"
+   },
+   {
+    "char": "章",
+    "zhuyin": "ㄓㄤ",
+    "pinyin": "zhāng",
+    "options": [
+     "ショウ",
+     "ション",
+     "ショク",
+     "ショ"
+    ],
+    "word": "文章",
+    "wordReading": "ぶんしょう"
+   },
+   {
+    "char": "整",
+    "zhuyin": "ㄓㄥˇ",
+    "pinyin": "zhěng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "整理",
+    "wordReading": "せいり"
+   },
+   {
+    "char": "星",
+    "zhuyin": "ㄒㄧㄥ",
+    "pinyin": "xīng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "星座",
+    "wordReading": "せいざ"
+   },
+   {
+    "char": "晴",
+    "zhuyin": "ㄑㄧㄥˊ",
+    "pinyin": "qíng",
+    "options": [
+     "セイ",
+     "セン",
+     "セツ",
+     "セキ"
+    ],
+    "word": "晴天",
+    "wordReading": "せいてん"
+   },
+   {
+    "char": "想",
+    "zhuyin": "ㄒㄧㄤˇ",
+    "pinyin": "xiǎng",
+    "options": [
+     "ソウ",
+     "ソン",
+     "ソク",
+     "ソツ"
+    ],
+    "word": "感想",
+    "wordReading": "かんそう"
+   },
+   {
+    "char": "相",
+    "zhuyin": "ㄒㄧㄤ",
+    "pinyin": "xiāng",
+    "options": [
+     "ソウ",
+     "ソン",
+     "ソク",
+     "ソ"
+    ],
+    "word": "相談",
+    "wordReading": "そうだん"
+   },
+   {
+    "char": "虫",
+    "traditional": "蟲",
+    "zhuyin": "ㄔㄨㄥˊ",
+    "pinyin": "chóng",
+    "options": [
+     "チュウ",
+     "チュン",
+     "チュク",
+     "チュツ"
+    ],
+    "word": "昆虫",
+    "wordReading": "こんちゅう"
+   },
+   {
+    "char": "丁",
+    "zhuyin": "ㄉㄧㄥ",
+    "pinyin": "dīng",
+    "options": [
+     "チョウ",
+     "チョン",
+     "チョク",
+     "チョツ"
+    ],
+    "word": "包丁",
+    "wordReading": "ほうちょう"
+   },
+   {
+    "char": "帳",
+    "zhuyin": "ㄓㄤˋ",
+    "pinyin": "zhàng",
+    "options": [
+     "チョウ",
+     "チョン",
+     "チョク",
+     "チョツ"
+    ],
+    "word": "手帳",
+    "wordReading": "てちょう"
+   },
+   {
+    "char": "定",
+    "zhuyin": "ㄉㄧㄥˋ",
+    "pinyin": "dìng",
+    "options": [
+     "テイ",
+     "テン",
+     "テツ",
+     "テキ"
+    ],
+    "word": "予定",
+    "wordReading": "よてい"
+   },
+   {
+    "char": "庭",
+    "zhuyin": "ㄊㄧㄥˊ",
+    "pinyin": "tíng",
+    "options": [
+     "テイ",
+     "テン",
+     "テツ",
+     "テキ"
+    ],
+    "word": "家庭",
+    "wordReading": "かてい"
+   },
+   {
+    "char": "登",
+    "zhuyin": "ㄉㄥ",
+    "pinyin": "dēng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "トツ"
+    ],
+    "word": "登場",
+    "wordReading": "とうじょう"
+   },
+   {
+    "char": "湯",
+    "zhuyin": "ㄊㄤ",
+    "pinyin": "tāng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "ト"
+    ],
+    "word": "熱湯",
+    "wordReading": "ねっとう"
+   },
+   {
+    "char": "当",
+    "traditional": "當",
+    "zhuyin": "ㄉㄤ",
+    "pinyin": "dāng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "ト"
+    ],
+    "word": "当然",
+    "wordReading": "とうぜん"
+   },
+   {
+    "char": "等",
+    "zhuyin": "ㄉㄥˇ",
+    "pinyin": "děng",
+    "options": [
+     "トウ",
+     "トン",
+     "トク",
+     "ト"
+    ],
+    "word": "上等",
+    "wordReading": "じょうとう"
+   },
+   {
+    "char": "童",
+    "zhuyin": "ㄊㄨㄥˊ",
+    "pinyin": "tóng",
+    "options": [
+     "ドウ",
+     "ドン",
+     "ドク",
+     "ド"
+    ],
+    "word": "児童",
+    "wordReading": "じどう"
+   },
+   {
+    "char": "農",
+    "zhuyin": "ㄋㄨㄥˊ",
+    "pinyin": "nóng",
+    "options": [
+     "ノウ",
+     "ノン",
+     "ノク",
+     "ノツ"
+    ],
+    "word": "農業",
+    "wordReading": "のうぎょう"
+   },
+   {
+    "char": "氷",
+    "traditional": "冰",
+    "zhuyin": "ㄅㄧㄥ",
+    "pinyin": "bīng",
+    "options": [
+     "ヒョウ",
+     "ヒョン",
+     "ヒョク",
+     "ヒョツ"
+    ],
+    "word": "氷山",
+    "wordReading": "ひょうざん"
+   },
+   {
+    "char": "平",
+    "zhuyin": "ㄆㄧㄥˊ",
+    "pinyin": "píng",
+    "options": [
+     "ヘイ",
+     "ヘン",
+     "ヘク",
+     "ヘツ"
+    ],
+    "word": "平和",
+    "wordReading": "へいわ"
+   },
+   {
+    "char": "放",
+    "zhuyin": "ㄈㄤˋ",
+    "pinyin": "fàng",
+    "options": [
+     "ホウ",
+     "ホン",
+     "ホク",
+     "ホツ"
+    ],
+    "word": "放送",
+    "wordReading": "ほうそう"
+   },
+   {
+    "char": "命",
+    "zhuyin": "ㄇㄧㄥˋ",
+    "pinyin": "mìng",
+    "options": [
+     "メイ",
+     "メン",
+     "メク",
+     "メツ"
+    ],
+    "word": "命令",
+    "wordReading": "めいれい"
+   },
+   {
+    "char": "鳴",
+    "zhuyin": "ㄇㄧㄥˊ",
+    "pinyin": "míng",
+    "options": [
+     "メイ",
+     "メン",
+     "メク",
+     "メツ"
+    ],
+    "word": "悲鳴",
+    "wordReading": "ひめい"
+   },
+   {
+    "char": "様",
+    "traditional": "樣",
+    "zhuyin": "ㄧㄤˋ",
+    "pinyin": "yàng",
+    "options": [
+     "ヨウ",
+     "ヨン",
+     "ヨ",
+     "ヨク"
+    ],
+    "word": "様子",
+    "wordReading": "ようす"
+   },
+   {
+    "char": "羊",
+    "zhuyin": "ㄧㄤˊ",
+    "pinyin": "yáng",
+    "options": [
+     "ヨウ",
+     "ヨン",
+     "ヨ",
+     "ヨク"
+    ],
+    "word": "羊毛",
+    "wordReading": "ようもう"
+   },
+   {
+    "char": "陽",
+    "zhuyin": "ㄧㄤˊ",
+    "pinyin": "yáng",
+    "options": [
+     "ヨウ",
+     "ヨン",
+     "ヨ",
+     "ヨク"
+    ],
+    "word": "太陽",
+    "wordReading": "たいよう"
+   },
+   {
+    "char": "両",
+    "traditional": "兩",
+    "zhuyin": "ㄌㄧㄤˇ",
+    "pinyin": "liǎng",
+    "options": [
+     "リョウ",
+     "リョン",
+     "リョク",
+     "リョ"
+    ],
+    "word": "両親",
+    "wordReading": "りょうしん"
+   }
+  ]
+ }
+]

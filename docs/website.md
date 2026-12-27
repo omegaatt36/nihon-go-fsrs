@@ -2,13 +2,16 @@
 
 The website at <https://omegaatt36.github.io/nihon-go-fsrs/>, in English and
 [Traditional Chinese](https://omegaatt36.github.io/nihon-go-fsrs/zh-TW/), has an
-introduction page and the user documentation. It is built from `site/` and `docs/`
+introduction page, a round of a drill to try without installing anything, and the
+user documentation. It is built from `site/` and `docs/`
 with no packages.
 
 | File | What it holds |
 |---|---|
 | `docs/*.md`, `docs/zh-TW/*.md` | The text of the documentation. [Translation](translation.md#documentation) says how the two languages stay in step. |
 | `site/page.html` | The introduction page, shared by both languages |
+| `site/trial.html`, `trial.js` | The round to try, at `/try/` |
+| `site/trial.json` | Its rules, kanji and options, written by `task site-trial` from the app's on'yomi drill. A Go test fails when it is behind. |
 | `site/docs.html`, `side.html` | The frame of a documentation page and its menu |
 | `site/head.html`, `header.html`, `footer.html` | What every page shares |
 | `site/locales/*.json` | Every string, one file per language. Values may hold inline HTML. |
@@ -21,6 +24,7 @@ with no packages.
 ```sh
 task site              # build into tmp/site; fails on a missing string, a broken link or
                        # a Chinese section that is behind the English
+task site-trial        # rewrite site/trial.json after the on'yomi rules or kanji change
 task site-acceptance   # open it in headless Chrome and save screenshots
 python3 -m http.server --directory tmp/site 8000
 ```
@@ -33,6 +37,7 @@ python3 -m http.server --directory tmp/site 8000
 - Every animation starts from the finished page. With reduced motion, or with
   scripts off, everything is visible and nothing moves.
 - The page loads nothing from another host, and the build fails if it would.
+- The round to try runs in the page alone: it keeps no answers and sends none.
 - Example sentences are written for the page. Textbook text, other people's
   decks and audio do not belong here, in screenshots either.
 

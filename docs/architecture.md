@@ -65,6 +65,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
+| `cmd/gen-site-trial` | Write the website's trial round from the on'yomi drill |
 | `cmd/check-reading` | Check reading feeds without storing articles |
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
