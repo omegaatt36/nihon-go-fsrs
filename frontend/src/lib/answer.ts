@@ -2,21 +2,15 @@ import type { Kind, Question } from './models.ts';
 import type { Miss } from './session.ts';
 import { canType, isListening, type Settings } from './settings.ts';
 
-// The server is stateless between question and answer: the form names the item
-// and how it was asked, and the server grades against its own catalog.
-/** `retry` marks an in-round retry, which the server grades but does not schedule. */
 export function answerBody(kind: Kind, q: Question, picked: string, typed: boolean, retry = false, requestID = ''): URLSearchParams {
   const body = new URLSearchParams({ kind, key: missOf(kind, q).key, picked, set: q.Set ?? '', input: typed ? 'type' : 'choice' });
   if (q.Direction) body.set('direction', q.Direction);
   if (kind === 'kanji' && q.Direction === 'read' && q.Answer) body.set('expected', q.Answer);
-  // The key is the rule, which has many kanji.
   if (kind === 'onyomi') body.set('char', q.Prompt);
   if (q.Mode) body.set('mode', q.Mode);
   if (q.Form) body.set('form', q.Form);
   if (q.StemOnly) body.set('stem', '1');
   if (q.Sentence) body.set('prefix', q.Sentence.Prefix);
-  // Several grammar sentences can share an empty prefix, or the whole blanked frame
-  // (これは何ですか。, それは何ですか。), so the grammar drill names the rest and the translation too.
   if (kind === 'grammar' && q.Sentence) {
     body.set('suffix', q.Sentence.Suffix);
     if (q.Sentence.Translation) body.set('zh', q.Sentence.Translation);
@@ -28,7 +22,6 @@ export function answerBody(kind: Kind, q: Question, picked: string, typed: boole
   return body;
 }
 
-/** Identifies the item a question was about, so a miss can be retried and listed in the summary. */
 export function missOf(kind: Kind, q: Question): Miss {
   const key = q.ItemKey || q.Hiragana || q.Sentence?.Key || (q.Word ? `${q.Word.Kanji}\t${q.Word.Kana}` : '');
   let direction = q.Direction || q.Form || (kind === 'particle' || kind === 'cloze' || kind === 'grammar' ? 'fill' : kind === 'counter' ? 'read' : '');
@@ -36,7 +29,6 @@ export function missOf(kind: Kind, q: Question): Miss {
   return { kind, key, direction };
 }
 
-/** A quiz URL that serves exactly the missed item again. */
 export function retryHref(miss: Miss, settings: Settings): string {
   const params = new URLSearchParams({ kind: miss.kind, focus: miss.key, set: 'all' });
   if (miss.kind === 'kana') {

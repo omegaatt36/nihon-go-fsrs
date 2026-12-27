@@ -29,7 +29,6 @@ func TestHeadwordRuby(t *testing.T) {
 	}
 }
 
-// The frontend translates a paradigm's rows by their key.
 func TestFormRowsNameTheirForm(t *testing.T) {
 	tests := []struct {
 		name  string

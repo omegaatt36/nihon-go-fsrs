@@ -5,29 +5,15 @@ import (
 	"fmt"
 )
 
-// TutorInstructions are the system instructions the AI features send for
-// one learner language. They hold everything that names the target language
-// or its writing, so a deployment for another language supplies its own.
 type TutorInstructions struct {
-	// Explain explains a missed drill answer.
-	Explain string
-	// Mnemonic writes a memory aid and examples for one word.
-	Mnemonic string
-	// ReadingTutor answers a question about a sentence in a reading.
+	Explain      string
+	Mnemonic     string
 	ReadingTutor string
-	// LiveCoach opens the Live coach's instruction; the server appends the
-	// learner's study log for the day.
-	LiveCoach string
-	// LiveMission opens a Live role-play mission for a scene; the server
-	// appends the study data.
-	LiveMission func(RolePlayScenario) string
-	// LiveReview grades a recorded Live conversation.
-	LiveReview string
-	// RolePlay plays the partner in a written role-play scene.
-	RolePlay string
-	// Story writes a short text from the words the learner knows. Optional: an
-	// app without it offers no such texts.
-	Story string
+	LiveCoach    string
+	LiveMission  func(RolePlayScenario) string
+	LiveReview   string
+	RolePlay     string
+	Story        string
 }
 
 func (t TutorInstructions) validate() error {
@@ -54,8 +40,6 @@ func (t TutorInstructions) validate() error {
 	return nil
 }
 
-// TutorFor returns the instructions for a learner language, or those of the
-// default learner language when the deployment offers no such language.
 func (l StudyLanguage) TutorFor(learner string) TutorInstructions {
 	if t, ok := l.Tutor[learner]; ok {
 		return t

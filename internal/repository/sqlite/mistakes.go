@@ -12,14 +12,10 @@ import (
 var _ domain.MistakeStore = (*Store)(nil)
 
 const (
-	// mistakeRetention is how long a wrong answer is kept for the coach.
 	mistakeRetention = 90 * 24 * time.Hour
-	// maxMistakesRead caps one read, newest first.
-	maxMistakesRead = 500
+	maxMistakesRead  = 500
 )
 
-// SaveMistake records m, ignoring a request ID saved before, and drops the
-// learner's mistakes older than mistakeRetention.
 func (s *Store) SaveMistake(ctx context.Context, userID int64, requestID string, m domain.MistakeRecord) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

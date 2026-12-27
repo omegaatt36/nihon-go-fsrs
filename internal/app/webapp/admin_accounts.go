@@ -12,25 +12,19 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
-// adminEventLimit is how many past decisions the admin page shows.
 const adminEventLimit = 20
 
 type adminRequestView struct {
-	ID    int64
-	Email string
-	// EmailVerified is false when the provider does not vouch for Email.
+	ID            int64
+	Email         string
 	EmailVerified bool
 	RequestedAt   time.Time
 }
 
-// adminAccountView spells account IDs as text, which JavaScript cannot round.
 type adminAccountView struct {
-	ID string
-	// Labels are the email addresses of the linked outside sign-ins.
-	Labels []string
-	Admin  bool
-	// Listed says the server's settings let the account in, rather than an
-	// approved request.
+	ID         string
+	Labels     []string
+	Admin      bool
 	Listed     bool
 	Suspended  bool
 	AI         bool
@@ -46,9 +40,6 @@ type adminEventView struct {
 	Label  string
 }
 
-// handleAdminAccess answers a join request (action=approve or decline, with
-// id) or changes an account (every other action, with user_id), then shows the
-// admin page again.
 func (h *Handler) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := h.requireAdmin(w, r)
 	if !ok {
@@ -111,8 +102,6 @@ func (h *Handler) accessChange(action domain.AccessAction) (change func(ctx cont
 	}
 }
 
-// suspendAccount also voids the authorization codes an AI app has not traded
-// for a token yet, which are only in memory.
 func (h *Handler) suspendAccount(ctx context.Context, adminID, userID int64) error {
 	if err := h.access.Suspend(ctx, adminID, userID); err != nil {
 		return err
@@ -123,7 +112,6 @@ func (h *Handler) suspendAccount(ctx context.Context, adminID, userID int64) err
 	return nil
 }
 
-// loadAdminAccess fills in who may use the server and who asks to.
 func (h *Handler) loadAdminAccess(ctx context.Context, view *adminView) error {
 	view.RequestsOpen = h.access.RequestsOpen()
 	pending, err := h.access.Pending(ctx)
@@ -147,7 +135,6 @@ func (h *Handler) loadAdminAccess(ctx context.Context, view *adminView) error {
 			return err
 		}
 		if account.Devices = len(sessions); account.Devices > 0 {
-			// Sessions come with the last used first.
 			account.LastUsedAt = &sessions[0].LastUsedAt
 		}
 		if h.identities != nil {

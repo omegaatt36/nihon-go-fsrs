@@ -22,66 +22,46 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
-// Handler implements the Mini App HTTP routes.
 type Handler struct {
-	explainTickets *webpart.Sealer
-	scheduler      *practice.Scheduler
-	botToken       string
-	access         *access.Service
-	adminID        int64
-	devMode        bool
-	sessions       *SessionStore
-	cookieName     string
-	otp            *otp.Store
-	botSignIn      bool
-	external       *ExternalSignIn
-	identities     IdentityRepository
-	localUserID    int64
-	audio          *audioHandler
-	adminStatus    AdminReminderStatusSource
-	adminTrigger   AdminReminderTrigger
-	// reminderSettings persists per-user reminder preferences; nil disables
-	// saving (GET still renders the defaults).
-	reminderSettings domain.ReminderSettingsStore
-	push             PushNotifier
-	// preferences stores the browser-owned drill settings and study prefs;
-	// nil keeps the frontend local-only and the due queue on choice answers.
-	preferences domain.LearnerPreferencesStore
-	// live is nil unless a Gemini API key is configured; the route then stays unregistered.
-	ai           *ai.Service
-	digester     *practice.Digester
-	liveSessions domain.LiveSessionStore
-	liveReviews  domain.LiveReviewStore
-	missions     MissionHistory
-	courses      course.Store
-	corrections  domain.CorrectionStore
-	// cardSuggestions keeps the cards AI assistants suggest; nil unless
-	// corrections is set too, as an added suggestion becomes a correction.
-	cardSuggestions domain.CardSuggestionStore
-	lessonChecks    domain.LessonCheckStore
-	milestones      domain.MilestoneStore
-	// mistakes keeps recent wrong answers for the mistake coach; nil turns
-	// the coach off.
-	mistakes domain.MistakeStore
-	// accessTokens is nil unless AI assistants may read progress; the agents
-	// page stays unregistered then.
-	accessTokens *accesstoken.Service
-	// mcp serves progress to AI assistants at /mcp; nil while accessTokens is.
-	mcp http.Handler
-	// oauth lets AI apps sign in for the learner; nil unless a public URL
-	// is configured with the MCP endpoint.
-	oauth   *oauthServer
-	catalog *domain.Catalog
-	// language is what this deployment teaches; the bootstrap response
-	// carries it to the web app.
-	language domain.StudyLanguage
-	// drills, drillKinds and drillViews — see drillOffer.
-	drills     map[study.ItemKind]webpart.Drill
-	drillKinds []study.ItemKind
-	drillViews []offeredDrillView
-	// words is how the learners' course words are practised; see drillOffer.
-	words progress.CourseWords
-	// packFiles and packAttribution feed the about page.
+	explainTickets       *webpart.Sealer
+	scheduler            *practice.Scheduler
+	botToken             string
+	access               *access.Service
+	adminID              int64
+	devMode              bool
+	sessions             *SessionStore
+	cookieName           string
+	otp                  *otp.Store
+	botSignIn            bool
+	external             *ExternalSignIn
+	identities           IdentityRepository
+	localUserID          int64
+	audio                *audioHandler
+	adminStatus          AdminReminderStatusSource
+	adminTrigger         AdminReminderTrigger
+	reminderSettings     domain.ReminderSettingsStore
+	push                 PushNotifier
+	preferences          domain.LearnerPreferencesStore
+	ai                   *ai.Service
+	digester             *practice.Digester
+	liveSessions         domain.LiveSessionStore
+	liveReviews          domain.LiveReviewStore
+	missions             MissionHistory
+	courses              course.Store
+	corrections          domain.CorrectionStore
+	cardSuggestions      domain.CardSuggestionStore
+	lessonChecks         domain.LessonCheckStore
+	milestones           domain.MilestoneStore
+	mistakes             domain.MistakeStore
+	accessTokens         *accesstoken.Service
+	mcp                  http.Handler
+	oauth                *oauthServer
+	catalog              *domain.Catalog
+	language             domain.StudyLanguage
+	drills               map[study.ItemKind]webpart.Drill
+	drillKinds           []study.ItemKind
+	drillViews           []offeredDrillView
+	words                progress.CourseWords
 	packFiles            []string
 	packAttribution      string
 	audioPackFiles       []string
@@ -93,11 +73,7 @@ type Handler struct {
 	joinLimit  *ratelimit.Limiter
 	proxies    Proxies
 
-	// wordLevels holds the word list's keys by JLPT level, for the pages that
-	// count progress through one; empty without a word list.
 	wordLevels map[domain.WordSet][]string
-	// pages and the fields below are the study language's own; see
-	// webpart.Parts.
 	pages      []webpart.Page
 	dictionary webpart.Dictionary
 	credits    []webpart.Credit
@@ -106,117 +82,53 @@ type Handler struct {
 	readable   func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
 }
 
-// Params wires the Handler dependencies. Sessions and at least one drill are
-// required, which newHandler validates.
 type Params struct {
-	Metrics   *observability.Metrics
-	Scheduler *practice.Scheduler
-	BotToken  string
-	Allowlist *Allowlist
-	// Access adds the admin's decisions about accounts and the requests to join
-	// to Allowlist, which it was built from; nil leaves Allowlist alone to say
-	// who gets in.
-	Access   *access.Service
-	DevMode  bool
-	AudioDir string
-	// The caller owns injected sessions. Start creates its own store from SessionRepo when Sessions is nil.
-	Sessions    *SessionStore
-	SessionRepo SessionRepository
-	// Browsers share cookies across ports on the same host.
-	SessionCookieName string
-	// Proxies says where rate limits and the security log take the client's
-	// address from.
-	Proxies Proxies
-	// External signs learners in with an OpenID Connect provider; nil turns
-	// it off. Identities keeps which learner linked which sign-in there.
-	External   *ExternalSignIn
-	Identities IdentityRepository
-	// OTP signs learners in with one-time codes; nil turns codes off.
-	OTP *otp.Store
-	// BotSignIn says the Telegram bot hands out codes too, so the sign-in page
-	// mentions its command.
-	BotSignIn bool
-	// LocalUserID signs every visitor into this account with one tap; 0 turns
-	// it off. Anyone who can reach the server gets in, so pair it with a
-	// localhost-only listen address or a sign-in in front of the app.
-	LocalUserID int64
-	AdminUserID int64
-	// AdminReminder status/trigger are optional; nil disables that side of the
-	// admin page (e.g. reminders off while the feature flag is set).
+	Metrics              *observability.Metrics
+	Scheduler            *practice.Scheduler
+	BotToken             string
+	Allowlist            *Allowlist
+	Access               *access.Service
+	DevMode              bool
+	AudioDir             string
+	Sessions             *SessionStore
+	SessionRepo          SessionRepository
+	SessionCookieName    string
+	Proxies              Proxies
+	External             *ExternalSignIn
+	Identities           IdentityRepository
+	OTP                  *otp.Store
+	BotSignIn            bool
+	LocalUserID          int64
+	AdminUserID          int64
 	AdminReminderStatus  AdminReminderStatusSource
 	AdminReminderTrigger AdminReminderTrigger
-	// ReminderSettings persists per-user reminder preferences; nil disables the settings page.
-	ReminderSettings domain.ReminderSettingsStore
-	// Push offers reminders as browser notifications; nil turns them off.
-	Push PushNotifier
-	// LearnerPreferences persists drill settings and study prefs so they
-	// survive a device change; nil keeps them in browser storage only.
-	LearnerPreferences domain.LearnerPreferencesStore
-	// LiveSessions records Live conversations for prompt tuning; nil records nothing.
-	LiveSessions domain.LiveSessionStore
-	// MissionHistory tells today's plan whether a speaking mission was
-	// practiced; nil leaves the mission step off the plan.
-	MissionHistory MissionHistory
-	// LiveReviews lets a Live conversation's vocabulary answers be written to
-	// the schedule after the learner confirms them; nil turns that off.
-	LiveReviews domain.LiveReviewStore
-	// Courses stores learner-imported textbooks; nil turns the feature off.
-	Courses course.Store
-	// Corrections keeps the role-play corrections learners save for the
-	// sentence drill; nil keeps none.
-	Corrections domain.CorrectionStore
-	// CardSuggestions keeps the sentence cards AI assistants suggest until
-	// the learner adds or dismisses them; nil, or nil Corrections, lets no
-	// assistant suggest cards.
-	CardSuggestions domain.CardSuggestionStore
-	// LessonChecks keeps each learner's best end-of-lesson check; nil turns
-	// the check off.
-	LessonChecks domain.LessonCheckStore
-	// Mistakes keeps learners' recent wrong answers, which the mistakes
-	// notebook groups into recurring mistakes; nil turns that off.
-	Mistakes domain.MistakeStore
-	// Milestones keeps the milestones learners reach; nil turns them off.
-	Milestones domain.MilestoneStore
-	// Language is what this deployment teaches; nil means domain.Japanese.
-	// A language that is given must be complete, so a partial one is an
-	// error rather than a quiet fallback to Japanese.
-	Language *domain.StudyLanguage
-	// LanguageParts builds what only this study language has, such as
-	// japanese.Parts; nil builds nothing. The web app itself asks the drills
-	// that need only the learner's courses, such as domain.ItemSentence.
-	LanguageParts func(webpart.Host) webpart.Parts
-	// Drills are the drill kinds this server offers, in the order the pages
-	// list them.
-	Drills []study.ItemKind
-	// ChoiceDrills are drills the app brings itself, listed after Drills.
-	ChoiceDrills []practice.ChoiceDrill
-	// Catalog supplies vocabulary, cloze sentences, kana audio mapping, and
-	// textbook grammar rules. Nil defaults to domain.DefaultCatalog().
-	Catalog *domain.Catalog
-	// DataPackFiles and DataPackAttribution describe the loaded data pack for
-	// the about page; both are empty when the app runs on built-in content.
-	DataPackFiles       []string
-	DataPackAttribution string
-	// AudioPackFiles, AudioPackAttribution, and AudioPackClips describe the
-	// loaded audio-manifest pack for the about page.
+	ReminderSettings     domain.ReminderSettingsStore
+	Push                 PushNotifier
+	LearnerPreferences   domain.LearnerPreferencesStore
+	LiveSessions         domain.LiveSessionStore
+	MissionHistory       MissionHistory
+	LiveReviews          domain.LiveReviewStore
+	Courses              course.Store
+	Corrections          domain.CorrectionStore
+	CardSuggestions      domain.CardSuggestionStore
+	LessonChecks         domain.LessonCheckStore
+	Mistakes             domain.MistakeStore
+	Milestones           domain.MilestoneStore
+	Language             *domain.StudyLanguage
+	LanguageParts        func(webpart.Host) webpart.Parts
+	Drills               []study.ItemKind
+	ChoiceDrills         []practice.ChoiceDrill
+	Catalog              *domain.Catalog
+	DataPackFiles        []string
+	DataPackAttribution  string
 	AudioPackFiles       []string
 	AudioPackAttribution string
 	AudioPackClips       int
-	// AI runs the AI features; nil turns all of them off.
-	AI *ai.Service
-	// AccessTokens lets learners issue tokens that AI assistants read their
-	// progress with; nil turns that off.
-	AccessTokens *accesstoken.Service
-	// OAuth lets AI apps such as Claude and ChatGPT sign in to read progress;
-	// nil leaves personal tokens as the only way in. It needs AccessTokens
-	// and PublicURL.
-	OAuth *oauth.Service
-	// PublicURL is the address learners and AI apps reach the server at,
-	// such as https://nihongo.example.com; OAuth needs it.
-	PublicURL string
-	// OAuthClientHosts are the hosts whose client metadata documents may sign
-	// in; empty uses DefaultOAuthClientHosts, and "*" allows any.
-	OAuthClientHosts []string
+	AI                   *ai.Service
+	AccessTokens         *accesstoken.Service
+	OAuth                *oauth.Service
+	PublicURL            string
+	OAuthClientHosts     []string
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -337,8 +249,6 @@ func newHandler(p Params) (*Handler, error) {
 	return h, nil
 }
 
-// router is the part of http.ServeMux that routes are registered on, so a test
-// can list them all.
 type router interface {
 	Handle(pattern string, handler http.Handler)
 	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
@@ -356,10 +266,6 @@ func (h *Handler) registerRoutes(mux router) {
 	serveFrontendAssets(mux)
 }
 
-// serveAudio serves clips from NIHONGO_AUDIO_DIR. When ALLOWED_USER_IDS
-// restricts who may sign in, the clips need the session of an account that may
-// play them, so a deployment's audio is not open to anyone who guesses a path.
-// An open deployment keeps serving them without one.
 func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {
 	if h.access.Unrestricted() {
 		h.audio.ServeHTTP(w, r)

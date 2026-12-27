@@ -10,9 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// A feature whose store or service is missing turns itself off without a word,
-// so one forgotten in Setup would ship switched off with every other test
-// passing. A new field of webapp.Params or japanese.Options is either set by Setup or listed here.
 func TestSetupWiresEveryFeature(t *testing.T) {
 	const (
 		byBinary = "each binary sets it, or only the bot has it"
@@ -43,8 +40,6 @@ func TestSetupWiresEveryFeature(t *testing.T) {
 	checkWired(t, japaneseOptions(&datapack.Loaded{}, practice.BuildQuizzes(domain.DefaultCatalog()), setup.Store), map[string]string{"ReadingSources": byPack})
 }
 
-// checkWired fails for each empty field of params that unset does not list,
-// and for each it lists wrongly.
 func checkWired(t *testing.T, params any, unset map[string]string) {
 	t.Helper()
 	v := reflect.ValueOf(params)

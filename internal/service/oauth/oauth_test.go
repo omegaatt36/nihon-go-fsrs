@@ -13,7 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
-// fakeGrants keeps grants in memory, keyed by refresh hash.
 type fakeGrants struct {
 	byHash map[string]domain.OAuthGrant
 }
@@ -78,7 +77,6 @@ func (f *fakeGrants) PurgeOAuthGrants(_ context.Context, now time.Time) error {
 	return nil
 }
 
-// fakeTokens hands out numbered access tokens and remembers live ones.
 type fakeTokens struct {
 	n    int
 	live map[string]accesstoken.IssueRequest

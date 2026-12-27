@@ -12,27 +12,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// choiceQuizView asks a question of a drill the app brought. Every such drill
-// shares this view, so Kind says which one it is.
 type choiceQuizView struct {
-	Kind      study.ItemKind
-	Direction string
-	Prompt    string
-	Answer    string
-	Options   []string
-	ItemKey   string
-	NextHref  string
-	// PromptAudio marks a listening question: Speech is read aloud and Prompt
-	// waits for the result.
-	PromptAudio bool
-	Speech      string
-	// Typable — see lessonWordQuizView.Typable.
-	Typable bool
-	// FromDueQueue — see quizView.FromDueQueue.
+	Kind         study.ItemKind
+	Direction    string
+	Prompt       string
+	Answer       string
+	Options      []string
+	ItemKey      string
+	NextHref     string
+	PromptAudio  bool
+	Speech       string
+	Typable      bool
 	FromDueQueue bool
-	// First and Reading — see lessonWordQuizView.First.
-	First   bool
-	Reading string
+	First        bool
+	Reading      string
 }
 
 type choiceAnswerView struct {
@@ -47,7 +40,6 @@ type choiceAnswerView struct {
 	NextHref  string
 }
 
-// choiceQuiz serves one practice.ChoiceDrill.
 type choiceQuiz struct {
 	practice.ChoiceDrill
 	h     *Handler
@@ -55,8 +47,6 @@ type choiceQuiz struct {
 	keys  []string
 }
 
-// choiceDrill makes the drill d describes one the pages, the review queue and
-// the retry links can use like the built-in ones.
 func (h *Handler) choiceDrill(d practice.ChoiceDrill) webpart.Drill {
 	q := choiceQuiz{ChoiceDrill: d, h: h, items: make(map[string]practice.ChoiceItem, len(d.Items))}
 	for _, item := range d.Items {
@@ -94,12 +84,10 @@ func (h *Handler) choiceDrill(d practice.ChoiceDrill) webpart.Drill {
 	}
 }
 
-// href starts a round in the direction a quiz URL gave.
 func (q choiceQuiz) href(direction string) string {
 	return "/ui/quiz?kind=" + url.QueryEscape(string(q.Kind)) + mixedQuery(direction)
 }
 
-// focus asks for one item in the direction of its card.
 func (q choiceQuiz) focus(key, direction string) []drillAsk[practice.ChoiceItem] {
 	if direction != practice.ChoiceListening || !q.Listens() {
 		direction = practice.ChoicePick

@@ -14,8 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// importSampleCourse imports the sample textbook course with grammar notes and
-// sets the learner at lesson 3.
 func importSampleCourse(t *testing.T, h *Handler) string {
 	t.Helper()
 	got := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {testutil.SampleCourseJSON()}}))
@@ -27,9 +25,6 @@ func importSampleCourse(t *testing.T, h *Handler) string {
 	return id
 }
 
-// Lesson 2 has それは何ですか。 and then あれは何ですか。, both 那是什麼？,
-// which blank to one frame. The drill asks only the first, takes either blank
-// for it, and grades a wrong pick against the first, the one it asked.
 func TestGrammarAnswerSharedFrame(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	importSampleCourse(t, h)
@@ -103,7 +98,6 @@ func TestGrammarQuizFollowsTheReachedLesson(t *testing.T) {
 			t.Fatalf("asked lesson %d past the reached lesson 2", q.Lesson)
 		}
 	}
-	// Focus reaches past the current lesson, so review links keep working.
 	q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&focus=sample-03-koko", nil)).Data
 	if q.ItemKey != "sample-03-koko" {
 		t.Errorf("focus question = %+v", q)

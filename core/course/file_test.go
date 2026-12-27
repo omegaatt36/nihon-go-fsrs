@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The structure checks are the same for every language; only the lesson
-// rules passed in decide which conjugation forms a file may name.
 func TestParseSeparatesLanguageRules(t *testing.T) {
 	const file = `{"book":"Starter English","lesson":1,"words":[{"ja":"apple","kana":"ˈæp.əl","zh":"蘋果"}],"examples":[{"ja":"I eat an apple.","zh":"我吃一顆蘋果。"}],"verb_forms":["past"]}`
 

@@ -64,7 +64,6 @@ func TestApproveJoinRequestSettlesItOnce(t *testing.T) {
 	if a, ok, err := s.AccountAccess(t.Context(), 100); err != nil || !ok || a != (domain.AccountAccess{UserID: 100, ApprovedAt: now}) {
 		t.Errorf("account = %+v, %v, %v", a, ok, err)
 	}
-	// The visitor's sign-in was linked to an account while the request waited.
 	if _, err := s.LinkIdentity(t.Context(), domain.Identity{UserID: 7, Issuer: "https://id.example", Subject: "b", LinkedAt: now}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +73,6 @@ func TestApproveJoinRequestSettlesItOnce(t *testing.T) {
 	if _, ok, _ := s.AccountAccess(t.Context(), 102); ok {
 		t.Error("approval left an account nobody can sign in to")
 	}
-	// An ID that is somehow taken must not be handed to a stranger.
 	putRequest(t, s, "c", now)
 	if ok, err := s.ApproveJoinRequest(t.Context(), 3, domain.AccessEvent{At: now, UserID: 100}); err == nil || ok {
 		t.Errorf("approving into a taken account = %v, %v, want an error", ok, err)

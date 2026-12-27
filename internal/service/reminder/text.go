@@ -9,25 +9,14 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// messages holds every string a reminder is made of, in one locale.
 type messages struct {
-	OpenButton string
-	// Reminder lines each take the number of due drill reviews as their only
-	// %d verb. The day picks one, so a daily message does not read the same
-	// every time.
-	Reminder [4]string
-	// ShadowReminder lines each take the number of due shadowing sentences as
-	// their only %d verb.
+	OpenButton     string
+	Reminder       [4]string
 	ShadowReminder [2]string
-	// WeekSoFar takes this week's active days as its only %d verb.
-	WeekSoFar string
-	// WeekOneMore says one more day reaches this week's goal; it has no verb.
-	WeekOneMore string
-	// WeekReached takes this week's active days as its only %d verb.
-	WeekReached string
-	// WeekRun takes this week's active days and the weeks in a row that
-	// reached the goal, in that order.
-	WeekRun string
+	WeekSoFar      string
+	WeekOneMore    string
+	WeekReached    string
+	WeekRun        string
 }
 
 var texts = map[string]messages{
@@ -67,7 +56,6 @@ var texts = map[string]messages{
 	},
 }
 
-// textFor returns the strings for tag, or for fallback when tag is not supported.
 func textFor(tag, fallback string) messages {
 	if locale, ok := domain.ResolveLocale(tag); ok {
 		return texts[locale]
@@ -78,33 +66,19 @@ func textFor(tag, fallback string) messages {
 	return texts[domain.LocaleEN]
 }
 
-// storedPrefs is what a reminder needs from the preferences a learner
-// saved in the app.
 type storedPrefs struct {
-	// Locale is "" when the learner left the language on automatic.
-	Locale string
-	// ReviewOff holds the drills left out of Home's review.
-	ReviewOff map[study.ItemKind]bool
-	// ReviewOnly holds the only drills in that review, as v0.1.18 and earlier
-	// saved it; nil means every drill that ReviewOff does not hold.
+	Locale     string
+	ReviewOff  map[study.ItemKind]bool
 	ReviewOnly map[study.ItemKind]bool
 }
 
-// reviews reports whether Home's review draws from kind.
 func (p storedPrefs) reviews(kind study.ItemKind) bool {
 	return !p.ReviewOff[kind] && (p.ReviewOnly == nil || p.ReviewOnly[kind])
 }
 
-// originalReviewKinds are the drills that existed before the adjective drill.
-// The app reads a stored review list that holds all of them as "every
-// drill", so a drill added later joins it (storedReviewOff in
-// frontend/src/lib/settings.ts).
 var originalReviewKinds = []study.ItemKind{domain.ItemKana, domain.ItemVocab, domain.ItemVerb, domain.ItemParticle, domain.ItemCloze}
 
-// readPrefs reads a learner's saved preferences; a learner who never saved
-// any, or whose saved preferences cannot be read, gets the defaults. Which
-// drills it leaves out must match storedReviewOff in
-// frontend/src/lib/settings.ts, or the reminder counts differ from Home's.
+// why: which drills are left out must match storedReviewOff in frontend/src/lib/settings.ts, or reminder counts differ from Home's
 func readPrefs(ctx context.Context, store domain.LearnerPreferencesStore, userID int64) storedPrefs {
 	if store == nil {
 		return storedPrefs{}

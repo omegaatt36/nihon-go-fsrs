@@ -12,18 +12,16 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// ClozeQuizView is the cloze quiz question.
 type ClozeQuizView struct {
-	Set      domain.WordSet
-	Input    webpart.InputMode
-	Prompt   string
-	Answer   string
-	Options  []string
-	Sentence domain.ClozeSentence
-	Word     domain.Word
-	Accepted []string
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Set          domain.WordSet
+	Input        webpart.InputMode
+	Prompt       string
+	Answer       string
+	Options      []string
+	Sentence     domain.ClozeSentence
+	Word         domain.Word
+	Accepted     []string
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -73,21 +71,18 @@ func clozeNextHref(set domain.WordSet, inputs ...webpart.InputMode) string {
 }
 
 type ClozeAnswerView struct {
-	Set      domain.WordSet
-	Correct  bool
-	Picked   string
-	Answer   string
-	Sentence domain.ClozeSentence
-	Word     domain.Word
-	// AnswerRuby is the blanked headword split with its reading when the
-	// blank was written in kanji.
+	Set        domain.WordSet
+	Correct    bool
+	Picked     string
+	Answer     string
+	Sentence   domain.ClozeSentence
+	Word       domain.Word
 	AnswerRuby []domain.RubySegment
 	Audio      string
 	Speech     string
 	NextHref   string
 }
 
-// answer scores the picked or typed answer against the catalog sentence the form names.
 func (d clozeDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -129,7 +124,6 @@ func (d clozeDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-// clozeDrill is the cloze drill over the loaded catalog.
 type clozeDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.ClozeQuiz]

@@ -91,7 +91,6 @@ func TestRequireAdminRejectsMissingSession(t *testing.T) {
 	}
 }
 
-// Unrestricted mode never grants admin; only an exact positive-ID match does.
 func TestRequireAdminUnrestrictedDoesNotGrantAnyone(t *testing.T) {
 	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
 
@@ -109,8 +108,6 @@ func TestRequireAdminUnrestrictedDoesNotGrantAnyone(t *testing.T) {
 	}
 }
 
-// Pin: an explicit admin ID match governs admission even in unrestricted
-// mode; unrestricted mode only denies implicit grants.
 func TestRequireAdminUnrestrictedStillAdmitsExactAdminMatch(t *testing.T) {
 	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)
 
@@ -168,8 +165,6 @@ func TestParseAdminUserID(t *testing.T) {
 }
 
 func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
-	// The warn itself is a log side effect; this test pins that construction
-	// succeeds and the handler stores the combination correctly.
 	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
 		Allowlist:   NewAllowlist(""),
 		AdminUserID: 42,
@@ -186,8 +181,6 @@ func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
 	}
 }
 
-// A signed credential only buys a session at sign-in. It must open nothing by
-// itself, or every page would need its own copy of the sign-in checks.
 func TestInitDataAloneOpensNothing(t *testing.T) {
 	const botToken = "test-bot-token"
 	h := newAdminTestHandler(t, 777, NewAllowlist(""), false)

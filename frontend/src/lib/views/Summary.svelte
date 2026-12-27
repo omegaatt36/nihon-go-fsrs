@@ -9,7 +9,6 @@
 
   let { data }: { data: SummaryData } = $props();
 
-  // A round from today's plan ends by pointing at the plan's next step rather than another round of the same.
   let today = $state.raw<HomeData | undefined>();
   $effect(() => {
     if (!app.fromPlan) return;
@@ -22,7 +21,6 @@
 
   const previewLimit = 3;
   const gains = $derived(data.Gains && (data.Gains.Met || data.Gains.Learned) ? data.Gains : undefined);
-  // The focus the learner studies on Home, or the first focus the round moved on.
   const trackGain = $derived(gains?.Tracks?.find((t) => t.ID === app.homeTrack) ?? (app.homeTrack ? undefined : gains?.Tracks?.[0]));
   const trackGainLabel = $derived.by(() => {
     const g = trackGain;
@@ -31,11 +29,9 @@
     if (g.Level) return app.t('summary.gains.level', { ...counts, level: g.Level });
     return g.Volume ? app.t('summary.gains.volumeLesson', { ...counts, volume: g.Volume, lesson: g.Lesson ?? 0 }) : app.t('summary.gains.lesson', { ...counts, lesson: g.Lesson ?? 0 });
   });
-  // A short session reports each of its steps; a step it did not reach waits in today's plan.
   const steps = $derived(app.sessionSteps);
   const percent = $derived(data.Total ? Math.round((data.Correct / data.Total) * 100) : 0);
   const check = $derived(data.Check);
-  /** Names the lesson a passed check leads to, as Home does. */
   const nextLabel = $derived.by(() => {
     const next = check?.Next;
     if (!check || !next) return '';

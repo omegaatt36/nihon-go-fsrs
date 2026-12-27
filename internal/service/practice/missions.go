@@ -9,7 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// The original expressions are examples for a scene, never answers to grade.
 var missionTopics = map[string]struct{ words, pattern string }{
 	"cafe":              {"コーヒー お茶 水 飲む 紅茶 牛乳 店 持ち帰り 注文する 砂糖 パン", "〜をください"},
 	"convenience_store": {"コンビニ 弁当 お弁当 袋 温める お釣り 買う 払う お金 お箸 箸", "〜てもいいですか"},
@@ -41,19 +40,12 @@ func (m Mission) Items() []DigestItem {
 	return items
 }
 
-// inBookBonus outweighs a due word, so a scene with words from the learner's
-// textbook ranks first and its book words lead the targets.
 const inBookBonus = 6
 
-// Missions ranks scenes locally. A cold start rotates by the learner's day.
-// Only loaded vocabulary can enter the confirmed Live review pipeline.
 func (d *Digester) Missions(ctx context.Context, userID int64, now time.Time) []Mission {
 	return d.MissionsFor(ctx, userID, now, nil)
 }
 
-// MissionsFor ranks scenes like Missions, preferring the words inBook holds:
-// the item keys of the lessons the learner's textbook has reached. Words
-// outside the book still fill a scene, so it never comes up empty.
 func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time, inBook map[string]bool) []Mission {
 	sig := d.wordSignals(ctx, userID, now)
 	byWord := map[string][]string{}
@@ -84,8 +76,6 @@ func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time,
 	return plans
 }
 
-// wordSignals is what ranks a word as a speaking target: the learner's marks,
-// the words due now, each word's most misses, and the words practised today.
 type wordSignals struct {
 	marks  map[string]string
 	due    map[string]bool
@@ -152,11 +142,6 @@ func rankTargets(targets []MissionTarget) {
 	})
 }
 
-// WeakWords ranks the learner's weak words for a scene built around them,
-// whatever their topic: words marked weak or missed before, with due,
-// today's and textbook words first, as MissionsFor ranks a scene's targets.
-// A word that is neither weak nor missed never enters, so a learner with no
-// misses gets none and the scene is not offered.
 func (d *Digester) WeakWords(ctx context.Context, userID int64, now time.Time, inBook map[string]bool, limit int) []MissionTarget {
 	sig := d.wordSignals(ctx, userID, now)
 	var targets []MissionTarget

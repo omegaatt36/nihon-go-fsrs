@@ -41,8 +41,6 @@ func firstWord(t *testing.T, level domain.JLPTLevel) domain.Word {
 	return domain.Word{}
 }
 
-// uniqueWord finds a level word whose Kanji and Kana appear in no other
-// catalog entry, so a keyword search pinpoints exactly that row.
 func uniqueWord(t *testing.T, level domain.JLPTLevel) domain.Word {
 	t.Helper()
 	words := testutil.Words()
@@ -137,7 +135,6 @@ func TestBrowsePaginationPreservesFilters(t *testing.T) {
 		t.Errorf("next-page href = %q, want %q (filters must ride along)", first.NextHref, want)
 	}
 
-	// A keyword + band filter must survive the trip to page 2 unchanged.
 	if got, want := browseGet(t, h, "?set=n1&q=あ&band=none").NextHref, "/ui/browse?band=none&page=2&q="+url.QueryEscape("あ")+"&set=n1"; got != want {
 		t.Errorf("filtered next-page href = %q, want %q", got, want)
 	}
@@ -199,7 +196,6 @@ func TestBrowseBandFilter(t *testing.T) {
 	}
 	q := url.QueryEscape(practiced.Kanji)
 
-	// A just-reviewed word has full recall, so it sits in the top band only.
 	top := strconv.Itoa(study.RetentionBands - 1)
 	if row, ok := browseRow(browseGet(t, h, "?set=n5&q="+q+"&band="+top), practiced); !ok || row.Percent != 100 {
 		t.Errorf("band=%s row = %+v (found %v), want the just-reviewed word at 100%%", top, row, ok)

@@ -124,7 +124,6 @@ func TestUserSessionsAreListedTouchedAndDeleted(t *testing.T) {
 	}
 }
 
-// A browser signed in before the upgrade stays signed in, with its old end.
 func TestSessionDevicesMigrationKeepsLiveSessions(t *testing.T) {
 	path := t.TempDir() + "/legacy.db"
 	expires := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
@@ -149,7 +148,6 @@ func TestSessionDevicesMigrationKeepsLiveSessions(t *testing.T) {
 	}
 }
 
-// A database that predates the sessions table must gain it by migration.
 func TestSessionsMigrationOnLegacyDatabase(t *testing.T) {
 	path := t.TempDir() + "/legacy.db"
 	seedLegacyDB(t, path, 10, func(*sql.DB) {})

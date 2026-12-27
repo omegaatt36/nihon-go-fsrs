@@ -9,7 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Feed markup is converted to text and ruby pairs, never passed through as HTML.
 func parseHTML(value string) ([]domain.RubySegment, error) {
 	d := xml.NewDecoder(strings.NewReader("<root>" + value + "</root>"))
 	d.Strict = false
@@ -35,7 +34,6 @@ func parseHTML(value string) ([]domain.RubySegment, error) {
 		}
 	}
 	for {
-		// RSS contains HTML, whose optional closing tags are not XML nesting.
 		token, err := d.RawToken()
 		if err == io.EOF {
 			break
@@ -108,8 +106,6 @@ const (
 	afterQuotation = openingQuotes + lineBreaks + " 　"
 )
 
-// splitSentences cuts text into sentences. Quotation marks that close right
-// after a sentence stay with it, and so does the と of 「行きます。」と言いました。
 func splitSentences(segments []domain.RubySegment) [][]domain.RubySegment {
 	out := make([][]domain.RubySegment, 0)
 	var line []domain.RubySegment
@@ -154,7 +150,6 @@ func splitSentences(segments []domain.RubySegment) [][]domain.RubySegment {
 	return out
 }
 
-// SplitText cuts plain text into sentences.
 func SplitText(text string) []string {
 	var out []string
 	for _, line := range splitSentences([]domain.RubySegment{{Text: text}}) {

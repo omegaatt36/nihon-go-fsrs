@@ -12,18 +12,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// courseShadowSource is the reading source made of the focused textbook's
-// example sentences.
 const courseShadowSource = "course"
 
-// courseArticlePrefix starts the article ID of a textbook lesson, which tells
-// a shadowing rating which source it belongs to.
 const courseArticlePrefix = "course-"
 
-// courseShadowFeed turns the focused textbook's reached lessons into
-// shadowing articles, one per lesson, each holding the lesson's example
-// sentences that have a clip; a sentence without one has nothing to shadow.
-// ok is false when the home focus is not a textbook.
 func (rd readingPages) courseShadowFeed(ctx context.Context, userID int64) (reading.Feed, bool) {
 	series, ok := rd.FocusedSeries(ctx, userID)
 	if !ok {
@@ -61,9 +53,6 @@ func courseArticleTitle(r course.ReachedLesson) string {
 	return r.Course.Title + " · " + r.Lesson.Title
 }
 
-// articleRevision changes whenever the sentences of an article made from the
-// learner's own data do, as after a textbook is imported again, so their
-// shadowing cards start over rather than point at different text.
 func articleRevision(a reading.Article) string {
 	sum := sha256.New()
 	for _, sentence := range a.Sentences {
@@ -72,8 +61,6 @@ func articleRevision(a reading.Article) string {
 	return hex.EncodeToString(sum.Sum(nil)[:12])
 }
 
-// withRuby gives a textbook article's sentences their dictionary readings,
-// keeping a sentence plain when the dictionary fails.
 func (rd readingPages) withRuby(ctx context.Context, a reading.Article) reading.Article {
 	sentences := make([][]domain.RubySegment, len(a.Sentences))
 	for i, sentence := range a.Sentences {
@@ -86,7 +73,6 @@ func (rd readingPages) withRuby(ctx context.Context, a reading.Article) reading.
 	return a
 }
 
-// shadowFeed loads the reading feed a shadowing article belongs to.
 func (rd readingPages) shadowFeed(ctx context.Context, userID int64, articleID string) (reading.Feed, error) {
 	if strings.HasPrefix(articleID, courseArticlePrefix) {
 		feed, _ := rd.courseShadowFeed(ctx, userID)

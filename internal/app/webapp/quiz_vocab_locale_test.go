@@ -12,8 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// A fresh install's English interface shows the built-in words' English
-// meanings, and the answer still scores when it was asked in the other language.
 func TestVocabMeaningsFollowTheInterfaceLanguage(t *testing.T) {
 	h, _ := newDefaultCatalogHandler(t)
 	money, ok := h.catalog.FindWord("お金\tおかね")

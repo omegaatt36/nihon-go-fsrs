@@ -10,8 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// learnerNow is the time for a learner who never picked a time zone, which is
-// not always the zone the test runs in.
 func learnerNow(t *testing.T) time.Time {
 	t.Helper()
 	zone, err := domain.ParseTimezone(domain.DefaultTimezone())
@@ -21,8 +19,6 @@ func learnerNow(t *testing.T) time.Time {
 	return time.Now().In(zone)
 }
 
-// Seeds every day of the two weeks before this one, with two days off in the
-// second, and today: the earlier weeks count as two, and this week is open.
 func TestHomeShowsWeekStreakAfterActivity(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	now := learnerNow(t)
@@ -45,23 +41,18 @@ func TestHomeShowsWeekStreakAfterActivity(t *testing.T) {
 	}
 }
 
-// An empty history shows a real 0 from a configured database.
 func TestHomeShowsZeroStreakWithoutActivity(t *testing.T) {
 	if got := getHome(t, newTestHandlerWithDB(t)).Streak; !got.Show || got.DaysThisWeek != 0 || got.Weeks != 0 {
 		t.Errorf("streak = %+v, want a shown 0", got)
 	}
 }
 
-// Without a database the streak figure is omitted entirely, like the due and
-// coverage figures — a zero from "no data source" would look like a real 0.
 func TestHomeOmitsStreakWithoutDB(t *testing.T) {
 	if got := getHome(t, newTestHandler(t)).Streak; got.Show {
 		t.Errorf("streak = %+v, want it hidden without a scheduler", got)
 	}
 }
 
-// One of the two zones is always on another date than the server, whatever
-// zone and hour the test runs in.
 func TestPracticeCountsOnTheLearnersCalendar(t *testing.T) {
 	for _, zone := range []string{"Pacific/Kiritimati", "Pacific/Pago_Pago"} {
 		t.Run(zone, func(t *testing.T) {
@@ -73,7 +64,6 @@ func TestPracticeCountsOnTheLearnersCalendar(t *testing.T) {
 			if err := store.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 5, Timezone: zone}); err != nil {
 				t.Fatal(err)
 			}
-			// Midnight may pass while the test runs.
 			before := time.Now().In(loc).Format(time.DateOnly)
 			answerKana(t, h, false)
 			home := getHome(t, h)

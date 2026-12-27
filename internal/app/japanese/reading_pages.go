@@ -8,14 +8,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// readingPages are the reading list and the reader, which also plays the
-// sentences to shadow.
 type readingPages struct {
 	webpart.Host
-	reader *reading.Reader
-	// index looks the words of a text up in the word list.
-	index *readingCatalogIndex
-	// ownTexts keeps the texts learners paste to read; nil leaves them out.
+	reader   *reading.Reader
+	index    *readingCatalogIndex
 	ownTexts domain.OwnTextStore
 }
 
@@ -35,10 +31,8 @@ func (rd readingPages) page() webpart.Page {
 	}}
 }
 
-// dictionaryCredit names the dictionary behind every reading.
 var dictionaryCredit = webpart.Credit{Name: "Kagome + IPA dictionary", URL: "https://github.com/ikawaha/kagome", License: "MIT / IPA Dictionary License"}
 
-// feedCredits names the remote feeds and their licences.
 func feedCredits(reader *reading.Reader) []webpart.Credit {
 	var credits []webpart.Credit
 	for _, s := range reader.Sources() {

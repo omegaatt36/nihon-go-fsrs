@@ -33,7 +33,6 @@ const (
 	testMemberID = 2
 )
 
-// accessFor is the gate of a server that only has an allowlist.
 func accessFor(t *testing.T, allowlist *Allowlist) *access.Service {
 	t.Helper()
 	service, err := access.New(access.Options{Allowlist: allowlist})
@@ -43,8 +42,6 @@ func accessFor(t *testing.T, allowlist *Allowlist) *access.Service {
 	return service
 }
 
-// joinSite is a server for accounts 1, the admin, and 2 that takes join
-// requests, behind the middleware it ships with.
 type joinSite struct {
 	*oidcSite
 	store *sqlite.Store
@@ -105,12 +102,10 @@ func newJoinSite(t *testing.T) *joinSite {
 	return &joinSite{oidcSite: &oidcSite{h: h, provider: provider, url: server.URL, server: server}, store: store}
 }
 
-// comeAs makes the provider sign in another person from now on.
 func (s *joinSite) comeAs(subject, email string) {
 	s.provider.Subject, s.provider.Email = subject, email
 }
 
-// ask goes to the provider to ask to join.
 func (s *joinSite) ask(t *testing.T, browser *http.Client) string {
 	t.Helper()
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, s.url+"/ui/api/auth/oidc", strings.NewReader(`{"join":true}`))
@@ -140,7 +135,6 @@ func (s *joinSite) status(t *testing.T, browser *http.Client, path string) int {
 	return resp.StatusCode
 }
 
-// admin loads the admin page, or posts form to it, as browser.
 func (s *joinSite) admin(t *testing.T, browser *http.Client, form url.Values) (int, adminView) {
 	t.Helper()
 	var resp *http.Response
@@ -179,7 +173,6 @@ func (v adminView) account(t *testing.T, id string) adminAccountView {
 	return v.Accounts[i]
 }
 
-// approvedID is the only account that came from a request.
 func (v adminView) approvedID(t *testing.T) string {
 	t.Helper()
 	i := slices.IndexFunc(v.Accounts, func(a adminAccountView) bool { return !a.Listed })
@@ -193,7 +186,6 @@ func TestJoinRequestIsAnsweredByTheAdmin(t *testing.T) {
 	s := newJoinSite(t)
 	admin, visitor := s.browser(t, testAdminID), s.browser(t, 0)
 
-	// Signing in alone asks for nothing.
 	if got := s.signIn(t, visitor, false); got != "/ui/?sign_in=unlinked" {
 		t.Fatalf("sign-in went to %q", got)
 	}
@@ -302,7 +294,6 @@ func TestJoinRequestsAreLimited(t *testing.T) {
 	})
 }
 
-// Without the setting, an upgraded server behaves as before.
 func TestJoinRequestsAreOffByDefault(t *testing.T) {
 	s := newOIDCSite(t)
 	s.h.access = accessFor(t, NewAllowlist("42"))
@@ -429,7 +420,6 @@ func TestAdminActionsAreTheAdminsAlone(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("another site approving through the admin's browser = %d, want 403", resp.StatusCode)
 	}
-	// Parameters in the address would end up in proxy logs and links.
 	if resp, err := admin.Post(s.url+"/ui/api/admin/access?"+form.Encode(), "application/x-www-form-urlencoded", nil); err != nil || resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("approving through the address = %v, %v, want 400", resp.StatusCode, err)
 	}
@@ -468,7 +458,6 @@ func TestSignOutLeavesTheAccountOpen(t *testing.T) {
 	}
 }
 
-// routeList collects the patterns registered on it.
 type routeList struct{ patterns []string }
 
 func (l *routeList) Handle(pattern string, _ http.Handler) { l.patterns = append(l.patterns, pattern) }
@@ -477,8 +466,6 @@ func (l *routeList) HandleFunc(pattern string, _ func(http.ResponseWriter, *http
 	l.patterns = append(l.patterns, pattern)
 }
 
-// Every route must either refuse someone without an account or be on the list
-// of public ones, so that a new one cannot be left open by accident.
 func TestOnlyListedRoutesAnswerWithoutAnAccount(t *testing.T) {
 	public := []string{
 		"GET /ui/", "GET /ui/health", "GET /ui/_app/", "GET /ui/icons/", "GET /ui/manifest.webmanifest", "GET /ui/service-worker.js",
@@ -516,7 +503,6 @@ func TestOnlyListedRoutesAnswerWithoutAnAccount(t *testing.T) {
 		if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s answered a pending visitor with %d, want 401 or 403", pattern, resp.StatusCode)
 		}
-		// A handler that goes on after refusing sends its data behind the error.
 		var refusal map[string]string
 		plain := strings.TrimSpace(string(body)) == http.StatusText(http.StatusUnauthorized)
 		if err := json.Unmarshal(body, &refusal); !plain && (err != nil || len(refusal) != 1 || refusal["error"] == "") {
@@ -567,8 +553,6 @@ func TestResponsesLimitFraming(t *testing.T) {
 	}
 }
 
-// Log watchers such as CrowdSec parse these lines, and nothing in them may
-// identify a person beyond the address.
 func TestSecurityLog(t *testing.T) {
 	var logs bytes.Buffer
 	prev := slog.Default()

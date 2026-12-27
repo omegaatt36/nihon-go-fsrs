@@ -2,8 +2,6 @@ package domain
 
 import "strings"
 
-// Hiragana retains the legacy direction keys. Katakana gets independent cards;
-// old shared rows cannot reveal which script was originally studied.
 func KanaProgressDirection(mode Mode, direction Direction) string {
 	if !direction.Valid() {
 		direction = DirectionForward

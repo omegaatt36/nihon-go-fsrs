@@ -17,13 +17,8 @@ import (
 
 const kanjidicDefaultURL = "http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz"
 
-// kanjiMeaningLimit caps the English glosses joined into Kanji.MeaningEN.
 const kanjiMeaningLimit = 3
 
-// kdCharacter is the part of a KANJIDIC2 <character> the pack uses. The EDRDG
-// licence excludes fields from other contributors (SKIP codes among them), so
-// only the literal, stroke count, old JLPT level, Japanese readings and
-// English meanings are read.
 type kdCharacter struct {
 	Literal string `xml:"literal"`
 	Misc    struct {
@@ -43,8 +38,6 @@ type kdCharacter struct {
 	} `xml:"reading_meaning>rmgroup"`
 }
 
-// kanjiLevel maps KANJIDIC2's pre-2010 JLPT levels (4 easiest) onto N5-N1.
-// The old lists had no N3 split, so old level 2 maps to N2 and N3 stays empty.
 func kanjiLevel(old int) (domain.JLPTLevel, bool) {
 	switch old {
 	case 4:
@@ -119,8 +112,6 @@ func loadKanjidic(path string) ([]domain.Kanji, error) {
 	return parseKanjidic(r)
 }
 
-// parseKanjidic returns the KANJIDIC2 characters that carry a JLPT level and a
-// Japanese reading, easiest level first, then by frequency rank.
 func parseKanjidic(r io.Reader) ([]domain.Kanji, error) {
 	dec := xml.NewDecoder(r)
 	type ranked struct {
@@ -148,7 +139,6 @@ func parseKanjidic(r io.Reader) ([]domain.Kanji, error) {
 			out = append(out, ranked{k, c.Misc.Freq})
 		}
 	}
-	// Unranked characters (freq 0) go after ranked ones of the same level.
 	rank := func(freq int) int {
 		if freq == 0 {
 			return 1 << 30

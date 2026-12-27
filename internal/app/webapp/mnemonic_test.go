@@ -63,7 +63,6 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	return mnemonicFixture{h: h, store: store, usage: usage, gemini: gemini, word: findWord(t, domain.LevelN5)}
 }
 
-// miss records wrong answers for the word in one drill.
 func (f mnemonicFixture) miss(t *testing.T, kind study.ItemKind, direction string, wrong int) {
 	t.Helper()
 	now := time.Now()
@@ -98,7 +97,6 @@ func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
 		t.Errorf("a refused word reserved quota")
 	}
 
-	// A second miss in another drill makes it weak: misses add up across drills.
 	f.miss(t, domain.ItemVerb, string(domain.FormTe), 1)
 	if !browseItemGet(t, f.h, key).MnemonicAllowed {
 		t.Fatal("a word missed twice offers no memory aid")

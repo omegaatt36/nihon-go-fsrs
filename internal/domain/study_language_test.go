@@ -36,8 +36,6 @@ func TestStudyLanguageValidate(t *testing.T) {
 	}
 }
 
-// A learner language the deployment does not offer gets the default one's
-// instructions, as the web app falls back to it.
 func TestStudyLanguageTutorFor(t *testing.T) {
 	if got := Japanese.TutorFor("en").Explain; got != japaneseExplainEN {
 		t.Errorf("TutorFor(en) explains with %q, want the English instructions", got)

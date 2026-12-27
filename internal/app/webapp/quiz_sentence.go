@@ -16,28 +16,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// sentenceQuizView asks for the Japanese sentence that says a textbook
-// translation or, in domain.SentenceListening, for what a played sentence means.
 type sentenceQuizView struct {
-	Direction string
-	Prompt    string
-	Answer    string
-	Options   []string
-	ItemKey   string
-	Lesson    int
-	NextHref  string
-	// PromptAudio marks a listening question: Audio is its clip when there is
-	// one, and Speech the text to synthesize otherwise.
-	PromptAudio bool
-	Speech      string
-	// FromDueQueue — see quizView.FromDueQueue.
+	Direction    string
+	Prompt       string
+	Answer       string
+	Options      []string
+	ItemKey      string
+	Lesson       int
+	NextHref     string
+	PromptAudio  bool
+	Speech       string
 	FromDueQueue bool
 	webpart.SentencePreview
 }
 
-// previewSentence returns the preview of s when the learner has never
-// answered it in either drill. A saved correction is the learner's own
-// sentence, so it needs none.
 func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
 	if !at.Teach || s.Wrong != "" ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
@@ -48,23 +40,17 @@ func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Se
 }
 
 type sentenceAnswerView struct {
-	Direction string
-	Correct   bool
-	Picked    string
-	Answer    string
-	// AnswerRuby is the sentence with dictionary readings over its kanji
-	// words: Answer, or the Prompt of a listening question.
+	Direction  string
+	Correct    bool
+	Picked     string
+	Answer     string
 	AnswerRuby []domain.RubySegment
 	Prompt     string
-	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
-	Audio    string
-	Speech   string
-	NextHref string
+	Audio      string
+	Speech     string
+	NextHref   string
 }
 
-// learnerSentences holds every translated example sentence of a learner's
-// courses, grouped by course, with the lesson each course has reached, and
-// the corrections they saved.
 type learnerSentences struct {
 	courses     []course.Course
 	corrections []course.Sentence
@@ -88,8 +74,6 @@ func (h *Handler) loadLearnerSentences(ctx context.Context, userID int64) (learn
 	return l, nil
 }
 
-// reached returns the sentences of every course up to the lesson it has
-// reached, then the saved corrections.
 func (l learnerSentences) reached() []course.Sentence {
 	var out []course.Sentence
 	for _, c := range l.courses {
@@ -98,8 +82,6 @@ func (l learnerSentences) reached() []course.Sentence {
 	return append(out, l.corrections...)
 }
 
-// all returns every sentence of every course, reached or not, then the saved
-// corrections.
 func (l learnerSentences) all() []course.Sentence {
 	return append(l.textbook(), l.corrections...)
 }
@@ -112,8 +94,6 @@ func (l learnerSentences) textbook() []course.Sentence {
 	return out
 }
 
-// course returns all sentences of the course with the given ID. A correction
-// belongs to course 0 and may meet any sentence as a distractor.
 func (l learnerSentences) course(id int64) []course.Sentence {
 	if id == 0 {
 		return append(slices.Clone(l.corrections), l.textbook()...)
@@ -126,7 +106,6 @@ func (l learnerSentences) course(id int64) []course.Sentence {
 	return nil
 }
 
-// find returns the sentence with the given progress key.
 func (l learnerSentences) find(key string) (course.Sentence, bool) {
 	for _, s := range l.all() {
 		if s.ItemKey() == key {
@@ -136,7 +115,6 @@ func (l learnerSentences) find(key string) (course.Sentence, bool) {
 	return course.Sentence{}, false
 }
 
-// sentenceKeys returns the progress keys of every sentence a learner can be asked.
 func (h *Handler) sentenceKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	sentences, err := h.loadLearnerSentences(ctx, userID)
 	if err != nil {
@@ -153,14 +131,12 @@ func sentenceNextHref(direction string, scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=sentence" + mixedQuery(direction) + scope.Query()
 }
 
-// sentenceAsks returns the directions to try for the next question, in order.
 func (h *Handler) sentenceAsks(ctx context.Context, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
 	return roundAsks(direction,
 		drillAsk[course.Sentence]{domain.SentenceCompose, h.scheduler.SentencePicker(ctx, userID, now)},
 		drillAsk[course.Sentence]{domain.SentenceListening, h.scheduler.ListeningPicker(ctx, userID, now)})
 }
 
-// focusSentence asks for one sentence in the direction of its card.
 func focusSentence(key, direction string) []drillAsk[course.Sentence] {
 	if direction != domain.SentenceListening {
 		direction = domain.SentenceCompose
@@ -168,8 +144,6 @@ func focusSentence(key, direction string) []drillAsk[course.Sentence] {
 	return []drillAsk[course.Sentence]{{direction, practice.Focus[course.Sentence](key)}}
 }
 
-// handleSentenceQuiz serves a sentence question from one course's lessons when
-// the URL names a course, otherwise from every course up to its current lesson.
 func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -257,7 +231,6 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// handleSentenceAnswer scores the picked option against the learner's own course.
 func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -284,7 +257,6 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		return
 	}
 
-	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
 	nextHref := sentenceNextHref("", webpart.CourseScope{})
 	if fromDueQueue {
 		nextHref = webpart.DueNextHref()

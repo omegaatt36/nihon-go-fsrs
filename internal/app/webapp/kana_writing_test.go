@@ -10,7 +10,6 @@ import (
 
 func TestKanaWritingQuestionPromptsRomajiWithAudio(t *testing.T) {
 	h := newTestHandler(t)
-	// A writing question never renders the typed form, even when the drill's input is typed.
 	for _, target := range []string{
 		"/ui/quiz?mode=katakana&direction=writing&set=seion",
 		"/ui/quiz?mode=katakana&direction=writing&set=seion&input=type",
@@ -37,7 +36,6 @@ func TestKanaWritingQuestionPromptsRomajiWithAudio(t *testing.T) {
 
 func TestKanaWritingSelfGradeScores(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	// 寫對了 sends the glyph back; 寫錯了 and 我不知道 send nothing.
 	for _, tc := range []struct {
 		picked  string
 		correct bool

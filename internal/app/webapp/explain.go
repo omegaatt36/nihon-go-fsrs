@@ -13,14 +13,10 @@ import (
 )
 
 const (
-	// explainTicketTTL is how long after a miss the learner can still ask why.
 	explainTicketTTL = 30 * time.Minute
-	// maxExplainResult keeps a ticket, and so the model prompt, small; a larger
-	// result gets no explain button rather than a truncated one.
 	maxExplainResult = 12 << 10
 )
 
-// explainTicket is a graded result the server sealed after a miss.
 type explainTicket struct {
 	UserID int64           `json:"u"`
 	View   string          `json:"v"`
@@ -28,10 +24,6 @@ type explainTicket struct {
 	Result json.RawMessage `json:"r"`
 }
 
-// renderAnswer renders a graded answer. After a miss, when the learner may use
-// AI explanations, the result also carries an Explain ticket: the graded
-// result sealed by the server, so an explanation covers exactly what was
-// graded and the browser cannot turn the endpoint into a free-form prompt.
 func (h *Handler) renderAnswer(w http.ResponseWriter, r *http.Request, userID int64, name string, correct bool, view any) error {
 	if correct || !h.aiAvailable(r.Context(), userID, domain.AIExplain) {
 		return h.render(w, r, name, view)
@@ -65,8 +57,6 @@ func (h *Handler) openExplainTicket(token string, now time.Time) (explainTicket,
 	return t, true
 }
 
-// explainPrompt is the model's view of a ticket: the drill and the graded
-// result, without fields that only drive the page.
 func explainPrompt(t explainTicket) (string, error) {
 	var result map[string]json.RawMessage
 	if err := json.Unmarshal(t.Result, &result); err != nil {
@@ -118,7 +108,6 @@ func stripAudioFields(raw json.RawMessage) json.RawMessage {
 	return cleaned
 }
 
-// handleExplain explains one missed answer from the ticket its result carried.
 func (h *Handler) handleExplain(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {

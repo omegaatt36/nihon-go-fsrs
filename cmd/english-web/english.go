@@ -5,8 +5,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// englishForMandarin teaches English to Mandarin speakers in Taiwan, with IPA
-// readings and none of the Japanese course checks.
 var englishForMandarin = domain.StudyLanguage{
 	Target:           "en",
 	Name:             "English",
@@ -16,9 +14,6 @@ var englishForMandarin = domain.StudyLanguage{
 	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
 }
 
-// englishDrills are the built-in drills that work for English today, over the
-// learner's own courses: the lesson word drill, and the sentence drill, which
-// also carries their corrections.
 var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}
 
 var englishTutorZH = domain.TutorInstructions{

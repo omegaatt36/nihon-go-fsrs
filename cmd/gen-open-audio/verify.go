@@ -266,7 +266,6 @@ func executeVerify(ctx context.Context, cfg verifyConfig) (VerifyReport, error) 
 		rep.Errors = append(rep.Errors, fmt.Sprintf("checksums.total_bytes=%d does not match sum of item bytes %d", manifest.Checksums.TotalBytes, sumBytes))
 	}
 
-	// Verify every entry listed in SHA256SUMS exists on disk with matching hash.
 	sumPaths := make([]string, 0, len(sumsMap))
 	for rel := range sumsMap {
 		sumPaths = append(sumPaths, rel)

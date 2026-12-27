@@ -1,5 +1,3 @@
-// Package publicnet makes HTTP requests to addresses that someone else chose,
-// without letting them reach into the server's own network.
 package publicnet
 
 import (
@@ -11,8 +9,6 @@ import (
 	"time"
 )
 
-// NewClient returns a client that connects only to public addresses and follows
-// no redirects. timeout bounds a whole request.
 func NewClient(timeout time.Duration) *http.Client {
 	dialer := &net.Dialer{Timeout: 3 * time.Second, Control: publicAddressOnly}
 	return &http.Client{
@@ -25,13 +21,9 @@ func NewClient(timeout time.Duration) *http.Client {
 	}
 }
 
-// sharedAddressSpace is carrier-grade NAT (RFC 6598), which overlay networks
-// such as Tailscale use for private hosts.
+// why: 100.64.0.0/10 is RFC 6598 carrier-grade NAT, which overlay networks such as Tailscale use for private hosts
 var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
 
-// publicAddressOnly refuses connections to loopback, private, link-local,
-// shared and other non-public addresses. It sees the address after DNS, so a
-// name that resolves to a private one is refused too.
 func publicAddressOnly(_, address string, _ syscall.RawConn) error {
 	ap, err := netip.ParseAddrPort(address)
 	if err != nil {

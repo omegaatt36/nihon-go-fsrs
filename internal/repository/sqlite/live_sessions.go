@@ -11,7 +11,6 @@ import (
 
 var _ domain.LiveSessionStore = (*Store)(nil)
 
-// StartLiveSession records a new conversation with an empty transcript.
 func (s *Store) StartLiveSession(ctx context.Context, userID int64, startedAt time.Time, model, systemInstruction string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO live_sessions(user_id, started_at, model, system_instruction) VALUES(?,?,?,?)`,
@@ -26,8 +25,6 @@ func (s *Store) StartLiveSession(ctx context.Context, userID int64, startedAt ti
 	return id, nil
 }
 
-// SaveLiveTranscript replaces the transcript unless the stored one is longer,
-// because the browser flushes after every turn and the requests can land out of order.
 func (s *Store) SaveLiveTranscript(ctx context.Context, userID, id int64, turns []domain.LiveTurn) (bool, error) {
 	raw, err := json.Marshal(turns)
 	if err != nil {
@@ -48,7 +45,6 @@ func (s *Store) SaveLiveTranscript(ctx context.Context, userID, id int64, turns 
 	return true, nil
 }
 
-// RecentLiveSessions returns the newest sessions first.
 func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]domain.LiveSession, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, user_id, started_at, model, system_instruction, transcript FROM live_sessions ORDER BY id DESC LIMIT ?`, limit)
@@ -80,8 +76,6 @@ func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]domain.Liv
 	return out, nil
 }
 
-// PracticedMission requires a real exchange. Token creation or a model greeting
-// alone does not count. No transcript text leaves SQLite.
 func (s *Store) PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error) {
 	var found bool
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(

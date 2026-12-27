@@ -51,7 +51,6 @@ func TestOrderQuizFollowsTheReachedLesson(t *testing.T) {
 			t.Fatalf("asked lesson %d past the reached lesson 2", q.Lesson)
 		}
 	}
-	// Focus reaches past the current lesson, so review links keep working.
 	const key = "私は友達に写真をもらいました。"
 	q := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
 	if q.ItemKey != key || q.Lesson != 3 {

@@ -1,7 +1,3 @@
-// Keeps the app's own files so an installed app opens at once, and opens its
-// own "check your connection" screen when the server cannot be reached. Study
-// data, sign-in and audio always go to the server and are never stored here.
-// It also shows the reminders the server sends as notifications.
 import { version } from '$app/env';
 import { immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
@@ -21,8 +17,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  // The server decides which release a page gets; the stored page is only for
-  // when it does not answer.
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => (await caches.match(SHELL)) ?? Response.error()));
     return;
@@ -35,7 +29,6 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   const { title, body } = event.data?.json() ?? {};
-  // One reminder replaces the last, so an unread one does not pile up.
   event.waitUntil(self.registration.showNotification(title || 'nihon-go-fsrs', { body, tag: 'reminder', icon: `${SHELL}icons/icon-192.png` }));
 });
 

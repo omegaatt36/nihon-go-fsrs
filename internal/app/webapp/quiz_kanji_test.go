@@ -165,8 +165,6 @@ func TestKanjiReadWrongAnswerPreservesValidExpectedReading(t *testing.T) {
 	}
 }
 
-// A miss on 学 shows its Mandarin reading and the entering-tone rule that
-// explains ガク; a right answer shows neither.
 func TestKanjiMissShowsTheMandarinHint(t *testing.T) {
 	h := newTestHandler(t)
 	post := func(picked string) japanese.KanjiAnswerView {

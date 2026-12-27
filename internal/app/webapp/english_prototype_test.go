@@ -16,9 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// englishForMandarin is the second study language the upstream plan tests
-// with: English taught to Mandarin speakers, with IPA readings and no
-// Japanese course rules.
 var englishForMandarin = domain.StudyLanguage{
 	Target:           "en",
 	Name:             "English",
@@ -28,7 +25,6 @@ var englishForMandarin = domain.StudyLanguage{
 	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
 }
 
-// englishTutorZH is a stand-in for what an English app would tell the model.
 var englishTutorZH = domain.TutorInstructions{
 	Explain:      "你是英文老師，用正體中文說明學習者答錯的英文題目。",
 	Mnemonic:     "你是英文老師，用正體中文幫學習者記住一個英文單字。",
@@ -41,9 +37,6 @@ var englishTutorZH = domain.TutorInstructions{
 	RolePlay:   "You play a character in a short English conversation. Write translations in Traditional Chinese as used in Taiwan.",
 }
 
-// The words and sentences are written for this test and belong to no
-// textbook. verb_forms names an English form, which the Japanese course rules
-// would reject.
 const englishCourseJSON = `{"book":"Everyday English","lesson":1,"title":"Meeting people","verb_forms":["past"],
  "words":[
   {"ja":"student","kana":"ˈstuː.dənt","zh":"學生","pos":"noun"},
@@ -60,9 +53,6 @@ const englishCourseJSON = `{"book":"Everyday English","lesson":1,"title":"Meetin
   {"speaker":"Amy","ja":"Hi, I'm Amy.","zh":"嗨，我是 Amy。"},
   {"speaker":"Ben","ja":"Nice to meet you, Amy.","zh":"很高興認識你，Amy。"}]}`
 
-// The same course import, sentence drill, corrections and review queue serve
-// an English course for Mandarin speakers without changes to the scheduler or
-// the store.
 func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 
@@ -114,7 +104,6 @@ func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
 	}
 }
 
-// The Japanese course rules still apply to the Japanese app.
 func TestJapaneseAppRejectsUnknownCourseForms(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	rec := serveStatus(h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}})
@@ -123,8 +112,6 @@ func TestJapaneseAppRejectsUnknownCourseForms(t *testing.T) {
 	}
 }
 
-// An English app offers only the drills that fit English, so the pages list
-// only those and every other kind falls back to the first of them.
 func TestEnglishAppOffersOnlyItsDrills(t *testing.T) {
 	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}}))
@@ -148,7 +135,6 @@ func TestEnglishAppOffersOnlyItsDrills(t *testing.T) {
 	}
 }
 
-// importEnglishCourse stores englishCourseJSON and returns its course ID.
 func importEnglishCourse(t *testing.T, h *Handler) string {
 	t.Helper()
 	imported := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {englishCourseJSON}}))
@@ -158,9 +144,6 @@ func importEnglishCourse(t *testing.T, h *Handler) string {
 	return strconv.FormatInt(imported.Data.ID, 10)
 }
 
-// When the response to an English answer is lost and the app sends it again
-// with the same request ID, the shared store records it once; the ID cannot
-// carry a different answer.
 func TestEnglishAnswerRetryAfterLostResponse(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 	course := importEnglishCourse(t, h)
@@ -193,8 +176,6 @@ func TestEnglishAnswerRetryAfterLostResponse(t *testing.T) {
 	}
 }
 
-// A saved English correction is scheduled like any card: once answered, it
-// waits until its due time and then comes back through the review queue.
 func TestEnglishCorrectionBecomesDue(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 	importEnglishCourse(t, h)
@@ -213,8 +194,6 @@ func TestEnglishCorrectionBecomesDue(t *testing.T) {
 		t.Fatalf("the correction came back before its due time %v", p.DueAt)
 	}
 
-	// Move the card's last review and due time back together, as if the time
-	// until it falls due had passed.
 	passed := time.Until(p.DueAt) + time.Minute
 	p.LastSeen, p.DueAt = p.LastSeen.Add(-passed), p.DueAt.Add(-passed)
 	if err := store.Upsert(t.Context(), p); err != nil {
@@ -234,8 +213,6 @@ func TestEnglishCorrectionBecomesDue(t *testing.T) {
 	}
 }
 
-// The built-in reading and word list are Japanese, so an English app neither
-// offers them on the home page nor puts the passages in the daily plan.
 func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
 	importEnglishCourse(t, h)
@@ -256,8 +233,6 @@ func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	}
 }
 
-// The answer shapes the model fills name no language, so a second study
-// language can use them as they are.
 func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
 	for name, schema := range map[string]any{"role-play": rolePlaySchema, "Live review": liveReviewSchema} {
 		raw, err := json.Marshal(schema)
@@ -272,8 +247,6 @@ func TestAIAnswerFieldsNameNoLanguage(t *testing.T) {
 	}
 }
 
-// A lesson's path offers only the drills the server serves, so a server
-// without the word drill gives a lesson's words no step.
 func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 	lesson := course.Lesson{Number: 1}
 	for _, w := range []string{"学生\tがくせい", "先生\tせんせい", "本\tほん", "駅\tえき"} {
@@ -306,7 +279,6 @@ func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 	}
 }
 
-// Every registered drill names itself in the labels the browser receives.
 func TestDrillTitlesReachTheLabels(t *testing.T) {
 	h := newTestHandlerWithDB(t)
 	labels := h.labels()
@@ -321,10 +293,6 @@ func TestDrillTitlesReachTheLabels(t *testing.T) {
 	}
 }
 
-// The lesson word drill asks an English course's own words: the meaning as
-// the prompt and four words of the course to choose from. It records the
-// answer under the word and shows its IPA, and the day's lesson path starts
-// with it.
 func TestEnglishLessonWords(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemLessonWord, domain.ItemSentence)
 	course := importEnglishCourse(t, h)
@@ -369,8 +337,6 @@ func TestEnglishLessonWords(t *testing.T) {
 	}
 }
 
-// The Japanese app drills course words through the vocabulary drill and
-// leaves the lesson word drill out.
 func TestJapaneseAppLeavesOutLessonWords(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	if _, ok := h.drill(domain.ItemLessonWord); ok {

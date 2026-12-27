@@ -2,7 +2,6 @@ package domain
 
 import "testing"
 
-// ItemKey collapses あ/ア so progress carries across syllabary modes.
 func TestKanaItemKey(t *testing.T) {
 	k := Kana{Hiragana: "あ", Katakana: "ア", Romaji: "a", Kind: KindSeion}
 	if got := k.ItemKey(); got != "あ" {

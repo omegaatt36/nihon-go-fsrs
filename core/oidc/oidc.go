@@ -1,10 +1,3 @@
-// Package oidc signs people in with an OpenID Connect provider such as Google,
-// using the authorization code flow with PKCE.
-//
-// It is a confidential client that takes the ID token only from the provider's
-// token endpoint over TLS. OpenID Connect Core 3.1.3.7 lets such a client rely
-// on TLS instead of checking the token's signature, so this package never
-// accepts an ID token that came through the browser.
 package oidc
 
 import (
@@ -26,35 +19,22 @@ import (
 )
 
 const (
-	discoveryPath = "/.well-known/openid-configuration"
-	// metadataTTL is how long a provider's endpoints are used before they are
-	// read again.
-	metadataTTL = 24 * time.Hour
-	// responseLimit bounds what a provider may answer; real answers are a few
-	// kilobytes.
+	discoveryPath  = "/.well-known/openid-configuration"
+	metadataTTL    = 24 * time.Hour
 	responseLimit  = 1 << 20
 	requestTimeout = 10 * time.Second
-	// clockSkew is how far the provider's clock may differ from this one.
-	clockSkew = 2 * time.Minute
+	clockSkew      = 2 * time.Minute
 )
 
-// ErrInvalidToken means the provider answered with an ID token that is not for
-// this client or this sign-in.
 var ErrInvalidToken = errors.New("oidc: invalid ID token")
 
-// Config names a provider and this app's client there.
 type Config struct {
-	// Issuer is the provider's URL, such as https://accounts.google.com.
 	Issuer       string
 	ClientID     string
 	ClientSecret string
-	// RedirectURL is where the provider sends the browser back to. It must be
-	// registered with the provider exactly.
-	RedirectURL string
+	RedirectURL  string
 }
 
-// Provider is one OpenID Connect provider. Its endpoints are read on first use,
-// so a provider that is down does not keep the app from starting.
 type Provider struct {
 	cfg    Config
 	client *http.Client
@@ -72,30 +52,19 @@ type metadata struct {
 	TokenAuthMethods      []string `json:"token_endpoint_auth_methods_supported"`
 }
 
-// Attempt is one sign-in under way. The caller keeps it where only the browser
-// that started the sign-in can present it again.
 type Attempt struct {
-	// State ties the provider's answer to the browser that asked.
-	State string
-	// Nonce ties the ID token to this attempt.
-	Nonce string
-	// Verifier is the PKCE secret that makes a stolen code useless.
+	State    string
+	Nonce    string
 	Verifier string
 }
 
-// Identity is who the provider says signed in.
 type Identity struct {
-	Issuer string
-	// Subject identifies the person at Issuer and never changes, unlike Email.
-	Subject string
-	// Email is for people to recognize the identity by; it may be empty.
-	Email string
-	// EmailVerified says the provider checked that Email is theirs. Without
-	// it, anyone may have typed that address.
+	Issuer        string
+	Subject       string
+	Email         string
 	EmailVerified bool
 }
 
-// New checks cfg without contacting the provider.
 func New(cfg Config) (*Provider, error) {
 	if cfg.ClientID == "" || cfg.ClientSecret == "" {
 		return nil, errors.New("oidc: client ID and client secret are both needed")
@@ -106,16 +75,14 @@ func New(cfg Config) (*Provider, error) {
 	if err := checkEndpoint(cfg.RedirectURL); err != nil {
 		return nil, fmt.Errorf("oidc: redirect URL: %w", err)
 	}
+	// why: redirects are refused because a redirect could carry the client secret or authorization code to another host
 	client := &http.Client{
-		Timeout: requestTimeout,
-		// A redirect could carry the client secret or the code elsewhere.
+		Timeout:       requestTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return &Provider{cfg: cfg, client: client, now: time.Now}, nil
 }
 
-// checkEndpoint requires HTTPS, which the whole flow rests on, except to this
-// machine for local testing.
 func checkEndpoint(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
@@ -132,13 +99,11 @@ func isLoopback(host string) bool {
 	return host == "localhost" || err == nil && addr.IsLoopback()
 }
 
-// NewAttempt starts a sign-in with fresh secrets.
 func NewAttempt() Attempt {
-	// PKCE asks for at least 43 characters, more than one Text gives.
+	// why: PKCE requires a verifier of at least 43 characters; one rand.Text() is shorter
 	return Attempt{State: rand.Text(), Nonce: rand.Text(), Verifier: rand.Text() + rand.Text()}
 }
 
-// AuthURL is the provider's page to send the browser to.
 func (p *Provider) AuthURL(ctx context.Context, a Attempt) (string, error) {
 	meta, err := p.discover(ctx)
 	if err != nil {
@@ -159,8 +124,7 @@ func (p *Provider) AuthURL(ctx context.Context, a Attempt) (string, error) {
 		"nonce":                 a.Nonce,
 		"code_challenge":        base64.RawURLEncoding.EncodeToString(challenge[:]),
 		"code_challenge_method": "S256",
-		// Someone with several accounts chooses which one each time.
-		"prompt": "select_account",
+		"prompt":                "select_account",
 	} {
 		query.Set(key, value)
 	}
@@ -168,8 +132,6 @@ func (p *Provider) AuthURL(ctx context.Context, a Attempt) (string, error) {
 	return u.String(), nil
 }
 
-// Exchange trades the code the provider sent back for the identity behind it.
-// The caller has already matched the answer's state to a.
 func (p *Provider) Exchange(ctx context.Context, code string, a Attempt) (Identity, error) {
 	meta, err := p.discover(ctx)
 	if err != nil {
@@ -181,7 +143,6 @@ func (p *Provider) Exchange(ctx context.Context, code string, a Attempt) (Identi
 		"redirect_uri":  {p.cfg.RedirectURL},
 		"code_verifier": {a.Verifier},
 	}
-	// client_secret_basic is the default a provider has to name nothing for.
 	basic := len(meta.TokenAuthMethods) == 0 || slices.Contains(meta.TokenAuthMethods, "client_secret_basic")
 	if !basic {
 		form.Set("client_id", p.cfg.ClientID)
@@ -204,7 +165,7 @@ func (p *Provider) Exchange(ctx context.Context, code string, a Attempt) (Identi
 	return p.identity(answer.IDToken, meta.Issuer, a.Nonce)
 }
 
-// identity checks the claims of an ID token fresh from the token endpoint.
+// why: OIDC Core 3.1.3.7 lets a confidential client trust an ID token fetched over TLS from the token endpoint instead of verifying its signature; never accept one relayed through the browser
 func (p *Provider) identity(token, issuer, nonce string) (Identity, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
@@ -219,12 +180,10 @@ func (p *Provider) identity(token, issuer, nonce string) (Identity, error) {
 		Subject         string   `json:"sub"`
 		Audience        audience `json:"aud"`
 		AuthorizedParty string   `json:"azp"`
-		// NumericDate allows fractions.
-		ExpiresAt float64 `json:"exp"`
-		Nonce     string  `json:"nonce"`
-		Email     string  `json:"email"`
-		// Some providers send this as a string.
-		EmailVerified any `json:"email_verified"`
+		ExpiresAt       float64  `json:"exp"`
+		Nonce           string   `json:"nonce"`
+		Email           string   `json:"email"`
+		EmailVerified   any      `json:"email_verified"`
 	}
 	if err := json.Unmarshal(payload, &claims); err != nil {
 		return Identity{}, fmt.Errorf("%w: claims: %w", ErrInvalidToken, err)
@@ -246,12 +205,10 @@ func (p *Provider) identity(token, issuer, nonce string) (Identity, error) {
 	return Identity{Issuer: issuer, Subject: claims.Subject, Email: claims.Email, EmailVerified: claims.EmailVerified == true || claims.EmailVerified == "true"}, nil
 }
 
-// googleIssuer accepts the older spelling Google documents for its own tokens.
 func googleIssuer(claimed, issuer string) bool {
 	return issuer == "https://accounts.google.com" && claimed == "accounts.google.com"
 }
 
-// audience is one client or a list of them.
 type audience []string
 
 func (a *audience) UnmarshalJSON(data []byte) error {
@@ -301,7 +258,6 @@ func (p *Provider) fetch(req *http.Request, into any) error {
 		return err
 	}
 	if resp.StatusCode != http.StatusOK {
-		// The provider's error code says what to fix, such as invalid_client.
 		var problem struct {
 			Code string `json:"error"`
 		}

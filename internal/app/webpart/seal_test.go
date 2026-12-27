@@ -14,7 +14,6 @@ func TestSealerOpensOnlyItsOwnTokens(t *testing.T) {
 	}
 	changed := []byte(token)
 	changed[len(changed)/2] ^= 1
-	// The same key under another purpose must not open it either.
 	repurposed := &Sealer{key: s.key, purpose: []byte("explain")}
 	tests := []struct {
 		name   string

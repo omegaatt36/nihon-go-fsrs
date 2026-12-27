@@ -7,42 +7,25 @@ import (
 	"strings"
 )
 
-// GrammarText is one language's explanation of an open grammar point in the
-// fixed format the app shows after every answer.
 type GrammarText struct {
 	Title      string
 	Meaning    string
 	Connection string
 }
 
-// OpenGrammarDef is a textbook-free grammar point written for this project.
-// Its explanations are original; its example sentences come from a data pack
-// (grammar-examples.json), so every sentence keeps its own source and licence.
 type OpenGrammarDef struct {
-	// Key is the point's progress key; it never changes once published.
-	Key   string
-	Level JLPTLevel
-	// Pattern shows the point's shape, such as "N + です".
+	Key     string
+	Level   JLPTLevel
 	Pattern string
 	EN      GrammarText
 	ZH      GrammarText
-	// Blanks find the point in a sentence: the first match's first group is the
-	// blank, as in GrammarPointDef.
-	Blanks []string
-	// Options are the forms a blank chooses among; points that share a frame
-	// share options so each point's form is a distractor for the others.
+	Blanks  []string
 	Options []string
 	Alike   [][]string
-	// Before lists the part of speech the word just before the blank may have
-	// ("動詞", or "名詞/一般" to also fix the subclass). The pack generator uses it
-	// to reject sentences the blank regex matches by accident.
-	Before []string
-	// Skip rejects sentences whose text matches it, for the pack generator.
-	Skip string
+	Before  []string
+	Skip    string
 }
 
-// GrammarExample is one example sentence a data pack supplies for an open
-// grammar point, with the IDs and authors its licence asks to credit.
 type GrammarExample struct {
 	JA       string `json:"ja"`
 	EN       string `json:"en,omitempty"`
@@ -57,31 +40,21 @@ type GrammarExample struct {
 	ZHAuthor string `json:"zh_author,omitempty"`
 }
 
-// GrammarExampleSet is the JSON shape of one point's sentences in
-// <data-dir>/grammar-examples.json.
 type GrammarExampleSet struct {
 	Key      string           `json:"key"`
 	Examples []GrammarExample `json:"examples"`
 }
 
-// OpenGrammarPoint is a compiled open grammar point with the pack sentences
-// that use it.
 type OpenGrammarPoint struct {
 	Def      OpenGrammarDef
 	point    GrammarPoint
 	Examples []GrammarExample
 }
 
-// OpenGrammar holds the textbook-free grammar points. A nil *OpenGrammar is
-// safe to query and returns no points.
 type OpenGrammar struct {
 	points []OpenGrammarPoint
 }
 
-// NewOpenGrammar compiles defs and attaches each set's sentences to the point
-// with its key. Sentences the point cannot blank, or whose blank is not one of
-// its options, are dropped, and so are sets for keys no def has, so an older
-// pack keeps loading after a point is withdrawn.
 func NewOpenGrammar(defs []OpenGrammarDef, sets []GrammarExampleSet) (*OpenGrammar, error) {
 	og := &OpenGrammar{points: make([]OpenGrammarPoint, 0, len(defs))}
 	index := make(map[string]int, len(defs))
@@ -148,7 +121,6 @@ func compileOpenGrammar(def OpenGrammarDef) (GrammarPoint, error) {
 	return p, nil
 }
 
-// Points returns every compiled point, with or without sentences.
 func (og *OpenGrammar) Points() []OpenGrammarPoint {
 	if og == nil {
 		return nil
@@ -156,8 +128,6 @@ func (og *OpenGrammar) Points() []OpenGrammarPoint {
 	return og.points
 }
 
-// Title returns the title of the point with key, in Traditional Chinese
-// unless locale is "en".
 func (og *OpenGrammar) Title(key, locale string) (string, bool) {
 	if og == nil {
 		return "", false
@@ -174,20 +144,14 @@ func (og *OpenGrammar) Title(key, locale string) (string, bool) {
 	return "", false
 }
 
-// Blank finds the point in sentence ja like GrammarPoint.Blank.
 func (p OpenGrammarPoint) Blank(ja string) (before, blank, after string, ok bool) {
 	return p.point.Blank(ja)
 }
 
-// HasOption reports whether form is one of the point's options.
 func (p OpenGrammarPoint) HasOption(form string) bool {
 	return slices.Contains(p.Def.Options, form)
 }
 
-// Grammar returns the points that have sentences as drill items, explained in
-// locale ("en" or "zh-TW") and with each sentence's translation in that
-// language, falling back to the other one. Open points belong to no course or
-// lesson, so both stay zero.
 func (og *OpenGrammar) Grammar(locale string) []CourseGrammar {
 	if og == nil {
 		return nil

@@ -9,11 +9,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// ErrCycleAborted reports that a manual reminder cycle stopped before
-// finishing every user (for example a shutting-down process).
 var ErrCycleAborted = errors.New("reminder cycle aborted before completion")
 
-// UserStatus is one learner's read-only row for the admin status page.
 type UserStatus struct {
 	UserID        int64
 	DueCounts     map[study.ItemKind]int
@@ -21,7 +18,6 @@ type UserStatus struct {
 	RemindedToday bool
 }
 
-// Why SendOutcome.Sent is false.
 const (
 	SendReasonAlreadySent = "already_sent"
 	SendReasonNothingDue  = "nothing_due"
@@ -30,16 +26,13 @@ const (
 	SendReasonNoChannel   = "no_channel"
 )
 
-// SendOutcome is what came of reminding one learner by hand.
 type SendOutcome struct {
 	UserID   int64
 	Sent     bool
-	Reason   string // one of the SendReason constants, "" when Sent
+	Reason   string
 	TotalDue int
 }
 
-// Admin runs reminders by hand and reports on them for the admin page, through
-// the same code as the scheduled loop.
 type Admin struct {
 	deps *Deps
 
@@ -48,18 +41,12 @@ type Admin struct {
 	hasLast bool
 }
 
-// NewAdmin builds the adapter over an already-wired Deps so
-// manual triggers run the same code as the scheduled loop. It installs itself
-// as deps.Record right here, so every cycle — scheduled or manual — records
-// exactly once through the same hook, independent of statement order elsewhere.
 func NewAdmin(deps *Deps) *Admin {
 	admin := &Admin{deps: deps}
 	deps.Record = admin.Record
 	return admin
 }
 
-// Record stores the result of any completed cycle for the status page; wire it
-// into deps.Record so scheduled cycles show up too.
 func (a *Admin) Record(res CycleResult) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -67,7 +54,6 @@ func (a *Admin) Record(res CycleResult) {
 	a.hasLast = true
 }
 
-// LastCycle returns the most recent completed cycle's summary, if any.
 func (a *Admin) LastCycle() (CycleResult, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -77,8 +63,6 @@ func (a *Admin) LastCycle() (CycleResult, bool) {
 	return a.last, true
 }
 
-// RunOnce executes one full reminder cycle now, with identical semantics
-// to the scheduled path, and returns its counters.
 func (a *Admin) RunOnce(ctx context.Context) (CycleResult, error) {
 	res, completed, err := a.deps.RunOnce(ctx)
 	if err != nil {
@@ -90,18 +74,10 @@ func (a *Admin) RunOnce(ctx context.Context) (CycleResult, error) {
 	return res, nil
 }
 
-// SendUser reminds one specific user now, with the same dedup and
-// silence rules as a cycle (minus the cycle bookkeeping — it never touches
-// LastCycle). The outcome explains a skip so the admin page can say why
-// nothing arrived.
 func (a *Admin) SendUser(ctx context.Context, userID int64) (SendOutcome, error) {
 	now := a.deps.Now()
 
 	result := SendOutcome{UserID: userID}
-	// Same settings gate as the scheduled loop: a user who has not opted in
-	// receives nothing, even from an explicit admin trigger. A nil
-	// settings store degrades this send like a lookup failure instead of
-	// panicking.
 	if a.deps.Settings == nil {
 		slog.Warn("reminder settings store unavailable", "user_id", userID)
 		result.Reason = SendReasonFailed
@@ -142,9 +118,6 @@ func (a *Admin) SendUser(ctx context.Context, userID int64) (SendOutcome, error)
 	return result, nil
 }
 
-// UserStatuses assembles one read-only row per known user: due counts per
-// drill kind and today's dedup state. Per-user failures degrade that row
-// instead of failing the whole page.
 func (a *Admin) UserStatuses(ctx context.Context) ([]UserStatus, error) {
 	users, err := a.deps.Users.KnownUsers(ctx)
 	if err != nil {
@@ -154,9 +127,6 @@ func (a *Admin) UserStatuses(ctx context.Context) ([]UserStatus, error) {
 	statuses := make([]UserStatus, 0, len(users))
 	for _, id := range users {
 		status := UserStatus{UserID: id, DueCounts: map[study.ItemKind]int{}}
-		// RemindedToday keys off the user's own local calendar day, exactly
-		// like the scheduled loop's dedup; a settings read failure just
-		// degrades the flag instead of the whole page.
 		if settings, err := a.deps.Settings.Get(ctx, id); err != nil {
 			slog.Warn("admin status settings lookup failed", "user_id", id, "error", err)
 		} else if settings.Enabled {

@@ -27,7 +27,6 @@ func TestOnyomiKanjiTable(t *testing.T) {
 	}
 }
 
-// The kanji drill teaches the same N5 kanji, so the two must not disagree.
 func TestOnyomiKanjiMatchTheKanjiDrill(t *testing.T) {
 	starter := make(map[string]Kanji)
 	for _, k := range StarterKanji {
@@ -54,7 +53,6 @@ func TestOnyomiKanjiMatchTheKanjiDrill(t *testing.T) {
 	}
 }
 
-// docs/drills.md quotes these counts.
 func TestOnyomiRuleHitRates(t *testing.T) {
 	want := map[string][2]int{
 		"n": {93, 93}, "ng": {77, 77}, "k": {43, 44}, "h": {19, 24}, "jqx": {79, 79}, "t": {20, 24}, "f": {13, 13}, "ao": {24, 26}, "ian": {20, 23}, "p": {11, 12},
@@ -103,7 +101,6 @@ func TestOnyomiRulesAskFairQuestions(t *testing.T) {
 			if !slices.Equal(fitting, []string{want}) {
 				t.Errorf("rule %s: %v fit the rule for %s, want only %s of %v", r.ID, fitting, k.Char, want, options)
 			}
-			// Another reading of the kanji is only offered when the rule leads there.
 			for _, on := range options[1:] {
 				if slices.Contains(k.On, on) && on != r.expected[k.Char] {
 					t.Errorf("rule %s: %s is a reading of %s, so it cannot be a wrong option", r.ID, on, k.Char)

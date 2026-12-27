@@ -1,10 +1,7 @@
 package domain
 
-// sentenceEnd anchors a blank pattern to the end of a sentence.
 const sentenceEnd = `[。？！?!]$`
 
-// Option sets shared by the points of one frame: each point's form is a wrong
-// choice for its siblings, and the sentence's translation tells them apart.
 var (
 	copulaOptions    = []string{"です", "でした", "ではありません", "じゃありません", "ではありませんでした", "じゃありませんでした"}
 	copulaAlike      = [][]string{{"ではありません", "じゃありません"}, {"ではありませんでした", "じゃありませんでした"}}
@@ -35,10 +32,6 @@ var (
 	iAdjectiveBefore = []string{"形容詞"}
 )
 
-// StarterGrammar are JLPT N5 grammar points written for this project without
-// any textbook or website as reference. Each keeps the same fixed format: a
-// pattern, what it means and how it connects. Example sentences come from the
-// open data pack (Tatoeba), never from this file.
 var StarterGrammar = []OpenGrammarDef{
 	{
 		Key: "open-n5-desu", Level: LevelN5, Pattern: "N + です",

@@ -8,27 +8,18 @@ import (
 	"time"
 )
 
-// devicesView is the page where a learner sees where their account is signed
-// in and signs devices out.
 type devicesView struct {
-	Devices []deviceView
-	// NewCode signs another device in to this account once, within a few
-	// minutes. It is shown right after the learner asks for it.
-	NewCode string
-	// CanAdd says the learner may ask for such a code.
-	CanAdd bool
-	// Provider names the outside sign-in, such as Google, that a learner may
-	// link here; empty when the server has none.
+	Devices    []deviceView
+	NewCode    string
+	CanAdd     bool
 	Provider   string
 	Identities []identityView
 	Notice     string
 	Error      string
-	// Guest is set for a guest account, which lives on one device only.
-	Guest  bool
-	status int
+	Guest      bool
+	status     int
 }
 
-// identityView is an outside sign-in linked to the account.
 type identityView struct {
 	ID    int64
 	Label string
@@ -39,8 +30,7 @@ type deviceView struct {
 	Name       string
 	CreatedAt  time.Time
 	LastUsedAt time.Time
-	// Current marks the device that shows the page.
-	Current bool
+	Current    bool
 }
 
 func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
@@ -57,10 +47,6 @@ func (h *Handler) handleDevices(w http.ResponseWriter, r *http.Request) {
 	h.renderDevices(w, r, userID, view)
 }
 
-// handleDevicesSave issues a code for another device (action=add), signs out
-// one device (action=revoke) or every device but this one
-// (action=revoke_others), or removes a linked sign-in (action=unlink), then
-// shows the page again.
 func (h *Handler) handleDevicesSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -154,24 +140,18 @@ func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID i
 	}
 }
 
-// canAddDevice leaves guests out: their account ends with the browser it
-// started in.
 func (h *Handler) canAddDevice(userID int64) bool {
 	return h.otp != nil && userID >= 0
 }
 
-// currentSessionID is empty when the request carries no live session.
 func (h *Handler) currentSessionID(r *http.Request) string {
 	session, _ := h.sessions.Session(r.Context(), h.readSessionCookie(r))
 	return session.ID
 }
 
-// deviceName turns a User-Agent into a name a learner recognizes in the list,
-// such as "Chrome · Android". Parts it does not know are left out.
 func deviceName(userAgent string) string {
 	var parts []string
 	for _, tokens := range [][][2]string{
-		// Browsers name the ones they imitate too, so the imitated come last.
 		{{"EdgiOS/", "Edge"}, {"EdgA/", "Edge"}, {"Edg/", "Edge"}, {"SamsungBrowser/", "Samsung Internet"}, {"OPR/", "Opera"}, {"FxiOS/", "Firefox"}, {"Firefox/", "Firefox"}, {"CriOS/", "Chrome"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"}},
 		{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android"}, {"CrOS", "ChromeOS"}, {"Windows", "Windows"}, {"Macintosh", "Mac"}, {"Linux", "Linux"}},
 	} {

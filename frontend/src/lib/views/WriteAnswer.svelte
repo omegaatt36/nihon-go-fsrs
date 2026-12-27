@@ -2,13 +2,9 @@
   import { app } from '../controller.svelte';
   import type { Question } from '../models';
 
-  // The handwriting drill: the learner writes the kana in a box, then lays the
-  // standard glyph over the drawing and grades it themselves. Nothing reads the
-  // strokes; the self-check is the honest grader for free handwriting.
   let { q, done = false }: { q: Question; done?: boolean } = $props();
 
   type Point = [number, number];
-  // Raw: a stroke grows point by point while drawn, and redraw() reads it directly.
   let strokes = $state.raw<Point[][]>([]);
   let revealed = $state(false);
   let canvas = $state<HTMLCanvasElement>();
@@ -16,7 +12,6 @@
   const locked = $derived(app.pending || app.answerToRetry !== null);
   const showGlyph = $derived(revealed || done);
 
-  // Points are stored as fractions of the box, so a resize or a rotated phone redraws them in place.
   function point(event: PointerEvent): Point {
     const box = canvas!.getBoundingClientRect();
     return [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
@@ -45,7 +40,6 @@
         if (index === 0) ctx.moveTo(x * c.width, y * c.height);
         else ctx.lineTo(x * c.width, y * c.height);
       });
-      // A tap with no movement still leaves a dot.
       if (stroke.length === 1) ctx.lineTo(stroke[0][0] * c.width + 0.1, stroke[0][1] * c.height);
       ctx.stroke();
     }
@@ -105,13 +99,11 @@
     {#if showGlyph}<span class="write-glyph" lang="ja" aria-hidden="true">{q.Answer}</span>{/if}
   </div>
 
-  {#if done}
-    <!-- The verdict and the glyph card below say the rest. -->
-  {:else if revealed}
+  {#if !done && revealed}
     <p class="hint">{app.t('write.revealHint')}</p>
     <button class="btn primary block" disabled={locked} onclick={() => app.answer(q.Answer)}>{app.t('write.correct')}</button>
     <button class="btn block" disabled={locked} onclick={() => app.answer('')}>{app.t('write.wrong')}</button>
-  {:else}
+  {:else if !done}
     <p class="hint">{app.t(q.Kanji ? 'write.drawHintKanji' : 'write.drawHint')}</p>
     <button class="btn primary block" disabled={locked || strokes.length === 0} onclick={() => (revealed = true)}>{app.t('write.check')}</button>
     <div class="write-tools">

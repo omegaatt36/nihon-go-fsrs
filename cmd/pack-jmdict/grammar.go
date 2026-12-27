@@ -19,20 +19,16 @@ import (
 )
 
 const (
-	grammarExamplesName = "grammar-examples.json"
-	tatoebaSource       = "Tatoeba"
-	tatoebaLicense      = "CC BY 2.0 FR"
-	// grammarExamplesPerPoint keeps each point's pool small and easy to review.
-	grammarExamplesPerPoint = 6
-	// grammarCandidatesPerPoint bounds memory on very common frames such as です.
+	grammarExamplesName       = "grammar-examples.json"
+	tatoebaSource             = "Tatoeba"
+	tatoebaLicense            = "CC BY 2.0 FR"
+	grammarExamplesPerPoint   = 6
 	grammarCandidatesPerPoint = 5000
 	grammarMinRunes           = 4
 	grammarMaxRunes           = 24
 	grammarMaxTranslation     = 140
 )
 
-// tatoebaText is one Tatoeba sentence with its contributor. The *_detailed
-// exports carry the username; the plain ones leave Author empty.
 type tatoebaText struct {
 	id     int
 	text   string
@@ -47,8 +43,6 @@ type grammarCandidate struct {
 	zh    tatoebaText
 }
 
-// grammarSentenceFiles names the Tatoeba exports the grammar step reads,
-// preferring the detailed ones so every sentence can credit its author.
 func grammarSentenceFile(dir, lang string) string {
 	return pickExistingFile(dir,
 		lang+"_sentences_detailed.tsv", lang+"_sentences_detailed.tsv.bz2",
@@ -63,11 +57,6 @@ func hasGrammarTatoebaFiles(dir string) bool {
 	return grammarSentenceFile(dir, "jpn") != "" && grammarSentenceFile(dir, "eng") != "" && links != ""
 }
 
-// buildGrammarExamples picks Tatoeba sentences for each built-in open grammar
-// point: the point's blank must match, the blank must be one of its options,
-// the word before the blank must have the part of speech the point names, and
-// the sentence must have an English translation. Shorter sentences, and those
-// with a Chinese translation too, come first.
 func buildGrammarExamples(dir string) ([]domain.GrammarExampleSet, error) {
 	og, err := domain.NewOpenGrammar(domain.StarterGrammar, nil)
 	if err != nil {
@@ -199,7 +188,6 @@ func boolRank(b bool) int {
 	return 0
 }
 
-// grammarEligible keeps short, plain sentences that end like a sentence.
 func grammarEligible(s string) (int, bool) {
 	if s == "" || strings.ContainsAny(s, "[]()（）「」『』【】\t\r\n") {
 		return 0, false
@@ -216,9 +204,6 @@ func grammarEligible(s string) (int, bool) {
 	return n, true
 }
 
-// partOfSpeechBefore reports whether the word holding the character just before
-// byte offset pos has one of the parts of speech in want ("動詞", "名詞/一般").
-// An empty want accepts any word.
 func partOfSpeechBefore(tok *tokenizer.Tokenizer, text string, pos int, want []string) bool {
 	if len(want) == 0 {
 		return true
@@ -250,8 +235,6 @@ func posMatches(pos, want []string) bool {
 	return false
 }
 
-// readTatoebaTexts streams a per-language export, plain (id, lang, text) or
-// detailed (id, lang, text, username, added, modified).
 func readTatoebaTexts(path string, fn func(tatoebaText)) error {
 	if path == "" {
 		return fmt.Errorf("tatoeba sentence export not found")
@@ -307,8 +290,6 @@ func writeGrammarExamplesJSON(path string, sets []domain.GrammarExampleSet) erro
 	return os.Rename(tmp, path)
 }
 
-// writeGrammarCredits lists every grammar example sentence and its
-// translations by Tatoeba ID and contributor, as CC BY 2.0 FR asks.
 func writeGrammarCredits(b *strings.Builder, sets []domain.GrammarExampleSet) {
 	credit := func(id int, author string) string {
 		if author == "" {

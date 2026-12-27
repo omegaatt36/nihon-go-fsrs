@@ -6,8 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// AdjectiveQuestion is one adjective-conjugation multiple-choice prompt. Class lets the
-// result name the い/な pattern the word follows.
 type AdjectiveQuestion struct {
 	Form    domain.AdjForm
 	Set     domain.WordSet
@@ -18,15 +16,11 @@ type AdjectiveQuestion struct {
 	Class   domain.AdjClass
 }
 
-// AdjectiveQuiz generates four-choice conjugation questions over the words
-// domain.ClassifyAdjective accepts.
 type AdjectiveQuiz struct {
 	adjectives []domain.Word
 	classes    map[string]domain.AdjClass
 }
 
-// NewAdjectiveQuiz builds an AdjectiveQuiz over the adjectives in words. It panics
-// when none remain, like NewVerbQuiz.
 func NewAdjectiveQuiz(words []domain.Word) *AdjectiveQuiz {
 	q := &AdjectiveQuiz{classes: make(map[string]domain.AdjClass)}
 	for _, w := range words {
@@ -43,16 +37,11 @@ func NewAdjectiveQuiz(words []domain.Word) *AdjectiveQuiz {
 	return q
 }
 
-// Generate returns one randomized question for form and set, falling back to every
-// adjective when the set has none.
 func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...PickFunc[domain.Word]) AdjectiveQuestion {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
-// GeneratePlanned requires the picker to select an eligible adjective: ok=false when it
-// finds none, instead of falling back to a random item the daily plan never admitted.
 func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
@@ -79,7 +68,6 @@ func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requir
 	return q.question(pool[resolveCorrect(len(pool), forced)], form, set, true), true, nil
 }
 
-// question builds the prompt for w; options are left out when only the answer key is needed.
 func (q *AdjectiveQuiz) question(w domain.Word, form domain.AdjForm, set domain.WordSet, withOptions bool) AdjectiveQuestion {
 	class := q.classes[w.ItemKey()]
 	answer := domain.ConjugateAdjective(w.Kana, class, form)
@@ -97,7 +85,6 @@ func (q *AdjectiveQuiz) question(w domain.Word, form domain.AdjForm, set domain.
 	return question
 }
 
-// Answer returns the conjugation question about the adjective keyed by key.
 func (q *AdjectiveQuiz) Answer(key string, form domain.AdjForm) (AdjectiveQuestion, bool) {
 	for _, w := range q.adjectives {
 		if w.ItemKey() == key {
@@ -107,8 +94,6 @@ func (q *AdjectiveQuiz) Answer(key string, form domain.AdjForm) (AdjectiveQuesti
 	return AdjectiveQuestion{}, false
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered pool, without Generate's
-// widening fallback, so the size reflects the caller's set choice.
 func (q *AdjectiveQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := filterWordsBySet(q.adjectives, set)
 	keys := make([]string, len(pool))
@@ -118,9 +103,6 @@ func (q *AdjectiveQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-// adjectiveOptions builds three wrong answers from the mistakes learners make with form:
-// the other class's endings first (きれくない for きれい, たかいじゃない for たかい), then
-// near-miss endings of the right class. Correct alternatives never appear as wrong.
 func adjectiveOptions(kana string, class domain.AdjClass, form domain.AdjForm, answer string) []string {
 	traps, rest := adjectiveCandidates(kana, class, form)
 	excluded := map[string]bool{answer: true}
@@ -139,7 +121,6 @@ func adjectiveOptions(kana string, class domain.AdjClass, form domain.AdjForm, a
 		}
 		return out
 	}
-	// At most one trap keeps the options varied; the rest come from the shuffled near misses.
 	wrong := pickFrom(traps, 1, nil)
 	shuffleStrings(rest)
 	wrong = pickFrom(rest, 3, wrong)
@@ -149,13 +130,10 @@ func adjectiveOptions(kana string, class domain.AdjClass, form domain.AdjForm, a
 	return options
 }
 
-// adjectiveCandidates returns the trap distractors (the other class's rule, or the
-// regular rule on いい) and the remaining near misses for form.
 func adjectiveCandidates(kana string, class domain.AdjClass, form domain.AdjForm) (traps, rest []string) {
 	if class == domain.AdjNa {
 		b := kana
 		if s, ok := strings.CutSuffix(kana, "い"); ok {
-			// きれい and きらい look like い-adjectives, so their い-pattern miss is the trap.
 			traps = append(traps, domain.ConjugateAdjective(s+"い", domain.AdjI, form))
 		}
 		traps = append(traps, b+adjNaAsI[form])
@@ -179,7 +157,6 @@ func adjectiveCandidates(kana string, class domain.AdjClass, form domain.AdjForm
 	s := domain.AdjStem(kana, class)
 	plain := strings.TrimSuffix(kana, "い")
 	if plain != s {
-		// いい: the regular rule gives いくない, the classic miss.
 		traps = append(traps, plain+adjIRegular[form])
 	}
 	traps = append(traps, kana+adjNaRegular[form])
@@ -200,7 +177,6 @@ func adjectiveCandidates(kana string, class domain.AdjClass, form domain.AdjForm
 	return traps, rest
 }
 
-// adjNaAsI is the い-adjective ending a learner wrongly puts on a な-adjective (しずかくない).
 var adjNaAsI = map[domain.AdjForm]string{
 	domain.AdjNegative:     "くない",
 	domain.AdjPast:         "かった",
@@ -210,10 +186,8 @@ var adjNaAsI = map[domain.AdjForm]string{
 	domain.AdjConditional:  "ければ",
 }
 
-// adjIRegular is the regular い-adjective ending, which いい does not take.
 var adjIRegular = adjNaAsI
 
-// adjNaRegular is the な-adjective ending a learner wrongly puts on an い-adjective (たかいじゃない).
 var adjNaRegular = map[domain.AdjForm]string{
 	domain.AdjNegative:     "じゃない",
 	domain.AdjPast:         "だった",

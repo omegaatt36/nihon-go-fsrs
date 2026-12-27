@@ -9,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// liveCoachInstruction appends today's study log, written for locale, to the
-// Live coach's opening instruction. title names a drill for the log.
 func liveCoachInstruction(coach string, d practice.Digest, locale string, title func(study.ItemKind) string) string {
 	if locale == "en" {
 		var b strings.Builder
@@ -73,7 +71,6 @@ func liveCoachInstruction(coach string, d practice.Digest, locale string, title 
 	return b.String()
 }
 
-// drillTitle names a drill in the study log of locale.
 func (h *Handler) drillTitle(locale string) func(study.ItemKind) string {
 	return func(kind study.ItemKind) string {
 		d := h.drills[kind]
@@ -84,7 +81,6 @@ func (h *Handler) drillTitle(locale string) func(study.ItemKind) string {
 	}
 }
 
-// missionInstruction appends the learner's vocabulary to a mission's opening.
 func missionInstruction(mission string, d practice.Digest) string {
 	var b strings.Builder
 	b.WriteString(mission)

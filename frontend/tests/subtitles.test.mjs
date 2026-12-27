@@ -7,7 +7,6 @@ const srt = (...cues) => cues.map((text, i) => `${i + 1}\n00:00:${String(i * 3).
 const ass = (...events) => `[Script Info]\nTitle: x\n\n[V4+ Styles]\nFormat: Name, Fontname\nStyle: Default,Arial\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${events.join('\n')}\n`;
 const dialogue = (start, end, text, effect = '') => `Dialogue: 0,0:00:${start},0:00:${end},Default,花子,0,0,0,${effect},${text}`;
 
-/** Encodes text by looking every character up in what the decoder makes of each pair of bytes. */
 function encode(text, encoding) {
   const decoder = new TextDecoder(encoding);
   const table = new Map();
@@ -30,7 +29,6 @@ test('every format gives the same lines', () => {
   const want = { lines: ['今日は　学校へ行きます。', 'そう, ですか。'] };
   assert.deepEqual(read(srt('<i>今日は</i>\n学校へ行きます。', '{\\an8}<font color="#fff">そう, ですか。</font>')), want);
   assert.deepEqual(read(`WEBVTT - x\n\nSTYLE\n::cue { color: red }\n\nNOTE これは消える\n\nintro\n00:01.000 --> 00:02.000 align:start\n<v 花子><c.a>今日は</c>\n学校へ<00:01.500>行きます。</v>\n\n00:00:03.000 --> 00:00:04.000\nそう, ですか。\n`), want);
-  // Events stand in the order they were typed.
   assert.deepEqual(read(ass(dialogue('03.00', '04.00', '{\\fad(1,2)}そう, ですか。'), dialogue('01.00', '02.00', '今日は\\N学校へ行きます。'))), want);
 });
 

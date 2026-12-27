@@ -9,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Mirrors how the frontend posts the summary: no server-side session exists,
-// so every render starts from what the client hands over.
 func postSummary(t *testing.T, h *Handler, fields ...string) summaryView {
 	t.Helper()
 	form, err := url.ParseQuery(strings.Join(fields, "&"))
@@ -24,8 +22,6 @@ func postSummary(t *testing.T, h *Handler, fields ...string) summaryView {
 	return got.Data
 }
 
-// pinnedItem follows a retry href through handleQuiz and returns the item the
-// question pinned: the hiragana key for kana, the word key for word drills.
 func pinnedItem(t *testing.T, h *Handler, href string) string {
 	t.Helper()
 	q := decodeEnvelope[struct {
@@ -77,8 +73,6 @@ func TestSummaryMissedItemsAreRetryable(t *testing.T) {
 	}
 }
 
-// Deduping is the client's job; the server must still render one row when a
-// duplicate miss entry slips through in the POST.
 func TestSummaryDedupesRepeatedMisses(t *testing.T) {
 	h := newTestHandler(t)
 	got := postSummary(t, h, "correct=0", "total=2", "kind=kana", "mode=hiragana", "direction=forward", "set=seion",
@@ -89,9 +83,6 @@ func TestSummaryDedupesRepeatedMisses(t *testing.T) {
 	}
 }
 
-// The client posts each miss as its own repeated miss_kind/miss_key/
-// miss_direction triple; the server restores them entry by entry, each row
-// retrying its own item through its own drill.
 func TestSummaryRestoresRepeatedMissFieldsPerItem(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -146,7 +137,6 @@ func TestSummaryAgainHref(t *testing.T) {
 		{"adjective", []string{"kind=adjective", "form=adverb", "set=n4"}, "/ui/quiz?kind=adjective&form=adverb&set=n4"},
 		{"cloze", []string{"kind=cloze", "set=n4", "input=choice"}, "/ui/quiz?kind=cloze&set=n4"},
 		{"typed cloze", []string{"kind=cloze", "set=n4", "input=type"}, "/ui/quiz?kind=cloze&set=n4&input=type"},
-		// A finished mixed-queue session restarts into the queue.
 		{"due queue", []string{"kind=due"}, "/ui/quiz?kind=due"},
 		{"filtered due queue", []string{"kind=due", "only=vocab", "only=verb"}, "/ui/quiz?kind=due&only=vocab&only=verb"},
 	}
@@ -175,8 +165,6 @@ func TestSummaryMissedEntriesToleratesMismatchedArrays(t *testing.T) {
 	}
 }
 
-// Pins reuse of the same reviewLabel helpers reviewSection uses, over a second
-// implementation that could drift.
 func TestSummaryEntryViewLabelMatchesReview(t *testing.T) {
 	h := newTestHandler(t)
 	got := postSummary(t, h, "correct=0", "total=1", "kind=vocab", "direction=kanji_to_reading", "set=n5",

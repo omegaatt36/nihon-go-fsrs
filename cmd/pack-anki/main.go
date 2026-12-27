@@ -37,11 +37,8 @@ type word struct {
 	ExampleEN string
 	Audio     string
 	Level     string
-	// Alts holds equally-acceptable alternate spellings of Kanji, extracted
-	// from Anki markup by splitKanjiVariants. Does not include Kanji itself.
-	Alts []string
-	// Pitch holds the accent numbers of Kana parsed from the 声调 field.
-	Pitch []int
+	Alts      []string
+	Pitch     []int
 }
 
 var (
@@ -50,13 +47,9 @@ var (
 	audioDir     = flag.String("audio-dir", filepath.Join("tmp", "audio"), "output directory receiving mp3 clips and audio-index.json")
 )
 
-// audioIndex interns media blobs in memory, content-addressed by md5, and defers
-// every write to flush. Writing during parsing would orphan notes dedup later drops.
 type audioIndex struct {
 	blobs  map[string][]byte
 	outDir string
-	// cached maps the pre-transcode source md5 to the stored file name, persisted
-	// in audio-index.json. A re-run cannot recompute the transcoded digest without ffmpeg.
 	cached map[string]string
 }
 
@@ -87,8 +80,6 @@ func (a *audioIndex) intern(blob []byte) string {
 		if out, err := transcodeAudio(blob, *audioBitrate); err == nil && len(out) > 0 {
 			blob = out
 		}
-		// Transcode failure falls back to the source bytes. A degraded clip
-		// beats a silent listening question.
 	}
 	sum := md5.Sum(blob)
 	digest := hex.EncodeToString(sum[:])
@@ -100,8 +91,6 @@ func (a *audioIndex) intern(blob []byte) string {
 	return name
 }
 
-// transcodeAudio re-encodes an mp3 blob through ffmpeg at the given average
-// bitrate, mono, 24 kHz. Callers fall back to the source bytes when it fails.
 func transcodeAudio(blob []byte, bitrate string) ([]byte, error) {
 	cmd := exec.Command("ffmpeg",
 		"-hide_banner", "-loglevel", "error",
@@ -118,8 +107,6 @@ func transcodeAudio(blob []byte, bitrate string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// flush writes exactly the referenced clips and deletes every other .mp3 in
-// outDir, so stale clips from removed or deduped notes do not accumulate.
 func (a *audioIndex) flush(referenced map[string]struct{}) (int, error) {
 	if err := os.MkdirAll(a.outDir, 0o755); err != nil {
 		return 0, err
@@ -130,8 +117,6 @@ func (a *audioIndex) flush(referenced map[string]struct{}) (int, error) {
 		digest := strings.TrimSuffix(name, ".mp3")
 		blob, ok := a.blobs[digest]
 		if !ok {
-			// Referenced but not captured this run, or reused via the manifest
-			// from a previous run. Either way the file is already on disk.
 			continue
 		}
 		if err := os.WriteFile(filepath.Join(a.outDir, name), blob, 0o644); err != nil {
@@ -165,10 +150,8 @@ func (a *audioIndex) flush(referenced map[string]struct{}) (int, error) {
 }
 
 var (
-	soundRE = regexp.MustCompile(`\[sound:([^\]]+)\]`)
-	tagRE   = regexp.MustCompile(`<[^>]+>`)
-	// All three tilde characters that can open a bound-suffix headword. The
-	// decks write U+301C WAVE DASH ("〜さん"), which this set once missed.
+	soundRE  = regexp.MustCompile(`\[sound:([^\]]+)\]`)
+	tagRE    = regexp.MustCompile(`<[^>]+>`)
 	tildeSet = map[rune]struct{}{'~': {}, '～': {}, '〜': {}}
 )
 
@@ -203,10 +186,7 @@ func loadModels(db *sql.DB) (map[int64]modelFields, error) {
 	return out, nil
 }
 
-// fieldAliases normalizes common Anki JLPT deck schemas onto one record shape.
-// 発音 and 发音 both alias to "audio_p" so pronunciation clips map consistently.
 var fieldAliases = map[string]string{
-	// English-glossed schema
 	"Audio":                                "audio",
 	"Vocab Audio":                          "audio",
 	"Target Japanese Word":                 "word",
@@ -219,17 +199,16 @@ var fieldAliases = map[string]string{
 	"Japanese Example Sentence":            "exjp",
 	"English Translation of Sentence":      "exen",
 	"Notes":                                "notes",
-	// Chinese-glossed schema with pitch and kana fields
-	"Expression":    "word",
-	"假名":            "kana_rb",
-	"声调":            "pitch",
-	"中文释义":          "simple",
-	"日文释义":          "english",
-	"例句":            "exjp_rb",
-	"例句翻译":          "exen",
-	"発音":            "audio_p",
-	"发音":            "audio_p",
-	"Pronunciation": "audio",
+	"Expression":                           "word",
+	"假名":                                   "kana_rb",
+	"声调":                                   "pitch",
+	"中文释义":                                 "simple",
+	"日文释义":                                 "english",
+	"例句":                                   "exjp_rb",
+	"例句翻译":                                 "exen",
+	"発音":                                   "audio_p",
+	"发音":                                   "audio_p",
+	"Pronunciation":                        "audio",
 }
 
 func parseNote(flds string, names []string) map[string]string {
@@ -287,15 +266,11 @@ func stripTags(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// normalizeExample strips the deck's "▲" header and trims. Half-width spaces
-// stay: they are the only ruby-group boundaries ParseRuby can recover.
 func normalizeExample(s string) string {
 	s = strings.TrimPrefix(s, "▲")
 	return strings.TrimSpace(s)
 }
 
-// stripTagsInline removes HTML markup without separators, unlike stripTags.
-// An inserted space would split a ruby pair like "漢<sub>かん</sub>字" apart.
 func stripTagsInline(s string) string {
 	s = tagRE.ReplaceAllString(s, "")
 	s = html.UnescapeString(s)
@@ -370,8 +345,6 @@ func readAPKG(path, level string, ai *audioIndex) ([]word, error) {
 		nameToZip[v] = k
 	}
 
-	// Dedup by (Kanji, Kana, Romaji, Level), keeping the first occurrence.
-	// Upstream decks contain a handful of fully identical notes.
 	seenKeys := map[string]struct{}{}
 
 	var words []word
@@ -388,7 +361,6 @@ func readAPKG(path, level string, ai *audioIndex) ([]word, error) {
 		}
 		rec := parseNote(flds, names)
 
-		// 假名 presence marks a Chinese-glossed deck note; English-glossed notes leave it empty.
 		if rec["kana_rb"] != "" {
 			w, ok := parseKanaFieldNote(rec, level, nameToZip, zr, ai)
 			if !ok {
@@ -452,8 +424,6 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// isASCII tells a loanword headword ("ice cream", "escalator") apart from
-// a Japanese spelling. Such entries have no kanji spelling of their own.
 func isASCII(s string) bool {
 	for _, r := range s {
 		if r > 0x7f {
@@ -463,18 +433,12 @@ func isASCII(s string) bool {
 	return s != ""
 }
 
-// parseKanaFieldNote converts one Chinese-glossed schema note into a word. ok
-// is false for empty placeholder notes and unsalvageable malformed ones.
 func parseKanaFieldNote(rec map[string]string, level string, nameToZip map[string]string, zr *zip.ReadCloser, ai *audioIndex) (word, bool) {
 	kana := stripTilde(strings.TrimSpace(stripTagsInline(rec["kana_rb"])))
 	rawWord := stripTilde(strings.TrimSpace(strings.ReplaceAll(stripTagsInline(rec["word"]), "\u00a0", "")))
-	// Normalize full-width optional-suffix parens （） onto the ASCII form
-	// splitKanjiVariants parses.
 	rawWord = strings.NewReplacer("（", "(", "）", ")").Replace(rawWord)
 	gloss := toTraditional(strings.TrimSpace(strings.ReplaceAll(stripTagsInline(rec["simple"]), "\u00a0", "")))
 
-	// Malformed notes carry 声调 pitch markers ("①", "[0]") in 假名 or swap the
-	// two spelling fields (word へや / kana 部屋). Repair, salvage, or drop.
 	switch {
 	case isAllKanaBody(kana):
 	case containsKanjiStr(kana) && isAllKanaBody(rawWord):
@@ -494,8 +458,6 @@ func parseKanaFieldNote(rec map[string]string, level string, nameToZip map[strin
 		rawWord = fixed
 	}
 	if isASCII(kanji) || !containsJapaneseScript(kanji) {
-		// Loanwords whose headword is the English source word have no Japanese
-		// spelling. The katakana reading doubles as the headword.
 		kanji = kana
 	}
 
@@ -532,9 +494,6 @@ func parseKanaFieldNote(rec map[string]string, level string, nameToZip map[strin
 	}, true
 }
 
-// parsePitch reads a 声调 field: "[0]" is flat and a circled digit ①..⑳ is the
-// mora after which the pitch falls, so "[0]③" lists two accents. Repeats and
-// anything else (the placeholder notes' empty or <br> values) are dropped.
 func parsePitch(s string) []int {
 	var out []int
 	add := func(n int) {
@@ -557,8 +516,6 @@ func parsePitch(s string) []int {
 	return out
 }
 
-// isAllKanaBody reports whether s is a plausible kana reading. Pitch markers
-// like "①" or "[0]" in the 假名 field fail this malformed-note gate.
 func isAllKanaBody(s string) bool {
 	if s == "" {
 		return false
@@ -593,15 +550,13 @@ func containsJapaneseScript(s string) bool {
 	return false
 }
 
-// deckKanaCorrections fixes readings decks get outright wrong, keyed on
-// (Expression, 假名).
 var deckKanaCorrections = map[string]string{
-	"どうのこうの\tどうのこう": "どうのこうの", // deck truncated the final の
+	"どうのこうの\tどうのこう": "どうのこうの",
 }
 
 var deckWordCorrections = map[string]string{
-	"—緒":  "一緒",  // deck wrote U+2014 em dash for 一
-	"—緒に": "一緒に", // ditto
+	"—緒":  "一緒",
+	"—緒に": "一緒に",
 }
 
 func correctDeckKana(word, kana string) string {
@@ -611,13 +566,9 @@ func correctDeckKana(word, kana string) string {
 	return kana
 }
 
-// splitMarkedExample extracts the (Japanese, Chinese) pair from a raw 例句 field.
-// Tags strip inline, pairs split on △ markers, at the first "/".
 func splitMarkedExample(raw string) (jp, zh string) {
 	s := stripTagsInline(raw)
 	s = strings.ReplaceAll(s, "\u00a0", "")
-	// Sentences using this schema carry no ruby markup, so half-width spaces are
-	// not ruby-group boundaries.
 	s = strings.ReplaceAll(s, " ", "")
 	pairs := strings.SplitSeq(s, "△")
 	for p := range pairs {
@@ -633,11 +584,8 @@ func splitMarkedExample(raw string) (jp, zh string) {
 	return "", ""
 }
 
-// zhConverter lazily builds the s2twp converter. The decks gloss in simplified
-// Chinese, and the generated table serves Traditional-Chinese readers.
 var zhConverter *opencc.OpenCC
 
-// glossErrW is a var so tests can capture conversion-failure output.
 var glossErrW io.Writer = os.Stderr
 
 func toTraditional(s string) string {
@@ -648,8 +596,6 @@ func toTraditional(s string) string {
 		c, err := opencc.New("s2twp")
 		if err != nil {
 			fmt.Fprintf(glossErrW, "s2twp init failed: %v\n", err)
-			// No dictionaries available. Keep the source text rather than fail
-			// the import over a display preference.
 			return s
 		}
 		zhConverter = c
@@ -674,8 +620,6 @@ func detectLevel(path string) string {
 
 var jlptLevelRank = map[string]int{"N5": 0, "N4": 1, "N3": 2, "N2": 3, "N1": 4}
 
-// dedupCrossDeck folds duplicate (Kanji, Kana) entries across decks into the
-// copy with the lowest JLPT level (for example when N4 also repeats N5 entries).
 func dedupCrossDeck(words []word) []word {
 	type key struct{ Kanji, Kana string }
 
@@ -708,8 +652,6 @@ func dedupCrossDeck(words []word) []word {
 	return out
 }
 
-// mergeDuplicate folds a dropped cross-deck duplicate into the kept entry.
-// Distinct Simple glosses concatenate, empty fields fall back, Alts union.
 func mergeDuplicate(kept, dropped word) word {
 	kept.Simple = mergeSimple(kept.Simple, dropped.Simple)
 	if kept.English == "" {
@@ -731,8 +673,6 @@ func mergeDuplicate(kept, dropped word) word {
 	return kept
 }
 
-// mergeSimple appends addition unless the kept list already holds it. Groups
-// grow past two members once kanji-cleaned dedup keys collide again.
 func mergeSimple(kept, addition string) string {
 	if addition == "" || addition == kept {
 		return kept
@@ -768,12 +708,8 @@ func mergeAlts(kept, addition []string) []string {
 	return out
 }
 
-// parenSuffixRE matches a trailing parenthesized optional suffix like "けれど(も)".
-// A leading paren never matches: group 1 requires a non-paren rune first.
 var parenSuffixRE = regexp.MustCompile(`^([^()]+)\(([^()]+)\)$`)
 
-// splitKanjiVariants normalizes Anki headword markup ("-", "(-)", "(も)", "・", ", ")
-// into a primary spelling plus alts. Nakaten also joins katakana compounds, so kana decides.
 func splitKanjiVariants(raw, kana string) (primary string, alts []string) {
 	switch {
 	case strings.HasPrefix(raw, "(-)"):
@@ -800,13 +736,11 @@ func splitKanjiVariants(raw, kana string) (primary string, alts []string) {
 	}
 }
 
-// kanaCorrections fixes readings the decks get outright wrong, keyed on (Kanji, Kana).
-// Audited against deck Romaji. A table, not a rule, because Romaji is the noisy field.
 var kanaCorrections = map[string]string{
-	"歩く\tありく":   "あるく",  // archaic reading, contradicted by the deck's own Romaji "aruku"
-	"皆さま\tみなさん": "みなさま", // headword is 皆さま, so the reading is みなさま
-	"けれど\tけれども": "けれど",  // けれども is the Alts spelling, not this one's reading
-	"やはり\tやっぱり": "やはり",  // ditto: やっぱり is the alternate, やはり the headword
+	"歩く\tありく":   "あるく",
+	"皆さま\tみなさん": "みなさま",
+	"けれど\tけれども": "けれど",
+	"やはり\tやっぱり": "やはり",
 }
 
 func correctKana(kanji, kana string) string {
@@ -816,8 +750,6 @@ func correctKana(kanji, kana string) string {
 	return kana
 }
 
-// correctLoanwordKana restores the katakana reading of a loanword whose deck entry
-// transliterated it into hiragana (さらだ for サラダ). Only exact back-mappings are rewritten.
 func correctLoanwordKana(kanji, kana string) string {
 	if kanji == "" || kana == kanji || !isAllKatakana(kanji) {
 		return kana
@@ -828,8 +760,6 @@ func correctLoanwordKana(kanji, kana string) string {
 	return kanji
 }
 
-// isAllKatakana counts the prolonged mark and the nakaten as katakana.
-// unicode.Katakana alone rejects ラーメン and コート・ハンガー.
 func isAllKatakana(s string) bool {
 	for _, r := range s {
 		if r == 'ー' || r == '・' {
@@ -851,8 +781,6 @@ func katakanaToHiragana(s string) string {
 	}, s)
 }
 
-// maxEnglishLen caps dictionary English glosses, some past a thousand characters.
-// truncateEnglish cuts at the nearest preceding sentence boundary.
 const maxEnglishLen = 200
 
 func truncateEnglish(s string) string {
@@ -916,8 +844,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%s: imported %d words as %s\n", filepath.Base(p), len(words)-before, lvl)
 	}
 
-	// Clean spellings before dedup. Notes like "-方" and "方・片" collide only on
-	// the cleaned (Kanji, Kana) key, so a pre-cleaning pass would miss them.
 	for i := range words {
 		words[i].Kanji, words[i].Alts = splitKanjiVariants(words[i].Kanji, words[i].Kana)
 		words[i].Kana = correctKana(words[i].Kanji, words[i].Kana)

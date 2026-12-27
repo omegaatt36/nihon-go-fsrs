@@ -13,19 +13,16 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// VerbQuizView is the verb-conjugation quiz question. Choice-only drill,
-// so Accepted is always the single-element [Answer].
 type VerbQuizView struct {
-	Form     domain.VerbForm
-	Set      domain.WordSet
-	Prompt   string
-	Answer   string
-	Options  []string
-	Word     domain.Word
-	Class    domain.VerbClass
-	Accepted []string
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Form         domain.VerbForm
+	Set          domain.WordSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Word         domain.Word
+	Class        domain.VerbClass
+	Accepted     []string
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -40,7 +37,6 @@ func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !d.Enabled(w, r) {
 		return
 	}
-	// Mirror VerbQuiz.Generate's internal resolution so picker and generator read one bucket.
 	form := domain.VerbForm(r.URL.Query().Get("form")).Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	if !set.Valid() {
@@ -91,12 +87,10 @@ func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	}
 }
 
-// Choice-only drill, so no input=type parameter.
 func verbNextHref(form domain.VerbForm, set domain.WordSet) string {
 	return "/ui/quiz?kind=verb&form=" + string(form) + "&set=" + string(set)
 }
 
-// FormRow is one form of the paradigm shown after answering, so the forms reinforce the word class together.
 type FormRow struct {
 	Key    string
 	Label  string
@@ -104,7 +98,6 @@ type FormRow struct {
 	Tested bool
 }
 
-// Marks the tested form so the result can highlight it.
 func verbFormRows(kanji, kana string, class domain.VerbClass, tested domain.VerbForm) []FormRow {
 	rows := make([]FormRow, 0, len(domain.VerbForms))
 	for _, f := range domain.VerbForms {
@@ -132,7 +125,6 @@ type VerbAnswerView struct {
 	NextHref string
 }
 
-// answer conjugates the catalog verb the form names; exactly one form is correct.
 func (d verbDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -173,7 +165,6 @@ func (d verbDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, 
 	}
 }
 
-// verbDrill is the verb drill over the loaded catalog.
 type verbDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.VerbQuiz]

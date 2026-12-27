@@ -1,4 +1,3 @@
-// Package server holds the settings and wiring that cmd/bot and cmd/web share.
 package server
 
 import (
@@ -17,16 +16,11 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// Setup is what both binaries build the same way.
 type Setup struct {
-	// Store is open; the caller closes it.
-	Store *sqlite.Store
-	// Params serve the web app. Each binary adds how its learners sign in and
-	// the features only it has.
+	Store  *sqlite.Store
 	Params webapp.Params
 }
 
-// Setup loads the data pack, opens the database and wires the web app to both.
 func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	allowlist := webapp.NewAllowlist(c.AllowedUserIDs)
 	if err := allowlist.ValidateLocalUserID(c.LocalUserID); err != nil {
@@ -123,8 +117,6 @@ func (c *Config) aiLimits() map[domain.AIFeature]int {
 	}
 }
 
-// agentAccess builds what lets AI assistants read progress: personal tokens
-// with MCP_ENABLED, and OAuth too once the server has a public address.
 func (c *Config) agentAccess(store *sqlite.Store) (*accesstoken.Service, *oauth.Service, error) {
 	if !c.MCPEnabled {
 		return nil, nil, nil

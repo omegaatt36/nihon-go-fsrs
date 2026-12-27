@@ -9,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Every adjective and form must offer four distinct options with exactly one right
-// answer, and never offer a correct alternative (ではない) as a wrong one.
 func TestAdjectiveQuizEveryItemHasOneAnswer(t *testing.T) {
 	q := NewAdjectiveQuiz(testutil.Words())
 	for _, form := range domain.AdjForms {
@@ -41,8 +39,6 @@ func TestAdjectiveQuizEveryItemHasOneAnswer(t *testing.T) {
 	}
 }
 
-// The first wrong option is the mistake the drill exists for: the other class's ending,
-// or the regular ending on いい.
 func TestAdjectiveQuizOffersTheClassicMistake(t *testing.T) {
 	q := NewAdjectiveQuiz(testutil.Words())
 	cases := []struct {

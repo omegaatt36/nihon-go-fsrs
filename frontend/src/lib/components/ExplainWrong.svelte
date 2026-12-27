@@ -4,7 +4,6 @@
   import { api, userMessage } from '../api';
   import { app } from '../controller.svelte';
 
-  // Asks the AI why a missed answer was wrong; `ticket` is the server's seal on the graded result.
   let { ticket }: { ticket: string } = $props();
   let loading = $state(false);
   let answer = $state('');

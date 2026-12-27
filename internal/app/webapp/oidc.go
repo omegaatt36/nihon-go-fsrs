@@ -18,16 +18,13 @@ import (
 )
 
 const (
-	oidcCallbackPath = "/ui/auth/callback"
-	oidcCookieName   = "nihongo_oidc"
-	// oidcAttemptMaxAge is how long the learner may stay on the provider's page.
+	oidcCallbackPath  = "/ui/auth/callback"
+	oidcCookieName    = "nihongo_oidc"
 	oidcAttemptMaxAge = 10 * time.Minute
 
 	googleIssuer = "https://accounts.google.com"
 )
 
-// What the callback tells the page it returns to. The sign-in page and the
-// devices page each show their own words for it.
 const (
 	oidcLinked     = "linked"
 	oidcCancelled  = "cancelled"
@@ -35,28 +32,23 @@ const (
 	oidcTaken      = "taken"
 	oidcNotAllowed = "not_allowed"
 	oidcFailed     = "failed"
-	// These answer someone who asked to join.
-	oidcRequested = "requested"
-	oidcPending   = "pending"
-	oidcDeclined  = "declined"
-	oidcBusy      = "busy"
+	oidcRequested  = "requested"
+	oidcPending    = "pending"
+	oidcDeclined   = "declined"
+	oidcBusy       = "busy"
 )
 
-// What the browser went to the provider for.
 const (
 	attemptSignIn = "in"
 	attemptLink   = "link"
 	attemptJoin   = "join"
 )
 
-// Asking to join is rare for one household, so each client may ask a few
-// times an hour.
 const (
 	joinsPerWindow = 5
 	joinWindow     = time.Hour
 )
 
-// IdentityRepository keeps which outside sign-ins belong to which learner.
 type IdentityRepository interface {
 	LinkIdentity(ctx context.Context, id domain.Identity) (linked bool, err error)
 	IdentityUser(ctx context.Context, issuer, subject string) (userID int64, ok bool, err error)
@@ -64,27 +56,19 @@ type IdentityRepository interface {
 	UnlinkIdentity(ctx context.Context, userID, id int64) (removed bool, err error)
 }
 
-// OIDCConfig is a deployment's client at an OpenID Connect provider.
 type OIDCConfig struct {
 	Issuer       string
 	ClientID     string
 	ClientSecret string
-	// Name is the provider's name on the button; empty uses Google, or the
-	// issuer's host.
-	Name string
-	// PublicURL is the address learners reach the server at.
-	PublicURL string
+	Name         string
+	PublicURL    string
 }
 
-// ExternalSignIn signs learners in with an OpenID Connect provider they linked
-// to their account beforehand.
 type ExternalSignIn struct {
 	provider *oidc.Provider
 	name     string
 }
 
-// NewExternalSignIn returns nil when cfg names no client, which leaves the
-// feature off.
 func NewExternalSignIn(cfg OIDCConfig) (*ExternalSignIn, error) {
 	if cfg.ClientID == "" && cfg.ClientSecret == "" {
 		return nil, nil
@@ -114,7 +98,6 @@ func NewExternalSignIn(cfg OIDCConfig) (*ExternalSignIn, error) {
 	return &ExternalSignIn{provider: provider, name: name}, nil
 }
 
-// externalSignInName is empty while the feature is off.
 func (h *Handler) externalSignInName() string {
 	if h.external == nil {
 		return ""
@@ -122,8 +105,6 @@ func (h *Handler) externalSignInName() string {
 	return h.external.name
 }
 
-// handleOIDCStart answers with the provider's page to open: to sign in, to ask
-// to join or, for a signed-in learner, to link the provider to their account.
 func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -167,10 +148,9 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleOIDCCallback is where the provider sends the browser back to.
 func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	// The address holds the code; the app's pages must not pass it on.
+	// why: the callback URL itself holds the authorization code; the app's pages must not pass it on as a Referer
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	attempt, ok := h.takeAttemptCookie(w, r)
 	outcome := oidcFailed
@@ -206,10 +186,6 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-// signInWithIdentity starts a session for the learner who linked who. It
-// returns an empty outcome on success. An identity nobody linked gets no
-// session and no account, so a Google account alone opens nothing: at most it
-// leaves a request for the admin to answer.
 func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who oidc.Identity, attempt oidcAttempt) string {
 	userID, ok, err := h.identities.IdentityUser(r.Context(), who.Issuer, who.Subject)
 	switch {
@@ -230,8 +206,6 @@ func (h *Handler) signInWithIdentity(w http.ResponseWriter, r *http.Request, who
 	return ""
 }
 
-// joinRequest tells someone without an account where their request stands, and
-// sends one when they ask to.
 func (h *Handler) joinRequest(r *http.Request, who oidc.Identity, ask bool) string {
 	state, err := h.access.RequestState(r.Context(), who.Issuer, who.Subject)
 	if err == nil && state == access.RequestNone && ask {
@@ -281,8 +255,6 @@ func (h *Handler) linkIdentity(r *http.Request, who oidc.Identity) string {
 	return oidcLinked
 }
 
-// linkOutcome is what the devices page says after the learner comes back from
-// the provider; failed picks between a notice and an error.
 func (h *Handler) linkOutcome(r *http.Request) (text string, failed bool) {
 	name := h.externalSignInName()
 	switch r.URL.Query().Get("link") {
@@ -299,17 +271,12 @@ func (h *Handler) linkOutcome(r *http.Request) (text string, failed bool) {
 	}
 }
 
-// oidcAttempt is a trip to the provider: what for, and the time zone the
-// browser reported, which its way back does not carry.
 type oidcAttempt struct {
 	oidc.Attempt
 	mode string
 	zone string
 }
 
-// setAttemptCookie keeps the attempt in the browser that started it, so no
-// other browser can finish it. Lax lets it come along when the provider sends
-// the browser back.
 func (h *Handler) setAttemptCookie(w http.ResponseWriter, a oidcAttempt) {
 	http.SetCookie(w, h.attemptCookie(strings.Join([]string{a.State, a.Nonce, a.Verifier, a.mode, a.zone}, "."), oidcAttemptMaxAge))
 }
@@ -331,7 +298,6 @@ func (h *Handler) takeAttemptCookie(w http.ResponseWriter, r *http.Request) (a o
 func (h *Handler) attemptCookie(value string, ttl time.Duration) *http.Cookie {
 	name := oidcCookieName
 	if !h.devMode {
-		// The prefix keeps a neighbouring subdomain from planting one.
 		name = "__Host-" + name
 	}
 	return &http.Cookie{

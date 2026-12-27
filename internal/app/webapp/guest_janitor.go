@@ -11,8 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// buildGuestPurgeCallback purges guest progress rows older than guestSessionMaxAge.
-// It returns nil outside guest mode, so the janitor never touches the progress table.
 func buildGuestPurgeCallback(scheduler *practice.Scheduler, allowGuest bool) func(now time.Time) {
 	if !allowGuest || scheduler == nil {
 		return nil
@@ -24,8 +22,6 @@ func buildGuestPurgeCallback(scheduler *practice.Scheduler, allowGuest bool) fun
 	}
 }
 
-// buildAccessTokenPurgeCallback deletes expired access tokens on each janitor
-// tick; nil when there are none to purge.
 func buildAccessTokenPurgeCallback(tokens *accesstoken.Service) func(now time.Time) {
 	if tokens == nil {
 		return nil
@@ -39,8 +35,6 @@ func buildAccessTokenPurgeCallback(tokens *accesstoken.Service) func(now time.Ti
 	}
 }
 
-// buildOAuthPurgeCallback drops lapsed OAuth grants and codes; nil when
-// OAuth is off.
 func buildOAuthPurgeCallback(service *oauth.Service) func(now time.Time) {
 	if service == nil {
 		return nil
@@ -54,7 +48,6 @@ func buildOAuthPurgeCallback(service *oauth.Service) func(now time.Time) {
 	}
 }
 
-// buildAccessPurgeCallback deletes lapsed join requests and old admin decisions.
 func buildAccessPurgeCallback(service *access.Service) func(now time.Time) {
 	if service == nil {
 		return nil
@@ -68,8 +61,6 @@ func buildAccessPurgeCallback(service *access.Service) func(now time.Time) {
 	}
 }
 
-// janitorTasks runs every non-nil task on one janitor tick; nil when there
-// is none.
 func janitorTasks(tasks ...func(now time.Time)) func(now time.Time) {
 	var run []func(time.Time)
 	for _, task := range tasks {

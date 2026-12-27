@@ -110,7 +110,6 @@ func TestCatalogKanjiExamples(t *testing.T) {
 	}
 }
 
-// The built-in table is hand-written, so check it stays well formed.
 func TestStarterKanjiWellFormed(t *testing.T) {
 	if len(StarterKanji) < 80 {
 		t.Fatalf("StarterKanji has %d entries, want a full N5 starter set", len(StarterKanji))

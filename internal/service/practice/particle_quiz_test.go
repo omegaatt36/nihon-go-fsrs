@@ -72,8 +72,6 @@ func TestParticleQuizGenerateBasics(t *testing.T) {
 			if opt == question.Answer {
 				hasAnswer = true
 			}
-			// A non-particle distractor would make the answer guessable by
-			// part of speech, so every option must be a taught particle.
 			valid := slices.Contains(domain.ParticleOptions, opt)
 			if !valid {
 				t.Fatalf("option %q is not a target particle", opt)
@@ -85,8 +83,6 @@ func TestParticleQuizGenerateBasics(t *testing.T) {
 	}
 }
 
-// Core drill-integrity rule: the ◯ placeholder must not leak the blanked
-// particle through Prefix or Suffix.
 func TestParticleQuizPromptNeverContainsAnswer(t *testing.T) {
 	q := NewParticleQuiz(testParticleSentences(), testParticleWords())
 	for range 100 {
@@ -99,8 +95,6 @@ func TestParticleQuizPromptNeverContainsAnswer(t *testing.T) {
 
 func TestParticleQuizSetFilterWidening(t *testing.T) {
 	q := NewParticleQuiz(testParticleSentences(), testParticleWords())
-	// N1 alone holds one sentence: Generate widens to the whole pool rather
-	// than dead-ending.
 	question := q.Generate(domain.SetN1)
 	if len(question.Options) != optionCount {
 		t.Fatalf("widened generate returned %d options", len(question.Options))

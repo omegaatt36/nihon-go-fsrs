@@ -20,9 +20,9 @@ func TestMatchCatalogWord(t *testing.T) {
 		{"テレビ", "", "テレビ\tテレビ"},
 		{"てれび", "", "テレビ\tテレビ"},
 		{"", "テレビ", "テレビ\tテレビ"},
-		{"私", "", ""},              // two readings, nothing to tell them apart
-		{"ぬえぽ", "ぬえぽ", ""},         // not in the list
-		{"学生", "せんせい", "学生\tがくせい"}, // a single entry wins over a wrong reading
+		{"私", "", ""},
+		{"ぬえぽ", "ぬえぽ", ""},
+		{"学生", "せんせい", "学生\tがくせい"},
 	} {
 		w, ok := idx.MatchCatalogWord(tc.word, tc.reading)
 		got := ""
@@ -37,7 +37,6 @@ func TestMatchCatalogWord(t *testing.T) {
 
 func TestMatchCatalogWordSkipsAmbiguousReadings(t *testing.T) {
 	idx := NewVocabIndex(testFixtureWords())
-	// かく is 書く, 描く, 欠く and more: a kana-only word must not pick one.
 	if w, ok := idx.MatchCatalogWord("かく", "かく"); ok {
 		t.Errorf("MatchCatalogWord(かく) = %q, want no match", w.ItemKey())
 	}
@@ -96,8 +95,6 @@ func TestMatchCourseWordMasuForm(t *testing.T) {
 
 func TestMatchCatalogWordReadingNeedsSameKanji(t *testing.T) {
 	idx := NewVocabIndex(testFixtureWords())
-	// 蜘蛛 is not in the list and くも belongs only to 雲: a different kanji
-	// must not match on the reading alone. A word the list writes in kana may.
 	if w, ok := idx.MatchCatalogWord("蜘蛛", "くも"); ok {
 		t.Errorf("MatchCatalogWord(蜘蛛) = %q, want no match", w.ItemKey())
 	}
@@ -137,8 +134,8 @@ func TestMatchCourseWordByMeaning(t *testing.T) {
 		{"あげます", "あげます", "動詞II", "給", "上げる\tあげる"},
 		{"かけます", "かけます", "動詞II", "打（電話）", "掛ける\tかける"},
 		{"かかります", "かかります", "動詞I", "花（時間、金錢）", "掛かる\tかかる"},
-		{"あげます", "あげます", "動詞II", "", ""},   // no gloss to tell them apart
-		{"あげます", "あげます", "動詞II", "跳舞", ""}, // no candidate shares a character
+		{"あげます", "あげます", "動詞II", "", ""},
+		{"あげます", "あげます", "動詞II", "跳舞", ""},
 	} {
 		w, ok := idx.MatchCourseWord(tc.ja, tc.kana, tc.pos, tc.zh)
 		got := ""

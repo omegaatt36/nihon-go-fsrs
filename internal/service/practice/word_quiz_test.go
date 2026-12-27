@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Four N5 and four N4 entries clear both pools' four-entry minimum. Every
-// entry carries an Audio filename or filterHasAudio would empty the pool.
 var wordPool = []domain.Word{
 	{Kanji: "水", Kana: "みず", Romaji: "mizu", Simple: "water", Audio: "x.mp3", Level: domain.LevelN5},
 	{Kanji: "火", Kana: "ひ", Romaji: "hi", Simple: "fire", Audio: "x.mp3", Level: domain.LevelN5},
@@ -207,7 +205,7 @@ func TestWordQuizInvalidSetFallsBackToAll(t *testing.T) {
 
 func TestWordQuizGenerateHonorsPickerForcedIndex(t *testing.T) {
 	q := NewWordQuiz(wordPool)
-	want := wordPool[3] // 金: HasKanji() holds, so it is valid for kanji_to_reading
+	want := wordPool[3]
 	pick := func(pool []domain.Word) (int, error) {
 		for i, w := range pool {
 			if w.Kanji == want.Kanji {
@@ -248,8 +246,6 @@ func TestWordQuizPanicsOnTinyTable(t *testing.T) {
 }
 
 func TestWordQuizFillsBackSetWhenTooSmall(t *testing.T) {
-	// Fewer than four entries in a set must widen to SetAllWords so practice
-	// never dead-ends, mirroring the kana quiz.
 	tiny := []domain.Word{
 		{Kanji: "猫", Kana: "ねこ", Romaji: "neko", Simple: "cat", Level: domain.LevelN5},
 		{Kanji: "犬", Kana: "いぬ", Romaji: "inuffs", Simple: "dog", Level: domain.LevelN4},
@@ -275,8 +271,6 @@ func TestWordQuizCarriesWordForRender(t *testing.T) {
 	override = append(override, wordPool[:7]...)
 	q2 := NewWordQuiz(override)
 	got := q2.Generate(domain.WordKanjiReading, domain.SetAllWords)
-	// Word must stay the picked word so the result can show every
-	// field regardless of direction.
 	if got.Word.Kanji == "" {
 		t.Fatal("Word field should be populated")
 	}
@@ -288,8 +282,6 @@ func TestWordQuizCarriesWordForRender(t *testing.T) {
 	}
 }
 
-// Without the HasKanji filter, roughly one in ten kanji_to_reading questions
-// degenerates into matching a Kanji==Kana prompt against itself.
 func TestWordQuizKanjiToReadingNeverDegenerate(t *testing.T) {
 	q := NewWordQuiz(testutil.Words())
 	for i := range 500 {
@@ -300,12 +292,10 @@ func TestWordQuizKanjiToReadingNeverDegenerate(t *testing.T) {
 	}
 }
 
-// A crafted kana-heavy pool keeps the assertion independent of how many
-// degenerate entries the real table happens to carry today.
 func TestWordQuizKanjiToReadingFiltersKanaOnlyPool(t *testing.T) {
 	pool := []domain.Word{
-		{Kanji: "あれ", Kana: "あれ", Romaji: "are", Simple: "that", Level: domain.LevelN5}, // Kanji == Kana
-		{Kanji: "ああ", Kana: "ああ", Romaji: "aa", Simple: "oh", Level: domain.LevelN5},    // Kanji == Kana
+		{Kanji: "あれ", Kana: "あれ", Romaji: "are", Simple: "that", Level: domain.LevelN5},
+		{Kanji: "ああ", Kana: "ああ", Romaji: "aa", Simple: "oh", Level: domain.LevelN5},
 		{Kanji: "水", Kana: "みず", Romaji: "mizu", Simple: "water", Level: domain.LevelN5},
 		{Kanji: "火", Kana: "ひ", Romaji: "hi", Simple: "fire", Level: domain.LevelN5},
 		{Kanji: "木", Kana: "き", Romaji: "ki", Simple: "tree", Level: domain.LevelN5},
@@ -323,8 +313,6 @@ func TestWordQuizKanjiToReadingFiltersKanaOnlyPool(t *testing.T) {
 	}
 }
 
-// Statistical by design: one distractor is always plain-random and real draws
-// measure near 9%, so the 30% ceiling leaves headroom while catching regressions.
 func TestWordQuizKanjiToReadingMoraCountsNotSeparable(t *testing.T) {
 	q := NewWordQuiz(testutil.Words())
 	var total, separable int
@@ -346,12 +334,12 @@ func TestWordQuizKanjiToReadingMoraCountsNotSeparable(t *testing.T) {
 
 func TestSimilarWordIndicesWithinOneMora(t *testing.T) {
 	pool := []domain.Word{
-		{Kanji: "誰", Kana: "だれ", Simple: "who", Level: domain.LevelN5},          // 2 morae — correct
-		{Kanji: "火", Kana: "ひ", Simple: "fire", Level: domain.LevelN5},          // 1 mora — within ±1
-		{Kanji: "水", Kana: "みず", Simple: "water", Level: domain.LevelN5},        // 2 morae — within ±1
-		{Kanji: "顔", Kana: "かお", Simple: "face", Level: domain.LevelN5},         // 2 morae — within ±1
-		{Kanji: "飲物", Kana: "のみもの", Simple: "drink", Level: domain.LevelN5},     // 4 morae — too far
-		{Kanji: "飛行機", Kana: "ひこうき", Simple: "airplane", Level: domain.LevelN5}, // 4 morae — too far
+		{Kanji: "誰", Kana: "だれ", Simple: "who", Level: domain.LevelN5},
+		{Kanji: "火", Kana: "ひ", Simple: "fire", Level: domain.LevelN5},
+		{Kanji: "水", Kana: "みず", Simple: "water", Level: domain.LevelN5},
+		{Kanji: "顔", Kana: "かお", Simple: "face", Level: domain.LevelN5},
+		{Kanji: "飲物", Kana: "のみもの", Simple: "drink", Level: domain.LevelN5},
+		{Kanji: "飛行機", Kana: "ひこうき", Simple: "airplane", Level: domain.LevelN5},
 	}
 	got := similarWordIndices(pool, 0)
 	if len(got) != 3 {
@@ -371,9 +359,9 @@ func TestSimilarWordIndicesWithinOneMora(t *testing.T) {
 
 func TestSimilarWordIndicesPrefersSharedEdgeMora(t *testing.T) {
 	pool := []domain.Word{
-		{Kanji: "会う", Kana: "あう", Simple: "to meet", Level: domain.LevelN5}, // correct, 2 morae
-		{Kanji: "居る", Kana: "いる", Simple: "to be", Level: domain.LevelN5},   // 2 morae, no shared edge — plain tier
-		{Kanji: "青い", Kana: "あおい", Simple: "blue", Level: domain.LevelN5},   // 3 morae (within ±1), shares first mora あ — bonus tier
+		{Kanji: "会う", Kana: "あう", Simple: "to meet", Level: domain.LevelN5},
+		{Kanji: "居る", Kana: "いる", Simple: "to be", Level: domain.LevelN5},
+		{Kanji: "青い", Kana: "あおい", Simple: "blue", Level: domain.LevelN5},
 	}
 	got := similarWordIndices(pool, 0)
 	if len(got) != 2 {
@@ -384,14 +372,12 @@ func TestSimilarWordIndicesPrefersSharedEdgeMora(t *testing.T) {
 	}
 }
 
-// 六つ stays out on purpose: at 3 morae it sits within ±1 of だれ and would
-// defeat this fixture. Everything below is 2+ morae away.
 func TestSimilarWordIndicesEmptyPoolNeverPanics(t *testing.T) {
 	pool := []domain.Word{
-		{Kanji: "誰", Kana: "だれ", Simple: "who", Level: domain.LevelN5},            // 2 morae — correct
-		{Kanji: "飲物", Kana: "のみもの", Simple: "drink", Level: domain.LevelN5},       // 4 morae
-		{Kanji: "飛行機", Kana: "ひこうき", Simple: "airplane", Level: domain.LevelN5},   // 4 morae
-		{Kanji: "新聞紙", Kana: "しんぶんし", Simple: "newspaper", Level: domain.LevelN5}, // 5 morae
+		{Kanji: "誰", Kana: "だれ", Simple: "who", Level: domain.LevelN5},
+		{Kanji: "飲物", Kana: "のみもの", Simple: "drink", Level: domain.LevelN5},
+		{Kanji: "飛行機", Kana: "ひこうき", Simple: "airplane", Level: domain.LevelN5},
+		{Kanji: "新聞紙", Kana: "しんぶんし", Simple: "newspaper", Level: domain.LevelN5},
 	}
 	got := similarWordIndices(pool, 0)
 	if len(got) != 0 {
@@ -418,8 +404,6 @@ func TestWordQuizGenerateWithThinSimilarPoolNeverPanics(t *testing.T) {
 	}
 }
 
-// Accepted lists the primary kanji followed by Alts, so typed scoring can
-// accept 逢う when the primary form is 会う.
 func TestWordQuizAcceptedMeaningToReadingIncludesAlts(t *testing.T) {
 	pool := []domain.Word{
 		{Kanji: "会う", Kana: "あう", Romaji: "au", Simple: "to meet", Level: domain.LevelN5, Alts: []string{"逢う", "遭う"}},
@@ -442,8 +426,6 @@ func TestWordQuizAcceptedMeaningToReadingIncludesAlts(t *testing.T) {
 	t.Fatal("会う was never drawn as the correct answer in 200 attempts")
 }
 
-// Alts hold alternate kanji spellings, meaningless against a kana reading or
-// an English gloss, so Accepted stays [Answer] there.
 func TestWordQuizAcceptedSingleElementForOtherDirections(t *testing.T) {
 	pool := []domain.Word{
 		{Kanji: "会う", Kana: "あう", Romaji: "au", Simple: "to meet", Level: domain.LevelN5, Alts: []string{"逢う", "遭う"}},
@@ -460,8 +442,6 @@ func TestWordQuizAcceptedSingleElementForOtherDirections(t *testing.T) {
 	}
 }
 
-// The audio clip is the entire visible prompt, so Prompt stays empty and no
-// field may leak kana through Affixes.
 func TestWordQuizListening(t *testing.T) {
 	q := NewWordQuiz(wordPool)
 	got := q.Generate(domain.WordListening, domain.SetAllWords)
@@ -484,8 +464,6 @@ func TestWordQuizListening(t *testing.T) {
 	if hasDuplicates(got.Options) {
 		t.Fatalf("options contain duplicates: %v", got.Options)
 	}
-	// Listening is choice-only with no canonical typed answer, so Accepted
-	// stays exactly [Answer].
 	if !slices.Equal(got.Accepted, []string{got.Answer}) {
 		t.Errorf("Accepted = %v, want [%q] (listening is choice-only)", got.Accepted, got.Answer)
 	}
@@ -495,8 +473,6 @@ func TestWordQuizListening(t *testing.T) {
 	if got.StemOnly {
 		t.Error("StemOnly = true, want false (listening never takes the stem-only shape)")
 	}
-	// filterHasAudio already gates this. Pin it anyway so a future relaxation
-	// of that filter fails here too.
 	if got.Word.Audio == "" {
 		t.Errorf("Word.Audio is empty for %+v, listening direction must always pick an audio-bearing word", got.Word)
 	}
@@ -507,14 +483,12 @@ func TestWordQuizListening(t *testing.T) {
 	}
 }
 
-// Half the pool lacks audio, but the audio-bearing half still clears the
-// four-entry minimum, so widening can never mask a broken filter.
 func TestWordQuizListeningExcludesAudioLess(t *testing.T) {
 	pool := []domain.Word{
 		{Kanji: "水", Kana: "みず", Romaji: "mizu", Simple: "water", Audio: "a.mp3", Level: domain.LevelN5},
 		{Kanji: "火", Kana: "ひ", Romaji: "hi", Simple: "fire", Audio: "a.mp3", Level: domain.LevelN5},
-		{Kanji: "木", Kana: "き", Romaji: "ki", Simple: "tree", Level: domain.LevelN5},     // no Audio
-		{Kanji: "金", Kana: "かね", Romaji: "kane", Simple: "money", Level: domain.LevelN5}, // no Audio
+		{Kanji: "木", Kana: "き", Romaji: "ki", Simple: "tree", Level: domain.LevelN5},
+		{Kanji: "金", Kana: "かね", Romaji: "kane", Simple: "money", Level: domain.LevelN5},
 		{Kanji: "勉強", Kana: "べんきょう", Romaji: "benkyou", Simple: "study", Audio: "a.mp3", Level: domain.LevelN4},
 		{Kanji: "宿題", Kana: "しゅくだい", Romaji: "shukudai", Simple: "homework", Audio: "a.mp3", Level: domain.LevelN4},
 	}
@@ -527,8 +501,6 @@ func TestWordQuizListeningExcludesAudioLess(t *testing.T) {
 	}
 }
 
-// Regression pin: a prompt like 晴れる leaked れる, so matching visible suffixes
-// alone found the answer. Every word runs through Generate to cover all shapes.
 func TestWordQuizNoOkuriganaLeak(t *testing.T) {
 	words := testutil.Words()
 	q := NewWordQuiz(words)
@@ -587,7 +559,7 @@ func assertNoLeak(t *testing.T, q WordQuestion) {
 	}
 
 	if q.Affixes.Prefix == "" && q.Affixes.Suffix == "" {
-		return // the prompt exposes no kana, so there is nothing to leak
+		return
 	}
 	for _, opt := range q.Options {
 		if !q.Affixes.SharesVisibleAffixes(opt) {
@@ -598,9 +570,6 @@ func assertNoLeak(t *testing.T, q WordQuestion) {
 	}
 }
 
-// GenerateFiltered must never serve a word the filter removed, across every
-// direction and draw: filtered-out (known-marked) words
-// must not resurface via any fallback path.
 func TestWordQuizGenerateFilteredExcludesFilteredWords(t *testing.T) {
 	q := NewWordQuiz(wordPool)
 	exclude := map[string]struct{}{
@@ -634,12 +603,8 @@ func TestWordQuizGenerateFilteredExcludesFilteredWords(t *testing.T) {
 	}
 }
 
-// A filtered pool below four words is "nothing to select": ok=false, and the
-// pre-filter table must NOT be substituted (that would resurrect filtered-out
-// words — the exact leak this closes).
 func TestWordQuizGenerateFilteredSmallPoolReportsNothing(t *testing.T) {
 	q := NewWordQuiz(wordPool)
-	// Keep only three N5 words: below the four-entry minimum.
 	filter := func(pool []domain.Word) []domain.Word {
 		out := make([]domain.Word, 0, 3)
 		for _, w := range pool {
@@ -659,8 +624,6 @@ func TestWordQuizGenerateFilteredSmallPoolReportsNothing(t *testing.T) {
 	}
 }
 
-// A nil filter must leave GenerateFiltered's selection to the full set-filtered
-// pool: the marks-free caller sees identical behavior to Generate.
 func TestWordQuizGenerateFilteredNilFilterServesAllSets(t *testing.T) {
 	q := NewWordQuiz(wordPool)
 	for range 100 {
@@ -674,8 +637,6 @@ func TestWordQuizGenerateFilteredNilFilterServesAllSets(t *testing.T) {
 	}
 }
 
-// Regression pin: 後 and 御 both read ご, and the one-mora similar tier kept
-// drawing 御, so after eight retries the fallback shipped ご twice.
 func TestWordQuizHomophoneNeverDuplicates(t *testing.T) {
 	pool := []domain.Word{
 		{Kanji: "後", Kana: "ご", Simple: "after", Level: domain.LevelN4},
@@ -737,8 +698,6 @@ func TestWordQuizInEnglish(t *testing.T) {
 	}
 }
 
-// A meaning answer scores in either language, so switching the interface
-// language between question and answer does not mark the learner wrong.
 func TestWordQuizAnswerAcceptsBothGlosses(t *testing.T) {
 	words := []domain.Word{
 		{Kanji: "お金", Kana: "おかね", Simple: "[名]錢", SimpleEN: "[n] money", Level: domain.LevelN5},
@@ -828,9 +787,6 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" }), nil
 		}
 	}
-	// The meaning shape goes first with odds 1 in 6 here (one meaning word
-	// beside five kanji words), so 60 tries missed it about once in 56,000
-	// runs; 300 tries make a miss vanishingly rare.
 	asked := map[domain.WordDirection]bool{}
 	for range 300 {
 		got, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, pickFriend)
@@ -842,7 +798,6 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	if !asked[domain.WordKanjiReading] || !asked[domain.WordReadingMeaning] {
 		t.Errorf("手紙 asked = %v, want both its reading and its meaning", asked)
 	}
-	// Kanji → reading asks only kana-only words their meaning.
 	for range 20 {
 		got, ok, err := q.GenerateByShape(domain.WordKanjiReading, domain.SetN5, nil, nil, pickFriend)
 		if err != nil || !ok || got.Direction != domain.WordKanjiReading {
@@ -851,9 +806,6 @@ func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	}
 }
 
-// Listening → word plays the word and asks which written word was said. A
-// homophone such as 箸 for 橋 can never be an option, because no listener could
-// tell the two apart.
 func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
 	words := []domain.Word{
 		{Kanji: "橋", Kana: "はし", Simple: "bridge", Audio: "a.mp3", Level: domain.LevelN5},

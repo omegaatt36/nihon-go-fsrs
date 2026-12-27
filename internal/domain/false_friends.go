@@ -1,14 +1,9 @@
 package domain
 
-// falseFriendNote says what a kanji spelling means in Chinese and in
-// Japanese, in Traditional Chinese and in English. The notes are written for
-// this project.
 type falseFriendNote struct {
 	zh, en string
 }
 
-// builtInFalseFriends are common N5 and N4 words whose kanji a Chinese reader
-// would misread, keyed by their kanji spelling.
 var builtInFalseFriends = map[string]falseFriendNote{
 	"手紙":  {"中文的「手紙」是衛生紙；日文的手紙是信。", "In Chinese 手紙 is toilet paper; in Japanese it is a letter."},
 	"勉強":  {"中文的「勉強」是不情願、硬撐；日文的勉強是唸書、學習。", "In Chinese 勉強 means reluctantly; in Japanese it means to study."},
@@ -34,14 +29,10 @@ var builtInFalseFriends = map[string]falseFriendNote{
 	"我慢":  {"中文的「我慢」是傲慢；日文的我慢是忍耐。", "In Chinese 我慢 means arrogance; in Japanese it means to put up with something."},
 }
 
-// IsFalseFriend reports whether w carries a false-friend note.
 func (w Word) IsFalseFriend() bool {
 	return w.FalseFriend != "" || w.FalseFriendEN != ""
 }
 
-// MarkFalseFriends returns words with the built-in note filled in on each word
-// whose kanji spelling is a known false friend. A word that brings its own
-// note, such as from a Data Pack, keeps it. words is not modified.
 func MarkFalseFriends(words []Word) []Word {
 	if len(words) == 0 {
 		return words

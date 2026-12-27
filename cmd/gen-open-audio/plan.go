@@ -743,7 +743,6 @@ func loadFilteredCourses(coursesDir, courseFile string, bookFilters []string, le
 		sources = append(sources, loadedCourseSource{path: p, parsed: parsed})
 	}
 
-	// Whole-book files first, then partial lesson files so lesson overrides replace cleanly.
 	slices.SortStableFunc(sources, func(a, b loadedCourseSource) int {
 		if a.parsed.Partial != b.parsed.Partial {
 			if !a.parsed.Partial {

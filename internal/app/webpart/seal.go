@@ -9,22 +9,17 @@ import (
 	"fmt"
 )
 
-// Sealer keeps server state in a token the browser holds. The browser can
-// neither read nor change it. The key is new at every start, so a restart voids
-// the tokens handed out before.
 type Sealer struct {
 	key     [32]byte
 	purpose []byte
 }
 
-// NewSealer returns a Sealer whose tokens open only for the same purpose.
 func NewSealer(purpose string) *Sealer {
 	s := &Sealer{purpose: []byte(purpose)}
 	_, _ = rand.Read(s.key[:])
 	return s
 }
 
-// Seal encrypts v, encoded as JSON.
 func (s *Sealer) Seal(v any) (string, error) {
 	payload, err := json.Marshal(v)
 	if err != nil {
@@ -41,8 +36,6 @@ func (s *Sealer) Seal(v any) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(aead.Seal(nonce, nonce, payload, s.purpose)), nil
 }
 
-// Open decodes what Seal encrypted into v. It reports false for a token this
-// Sealer did not make.
 func (s *Sealer) Open(token string, v any) bool {
 	sealed, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {

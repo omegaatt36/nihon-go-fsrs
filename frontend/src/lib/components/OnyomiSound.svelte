@@ -1,7 +1,6 @@
 <script lang="ts">
   import { app } from '../controller.svelte';
 
-  // How a kanji sounds to a learner who reads Chinese. Taiwan learns to read with Zhuyin, so it leads there.
   let { sound }: { sound: { Traditional?: string; Zhuyin: string; Pinyin: string; Taiwanese?: string } } = $props();
 </script>
 

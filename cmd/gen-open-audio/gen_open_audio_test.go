@@ -361,8 +361,6 @@ func buildSyntheticWorkspace(t *testing.T) (dataDir, coursesDir string) {
 	writeJSONFixture(t, filepath.Join(dataDir, "cloze.json"), cloze)
 	writeJSONFixture(t, filepath.Join(dataDir, "grammar-examples.json"), grammarExamples)
 
-	// Course directory has BOTH a whole-book file and a single-lesson file for Lesson 1
-	// to verify (book, lesson) deduplication never double-counts.
 	bookAll := course.File{
 		Book: "Open Sample 1",
 		Lessons: []course.FileLesson{
@@ -454,11 +452,9 @@ func TestPlanDeterminismFilteringDeduplicationAndOverrides(t *testing.T) {
 		if r, ok := byID[domain.AudioWordID("歯", "は", nil)]; !ok || r.TTSText != "ハ" {
 			t.Errorf("word:歯 = (%+v, %v), want tts_text=ハ", r, ok)
 		}
-		// N4 word from words.json must be excluded by --scope=n5.
 		if _, ok := byID[domain.AudioWordID("高い", "たかい", []int{2})]; ok {
 			t.Error("expected N4 word 高い to be excluded under --scope=n5")
 		}
-		// Reading N5 has 116 sentences; StarterGrammar has open-n5-desu:ex0; CounterItems included.
 		readingCount, kanaCount, counterCount, grammarCount := 0, 0, 0, 0
 		for _, r := range recs {
 			switch r.Kind {
@@ -475,12 +471,10 @@ func TestPlanDeterminismFilteringDeduplicationAndOverrides(t *testing.T) {
 		if kanaCount != 127 || readingCount != 116 || counterCount != len(domain.CounterItems) || grammarCount != 1 {
 			t.Errorf("counts = kana:%d reading:%d counter:%d grammar:%d", kanaCount, readingCount, counterCount, grammarCount)
 		}
-		// Example "花が咲きます。" appears in words.json, particles.json, cloze.json, and course L1; must be deduplicated into one record.
 		exID := domain.AudioExampleID("花が咲きます。")
 		if _, ok := byID[exID]; !ok {
 			t.Errorf("missing deduplicated example %s", exID)
 		}
-		// Course unique word & masu form & course unique example must be present.
 		if _, ok := byID[domain.AudioWordID("教えます", "おしえます", nil)]; !ok {
 			t.Error("missing masu-form course_word 教えます")
 		}
@@ -539,8 +533,6 @@ func TestPlanDeterminismFilteringDeduplicationAndOverrides(t *testing.T) {
 		}
 		writeJSONFixture(t, overridesPath, rules)
 
-		// Lesson 1 course-only plan: must include 花 (reused from catalog @p2) + 花:demo,
-		// 教えます (masu form), 独自語 (course-unique), and must NOT pull in counter:1匹 or Lesson 7 七課語!
 		l1Plan := filepath.Join(tmp, "l1-course-only.jsonl")
 		var stdout, stderr bytes.Buffer
 		if err := runCLI(ctx, []string{
@@ -582,7 +574,6 @@ func TestPlanDeterminismFilteringDeduplicationAndOverrides(t *testing.T) {
 			t.Errorf("demo 花が = %+v", demo)
 		}
 
-		// When counters ARE planned, counter:1匹 override applies cleanly.
 		counterPlan := filepath.Join(tmp, "counter.jsonl")
 		if err := runCLI(ctx, []string{
 			"plan", "--kinds", "counter", "--overrides", overridesPath, "--out", counterPlan,
@@ -655,8 +646,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		}
 	})
 
-	// Build overrides with pitch_demo, kana_input, and adjustments; keep 鼻 (pitch:[0]) without kana_input
-	// to test accent=0 -> len(moras) mapping!
 	adjVowel := 0.075
 	rulesV1 := []OverrideRule{
 		{
@@ -686,7 +675,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatalf("plan v1: %v\n%s", err, stderr.String())
 	}
 
-	// Render v1
 	nemo.resetCounts()
 	reportPath := filepath.Join(cacheDir, "render-report.json")
 	if err := runCLI(ctx, []string{
@@ -696,7 +684,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatalf("render v1: %v\nstderr: %s", err, stderr.String())
 	}
 
-	// Check 4 items synthesized: 独自語, 教えます, 花, 花が(:demo).
 	nemo.mu.Lock()
 	if nemo.synthCount != 4 {
 		t.Errorf("v1 synthCount = %d, want 4", nemo.synthCount)
@@ -706,7 +693,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 	}
 	nemo.mu.Unlock()
 
-	// Verify standalone 花 AND 花:demo both exist, and check 0.35s short clip QC bounds.
 	loaded, err := datapack.LoadWithAudio(dataDir, audioDir)
 	if err != nil {
 		t.Fatalf("LoadWithAudio v1: %v", err)
@@ -717,7 +703,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 	}
 	hanaRev1 := hana.Audio
 
-	// Verify offline with QC enabled!
 	stdout.Reset()
 	stderr.Reset()
 	if err := runCLI(ctx, []string{
@@ -731,7 +716,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Errorf("verify output missing expected summary: %s", stdout.String())
 	}
 
-	// Check manifest QC metrics, course non-redistributable tagging, and Attribution markdown.
 	attrRaw, err := os.ReadFile(filepath.Join(audioDir, "ATTRIBUTION.audio.md"))
 	if err != nil {
 		t.Fatalf("read ATTRIBUTION.audio.md: %v", err)
@@ -770,7 +754,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		}
 	}
 
-	// Rerun with identical inputs: MUST be 0-item re-synthesis!
 	nemo.resetCounts()
 	stdout.Reset()
 	if err := runCLI(ctx, []string{
@@ -785,7 +768,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 	}
 	nemo.mu.Unlock()
 
-	// Dry-run plan with --cache-dir and --existing-manifest shows 100% cache hits and 0 to_render.
 	stdout.Reset()
 	if err := runCLI(ctx, []string{
 		"plan", "--data-dir", dataDir, "--courses-dir", coursesDir,
@@ -799,7 +781,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Errorf("dry-run cache estimate = %q", stdout.String())
 	}
 
-	// Update override for 花 only -> ONLY 花 re-synthesizes and its ?v=<rev> changes while others stay cached!
 	adjVowelV2 := 0.120
 	rulesV2 := []OverrideRule{
 		{
@@ -852,8 +833,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Errorf("target_file changed across override update: %q != %q", path1, path2)
 	}
 
-	// Merge-manifest test + accent=0 -> len(moras) mapping!
-	// Render a separate plan with ONLY 鼻 (pitch=[0], tts_text="はな", no kana_input) and --merge-manifest=true.
 	nosePlan := filepath.Join(tmp, "nose-plan.jsonl")
 	noseRec := buildCatalogWordRecord(domain.Word{Kanji: "鼻", Kana: "はな", Pitch: []int{0}, Level: domain.LevelN5}, true)
 	noseLine, _ := marshalJSONCompact(noseRec)
@@ -861,7 +840,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Simulate one permanent failure + then --retry-failed!
 	nemo.resetCounts()
 	nemo.mu.Lock()
 	nemo.failItemAlways["はな"] = http.StatusInternalServerError
@@ -878,12 +856,10 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 	if err != nil || !foundFailed || len(failedDoc.Items) != 1 || failedDoc.Items[0].ItemID != noseRec.ItemID {
 		t.Fatalf("failed-items.json = (%+v, found=%v, err=%v)", failedDoc, foundFailed, err)
 	}
-	// Existing manifest items from earlier run must still be intact!
 	if loadedAfterFail, err := datapack.LoadWithAudio(dataDir, audioDir); err != nil || len(loadedAfterFail.Catalog.AudioManifest.Items) != 4 {
 		t.Fatalf("manifest after partial failure: len=%v err=%v", len(loadedAfterFail.Catalog.AudioManifest.Items), err)
 	}
 
-	// Now fix server failure and run --retry-failed!
 	nemo.mu.Lock()
 	delete(nemo.failItemAlways, "はな")
 	nemo.mu.Unlock()
@@ -895,7 +871,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatalf("render --retry-failed: %v\nstderr: %s", err, stderr.String())
 	}
 
-	// Assert accent=0 was mapped to len(moras)=2 (NEVER accent=0 sent to /mora_data)!
 	nemo.mu.Lock()
 	if nemo.synthCount != 1 {
 		t.Errorf("--retry-failed synthCount = %d, want 1", nemo.synthCount)
@@ -908,7 +883,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatalf("expected failed-items.json removed after clean --retry-failed")
 	}
 
-	// Merged manifest now has 5 items (4 original + 1 鼻).
 	mergedLoaded, err := datapack.LoadWithAudio(dataDir, audioDir)
 	if err != nil {
 		t.Fatal(err)
@@ -920,7 +894,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		t.Fatalf("verify merged: %v", err)
 	}
 
-	// Test verify catching tampered and missing clips!
 	t.Run("verify catches tampered and missing clips", func(t *testing.T) {
 		tamperedDir := t.TempDir()
 		copyDirTree(t, audioDir, tamperedDir)
@@ -956,7 +929,6 @@ func TestRenderCacheMergeRetryVerifyAndShortClipQC(t *testing.T) {
 		copyDirTree(t, audioDir, pruneDir)
 		copyDirTree(t, cacheDir, pruneCache)
 
-		// Prune using nosePlan (1 item): the 4 earlier items + files must be pruned.
 		if err := runCLI(ctx, []string{
 			"render", "--plan", nosePlan, "--audio-dir", pruneDir, "--cache-dir", pruneCache,
 			"--endpoint", nemo.server.URL, "--speaker", "10005", "--prune",
@@ -1139,7 +1111,6 @@ func TestRenderFlagsAndVerifyIntegrityEdgeCases(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Render dry-run with offline endpoint estimates to_render=2 without writing audio-dir.
 	var stdout, stderr bytes.Buffer
 	if err := runCLI(ctx, []string{
 		"render", "--plan", planPath, "--audio-dir", audioDir, "--cache-dir", cacheDir,
@@ -1151,7 +1122,6 @@ func TestRenderFlagsAndVerifyIntegrityEdgeCases(t *testing.T) {
 		t.Fatalf("render --dry-run must not write audio-manifest.json")
 	}
 
-	// Transient 500 on first request recovers automatically within --retries=2.
 	nemo.mu.Lock()
 	nemo.failItemOnce["かぜ"] = 1
 	nemo.mu.Unlock()
@@ -1171,7 +1141,6 @@ func TestRenderFlagsAndVerifyIntegrityEdgeCases(t *testing.T) {
 	}
 	nemo.mu.Unlock()
 
-	// --force-ids re-renders ONLY the named ID.
 	nemo.resetCounts()
 	if err := runCLI(ctx, []string{
 		"render", "--plan", planPath, "--audio-dir", audioDir, "--cache-dir", cacheDir,

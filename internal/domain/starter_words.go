@@ -2,9 +2,6 @@ package domain
 
 import "strings"
 
-// MergeVocabulary returns primary followed by fallback entries whose ItemKey is
-// not already present in primary. Primary wins on duplicate keys so an external
-// data pack keeps its audio and examples when both contain the same word.
 func MergeVocabulary(primary, fallback []Word) []Word {
 	out := make([]Word, 0, len(primary)+len(fallback))
 	seen := make(map[string]bool, len(primary))
@@ -21,14 +18,7 @@ func MergeVocabulary(primary, fallback []Word) []Word {
 	return out
 }
 
-// StarterWords are built-in beginner-to-intermediate words that ship with the
-// binary so vocabulary, verb, and adjective drills work out of the box without
-// an external data pack. Glosses use the "[tag]..." POS format so the verb and
-// adjective drills classify them, with a Chinese and an English gloss written
-// for this project. They carry no audio clip, so the listening
-// direction skips them and browser speech synthesis provides fallback audio.
 var StarterWords = []Word{
-	// N5
 	extra("あの人", "あのひと", "[代]那個人", "that person", LevelN5),
 	extra("あの方", "あのかた", "[代]那一位（禮貌說法）", "that person (polite)", LevelN5),
 	extra("病院", "びょういん", "[名]醫院", "hospital", LevelN5),
@@ -138,7 +128,6 @@ var StarterWords = []Word{
 	extra("もう一度", "もういちど", "[副]再一次", "once more", LevelN5),
 	extra("半分", "はんぶん", "[名]一半", "half", LevelN5),
 
-	// N4
 	extra("イタリア", "イタリア", "[名]義大利", "Italy", LevelN4),
 	extra("ドイツ", "ドイツ", "[名]德國", "Germany", LevelN4),
 	extra("フランス", "フランス", "[名]法國", "France", LevelN4),
@@ -219,7 +208,6 @@ var StarterWords = []Word{
 	extra("拝見", "はいけん", "[名•他動3]看，拜讀（謙讓語）", "seeing, looking at (humble)", LevelN4),
 	extra("お目にかかる", "おめにかかる", "[自動1]見面（謙讓語）", "to meet (humble)", LevelN4),
 
-	// N3
 	extra("職業", "しょくぎょう", "[名]職業", "occupation", LevelN3),
 	extra("研究者", "けんきゅうしゃ", "[名]研究人員", "researcher", LevelN3),
 	extra("雑巾", "ぞうきん", "[名]抹布", "cleaning cloth, rag", LevelN3),
@@ -251,9 +239,6 @@ func extra(kanji, kana, simple, english string, level JLPTLevel) Word {
 	}
 }
 
-// englishTags rewrites a starter word's Chinese POS tag in the English tokens
-// that cmd/pack-jmdict writes for an English pack, so both read alike in the
-// English interface. A tag it does not know maps to "", which tests reject.
 func englishTags(tag, kana string) string {
 	var out []string
 	for part := range strings.SplitSeq(tag, "•") {
@@ -283,7 +268,6 @@ func englishTags(tag, kana string) string {
 		case "自動3", "他動3", "自他動3":
 			switch {
 			case len(out) > 0:
-				// A noun or adverb taking する (拝見, びっくり), tagged like JMdict's vs.
 				out = append(out, "suru")
 			case strings.HasSuffix(kana, "くる"):
 				out = append(out, "vk", transitivity(part))

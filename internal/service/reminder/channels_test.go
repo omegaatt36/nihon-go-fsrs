@@ -11,7 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// channelSpy answers every reminder with err and counts them.
 type channelSpy struct {
 	err   error
 	calls int
@@ -26,13 +25,11 @@ func TestReminderGoesOutOnEveryChannelTheLearnerHas(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
 	down, blocked := errors.New("service down"), fmt.Errorf("%w: blocked", ErrUnreachable)
 	tests := []struct {
-		name string
-		// telegram and browser are each channel's answer.
+		name              string
 		telegram, browser error
 		telegramOff       bool
 		want              CycleResult
-		// wantMarked says the day is done, so later scans stay quiet.
-		wantMarked bool
+		wantMarked        bool
 	}{
 		{name: "both", want: CycleResult{Sent: 1}, wantMarked: true},
 		{name: "no browser set up", browser: ErrNoDevice, want: CycleResult{Sent: 1}, wantMarked: true},

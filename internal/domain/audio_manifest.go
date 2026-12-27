@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// AudioManifest describes an external audio pack loaded from audio-manifest.json.
 type AudioManifest struct {
 	SchemaVersion string                       `json:"schema_version"`
 	PackID        string                       `json:"pack_id"`
@@ -26,7 +25,6 @@ type AudioManifest struct {
 	byGrammarPoint map[string][]string
 }
 
-// AudioProfile records the target audio format and loudness parameters of a pack.
 type AudioProfile struct {
 	Format          string  `json:"format"`
 	Codec           string  `json:"codec"`
@@ -39,7 +37,6 @@ type AudioProfile struct {
 	TrailSilenceMS  int     `json:"trail_silence_ms"`
 }
 
-// AudioAttribution describes a voice model, engine, recording, or text source in a pack.
 type AudioAttribution struct {
 	ID                   string `json:"id"`
 	Component            string `json:"component"`
@@ -54,7 +51,6 @@ type AudioAttribution struct {
 	MLTrainingProhibited bool   `json:"ml_training_prohibited"`
 }
 
-// AudioManifestItem describes one rendered audio clip and its QC telemetry.
 type AudioManifestItem struct {
 	Kind           string   `json:"kind"`
 	Text           string   `json:"text"`
@@ -74,7 +70,6 @@ type AudioManifestItem struct {
 	ReviewStatus   string   `json:"review_status"`
 }
 
-// AudioChecksums summarizes SHA256SUMS metadata for an audio pack.
 type AudioChecksums struct {
 	Algorithm  string `json:"algorithm"`
 	File       string `json:"file"`
@@ -82,7 +77,6 @@ type AudioChecksums struct {
 	TotalBytes int64  `json:"total_bytes"`
 }
 
-// ParseAudioManifest decodes JSON bytes into an AudioManifest and builds lookup indices.
 func ParseAudioManifest(raw []byte) (*AudioManifest, error) {
 	var m AudioManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -92,7 +86,6 @@ func ParseAudioManifest(raw []byte) (*AudioManifest, error) {
 	return &m, nil
 }
 
-// Index builds deterministic lookup indices over m.Items.
 func (m *AudioManifest) Index() {
 	if m == nil {
 		return
@@ -165,18 +158,15 @@ func isASCIIDigits(s string) bool {
 	return true
 }
 
-// SHA256Hex returns the lowercase hexadecimal SHA-256 digest of s.
 func SHA256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
 
-// AudioKanaID returns the deterministic item ID for a kana table entry.
 func AudioKanaID(hira string) string {
 	return "kana:" + hira
 }
 
-// AudioKanaFile returns the deterministic relative MP3 path for a kana key.
 func AudioKanaFile(hira string) string {
 	return "kana/" + SHA256Hex(AudioKanaID(hira))[:16] + ".mp3"
 }
@@ -193,7 +183,6 @@ func canonicalWordPair(kanji, kana string) (string, string) {
 	return kanji, kana
 }
 
-// AudioWordID returns the deterministic item ID for a vocabulary word and optional pitch accent.
 func AudioWordID(kanji, kana string, pitch []int) string {
 	k, r := canonicalWordPair(kanji, kana)
 	id := "word:" + k + "\t" + r
@@ -203,58 +192,46 @@ func AudioWordID(kanji, kana string, pitch []int) string {
 	return id
 }
 
-// AudioWordDemoID returns the deterministic item ID for a pitch-accent demonstration clip.
 func AudioWordDemoID(kanji, kana string, pitch []int) string {
 	return AudioWordID(kanji, kana, pitch) + ":demo"
 }
 
-// AudioWordFile returns the deterministic relative MP3 path for a word item ID.
 func AudioWordFile(itemID string) string {
 	return "words/" + SHA256Hex(itemID)[:16] + ".mp3"
 }
 
-// AudioExampleID returns the deterministic item ID for a plain-text Japanese example sentence.
 func AudioExampleID(plainJP string) string {
 	return "example:" + SHA256Hex(strings.TrimSpace(plainJP))[:16]
 }
 
-// AudioExampleFile returns the deterministic relative MP3 path for a plain-text example sentence.
 func AudioExampleFile(plainJP string) string {
 	return "examples/" + SHA256Hex("example:" + strings.TrimSpace(plainJP))[:16] + ".mp3"
 }
 
-// AudioReadingID returns the deterministic item ID for a graded reading sentence.
 func AudioReadingID(source, articleID, revision string, idx int) string {
 	return fmt.Sprintf("reading:%s:%s:%s:%d", source, articleID, revision, idx)
 }
 
-// AudioReadingFile returns the deterministic relative MP3 path for a graded reading sentence.
 func AudioReadingFile(source, articleID, revision string, idx int) string {
 	return fmt.Sprintf("reading/%s_%s_%s_%03d.mp3", source, articleID, revision, idx)
 }
 
-// AudioCounterID returns the deterministic item ID for a counter item's written form.
 func AudioCounterID(written string) string {
 	return "counter:" + strings.TrimSpace(written)
 }
 
-// AudioCounterFile returns the deterministic relative MP3 path for a counter item's written form.
 func AudioCounterFile(written string) string {
 	return "counters/" + SHA256Hex(AudioCounterID(written))[:16] + ".mp3"
 }
 
-// AudioGrammarID returns the deterministic item ID for a grammar example by point key and index.
 func AudioGrammarID(pointKey string, idx int) string {
 	return fmt.Sprintf("grammar:%s:ex%d", pointKey, idx)
 }
 
-// AudioGrammarFile returns the deterministic relative MP3 path for a grammar item ID.
 func AudioGrammarFile(itemID string) string {
 	return "grammar/" + SHA256Hex(itemID)[:16] + ".mp3"
 }
 
-// SanitizeAudioKana strips parenthetical textbook annotations, takes the primary
-// slash-separated variant, and removes tilde/interpunct markers for TTS input.
 func SanitizeAudioKana(raw string) string {
 	var b strings.Builder
 	depth := 0
@@ -280,16 +257,12 @@ func SanitizeAudioKana(raw string) string {
 	return strings.TrimSpace(s)
 }
 
-// SameSpokenKana reports whether two kana readings represent the same spoken form
-// after folding katakana/hiragana and stripping textbook annotations.
 func SameSpokenKana(a, b string) bool {
 	sa := foldKana(SanitizeAudioKana(a))
 	sb := foldKana(SanitizeAudioKana(b))
 	return sa != "" && sa == sb
 }
 
-// VersionedAudioRef appends ?v=<rev> to file when rev is non-empty so immutable
-// HTTP caching busts cleanly whenever clip bytes change.
 func VersionedAudioRef(file, rev string) string {
 	if file == "" || rev == "" {
 		return file
@@ -300,7 +273,6 @@ func VersionedAudioRef(file, rev string) string {
 	return file + "?v=" + rev
 }
 
-// LookupKana returns the versioned clip reference for a kana key.
 func (m *AudioManifest) LookupKana(hira string) (string, bool) {
 	if m == nil || len(m.Items) == 0 || hira == "" {
 		return "", false
@@ -312,9 +284,6 @@ func (m *AudioManifest) LookupKana(hira string) (string, bool) {
 	return VersionedAudioRef(item.File, item.Rev), true
 }
 
-// LookupWord returns the versioned clip reference for a vocabulary entry,
-// preferring an exact pitch-accent key and falling back to a pitchless or
-// uniquely indexed base entry for the same kanji+kana pair.
 func (m *AudioManifest) LookupWord(kanji, kana string, pitch []int) (string, bool) {
 	if m == nil || len(m.Items) == 0 {
 		return "", false
@@ -339,8 +308,6 @@ func (m *AudioManifest) LookupWord(kanji, kana string, pitch []int) (string, boo
 	return "", false
 }
 
-// LookupWordDemo returns the versioned pitch-demo clip reference and surface text
-// for a vocabulary entry when available.
 func (m *AudioManifest) LookupWordDemo(kanji, kana string, pitch []int) (ref, text string, ok bool) {
 	if m == nil || len(m.Items) == 0 {
 		return "", "", false
@@ -365,8 +332,6 @@ func (m *AudioManifest) LookupWordDemo(kanji, kana string, pitch []int) (ref, te
 	return "", "", false
 }
 
-// LookupExample returns the versioned clip reference for a Japanese example
-// sentence after stripping furigana annotations and verifying text_sha256.
 func (m *AudioManifest) LookupExample(jp string) (string, bool) {
 	if m == nil || len(m.Items) == 0 {
 		return "", false
@@ -385,8 +350,6 @@ func (m *AudioManifest) LookupExample(jp string) (string, bool) {
 	return VersionedAudioRef(item.File, item.Rev), true
 }
 
-// LookupReading returns the versioned clip reference for a reading sentence
-// when its text_sha256 matches plainJP.
 func (m *AudioManifest) LookupReading(source, articleID, revision string, idx int, plainJP string) (string, bool) {
 	if m == nil || len(m.Items) == 0 {
 		return "", false
@@ -405,7 +368,6 @@ func (m *AudioManifest) LookupReading(source, articleID, revision string, idx in
 	return VersionedAudioRef(item.File, item.Rev), true
 }
 
-// LookupCounter returns the versioned clip reference for a counter item.
 func (m *AudioManifest) LookupCounter(written string) (string, bool) {
 	if m == nil || len(m.Items) == 0 || strings.TrimSpace(written) == "" {
 		return "", false
@@ -417,8 +379,6 @@ func (m *AudioManifest) LookupCounter(written string) (string, bool) {
 	return VersionedAudioRef(item.File, item.Rev), true
 }
 
-// LookupGrammar returns the versioned clip reference for a grammar example,
-// matching by pointKey and text_sha256 before falling back to LookupExample.
 func (m *AudioManifest) LookupGrammar(pointKey, jp string) (string, bool) {
 	if m == nil || len(m.Items) == 0 {
 		return "", false

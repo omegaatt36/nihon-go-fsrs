@@ -10,7 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// fakeStore keeps tokens in memory, keyed by hash.
 type fakeStore struct {
 	byHash  map[string]domain.AccessToken
 	touched map[string]time.Time

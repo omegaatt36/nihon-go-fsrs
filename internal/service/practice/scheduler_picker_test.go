@@ -10,7 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// pickIndex runs pick over pool and fails the test when it cannot choose.
 func pickIndex[T any](t *testing.T, pick func([]T) (int, error), pool []T) int {
 	t.Helper()
 	i, err := pick(pool)
@@ -90,8 +89,6 @@ func TestPickersReturnReadErrors(t *testing.T) {
 	}
 }
 
-// Every engine that asks the scheduler must tell a failed read apart from a
-// pool with nothing left to ask.
 func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 	want := errors.New("boom")
 	s := NewScheduler(&stubProgressRepository{seenErr: want})

@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
-// fakeAIUsage is an in-memory domain.AIUsageStore keyed like the SQLite table.
 type fakeAIUsage struct {
 	mu     sync.Mutex
 	counts map[aiUsageKey]int
@@ -72,7 +71,6 @@ func (f *fakeAIUsage) total(feature domain.AIFeature) int {
 	return n
 }
 
-// testAI answers every model request with gemini.
 func testAI(t *testing.T, gemini *fakeGemini, usage domain.AIUsageStore, limits map[domain.AIFeature]int) *ai.Service {
 	t.Helper()
 	service, err := ai.New(ai.Options{
@@ -195,7 +193,6 @@ func TestAIQuotaDayFollowsLearnerZone(t *testing.T) {
 	if err := h.scheduler.SaveDailyPlan(context.Background(), 5, study.DailyPlan{NewLimit: 10, Timezone: "Pacific/Kiritimati"}); err != nil {
 		t.Fatal(err)
 	}
-	// 11:00 UTC on Dec 15 is already Dec 16 at UTC+14.
 	now := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	if got := h.learnerNow(req, 5, now).Format(time.DateOnly); got != "2026-12-16" {

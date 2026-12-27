@@ -11,56 +11,34 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// trackView is one training focus the learner can pick on the home screen: a
-// JLPT level's words or one of their textbooks. Exactly one of Words and Course
-// is set.
 type trackView struct {
-	// ID names the track in the learner's saved focus: the word set ("n5"),
-	// "course:" and the course id, or "series:" and a textbook series' name.
-	ID string
-	// Aliases are older IDs that name this track too: a series' volumes.
+	ID      string
 	Aliases []string `json:",omitempty"`
-	// Short is the selector's label; Title heads the track's card.
-	Short  string
-	Title  string
-	Words  *wordPathView    `json:",omitempty"`
-	Course *courseTrackView `json:",omitempty"`
+	Short   string
+	Title   string
+	Words   *wordPathView    `json:",omitempty"`
+	Course  *courseTrackView `json:",omitempty"`
 }
 
-// courseTrackView is a textbook series' progress at the lesson the learner
-// reached in its current volume. Words the word list lacks count too, since
-// they drill as the textbook's own words.
 type courseTrackView struct {
-	// ID, Lessons, CurrentLesson and LessonTitle describe the current volume.
-	ID            int64
-	Lessons       int
-	CurrentLesson int
-	LessonTitle   string
-	// Volume is the current volume's number, 0 when it has none; Volumes
-	// counts the series' volumes and VolumeTitle names the current one.
-	Volume      int
-	Volumes     int
-	VolumeTitle string
-	// Next is the lesson after the current one, in this volume or the next;
-	// nil at the series' last lesson.
-	Next *nextLessonView `json:",omitempty"`
-	// LessonTotal, LessonLearned and LessonLearning count the current lesson's words.
+	ID             int64
+	Lessons        int
+	CurrentLesson  int
+	LessonTitle    string
+	Volume         int
+	Volumes        int
+	VolumeTitle    string
+	Next           *nextLessonView `json:",omitempty"`
 	LessonTotal    int
 	LessonLearned  int
 	LessonLearning int
-	// Total and Learned count the whole series' distinct words.
-	Total   int
-	Learned int
-	// CanDo measures the current lesson's sentences and words in hand.
-	CanDo course.LessonCanDo
-	// Check is the current lesson's end-of-lesson check; nil when checks are off.
-	Check *lessonCheckView `json:",omitempty"`
-	// Today is the day's path through the current lesson; nil when the day
-	// is not counted, as on a day the plan cannot load.
-	Today []lessonStepView `json:",omitempty"`
+	Total          int
+	Learned        int
+	CanDo          course.LessonCanDo
+	Check          *lessonCheckView `json:",omitempty"`
+	Today          []lessonStepView `json:",omitempty"`
 }
 
-// nextLessonView is the lesson a learner moves on to.
 type nextLessonView struct {
 	Course int64
 	Lesson int
@@ -68,15 +46,8 @@ type nextLessonView struct {
 	Volume int
 }
 
-// trackLevels are always offered; a later level joins once the word path reaches it.
 var trackLevels = []domain.WordSet{domain.SetN5, domain.SetN4}
 
-// homeTracks lists the focuses offered on the home screen and the one to show
-// when the learner has not picked any. Textbooks come first and the first of
-// them is the default, since a learner who imported their own book studies
-// from it; the JLPT levels follow as background word lists. Without a
-// textbook the default is the word path's level, else the first track.
-// A textbook's track carries the day's lesson path when day is set.
 func (h *Handler) homeTracks(ctx context.Context, userID int64, p progress.Words, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
 	tracks := h.courseTracks(ctx, userID, p, day)
 	courses := len(tracks)
@@ -118,9 +89,6 @@ func isTrackLevel(set string) bool {
 	return false
 }
 
-// courseTracks lists one track per textbook series. A series of one volume
-// keeps the course's own id; a longer one is named by its series, with each
-// volume's course id as an alias so an older saved focus still finds it.
 func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Words, day *learningDay) []trackView {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
@@ -165,7 +133,6 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 	return tracks
 }
 
-// courseTrack counts a series' progress at the lesson reached in its current volume.
 func courseTrack(s course.Series, p progress.Words, keyOf course.EntryKey) courseTrackView {
 	c := s.Current()
 	lesson := c.Reached()
@@ -187,10 +154,6 @@ func courseTrack(s course.Series, p progress.Words, keyOf course.EntryKey) cours
 	return v
 }
 
-// courseShortLabels turns series names into selector labels. One series is
-// just 我的課本; names that share a prefix lose it, so "初級日語 1" and
-// "初級日語 2", two books the title reading could not join, become 第 1 冊
-// and 第 2 冊.
 func courseShortLabels(titles []string) []string {
 	out := make([]string, len(titles))
 	if len(titles) == 1 {
@@ -212,8 +175,6 @@ func courseShortLabels(titles []string) []string {
 	return out
 }
 
-// commonPrefix is the titles' shared start, cut back so it never splits a
-// number: "書 10" and "書 11" share "書 ", not "書 1".
 func commonPrefix(titles []string) string {
 	if len(titles) == 0 {
 		return ""

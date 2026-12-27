@@ -60,8 +60,6 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 }
 
-// newDefaultCatalogHandler serves the built-in catalog alone, as a fresh
-// install with no Data Pack does, over an in-memory store.
 func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")

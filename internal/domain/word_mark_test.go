@@ -28,8 +28,6 @@ func TestValidMark(t *testing.T) {
 	}
 }
 
-// A known mark pulls the item from vocab selection only; every other kind
-// keeps practicing it.
 func TestKnownExcludes(t *testing.T) {
 	tests := []struct {
 		kind study.ItemKind
@@ -46,8 +44,6 @@ func TestKnownExcludes(t *testing.T) {
 	}
 }
 
-// The weak factor must lift an item above unmarked peers regardless of the
-// base weight, and leave unmarked weights untouched.
 func TestSelectionWeight(t *testing.T) {
 	tests := []struct {
 		base float64
@@ -66,8 +62,6 @@ func TestSelectionWeight(t *testing.T) {
 	}
 }
 
-// A weak mark resets every vocab direction of the item to a New card due
-// immediately, while keeping the answer counts of each row.
 func TestWeakResets(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	current := []study.Progress{
@@ -112,7 +106,6 @@ func TestWeakResets(t *testing.T) {
 	}
 }
 
-// An item with no stored vocab rows produces no resets — nothing to reset.
 func TestWeakResetsNoRows(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	if got := WeakResets(nil, 7, "w1", now); len(got) != 0 {
@@ -124,8 +117,6 @@ func TestWeakResetsNoRows(t *testing.T) {
 	}
 }
 
-// Unmarking is a pure no-op: the helpers never mutate the rows they are
-// given, so a caller passing its stored rows keeps them intact.
 func TestWeakResetsDoesNotMutateInput(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	rows := []study.Progress{{UserID: 7, ItemKind: ItemVocab, ItemKey: "w1", Direction: "jp->en", State: fsrs.Review, Stability: 10, Difficulty: 5, Correct: 5, Wrong: 1, LastSeen: now.Add(-time.Hour)}}

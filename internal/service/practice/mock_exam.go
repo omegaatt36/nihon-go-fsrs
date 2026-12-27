@@ -9,30 +9,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// MockSection names one part of a mock exam. The parts follow the JLPT
-// language-knowledge paper, limited to the kinds of question the drills can
-// build from their data.
 type MockSection string
 
 const (
-	// MockKanjiReading asks the reading of a word written in kanji (漢字読み).
 	MockKanjiReading MockSection = "kanji_reading"
-	// MockOrthography asks which kanji spelling matches a reading (表記).
-	MockOrthography MockSection = "orthography"
-	// MockContext asks which word fills a sentence's blank (文脈規定).
-	MockContext MockSection = "context"
-	// MockGrammar asks which particle fills a sentence's blank (文法形式の判断).
-	MockGrammar MockSection = "grammar"
+	MockOrthography  MockSection = "orthography"
+	MockContext      MockSection = "context"
+	MockGrammar      MockSection = "grammar"
 )
 
-// MockSectionPlan is one section and how many questions it asks.
 type MockSectionPlan struct {
 	Section MockSection
 	Count   int
 }
 
-// MockPlan is the exam layout, in order. The counts follow the size of the
-// matching parts of the N5 paper.
 var MockPlan = []MockSectionPlan{
 	{MockKanjiReading, 7},
 	{MockOrthography, 5},
@@ -40,9 +30,6 @@ var MockPlan = []MockSectionPlan{
 	{MockGrammar, 9},
 }
 
-// MockQuestion is one four-choice exam question. Kind, Key and Direction
-// point at the drill item it came from, so a missed question can link back
-// to that drill.
 type MockQuestion struct {
 	Section   MockSection
 	Prompt    string
@@ -54,27 +41,19 @@ type MockQuestion struct {
 	Word      domain.Word
 }
 
-// MockExam is a built exam: the questions in section order.
 type MockExam struct {
 	Set       domain.WordSet
 	Questions []MockQuestion
 }
 
-// MockExamBuilder assembles mock exams from the drill engines. Sentence
-// sections need the cloze and particle tables, which only a data pack
-// provides, so they are left out when those engines are nil.
 type MockExamBuilder struct {
 	words     *WordQuiz
 	cloze     *ClozeQuiz
 	particles *ParticleQuiz
-	// onByChar maps a kanji to its on readings, so a fake spelling can swap
-	// in a kanji that sounds the same, the trap the real 表記 part sets.
 	onByChar  map[string][]string
 	charsByOn map[string][]string
 }
 
-// NewMockExamBuilder returns a builder over the given engines. words is
-// required; the others may be nil.
 func NewMockExamBuilder(words *WordQuiz, cloze *ClozeQuiz, particles *ParticleQuiz, kanji []domain.Kanji) *MockExamBuilder {
 	b := &MockExamBuilder{words: words, cloze: cloze, particles: particles, onByChar: map[string][]string{}, charsByOn: map[string][]string{}}
 	for _, k := range kanji {
@@ -91,14 +70,11 @@ func NewMockExamBuilder(words *WordQuiz, cloze *ClozeQuiz, particles *ParticleQu
 	return b
 }
 
-// Build returns a fresh exam for set. A section whose data is missing or too
-// small is left out, so the exam may be shorter than MockPlan.
 func (b *MockExamBuilder) Build(set domain.WordSet) MockExam {
 	if !set.Valid() || set == domain.SetAllWords {
 		set = domain.SetN5
 	}
 	exam := MockExam{Set: set}
-	// A word asked in one vocabulary section is not asked again in the next.
 	used := map[string]bool{}
 	for _, plan := range MockPlan {
 		var questions []MockQuestion
@@ -117,8 +93,6 @@ func (b *MockExamBuilder) Build(set domain.WordSet) MockExam {
 	return exam
 }
 
-// unusedWordPicker picks a random pool word whose key is not in used, or -1.
-// Like the exam's other pickers it reads no progress, so it never fails.
 func unusedWordPicker(used map[string]bool) PickFunc[domain.Word] {
 	return func(pool []domain.Word) (int, error) {
 		free := make([]int, 0, len(pool))
@@ -149,8 +123,6 @@ func (b *MockExamBuilder) kanjiReading(set domain.WordSet, n int, used map[strin
 			break
 		}
 		tried[q.Word.ItemKey()] = true
-		// A stem-only question needs the drill's highlight to make sense, so
-		// the exam asks a word whose whole reading is the answer.
 		if q.StemOnly {
 			continue
 		}
@@ -175,8 +147,6 @@ func (b *MockExamBuilder) orthography(set domain.WordSet, n int, used map[string
 		spellings[w.Kana] = append(spellings[w.Kana], w.Kanji)
 		spellings[w.Kana] = append(spellings[w.Kana], w.Alts...)
 	}
-	// Swapped-in kanji come from the same level's words, so a fake spelling
-	// does not stand out by using a kanji the learner has never met.
 	var chars []string
 	for _, w := range pool {
 		for _, r := range w.Kanji {
@@ -210,9 +180,6 @@ func (b *MockExamBuilder) orthography(set domain.WordSet, n int, used map[string
 	return out
 }
 
-// fakeSpellings returns spellings of w with one kanji swapped for another
-// from chars, sound-alike kanji first. None of them is a real spelling of w's reading,
-// so exactly one option stays correct.
 func (b *MockExamBuilder) fakeSpellings(w domain.Word, chars, real []string) []string {
 	runes := []rune(w.Kanji)
 	type swap struct {
@@ -269,8 +236,6 @@ func (b *MockExamBuilder) context(set domain.WordSet, n int) []MockQuestion {
 	if len(pool) < optionCount {
 		return nil
 	}
-	// Two sentences that differ only in the blank would read as the same
-	// question, so a prompt is asked once.
 	used := map[string]bool{}
 	out := make([]MockQuestion, 0, n)
 	for len(out) < n {

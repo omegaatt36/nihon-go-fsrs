@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// languageHost is the Handler as a study language's drills and pages see it.
 type languageHost struct{ h *Handler }
 
 var _ webpart.Host = languageHost{}
@@ -119,7 +118,6 @@ func (d languageHost) RenderAIError(w http.ResponseWriter, r *http.Request, feat
 	d.h.renderAIError(w, r, feature, err)
 }
 
-// pageRequests lists every request the study language's pages are served with.
 func (h *Handler) pageRequests() []webpart.Request {
 	var requests []webpart.Request
 	for _, p := range h.pages {
@@ -132,12 +130,10 @@ func (h *Handler) pageRequests() []webpart.Request {
 	return requests
 }
 
-// hasPage reports whether the study language brought the page of that name.
 func (h *Handler) hasPage(name string) bool {
 	return slices.ContainsFunc(h.pages, func(p webpart.Page) bool { return p.Name == name })
 }
 
-// signedIn serves next to a signed-in learner and asks anyone else to sign in.
 func (h *Handler) signedIn(next func(http.ResponseWriter, *http.Request, int64)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if userID, ok := h.requireAuth(w, r); ok {

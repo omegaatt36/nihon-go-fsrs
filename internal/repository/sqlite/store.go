@@ -24,8 +24,6 @@ var migrationFiles embed.FS
 
 var migrations = loadMigrations()
 
-// ReadDir sorts by filename. A gap or duplicate would change the meaning
-// of user_version, so reject a broken build before opening any database.
 func loadMigrations() []string {
 	entries, err := migrationFiles.ReadDir("migrations")
 	if err != nil {
@@ -45,14 +43,11 @@ func loadMigrations() []string {
 	return steps
 }
 
-// Store wraps the *sql.DB and generated sqlc queries for the progress table.
 type Store struct {
 	db      *sql.DB
 	queries *sqlitedb.Queries
 }
 
-// Open opens the SQLite database at path and applies pending migrations.
-// It creates missing parent directories, and accepts ":memory:" for tests.
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path != ":memory:" {
 		if dir := filepath.Dir(path); dir != "" && dir != "." {
@@ -66,7 +61,8 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: open %s: %w", path, err)
 	}
-	db.SetMaxOpenConns(1) // SQLite is single-writer, so extra connections risk "database is locked"
+	// why: SQLite is single-writer; extra connections risk "database is locked"
+	db.SetMaxOpenConns(1)
 
 	if _, err := db.ExecContext(ctx, "PRAGMA busy_timeout = 5000;"); err != nil {
 		db.Close()
@@ -97,14 +93,13 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// Keep the writer lock from the version check through commit. A failed
-// upgrade leaves the entire database at the version in the backup.
 func migrate(ctx context.Context, db *sql.DB, path string) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
+	// why: BEGIN IMMEDIATE holds the writer lock from the version check through commit, so a failed upgrade leaves the whole database at the backup's version
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return fmt.Errorf("sqlite: lock for upgrade: %w", err)
 	}
@@ -149,7 +144,7 @@ type schemaReader interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-// Check the legacy progress columns before enabling WAL on a user-supplied file.
+// why: legacy progress columns must be checked before WAL is enabled on a user-supplied file
 func inspectDatabase(ctx context.Context, db schemaReader) (version int, fresh bool, err error) {
 	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return 0, false, fmt.Errorf("sqlite: read user_version: %w", err)
@@ -157,7 +152,6 @@ func inspectDatabase(ctx context.Context, db schemaReader) (version int, fresh b
 	if version < 0 || version > len(migrations) {
 		return 0, false, fmt.Errorf("sqlite: unsupported schema version %d (supported 0..%d), use a compatible binary or restore a backup", version, len(migrations))
 	}
-	// Version 42 stamps existing databases with the NGFS identifier.
 	const applicationID = 0x4E474653
 	var id int
 	if err := db.QueryRowContext(ctx, "PRAGMA application_id").Scan(&id); err != nil {

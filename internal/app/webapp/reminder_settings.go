@@ -11,42 +11,29 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// reminderSettingsView is the settings form state. Time and Timezone are the
-// raw strings shown in the inputs: the persisted values on GET, or the user's
-// submitted values when a validation error re-renders.
 type reminderSettingsView struct {
-	Enabled  bool
-	Time     string
-	Timezone string
-	Error    string
-	Saved    bool
-	// Telegram sends the reminder over the bot too; HasTelegram says this
-	// server runs one, and so whether to offer it.
+	Enabled     bool
+	Time        string
+	Timezone    string
+	Error       string
+	Saved       bool
 	Telegram    bool
 	HasTelegram bool
-	// PushKey is what a browser needs to receive notifications; empty when the
-	// server sends none. PushOn says this device receives them, and
-	// PushDevices how many of the learner's devices do.
 	PushKey     string
 	PushOn      bool
 	PushDevices int
-	// Notice confirms what the learner just did on this device.
-	Notice string
-	status int
+	Notice      string
+	status      int
 }
 
-// PushNotifier sends browser notifications to signed-in devices.
 type PushNotifier interface {
 	PublicKey() string
 	Subscribe(ctx context.Context, sub domain.PushSubscription) error
 	Unsubscribe(ctx context.Context, sessionID string) error
-	// Devices lists the sessions that receive notifications.
 	Devices(ctx context.Context, userID int64) ([]string, error)
 	SendTest(ctx context.Context, userID int64, sessionID, title string) error
 }
 
-// handleReminderSettings GET renders the current settings form; a user with
-// no stored row sees the defaults (disabled, 05:30, the server's time zone).
 func (h *Handler) handleReminderSettings(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -60,7 +47,6 @@ func (h *Handler) handleReminderSettings(w http.ResponseWriter, r *http.Request)
 	h.renderReminderSettings(w, r, userID, h.storedReminderSettings(r, userID))
 }
 
-// storedReminderSettings fills the form with what the learner saved.
 func (h *Handler) storedReminderSettings(r *http.Request, userID int64) reminderSettingsView {
 	view := reminderSettingsView{}
 	settings, err := h.reminderSettings.Get(r.Context(), userID)
@@ -77,9 +63,6 @@ func (h *Handler) storedReminderSettings(r *http.Request, userID int64) reminder
 	return view
 }
 
-// handleReminderPush turns browser notifications on for this device
-// (action=subscribe) or off (action=unsubscribe), or shows one on it to try
-// them out (action=test), then shows the settings again.
 func (h *Handler) handleReminderPush(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -89,7 +72,6 @@ func (h *Handler) handleReminderPush(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusServiceUnavailable, "reminder feature is not enabled")
 		return
 	}
-	// Notifications end with the device's session, so there has to be one.
 	sessionID := h.currentSessionID(r)
 	if sessionID == "" {
 		renderError(w, r, http.StatusForbidden, "unauthorized")
@@ -138,10 +120,6 @@ func (h *Handler) handleReminderPush(w http.ResponseWriter, r *http.Request) {
 	h.renderReminderSettings(w, r, userID, view)
 }
 
-// handleReminderSettingsSave validates the submitted form — an invalid time
-// or unknown time zone re-renders with a visible error, keeping the
-// submitted values and leaving the persisted row untouched — and persists on
-// success with a confirmation.
 func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -161,8 +139,6 @@ func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Requ
 	timezone := r.Form.Get("timezone")
 	telegram := r.Form.Get("telegram") == "on"
 	if !h.botSignIn {
-		// The form does not ask, so a server that gains a bot later starts from
-		// what was chosen before.
 		telegram = h.storedReminderSettings(r, userID).Telegram
 	}
 

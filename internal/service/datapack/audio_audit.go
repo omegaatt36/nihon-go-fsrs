@@ -12,8 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// AudioAudit summarizes how many audio clips referenced by a Catalog exist
-// inside an audio directory on disk.
 type AudioAudit struct {
 	AudioDir     string
 	Referenced   int
@@ -26,8 +24,6 @@ type AudioAudit struct {
 	DirMissing   bool
 }
 
-// AuditAudio checks whether clips referenced by cat's words and kana audio map
-// exist under audioDir. Invalid relative paths are separated into Invalid.
 func AuditAudio(cat *domain.Catalog, audioDir string) AudioAudit {
 	audit := AudioAudit{AudioDir: strings.TrimSpace(audioDir)}
 	if cat == nil {
@@ -131,7 +127,6 @@ func cleanAudioRelPath(p string) (string, bool) {
 	return cleaned, true
 }
 
-// LogAudioAudit logs a startup summary when the catalog references audio clips.
 func LogAudioAudit(audit AudioAudit) {
 	if audit.Referenced == 0 {
 		return

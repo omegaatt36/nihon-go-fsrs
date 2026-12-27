@@ -9,7 +9,6 @@ export function setAPILocale(locale: Locale | ''): void {
 
 let roundTotal = 0;
 
-/** The question count the server gave with the last response, for a fixed round such as a lesson check; 0 when it gave none. */
 export function lastRoundTotal(): number {
   return roundTotal;
 }
@@ -30,13 +29,8 @@ export class APIError extends Error {
   }
 }
 
-/**
- * How long to wait for a whole reply. The server ends its own slowest ones, which ask the AI,
- * after 30 seconds, so a longer wait means that the connection died without saying so.
- */
 export const REPLY_LIMIT_MS = 35_000;
 
-/** The wait for a question or a graded answer, which the server gives at once. */
 export const PRACTICE_LIMIT_MS = 15_000;
 
 export async function api(path: string, body?: URLSearchParams | Blob, headers?: HeadersInit, limit = REPLY_LIMIT_MS): Promise<Envelope> {
@@ -60,7 +54,6 @@ export async function api(path: string, body?: URLSearchParams | Blob, headers?:
     throw new APIError(response.status, formatMessage(fallbackLocale, 'error.badJson'));
   }
   if (!response.ok) {
-    // Rejected forms reply with their own screen, carrying the reason in one of these fields.
     const detail = (payload.data ?? {}) as { Error?: string; TriggerError?: string; StatusError?: string };
     const userFacing = payload.user_facing === true || Boolean(detail.Error || detail.TriggerError || detail.StatusError);
     const message = payload.error || detail.Error || detail.TriggerError || detail.StatusError || formatMessage(fallbackLocale, 'error.operationFailed');

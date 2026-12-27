@@ -7,8 +7,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// parseKind accepts only a drill kind this server offers, so a hand-typed
-// value can never reach a delete.
 func (h *Handler) parseKind(raw string) (study.ItemKind, bool) {
 	for _, kind := range h.drillKinds {
 		if string(kind) == raw {
@@ -18,7 +16,6 @@ func (h *Handler) parseKind(raw string) (study.ItemKind, bool) {
 	return "", false
 }
 
-// handleProgressReset erases one drill's learning records for the signed-in learner.
 func (h *Handler) handleProgressReset(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {

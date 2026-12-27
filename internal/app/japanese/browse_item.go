@@ -11,51 +11,34 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// RubySegView is one piece of the detail page's kanji display: plain text, or
-// text wearing furigana. It flattens both sources — SplitAffixes for the
-// headword's okurigana and ParseRuby for the example sentence — into one shape.
 type RubySegView struct {
 	Text    string
 	Reading string
 }
 
-// ProgressRowView is one direction's row in the detail page's progress table.
 type ProgressRowView struct {
 	DirectionKey string
 	Direction    string
-	// Percent is the direction's recall probability now, floored to a whole percent.
-	Percent int
-	Correct int
-	Wrong   int
-	Due     string
+	Percent      int
+	Correct      int
+	Wrong        int
+	Due          string
 }
 
 type BrowseItemView struct {
-	Word     domain.Word
-	Level    string
-	Mark     string
-	HasAudio bool
-	// KanjiRuby splits the headword into affix/stem segments so the stem can
-	// wear its reading as ruby. Nil when SplitAffixes can't split the pair
-	// (kana-only words, loanwords), which then show Kanji plainly.
-	KanjiRuby []RubySegView
-	// ExampleRuby parses the ruby markup ExampleJP carries. 例句 shows
-	// plainly with furigana annotations, never masked.
-	ExampleRuby []domain.RubySegment
-	ExampleEN   string
-	Practiced   bool
-	Rows        []ProgressRowView
-	// MnemonicAllowed offers the AI memory aid: AI is open to the learner and
-	// this is one of their weak cards.
+	Word            domain.Word
+	Level           string
+	Mark            string
+	HasAudio        bool
+	KanjiRuby       []RubySegView
+	ExampleRuby     []domain.RubySegment
+	ExampleEN       string
+	Practiced       bool
+	Rows            []ProgressRowView
 	MnemonicAllowed bool
-	// Mnemonic is the aid the learner asked for earlier, shown even after the
-	// word stops being weak.
-	Mnemonic *MnemonicView
+	Mnemonic        *MnemonicView
 }
 
-// browseItemDirectionOrder pins the progress table's row order to the practice
-// UI's direction sequence instead of the SQL row order, so 漢字 → 読み always
-// lists first.
 var browseItemDirectionOrder = []domain.WordDirection{
 	domain.WordKanjiReading,
 	domain.WordReadingMeaning,
@@ -64,8 +47,6 @@ var browseItemDirectionOrder = []domain.WordDirection{
 	domain.WordListeningWord,
 }
 
-// loadItem assembles the detail page for one catalog word. Progress
-// and marks degrade to nil on load failure, showing 尚未練習; only the mark write path may not degrade.
 func (p wordPages) loadItem(r *http.Request, userID int64, key string) (BrowseItemView, bool) {
 	ctx := r.Context()
 	word, found := p.FindWord(ctx, userID, key)
@@ -105,7 +86,6 @@ func (p wordPages) loadItem(r *http.Request, userID int64, key string) (BrowseIt
 	return view, true
 }
 
-// shownMark hides a request to learn a word next once it is being learned.
 func shownMark(mark string, practiced bool) string {
 	if mark == domain.MarkNext && practiced {
 		return ""
@@ -126,9 +106,6 @@ func (p wordPages) serveItem(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// browseItemProgressRows orders the direction rows for display. When the load
-// degraded to nil the view reports the item unpracticed instead —
-// practiced-ness is derived from the rows themselves.
 func browseItemProgressRows(rows []study.Progress, now time.Time) []ProgressRowView {
 	if len(rows) == 0 {
 		return nil
@@ -153,8 +130,6 @@ func browseItemProgressRows(rows []study.Progress, now time.Time) []ProgressRowV
 			Due:          formatDue(p.DueAt),
 		})
 	}
-	// Any direction this file doesn't know about (a future drill reusing the
-	// vocab kind) still deserves a row — sorted after the known ones.
 	rest := make([]string, 0, len(byDirection))
 	for d := range byDirection {
 		rest = append(rest, d)
@@ -174,8 +149,6 @@ func browseItemProgressRows(rows []study.Progress, now time.Time) []ProgressRowV
 	return out
 }
 
-// formatDue renders a row's due time the way the learner reads it: the rows
-// round-trip as UTC (RFC3339), the detail table shows local time.
 func formatDue(due time.Time) string {
 	return due.Local().Format("2006-01-02 15:04")
 }

@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// verbClass is the conjugation group a textbook names for a verb.
 type verbClass int
 
 const (
@@ -15,21 +14,11 @@ const (
 	verbIrregular
 )
 
-// godanDictEnding maps the い-row kana a godan ます-stem ends in to the
-// う-row kana its dictionary form ends in.
 var godanDictEnding = map[string]string{
 	"い": "う", "き": "く", "ぎ": "ぐ", "し": "す", "ち": "つ",
 	"に": "ぬ", "び": "ぶ", "み": "む", "り": "る",
 }
 
-// MatchCourseWord is MatchCatalogWord for a textbook word with its part of
-// speech. Textbooks list verbs in their ます form (教えます), while the
-// vocabulary list holds dictionary forms (教える), so a ます-form word that
-// does not match as written is tried in each dictionary form its conjugation
-// group allows. It matches only when exactly one of those forms is in the list.
-// Textbook notation is read first: a bracketed part is dropped (きれい（な）)
-// and slash-separated spellings (いい／よい) are tried in order. A word that
-// fits several entries is settled by its gloss (see matchByMeaning).
 func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (Word, bool) {
 	if idx == nil {
 		return Word{}, false
@@ -52,10 +41,6 @@ func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (Word
 	return Word{}, false
 }
 
-// courseSpellings splits a textbook entry into the (written, reading) pairs
-// it stands for. Alternatives pair up by position when both fields list the
-// same number; a single reading or spelling goes with every alternative of
-// the other field.
 func courseSpellings(word, reading string) [][2]string {
 	words := courseAlternatives(word)
 	readings := courseAlternatives(reading)
@@ -81,7 +66,6 @@ func courseSpellings(word, reading string) [][2]string {
 	return pairs
 }
 
-// courseAlternatives drops bracketed notes and splits on slashes.
 func courseAlternatives(s string) []string {
 	var b strings.Builder
 	depth := 0
@@ -143,8 +127,6 @@ func matchCourseForm(word, reading, pos string, match func(word, reading string)
 	return Word{}, false
 }
 
-// honorificDictionaryForm reverses godanIrregularMasu: いらっしゃいます comes
-// from いらっしゃる, which the regular row swap would read as いらっしゃう.
 func honorificDictionaryForm(masuKana string) (string, bool) {
 	for key, masu := range godanIrregularMasu {
 		if masu == masuKana {
@@ -162,9 +144,6 @@ func formAt(forms []string, i int) string {
 	return ""
 }
 
-// verbClassOf reads a textbook's part-of-speech label. 動詞I is godan, 動詞II
-// ichidan and 動詞III する or 来る; marks after the group, like 他動詞 or *,
-// are ignored. Anything else allows every group.
 func verbClassOf(pos string) verbClass {
 	pos = strings.ReplaceAll(pos, "Ⅰ", "I")
 	pos = strings.ReplaceAll(pos, "Ⅱ", "II")
@@ -180,11 +159,6 @@ func verbClassOf(pos string) verbClass {
 	return verbAny
 }
 
-// dictionaryForms lists the dictionary forms a ます form can come from, in a
-// fixed order of groups so the written form and the kana line up: godan,
-// ichidan, する, 来る, and for a verb marked 動詞III the noun before します
-// (勉強します → 勉強), which is how the vocabulary list holds most する
-// verbs. A group that cannot apply yields "" in its place.
 func dictionaryForms(masu string, class verbClass) []string {
 	stem, ok := strings.CutSuffix(masu, "ます")
 	if !ok || stem == "" {

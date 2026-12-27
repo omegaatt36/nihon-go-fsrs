@@ -33,8 +33,6 @@ func firstWord(t *testing.T, level domain.JLPTLevel) domain.Word {
 	return domain.Word{}
 }
 
-// A word to learn next that cannot start today must not hold the round to its
-// own shape while words of the other one are due.
 func TestWordsToLearnNextWaitForASlot(t *testing.T) {
 	scheduler, store := newTestScheduler(t)
 	ctx, now := t.Context(), time.Now()
@@ -105,8 +103,6 @@ func TestScoreAccepted(t *testing.T) {
 	}
 }
 
-// Isolates the helper so a new direction missing from the table fails fast in
-// one lookup. Listening is the carve-out where audio IS the prompt.
 func TestPromptAudioAllowedByDirection(t *testing.T) {
 	cases := []struct {
 		d    domain.WordDirection

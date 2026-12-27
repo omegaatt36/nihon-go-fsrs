@@ -38,7 +38,6 @@ func TestHomeShowsEveryDrillCard(t *testing.T) {
 	}
 }
 
-// Without a scheduler the figures are absent, never a misleading zero.
 func TestHomeOmitsFiguresWithoutDB(t *testing.T) {
 	home := getHome(t, newTestHandler(t))
 	if home.TotalDue.Show || home.DueAvailable || home.Streak.Show || home.PlanAvailable {
@@ -51,8 +50,6 @@ func TestHomeOmitsFiguresWithoutDB(t *testing.T) {
 	}
 }
 
-// A configured-but-empty DB is a real data source: its total is a shown 0, and
-// home offers no due queue that would bounce the learner to an empty screen.
 func TestHomeDueCTAUnavailable(t *testing.T) {
 	home := getHome(t, newTestHandlerWithDB(t))
 	if home.DueAvailable || !home.TotalDue.Show || home.TotalDue.Count != 0 {
@@ -63,27 +60,23 @@ func TestHomeDueCTAUnavailable(t *testing.T) {
 	}
 }
 
-// Seeded rows deliberately use directions other than answerKana's forward
-// round-trip, so scoring the answer cannot upsert over a seeded due row.
 func TestHomeShowsDueCountsAndCoverageWithDB(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	seedDueProgress(t, store, domain.ItemKana, string(domain.DirectionReverse), "あ")
 	seedDueProgress(t, store, domain.ItemVocab, string(domain.WordReadingMeaning), "会う\tあう")
-	seedLearnedProgress(t, store, domain.ItemKana, string(domain.DirectionForward), "か") // gives Coverage.Have something to count
+	seedLearnedProgress(t, store, domain.ItemKana, string(domain.DirectionForward), "か")
 
 	home := getHome(t, h)
 	if home.TotalDue.Count != 2 || !home.DueAvailable {
 		t.Errorf("total due = %+v available %v, want 2 and a due entry", home.TotalDue, home.DueAvailable)
 	}
 	kana := cardOf(t, home, domain.ItemKana)
-	// Only the seeded review-state kana counts as learned; the due-seeded one is still new.
 	if kana.Due.Count != 1 || kana.Coverage.Have != 1 {
 		t.Errorf("kana card = %+v, want 1 due and 1 learned", kana)
 	}
 	if vocab := cardOf(t, home, domain.ItemVocab); vocab.Due.Count != 1 {
 		t.Errorf("vocab card = %+v, want 1 due", vocab)
 	}
-	// No verb row is due, but the DB is configured, so the card shows a real 0.
 	if verb := cardOf(t, home, domain.ItemVerb); !verb.Due.Show || verb.Due.Count != 0 {
 		t.Errorf("verb card = %+v, want a shown 0", verb)
 	}
@@ -113,8 +106,6 @@ func TestHomeAdminEntryFollowsAdminID(t *testing.T) {
 	}
 }
 
-// Without a reminder settings store the reminder page is a dead end (POST
-// would 503), so home must not offer it.
 func TestHomeOmitsReminderLinkWithoutStore(t *testing.T) {
 	if getHome(t, newTestHandler(t)).ReminderConfigured {
 		t.Error("home offers reminder settings with no settings store")

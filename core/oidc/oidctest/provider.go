@@ -1,4 +1,3 @@
-// Package oidctest runs an OpenID Connect provider on this machine, for tests.
 package oidctest
 
 import (
@@ -14,26 +13,21 @@ import (
 )
 
 const (
-	// ClientID and ClientSecret are the only client the provider knows.
 	ClientID     = "test-client"
 	ClientSecret = "test-secret"
 )
 
-// Provider signs in whoever Subject and Email name, without asking.
 type Provider struct {
 	*httptest.Server
-	Subject string
-	Email   string
-	// Edit changes the ID token's claims before it is sent.
-	Edit func(claims map[string]any)
-	// PostSecret makes the provider take the client secret in the form only.
+	Subject    string
+	Email      string
+	Edit       func(claims map[string]any)
 	PostSecret bool
 
 	mu    sync.Mutex
 	codes map[string]url.Values
 }
 
-// New starts a provider that stops with the test.
 func New(t *testing.T) *Provider {
 	t.Helper()
 	p := &Provider{Subject: "subject-1", Email: "learner@example.com", codes: map[string]url.Values{}}
@@ -55,8 +49,6 @@ func New(t *testing.T) *Provider {
 	return p
 }
 
-// SignIn plays the person approving the sign-in at authURL. It returns the
-// address the provider sends the browser back to.
 func (p *Provider) SignIn(t *testing.T, authURL string) string {
 	t.Helper()
 	u, err := url.Parse(authURL)

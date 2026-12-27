@@ -11,11 +11,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// DevMode auth pins userID 0 (see requireAuth), so marks are seeded for it.
 const vocabMarksTestUserID int64 = 0
 
-// When every vocab word is known-marked, the marks-filtered pool is empty and
-// the drill must say so — never a random question resurrecting known words.
 func TestVocabQuizAllKnownRendersUnavailable(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	for _, w := range testutil.Words() {
@@ -28,7 +25,6 @@ func TestVocabQuizAllKnownRendersUnavailable(t *testing.T) {
 	}
 }
 
-// Control: with no known marks the same request still serves a question.
 func TestVocabQuizWithoutMarksServesQuestion(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=reading_to_meaning&set=all", nil)).View; got != "vocab_quiz" {
@@ -36,7 +32,6 @@ func TestVocabQuizWithoutMarksServesQuestion(t *testing.T) {
 	}
 }
 
-// askNewWord asks a question at url, which must teach a word not met before.
 func askNewWord(t *testing.T, h *Handler, url string) japanese.VocabQuizView {
 	t.Helper()
 	got := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, url, nil))
@@ -83,8 +78,6 @@ func TestVocabQuizTeachesTheWordsToLearnNextFirst(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			// Leaving the round before answering must not lose the word, and no
-			// draw may put another new word before it.
 			var q japanese.VocabQuizView
 			for range 20 {
 				q = askNewWord(t, h, url)

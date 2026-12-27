@@ -1,5 +1,3 @@
-// Package core_test keeps the packages under core/ free of the Japanese app,
-// so they can move to their own module as docs/upstream.md plans.
 package core_test
 
 import (
@@ -14,8 +12,6 @@ import (
 
 const module = "github.com/omegaatt36/nihon-go-fsrs"
 
-// allowedThirdParty are the only modules outside the standard library that a
-// core package may import.
 var allowedThirdParty = []string{
 	"github.com/open-spaced-repetition/go-fsrs/v4",
 }

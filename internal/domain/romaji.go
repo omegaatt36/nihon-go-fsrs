@@ -15,8 +15,6 @@ var romajiTables = sync.OnceValue(func() [2]map[string]string {
 	return [2]map[string]string{hira, kata}
 })
 
-// KanaToRomaji converts hiragana and katakana to Hepburn romaji using the
-// built-in kana tables. Unmatched runes pass through unchanged.
 func KanaToRomaji(kana string) string {
 	tables := romajiTables()
 	hira, kata := tables[0], tables[1]
@@ -64,7 +62,6 @@ func KanaToRomaji(kana string) string {
 		}
 		r, n, ok := lookup(runes[i:])
 		if !ok {
-			// Small foreign-sound kana not modeled in All degrade to vowels or basic forms.
 			switch runes[i] {
 			case 'ァ', 'ぁ':
 				r, n = "a", 1

@@ -14,30 +14,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// lessonWordQuizView asks for the course word that a meaning says or, in
-// domain.LessonWordListening, for what a played word means.
 type lessonWordQuizView struct {
-	Direction string
-	Prompt    string
-	Answer    string
-	Options   []string
-	ItemKey   string
-	Lesson    int
-	NextHref  string
-	// PromptAudio marks a listening question: Speech is read aloud and Prompt
-	// waits for the result.
-	PromptAudio bool
-	Speech      string
-	// Typable lets a learner whose settings choose typing spell the answer
-	// instead of picking it.
-	Typable bool
-	// FromDueQueue — see quizView.FromDueQueue.
+	Direction    string
+	Prompt       string
+	Answer       string
+	Options      []string
+	ItemKey      string
+	Lesson       int
+	NextHref     string
+	PromptAudio  bool
+	Speech       string
+	Typable      bool
 	FromDueQueue bool
-	// First and Reading: see vocabQuizView.First. Reading, the word's
-	// pronunciation, is sent only with First, as the question would give it
-	// away.
-	First   bool
-	Reading string
+	First        bool
+	Reading      string
 }
 
 type lessonWordAnswerView struct {
@@ -45,16 +35,12 @@ type lessonWordAnswerView struct {
 	Correct   bool
 	Picked    string
 	Answer    string
-	// Reading is the word's pronunciation as the course writes it, such as
-	// IPA for English; empty when the course gives none.
-	Reading  string
-	Prompt   string
-	Speech   string
-	NextHref string
+	Reading   string
+	Prompt    string
+	Speech    string
+	NextHref  string
 }
 
-// learnerWords holds the words of a learner's courses, with the lesson each
-// course has reached.
 type learnerWords struct {
 	courses []course.Course
 }
@@ -67,7 +53,6 @@ func (h *Handler) loadLearnerWords(ctx context.Context, userID int64) (learnerWo
 	return learnerWords{courses: courses}, nil
 }
 
-// reached returns the words of every course up to the lesson it has reached.
 func (l learnerWords) reached() []course.Word {
 	var out []course.Word
 	for _, c := range l.courses {
@@ -76,7 +61,6 @@ func (l learnerWords) reached() []course.Word {
 	return out
 }
 
-// all returns every word of every course, reached or not.
 func (l learnerWords) all() []course.Word {
 	var out []course.Word
 	for _, c := range l.courses {
@@ -85,8 +69,6 @@ func (l learnerWords) all() []course.Word {
 	return out
 }
 
-// course returns every word of the course with the given ID, the pool a
-// question's wrong options come from.
 func (l learnerWords) course(id int64) []course.Word {
 	for _, c := range l.courses {
 		if c.ID == id {
@@ -109,7 +91,6 @@ func lessonWordNextHref(direction string, scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=lesson_word" + mixedQuery(direction) + scope.Query()
 }
 
-// focusLessonWord asks for one word in the direction of its card.
 func focusLessonWord(key, direction string) []drillAsk[course.Word] {
 	if direction != domain.LessonWordListening {
 		direction = domain.LessonWordRecall
@@ -117,8 +98,6 @@ func focusLessonWord(key, direction string) []drillAsk[course.Word] {
 	return []drillAsk[course.Word]{{direction, practice.Focus[course.Word](key)}}
 }
 
-// handleLessonWordQuiz serves a word from one course's lessons when the URL
-// names a course, otherwise from every course up to its current lesson.
 func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -206,7 +185,6 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// handleLessonWordAnswer scores the picked word against the learner's own course.
 func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -231,7 +209,6 @@ func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request,
 	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, direction, word.ItemKey(), isCorrect, input.History()) {
 		return
 	}
-	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
 	nextHref := lessonWordNextHref("", webpart.CourseScope{})
 	if fromDueQueue {
 		nextHref = webpart.DueNextHref()
@@ -251,13 +228,8 @@ func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// lessonWordOptions is how many words a question shows, so a drill below it
-// has nothing to ask.
 const lessonWordOptions = 4
 
-// lessonWordProgress counts the learned words of every course up to the
-// lesson it has reached. ok is false below the four words a question needs,
-// so the home screen leaves the drill out.
 func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if h.courses == nil {
 		return webpart.Progress{}, false
@@ -281,7 +253,6 @@ func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (webpart
 	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemLessonWord, keys), true
 }
 
-// lessonWordKeys returns the progress keys of every course word a learner can be asked.
 func (h *Handler) lessonWordKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	words, err := h.loadLearnerWords(ctx, userID)
 	if err != nil {

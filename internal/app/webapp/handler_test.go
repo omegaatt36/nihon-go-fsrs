@@ -12,8 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Wires the real quizzes over the test fixture catalog end to end.
-// Requests use a seeded session for user 0.
 func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
 	cat := testutil.Catalog()
@@ -28,7 +26,6 @@ func newTestHandler(t *testing.T) *Handler {
 		t.Fatalf("newHandler: %v", err)
 	}
 	t.Cleanup(func() {
-		// The session janitor goroutine leaks across tests without Close.
 		if h.sessions != nil {
 			h.sessions.Close()
 		}
@@ -37,8 +34,6 @@ func newTestHandler(t *testing.T) *Handler {
 	return h
 }
 
-// The view name tells the frontend which question screen to show; typing falls
-// back to choice wherever the drill cannot grade a typed answer.
 func TestQuizDispatch(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -65,8 +60,6 @@ func TestQuizDispatch(t *testing.T) {
 	}
 }
 
-// A typed alternate spelling scores correct because the server reads the word's
-// Alts from the catalog, not from anything the form sends.
 func TestVocabAnswerAcceptsCatalogAltSpelling(t *testing.T) {
 	var word domain.Word
 	for _, w := range testutil.Words() {
@@ -89,7 +82,6 @@ func TestVocabAnswerAcceptsCatalogAltSpelling(t *testing.T) {
 	}
 }
 
-// A forged answer field cannot score: the server grades against the catalog.
 func TestAnswerIgnoresClientAnswerFields(t *testing.T) {
 	h := newTestHandler(t)
 	word := findWord(t, domain.LevelN5)
@@ -134,7 +126,6 @@ func TestVerbAnswerRoundTrip(t *testing.T) {
 	if !right.Correct || right.Answer != q.Data.Answer {
 		t.Errorf("correct answer %q scored %+v", q.Data.Answer, right)
 	}
-	// Verbs like 分かる have no potential or imperative, so only the forms the verb takes are rows.
 	wantRows := 0
 	for _, f := range domain.VerbForms {
 		if domain.HasForm(q.Data.Word.Kanji, q.Data.Word.Kana, f) {
@@ -150,8 +141,6 @@ func TestVerbAnswerRoundTrip(t *testing.T) {
 	}
 }
 
-// Pins that the requested form/set reach VerbQuiz.Generate instead of the
-// Masu/AllWords defaults.
 func TestVerbQuizFormAndSetSelectFromQuery(t *testing.T) {
 	h := newTestHandler(t)
 	for _, tc := range []struct {
@@ -176,11 +165,9 @@ func TestVerbQuizFormAndSetSelectFromQuery(t *testing.T) {
 	}
 }
 
-// Stats and review iterate per-kind sections, so recorded verb answers must
-// surface a 動詞 section in both.
 func TestVerbSectionsAppearInStatsAndReview(t *testing.T) {
 	h := newTestHandlerWithDB(t)
-	answerVerb(t, h, true) // wrong on purpose: lands in both stats and review (wrong > 0)
+	answerVerb(t, h, true)
 
 	if body := serve(t, h.handleStats, "/ui/stats", nil).Body.String(); !strings.Contains(body, "動詞") {
 		t.Errorf("stats missing the 動詞 section:\n%s", firstLineExcerpt(body))
@@ -202,8 +189,6 @@ func answerVerb(t *testing.T, h *Handler, wrong bool) {
 	serve(t, h.handleAnswer, "/ui/answer", url.Values{"kind": {"verb"}, "form": {"masu"}, "set": {"all"}, "key": {q.Word.ItemKey()}, "picked": {picked}})
 }
 
-// Regression pin: questions once autoplayed their own clip, so a kanji→reading
-// question pronounced the very answer being asked for.
 func TestQuizWithholdsAnswerAudio(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -230,8 +215,6 @@ func TestQuizWithholdsAnswerAudio(t *testing.T) {
 	}
 }
 
-// Withholding question audio is acceptable only while the result still carries
-// the clip for playback.
 func TestVocabResultKeepsAudio(t *testing.T) {
 	var word domain.Word
 	for _, w := range testutil.Words() {
@@ -247,7 +230,6 @@ func TestVocabResultKeepsAudio(t *testing.T) {
 	}
 }
 
-// The listening question must not expose the word in its prompt or options.
 func TestVocabQuizListeningWithholdsKanjiKana(t *testing.T) {
 	h := newTestHandler(t)
 	for range 20 {
@@ -255,8 +237,6 @@ func TestVocabQuizListeningWithholdsKanjiKana(t *testing.T) {
 		if !q.PromptAudio || q.Prompt != "" {
 			t.Fatalf("listening question: PromptAudio %v Prompt %q, want audio and no visible prompt", q.PromptAudio, q.Prompt)
 		}
-		// Options are glosses; a Chinese gloss may share the word's characters, so
-		// only an option that is the spelling itself would give the answer away.
 		for _, opt := range q.Options {
 			if opt == q.Word.Kanji || opt == q.Word.Kana {
 				t.Fatalf("listening option %q is the word's own spelling", opt)

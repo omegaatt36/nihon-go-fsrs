@@ -12,7 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// pushFake keeps one learner's subscriptions in memory.
 type pushFake struct {
 	subs   []domain.PushSubscription
 	tested []string
@@ -143,7 +142,6 @@ func TestTelegramRemindersAreChosenOnlyWhereThereIsABot(t *testing.T) {
 		if view.HasTelegram != bot {
 			t.Errorf("bot %v: offered Telegram = %v", bot, view.HasTelegram)
 		}
-		// Unticked with a bot; without one the default stays.
 		for userID, saved := range store.rows {
 			if saved.Telegram == bot {
 				t.Errorf("bot %v: learner %d saved Telegram = %v", bot, userID, saved.Telegram)

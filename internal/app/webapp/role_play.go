@@ -16,15 +16,11 @@ import (
 )
 
 const (
-	// maxRolePlayHints caps the suggested replies kept from the model.
-	maxRolePlayHints = 3
-	// maxRolePlayReplyRunes rejects a partner reply that ignored the brief.
+	maxRolePlayHints      = 3
 	maxRolePlayReplyRunes = 400
-	// maxRolePlayTargets caps the weak words one scene is built around.
-	maxRolePlayTargets = 5
+	maxRolePlayTargets    = 5
 )
 
-// rolePlaySchema makes the model answer in the shape parseRolePlayTurn reads.
 var rolePlaySchema = map[string]any{
 	"type":     "OBJECT",
 	"required": []string{"reply", "reading", "translation", "corrected", "corrected_translation", "feedback", "hints", "goal_met"},
@@ -52,67 +48,47 @@ var rolePlaySchema = map[string]any{
 }
 
 type rolePlayPageView struct {
-	Scenarios []string
-	// Courses are the textbooks a scene can keep to; the first is the default.
-	Courses []rolePlayCourseView
-	// MaxTurns is how many lines the learner may say in one scene.
-	MaxTurns int
-	// SaveCorrections is true when a correction can be added to the sentence drill.
+	Scenarios       []string
+	Courses         []rolePlayCourseView
+	MaxTurns        int
 	SaveCorrections bool
-	// Start names a scene the page starts at once, for a link from a lesson's
-	// dialogue or the weak words scene; empty lets the learner pick.
-	Start string `json:",omitempty"`
-	// WeakWords are the targets of the weak words scene, which is offered
-	// only when there are some.
-	WeakWords []rolePlayTarget
+	Start           string `json:",omitempty"`
+	WeakWords       []rolePlayTarget
 }
 
-// rolePlayTarget is a word the weak words scene is built around.
 type rolePlayTarget struct {
 	Key  string
 	Text string
 }
 
 type rolePlayHint struct {
-	// Text is the line in the language being learned.
-	Text    string
-	Reading string
-	Meaning string
-	// Furigana is Text split with each kanji's reading; nil when Reading
-	// does not fit it, as for any language without kanji.
+	Text     string
+	Reading  string
+	Meaning  string
 	Furigana []domain.RubySegment
 }
 
 type rolePlayTurnView struct {
-	Reply       string
-	Reading     string
-	Translation string
-	// Furigana is Reply split with each kanji's reading; nil when Reading
-	// does not fit it.
-	Furigana []domain.RubySegment
-	// Corrected, CorrectedTranslation and Feedback are about the learner's
-	// last line, when it needed fixing.
+	Reply                string
+	Reading              string
+	Translation          string
+	Furigana             []domain.RubySegment
 	Corrected            string
 	CorrectedTranslation string
 	Feedback             string
 	Hints                []rolePlayHint
 	GoalMet              bool
-	// TurnsLeft is how many more lines the learner may say in this scene.
-	TurnsLeft int
-	Ended     bool
-	// UsedTargets are the target words the learner's last line used.
-	UsedTargets []string
+	TurnsLeft            int
+	Ended                bool
+	UsedTargets          []string
 }
 
 type rolePlayRequest struct {
 	Scenario string                `json:"scenario"`
 	Lines    []domain.RolePlayLine `json:"lines"`
 	Message  string                `json:"message"`
-	// Course keeps the scene to that textbook's reached lesson and the words
-	// the learner knows; 0 keeps it to N5. The lesson dialogue scene needs one.
-	Course int64 `json:"course"`
-	// Targets are the vocabulary keys the weak words scene is built around.
-	Targets []string `json:"targets"`
+	Course   int64                 `json:"course"`
+	Targets  []string              `json:"targets"`
 }
 
 func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *rolePlayVocabulary, targets []string) (string, error) {
@@ -141,7 +117,6 @@ func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *
 	return string(prompt), nil
 }
 
-// rolePlayTurnsLeft is how many lines the learner may still say once this request is answered.
 func rolePlayTurnsLeft(req rolePlayRequest) int {
 	said := (len(req.Lines) + 1) / 2
 	return domain.RolePlayMaxLearnerTurns - said
@@ -233,9 +208,6 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleRolePlayTurn returns the partner's next line. The browser keeps the
-// scene; the server checks its shape and length, and the model treats it as
-// data, so a crafted history can only change the learner's own practice.
 func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -304,8 +276,6 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// furigana splits a line for ruby display, or returns nil when reading is
-// empty or does not fit it.
 func furigana(text, reading string) []domain.RubySegment {
 	if reading == "" {
 		return nil
@@ -317,8 +287,6 @@ func furigana(text, reading string) []domain.RubySegment {
 	return segs
 }
 
-// courseFirst moves the course with id to the front, where the page takes it
-// as the default; the order is unchanged when no course has id.
 func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
 	for i, c := range courses {
 		if c.ID == id {
@@ -329,8 +297,6 @@ func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
 	return courses
 }
 
-// rolePlayWeakWords lists the targets of the weak words scene, or none when
-// the learner has no weak or missed words, or Gemini is not configured.
 func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTarget {
 	if !h.ai.Enabled() {
 		return nil
@@ -344,10 +310,6 @@ func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTar
 	return out
 }
 
-// rolePlayTargetWords writes the request's target keys for the model as
-// "漢字(かな) = meaning". ok is false unless every key is a loaded word and
-// there are 1 to maxRolePlayTargets of them. The browser picks the keys, so a
-// crafted list can only change the learner's own scene.
 func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
 	if !h.ai.Enabled() || len(req.Targets) == 0 || len(req.Targets) > maxRolePlayTargets {
 		return nil, false

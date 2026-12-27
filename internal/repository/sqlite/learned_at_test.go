@@ -15,7 +15,6 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 	s := openTestStore(t)
 	start := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 
-	// answer moves one card to state at time at, storing the answer as the scheduler would.
 	cards := map[string]study.Progress{}
 	answer := func(key, direction string, state fsrs.State, at time.Time) {
 		t.Helper()
@@ -43,7 +42,6 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 	answer("見る", "kanji_to_reading", fsrs.Relearning, start.Add(24*time.Hour))
 	answer("見る", "kanji_to_reading", fsrs.Review, start.Add(25*time.Hour))
 
-	// An answer saved before answers recorded their state hides when its card entered review.
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,correct,input_mode,is_new) VALUES(1,'vocab','行く','kanji_to_reading',?,1,0,1)`, formatTime(start)); err != nil {
 		t.Fatal(err)
 	}

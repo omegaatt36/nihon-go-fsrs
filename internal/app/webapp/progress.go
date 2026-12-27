@@ -8,9 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// sentenceProgress counts the sentences learned from their translation, of every
-// course up to the lesson it has reached. ok is false when the learner has fewer than four, too few to
-// ask a question, so the home screen leaves the drill out.
 func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if h.courses == nil {
 		return webpart.Progress{}, false
@@ -41,8 +38,6 @@ func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.P
 	return webpart.Progress{Show: true, Have: have, Total: len(reached)}, true
 }
 
-// dueCountView mirrors webpart.Progress's Show rule. Show is false only when no progress
-// database is configured, because a rendered 0 would read as "nothing due".
 type dueCountView struct {
 	Show  bool
 	Count int

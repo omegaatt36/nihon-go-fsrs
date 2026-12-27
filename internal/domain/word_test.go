@@ -41,8 +41,6 @@ func TestStarterWords(t *testing.T) {
 	}
 }
 
-// Every starter word reads in English in the English interface: a known POS
-// tag and an English gloss with no Chinese or Japanese in it.
 func TestStarterWordsEnglishGloss(t *testing.T) {
 	cjk := regexp.MustCompile(`[\p{Han}\p{Hiragana}\p{Katakana}]`)
 	for _, w := range StarterWords {
@@ -56,8 +54,6 @@ func TestStarterWordsEnglishGloss(t *testing.T) {
 	}
 }
 
-// Words a learner tells apart by meaning in Chinese stay apart in English, so
-// a meaning-to-kanji prompt never fits two of its options.
 func TestStarterWordsEnglishGlossesDistinct(t *testing.T) {
 	seen := map[string]Word{}
 	for _, w := range StarterWords {
@@ -114,8 +110,6 @@ func TestWordGloss(t *testing.T) {
 	}
 }
 
-// (Kanji, Kana) uniqueness backs a stable item key and must hold independent
-// of Romaji or Level.
 func TestStarterWordsKanjiKanaUnique(t *testing.T) {
 	seen := map[string]Word{}
 	for _, w := range StarterWords {
@@ -127,7 +121,6 @@ func TestStarterWordsKanjiKanaUnique(t *testing.T) {
 	}
 }
 
-// Unique (Kanji, Kana) pairs keep the level-filtered pools disjoint.
 func TestStarterWordsN4PoolExcludesN5Duplicates(t *testing.T) {
 	n5 := map[string]struct{}{}
 	for _, w := range StarterWords {
@@ -172,7 +165,6 @@ func TestWordsExampleJPCleaned(t *testing.T) {
 	}
 }
 
-// Small kana (ゃゅょ) fold into the preceding mora instead of starting a new one.
 func TestMorae(t *testing.T) {
 	tests := []struct {
 		name string
@@ -198,8 +190,6 @@ func TestMorae(t *testing.T) {
 	}
 }
 
-// Mora count, not rune count, drives vocab distractor similarity. きょう is
-// 3 runes and only 2 morae, the case rune-counting gets wrong.
 func TestMoraCount(t *testing.T) {
 	tests := []struct {
 		kana string
@@ -246,8 +236,6 @@ func TestWordHasKanji(t *testing.T) {
 	}
 }
 
-// Pinning the trivial predicate guards against a future third audio state
-// landing on Word without updating the listening pool filter.
 func TestWordHasAudio(t *testing.T) {
 	tests := []struct {
 		name string

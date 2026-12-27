@@ -20,10 +20,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// The only test that drives the shipped handler chain over a real listener:
-// middleware composition, cookie issuance and redemption, routing, scheduler,
-// and the SQLite store in one pass. It talks to the JSON endpoints the SvelteKit
-// client uses, and stays in-package so it can seed via the real store.
 func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 	ctx := context.Background()
 	store, err := sqlite.Open(ctx, ":memory:")
@@ -75,7 +71,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Fatalf("parse test server URL: %v", err)
 	}
 
-	// 1. A signed Telegram credential in the header mints a session cookie.
 	initData := makeInitData(t, botToken, telegramID, nickname, time.Now())
 	authResp, authBody := e2eDo(t, client, http.MethodPost, srv.URL+"/ui/api/auth", nil, map[string]string{initDataHeader: initData})
 	if authResp.StatusCode != http.StatusOK {
@@ -97,7 +92,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 			sess.Path, sess.HttpOnly, sess.Secure, sess.SameSite, sess.MaxAge)
 	}
 
-	// 2. The cookie admits the bootstrap endpoint, which reports the session.
 	bootstrapResp, bootstrapBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/bootstrap", nil, nil)
 	if bootstrapResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/bootstrap status = %d, body: %s", bootstrapResp.StatusCode, bootstrapBody)
@@ -114,7 +108,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Errorf("bootstrap = %+v, want HasSession and AllowGuest", bootstrap)
 	}
 
-	// 3. Home reports the seeded due row from the real store.
 	homeResp, homeBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/home", nil, nil)
 	if homeResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/home status = %d, body: %s", homeResp.StatusCode, homeBody)
@@ -125,7 +118,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Errorf("home due state = %+v, want one visible due item and an available CTA", home.TotalDue)
 	}
 
-	// 4. The mixed queue serves exactly the seeded item.
 	quizResp, quizBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/quiz?kind=due", nil, nil)
 	if quizResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/quiz?kind=due status = %d, body: %s", quizResp.StatusCode, quizBody)
@@ -139,7 +131,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Errorf("question NextHref = %q, want %q", question.NextHref, webpart.DueNextHref())
 	}
 
-	// 5. Answering over HTTP records the row and keeps the run in the queue.
 	answerResp, answerBody := e2eDo(t, client, http.MethodPost, srv.URL+"/ui/api/answer", url.Values{
 		"kind":      {"kana"},
 		"mode":      {string(question.Mode)},
@@ -159,7 +150,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Errorf("answer result = %+v, want correct with the due-queue href", result)
 	}
 
-	// 6. The queue is drained by that write, not by an empty start.
 	drainedResp, drainedBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/quiz?kind=due", nil, nil)
 	if drainedResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/quiz?kind=due after answer status = %d, body: %s", drainedResp.StatusCode, drainedBody)
@@ -168,7 +158,6 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Errorf("queue after the only due row was answered rendered %q, want %q", view, "due_unavailable")
 	}
 
-	// 7. Stats renders from the same store.
 	statsResp, statsBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/stats", nil, nil)
 	if statsResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/api/stats status = %d, body: %s", statsResp.StatusCode, statsBody)
@@ -179,14 +168,11 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 		t.Error("stats rendered no sections")
 	}
 
-	// 8. The health probe bypasses auth and logging.
 	healthResp, healthBody := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/health", nil, nil)
 	if healthResp.StatusCode != http.StatusOK || healthBody != "ok" {
 		t.Errorf("GET /ui/health = %d %q, want 200 %q", healthResp.StatusCode, healthBody, "ok")
 	}
 
-	// 9. The composition under test includes rejectCrossOrigin: a browser-marked
-	// cross-site mutation is refused before any handler runs.
 	crossResp, crossBody := e2eDo(t, client, http.MethodPost, srv.URL+"/ui/api/answer", url.Values{}, map[string]string{
 		"Origin":         "https://evil.example",
 		"Sec-Fetch-Site": "cross-site",
@@ -230,7 +216,6 @@ func e2eDo(t *testing.T, client *http.Client, method, target string, form url.Va
 	return resp, string(raw)
 }
 
-// e2eDecodeView asserts the envelope view and returns it.
 func e2eDecodeView(t *testing.T, body string) string {
 	t.Helper()
 
@@ -241,7 +226,6 @@ func e2eDecodeView(t *testing.T, body string) string {
 	return view.View
 }
 
-// e2eDecodeData asserts the envelope view and unmarshals its data payload.
 func e2eDecodeData(t *testing.T, body, wantView string, data any) {
 	t.Helper()
 

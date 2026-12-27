@@ -18,18 +18,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// smokeDataDirEnv names a generated Data Pack directory to smoke-test. The
-// test skips when it is unset, so `go test ./...` needs no pack; the Open data
-// pack workflow sets it after `task pack-open`.
 const smokeDataDirEnv = "NIHONGO_SMOKE_DATA_DIR"
 
-// smokePackFiles are the files `task pack-open` writes; each must load.
 var smokePackFiles = []string{"words.json", "kanji.json", "particles.json", "cloze.json", "grammar-examples.json"}
 
-// TestOpenDataPackSmoke loads a generated pack the way cmd/web does, serves it
-// through the real handler chain, and checks that its content reaches the API.
-// The minimum counts fit a full `task pack-open` build; the
-// NIHONGO_SMOKE_MIN_* variables lower them to try the test on a small pack.
 func TestOpenDataPackSmoke(t *testing.T) {
 	dir := os.Getenv(smokeDataDirEnv)
 	if dir == "" {
@@ -137,8 +129,6 @@ func TestOpenDataPackSmoke(t *testing.T) {
 		t.Fatalf("local sign-in status = %d, body: %s", resp.StatusCode, body)
 	}
 
-	// Particle and cloze questions exist only with a pack, so serving them shows
-	// the pack's sentences reached the question engines.
 	for _, kind := range []string{"vocab", "kanji", "particle", "cloze"} {
 		t.Run(kind, func(t *testing.T) {
 			resp, body := e2eDo(t, client, http.MethodGet, srv.URL+"/ui/api/quiz?kind="+kind, nil, nil)
@@ -161,7 +151,6 @@ func TestOpenDataPackSmoke(t *testing.T) {
 	}
 }
 
-// smokeMinimum returns the minimum count set in env, or def when env is unset.
 func smokeMinimum(t *testing.T, env string, def int) int {
 	t.Helper()
 	v := os.Getenv(env)

@@ -11,8 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Config holds the settings cmd/bot and cmd/web share. BotToken, GeminiAPIKey
-// and CoursesUserID have no flag here, since their help differs between the two.
 type Config struct {
 	MetricsListen     string
 	UIListen          string
@@ -47,7 +45,6 @@ type Config struct {
 	dailyStory     int
 }
 
-// Flags are the command line flags that fill in c.
 func (c *Config) Flags() []cli.Flag {
 	return []cli.Flag{
 		bootstrap.MetricsFlag(&c.MetricsListen),

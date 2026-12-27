@@ -80,7 +80,6 @@ func TestOnConsumeFiresOnceAfterLogin(t *testing.T) {
 	}
 }
 
-// A login that beats the bot's own bookkeeping must still get its follow-up.
 func TestOnConsumeRunsWhenCodeAlreadyUsed(t *testing.T) {
 	s := New()
 	code, err := s.Issue(t.Context(), 42)
@@ -104,7 +103,7 @@ func TestOnConsumeSkippedForReplacedAndExpiredCodes(t *testing.T) {
 	first, _ := s.Issue(t.Context(), 42)
 	fired := make(chan struct{}, 2)
 	s.OnConsume(first, func() { fired <- struct{}{} })
-	second, _ := s.Issue(t.Context(), 42) // replaces first
+	second, _ := s.Issue(t.Context(), 42)
 	_ = second
 	if _, ok, _ := s.Consume(t.Context(), first); ok {
 		t.Fatal("replaced code accepted")
@@ -124,7 +123,6 @@ func TestOnConsumeSkippedForReplacedAndExpiredCodes(t *testing.T) {
 	}
 }
 
-// expire puts code's end in the past, as if it had not been used in time.
 func expire(t *testing.T, s *Store, code string, userID int64) {
 	t.Helper()
 	if err := s.codes.PutCode(t.Context(), hash(code), userID, time.Now().Add(-time.Second)); err != nil {

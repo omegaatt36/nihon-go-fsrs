@@ -1,6 +1,3 @@
-// Command gen-cloze derives the example-sentence cloze JSON data pack from
-// a vocabulary words.json file — no .apkg files, no tokenization: the headword
-// itself is the blank, so plain string splitting suffices.
 package main
 
 import (
@@ -51,15 +48,10 @@ func main() {
 		outPath, len(sentences), skipped)
 }
 
-// pickClozeBlank blanks the entry's headword inside its own example sentence.
-// The kanji spelling is preferred; kana-only entries fall back to their reading.
 func pickClozeBlank(w domain.Word) (domain.ClozeSentence, bool) {
 	if w.ExampleJP == "" || w.ExampleEN == "" {
 		return domain.ClozeSentence{}, false
 	}
-	// Bracketed markup is either furigana annotation or source-deck metadata
-	// ([0][名], ①) — both survive as visible junk in a cloze prompt, so the
-	// whole sentence is ineligible rather than partially normalized.
 	if strings.ContainsAny(w.ExampleJP, "[（(") {
 		return domain.ClozeSentence{}, false
 	}
@@ -68,8 +60,6 @@ func pickClozeBlank(w domain.Word) (domain.ClozeSentence, bool) {
 	if utf8.RuneCountInString(answer) < minAnswerRunes || strings.Count(w.ExampleJP, answer) != 1 {
 		answer, isKanji = w.Kana, false
 	}
-	// A sub-minimum or multiply-occurring kana form makes the ◯ ambiguous or
-	// trivially guessable from grammar alone.
 	if utf8.RuneCountInString(answer) < minAnswerRunes || strings.Count(w.ExampleJP, answer) != 1 {
 		return domain.ClozeSentence{}, false
 	}
@@ -86,8 +76,6 @@ func pickClozeBlank(w domain.Word) (domain.ClozeSentence, bool) {
 	}, true
 }
 
-// minAnswerRunes keeps one-mora blanks out of the pool: a lone は or が in the
-// blank reads as a particle question and teaches nothing about the headword.
 const minAnswerRunes = 2
 
 func emit(path string, sentences []domain.ClozeSentence) error {

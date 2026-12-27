@@ -12,8 +12,6 @@ import (
 
 var docExample = regexp.MustCompile("(?s)```(json|csv)\n(.*?)```")
 
-// The format guide is the contract learners convert their textbooks against,
-// so every example in it must import as written.
 func TestCourseGuideExamplesImport(t *testing.T) {
 	for _, page := range []string{"courses.md", "zh-TW/courses.md"} {
 		t.Run(page, func(t *testing.T) {

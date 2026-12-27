@@ -2,8 +2,6 @@
   import { app } from '../controller.svelte';
   import type { Question } from '../models';
 
-  // The word-order drill: tap the shuffled chunks into the sentence's order.
-  // Chunks are tracked by position, since a sentence can hold the same chunk twice.
   let { q }: { q: Question } = $props();
 
   let placed = $state<number[]>([]);

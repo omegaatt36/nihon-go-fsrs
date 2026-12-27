@@ -1,4 +1,3 @@
-// Package otp issues and checks one-time sign-in codes.
 package otp
 
 import (
@@ -11,32 +10,21 @@ import (
 	"time"
 )
 
-// Lifetime is how long a code can be used after it was issued.
 const Lifetime = 5 * time.Minute
 
-// alphabet is Crockford's base32: no I, L, O or U, which are easy to misread
-// when a code is typed from one screen into another.
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-// codeLength gives 40 random bits, far beyond guessing within Lifetime.
 const codeLength = 8
 
-// Codes keeps pending codes by the hash of the code.
 type Codes interface {
-	// PutCode stores a code for userID, replacing the one they had pending.
 	PutCode(ctx context.Context, codeHash string, userID int64, expiresAt time.Time) error
-	// TakeCode removes a code and returns its user; ok is false when it is
-	// unknown, already used or expired at now.
 	TakeCode(ctx context.Context, codeHash string, now time.Time) (userID int64, ok bool, err error)
 }
 
-// Store issues short-lived, single-use sign-in codes.
 type Store struct {
 	codes Codes
 
-	mu sync.Mutex
-	// watched holds the codes this process issued, so it can say when one is
-	// used. A code another process issued works too, unwatched.
+	mu      sync.Mutex
 	watched map[string]watch
 }
 
@@ -46,17 +34,12 @@ type watch struct {
 	onConsume func()
 }
 
-// New returns a Store that keeps its codes in memory.
 func New() *Store { return NewStore(&memoryCodes{codes: make(map[string]memoryCode)}) }
 
-// NewStore returns a Store that keeps its codes in codes, where other
-// processes may add to them.
 func NewStore(codes Codes) *Store {
 	return &Store{codes: codes, watched: make(map[string]watch)}
 }
 
-// Issue creates a code for userID, such as "7K3M-9QXD", and voids the one they
-// had before.
 func (s *Store) Issue(ctx context.Context, userID int64) (string, error) {
 	var random [codeLength]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -86,8 +69,6 @@ func (s *Store) Issue(ctx context.Context, userID int64) (string, error) {
 	return code, nil
 }
 
-// Consume uses up a code as the learner typed it, in any case and with or
-// without the dash. ok is false when it is not valid (any more).
 func (s *Store) Consume(ctx context.Context, code string) (userID int64, ok bool, err error) {
 	key := hash(code)
 	userID, ok, err = s.codes.TakeCode(ctx, key, time.Now())
@@ -104,10 +85,7 @@ func (s *Store) Consume(ctx context.Context, code string) (userID int64, ok bool
 	return userID, true, nil
 }
 
-// OnConsume runs fn once, in its own goroutine, when a code this Store issued
-// is consumed. It also runs when code is already gone: a login fast enough to
-// beat this call has consumed it, and the caller still owes the same
-// follow-up. A code replaced or expired before it was used never fires.
+// why: a login that beats this call has already consumed the code; the watcher must still fire, while a replaced/expired code must not
 func (s *Store) OnConsume(code string, fn func()) {
 	key := hash(code)
 	s.mu.Lock()
@@ -122,8 +100,6 @@ func (s *Store) OnConsume(code string, fn func()) {
 	}
 }
 
-// hash is the stored form of a code. Codes are case-insensitive, and the
-// letters the alphabet leaves out count as the digits they look like.
 func hash(code string) string {
 	code = strings.NewReplacer("-", "", " ", "", "O", "0", "I", "1", "L", "1").Replace(strings.ToUpper(code))
 	sum := sha256.Sum256([]byte(code))

@@ -9,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
-// UpsertReminderSettings persists the per-user reminder settings, inserting
-// or updating the single row keyed by userID.
 func (s *Store) UpsertReminderSettings(ctx context.Context, userID int64, enabled bool, minuteOfDay int, timezone string) error {
 	enabledInt := 0
 	if enabled {
@@ -28,8 +26,6 @@ func (s *Store) UpsertReminderSettings(ctx context.Context, userID int64, enable
 	return nil
 }
 
-// ReminderSettings reports the per-user reminder settings. found is false
-// when no row exists, which the spec treats as reminder-disabled.
 func (s *Store) ReminderSettings(ctx context.Context, userID int64) (enabled bool, minuteOfDay int, timezone string, found bool, err error) {
 	row, err := s.queries.ReminderSettings(ctx, userID)
 	if err != nil {

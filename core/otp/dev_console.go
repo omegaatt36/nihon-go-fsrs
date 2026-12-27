@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// StartDevConsole issues a code and reads requests for replacement codes from stdin.
 func StartDevConsole(ctx context.Context, store *Store, userID int64) error {
 	return startDevConsole(ctx, store, userID, os.Stdin, os.Stderr)
 }

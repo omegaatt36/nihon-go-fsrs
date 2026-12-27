@@ -2,15 +2,10 @@ package domain
 
 import "unicode"
 
-// Furigana splits text into ruby segments, pairing each run of kanji (and any
-// other letter whose sound is not written, such as a digit) with its part of
-// reading, the whole text read in kana. Kana in text anchor the split; marks
-// and spaces need no reading. ok is false when reading does not fit text, so
-// the caller can show the reading on its own instead.
 func Furigana(text, reading string) ([]RubySegment, bool) {
 	type run struct {
 		text  string
-		kind  byte // 'k' kana, 'r' needs a reading, 's' silent
+		kind  byte
 		match []rune
 	}
 	var runs []run
@@ -40,8 +35,6 @@ func Furigana(text, reading string) ([]RubySegment, bool) {
 		}
 	}
 
-	// ends[i] is where run i's reading ends once a fit is found; dead
-	// remembers (run, position) pairs that cannot lead to a fit.
 	ends := make([]int, len(runs))
 	dead := map[[2]int]bool{}
 	var fit func(i, pos int) bool

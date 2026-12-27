@@ -9,32 +9,25 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 )
 
-// builtinCredits are the parts every installation ships with.
 var builtinCredits = []webpart.Credit{
 	{Name: "nihon-go-fsrs", URL: "https://github.com/omegaatt36/nihon-go-fsrs", License: "MIT"},
 	{Name: "go-fsrs (FSRS scheduler)", URL: "https://github.com/open-spaced-repetition/go-fsrs", License: "MIT"},
 }
 
 type aboutView struct {
-	Credits []webpart.Credit
-	// Reading lists the remote reading feeds and their licences.
-	Reading []webpart.Credit
-	Words   int
-	Kanji   int
-	// Grammar counts the built-in N5 grammar points that have pack sentences.
-	Grammar int
-	// PackFiles is empty when the app runs on built-in content only.
-	PackFiles       []string
-	PackAttribution string
-	// Audio says whether pronunciation clips are served from an audio folder.
+	Credits              []webpart.Credit
+	Reading              []webpart.Credit
+	Words                int
+	Kanji                int
+	Grammar              int
+	PackFiles            []string
+	PackAttribution      string
 	Audio                bool
 	AudioPackFiles       []string
 	AudioPackAttribution string
 	AudioPackClips       int
 }
 
-// handleAbout shows what content this server runs on and whom it credits.
-// It needs no session: attribution belongs to anyone who can open the app.
 func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	view := aboutView{
 		Credits:              h.credits,
@@ -67,9 +60,6 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// publicPackFiles folds the pack's grammar files into one entry for visitors
-// of a server that is not open to them. Every other file has a fixed name, but
-// the operator names those, perhaps after a textbook.
 func publicPackFiles(files []string) []string {
 	var public []string
 	for _, name := range files {

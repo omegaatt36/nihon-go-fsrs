@@ -11,7 +11,6 @@
   const typable = $derived(canType(data.Kind, data.Kind === 'vocab' ? s.vocab.direction : data.Kind === 'kana' ? s.kana.direction : undefined));
   const INPUTS = $derived<[string, string][]>([['choice', app.t('labels.input.choice')], ['type', app.t('labels.input.type')]]);
   const SENTENCE_DIRECTIONS = $derived<[string, string][]>([['mixed', app.t('params.sentence.mixed')], ['zh_ja', app.t('params.sentence.compose')]]);
-  // The lesson word drill and the ones the study app brought share these settings.
   const appDrill = $derived(app.appDrill(data.Kind));
   const wordDrill = $derived(wordDrillSettings(s, data.Kind));
   const listens = $derived(data.Kind === 'lesson_word' || !!appDrill?.ListenHint);

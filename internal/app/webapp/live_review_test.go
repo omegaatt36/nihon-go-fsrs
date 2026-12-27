@@ -25,8 +25,6 @@ type liveReviewFixture struct {
 	id     int64
 }
 
-// newLiveReviewFixture records one conversation, started at startedAt, in
-// which the coach could quiz three words.
 func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word) string, startedAt time.Time) liveReviewFixture {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
@@ -82,8 +80,6 @@ func liveReviewWords(t *testing.T) []domain.Word {
 	return words
 }
 
-// turns is a conversation where the learner says the first word right and
-// gets the second wrong; the third is never asked.
 func (f liveReviewFixture) turns() []domain.LiveTurn {
 	return []domain.LiveTurn{
 		{Role: "model", Text: "「" + f.words[0].English + "」は？"},
@@ -93,9 +89,6 @@ func (f liveReviewFixture) turns() []domain.LiveTurn {
 	}
 }
 
-// judgeTurns is what the fake model reports for turns: right, revealed, a
-// claim about the third word the transcript does not back, a second verdict
-// on the first word and an index that is not listed.
 func judgeTurns(words []domain.Word) string {
 	return fmt.Sprintf(`{"items":[
 		{"index":0,"outcome":"correct","direction":"to_word","learner_said":%q},
@@ -169,7 +162,6 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 		t.Errorf("the transcript sent with the review did not reach the model: %s", prompt)
 	}
 
-	// The review is kept: asking again needs no model and gives the same answer.
 	f.h.ai = testAI(t, newFakeGemini(t, http.StatusInternalServerError, ""), newFakeAIUsage(), nil)
 	again := f.review(t, nil)
 	if again.Code != http.StatusOK || decodeEnvelope[liveReviewView](t, again).Data.Items[0].Outcome != domain.LiveCorrect {
@@ -198,7 +190,6 @@ func TestLiveReviewOffersCorrectionsTheTranscriptBacks(t *testing.T) {
 		t.Fatalf("corrections = %+v (save %v), want only %+v", got.Corrections, got.SaveCorrections, want)
 	}
 
-	// Writing the word results keeps the corrections on offer.
 	if rec := f.apply(t); rec.Code != http.StatusOK || len(decodeEnvelope[liveReviewView](t, rec).Data.Corrections) != 1 {
 		t.Errorf("apply: status %d, body %s", rec.Code, rec.Body.String())
 	}
@@ -224,7 +215,6 @@ func TestLiveReviewApplyWritesOnlyChosenGradableItems(t *testing.T) {
 		t.Errorf("an unclear item was written: %+v", rows)
 	}
 
-	// Applying again changes nothing, even for an item left out the first time.
 	if rec := f.apply(t, 0, 1); rec.Code != http.StatusOK {
 		t.Fatalf("second apply: status %d", rec.Code)
 	}

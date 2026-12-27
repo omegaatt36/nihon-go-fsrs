@@ -16,7 +16,6 @@ func TestClassify(t *testing.T) {
 		{"suru", "する", "する", VerbIrregular},
 		{"kuru", "来る", "くる", VerbIrregular},
 
-		// Ordinary ichidan: the heuristic must get these right with no exception-table help.
 		{"taberu (e-row)", "食べる", "たべる", VerbIchidan},
 		{"miru (i-row)", "見る", "みる", VerbIchidan},
 		{"okiru (i-row)", "起きる", "おきる", VerbIchidan},
@@ -25,7 +24,6 @@ func TestClassify(t *testing.T) {
 		{"kariru (i-row)", "借りる", "かりる", VerbIchidan},
 		{"sugiru (i-row)", "過ぎる", "すぎる", VerbIchidan},
 
-		// Ordinary godan: again with no exception-table involvement.
 		{"kau (u-row)", "買う", "かう", VerbGodan},
 		{"kaku (u-row)", "書く", "かく", VerbGodan},
 		{"oyogu (u-row)", "泳ぐ", "およぐ", VerbGodan},
@@ -39,7 +37,6 @@ func TestClassify(t *testing.T) {
 		{"aru (a-row before ru)", "有る", "ある", VerbGodan},
 		{"iku (u-row)", "行く", "いく", VerbGodan},
 
-		// Every verbClassExceptions entry: looks ichidan, is actually godan.
 		{"kaeru/return (exception)", "帰る", "かえる", VerbGodan},
 		{"hairu (exception)", "入る", "はいる", VerbGodan},
 		{"hashiru (exception)", "走る", "はしる", VerbGodan},
@@ -53,7 +50,6 @@ func TestClassify(t *testing.T) {
 		{"keru (exception)", "蹴る", "ける", VerbGodan},
 		{"mairu (exception)", "参る", "まいる", VerbGodan},
 
-		// Malformed or short input degrades to Godan rather than panicking.
 		{"empty kana", "", "", VerbGodan},
 		{"single-rune kana", "る", "る", VerbGodan},
 	}
@@ -67,8 +63,6 @@ func TestClassify(t *testing.T) {
 	}
 }
 
-// Guards the exception table against dead entries: every key must look ichidan
-// to the naive い/え-row + る heuristic, or the override tests nothing.
 func TestClassifyExceptionsOverrideTheNaiveHeuristic(t *testing.T) {
 	for key := range verbClassExceptions {
 		kanji, kana, ok := cutTab(key)
@@ -85,8 +79,6 @@ func TestClassifyExceptionsOverrideTheNaiveHeuristic(t *testing.T) {
 	}
 }
 
-// Splits a "kanji\tkana" composite key, mirroring strings.Cut without
-// importing strings for one call.
 func cutTab(s string) (kanji, kana string, ok bool) {
 	for i, r := range s {
 		if r == '\t' {
@@ -96,8 +88,6 @@ func cutTab(s string) (kanji, kana string, ok bool) {
 	return "", "", false
 }
 
-// Every hand-coded irregularity (行く te/ta, honorific さる masu, 有る nai)
-// is asserted individually instead of trusting the general rules to produce it.
 func TestConjugate(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -112,7 +102,6 @@ func TestConjugate(t *testing.T) {
 		{"suru ta", "する", "する", VerbIrregular, FormTa, "した"},
 		{"suru nai", "する", "する", VerbIrregular, FormNai, "しない"},
 
-		// Nai uses the stem-vowel-shifted こ, not き.
 		{"kuru masu", "来る", "くる", VerbIrregular, FormMasu, "きます"},
 		{"kuru te", "来る", "くる", VerbIrregular, FormTe, "きて"},
 		{"kuru ta", "来る", "くる", VerbIrregular, FormTa, "きた"},
@@ -123,13 +112,11 @@ func TestConjugate(t *testing.T) {
 		{"taberu ta", "食べる", "たべる", VerbIchidan, FormTa, "たべた"},
 		{"taberu nai", "食べる", "たべる", VerbIchidan, FormNai, "たべない"},
 
-		// 見る: shortest possible ichidan stem, one rune.
 		{"miru masu", "見る", "みる", VerbIchidan, FormMasu, "みます"},
 		{"miru te", "見る", "みる", VerbIchidan, FormTe, "みて"},
 		{"miru ta", "見る", "みる", VerbIchidan, FormTa, "みた"},
 		{"miru nai", "見る", "みる", VerbIchidan, FormNai, "みない"},
 
-		// One representative per final-kana row covers every godan suffix-table entry.
 		{"kau (u) masu", "買う", "かう", VerbGodan, FormMasu, "かいます"},
 		{"kau (u) te", "買う", "かう", VerbGodan, FormTe, "かって"},
 		{"kau (u) ta", "買う", "かう", VerbGodan, FormTa, "かった"},
@@ -175,8 +162,6 @@ func TestConjugate(t *testing.T) {
 		{"noru (ru) ta", "乗る", "のる", VerbGodan, FormTa, "のった"},
 		{"noru (ru) nai", "乗る", "のる", VerbGodan, FormNai, "のらない"},
 
-		// Exception verbs conjugated as godan: misclassifying them would teach
-		// wrong forms (*かえます instead of かえります).
 		{"kaeru (exception) masu", "帰る", "かえる", VerbGodan, FormMasu, "かえります"},
 		{"kaeru (exception) te", "帰る", "かえる", VerbGodan, FormTe, "かえって"},
 		{"kaeru (exception) ta", "帰る", "かえる", VerbGodan, FormTa, "かえった"},
@@ -237,32 +222,25 @@ func TestConjugate(t *testing.T) {
 		{"mairu (exception) ta", "参る", "まいる", VerbGodan, FormTa, "まいった"},
 		{"mairu (exception) nai", "参る", "まいる", VerbGodan, FormNai, "まいらない"},
 
-		// godanIrregularTeTa: 行く's て/た forms break the regular く rule.
 		{"iku te (irregular)", "行く", "いく", VerbGodan, FormTe, "いって"},
 		{"iku ta (irregular)", "行く", "いく", VerbGodan, FormTa, "いった"},
-		// 行く's masu/nai ARE regular (行きます/行かない) — only て/た are special.
 		{"iku masu (regular)", "行く", "いく", VerbGodan, FormMasu, "いきます"},
 		{"iku nai (regular)", "行く", "いく", VerbGodan, FormNai, "いかない"},
 
-		// godanIrregularMasu: honorific さる-verbs' い-stem masu form.
 		{"nasaru masu (irregular)", "なさる", "なさる", VerbGodan, FormMasu, "なさいます"},
 		{"kudasaru masu (irregular)", "下さる", "くださる", VerbGodan, FormMasu, "くださいます"},
 		{"irassharu masu (irregular)", "いらっしゃる", "いらっしゃる", VerbGodan, FormMasu, "いらっしゃいます"},
 		{"ossharu masu (irregular)", "おっしゃる", "おっしゃる", VerbGodan, FormMasu, "おっしゃいます"},
 		{"gozaru masu (irregular)", "ござる", "ござる", VerbGodan, FormMasu, "ございます"},
-		// Their て/た/ない forms ARE the regular godan る-row shift.
 		{"nasaru te (regular)", "なさる", "なさる", VerbGodan, FormTe, "なさって"},
 		{"nasaru ta (regular)", "なさる", "なさる", VerbGodan, FormTa, "なさった"},
 		{"nasaru nai (regular)", "なさる", "なさる", VerbGodan, FormNai, "なさらない"},
 
-		// godanIrregularNai: 有る's suppletive negative.
 		{"aru nai (irregular)", "有る", "ある", VerbGodan, FormNai, "ない"},
-		// 有る's masu/て/た ARE the regular godan る-row shift.
 		{"aru masu (regular)", "有る", "ある", VerbGodan, FormMasu, "あります"},
 		{"aru te (regular)", "有る", "ある", VerbGodan, FormTe, "あって"},
 		{"aru ta (regular)", "有る", "ある", VerbGodan, FormTa, "あった"},
 
-		// Defensive: empty kana degrades to itself rather than panicking.
 		{"empty kana masu", "", "", VerbGodan, FormMasu, ""},
 	}
 	for _, tc := range cases {
@@ -275,8 +253,6 @@ func TestConjugate(t *testing.T) {
 	}
 }
 
-// Exercises the Classify→Conjugate seam the way practice.VerbQuiz calls them,
-// catching wiring regressions neither function shows alone.
 func TestConjugateUsingClassifyEndToEnd(t *testing.T) {
 	cases := []struct {
 		kanji, kana, wantTe string
@@ -308,7 +284,6 @@ func TestConjugateUsingClassifyEndToEnd(t *testing.T) {
 	}
 }
 
-// A stale class passed past Classify must fail loudly, never conjugate wrongly.
 func TestConjugatePanicsOnClassMismatch(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -341,7 +316,6 @@ func TestIsVerb(t *testing.T) {
 	}
 }
 
-// 要る must qualify even when the gloss omits a "to " prefix.
 func TestIsVerbAgainstPool(t *testing.T) {
 	var verbs []Word
 	for _, w := range testFixtureWords() {
@@ -364,8 +338,6 @@ func TestIsVerbAgainstPool(t *testing.T) {
 	}
 }
 
-// Mirrors WordDirection: an invalid form falls back to FormMasu so a bad
-// query never fails the page render.
 func TestVerbFormValidAndDefault(t *testing.T) {
 	for _, f := range VerbForms {
 		if !f.Valid() {
@@ -383,7 +355,6 @@ func TestVerbFormValidAndDefault(t *testing.T) {
 	}
 }
 
-// A missing Label() switch case would silently render an empty breadcrumb.
 func TestVerbFormAndClassLabelsNonEmpty(t *testing.T) {
 	for _, f := range VerbForms {
 		if f.Label() == "" {
@@ -397,8 +368,6 @@ func TestVerbFormAndClassLabelsNonEmpty(t *testing.T) {
 	}
 }
 
-// One kanji-spelled option among four kana options would be pickable by shape
-// alone. The hardcoded irregular tables bypass the kana-driven rules.
 func TestConjugateOutputIsKanaOnly(t *testing.T) {
 	for _, w := range testFixtureWords() {
 		if !IsVerb(w) {
@@ -466,7 +435,6 @@ func TestClassifyMatchesVerbTags(t *testing.T) {
 		switch {
 		case strings.Contains(tag, "動1"):
 			want = VerbGodan
-			// These two deck tags disagree with the dictionary's ichidan entries.
 			if w.ItemKey() == "報いる\tむくいる" || w.ItemKey() == "通り過ぎる\tとおりすぎる" {
 				want = VerbIchidan
 			}
@@ -503,7 +471,7 @@ func TestIsVerbRejectsBareSuruNouns(t *testing.T) {
 func TestConjugateDerivedForms(t *testing.T) {
 	cases := []struct {
 		kanji, kana string
-		want        [5]string // potential, volitional, conditional, passive, causative
+		want        [5]string
 	}{
 		{"書く", "かく", [5]string{"かける", "かこう", "かけば", "かかれる", "かかせる"}},
 		{"買う", "かう", [5]string{"かえる", "かおう", "かえば", "かわれる", "かわせる"}},

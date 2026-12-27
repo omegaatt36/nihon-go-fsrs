@@ -7,7 +7,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// tutor returns the AI instructions for the request's learner language.
 func (h *Handler) tutor(r *http.Request) domain.TutorInstructions {
 	return h.language.TutorFor(webpart.RequestLocale(r))
 }

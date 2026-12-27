@@ -27,7 +27,6 @@
   }
   const resting = $derived(data.Resting ?? []);
   let woken = $state(false);
-  // Two cards of one word differ only in what they ask.
   function restingKind(card: RestingCard): string {
     const { labels } = app;
     const how = { vocab: labels.vdir, kanji: labels.kdir, adjective: labels.adjform, verb: labels.vbform }[card.Kind as string]?.[card.Direction];
@@ -42,8 +41,6 @@
   const sectionTitle = (section: ReviewData['Sections'][number]) =>
     section.Kind ? app.kindTitle(section.Kind) : section.Title;
 
-  // Removing takes the sentence out of the drill; its progress stays, so
-  // saving it again picks up where it left off.
   async function remove(correction: ReviewCorrection): Promise<void> {
     if (removing || answering) return;
     removing = correction.ID;
@@ -60,8 +57,6 @@
     }
   }
 
-  // Adding is the learner's confirmation: an assistant can only suggest, and
-  // the sentence reaches the drill only from here.
   async function answer(id: number, add: boolean): Promise<void> {
     if (answering || removing) return;
     answering = true;

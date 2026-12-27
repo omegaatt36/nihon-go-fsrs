@@ -19,7 +19,6 @@
     return () => target.removeEventListener('resize', resize);
   });
 
-  // Pure-kana answers are typed as romaji and previewed as kana; anything else is typed as is.
   const script = $derived(answerScript(q.Answer));
   const preview = $derived(script ? romajiToKana(picked, script, app.kana) : picked);
   const placeholder = $derived(script ? app.t('typed.placeholderKana') : app.targetLang === 'ja' && /^[A-Za-z' -]+$/.test(q.Answer) ? app.t('typed.placeholderRomaji') : app.t('typed.placeholderAnswer'));

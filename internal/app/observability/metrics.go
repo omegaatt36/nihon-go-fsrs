@@ -33,7 +33,6 @@ func newMetrics() *Metrics {
 
 func (m *Metrics) Begin() { m.inFlight.Add(1) }
 
-// End takes the pattern selected by ServeMux. Raw request paths can contain learner data.
 func (m *Metrics) End(method, pattern string, status int, elapsed time.Duration) {
 	m.inFlight.Add(-1)
 	switch method {
@@ -66,7 +65,7 @@ func (m *Metrics) End(method, pattern string, status int, elapsed time.Duration)
 }
 
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
-	// A slow scrape must not block requests that update the counters.
+	// why: a slow scrape must not block requests that update the counters; clone under the lock, then release it
 	m.mu.Lock()
 	requests, durations := maps.Clone(m.requests), maps.Clone(m.durations)
 	m.mu.Unlock()

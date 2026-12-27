@@ -13,9 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
-// newMCPTestHandler returns a handler with tokens on, its /mcp endpoint and
-// a progress:read secret for the signed-in test learner. allowlist, when
-// set, replaces the open one before the endpoint is built.
 func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handler, string) {
 	t.Helper()
 	h, store := newTestHandlerWithStore(t)
@@ -38,8 +35,6 @@ func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handl
 	return h, server, issued.Secret
 }
 
-// callTool calls a tool the way a 2025-11-25 client does and returns the
-// HTTP status and the JSON-RPC result.
 func callTool(t *testing.T, server http.Handler, secret, name, args string) (int, mcpToolResult) {
 	t.Helper()
 	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`

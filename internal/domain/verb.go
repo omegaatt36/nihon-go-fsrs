@@ -6,21 +6,14 @@ import (
 	"strings"
 )
 
-// VerbClass categorizes how a Japanese verb conjugates: godan (五段),
-// ichidan (一段), or irregular (不規則: する, 来る, and their compounds).
 type VerbClass int
 
 const (
-	// VerbGodan is the 五段 ("u-verb") pattern: 書く → 書き/書いて/書いた/書かない.
 	VerbGodan VerbClass = iota
-	// VerbIchidan is the 一段 ("ru-verb") pattern: 食べる → 食べます/食べて/食べた/食べない.
 	VerbIchidan
-	// VerbIrregular covers する and 来る（くる）, including compound verbs.
 	VerbIrregular
 )
 
-// Label returns the Japanese grammar-term name for c, shown on the verb
-// drill's result so the learner sees why the form conjugated as it did.
 func (c VerbClass) Label() string {
 	switch c {
 	case VerbGodan:
@@ -34,32 +27,20 @@ func (c VerbClass) Label() string {
 	}
 }
 
-// VerbForm selects one conjugated form of the drill.
-// It is a string so it round-trips through a URL query parameter like domain.Direction.
 type VerbForm string
 
 const (
-	// FormMasu is the polite non-past form (ます形): 食べます.
-	FormMasu VerbForm = "masu"
-	// FormTe is the connective form (て形): 食べて.
-	FormTe VerbForm = "te"
-	// FormTa is the plain past form (た形): 食べた.
-	FormTa VerbForm = "ta"
-	// FormNai is the plain negative form (ない形): 食べない.
-	FormNai VerbForm = "nai"
-	// FormPotential is the potential form (可能形): 書ける, 食べられる, できる.
-	FormPotential VerbForm = "potential"
-	// FormVolitional is the plain volitional form (意向形): 書こう, 食べよう.
-	FormVolitional VerbForm = "volitional"
-	// FormConditional is the ば conditional (仮定形 + ば): 書けば, 食べれば.
+	FormMasu        VerbForm = "masu"
+	FormTe          VerbForm = "te"
+	FormTa          VerbForm = "ta"
+	FormNai         VerbForm = "nai"
+	FormPotential   VerbForm = "potential"
+	FormVolitional  VerbForm = "volitional"
 	FormConditional VerbForm = "conditional"
-	// FormPassive is the passive form (受身形): 書かれる, 食べられる.
-	FormPassive VerbForm = "passive"
-	// FormCausative is the causative form (使役形): 書かせる, 食べさせる.
-	FormCausative VerbForm = "causative"
+	FormPassive     VerbForm = "passive"
+	FormCausative   VerbForm = "causative"
 )
 
-// VerbForms lists every drill form in teaching order.
 var VerbForms = []VerbForm{
 	FormMasu, FormTe, FormTa, FormNai,
 	FormPotential, FormVolitional, FormConditional, FormPassive, FormCausative,
@@ -75,8 +56,6 @@ func (f VerbForm) Valid() bool {
 	}
 }
 
-// Default returns f when valid, FormMasu otherwise, mirroring
-// WordDirection.Default() so a bad query never fails the UI.
 func (f VerbForm) Default() VerbForm {
 	if f.Valid() {
 		return f
@@ -84,8 +63,6 @@ func (f VerbForm) Default() VerbForm {
 	return FormMasu
 }
 
-// Label returns the Japanese grammar-term breadcrumb text for f, matching
-// WordDirection.Label's style.
 func (f VerbForm) Label() string {
 	switch f {
 	case FormMasu:
@@ -111,8 +88,6 @@ func (f VerbForm) Label() string {
 	}
 }
 
-// noPotential lists stative verbs that have no potential form in use: they
-// already express ability or happen on their own (見える, 分かる).
 var noPotential = map[string]struct{}{
 	"ある\tある":     {},
 	"有る\tある":     {},
@@ -125,8 +100,6 @@ var noPotential = map[string]struct{}{
 	"聞こえる\tきこえる": {},
 }
 
-// HasForm reports whether the verb keyed kanji/kana takes form, so the drill
-// never asks for a form nobody uses.
 func HasForm(kanji, kana string, form VerbForm) bool {
 	if form != FormPotential {
 		return true
@@ -135,14 +108,11 @@ func HasForm(kanji, kana string, form VerbForm) bool {
 	return !missing
 }
 
-// verbPoolExtra preserves dictionary verbs whose gloss or POS tag is unreliable.
 var verbPoolExtra = map[string]struct{}{
 	"要る\tいる":   {},
-	"尊ぶ\tとうとぶ": {}, // The deck incorrectly tags this godan verb as 動3.
+	"尊ぶ\tとうとぶ": {},
 }
 
-// verbPoolExclude force-excludes entries whose gloss starts with "to " but
-// are not verbs (眠い, 上手, 掃除, 勉強, それ程) — found by a one-off audit.
 var verbPoolExclude = map[string]struct{}{
 	"それ程\tそれほど":  {},
 	"世話\tせわ":     {},
@@ -163,8 +133,6 @@ var verbPoolExclude = map[string]struct{}{
 	"丈夫\tじょうぶ":   {},
 }
 
-// IsVerb accepts complete dictionary verbs, using the gloss and bracketed POS tags.
-// Bare suru nouns are excluded even when their readings end in a godan kana.
 func IsVerb(w Word) bool {
 	key := w.Kanji + "\t" + w.Kana
 	if _, excluded := verbPoolExclude[key]; excluded {
@@ -181,7 +149,6 @@ func IsVerb(w Word) bool {
 	}
 	tag, _, _ := strings.Cut(w.Simple, "]")
 	if strings.Contains(tag, "動3") {
-		// A suru noun's final kana can resemble a godan ending (旅行/りょこう).
 		return false
 	}
 	if hasPOSToken(tag, "suru") && !hasPOSToken(tag, "v1", "v5", "vk", "vs-i") {
@@ -205,8 +172,6 @@ func hasPOSToken(tag string, wants ...string) bool {
 	return false
 }
 
-// hasDictionaryFormEnding reports whether kana ends like a dictionary-form verb: a る final, or any u-row kana.
-// Loanword nouns tagged 他動 (オーバー) have no conjugatable ending and must fail here.
 func hasDictionaryFormEnding(kana string) bool {
 	runes := []rune(kana)
 	if len(runes) == 0 {
@@ -238,22 +203,20 @@ func isIOrERow(r rune) bool {
 	return ok
 }
 
-// verbClassExceptions lists look-like-ichidan verbs that are actually godan, keyed by Word.ItemKey()
-// because 切る and 着る share the kana きる. Keep this table through deck regeneration, even for entries absent from the deck.
 var verbClassExceptions = map[string]struct{}{
-	"帰る\tかえる":         {}, // to return home
-	"気に入る\tきにいる":      {}, // to like
-	"入る\tはいる":         {}, // to enter
-	"走る\tはしる":         {}, // to run
-	"切る\tきる":          {}, // to cut
-	"知る\tしる":          {}, // to know
-	"要る\tいる":          {}, // to need
-	"限る\tかぎる":         {}, // to limit
-	"減る\tへる":          {}, // to decrease
-	"滑る\tすべる":         {}, // to slide, to slip
-	"喋る\tしゃべる":        {}, // to chat
-	"蹴る\tける":          {}, // to kick
-	"参る\tまいる":         {}, // to go/come (humble)
+	"帰る\tかえる":         {},
+	"気に入る\tきにいる":      {},
+	"入る\tはいる":         {},
+	"走る\tはしる":         {},
+	"切る\tきる":          {},
+	"知る\tしる":          {},
+	"要る\tいる":          {},
+	"限る\tかぎる":         {},
+	"減る\tへる":          {},
+	"滑る\tすべる":         {},
+	"喋る\tしゃべる":        {},
+	"蹴る\tける":          {},
+	"参る\tまいる":         {},
 	"しくじる\tしくじる":      {},
 	"仕切る\tしきる":        {},
 	"値切る\tねぎる":        {},
@@ -299,7 +262,6 @@ var verbClassExceptions = map[string]struct{}{
 	"踏み切る\tふみきる":      {},
 }
 
-// Classify uses lexical exceptions before applying the い/え-row + る heuristic.
 func Classify(kanji, kana string) VerbClass {
 	if isSuruVerb(kanji, kana) || kanji == "やってくる" && kana == "やってくる" {
 		return VerbIrregular
@@ -310,7 +272,6 @@ func Classify(kanji, kana string) VerbClass {
 	if kanji == "来る" && kana == "くる" {
 		return VerbIrregular
 	}
-	// Compounds of 来る written in kana (持ってくる, 連れてくる) conjugate like it.
 	if strings.HasSuffix(kana, "てくる") && strings.HasSuffix(kanji, "てくる") {
 		return VerbIrregular
 	}
@@ -335,7 +296,6 @@ func isSuruVerb(kanji, kana string) bool {
 		kanji != kana && strings.HasSuffix(kanji, "する")
 }
 
-// Ichidan potential and passive share られる; the colloquial ら抜き 食べれる is not taught.
 var ichidanSuffix = map[VerbForm]string{
 	FormMasu:        "ます",
 	FormTe:          "て",
@@ -377,8 +337,7 @@ var godanMasuRow = map[rune]rune{
 	'ぬ': 'に', 'ぶ': 'び', 'む': 'み', 'る': 'り',
 }
 
-// godanNaiRow maps to the ない-row partner. う becomes わ, not あ
-// (買う → 買わない) — do not "fix" this apparent asymmetry.
+// why: godan nai-row maps う to わ, not あ (買う → 買わない); do not "fix" this apparent asymmetry
 var godanNaiRow = map[rune]rune{
 	'う': 'わ', 'く': 'か', 'ぐ': 'が', 'す': 'さ', 'つ': 'た',
 	'ぬ': 'な', 'ぶ': 'ば', 'む': 'ま', 'る': 'ら',
@@ -394,8 +353,6 @@ var godanORow = map[rune]rune{
 	'ぬ': 'の', 'ぶ': 'ぼ', 'む': 'も', 'る': 'ろ',
 }
 
-// godanRowSuffix builds the forms that swap the final kana to another row and add a suffix.
-// Passive and causative use the ない row, so 買う gives 買われる/買わせる.
 var godanRowSuffix = map[VerbForm]struct {
 	row    map[rune]rune
 	suffix string
@@ -419,7 +376,6 @@ var godanTeTaSuffix = map[rune][2]string{
 	'す': {"して", "した"},
 }
 
-// godanIrregularTeTa preserves lexical sound changes that differ from the regular rows.
 var godanIrregularTeTa = map[string][2]string{
 	"行く\tいく":       {"いって", "いった"},
 	"持っていく\tもっていく": {"もっていって", "もっていった"},
@@ -427,8 +383,6 @@ var godanIrregularTeTa = map[string][2]string{
 	"問う\tとう":       {"とうて", "とうた"},
 }
 
-// godanIrregularMasu holds the い-stem of honorific さる verbs (なさる →
-// なさいます), which the regular row-swap table gets wrong.
 var godanIrregularMasu = map[string]string{
 	"なさる\tなさる":       "なさいます",
 	"下さる\tくださる":      "くださいます",
@@ -438,8 +392,6 @@ var godanIrregularMasu = map[string]string{
 	"ござる\tござる":       "ございます",
 }
 
-// godanIrregularNai holds 有る's suppletive negative ない. The regular
-// row-swap would give the wrong *あらない.
 var godanIrregularNai = map[string]string{
 	"有る\tある": "ない",
 	"ある\tある": "ない",
@@ -515,8 +467,6 @@ func conjugateGodan(kanji, kana string, form VerbForm) string {
 	}
 }
 
-// Conjugate returns kana's requested form as a kana string. It panics when
-// class differs from Classify(kanji, kana). Empty kana returns unchanged.
 func Conjugate(kanji, kana string, class VerbClass, form VerbForm) string {
 	if kana == "" {
 		return kana
@@ -538,7 +488,7 @@ func Conjugate(kanji, kana string, class VerbClass, form VerbForm) string {
 		runes := []rune(kana)
 		stem := string(runes[:len(runes)-1])
 		return stem + ichidanSuffix[form]
-	default: // VerbGodan
+	default:
 		return conjugateGodan(kanji, kana, form)
 	}
 }

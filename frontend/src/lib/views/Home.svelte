@@ -12,7 +12,6 @@
 
   let { data }: { data: HomeData } = $props();
 
-  // A glyph from the very thing being drilled stands in for an icon.
   const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', onyomi: '音', lesson_word: '詞' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
@@ -26,10 +25,7 @@
     app.homeTrack = track?.ID ?? '';
   });
   const reviewScope = $derived(dueByKind.length > 1 || !reviewDue);
-  // A new learner sees the drills they can start with and those they have begun; the rest wait one tap away.
   const STARTER: ReadonlySet<Kind> = new Set(['kana', 'vocab']);
-  // A learner who reads kanji learns readings through words, so the kanji drill waits with the later ones.
-  // The on'yomi drill is for learners who already read kanji, once they have begun the kana its answers are written in.
   const readsKanji = $derived(app.locale === 'zh-TW' || app.settings.vocab.direction === 'by_shape');
   const kanaStarted = $derived(data.Cards.some((card) => card.Kind === 'kana' && card.Started));
   const shown = (card: DrillCard) => (card.Started || STARTER.has(card.Kind) || (card.Kind === 'onyomi' && readsKanji && kanaStarted)) && !(card.Kind === 'kanji' && app.settings.vocab.direction === 'by_shape');
@@ -37,7 +33,6 @@
   const laterCards = $derived(data.Cards.filter((card) => !shown(card)));
   const trackTitle = $derived(track ? (track.Words ? app.t('home.track.wordsTitle', { level: track.Words.Label }) : track.Title) : '');
 
-  // The first readable passage not marked as read on this device.
   const readable = $derived(data.Readable?.find((passage) => !finishedReading(app.config?.UserID ?? '', 'n5', passage.ID)));
 
   function toggleReview(kind: Kind): void {
@@ -45,7 +40,6 @@
     app.setPrefs({ reviewOff: reviewed(kind) ? [...reviewOff, kind] : reviewOff.filter((k) => k !== kind) });
   }
 
-  /** Names the lesson a finished lesson leads to: the next one, or the next book's first. */
   function nextLessonLabel(c: CourseTrack): string {
     const next = c.Next;
     if (!next) return '';
@@ -69,7 +63,6 @@
   {/if}
 </header>
 
-<!-- An unfinished round takes the one main button; everything else picks up after it. -->
 {#if app.unfinished}
   {@const round = soFar(app.unfinished.guide, app.unfinished.session)}
   <section class="card resume" aria-labelledby="resume-title">
@@ -86,7 +79,6 @@
 
 {#if data.DueAvailable && (!data.Day || reviewScope)}
   <section class="card" class:hero={!data.Day} class:compact-due={!!data.Day}>
-    <!-- Today's plan already ends with the review, so it keeps the one main button. -->
     {#if !data.Day}
       <p class="hero-count"><strong>{reviewDue}</strong> {app.t('home.due.countLabel')}</p>
       <p class="hint">{app.t('home.due.hint')}</p>

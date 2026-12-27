@@ -12,12 +12,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// shadowGoal is how many sentences fill the day's shadowing step.
 const shadowGoal = 3
 
-// shadowRound plans the rest of the day's shadowing step after the sentences
-// in done. An error leaves the step out of the day rather than failing the
-// page.
 func (rd readingPages) shadowRound(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound {
 	if len(done) >= shadowGoal {
 		source, err := rd.reviewShadowSource(ctx, userID, now)
@@ -33,8 +29,6 @@ func (rd readingPages) shadowRound(ctx context.Context, userID int64, now time.T
 	return round
 }
 
-// todaysRound is shadowRound for the reader, which has no day of its own; false
-// when the learner's answers cannot be read.
 func (rd readingPages) todaysRound(r *http.Request, userID int64) (webpart.ShadowRound, bool) {
 	ctx := r.Context()
 	now := rd.LocalTime(ctx, userID, time.Now())
@@ -52,10 +46,6 @@ func (rd readingPages) todaysRound(r *http.Request, userID int64) (webpart.Shado
 	return rd.shadowRound(ctx, userID, now, done), true
 }
 
-// pickShadowRound picks one article's sentences for today. With a textbook as
-// the home focus, its example sentences that have clips come first, so
-// shadowing follows the book; the built-in N5 passages fill in when the book
-// has none.
 func (rd readingPages) pickShadowRound(ctx context.Context, userID int64, now time.Time, done map[string]bool) (webpart.ShadowRound, error) {
 	seen, err := rd.Scheduler().IntroducedKeys(ctx, userID, domain.ItemShadow)
 	if err != nil {
@@ -86,11 +76,6 @@ func (rd readingPages) pickShadowRound(ctx context.Context, userID int64, now ti
 	return round, nil
 }
 
-// reviewShadowSource names the reading list that the finished shadowing step
-// opens: the one holding due sentences, the textbook's first, so the learner
-// lands where the step's due count is. With none due it is the textbook's
-// list when the book has sentences to shadow, otherwise empty, which the page
-// takes as the N5 passages.
 func (rd readingPages) reviewShadowSource(ctx context.Context, userID int64, now time.Time) (string, error) {
 	course, hasCourse := rd.courseShadowFeed(ctx, userID)
 	hasCourse = hasCourse && len(course.Articles) > 0
@@ -119,9 +104,6 @@ func (rd readingPages) reviewShadowSource(ctx context.Context, userID int64, now
 	return fallback, nil
 }
 
-// chooseArticle keeps a short round in one article. Due sentences precede unseen ones.
-// When the catalog is exhausted, an early repetition is still useful practice.
-// It reports whether any article had a sentence left for today.
 func chooseArticle(articles []reading.Article, due map[string][]int, seen map[string]struct{}, done map[string]bool) (webpart.ShadowRound, bool) {
 	var round webpart.ShadowRound
 	left := shadowGoal - len(done)

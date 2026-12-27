@@ -6,10 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// OwnWord returns the drill word for an entry the word list has no match for,
-// built from the textbook's own spelling, reading and meaning, so every word
-// a learner imports can be drilled. ok is false for a matched entry and for
-// one whose reading, after textbook notation is read, is not all kana.
 func OwnWord(e course.Entry) (Word, bool) {
 	if e.ItemKey != "" {
 		return Word{}, false
@@ -37,8 +33,6 @@ func OwnWord(e course.Entry) (Word, bool) {
 	}, true
 }
 
-// CourseEntryKey is the progress key a Japanese entry drills under: the matched item's key, or
-// its own word's. Empty when the entry cannot be drilled at all.
 func CourseEntryKey(e course.Entry) string {
 	if e.ItemKey != "" {
 		return e.ItemKey
@@ -49,8 +43,6 @@ func CourseEntryKey(e course.Entry) string {
 	return ""
 }
 
-// OwnWords returns the distinct own words of the courses' entries, in course
-// and lesson order. The first entry wins when two share a key.
 func OwnWords(courses []course.Course) []Word {
 	seen := map[string]bool{}
 	var out []Word

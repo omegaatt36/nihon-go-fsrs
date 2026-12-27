@@ -13,8 +13,6 @@
     return autoNext(ms, () => { paused = true; void app.next(); }, window);
   });
 
-  // Focus lets Enter and Space activate the button natively, without a global key
-  // handler. It waits for `pending` to clear: a disabled button cannot take focus.
   $effect(() => {
     if (!app.pending) button.focus({ preventScroll: true });
   });

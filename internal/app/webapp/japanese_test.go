@@ -12,8 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// japaneseParams wires the Japanese app's parts into p the way its server
-// does. Params that already list their drills keep them.
 func japaneseParams(o japanese.Options, p Params) Params {
 	p.LanguageParts = japanese.Parts(o)
 	if p.Drills == nil {
@@ -26,8 +24,6 @@ func newJapaneseHandler(quizzes practice.Quizzes, p Params) (*Handler, error) {
 	return newHandler(japaneseParams(japanese.Options{Quizzes: quizzes}, p))
 }
 
-// japaneseDrill builds one Japanese drill for h over quizzes, to swap in for
-// the one it started with.
 func japaneseDrill(t *testing.T, h *Handler, quizzes practice.Quizzes, kind study.ItemKind) webpart.Drill {
 	t.Helper()
 	for _, d := range japanese.Parts(japanese.Options{Quizzes: quizzes})(languageHost{h}).Drills {
@@ -50,8 +46,6 @@ func pageNamed(t *testing.T, h *Handler, name string) webpart.Page {
 	return webpart.Page{}
 }
 
-// pageHandler serves one request of the study language's pages, such as
-// "GET browse", to a signed-in learner.
 func pageHandler(t *testing.T, h *Handler, request string) http.HandlerFunc {
 	t.Helper()
 	for _, r := range h.pageRequests() {
@@ -63,8 +57,6 @@ func pageHandler(t *testing.T, h *Handler, request string) http.HandlerFunc {
 	return nil
 }
 
-// A page the study language did not bring has no address, neither for the
-// browser app nor for its data, and one it brought needs a sign-in.
 func TestLanguagePagesFollowTheLanguage(t *testing.T) {
 	japaneseApp := newTestHandlerWithDB(t)
 	other, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemLessonWord)

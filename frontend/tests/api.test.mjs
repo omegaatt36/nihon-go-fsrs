@@ -72,6 +72,5 @@ test('a reply that stops halfway is a network error, not a broken answer', async
   const reply = api('/ui/home');
   setImmediate(() => giveUp.abort(new DOMException('too slow', 'TimeoutError')));
   await assert.rejects(reply, err => userMessage(err) === '連線發生錯誤，請再試一次。');
-  // The server may spend 30 seconds on an AI answer.
   assert.ok(timeout.mock.calls[0].arguments[0] > 30_000);
 });

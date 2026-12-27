@@ -1,9 +1,3 @@
-// Walks a fresh install's first session and saves phone-sized
-// screenshots of it. The server runs with no Data Pack, no Gemini key and no
-// textbook, so every screen shows only built-in, original content; the
-// pictures are safe to publish in the README. No npm dependencies.
-//
-//   node scripts/screenshots.mjs [output directory] [en|zh-TW]   (default: tmp/screenshots en)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -35,12 +29,10 @@ let server, browser, ws;
 const errors = [];
 const started = Date.now();
 try {
-  // Dev mode only drops the Secure cookie flag so plain http works; it shows nothing on these screens.
   server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=1', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'screenshots.db')}`], { stdio: 'ignore', env: { ...process.env, GEMINI_API_KEY: '', TZ: 'UTC' } });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'server did not start');
   browser = spawn(chrome, ['--headless=new', `--lang=${languages[0]}`, '--hide-scrollbars', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
-  // Chrome creates the file before it writes the port, so wait for a whole line.
   let debugPort;
   await until(() => browser.exitCode === null && existsSync(activePort) && (debugPort = readFileSync(activePort, 'utf8').match(/^(\d+)\n/)?.[1]), 'Chrome did not start', 400);
   const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
@@ -74,8 +66,6 @@ try {
     assert.ok(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e || e.disabled) return false; e.click(); return true; })()`), `cannot click ${selector}`);
   };
   const goto = async path => { await send('Page.navigate', { url: origin + path }); await idle(); };
-  // `part` keeps only the area from one element down to another, and `marks`
-  // puts a numbered dot on each element, for the documentation.
   const shoot = async (name, part, marks = []) => {
     await idle();
     await evaluate('document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))');
@@ -103,7 +93,6 @@ try {
     writeFileSync(join(out, `${name}.png`), Buffer.from(data, 'base64'));
     console.log(`saved ${name}.png`);
   };
-  // Picks the right answer from the question the page just fetched, as a learner who knows it would.
   const answerRight = () => evaluate(`(() => {
     const answer = window.lastQuestion?.Answer;
     const option = [...document.querySelectorAll('.opt')].find(e => answer && e.textContent.trim().endsWith(answer));
@@ -135,8 +124,6 @@ try {
   await goto('/ui/');
   await waitFor('.login');
   assert.ok(await evaluate(`fetch('/ui/api/auth?local=true', { method: 'POST' }).then(r => r.ok)`), 'local sign-in failed');
-  // Headless Chrome has no Japanese voice, so automatic playback would only
-  // leave a playback error on the drill screenshot. Turn it off as Settings does.
   assert.equal(await evaluate(`(async () => {
     const { data } = await (await fetch('/ui/api/bootstrap')).json();
     const body = JSON.stringify({ settings: data.Preferences?.Settings ?? {}, prefs: { ...(data.Preferences?.Prefs ?? {}), autoAudio: false } });
@@ -149,7 +136,6 @@ try {
   await shoot('first-day-plan', ['.day', '.day']);
   await shoot('tour-home', ['.home-head', '.drills'], ['.day', '.textbook-entry', '.tiles', '.focus', '#activities-title', '#drills-title']);
 
-  // Today's plan: five kana answers, one of them missed and retried.
   await click('.day .primary');
   for (let answered = 0; !(await has('.summary')); answered++) {
     assert.ok(answered < 12, 'the first plan round did not end');
@@ -170,22 +156,18 @@ try {
   await waitFor('.shadow .controls');
   await shoot('first-day-shadowing', ['.shadow', '.shadow']);
 
-  // The plan round can use all five of today's new items, and the drill below
-  // needs new words, so lift today's limit the way the home plan form does.
   assert.equal(await evaluate(`(async () => {
     const home = await (await fetch('/ui/api/home')).json();
     const body = new URLSearchParams({ new_limit: '30', timezone: home.data.Plan.Timezone });
     return (await fetch('/ui/api/daily-plan', { method: 'POST', body })).status;
   })()`), 200, 'could not raise the daily new-item limit');
 
-  // A word met for the first time is shown before it is asked.
   await goto('/ui/home');
   await waitFor('.track .btn');
   await click('.track .btn');
   await waitFor('.learn .btn.primary');
   await shoot('first-day-word', ['.kicker', '.learn .btn.primary']);
 
-  // The word on the website's forgetting curve, being asked.
   await goto('/ui/quiz?kind=vocab&direction=kanji_to_reading&set=n5&focus=' + encodeURIComponent('始まる\tはじまる'));
   await waitFor('.learn .btn.primary');
   await click('.learn .btn.primary');
@@ -195,11 +177,9 @@ try {
   await shoot('ask-dark');
   await colors('light');
 
-  // A missed word whose answer is written in kanji shows its reading.
   await goto('/ui/quiz?kind=vocab&direction=meaning_to_reading&set=n5');
   for (let tries = 0; ; tries++) {
     assert.ok(tries < 15, 'no kanji headword in fifteen questions');
-    // A word met for the first time opens on its learn card before the question.
     await waitFor('.opt, .learn');
     if (await has('.learn')) await click('.learn .btn.primary');
     await waitFor('.opt');
@@ -227,7 +207,6 @@ try {
   await waitFor('.reading-text ruby rt');
   await shoot('reading');
 
-  // Its third sentence has a word from the built-in list to look up.
   await goto('/ui/reading?source=n5&id=n5-04');
   await waitFor('.sentence');
   await click('.sentence:nth-child(3)');

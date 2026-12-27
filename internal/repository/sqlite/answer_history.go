@@ -10,8 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// AnswerRecorded lets a retry after a lost response return the original result
-// without advancing progress again. IDs are scoped to the signed-in user.
 func (s *Store) AnswerRecorded(ctx context.Context, userID int64, requestID, fingerprint string) (bool, error) {
 	var stored string
 	err := s.db.QueryRowContext(ctx, `SELECT fingerprint FROM answer_receipts WHERE user_id=? AND request_id=?`, userID, requestID).Scan(&stored)
@@ -27,13 +25,10 @@ func (s *Store) AnswerRecorded(ctx context.Context, userID int64, requestID, fin
 	return true, nil
 }
 
-// The receipt and answer commit together, so a failed save stays retryable.
 func (s *Store) RecordAnswerOnce(ctx context.Context, prev, next study.Progress, correct bool, mode study.InputMode, isNew bool, requestID, fingerprint string) error {
 	return s.recordAnswer(ctx, prev, next, correct, mode, isNew, requestID, fingerprint, true)
 }
 
-// Extra practice is activity, but is not evidence of recall after a scheduled
-// interval. Keep it in history without a previous_at or a progress update.
 func (s *Store) RecordPractice(ctx context.Context, prev study.Progress, mode study.InputMode, now time.Time, requestID, fingerprint string) error {
 	next := prev
 	next.LastSeen = now
@@ -71,7 +66,6 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 	if err != nil {
 		return err
 	}
-	// Compare the stored representation because SQLite timestamps have second precision.
 	if found == isNew || (found && upsertParams(current) != upsertParams(prev)) {
 		return study.ErrStaleProgress
 	}
@@ -105,7 +99,6 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 	return nil
 }
 
-// AnswersSince returns every answer recorded at or after since, oldest first.
 func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, formatTime(since))
 	if err != nil {
@@ -149,14 +142,10 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 }
 
 const (
-	// recallWindow is how far back the delayed-recall counts look.
-	recallWindow = 7 * 24 * time.Hour
-	// retentionWindow is how far back the retention count looks.
+	recallWindow    = 7 * 24 * time.Hour
 	retentionWindow = 30 * 24 * time.Hour
 )
 
-// RecallReport counts the first eligible answer per item and direction over
-// the last seven days, and every scheduled review over the last 30 days.
 func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, formatTime(now.Add(-retentionWindow)), formatTime(now))
 	if err != nil {

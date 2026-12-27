@@ -1,23 +1,13 @@
 import type { DialogueLine } from './models';
 
-/** One "what comes next?" question: hear line `prompt`, then pick the line that follows it. */
 export interface NextLineQuestion {
   prompt: number;
-  /** The candidate next lines, in display order. */
   choices: string[];
-  /** The index in choices of the line that really follows. */
   answer: number;
 }
 
-/** The most choices a question offers, the right one included. */
 export const NEXT_LINE_CHOICES = 4;
 
-/**
- * Builds the next-line drill for a dialogue: one question per line that has a
- * line after it, with the real next line and up to three other lines of the
- * same dialogue as choices. A question with nothing to choose between is left
- * out, so a dialogue whose lines all read the same has no drill.
- */
 export function nextLineQuestions(lines: DialogueLine[], random: () => number = Math.random): NextLineQuestion[] {
   const texts = [...new Set(lines.map((l) => l.JA))];
   const questions: NextLineQuestion[] = [];

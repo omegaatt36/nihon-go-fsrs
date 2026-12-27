@@ -17,8 +17,6 @@ import (
 
 var errStubRead = errors.New("stub read failed")
 
-// stubProgressReads fails the progress reads a test sets and leaves the rest
-// to the real store.
 type stubProgressReads struct {
 	*sqlite.Store
 	seenErr, planErr, missedErr error
@@ -45,15 +43,12 @@ func (s stubProgressReads) MostMissed(ctx context.Context, userID int64, kind st
 	return s.Store.MostMissed(ctx, userID, kind, limit)
 }
 
-// stubFailingCourses cannot list any courses.
 type stubFailingCourses struct{ course.Store }
 
 func (stubFailingCourses) Courses(context.Context, int64) ([]course.Summary, error) {
 	return nil, errStubRead
 }
 
-// wantUnavailable checks that url answers 503 and logs why, rather than
-// rendering a view such as "today's new items are done".
 func wantUnavailable(t *testing.T, h *Handler, url string) {
 	t.Helper()
 	logs := captureLogsWebapp(t)
@@ -79,8 +74,6 @@ func TestEveryDrillReportsAFailedProgressRead(t *testing.T) {
 	}
 }
 
-// With every word marked known there is nothing to ask. Which of the two
-// reasons to show depends on the daily plan, so a failed plan read is no reason.
 func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	for _, key := range h.wordLevels[domain.SetAllWords] {
@@ -92,8 +85,6 @@ func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 	wantUnavailable(t, h, "/ui/quiz?kind=vocab")
 }
 
-// A due card whose course cannot be read is not a stale card to skip: skipping
-// it would tell the learner that nothing is due.
 func TestDueQuizReportsAFailedCourseRead(t *testing.T) {
 	for _, kind := range []study.ItemKind{domain.ItemSentence, domain.ItemOrder, domain.ItemGrammar, domain.ItemLessonWord, domain.ItemVocab} {
 		t.Run(string(kind), func(t *testing.T) {

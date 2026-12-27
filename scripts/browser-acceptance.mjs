@@ -1,4 +1,3 @@
-// Runs against an isolated dev server and Chrome profile. No npm dependencies.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -24,7 +23,6 @@ await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
 const port = socket.address().port;
 await new Promise(resolve => socket.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-// An OpenID Connect provider that signs in whoever person names, without asking.
 let person = { sub: '1', email: 'learner@example.com' };
 const nonces = new Map();
 const provider = createHTTPServer(async (request, response) => {
@@ -53,12 +51,9 @@ try {
   server = spawn(resolve('build/web'), ['--dev-mode', '--local-user-id=777', '--mcp-enabled', '--gemini-daily-role-play=0', '--gemini-api-key=acceptance-fake-key', `--public-url=${origin}`, `--oidc-issuer=http://127.0.0.1:${provider.address().port}`, '--oidc-client-id=acceptance', '--oidc-client-secret=acceptance', '--oidc-name=Example', `--ui-listen=127.0.0.1:${port}`, `--db-path=${join(dir, 'test.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${origin}/ui/health`)).ok; } catch { return false; } }, 'dev server did not start');
   browser = spawn(chrome, ['--headless=new', '--lang=zh-TW', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}/chrome`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  // Keep Chrome's last words so a CI failure says why it never came up.
   let chromeLog = '';
   browser.stderr.on('data', chunk => { chromeLog = (chromeLog + chunk).slice(-4000); });
   const activePort = join(dir, 'chrome', 'DevToolsActivePort');
-  // A cold CI runner can take well over the usual 8 seconds to start Chrome.
-  // Chrome creates the file before it writes the port, so wait for a whole line.
   let debugPort;
   await until(() => browser.exitCode === null && existsSync(activePort) && (debugPort = readFileSync(activePort, 'utf8').match(/^(\d+)\n/)?.[1]), 'Chrome did not start', 400)
     .catch(error => { throw new Error(`${error.message} (exit ${browser.exitCode}):\n${chromeLog}`); });
@@ -86,7 +81,6 @@ try {
     return result.result.value;
   };
   const reload = async () => {
-    // Do not let waitText match the old document while a reload is in flight.
     const before = await evaluate('performance.timeOrigin');
     await send('Page.reload');
     await until(() => evaluate(`performance.timeOrigin !== ${before} && document.readyState === "complete"`).catch(() => false), 'reload did not complete');
@@ -94,7 +88,6 @@ try {
   const text = () => evaluate('document.body?.innerText ?? ""');
   describePage = () => evaluate('`${location.href}\\n${document.readyState}\\n${document.body?.innerText ?? ""}`');
   const waitText = value => until(async () => (await text()).includes(value), `missing UI text: ${value}`);
-  // A word met for the first time opens on its learn card, and the question waits behind its button.
   const passLearnCard = () => evaluate(`(() => { const b = document.querySelector('.learn .btn.primary'); if (b && !b.disabled) b.click(); return true; })()`);
   const waitQuestion = value => until(async () => { await passLearnCard(); return (await text()).includes(value); }, `missing question: ${value}`);
   const click = async selector => {
@@ -102,7 +95,6 @@ try {
   };
   const clickText = async value => {
     await until(() => evaluate(`!document.querySelector('main[aria-busy="true"]')`), 'UI remained busy');
-    // Right after a navigation the page has loaded but its view has not.
     await until(() => evaluate(`(() => { const e = [...document.querySelectorAll('button')].find(e => !e.disabled && e.textContent.includes(${JSON.stringify(value)})); if (!e) return false; e.click(); return true; })()`), `missing button: ${value}`);
   };
   const checkHomeNavigation = async () => {
@@ -229,7 +221,6 @@ try {
     };
   ` });
   await goto('/ui/about');
-  // The first page of a cold Chrome can take over 8 seconds too.
   await until(async () => (await text()).includes('這台伺服器的內容'), 'the first page did not show', 400);
   await clickText('登入');
   await waitText('以訪客開始');
@@ -308,7 +299,6 @@ try {
     const body = new URLSearchParams({ new_limit: '${limit}', timezone: home.data.Plan.Timezone });
     return (await fetch('/ui/api/daily-plan', { method: 'POST', body })).status;
   })()`);
-  // The answered kana already reach a limit of 1, whatever the round drew.
   assert.equal(await saveLimit(1), 200, 'could not lower the daily new-item limit');
   await goto('/ui/home');
   await waitText('今天再多學 5 個');
@@ -321,8 +311,6 @@ try {
   await waitText('訓練主題');
   assert.ok(!(await text()).includes('今天再多學 5 個'), 'home offered more while today still had room');
   console.log('PASS learning more once the daily limit is reached');
-  // Later steps open several new-item drills on this fresh account. Lift today's
-  // limit so they never reach it, whatever questions the rounds drew.
   assert.equal(await saveLimit(30), 200, 'could not raise the daily new-item limit');
 
   await clickText('日文閱讀');
@@ -401,7 +389,6 @@ try {
   assert.equal(await evaluate(`fetch('/ui/api/browse/item?key=' + encodeURIComponent('病院\\tびょういん')).then(r => r.json()).then(e => e.data.Mark)`), 'next', 'the server did not keep the word to learn next');
   await evaluate(`${lookedUp}.querySelector('[aria-pressed]').click()`);
   await until(() => evaluate(`!!${lookedUp}.querySelector('[aria-pressed="false"]')`), 'taking a word off the front did not stick');
-  // Every new word of the text at once, and all of them back.
   await clickText('把這 2 個字都排進先學');
   await waitText('這篇有 2 個字排在其他新字前面');
   assert.equal(await evaluate(`${lookedUp}.querySelector('[aria-pressed]').getAttribute('aria-pressed')`), 'true', 'a looked-up word should show it was queued with the text');
@@ -502,7 +489,6 @@ try {
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await waitText('設定已儲存至帳號');
   assert.equal(await evaluate('(async () => { const b = await (await fetch("/ui/api/bootstrap")).json(); return b.data.Preferences.Prefs.autoAudio; })()'), true, 'server did not store recovered preferences');
-  // Keep acceptance silent when testing question transitions.
   await click('input[type=checkbox]');
   await waitText('設定已儲存至帳號');
   console.log('PASS failed settings, reload, HTTP 401, offline, explicit and online retries');
@@ -828,8 +814,6 @@ try {
   assert.notEqual(await selectedTrack(), previousTrack);
   console.log('PASS inline import validation, JSON/CSV/TSV examples, textbook drill and daily focus');
 
-  // Sentences are played only once learned, which takes days, so this question
-  // is a fixture; the browser voice is one too, as headless Chrome has none.
   await goto('/ui/params?kind=sentence');
   await waitText('看翻譯，也練聽力');
   await evaluate(`(() => {
@@ -869,7 +853,6 @@ try {
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'listening result overflow');
   console.log('PASS textbook sentence listening question and result');
 
-  // A cell of the textbook map opens its own lesson and moves nothing else.
   const courseID = await evaluate(`fetch('/ui/api/courses/import', { method: 'POST', body: new URLSearchParams({ data: JSON.stringify({ book: 'Acceptance', lessons: [1, 2, 3].map(lesson => ({ lesson, title: 'Part ' + lesson, words: [{ ja: '水', kana: 'みず', zh: '水' }], examples: [] })) }) }) }).then(r => r.json()).then(r => r.data.ID)`);
   await goto('/ui/courses');
   const cells = `[...[...document.querySelectorAll('.book')].find(book => book.textContent.includes('Acceptance'))?.querySelectorAll('.map .cell') ?? []]`;
@@ -945,23 +928,18 @@ try {
   await waitText('本回合結算');
   assert.match(await evaluate('document.querySelector(".score-ring").textContent'), /0\s*\/\s*1/, 'summary of a resumed round lost its first answer');
   await clickText('回首頁');
-  // The textbook focus set above titles the plan with its lesson, so wait for the plan itself.
   await until(() => evaluate('!!document.querySelector(".day")'), 'home did not show today\'s plan');
   assert.equal(await evaluate('document.querySelector(".resume")'), null, 'a finished round should not be offered again');
   console.log('PASS resume an interrupted round after a reload and from home');
 
-  // Text at twice the default size, as a browser or system text-size setting
-  // gives, must still fit a 320px screen without squeezing labels letter by letter.
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
   await send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
   await goto('/ui/home');
   await until(() => evaluate('!!document.querySelector(".day .step strong")'), 'home did not show today\'s plan at 200% text');
-  // The count moves under the step name, which keeps at least half of the step's width.
   assert.ok(await evaluate(`[...document.querySelectorAll('.day .step')].every(step => step.querySelector('.label').getBoundingClientRect().width >= step.getBoundingClientRect().width / 2) &&
     document.documentElement.scrollWidth <= innerWidth`), 'plan step names must keep the width of the step at 200% text');
   await goto('/ui/review');
   await until(() => evaluate('!!document.querySelector(".row-btn")'), 'weak spots missing at 200% text');
-  // A label that needs more than one line takes the whole row, with the counts below it.
   assert.ok(await evaluate(`[...document.querySelectorAll('.row-main')].every(main => {
     const label = main.querySelector('span');
     const lines = Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight));
@@ -975,7 +953,6 @@ try {
   console.log('PASS 200% text on home, weak spots and furigana at 320px');
 
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 680, deviceScaleFactor: 1, mobile: true });
-  // Without the cookie, each of these is another device of the same account.
   await evaluate(`Promise.all([1, 2, 3].map(() => fetch('/ui/api/auth?local=true', { method: 'POST', credentials: 'omit' }))).then(() => true)`);
   await goto('/ui/preferences');
   await waitText('自動播放語音');
@@ -1029,7 +1006,6 @@ try {
   await until(() => evaluate('!document.body.textContent.includes("learner@example.com")'), 'the linked account was not removed');
   console.log('PASS linking an outside account and signing in with it');
 
-  // Guests keep no texts, so this waits for a signed-in learner.
   await goto('/ui/reading?source=own');
   await waitText('選字幕檔');
   const pickFile = (name, content) => evaluate(`(() => {
@@ -1056,7 +1032,6 @@ try {
   await clickText('下一頁');
   await waitText('第 2 / 4 頁');
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'imported text mobile overflow');
-  // Leave the account's words and texts as they were.
   await clickText('取消排入');
   await waitText('個字排進先學');
   await evaluate('window.confirm = () => true');
@@ -1120,7 +1095,6 @@ try {
   await markWords('unmark');
   console.log('PASS a text from the AI, once enough words are known, after a failure (fake AI)');
 
-  // A card rests after misses on five different days, so the test puts one there itself.
   const missed = '病院\tびょういん';
   assert.equal(await evaluate(`fetch('/ui/api/answer', { method: 'POST', body: new URLSearchParams({ kind: 'vocab', key: ${JSON.stringify(missed)}, direction: 'kanji_to_reading', picked: '', input: 'choice', set: 'n5' }) }).then(r => r.status)`), 200);
   const restedUntil = `${new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 19)}Z`;
@@ -1174,7 +1148,6 @@ try {
   assert.ok(await evaluate(`[...document.querySelectorAll('button')].some(b => b.textContent.includes('重試'))`), 'an unreachable server should offer a retry');
   console.log('PASS installable app and its own screen when the server is unreachable');
 
-  // A server that takes requests to join, as the container image runs it.
   const joinSocket = createServer();
   await new Promise(resolve => joinSocket.listen(0, '127.0.0.1', resolve));
   const joinPort = joinSocket.address().port;
@@ -1249,7 +1222,6 @@ try {
   await waitText('這個帳號不能再使用這台伺服器');
   console.log('PASS asking to join, approval, account rights and suspension');
 
-  // The English app, with a drill the web app knows only from what the server says about it.
   const englishSocket = createServer();
   await new Promise(resolve => englishSocket.listen(0, '127.0.0.1', resolve));
   const englishPort = englishSocket.address().port;
@@ -1281,7 +1253,6 @@ try {
   await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
   await waitText('可練習的 5 個字裡已熟練 0 個');
   await waitText('做這一課的小測');
-  // Headless Chrome has no voice, so a fixture notes what the page asks one to say.
   await evaluate(`void Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
     getVoices: () => [], cancel() {},
     speak(line) { window.spokenWord = line.text; setTimeout(() => { line.onstart?.(); line.onend?.(); }, 0); },
@@ -1296,7 +1267,6 @@ try {
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
-  // A step that gave up says only what it missed, so show what was there.
   const page = await describePage().catch(() => 'the page did not answer');
   console.error(`Page when the step failed: ${page}\nUncaught browser exceptions: ${JSON.stringify(errors)}`);
   throw error;

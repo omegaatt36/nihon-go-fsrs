@@ -6,11 +6,9 @@
 
   let { data }: { data: StatsData } = $props();
 
-  // The server lists bands from weakest to strongest recall, so index maps straight to a colour.
   const total = (bands: { Count: number }[]) => bands.reduce((sum, band) => sum + band.Count, 0);
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const milestones = $derived(data.Milestones);
-  // A week's Monday is a calendar date, so it is read as one rather than as UTC midnight.
   const weekDate = (start: string) => {
     const [year, month, day] = start.split('-').map(Number);
     return new Date(year, month - 1, day).toLocaleDateString(app.locale, { month: 'numeric', day: 'numeric' });

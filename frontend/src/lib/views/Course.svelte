@@ -13,9 +13,6 @@
     shadowKey = '';
   });
 
-  // A first textbook becomes the home focus by default. Importing one is not a
-  // choice to switch, so the focus the home screen showed stays until the
-  // learner picks "use for my plan".
   $effect(() => {
     if (data.Imported && !app.prefs.focus && app.homeTrack) app.setPrefs({ focus: app.homeTrack });
   });
@@ -38,18 +35,13 @@
   const reachedMatched = $derived(reached.reduce((sum, l) => sum + l.Matched, 0));
   const reachedLearned = $derived(reached.reduce((sum, l) => sum + l.Learned, 0));
   const lessonName = (number: number, title: string) => title || app.t('course.lessonTitle', { number });
-  // The check is what unlocks the next lesson, so while the current lesson can
-  // be checked and is not yet passed it sits right under the main drill button.
-  // Drilling stays the main action: the check opens before any word is learned.
   const checkDue = $derived(!!current?.Check?.Ready && !current.Check.Passed && !current.CanDo.Done);
   const checkLabel = (check: NonNullable<CourseLesson['Check']>) =>
     check.Total ? app.t('course.lessonCheckBest', { correct: check.Correct, total: check.Total }) : app.t('course.lessonCheck');
-  // The sentence drill needs a translation on each sentence and four distinct ones to choose from.
   const sentenceCount = (list: CourseLesson[]) => new Set(list.flatMap((l) => (l.Examples ?? []).filter((e) => e.JA && e.ZH).map((e) => e.JA))).size;
   const reachedSentences = $derived(sentenceCount(reached));
   const reachedGrammar = $derived(reached.reduce((sum, l) => sum + (l.Grammar?.length ?? 0), 0));
   const reachedOrders = $derived(reached.reduce((sum, l) => sum + (l.Orders ?? 0), 0));
-  // The AI partner replays the current lesson's dialogue, keeping to the words reached so far.
   const dialogueRolePlay = (lesson: CourseLesson) =>
     data.RolePlay && lesson.Number === data.CurrentLesson && (lesson.Dialogue?.length ?? 0) >= 2
       ? () => void app.go(`/ui/role-play?course=${data.ID}&scene=lesson_dialogue`)
@@ -194,7 +186,6 @@
 <style>
   .lesson > summary { scroll-margin-top: calc(var(--inset-top) + var(--space-3)); }
   .entry-audio { text-align: right; vertical-align: top; }
-  /* Part of speech and drill notes read as tags beside the meaning, not as more of it. */
   .entry-tag { margin-inline-start: .5em; padding: 0 .35em; border: 1px solid var(--line); border-radius: .3em; white-space: nowrap; }
   .entry-audio-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
   .entry-pitch-demo { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .35rem; }

@@ -23,8 +23,6 @@ type jlptLevelSpec struct {
 	level    domain.JLPTLevel
 }
 
-// Ordered easiest-first so words appearing in multiple bands stay in the
-// earliest level they are taught.
 var jlptFiles = []jlptLevelSpec{
 	{filename: "n5.csv", level: domain.LevelN5},
 	{filename: "n4.csv", level: domain.LevelN4},

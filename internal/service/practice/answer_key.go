@@ -2,11 +2,7 @@ package practice
 
 import "github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 
-// The Answer methods rebuild the graded part of a question from the item it asked
-// about, so a submitted answer is scored against the catalog and never against
-// values the client sends back. Options are left empty: only the result is shown.
-
-// Answer returns the question about the kana keyed by hiragana.
+// why: answers are rebuilt from the catalog item, never from client-sent values, so a forged key cannot reach grading
 func (q *Quiz) Answer(key string, mode domain.Mode, direction domain.Direction) (Question, bool) {
 	if !mode.Valid() {
 		mode = domain.ModeHiragana
@@ -34,9 +30,6 @@ func (q *Quiz) Answer(key string, mode domain.Mode, direction domain.Direction) 
 	return Question{}, false
 }
 
-// Answer returns the question about the word keyed by key. stemOnly selects the
-// kanji-to-reading variant that asks only for the kanji stem's reading; both
-// variants are answered from the catalog, so the flag cannot widen what scores.
 func (q *WordQuiz) Answer(key string, direction domain.WordDirection, stemOnly bool) (WordQuestion, bool) {
 	direction = direction.Default()
 	for _, w := range q.words {
@@ -60,7 +53,6 @@ func (q *WordQuiz) Answer(key string, direction domain.WordDirection, stemOnly b
 	return WordQuestion{}, false
 }
 
-// Answer returns the conjugation question about the verb keyed by key.
 func (q *VerbQuiz) Answer(key string, form domain.VerbForm) (VerbQuestion, bool) {
 	form = form.Default()
 	for _, w := range q.verbs {
@@ -86,8 +78,6 @@ func (q *VerbQuiz) Answer(key string, form domain.VerbForm) (VerbQuestion, bool)
 	return VerbQuestion{}, false
 }
 
-// Answer returns the question about the sentence keyed by key whose text before
-// the blank is prefix; a few headwords have more than one sentence.
 func (q *ParticleQuiz) Answer(key, prefix string) (ParticleQuestion, bool) {
 	for _, s := range q.sentences {
 		if s.Key == key && s.Prefix == prefix {
@@ -97,8 +87,6 @@ func (q *ParticleQuiz) Answer(key, prefix string) (ParticleQuestion, bool) {
 	return ParticleQuestion{}, false
 }
 
-// Answer returns the question about the sentence keyed by key whose text before
-// the blank is prefix; a few headwords have more than one sentence.
 func (q *ClozeQuiz) Answer(key, prefix string) (ClozeQuestion, bool) {
 	for _, s := range q.sentences {
 		if s.Key == key && s.Prefix == prefix {

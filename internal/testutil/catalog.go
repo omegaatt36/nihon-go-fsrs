@@ -1,5 +1,3 @@
-// Package testutil provides deterministic, original Japanese learning fixtures
-// for unit and integration tests without relying on external datasets.
 package testutil
 
 import (
@@ -8,9 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Words returns an original vocabulary slice spanning N5-N1 plus all
-// domain.StarterWords, with unique (Kanji, Kana) keys, audio-bearing N5
-// entries, alternate spellings, pitch accents, ruby examples, and verbs/adjectives.
 func Words() []domain.Word {
 	base := []domain.Word{
 		{
@@ -84,7 +79,6 @@ func Words() []domain.Word {
 			Kanji: "ぜんぜん", Kana: "ぜんぜん", Romaji: "zenzen", Simple: "[副]完全不",
 			English: "not at all", Level: domain.LevelN4, Pitch: []int{0},
 		},
-		// Verbs across classes and levels (including okurigana shared suffixes)
 		{Kanji: "書く", Kana: "かく", Romaji: "kaku", Simple: "[他動1]寫", Audio: "00000000000000000000000000000008.mp3", Level: domain.LevelN5, Pitch: []int{1}},
 		{Kanji: "聞く", Kana: "きく", Romaji: "kiku", Simple: "[他動1]聽；問", Audio: "00000000000000000000000000000009.mp3", Level: domain.LevelN5, Pitch: []int{0}},
 		{Kanji: "歩く", Kana: "あるく", Romaji: "aruku", Simple: "[自動1]走", Level: domain.LevelN5, Pitch: []int{2}},
@@ -124,7 +118,6 @@ func Words() []domain.Word {
 		{Kanji: "雲", Kana: "くも", Romaji: "kumo", Simple: "[名]雲", Level: domain.LevelN4, Pitch: []int{1}},
 		{Kanji: "漫画", Kana: "まんが", Romaji: "manga", Simple: "[名]漫畫", Level: domain.LevelN4, Pitch: []int{0}},
 		{Kanji: "暖かい/温かい", Kana: "あたたかい", Romaji: "atatakai", Simple: "[イ形]溫暖的", Level: domain.LevelN5, Alts: []string{"暖かい", "温かい"}, Pitch: []int{4}},
-		// Adjectives across N5 and N4
 		{Kanji: "高い", Kana: "たかい", Romaji: "takai", Simple: "[イ形]高的；貴的", Level: domain.LevelN5, Pitch: []int{2}},
 		{Kanji: "かわいい", Kana: "かわいい", Romaji: "kawaii", Simple: "[イ形]可愛的", Level: domain.LevelN5, Pitch: []int{3}},
 		{Kanji: "いい", Kana: "いい", Romaji: "ii", Simple: "[イ形]好的", Level: domain.LevelN5, Pitch: []int{1}},
@@ -142,8 +135,6 @@ func Words() []domain.Word {
 		{Kanji: "報いる", Kana: "むくいる", Romaji: "mukuiru", Simple: "[自動1]報答", Level: domain.LevelN2, Pitch: []int{3}},
 	}
 
-	// Generate 60 unique N1 words containing "あ" so paginated browse tests
-	// exercise multi-page N1 queries deterministically.
 	syllables := []rune{'か', 'さ', 'た', 'な', 'は', 'ま', 'や', 'ら'}
 	for i := range 60 {
 		a := syllables[i/len(syllables)]
@@ -162,8 +153,6 @@ func Words() []domain.Word {
 	return domain.MergeVocabulary(base, domain.StarterWords)
 }
 
-// Particles returns original particle fill-in-the-blank fixture sentences linked
-// to Words().
 func Particles() []domain.ParticleSentence {
 	return []domain.ParticleSentence{
 		{Key: "水\tみず", Level: domain.LevelN5, Prefix: "冷たい水", Answer: "を", Suffix: "飲む。", Translation: "喝冰水。"},
@@ -175,7 +164,6 @@ func Particles() []domain.ParticleSentence {
 	}
 }
 
-// Cloze returns original headword-cloze fixture sentences linked to Words().
 func Cloze() []domain.ClozeSentence {
 	return []domain.ClozeSentence{
 		{Key: "本\tほん", Level: domain.LevelN5, Prefix: "図書館で", Answer: "本", Suffix: "を読む。", KanjiBlank: true, Translation: "在圖書館看書。"},
@@ -187,7 +175,6 @@ func Cloze() []domain.ClozeSentence {
 	}
 }
 
-// KanaAudio returns a synthetic clip map covering every kana in domain.All.
 func KanaAudio() map[string]string {
 	m := make(map[string]string, len(domain.All))
 	for i, k := range domain.All {
@@ -196,8 +183,6 @@ func KanaAudio() map[string]string {
 	return m
 }
 
-// SampleGrammarBook returns an original grammar book definition matching
-// SampleCourseJSON.
 func SampleGrammarBook() domain.GrammarBookFile {
 	return domain.GrammarBookFile{
 		Book: "Sample Japanese 1",
@@ -255,8 +240,6 @@ func SampleGrammarBook() domain.GrammarBookFile {
 	}
 }
 
-// SampleCourseJSON returns an original 3-lesson course JSON matching
-// SampleGrammarBook.
 func SampleCourseJSON() string {
 	return `{
   "book": "Sample Japanese 1",
@@ -320,7 +303,6 @@ func SampleCourseJSON() string {
 }`
 }
 
-// GrammarCatalog builds a compiled GrammarCatalog from SampleGrammarBook.
 func GrammarCatalog() *domain.GrammarCatalog {
 	gc, err := domain.NewGrammarCatalog(SampleGrammarBook())
 	if err != nil {
@@ -329,8 +311,6 @@ func GrammarCatalog() *domain.GrammarCatalog {
 	return gc
 }
 
-// Catalog returns the full test Catalog combining Words, Particles, Cloze,
-// KanaAudio, and SampleGrammarBook.
 func Catalog() *domain.Catalog {
 	return domain.NewCatalog(Words(), Particles(), Cloze(), KanaAudio(), GrammarCatalog())
 }

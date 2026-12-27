@@ -16,11 +16,6 @@ var (
 	pinnedImage = regexp.MustCompile(`ghcr\.io/omegaatt36/nihon-go-fsrs:v\d\S*`)
 )
 
-// AssertSetupExamples fails for every environment variable that a code block of
-// the Markdown page sets and no flag reads. A server ignores such a variable
-// without a word, and an ignored allowlist lets everyone in. It also fails for
-// an image with a fixed version, which goes stale and then reads other
-// variables than the page describes. extra names variables that are not flags.
 func AssertSetupExamples(t testing.TB, docPath string, flags []cli.Flag, extra ...string) {
 	t.Helper()
 	raw, err := os.ReadFile(docPath)

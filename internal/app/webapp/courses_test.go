@@ -202,8 +202,6 @@ func TestSummaryAgainKeepsCourseScope(t *testing.T) {
 	}
 }
 
-// A textbook word the word list lacks drills under its own key, so once
-// practised it comes back through the due queue and opens in browse.
 func TestCourseOwnWordReviews(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	importTestCourse(t, h)

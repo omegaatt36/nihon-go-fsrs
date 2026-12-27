@@ -9,9 +9,6 @@ import (
 
 var _ domain.CorrectionStore = (*Store)(nil)
 
-// SaveCorrection keeps one correction per corrected sentence: saving the same
-// sentence again replaces what was said, its meaning and note, and keeps the
-// first save's time.
 func (s *Store) SaveCorrection(ctx context.Context, userID int64, c domain.Correction) (domain.Correction, error) {
 	var created string
 	err := s.db.QueryRowContext(ctx,

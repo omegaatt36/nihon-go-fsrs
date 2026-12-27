@@ -41,11 +41,9 @@ func TestGenerateSentenceOptions(t *testing.T) {
 			t.Fatalf("options %v, want four including the answer", q.Options)
 		}
 		for _, o := range q.Options {
-			// Same translation (わたしはがくせいです), same words (no 。), or another course.
 			if o == "わたしはがくせいです。" || o == "私は学生です" || o == "私は学生でした。" {
 				t.Fatalf("options %v include %q, which is not a fair distractor", q.Options, o)
 			}
-			// Lesson 1 has three fair distractors, so later lessons stay out.
 			if o == "これは本です。" || o == "それは辞書です。" || o == "あれは雑誌です。" {
 				t.Fatalf("options %v reach past the answer's lesson", q.Options)
 			}

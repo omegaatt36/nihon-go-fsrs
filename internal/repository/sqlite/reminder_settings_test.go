@@ -86,8 +86,6 @@ func TestReminderSettingsMissingUserReportsNotFound(t *testing.T) {
 	}
 }
 
-// Rows written before IANA zones carry only an offset: the upgrade must keep
-// their other settings and restart the zone at the old default.
 func TestTimezoneMigrationReplacesOffsetColumns(t *testing.T) {
 	ctx := context.Background()
 	path := t.TempDir() + "/legacy.db"

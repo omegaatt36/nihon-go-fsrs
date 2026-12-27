@@ -15,46 +15,28 @@ import (
 )
 
 const (
-	// readablePct is the share of an article's words a learner must have
-	// mastered for the reading list to call it readable now.
-	readablePct = 90
-	// minReadableWords keeps a passage too short to judge from being called readable.
+	readablePct      = 90
 	minReadableWords = 10
-	// longTextWords is from how many words on a text is worth preparing for, by
-	// learning the words it repeats most.
-	longTextWords = 150
-	// frequentWords is how many of those are offered at once, a few days of new words.
-	frequentWords = 12
-	// frequentAtLeast keeps out words that a text uses only once.
-	frequentAtLeast = 2
+	longTextWords    = 150
+	frequentWords    = 12
+	frequentAtLeast  = 2
 )
 
-// KnownWordsView is how much of one article the learner can already read and
-// which of its words they can still ask to learn next.
 type KnownWordsView struct {
-	// Words counts the article's content words, names left out; Known counts
-	// those the learner has mastered, and Pct their share.
 	Words    int
 	Known    int
 	Pct      int
 	Readable bool
-	// New counts the article's different words not met yet. Next holds the
-	// item keys of those already asked for, to be taught before other words.
-	New  int
-	Next []string
+	New      int
+	Next     []string
 }
 
-// articleWords is an article measured against a learner's words. offered are the
-// different words not met yet, in reading order, and unknown the different words
-// not mastered, as the dictionary spells them.
 type articleWords struct {
 	KnownWordsView
 	offered []*offeredWord
 	unknown []string
 }
 
-// offeredWord is a word of an article that the learner can ask to learn next, or
-// already has.
 type offeredWord struct {
 	word    domain.Word
 	surface string
@@ -62,7 +44,6 @@ type offeredWord struct {
 	count   int
 }
 
-// newKeys lists the item keys of the words not asked for yet.
 func newKeys(words []*offeredWord) []string {
 	var keys []string
 	for _, w := range words {
@@ -73,16 +54,12 @@ func newKeys(words []*offeredWord) []string {
 	return keys
 }
 
-// frequent lists the words to learn before a long text: the ones it repeats
-// most, the easier first among equals. Words already asked for keep their place,
-// so the list only moves on once the learner starts on one.
 func (v articleWords) frequent() []*offeredWord {
 	if v.Words < longTextWords {
 		return nil
 	}
 	words := slices.DeleteFunc(slices.Clone(v.offered), func(w *offeredWord) bool { return w.count < frequentAtLeast })
 	slices.SortStableFunc(words, func(a, b *offeredWord) int {
-		// N5 is the easiest level, so a later name comes first.
 		return cmp.Or(cmp.Compare(b.count, a.count), cmp.Compare(b.word.Level, a.word.Level))
 	})
 	return words[:min(len(words), frequentWords)]
@@ -98,8 +75,6 @@ func frequentWordViews(words []*offeredWord, english bool) []ReadingWordView {
 	return views
 }
 
-// knownWords measures each article against the learner's mastered words, leaving
-// out one without any; nil when their progress cannot be read.
 func (rd readingPages) knownWords(ctx context.Context, userID int64, articles []reading.Article) map[string]articleWords {
 	p, ok := rd.WordProgress(ctx, userID)
 	if !ok {
@@ -120,9 +95,6 @@ func (rd readingPages) knownWords(ctx context.Context, userID int64, articles []
 	return out
 }
 
-// articleKnownWords counts every occurrence, so a word the passage repeats
-// weighs as much as it does while reading. A word that neither the word list
-// nor the learner's textbooks have counts as not known.
 func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, p progress.Words) (articleWords, error) {
 	var b strings.Builder
 	for _, sentence := range a.Sentences {
@@ -141,7 +113,6 @@ func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, 
 			v.unknown = append(v.unknown, lemma.Base)
 		}
 	}
-	// A word already met is here too, as nil.
 	seen := map[string]*offeredWord{}
 	for _, lemma := range lemmas {
 		if lemma.Proper || slices.Contains(a.Names, lemma.Surface) {
@@ -150,8 +121,6 @@ func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, 
 		v.Words++
 		matches := index.matches(lemma)
 		if len(matches) == 0 {
-			// Which homophone the text means is a guess, good enough to count
-			// one the learner knows but not to queue one.
 			if slices.ContainsFunc(index.homophones(lemma), func(w domain.Word) bool { return p.IsLearned(w.ItemKey()) }) {
 				v.Known++
 			} else {
@@ -187,9 +156,6 @@ func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, 
 	return v, nil
 }
 
-// pickMatch chooses the entry that stands for a word of the text when several
-// share its spelling (私: わたし, わたくし): the one the learner is furthest
-// with, else the easiest.
 func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, readingWordState) {
 	rank := func(w domain.Word) int {
 		key := w.ItemKey()
@@ -204,17 +170,12 @@ func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, readingWor
 		return 3
 	}
 	word := slices.MinFunc(matches, func(a, b domain.Word) int {
-		// N5 is the easiest level, so a later name comes first.
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.Level, a.Level))
 	})
 	return word, wordState(p, word.ItemKey())
 }
 
-// readable lists the built-in N5 passages readable now, easiest first. The app
-// leaves out the ones marked as read, which only the device knows.
 func (rd readingPages) readable(ctx context.Context, userID int64, p progress.Words) []webpart.ReadablePassage {
-	// Splitting the passages into words loads the dictionary, so a learner who
-	// cannot know enough words yet is spared it.
 	learned := len(p.Learned)
 	for _, mark := range p.Marks {
 		if mark == domain.MarkKnown {
@@ -244,8 +205,6 @@ func (rd readingPages) readable(ctx context.Context, userID int64, p progress.Wo
 	return out
 }
 
-// learnNext puts every word of an article the learner has not met before their
-// other new words, or only its frequent ones, or takes all of them back.
 func (rd readingPages) learnNext(w http.ResponseWriter, r *http.Request, userID int64) {
 	if err := r.ParseForm(); err != nil {
 		webpart.RenderError(w, r, http.StatusBadRequest, "bad request")

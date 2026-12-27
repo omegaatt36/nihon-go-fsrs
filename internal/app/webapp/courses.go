@@ -20,26 +20,20 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// coursesView lists the learner's imported textbooks and holds the import form.
 type coursesView struct {
 	Courses []courseSummaryView
-	// Error explains why an import was refused; Data echoes the pasted text so
-	// the learner can fix it in place.
-	Error string
-	Data  string
-	// Guest is true for guest accounts, which cannot import.
-	Guest  bool
-	status int
+	Error   string
+	Data    string
+	Guest   bool
+	status  int
 }
 
 type courseEntryView struct {
-	Word    string
-	Reading string
-	Meaning string
-	POS     string
-	Key     string
-	// Own is true for a word drilled from the textbook's own reading and
-	// meaning because the word list has no match for it.
+	Word           string
+	Reading        string
+	Meaning        string
+	POS            string
+	Key            string
 	Own            bool
 	Learned        bool
 	Audio          string
@@ -47,8 +41,6 @@ type courseEntryView struct {
 	PitchDemoText  string
 }
 
-// courseExampleView is one example sentence; Understood is true once the
-// sentence drill counts it learned.
 type courseExampleView struct {
 	JA         string
 	ZH         string
@@ -56,8 +48,6 @@ type courseExampleView struct {
 	Audio      string
 }
 
-// grammarNoteView is one grammar point on the course page, with the lesson's
-// sentences that use it.
 type grammarNoteView struct {
 	Key      string
 	Title    string
@@ -66,7 +56,6 @@ type grammarNoteView struct {
 	Examples []courseExampleView
 }
 
-// courseLineView is one line of a lesson's dialogue.
 type courseLineView struct {
 	Speaker string
 	JA      string
@@ -75,57 +64,38 @@ type courseLineView struct {
 }
 
 type courseLessonView struct {
-	Number int
-	Title  string
-	Words  int
-	// Matched counts the lesson's drillable words, whether or not a word list
-	// has them.
+	Number   int
+	Title    string
+	Words    int
 	Matched  int
 	Learned  int
 	Entries  []courseEntryView
 	Examples []courseExampleView
-	// Dialogue is the lesson's conversation in the book's order.
 	Dialogue []courseLineView
-	// CanDo measures how much of the lesson the learner already has in hand.
-	CanDo course.LessonCanDo
-	// Grammar explains the lesson's grammar points, for textbooks the app has notes for.
-	Grammar []grammarNoteView
-	// Orders counts the lesson's sentences the word-order drill can cut into chunks.
-	Orders int
-	// Check is the lesson's end-of-lesson check; nil when checks are off.
-	Check *lessonCheckView `json:",omitempty"`
+	CanDo    course.LessonCanDo
+	Grammar  []grammarNoteView
+	Orders   int
+	Check    *lessonCheckView `json:",omitempty"`
 }
 
-// courseImportView reports what an import matched, so the learner can see
-// which words drill from the textbook's own reading and meaning instead of the
-// word list. Lessons lists the lesson numbers the file held; Partial is true
-// when only those lessons were replaced.
 type courseImportView struct {
-	Lessons []int
-	Partial bool
-	Entries int
-	Matched int
-	// Own counts the words drilled as the textbook's own words; Unmatched
-	// lists the first of them.
+	Lessons   []int
+	Partial   bool
+	Entries   int
+	Matched   int
 	Own       int
 	Unmatched []string
-	// Skipped counts the words that cannot be drilled: in Japanese those with no
-	// kana reading, elsewhere those with no meaning.
-	Skipped int
+	Skipped   int
 }
 
 type courseView struct {
 	ID            int64
 	Title         string
 	CurrentLesson int
-	// OpenLesson is the lesson the link named, such as a cell of the textbook
-	// map; 0 opens the page on the current lesson.
-	OpenLesson int
-	Lessons    []courseLessonView
-	Imported   *courseImportView
-	// RolePlay is true when the learner can replay the current lesson's
-	// dialogue with the AI partner.
-	RolePlay bool
+	OpenLesson    int
+	Lessons       []courseLessonView
+	Imported      *courseImportView
+	RolePlay      bool
 }
 
 func (h *Handler) handleCourses(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +116,6 @@ func (h *Handler) renderCourses(w http.ResponseWriter, r *http.Request, userID i
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	// The store counts words on the word list; the others may drill too.
 	full, err := h.loadCourses(r.Context(), userID)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to count own course words", "error", err)
@@ -236,8 +205,6 @@ func courseImportError(r *http.Request, data string, err error) string {
 	return localeText(r, "Check the book title (book), lesson numbers (lesson) and field names against the examples below.", "請對照下方範例，檢查書名（book）、課號（lesson）和欄位名稱。")
 }
 
-// handleCourseImport stores a pasted course file for the learner. Guests are
-// refused because their data is purged and nothing would clean the course up.
 func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -290,9 +257,6 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 	h.renderCourse(w, r, userID, id, &imported)
 }
 
-// ownEntry reports whether an entry that drills under key does so as the
-// textbook's own word, because the word list has no match for it. Without a word
-// list there is nothing to miss.
 func (h *Handler) ownEntry(e course.Entry, key string) bool {
 	return key != "" && e.ItemKey == "" && h.hasPage("browse")
 }
@@ -394,8 +358,6 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	}
 }
 
-// linkedLesson is the lesson of c that the page's address names, 0 when it
-// names none or one the book does not have.
 func linkedLesson(r *http.Request, c course.Course) int {
 	number, err := strconv.Atoi(r.URL.Query().Get("lesson"))
 	if err != nil || !slices.ContainsFunc(c.Lessons, func(l course.Lesson) bool { return l.Number == number }) {
@@ -428,7 +390,6 @@ func (h *Handler) handleCourseCurrent(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
-	// Moving on from the home screen stays there.
 	if r.PostFormValue("then") == "home" {
 		h.handleHome(w, r)
 		return
@@ -462,8 +423,6 @@ func (h *Handler) handleCourseDelete(w http.ResponseWriter, r *http.Request) {
 	h.renderCourses(w, r, userID, coursesView{})
 }
 
-// courseFilter keeps the words of the scope's lessons. The vocabulary drill
-// applies it after the known-mark filter, so known words stay skipped.
 func (h *Handler) courseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
 	if h.courses == nil {
 		return nil, false, nil
@@ -490,14 +449,10 @@ func (h *Handler) courseFilter(ctx context.Context, userID int64, scope webpart.
 	}, true, nil
 }
 
-// loadCourses loads every course of userID in import order; none without a
-// course store.
 func (h *Handler) loadCourses(ctx context.Context, userID int64) ([]course.Course, error) {
 	return h.textbooks().Courses(ctx, userID)
 }
 
-// ownWords is loadOwnWords for a page that still works without them: a failed
-// read leaves them out.
 func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
 	words, err := h.loadOwnWords(ctx, userID)
 	if err != nil {
@@ -506,8 +461,6 @@ func (h *Handler) ownWords(ctx context.Context, userID int64) []domain.Word {
 	return words
 }
 
-// loadOwnWords returns the learner's textbook words the word list lacks, which
-// drill as vocabulary from the textbook's own reading and meaning.
 func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word, error) {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
@@ -530,8 +483,6 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 			}
 		}
 	}
-	// A word the list gained after the textbook was imported is no longer the
-	// learner's own; keeping it would drill it twice.
 	words := slices.DeleteFunc(domain.OwnWords(courses), func(w domain.Word) bool {
 		_, listed := h.catalog.FindWord(w.ItemKey())
 		return listed
@@ -553,8 +504,6 @@ func (h *Handler) loadOwnWords(ctx context.Context, userID int64) ([]domain.Word
 	return words, nil
 }
 
-// findWord looks key up in the word list, then among the learner's own
-// textbook words.
 func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domain.Word, bool) {
 	if w, ok := h.catalog.FindWord(key); ok {
 		return w, true
@@ -567,9 +516,6 @@ func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domai
 	return domain.Word{}, false
 }
 
-// learnedSentences reports whether the learner has learned a course example
-// sentence, by item key, from its translation. A history that cannot load
-// counts none learned.
 func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key string) bool {
 	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
 	if err != nil {
@@ -581,7 +527,6 @@ func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key s
 	}
 }
 
-// grammarNotes lists a lesson's grammar points for the course page.
 func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	var out []grammarNoteView
 	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {

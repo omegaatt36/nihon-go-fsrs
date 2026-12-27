@@ -6,7 +6,6 @@
 
   const parts = $derived(morae(kana));
   const shown = $derived(accents(pitch, parts.length));
-  // The first accent sits nearest the reading, so it goes last.
   const rows = $derived(shown.map((drop) => contour(parts, drop)).reverse());
   const label = $derived(shown.map((drop) => app.t(`pitch.${accentType(drop, parts.length)}`)).join(app.t('common.listSep')));
 </script>

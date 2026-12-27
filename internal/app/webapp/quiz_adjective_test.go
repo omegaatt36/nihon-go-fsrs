@@ -70,8 +70,6 @@ func TestAdjectiveQuizFormAndSetSelectFromQuery(t *testing.T) {
 	}
 }
 
-// Stats and review list each drill on its own, so a recorded adjective answer must
-// surface a 形容詞 section whose retry link reopens the adjective drill.
 func TestAdjectiveSectionsAppearInStatsAndReview(t *testing.T) {
 	h := newTestHandlerWithDB(t)
 	q := decodeEnvelope[japanese.AdjectiveQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=adjective&form=negative&set=all", nil)).Data
@@ -87,8 +85,6 @@ func TestAdjectiveSectionsAppearInStatsAndReview(t *testing.T) {
 	}
 }
 
-// A due adjective row comes back through the mixed queue as that adjective and form,
-// and answering it updates the adjective row and stays in the queue.
 func TestDueQueueServesAdjective(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	var adj domain.Word

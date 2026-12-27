@@ -138,7 +138,6 @@ test('a word opened from the list or from a text goes back to the same place in 
       await app.go('/ui/browse/item?key=a');
       assert.equal(app.detailReturn, from);
       assert.equal(window.scrollY, 0);
-      // One word leads to another, and back still leads to the list.
       await app.request('/ui/browse/item?key=b', undefined, 'replace');
       assert.equal(app.detailReturn, from);
       await app.back();
@@ -441,7 +440,6 @@ test('ending a card\'s rest names the card', async t => {
   assert.deepEqual(app.screen, { view: 'review', data: { Sections: [] } });
 });
 
-/** A browser that can show notifications, once the learner answers permission. */
 function notifications(t, { permission = 'granted', fails = false } = {}) {
   const log = [];
   const subscription = {

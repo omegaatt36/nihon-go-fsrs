@@ -1,10 +1,3 @@
-// Keeps docs/zh-TW in step with the English pages. For every section of an
-// English page, docs/zh-TW/sources.json holds a digest of the text its
-// translation was last matched with; a section whose digest changed needs its
-// translation looked at.
-//
-//   node scripts/doc-translations.mjs                     fail and list the sections that changed
-//   node scripts/doc-translations.mjs --mark features …   record that these pages match again
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -14,8 +7,6 @@ import { parse } from './markdown.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const record = join(root, 'docs/zh-TW/sources.json');
 
-// The pages the website shows, grouped by who reads them, in the order of its
-// side menu. The rest of docs/ is for contributors and stays on GitHub, in English.
 export const groups = {
   start: ['getting-started', 'first-day', 'troubleshooting'],
   learn: ['features', 'daily-plan', 'drills', 'reading', 'progress', 'ai', 'agents', 'rules'],
@@ -26,8 +17,6 @@ export const pages = Object.values(groups).flat();
 
 const read = name => readFileSync(join(root, 'docs', name), 'utf8');
 
-// Maps each section's anchor to a digest of its text. Rewrapping a paragraph
-// changes no digest.
 export function sections(markdown) {
   const blocks = parse(markdown);
   const found = {};
@@ -40,14 +29,11 @@ export function sections(markdown) {
   return found;
 }
 
-// The sections of an English page that changed since `matched` was recorded.
 export function changed(markdown, matched = {}) {
   const now = sections(markdown);
   return [...new Set([...Object.keys(now), ...Object.keys(matched)])].filter(anchor => now[anchor] !== matched[anchor]);
 }
 
-// Pairs the headings of a page with those of its translation, so both can use
-// the English anchors on the website.
 export function pairHeadings(english, translated, name) {
   const [from, to] = [english, translated].map(blocks => blocks.filter(block => block.type === 'heading'));
   from.forEach((heading, i) => {

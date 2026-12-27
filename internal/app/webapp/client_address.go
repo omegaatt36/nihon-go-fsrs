@@ -7,21 +7,11 @@ import (
 	"strings"
 )
 
-// Proxies says how far to believe X-Forwarded-For, which any client can send.
-// The zero value believes nothing and takes the peer's address.
 type Proxies struct {
-	// Trusted are the networks of the reverse proxies in front of the server.
-	// The client is the last address in the header that is not one of them, so
-	// it is right however many proxies are chained and whatever the client
-	// wrote into the header itself.
-	Trusted []netip.Prefix
-	// TrustLast takes the last entry whoever sent it, which is right behind
-	// exactly one proxy. It is ignored when Trusted is set.
+	Trusted   []netip.Prefix
 	TrustLast bool
 }
 
-// ParseTrustedProxies reads a comma-separated list of addresses and networks,
-// such as "10.1.0.0/16,192.0.2.7".
 func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
 	var trusted []netip.Prefix
 	for part := range strings.SplitSeq(raw, ",") {
@@ -42,8 +32,6 @@ func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
 	return trusted, nil
 }
 
-// client returns the address of whoever made the request; it is the zero Addr
-// when the server cannot tell, as in tests without a peer.
 func (p Proxies) client(r *http.Request) netip.Addr {
 	peer, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
@@ -84,8 +72,6 @@ func parseForwarded(entry string) (netip.Addr, bool) {
 	return addr.Unmap(), err == nil
 }
 
-// limiterKey names the client for rate limits. IPv6 clients share a limit per
-// /64, the smallest block one of them typically controls.
 func (p Proxies) limiterKey(r *http.Request) string {
 	client := p.client(r)
 	switch {

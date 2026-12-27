@@ -10,7 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// stubCourses serves a fixed list of courses for every learner.
 type stubCourses struct {
 	courses []course.Course
 	err     error
@@ -36,7 +35,6 @@ func (s stubCourses) Course(_ context.Context, _, id int64) (course.Course, bool
 	return course.Course{}, false, nil
 }
 
-// stubPreferences serves a saved home focus.
 type stubPreferences struct{ focus string }
 
 func (s stubPreferences) LearnerPreferences(context.Context, int64) (domain.LearnerPreferences, bool, error) {
@@ -47,7 +45,6 @@ func (s stubPreferences) LearnerPreferences(context.Context, int64) (domain.Lear
 	return domain.LearnerPreferences{Prefs: prefs}, true, err
 }
 
-// stubSchedule serves preset progress for one learner.
 type stubSchedule struct {
 	due        map[study.ItemKind]int
 	streak     int
@@ -92,8 +89,6 @@ func (s stubSchedule) IntroducedKeys(context.Context, int64, study.ItemKind) (ma
 
 func (s stubSchedule) MarksFor(context.Context, int64) map[string]string { return s.marks }
 
-// textbook builds a synthetic course whose lessons each teach the given words,
-// written as "kanji\tkana" keys.
 func textbook(id int64, title string, current int, lessons ...[]string) course.Course {
 	c := course.Course{ID: id, Title: title, CurrentLesson: current}
 	for i, words := range lessons {

@@ -13,40 +13,23 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// SentenceQuestion asks for the Japanese sentence that says a textbook
-// translation, or for the translation of a sentence that is played. Options
-// come from the same course.
 type SentenceQuestion struct {
 	Sentence course.Sentence
-	// Prompt is the translation, or the sentence to play.
-	Prompt  string
-	Answer  string
-	Options []string
+	Prompt   string
+	Answer   string
+	Options  []string
 }
 
-// SentencePicker asks the scheduler which sentence to quiz next.
 func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
 	return poolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
 }
 
-// ListeningPicker asks the scheduler which sentence to play next, among those
-// learned from their translation.
 func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
 	return learnedPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, domain.SentenceListening, now)
 }
 
-// sentenceShortlist is how many of the most similar sentences the three
-// distractors are drawn from, so a lesson's sentences do not always meet the
-// same three rivals.
 const sentenceShortlist = 6
 
-// GenerateSentence builds a question for answer. A saved correction's Wrong,
-// what the learner once said, is always an option. The other distractors come
-// from book, the sentences of the answer's own textbook (any sentence for a
-// correction, whose Course is 0): those from its lesson or earlier first, most
-// similar to the answer first, so the choice turns on grammar rather than on
-// which nouns appear. ok is false when there are fewer than three usable
-// distractors.
 func GenerateSentence(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
 	target := func(c course.Sentence) string { return c.Target }
 	var wrong []string
@@ -57,9 +40,6 @@ func GenerateSentence(answer course.Sentence, book []course.Sentence) (SentenceQ
 	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, ok
 }
 
-// GenerateListening builds a question that plays answer and asks for its
-// translation. The other options are the translations of the sentences
-// GenerateSentence would offer, so similar sounds have to be told apart.
 func GenerateListening(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
 	meaning := func(c course.Sentence) string { return c.Meaning }
 	options, ok := sentenceOptions(answer, book, meaning)
@@ -71,8 +51,6 @@ type scoredSentence struct {
 	score float64
 }
 
-// sentenceOptions shuffles answer's text among three distractors: those given,
-// then the texts of book's other sentences. ok is false when there are too few.
 func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(course.Sentence) string, distractors ...string) ([]string, bool) {
 	target := sentenceCore(answer.Target)
 	seen := map[string]bool{sentenceCore(text(answer)): true}
@@ -82,7 +60,6 @@ func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(c
 	var earlier, later []scoredSentence
 	for _, s := range book {
 		core, shown := sentenceCore(s.Target), sentenceCore(text(s))
-		// A sentence with the same translation could be a correct answer too.
 		if core == target || seen[shown] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
 			continue
 		}
@@ -107,7 +84,6 @@ func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(c
 	return options, true
 }
 
-// pickSimilar draws n texts at random from the sentenceShortlist most similar candidates.
 func pickSimilar(candidates []scoredSentence, n int) []string {
 	rand.Shuffle(len(candidates), func(i, j int) { candidates[i], candidates[j] = candidates[j], candidates[i] })
 	slices.SortStableFunc(candidates, func(a, b scoredSentence) int { return cmp.Compare(b.score, a.score) })
@@ -120,7 +96,6 @@ func pickSimilar(candidates []scoredSentence, n int) []string {
 	return out
 }
 
-// sentenceCore drops punctuation and spaces, so 「はい。」 and 「はい」 count as one sentence.
 func sentenceCore(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsPunct(r) || unicode.IsSpace(r) || unicode.IsSymbol(r) {
@@ -130,7 +105,6 @@ func sentenceCore(s string) string {
 	}, s)
 }
 
-// bigramSimilarity is the Dice coefficient of two strings' character bigrams.
 func bigramSimilarity(a, b string) float64 {
 	x, y := bigrams(a), bigrams(b)
 	if len(x) == 0 || len(y) == 0 {

@@ -1,5 +1,3 @@
-// Package coordinator runs a set of servers and shuts them all down when one
-// fails or the context ends.
 package coordinator
 
 import (
@@ -24,8 +22,6 @@ func (c *Coordinator) Register(server Server) {
 	c.servers = append(c.servers, server)
 }
 
-// Run starts every registered server concurrently and blocks until the
-// context is cancelled or a server fails, then stops servers in reverse order.
 func (c *Coordinator) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -35,8 +31,6 @@ func (c *Coordinator) Run(ctx context.Context) error {
 		wg.Go(func() {
 			slog.InfoContext(runCtx, "starting server", "name", srv.Name(), "description", srv.Description())
 			err := srv.Start(runCtx)
-			// Not errors.Is: a joined error can hold another failure beside the
-			// cancellation, and that one must be reported.
 			if err == nil || err == runCtx.Err() {
 				return
 			}
@@ -46,7 +40,6 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	}
 
 	<-runCtx.Done()
-	// Start can still be initializing resources that Stop needs to close.
 	wg.Wait()
 	stopCtx, stopCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer stopCancel()

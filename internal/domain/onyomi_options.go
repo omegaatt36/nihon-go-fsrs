@@ -6,17 +6,12 @@ import (
 	"unicode/utf8"
 )
 
-// onyomiRows are the kana that can start an on'yomi, each row's vowels in the
-// order a, i, u, e, o; "　" marks a kana that does not exist. ジ and ズ stand in
-// for ヂ and ヅ, which are written that way.
 var onyomiRows = map[rune][]rune{
 	'ア': []rune("アイウエオ"), 'カ': []rune("カキクケコ"), 'ガ': []rune("ガギグゲゴ"), 'サ': []rune("サシスセソ"), 'ザ': []rune("ザジズゼゾ"),
 	'タ': []rune("タチツテト"), 'ダ': []rune("ダジズデド"), 'ナ': []rune("ナニヌネノ"), 'ハ': []rune("ハヒフヘホ"), 'バ': []rune("バビブベボ"),
 	'マ': []rune("マミムメモ"), 'ヤ': []rune("ヤ　ユ　ヨ"), 'ラ': []rune("ラリルレロ"), 'ワ': []rune("ワ　　　　"),
 }
 
-// onyomiInUse are the on'yomi some kanji of the table has. A wrong option is
-// one of them where possible, so it cannot be ruled out as a sound no kanji has.
 var onyomiInUse = func() map[string]bool {
 	used := make(map[string]bool)
 	for _, k := range OnyomiKanjiTable {
@@ -27,8 +22,6 @@ var onyomiInUse = func() map[string]bool {
 	return used
 }()
 
-// splitOnyomi cuts an on'yomi into the row and vowel of its first kana, the
-// small kana after it, and its ending.
 func splitOnyomi(on string) (row rune, vowel int, glide, ending string) {
 	first, size := utf8.DecodeRuneInString(on)
 	for r, kana := range onyomiRows {
@@ -44,7 +37,6 @@ func splitOnyomi(on string) (row rune, vowel int, glide, ending string) {
 	return row, vowel, "", rest
 }
 
-// onyomiShape is an on'yomi without its first consonant: テン and ケン are エン.
 func onyomiShape(on string) string {
 	_, vowel, glide, ending := splitOnyomi(on)
 	return string(onyomiRows['ア'][vowel]) + glide + ending
@@ -64,8 +56,6 @@ func startsIn(rows string) func(OnyomiKanji, string) bool {
 	}
 }
 
-// likelyFirst puts the readings some kanji has before those none has, after the
-// first one, which is the mistake the rule guards against.
 func likelyFirst(readings []string) []string {
 	slices.SortStableFunc(readings[1:], func(a, b string) int {
 		switch {
@@ -80,12 +70,8 @@ func likelyFirst(readings []string) []string {
 	return readings
 }
 
-// onyomiSecondVowels are the vowels an on'yomi can add to a syllable in a, i, u,
-// e and o, in that order.
 var onyomiSecondVowels = [...]string{"イ", "", "ウイ", "イ", "ウ"}
 
-// otherEndings returns k's most common on'yomi with each of endings, and with
-// none, in its place.
 func otherEndings(endings string) func(OnyomiKanji) []string {
 	return func(k OnyomiKanji) []string {
 		_, vowel, glide, ending := splitOnyomi(k.On[0])
@@ -104,7 +90,6 @@ func otherEndings(endings string) func(OnyomiKanji) []string {
 	}
 }
 
-// otherRows returns k's most common on'yomi moved to each of rows.
 func otherRows(rows string) func(OnyomiKanji) []string {
 	return func(k OnyomiKanji) []string {
 		_, vowel, glide, ending := splitOnyomi(k.On[0])
@@ -116,8 +101,6 @@ func otherRows(rows string) func(OnyomiKanji) []string {
 	}
 }
 
-// otherVowelsBeforeN returns k's most common on'yomi with each vowel but its
-// own, always before ン.
 func otherVowelsBeforeN(k OnyomiKanji) []string {
 	row, own, _, _ := splitOnyomi(k.On[0])
 	var out []string

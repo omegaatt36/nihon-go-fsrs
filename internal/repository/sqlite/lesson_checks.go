@@ -11,8 +11,6 @@ import (
 
 var _ domain.LessonCheckStore = (*Store)(nil)
 
-// SaveLessonCheck keeps the better of the stored and the new score by share
-// right, and the time of the first pass.
 func (s *Store) SaveLessonCheck(ctx context.Context, userID int64, c domain.LessonCheck, now time.Time) (domain.LessonCheck, error) {
 	var passed any
 	if domain.LessonCheckPasses(c.Correct, c.Total) {

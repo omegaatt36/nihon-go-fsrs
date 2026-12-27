@@ -13,21 +13,16 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// CounterQuizView is one numbers-and-counters question: the written form and four readings.
 type CounterQuizView struct {
-	Group   domain.CounterGroup
-	Prompt  string
-	Answer  string
-	Options []string
-	// Accepted lists every reading scored correct; the first is the taught one.
-	Accepted []string
-	ItemKey  string
-	// Counter names the counter word ("本") or "" for plain numbers.
-	Counter string
-	// Meaning says what the counter counts, shown under the prompt.
-	Meaning  string
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Group        domain.CounterGroup
+	Prompt       string
+	Answer       string
+	Options      []string
+	Accepted     []string
+	ItemKey      string
+	Counter      string
+	Meaning      string
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -75,7 +70,6 @@ func (d counterDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	group := counterGroupOf(r.URL.Query().Get("group"))
 	pick := d.Scheduler().CounterPicker(r.Context(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		// A retry link names its item; widen to every group so it is always found.
 		group = domain.CounterAllGroups
 		pick = practice.Focus[domain.CounterItem](focus)
 	}
@@ -94,7 +88,6 @@ func (d counterDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	}
 }
 
-// answer scores the picked reading against every reading of the item the form names.
 func (d counterDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	item, ok := domain.CounterByKey(r.PostFormValue("key"))
 	if !ok {
@@ -134,7 +127,6 @@ func (d counterDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// counterDrill is the numbers and counters drill, built from a static table.
 type counterDrill struct {
 	webpart.Host
 }
@@ -142,11 +134,10 @@ type counterDrill struct {
 func newCounterDrill(h webpart.Host) webpart.Drill {
 	d := counterDrill{h}
 	return webpart.Drill{
-		Kind:    domain.ItemCounter,
-		Title:   "數字量詞",
-		TitleEN: "Numbers & Counters",
-		Label:   counterLabel,
-		// Built from a static table, so always available.
+		Kind:      domain.ItemCounter,
+		Title:     "數字量詞",
+		TitleEN:   "Numbers & Counters",
+		Label:     counterLabel,
 		Enabled:   func(http.ResponseWriter, *http.Request) bool { return true },
 		Available: func() bool { return true },
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {

@@ -34,13 +34,9 @@ type Source struct {
 	License  string
 	Notice   string
 	AutoRuby bool
-	// Graded marks passages that are never fetched: the built-in ones and a
-	// learner's textbook sentences.
-	Graded bool
+	Graded   bool
 }
 
-// DefaultSources returns the reading sources shipped with the application:
-// the built-in N5 graded passages and Global Voices Japanese (CC BY 3.0).
 func DefaultSources() []Source {
 	return []Source{
 		{ID: "n5", Name: "N5 分級短文", License: "nihon-go-fsrs 原創短文", Graded: true, Notice: "循序漸進的 N5 分級短文，從基礎句型開始，可以打開中文翻譯對照。"},
@@ -49,27 +45,20 @@ func DefaultSources() []Source {
 }
 
 type Article struct {
-	ID           string
-	Revision     string
-	Title        string
-	URL          string
-	Published    time.Time
-	Authors      []string
-	Categories   []string
-	CategoriesEN []string `json:",omitempty"`
-	Sentences    [][]domain.RubySegment
-	Minutes      int
-	// Lesson is the textbook lesson a graded passage is written for; zero for news.
-	Lesson int
-	// Names lists the names in a graded passage that the dictionary takes for
-	// ordinary words, such as a made-up school's.
-	Names []string `json:"-"`
-	// ByAI marks a text the AI wrote, which can hold mistakes.
-	ByAI bool `json:",omitempty"`
-	// SavedPct is the share of its words the learner had mastered when they saved
-	// a text of their own; nil when that was not measured.
-	SavedPct *int `json:",omitempty"`
-	// Translations holds one Chinese line per sentence of a graded passage.
+	ID             string
+	Revision       string
+	Title          string
+	URL            string
+	Published      time.Time
+	Authors        []string
+	Categories     []string
+	CategoriesEN   []string `json:",omitempty"`
+	Sentences      [][]domain.RubySegment
+	Minutes        int
+	Lesson         int
+	Names          []string `json:"-"`
+	ByAI           bool     `json:",omitempty"`
+	SavedPct       *int     `json:",omitempty"`
 	Translations   []string
 	TranslationsEN []string `json:",omitempty"`
 }
@@ -97,9 +86,6 @@ type Reader struct {
 	tokErr  error
 }
 
-// New builds a Reader configured with DefaultSources plus any valid extra RSS
-// sources from a data pack. Extra sources cannot override built-in IDs and are
-// always treated as remote feeds (Graded=false).
 func New(extra ...Source) *Reader {
 	sources := DefaultSources()
 	seen := make(map[string]bool, len(sources)+len(extra))
@@ -137,7 +123,6 @@ func New(extra ...Source) *Reader {
 	}
 }
 
-// Sources returns the configured reading sources in display order.
 func (r *Reader) Sources() []Source {
 	if r == nil {
 		return DefaultSources()
@@ -152,7 +137,6 @@ func validRemoteURL(raw string) bool {
 	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
 }
 
-// One cache per fixed source bounds outbound traffic and retains the last good feed.
 func (r *Reader) Load(ctx context.Context, source string) (Feed, error) {
 	cache, ok := r.feeds[source]
 	if !ok {
@@ -274,7 +258,6 @@ func (r *Reader) parse(source Source, data []byte) ([]Article, error) {
 	return articles, nil
 }
 
-// Minutes estimates how long a text of that many characters takes to read.
 func Minutes(runes int) int { return max(1, (runes+299)/300) }
 
 func articleRevision(title string, sentences [][]domain.RubySegment) string {
@@ -327,8 +310,6 @@ func (r *Reader) addReadings(segments []domain.RubySegment) ([]domain.RubySegmen
 	return out, nil
 }
 
-// Ruby splits text into ruby segments, giving each word written with kanji
-// its hiragana reading from the dictionary.
 func (r *Reader) Ruby(text string) ([]domain.RubySegment, error) {
 	return r.addReadings([]domain.RubySegment{{Text: text}})
 }
@@ -342,18 +323,13 @@ func toHiragana(katakana string) string {
 	}, katakana)
 }
 
-// Lemma is one content word of a sentence: its text as written, its
-// dictionary form, and the hiragana reading of the written text.
 type Lemma struct {
 	Surface string
 	Base    string
 	Reading string
-	// Proper marks a proper noun, such as a person's or a place's name.
-	Proper bool
+	Proper  bool
 }
 
-// Lemmas lists the content words of text in order, leaving out particles,
-// auxiliaries, symbols, numbers, suffixes and dependent words such as the こと of 〜こと.
 func (r *Reader) Lemmas(text string) ([]Lemma, error) {
 	tokens, err := r.tokenizer()
 	if err != nil {
@@ -391,9 +367,6 @@ func skipPOS(pos []string) bool {
 	return false
 }
 
-// Reading returns the hiragana that text sounds like, for scoring a learner
-// who reads it aloud: the particles は and へ read わ and え. It reports false
-// when a word's reading is unknown, such as a number or a Latin word.
 func (r *Reader) Reading(text string) (string, bool, error) {
 	tokens, err := r.tokenizer()
 	if err != nil {

@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 )
 
-// Limits on an imported course. They keep one upload to a textbook's size.
 const (
 	MaxBytes       = 2 << 20
 	MaxLessons     = 300
@@ -25,27 +24,19 @@ const (
 	maxField       = 300
 )
 
-// FileLesson is one lesson as a learner's file gives it. The same shape
-// is a whole file when it names its book, so a textbook can be converted one
-// lesson at a time.
 type FileLesson struct {
-	Book     string        `json:"book,omitempty"`
-	Series   string        `json:"series,omitempty"`
-	Volume   int           `json:"volume,omitempty"`
-	Lesson   int           `json:"lesson"`
-	Title    string        `json:"title"`
-	Words    []FileWord    `json:"words"`
-	Examples []FileExample `json:"examples"`
-	// Dialogue is the lesson's conversation, line by line in the book's order.
-	Dialogue []FileLine `json:"dialogue,omitempty"`
-	// VerbForms and AdjectiveForms name the conjugations the lesson teaches,
-	// by the drills' form names ("te", "past_negative"). Once a book names
-	// any, its conjugation drills keep to the forms taught so far.
-	VerbForms      []string `json:"verb_forms,omitempty"`
-	AdjectiveForms []string `json:"adjective_forms,omitempty"`
+	Book           string        `json:"book,omitempty"`
+	Series         string        `json:"series,omitempty"`
+	Volume         int           `json:"volume,omitempty"`
+	Lesson         int           `json:"lesson"`
+	Title          string        `json:"title"`
+	Words          []FileWord    `json:"words"`
+	Examples       []FileExample `json:"examples"`
+	Dialogue       []FileLine    `json:"dialogue,omitempty"`
+	VerbForms      []string      `json:"verb_forms,omitempty"`
+	AdjectiveForms []string      `json:"adjective_forms,omitempty"`
 }
 
-// File is a whole textbook in one file.
 type File struct {
 	Book    string       `json:"book"`
 	Series  string       `json:"series,omitempty"`
@@ -53,10 +44,6 @@ type File struct {
 	Lessons []FileLesson `json:"lessons"`
 }
 
-// FileWord is one word as the textbook gives it: the written form, its
-// reading, the book's gloss and part of speech. The JSON names here and below
-// come from the first language the format was written for and are kept so
-// existing files stay valid.
 type FileWord struct {
 	Target  string `json:"ja"`
 	Reading string `json:"kana"`
@@ -64,24 +51,17 @@ type FileWord struct {
 	POS     string `json:"pos"`
 }
 
-// FileExample is one example sentence with its translation.
 type FileExample struct {
 	Target  string `json:"ja"`
 	Meaning string `json:"zh"`
 }
 
-// FileLine is one line of a lesson's dialogue: who says it, what
-// they say and its translation.
 type FileLine struct {
 	Speaker string `json:"speaker,omitempty"`
 	Target  string `json:"ja"`
 	Meaning string `json:"zh,omitempty"`
 }
 
-// Import is a parsed, validated upload. Partial is true for a file that
-// holds some lessons of a book, which replace only those lessons. Series and
-// Volume place the book in a multi-volume series; empty and zero leave that to
-// the book's title (see SeriesOf).
 type Import struct {
 	Book    string
 	Series  string
@@ -90,34 +70,19 @@ type Import struct {
 	Partial bool
 }
 
-// ErrInvalid wraps every reason Parse rejects a file.
 var ErrInvalid = errors.New("invalid course file")
 
-// FieldError is a rejection that points at one field of the file, so an app
-// can say where the problem is in the learner's language. Row, Lesson and Item
-// count from 1 and are 0 where they do not apply.
 type FieldError struct {
 	Field             string
 	Row, Lesson, Item int
-	// Detail says what is wrong, in English and with the file's field names.
-	Detail string
+	Detail            string
 }
 
 func (e *FieldError) Error() string { return ErrInvalid.Error() + ": " + e.Detail }
 func (e *FieldError) Unwrap() error { return ErrInvalid }
 
-// LessonRules validates the parts of a lesson that depend on the language
-// being learned. It runs on each lesson after the book's structure is checked
-// and its text fields are trimmed, so a file reports its first problem in
-// lesson order.
 type LessonRules func(l *FileLesson) error
 
-// Parse decodes and validates an upload: a whole book ({book, lessons}),
-// one lesson ({book, lesson, ...}), a JSON array of lessons of one book, or a
-// CSV or TSV table (see parseTable). The series, volume, lessons, words,
-// examples and dialogue are checked the same way for every language; rules
-// adds the language's own checks and may be nil.
-// Lessons come back sorted by number; text fields are trimmed.
 func Parse(r io.Reader, rules LessonRules) (Import, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
 	if err != nil {
@@ -177,7 +142,6 @@ func Parse(r io.Reader, rules LessonRules) (Import, error) {
 	return in, nil
 }
 
-// hasKey reports whether text is a JSON object with the top-level key.
 func hasKey(text, key string) bool {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal([]byte(text), &obj) != nil {
@@ -270,7 +234,6 @@ func (in *Import) validate(rules LessonRules) error {
 	return nil
 }
 
-// validDialogue trims a lesson's dialogue in place and checks its limits.
 func validDialogue(l *FileLesson) error {
 	if len(l.Dialogue) > maxDialogue {
 		return fmt.Errorf("%w: lesson %d has more than %d dialogue lines", ErrInvalid, l.Lesson, maxDialogue)

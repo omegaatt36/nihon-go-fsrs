@@ -92,7 +92,6 @@ func TestPositionWithoutTextbook(t *testing.T) {
 	}
 }
 
-// stubDescriber knows one word.
 type stubDescriber struct{}
 
 func (stubDescriber) Describe(_ study.ItemKind, key string) (text, meaning string, ok bool) {

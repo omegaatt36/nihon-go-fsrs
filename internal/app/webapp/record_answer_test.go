@@ -77,8 +77,6 @@ func TestEarlyPracticeRecordsHistoryWithoutChangingSchedule(t *testing.T) {
 	}
 }
 
-// A known item records its answer, except for an in-round retry; a forged key
-// is rejected before anything reaches the progress table.
 func TestAnswerRecordsOnlyKnownItems(t *testing.T) {
 	word := findWord(t, domain.LevelN5)
 	tests := []struct {

@@ -14,8 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
-// timeLayout is the on-disk format: RFC3339 in UTC, so string order matches
-// time order without any SQLite datetime() conversion.
+// why: RFC3339 in UTC makes lexicographic string order equal time order in SQL, with no SQLite datetime() conversion
 const timeLayout = time.RFC3339
 
 func formatTime(t time.Time) string {
@@ -77,8 +76,6 @@ func upsertParams(p study.Progress) sqlitedb.UpsertProgressParams {
 	}
 }
 
-// Get returns the stored progress for the given item and direction.
-// ok is false when the learner has never answered that direction.
 func (s *Store) Get(ctx context.Context, userID int64, kind study.ItemKind, direction, itemKey string) (study.Progress, bool, error) {
 	p, ok, err := getProgress(ctx, s.queries, userID, kind, direction, itemKey)
 	if err != nil || !ok {
@@ -110,8 +107,6 @@ func getProgress(ctx context.Context, queries *sqlitedb.Queries, userID int64, k
 	return p, true, nil
 }
 
-// Upsert persists p, replacing any prior row for the same
-// (UserID, ItemKind, ItemKey, Direction).
 func (s *Store) Upsert(ctx context.Context, p study.Progress) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -130,7 +125,6 @@ func (s *Store) Upsert(ctx context.Context, p study.Progress) error {
 	return nil
 }
 
-// Due returns up to limit items due at or before now, most overdue first.
 func (s *Store) Due(ctx context.Context, userID int64, kind study.ItemKind, direction string, now time.Time, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.DueItems(ctx, sqlitedb.DueItemsParams{
 		UserID:    userID,
@@ -153,8 +147,6 @@ func (s *Store) Due(ctx context.Context, userID int64, kind study.ItemKind, dire
 	return out, nil
 }
 
-// SeenKeys returns the set of item keys the learner has ever answered in
-// the given direction.
 func (s *Store) SeenKeys(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error) {
 	keys, err := s.queries.SeenItemKeys(ctx, sqlitedb.SeenItemKeysParams{
 		UserID:    userID,
@@ -171,8 +163,6 @@ func (s *Store) SeenKeys(ctx context.Context, userID int64, kind study.ItemKind,
 	return out, nil
 }
 
-// LearnedKeys returns the set of item keys whose every direction is in the
-// review state.
 func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	keys, err := s.queries.LearnedItemKeys(ctx, sqlitedb.LearnedItemKeysParams{UserID: userID, ItemKind: string(kind)})
 	if err != nil {
@@ -185,7 +175,6 @@ func (s *Store) LearnedKeys(ctx context.Context, userID int64, kind study.ItemKi
 	return out, nil
 }
 
-// LearnedKeysIn implements practice.ProgressRepository.
 func (s *Store) LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error) {
 	keys, err := s.queries.LearnedItemKeysIn(ctx, sqlitedb.LearnedItemKeysInParams{UserID: userID, ItemKind: string(kind), Direction: direction})
 	if err != nil {
@@ -198,7 +187,6 @@ func (s *Store) LearnedKeysIn(ctx context.Context, userID int64, kind study.Item
 	return out, nil
 }
 
-// kindProgress loads every progress row of one kind, across all directions.
 func (s *Store) kindProgress(ctx context.Context, userID int64, kind study.ItemKind) ([]study.Progress, error) {
 	rows, err := s.queries.KindProgressRows(ctx, sqlitedb.KindProgressRowsParams{UserID: userID, ItemKind: string(kind)})
 	if err != nil {
@@ -215,8 +203,6 @@ func (s *Store) kindProgress(ctx context.Context, userID int64, kind study.ItemK
 	return out, nil
 }
 
-// RetrievabilityFor returns each item key's highest retrievability at now
-// across every direction. Keys with no progress rows are absent from the map.
 func (s *Store) RetrievabilityFor(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]float64, error) {
 	rows, err := s.kindProgress(ctx, userID, kind)
 	if err != nil {
@@ -232,9 +218,6 @@ func (s *Store) RetrievabilityFor(ctx context.Context, userID int64, kind study.
 	return out, nil
 }
 
-// ItemProgress returns every direction's progress row for one item, for the
-// browse detail page's per-direction table. An unpracticed item returns an
-// empty slice, not an error.
 func (s *Store) ItemProgress(ctx context.Context, userID int64, kind study.ItemKind, itemKey string) ([]study.Progress, error) {
 	rows, err := s.queries.ItemProgressRows(ctx, sqlitedb.ItemProgressRowsParams{
 		UserID:   userID,
@@ -255,11 +238,8 @@ func (s *Store) ItemProgress(ctx context.Context, userID int64, kind study.ItemK
 	return out, nil
 }
 
-// recentWindow feeds ProgressStats.Last7Days, whose name assumes 7 days.
 const recentWindow = 7 * 24 * time.Hour
 
-// Stats summarizes a learner's progress for the item kind. Items count once
-// at their weakest direction's retrievability.
 func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (study.ProgressStats, error) {
 	var stats study.ProgressStats
 
@@ -298,7 +278,6 @@ func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, no
 	return stats, nil
 }
 
-// toInt64 converts a sqlc SUM aggregate, scanned as any, to int64.
 func toInt64(v any) int64 {
 	switch t := v.(type) {
 	case int64:
@@ -312,8 +291,7 @@ func toInt64(v any) int64 {
 	}
 }
 
-// toStr converts a sqlc MIN or MAX aggregate, scanned as any, to string.
-// The []byte case guards against a driver returning TEXT as bytes.
+// why: the modernc driver may return TEXT aggregates as []byte; without this case they stringify as byte arrays
 func toStr(v any) string {
 	switch t := v.(type) {
 	case string:
@@ -325,9 +303,6 @@ func toStr(v any) string {
 	}
 }
 
-// rowToMostMissedProgress maps one MostMissed aggregate row to a progress
-// entry, using worst_direction as Direction so retries drill that direction.
-// The memory state is not aggregated: those entries carry only counts and times.
 func rowToMostMissedProgress(userID int64, kind study.ItemKind, row sqlitedb.MostMissedRow) (study.Progress, error) {
 	dueAt, err := parseTime(toStr(row.DueAt))
 	if err != nil {
@@ -349,8 +324,6 @@ func rowToMostMissedProgress(userID int64, kind study.ItemKind, row sqlitedb.Mos
 	}, nil
 }
 
-// MostMissed returns up to limit items ordered by summed wrong answers.
-// Rows group by item key, so an item appears at most once.
 func (s *Store) MostMissed(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.MostMissed(ctx, sqlitedb.MostMissedParams{
 		UserID:   userID,
@@ -371,8 +344,6 @@ func (s *Store) MostMissed(ctx context.Context, userID int64, kind study.ItemKin
 	return out, nil
 }
 
-// KnownUsers returns the distinct learner user IDs present in the progress
-// table, ascending.
 func (s *Store) KnownUsers(ctx context.Context) ([]int64, error) {
 	users, err := s.queries.KnownUsers(ctx)
 	if err != nil {
@@ -381,8 +352,6 @@ func (s *Store) KnownUsers(ctx context.Context) ([]int64, error) {
 	return users, nil
 }
 
-// DueAcrossKinds returns up to limit due items across every kind and
-// direction, most overdue first.
 func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.DueItemsAcrossKinds(ctx, sqlitedb.DueItemsAcrossKindsParams{
 		UserID: userID,
@@ -403,7 +372,6 @@ func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time,
 	return out, nil
 }
 
-// TouchedSince returns every row answered at or after since, newest first.
 func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]study.Progress, error) {
 	rows, err := s.queries.ProgressTouchedSince(ctx, sqlitedb.ProgressTouchedSinceParams{
 		UserID:   userID,
@@ -423,9 +391,6 @@ func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time)
 	return out, nil
 }
 
-// guestTables hold what a guest can store beside their progress. A new table
-// with a user_id column belongs here unless guests cannot write to it or it is
-// purged some other way; TestGuestPurgeCoversEveryTable lists those.
 var guestTables = []string{
 	"ai_usage",
 	"answer_history",
@@ -448,11 +413,6 @@ var guestTables = []string{
 	"word_mnemonics",
 }
 
-// DeleteGuestProgressBefore purges guest rows with negative user_id whose
-// last_seen predates before, then everything else kept for guests who have
-// neither progress left nor a session to come back with. Both steps run in one
-// transaction, so a guest is never left with half its data purged. Positive
-// user_id values are never touched.
 func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -474,9 +434,6 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	return nil
 }
 
-// ResetKind erases one drill's progress, reservations, answer history, kept
-// mistakes, rests and, for the on'yomi drill, first guesses for the learner in one
-// transaction, so a drill is never left half-cleared.
 func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -499,8 +456,6 @@ func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind
 	return nil
 }
 
-// Mark upserts the learner's word mark for itemKey. Calling Mark again for
-// the same item replaces the prior mark.
 func (s *Store) Mark(ctx context.Context, userID int64, itemKey, mark string) error {
 	if err := s.queries.UpsertWordMark(ctx, sqlitedb.UpsertWordMarkParams{
 		UserID:  userID,
@@ -512,8 +467,6 @@ func (s *Store) Mark(ctx context.Context, userID int64, itemKey, mark string) er
 	return nil
 }
 
-// Unmark deletes the learner's word mark for itemKey. Unmarking an absent
-// mark is a no-op.
 func (s *Store) Unmark(ctx context.Context, userID int64, itemKey string) error {
 	if err := s.queries.DeleteWordMark(ctx, sqlitedb.DeleteWordMarkParams{
 		UserID:  userID,
@@ -524,7 +477,6 @@ func (s *Store) Unmark(ctx context.Context, userID int64, itemKey string) error 
 	return nil
 }
 
-// MarksFor returns every word mark the learner holds, keyed by item key.
 func (s *Store) MarksFor(ctx context.Context, userID int64) (map[string]string, error) {
 	rows, err := s.queries.WordMarksForUser(ctx, userID)
 	if err != nil {
@@ -537,8 +489,6 @@ func (s *Store) MarksFor(ctx context.Context, userID int64) (map[string]string, 
 	return out, nil
 }
 
-// ApplyMarkWithResets stores the word mark and the caller-computed progress
-// resets in one transaction: either both land or neither does.
 func (s *Store) ApplyMarkWithResets(ctx context.Context, userID int64, itemKey, mark string, resets []study.Progress) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

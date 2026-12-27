@@ -120,9 +120,6 @@ func parseJMdict(r io.Reader) (*jmIndex, error) {
 	}
 }
 
-// registerDTDEntities maps JMdict DTD entities (such as <!ENTITY v5k "...">)
-// to their tag names so decoded <pos>/<misc>/<ke_inf> values contain the
-// compact canonical JMdict codes ("v5k", "uk", "oK").
 func registerDTDEntities(entities map[string]string, directive string) {
 	for _, m := range entityDeclRE.FindAllStringSubmatch(directive, -1) {
 		name := m[1]
@@ -132,8 +129,6 @@ func registerDTDEntities(entities map[string]string, directive string) {
 	}
 }
 
-// propagateSensePOS carries prior-sense POS tags forward when omitted, as specified
-// by JMdict's DTD.
 func propagateSensePOS(entry *jmEntry) {
 	var lastPOS []string
 	for i := range entry.Senses {
@@ -189,8 +184,6 @@ func (idx *jmIndex) match(expr, reading string) (entry *jmEntry, kanji, kana str
 		}
 	}
 
-	// Kana-only CSV row (expression omitted or equals reading): prefer entries
-	// without kanji or marked uk ("usually written using kana alone").
 	for _, r := range readings {
 		if e := pickKanaPreferredEntry(idx.byReading[r]); e != nil {
 			return e, r, r, true
@@ -200,7 +193,6 @@ func (idx *jmIndex) match(expr, reading string) (entry *jmEntry, kanji, kana str
 		}
 	}
 
-	// Strip common deck prefixes/suffixes (〜/～) as a secondary lookup.
 	cleanExpr := trimAffixTilde(expr)
 	if cleanExpr != "" && cleanExpr != expr {
 		for _, r := range readings {
@@ -376,8 +368,6 @@ func hasPriorityTag(e *jmEntry) bool {
 	return false
 }
 
-// inferLevelFromPriority assigns an approximate JLPT band from JMdict frequency
-// markers (nf01..nf48, ichi1, news1, spec1) when no external JLPT list is given.
 func inferLevelFromPriority(e *jmEntry) (domain.JLPTLevel, bool) {
 	bestNF := 999
 	common := false
@@ -678,7 +668,6 @@ func mapJMdictPOS(codes []string, kana, lang string) string {
 		return strings.Join(tags, "・")
 	}
 
-	// Default: English compact tokens matching domain.IsVerb / domain.ClassifyAdjective.
 	if hasPrefix("v5") {
 		add("v5")
 	}

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// openGrammarSamples gives each built-in point one synthetic sentence and the
-// form its blank should hold.
 var openGrammarSamples = map[string]struct{ ja, blank string }{
 	"open-n5-desu":                  {"これは本です。", "です"},
 	"open-n5-deshita":               {"昨日は雨でした。", "でした"},

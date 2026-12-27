@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Seeds a database one version behind the word-mark migration, the state a
-// deployed binary carries before that step applies.
 func seedPreWordMarkDB(t *testing.T, path string) {
 	t.Helper()
 	db, err := sql.Open("sqlite", path)

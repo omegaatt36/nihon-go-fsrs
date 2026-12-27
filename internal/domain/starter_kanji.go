@@ -2,11 +2,7 @@ package domain
 
 import "strings"
 
-// StarterKanji are built-in JLPT N5 kanji, written for this project, so the
-// kanji drill works without an external data pack. Readings list the common
-// ones first; "・" separates them in the table below.
 var StarterKanji = []Kanji{
-	// Numbers and money
 	n5Kanji("一", "イチ・イツ", "ひと・ひと.つ", "一", "one", 1),
 	n5Kanji("二", "ニ", "ふた・ふた.つ", "二", "two", 2),
 	n5Kanji("三", "サン", "み・みっ.つ", "三", "three", 3),
@@ -22,7 +18,6 @@ var StarterKanji = []Kanji{
 	n5Kanji("万", "マン・バン", "", "萬", "ten thousand", 3),
 	n5Kanji("円", "エン", "まる.い", "圓；日圓", "circle; yen", 4),
 
-	// Days and time
 	n5Kanji("日", "ニチ・ジツ", "ひ・-か", "日；太陽", "day; sun", 4),
 	n5Kanji("月", "ゲツ・ガツ", "つき", "月；月亮", "month; moon", 4),
 	n5Kanji("火", "カ", "ひ", "火", "fire", 4),
@@ -44,7 +39,6 @@ var StarterKanji = []Kanji{
 	n5Kanji("先", "セン", "さき", "先；前面", "ahead; previous", 6),
 	n5Kanji("間", "カン・ケン", "あいだ・ま", "之間", "interval; between", 12),
 
-	// People
 	n5Kanji("人", "ジン・ニン", "ひと", "人", "person", 2),
 	n5Kanji("子", "シ・ス", "こ", "孩子", "child", 3),
 	n5Kanji("女", "ジョ・ニョ", "おんな", "女", "woman", 3),
@@ -59,14 +53,12 @@ var StarterKanji = []Kanji{
 	n5Kanji("会", "カイ", "あ.う", "見面；會", "meet; meeting", 6),
 	n5Kanji("社", "シャ", "やしろ", "公司；神社", "company; shrine", 7),
 
-	// Body
 	n5Kanji("手", "シュ", "て", "手", "hand", 4),
 	n5Kanji("足", "ソク", "あし・た.りる", "腳；足夠", "foot; enough", 7),
 	n5Kanji("目", "モク", "め", "眼睛", "eye", 5),
 	n5Kanji("耳", "ジ", "みみ", "耳朵", "ear", 6),
 	n5Kanji("口", "コウ・ク", "くち", "嘴；口", "mouth", 3),
 
-	// Nature
 	n5Kanji("山", "サン", "やま", "山", "mountain", 3),
 	n5Kanji("川", "セン", "かわ", "河", "river", 3),
 	n5Kanji("田", "デン", "た", "田", "rice field", 5),
@@ -77,7 +69,6 @@ var StarterKanji = []Kanji{
 	n5Kanji("花", "カ", "はな", "花", "flower", 7),
 	n5Kanji("魚", "ギョ", "さかな・うお", "魚", "fish", 11),
 
-	// Places and directions
 	n5Kanji("上", "ジョウ", "うえ・あ.がる・のぼ.る", "上", "up; above", 3),
 	n5Kanji("下", "カ・ゲ", "した・さ.がる・くだ.さる", "下", "down; below", 3),
 	n5Kanji("中", "チュウ", "なか", "中；裡面", "middle; inside", 4),
@@ -97,7 +88,6 @@ var StarterKanji = []Kanji{
 	n5Kanji("本", "ホン", "もと", "書；根本", "book; origin", 5),
 	n5Kanji("語", "ゴ", "かた.る", "語言", "language; word", 14),
 
-	// Describing words
 	n5Kanji("大", "ダイ・タイ", "おお.きい", "大", "big", 3),
 	n5Kanji("小", "ショウ", "ちい.さい・こ", "小", "small", 3),
 	n5Kanji("高", "コウ", "たか.い", "高；貴", "tall; expensive", 10),
@@ -109,7 +99,6 @@ var StarterKanji = []Kanji{
 	n5Kanji("多", "タ", "おお.い", "多", "many", 6),
 	n5Kanji("少", "ショウ", "すく.ない・すこ.し", "少", "few; a little", 4),
 
-	// Actions
 	n5Kanji("見", "ケン", "み.る", "看", "see", 7),
 	n5Kanji("行", "コウ・ギョウ", "い.く・おこな.う", "去；進行", "go; carry out", 6),
 	n5Kanji("来", "ライ", "く.る", "來", "come", 7),
@@ -140,8 +129,6 @@ func n5Kanji(char, on, kun, meaning, meaningEN string, strokes int) Kanji {
 	}
 }
 
-// starterPinyin is each starter kanji's Mandarin reading as taught in Taiwan,
-// keyed by its Japanese form (学 for 學).
 var starterPinyin = map[string]string{
 	"一": "yī", "二": "èr", "三": "sān", "四": "sì", "五": "wǔ", "六": "liù", "七": "qī", "八": "bā", "九": "jiǔ", "十": "shí",
 	"百": "bǎi", "千": "qiān", "万": "wàn", "円": "yuán", "日": "rì", "月": "yuè", "火": "huǒ", "水": "shuǐ", "木": "mù", "金": "jīn",

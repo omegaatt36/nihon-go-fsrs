@@ -10,7 +10,6 @@
   const MARKS = $derived<[string, string][]>([
     ['known', app.t('browse.item.markKnown')],
     ['weak', app.t('browse.item.markWeak')],
-    // A word not practised yet has nothing to forget; it can only be asked for sooner.
     data.Practiced ? ['forgotten', app.t('browse.item.markForgotten')] : ['next', app.t('browse.item.markNext')],
     ['', app.t('browse.item.markUnmark')],
   ]);

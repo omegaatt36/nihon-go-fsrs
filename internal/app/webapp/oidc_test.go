@@ -12,7 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/oidc/oidctest"
 )
 
-// oidcSite is the app and a provider, both running on this machine.
 type oidcSite struct {
 	h        *Handler
 	provider *oidctest.Provider
@@ -39,8 +38,6 @@ func newOIDCSite(t *testing.T) *oidcSite {
 	return site
 }
 
-// browser returns a client with its own cookies, signed in to userID unless
-// it is zero.
 func (s *oidcSite) browser(t *testing.T, userID int64) *http.Client {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
@@ -58,7 +55,6 @@ func (s *oidcSite) browser(t *testing.T, userID int64) *http.Client {
 	}
 }
 
-// start asks for the provider's page.
 func (s *oidcSite) start(t *testing.T, browser *http.Client, link bool) (status int, address string) {
 	t.Helper()
 	body, _ := json.Marshal(map[string]bool{"link": link})
@@ -74,8 +70,6 @@ func (s *oidcSite) start(t *testing.T, browser *http.Client, link bool) (status 
 	return resp.StatusCode, answer.URL
 }
 
-// comeBack opens the address the provider sent browser to, and returns where
-// the app sends it next.
 func comeBack(t *testing.T, browser *http.Client, address string) string {
 	t.Helper()
 	resp, err := browser.Get(address)
@@ -98,7 +92,6 @@ func (s *oidcSite) signIn(t *testing.T, browser *http.Client, link bool) string 
 	return comeBack(t, browser, s.provider.SignIn(t, address))
 }
 
-// account is who browser is signed in to; zero for nobody.
 func (s *oidcSite) account(t *testing.T, browser *http.Client) int64 {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/ui/api/home", nil)
@@ -162,7 +155,6 @@ func TestExternalSignInOnlyFinishesWhereItStarted(t *testing.T) {
 	if got := comeBack(t, stranger, back); got != "/ui/?sign_in=failed" || s.account(t, stranger) != 0 {
 		t.Errorf("a browser that never asked went to %q as %d", got, s.account(t, stranger))
 	}
-	// The stranger started one too, so it holds an attempt, but not this one.
 	s.start(t, stranger, false)
 	if got := comeBack(t, stranger, back); got != "/ui/?sign_in=failed" || s.account(t, stranger) != 0 {
 		t.Errorf("a browser with another attempt went to %q as %d", got, s.account(t, stranger))

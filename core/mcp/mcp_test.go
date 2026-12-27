@@ -14,8 +14,6 @@ import (
 
 type ownerKey struct{}
 
-// stubAuth grants the token "good" to owner 7, refuses "narrow" for scope,
-// "busy" for rate, and every other token as invalid.
 type stubAuth struct{}
 
 func (stubAuth) Authenticate(ctx context.Context, token string) (context.Context, error) {
@@ -102,8 +100,7 @@ func TestServerAnswers(t *testing.T) {
 		name       string
 		call       call
 		wantStatus int
-		// wantBody lists substrings the body must contain.
-		wantBody []string
+		wantBody   []string
 	}{
 		{
 			name:       "modern tool call",
@@ -306,8 +303,6 @@ func TestNewRejectsBadConfig(t *testing.T) {
 	}
 }
 
-// scopedAuth grants "reader" only the server's scope and "writer" the
-// suggest scope too.
 type scopedAuth struct{}
 
 func (scopedAuth) Authenticate(ctx context.Context, token string) (context.Context, error) {

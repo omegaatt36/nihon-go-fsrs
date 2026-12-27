@@ -46,7 +46,6 @@ func TestMilestonesOfEarlierProgressAreKeptWithoutATime(t *testing.T) {
 	if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now}); err != nil {
 		t.Fatal(err)
 	}
-	// Rerun the milestone migration as an upgrade from the release before it would.
 	if _, err := s.db.ExecContext(ctx, migrations[31]); err != nil {
 		t.Fatal(err)
 	}

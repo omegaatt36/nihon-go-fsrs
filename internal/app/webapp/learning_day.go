@@ -17,20 +17,15 @@ type learningDay struct {
 	Drills          int
 	SecondsPerDrill int
 	Shadowed        int
-	// ShadowDue counts every due shadow card, matching the bot reminder, even
-	// past the day's goal; TotalDue leaves these to the reader.
-	ShadowDue int
+	ShadowDue       int
 	webpart.ShadowRound
 	Mission string
 	Spoke   bool
 
-	// answered holds the item keys answered today by kind, and rolePlayLines
-	// the role-play lines sent today, for a textbook lesson's path.
 	answered      map[study.ItemKind]map[string]bool
 	rolePlayLines int
 }
 
-// Count participation, not mastery. Repeating a recording does not fill the day.
 func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *learningDay {
 	ctx := r.Context()
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -75,8 +70,6 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 	return day
 }
 
-// MissionHistory reports whether userID had a real speaking-mission exchange
-// at or after since.
 type MissionHistory interface {
 	PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error)
 }

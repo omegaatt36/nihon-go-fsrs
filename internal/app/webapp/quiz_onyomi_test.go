@@ -61,7 +61,6 @@ func TestOnyomiTeachesAfterAFirstGuess(t *testing.T) {
 		t.Errorf("tally = %+v, want %+v", *got.Onyomi.Tally, want)
 	}
 
-	// The browser sends an answer again when its response was lost.
 	got = answerOnyomi(t, h, first.ItemKey, first.Prompt, first.Answer, "a")
 	if want := (domain.OnyomiTally{BeforeRight: 1, Before: 1, After: 1}); *got.Onyomi.Tally != want {
 		t.Errorf("tally after sending an answer again = %+v, want %+v", *got.Onyomi.Tally, want)
@@ -70,7 +69,6 @@ func TestOnyomiTeachesAfterAFirstGuess(t *testing.T) {
 
 func TestOnyomiExceptions(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	// 話 is ワ although Mandarin h- predicts カ.
 	got := answerOnyomi(t, h, "h", "話", "カ", "a")
 	if got.Correct || got.Answer != "ワ" || !got.Onyomi.Exception || !got.Onyomi.FitsRule {
 		t.Errorf("answer = %+v, want a wrong reading that fits the rule", got)
@@ -87,7 +85,6 @@ func TestOnyomiExceptions(t *testing.T) {
 	if got.Correct || got.Onyomi.FitsRule {
 		t.Errorf("answer = %+v, want neither the reading nor the rule", got)
 	}
-	// 絵 is mostly エ, and カイ in 絵画.
 	if got = answerOnyomi(t, h, "h", "絵", "カイ", "c"); !got.Correct || got.Answer != "エ" || !slices.Equal(got.Onyomi.Others, []string{"カイ"}) {
 		t.Errorf("answer = %+v, want the other reading scored right", got)
 	}

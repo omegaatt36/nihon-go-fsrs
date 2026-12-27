@@ -14,33 +14,22 @@ import (
 )
 
 type VocabQuizView struct {
-	Direction domain.WordDirection
-	Set       domain.WordSet
-	Prompt    string
-	Answer    string
-	Options   []string
-	Word      domain.Word
-	// Every string the answer handler treats as correct, including the word's
-	// alternate spellings where they exist.
-	Accepted []string
-	NextHref string
-	// See practice.WordQuestion.
-	Affixes  domain.KanaAffixes
-	StemOnly bool
-	// Authorizes the pre-answer audio button; see promptAudioAllowed.
-	PromptAudio bool
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Direction    domain.WordDirection
+	Set          domain.WordSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Word         domain.Word
+	Accepted     []string
+	NextHref     string
+	Affixes      domain.KanaAffixes
+	StemOnly     bool
+	PromptAudio  bool
 	FromDueQueue bool
-	// First is set when the learner has never answered the word in any
-	// direction, so the app shows the word before it asks.
-	First bool
-	// Recall is set when a well-known reading is typed although the learner
-	// answers this drill by choice; see recallTyped.
-	Recall bool
+	First        bool
+	Recall       bool
 }
 
-// The pre-answer clip pronounces the word, so it leaks the answer unless the prompt is the
-// pronunciation itself. Listening is the exception: there the clip is the whole prompt.
 func promptAudioAllowed(d domain.WordDirection) bool {
 	return d == domain.WordReadingMeaning || d.Listening()
 }
@@ -100,8 +89,6 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 		return
 	}
 	if !ok {
-		// Nothing eligible: either today's new-item slots are spent, or known
-		// marks emptied the pool. Never a random pick over excluded words.
 		d.RenderNothingToAsk(w, r, userID, now, d.renderUnavailable)
 		return
 	}
@@ -132,10 +119,6 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	}
 }
 
-// nextWords returns the item keys of the words the learner asked to learn next,
-// has not answered yet and can start now: once today's new-item slots are
-// spent, only those already given one. A failed read leaves them out of this
-// question.
 func nextWords(ctx context.Context, scheduler *practice.Scheduler, userID int64, now time.Time) map[string]bool {
 	next := map[string]bool{}
 	for key, mark := range scheduler.MarksFor(ctx, userID) {
@@ -175,9 +158,6 @@ func nextWords(ctx context.Context, scheduler *practice.Scheduler, userID int64,
 	return next
 }
 
-// addNextWords narrows a pool of every word to set and filter, then adds the
-// words of next, so a word met while reading is taught even when the round is
-// about another level or a textbook lesson.
 func addNextWords(set domain.WordSet, filter practice.WordFilter, next map[string]bool) practice.WordFilter {
 	return func(pool []domain.Word) []domain.Word {
 		kept := make([]domain.Word, 0, len(pool))
@@ -197,9 +177,6 @@ func addNextWords(set domain.WordSet, filter practice.WordFilter, next map[strin
 	}
 }
 
-// renderUnavailable shows the vocab drill's "nothing to select" state:
-// every word in the requested pool is known-marked (or the pool is otherwise
-// empty), so no question can be built without resurrecting excluded words.
 func (d vocabDrill) renderUnavailable(w http.ResponseWriter, r *http.Request) {
 	if err := d.Render(w, r, "vocab_unavailable", nil); err != nil {
 		slog.Error("failed to render vocab-unavailable", "error", err)
@@ -207,8 +184,6 @@ func (d vocabDrill) renderUnavailable(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// vocabNextHref links to another question in mode, a direction or
-// domain.WordByShape. It keeps input=type only when the mode takes typed answers.
 func vocabNextHref(mode domain.WordDirection, set domain.WordSet, input webpart.InputMode) string {
 	s := "/ui/quiz?kind=vocab&direction=" + string(mode) + "&set=" + string(set)
 	if input == webpart.InputType && (mode == domain.WordByShape || vocabTypeSupported(mode)) {
@@ -218,19 +193,16 @@ func vocabNextHref(mode domain.WordDirection, set domain.WordSet, input webpart.
 }
 
 type VocabAnswerView struct {
-	Direction domain.WordDirection
-	Set       domain.WordSet
-	Input     webpart.InputMode
-	Correct   bool
-	Picked    string
-	Word      domain.Word
-	// AnswerRuby is the correct answer split with its reading, set only when
-	// the answer is written in kanji, such as the meaning → word direction.
+	Direction  domain.WordDirection
+	Set        domain.WordSet
+	Input      webpart.InputMode
+	Correct    bool
+	Picked     string
+	Word       domain.Word
 	AnswerRuby []domain.RubySegment
 	NextHref   string
 }
 
-// answer scores the picked answer against the catalog word the form names.
 func (d vocabDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -272,8 +244,6 @@ func (d vocabDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-// learnerQuiz is the drill's quiz, in the request's language, over the word
-// list and the learner's own textbook words.
 func (d vocabDrill) learnerQuiz(r *http.Request, userID int64) *practice.WordQuiz {
 	own, err := d.OwnWords(r.Context(), userID)
 	if err != nil {
@@ -282,14 +252,10 @@ func (d vocabDrill) learnerQuiz(r *http.Request, userID int64) *practice.WordQui
 	return d.Quiz.With(own).InEnglish(webpart.RequestLocale(r) == "en")
 }
 
-// vocabTypeSupported reports whether a direction can be typed. Typed answers
-// need a canonical spelling. Reading-to-meaning scores a free English gloss,
-// and listening withholds the prompt itself, so typing fits neither direction.
 func vocabTypeSupported(d domain.WordDirection) bool {
 	return d == domain.WordKanjiReading || d == domain.WordMeaningReading
 }
 
-// scoreAccepted reports whether picked matches any accepted spelling.
 func scoreAccepted(picked string, accepted []string) bool {
 	normPicked := webpart.NormalizeAnswer(picked)
 	for _, entry := range accepted {
@@ -300,7 +266,6 @@ func scoreAccepted(picked string, accepted []string) bool {
 	return false
 }
 
-// vocabDrill is the vocabulary drill over the loaded catalog.
 type vocabDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.WordQuiz]
@@ -342,8 +307,6 @@ func newVocabDrill(h webpart.Host, quiz *practice.WordQuiz) webpart.Drill {
 	}
 }
 
-// askable admits the built-in words and the words of the learner's own
-// courses, which are loaded only when a key is not built in.
 func (d vocabDrill) askable(ctx context.Context, userID int64) webpart.AskableFunc {
 	var own map[string]struct{}
 	return func(due practice.DueItem) (bool, error) {
@@ -372,8 +335,6 @@ func (d vocabDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, du
 	direction := domain.WordDirection(due.Direction).Default()
 	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, d.Scheduler().VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
 	if !ok {
-		// The focused word is known-marked or the pool shrank below
-		// four — degrade to the queue's nothing-due state.
 		d.RenderDueUnavailable(w, r)
 		return
 	}

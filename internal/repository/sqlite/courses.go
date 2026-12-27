@@ -10,9 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// SaveCourse stores c for userID in one transaction. Importing a title the
-// learner already has keeps the lesson they reached; replace swaps every
-// lesson, otherwise only the lessons c holds are replaced.
 func (s *Store) SaveCourse(ctx context.Context, userID int64, c course.Course, replace bool) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -46,8 +43,6 @@ func (s *Store) SaveCourse(ctx context.Context, userID int64, c course.Course, r
 		}
 	}
 
-	// A lesson file usually leaves the series out, so a blank one keeps
-	// what an earlier import stored.
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE courses SET series = CASE WHEN ?1 <> '' THEN ?1 ELSE series END, volume = CASE WHEN ?2 <> 0 THEN ?2 ELSE volume END WHERE id = ?3`,
 		c.Series, c.Volume, id); err != nil {
@@ -110,7 +105,6 @@ func deleteLessonContent(ctx context.Context, tx *sql.Tx, id int64, lesson int) 
 	return nil
 }
 
-// Courses lists userID's courses with their lesson and word counts.
 func (s *Store) Courses(ctx context.Context, userID int64) ([]course.Summary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT c.id, c.title, c.current_lesson,
@@ -136,7 +130,6 @@ FROM courses c WHERE c.user_id = ? ORDER BY c.id`, userID)
 	return out, nil
 }
 
-// Course loads one of userID's courses with every lesson and word.
 func (s *Store) Course(ctx context.Context, userID, id int64) (course.Course, bool, error) {
 	c := course.Course{ID: id}
 	err := s.db.QueryRowContext(ctx, `SELECT title, current_lesson, series, volume, lesson_set_order FROM courses WHERE id=? AND user_id=?`, id, userID).
@@ -239,8 +232,6 @@ func (s *Store) Course(ctx context.Context, userID, id int64) (course.Course, bo
 	return c, true, nil
 }
 
-// SetCurrentLesson records the lesson the learner has reached in one of their
-// courses and makes it the course they set most recently.
 func (s *Store) SetCurrentLesson(ctx context.Context, userID, id int64, lesson int) (bool, error) {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE courses SET current_lesson = ?1,
@@ -256,8 +247,6 @@ WHERE id = ?2 AND user_id = ?3`, lesson, id, userID)
 	return n > 0, nil
 }
 
-// DeleteCourse removes one of userID's courses and its words. Progress on the
-// matched vocabulary items stays, because the vocabulary drill shares it.
 func (s *Store) DeleteCourse(ctx context.Context, userID, id int64) (bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

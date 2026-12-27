@@ -14,7 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// shadowKey is the item key a sentence's shadowing card is stored under.
 func shadowKey(a reading.Article, i int) string {
 	return a.ID + ":" + a.Revision + ":" + strconv.Itoa(i)
 }

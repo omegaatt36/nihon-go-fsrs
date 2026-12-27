@@ -12,7 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// statsBandView is one retention band's item count.
 type statsBandView struct {
 	Label string
 	Count int
@@ -27,29 +26,19 @@ type statsSectionView struct {
 	Last7Days   int
 }
 
-// forecastHorizonDays is the forecast window the stats page requests in one
-// Forecast call: the first forecastBarDays render as bars, all
-// forecastHorizonDays sum into the total.
 const (
 	forecastBarDays     = 7
 	forecastHorizonDays = 30
 )
 
-// weekdayLabels indexes a time.Weekday() into short weekday names.
 var weekdayLabels = [...]string{"日", "一", "二", "三", "四", "五", "六"}
 
-// forecastDayView is one bar of the stats page's 7-day due forecast.
 type forecastDayView struct {
-	// Date is the learner-local calendar day 'YYYY-MM-DD'.
-	Date string
-	// DateLabel is the MM/DD form shown on the bar.
+	Date      string
 	DateLabel string
-	// Weekday is the short weekday name.
-	Weekday string
-	// DueCount is the number of items due that day; zero keeps the day visible.
-	DueCount int
-	// WidthPct scales the bar to the week's busiest day, 0..100.
-	WidthPct int
+	Weekday   string
+	DueCount  int
+	WidthPct  int
 }
 
 type dailyAnswerView struct {
@@ -63,19 +52,16 @@ type dailyAnswerView struct {
 }
 
 type statsView struct {
-	Sections         []statsSectionView
-	Forecast         []forecastDayView
-	Forecast30Days   int
-	Recall           study.RecallReport
-	Daily            []dailyAnswerView
-	DailyTotal       int
-	DailyAccuracyPct int
-	// TargetRetentionPct is the share of reviews the scheduler aims to keep right.
+	Sections           []statsSectionView
+	Forecast           []forecastDayView
+	Forecast30Days     int
+	Recall             study.RecallReport
+	Daily              []dailyAnswerView
+	DailyTotal         int
+	DailyAccuracyPct   int
 	TargetRetentionPct int
-	// Milestones is nil when milestones are off.
-	Milestones *milestonesView `json:",omitempty"`
-	// Weeks are the last weeks of practice, this one first.
-	Weeks []weekView `json:",omitempty"`
+	Milestones         *milestonesView `json:",omitempty"`
+	Weeks              []weekView      `json:",omitempty"`
 }
 
 func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
@@ -129,10 +115,6 @@ func (h *Handler) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// forecastView builds the 7-day due-forecast bars and the 30-day total from a
-// single 30-bucket Forecast call. A nil scheduler or an error degrades to no
-// forecast section — a flat all-zero chart would mislead, so the section is
-// omitted instead, matching the stats page's informational tone.
 func (h *Handler) forecastView(r *http.Request, userID int64, now time.Time) ([]forecastDayView, int) {
 	days, err := h.scheduler.Forecast(r.Context(), userID, now, forecastHorizonDays, h.countsAsDue(r.Context(), userID))
 	if err != nil {
@@ -176,9 +158,6 @@ func (h *Handler) forecastView(r *http.Request, userID int64, now time.Time) ([]
 	return views, total
 }
 
-// dailyAnswerView builds the last seven days' answer totals from the
-// append-only history. An empty week omits the section rather than drawing a
-// flat all-zero chart.
 func (h *Handler) dailyAnswerView(r *http.Request, userID int64, now time.Time) ([]dailyAnswerView, int, int) {
 	const days = 7
 	if h.scheduler == nil {
@@ -219,7 +198,6 @@ func (h *Handler) dailyAnswerView(r *http.Request, userID int64, now time.Time) 
 	return views, total, correct * 100 / total
 }
 
-// Degrades to an all-zero section on error; the stats page is informational, not load-bearing.
 func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKind, title string, due int, now time.Time) statsSectionView {
 	stats, err := h.scheduler.Stats(r.Context(), userID, kind, now)
 	if err != nil {
@@ -243,12 +221,10 @@ func (h *Handler) statsSection(r *http.Request, userID int64, kind study.ItemKin
 const reviewMissedLimit = 20
 
 type reviewEntryView struct {
-	Label     string
-	Correct   int
-	Wrong     int
-	RetryHref string
-	// DetailHref opens a catalog word's detail page, where its memory aid
-	// lives; empty for every other kind of item.
+	Label      string
+	Correct    int
+	Wrong      int
+	RetryHref  string
 	DetailHref string
 }
 
@@ -258,8 +234,6 @@ type reviewSectionView struct {
 	Entries []reviewEntryView
 }
 
-// reviewCorrectionView is one saved role-play or voice-chat correction in
-// the mistakes notebook.
 type reviewCorrectionView struct {
 	ID        int64
 	Said      string
@@ -270,24 +244,15 @@ type reviewCorrectionView struct {
 }
 
 type reviewView struct {
-	// Corrections are the corrections the learner saved, newest first;
-	// CanSaveCorrections says this server keeps them at all.
 	Corrections        []reviewCorrectionView
 	CanSaveCorrections bool
-	// Suggestions are the cards AI assistants suggested, oldest first,
-	// waiting for the learner to add or dismiss them.
-	Suggestions []reviewSuggestionView `json:",omitempty"`
-	Sections    []reviewSectionView
-	// PracticeHref starts a round over the notebook, and PracticeCount says
-	// how many items it asks; both are empty when there is nothing to ask.
-	PracticeHref  string
-	PracticeCount int
-	// MnemonicAvailable says the word detail pages can offer AI memory aids.
-	MnemonicAvailable bool
-	// Recurring are the mistakes the learner keeps making, most frequent first.
-	Recurring []recurringMistakeView `json:",omitempty"`
-	// Resting are the cards out of the queue after too many missed days.
-	Resting []restingCardView `json:",omitempty"`
+	Suggestions        []reviewSuggestionView `json:",omitempty"`
+	Sections           []reviewSectionView
+	PracticeHref       string
+	PracticeCount      int
+	MnemonicAvailable  bool
+	Recurring          []recurringMistakeView `json:",omitempty"`
+	Resting            []restingCardView      `json:",omitempty"`
 }
 
 func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
@@ -340,8 +305,6 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reviewKinds lists the drills this server offers and can serve, in the order
-// the statistics and review pages show them.
 func (h *Handler) reviewKinds() []study.ItemKind {
 	var kinds []study.ItemKind
 	for _, kind := range h.drillKinds {
@@ -352,8 +315,6 @@ func (h *Handler) reviewKinds() []study.ItemKind {
 	return kinds
 }
 
-// reviewSection lists one drill's most-missed items; a failed read left
-// items empty, which shows the drill as having none.
 func (h *Handler) reviewSection(r *http.Request, kind study.ItemKind, title string, items []study.Progress, inputs drillInputs) reviewSectionView {
 	entries := make([]reviewEntryView, 0, len(items))
 	for _, p := range items {
@@ -368,7 +329,6 @@ func (h *Handler) reviewSection(r *http.Request, kind study.ItemKind, title stri
 	return reviewSectionView{Kind: kind, Title: title, Entries: entries}
 }
 
-// detailHref links an item to the page about it, if its drill has one.
 func (h *Handler) detailHref(kind study.ItemKind, itemKey string) string {
 	if href := h.drills[kind].DetailHref; href != nil {
 		return href(itemKey)
@@ -376,8 +336,6 @@ func (h *Handler) detailHref(kind study.ItemKind, itemKey string) string {
 	return ""
 }
 
-// reviewLabel renders an item for display the way its drill names it; a kind
-// without a label shows the key as it is.
 func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
 	if label := h.drills[kind].Label; label != nil {
 		return label(itemKey)
@@ -385,7 +343,6 @@ func (h *Handler) reviewLabel(kind study.ItemKind, itemKey string) string {
 	return itemKey
 }
 
-// localReviewLabel is reviewLabel in the language the learner reads.
 func (h *Handler) localReviewLabel(r *http.Request, kind study.ItemKind, itemKey string) string {
 	if label := h.drills[kind].LabelEN; label != nil && webpart.RequestLocale(r) == "en" {
 		return label(itemKey)
@@ -393,8 +350,6 @@ func (h *Handler) localReviewLabel(r *http.Request, kind study.ItemKind, itemKey
 	return h.reviewLabel(kind, itemKey)
 }
 
-// reviewRetryHref builds a focus-drill URL for one item, using worstDirection so the retry
-// hits the learner's weakest axis. Legacy rows with an empty direction fall back to defaults.
 func (h *Handler) reviewRetryHref(kind study.ItemKind, itemKey, worstDirection string, typed bool) string {
 	d, ok := h.drills[kind]
 	if !ok {

@@ -21,7 +21,6 @@ func newProvider(t *testing.T, server *oidctest.Provider, secret string) *oidc.P
 	return p
 }
 
-// approve starts a sign-in and returns the code the provider answers with.
 func approve(t *testing.T, server *oidctest.Provider, p *oidc.Provider, a oidc.Attempt) string {
 	t.Helper()
 	authURL, err := p.AuthURL(t.Context(), a)

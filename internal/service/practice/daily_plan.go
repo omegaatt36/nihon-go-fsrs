@@ -8,7 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// DailyPlan returns the learner's plan; ok=false without a repository.
 func (s *Scheduler) DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, bool, error) {
 	if s == nil || s.repo == nil {
 		return study.DailyPlan{}, false, nil

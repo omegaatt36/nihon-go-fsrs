@@ -1,7 +1,4 @@
 <script lang="ts">
-  // A radio group drawn as tappable segments: one tap per setting instead of a
-  // select's open-scroll-pick, and every option visible at once. Native radios
-  // underneath keep keyboard and screen-reader behaviour for free.
   let {
     legend,
     options,

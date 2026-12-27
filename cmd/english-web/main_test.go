@@ -43,7 +43,6 @@ func TestIrregularPastDrillIsComplete(t *testing.T) {
 	}
 }
 
-// The sample course has two lessons of words, examples and a dialogue.
 func TestSampleCourseImports(t *testing.T) {
 	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
 	if err != nil {

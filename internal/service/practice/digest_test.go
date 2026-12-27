@@ -22,7 +22,6 @@ var (
 	digestKana = []domain.Kana{{Hiragana: "あ", Katakana: "ア"}}
 )
 
-// row is a progress row answered at seen, in state.
 func row(kind study.ItemKind, key, direction string, state fsrs.State, seen time.Time, correct, wrong int) study.Progress {
 	return study.Progress{
 		UserID:     1,

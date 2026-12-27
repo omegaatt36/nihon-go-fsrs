@@ -15,10 +15,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
-// maxMnemonicExamples caps what is kept from the model, whatever it returns.
 const maxMnemonicExamples = 3
 
-// mnemonicSchema makes the model answer in the shape parseMnemonic reads.
 var mnemonicSchema = map[string]any{
 	"type":     "OBJECT",
 	"required": []string{"tip", "examples"},
@@ -48,8 +46,6 @@ func newMnemonicView(m domain.WordMnemonic) *MnemonicView {
 	return &MnemonicView{Tip: m.Tip, Examples: m.Examples}
 }
 
-// wordProgress gathers a word's rows from every drill that practices
-// catalog words, since a miss in any of them shows the learner struggles.
 func (p wordPages) wordProgress(ctx context.Context, userID int64, key string) []study.Progress {
 	var rows []study.Progress
 	for _, kind := range []study.ItemKind{domain.ItemVocab, domain.ItemVerb, domain.ItemAdjective} {
@@ -63,13 +59,10 @@ func (p wordPages) wordProgress(ctx context.Context, userID int64, key string) [
 	return rows
 }
 
-// mnemonicAllowed reports whether the learner may ask the AI about this word:
-// AI is open to them and the word is one of their weak cards.
 func (p wordPages) mnemonicAllowed(ctx context.Context, userID int64, key, mark string) bool {
 	return p.AIAvailable(ctx, userID, domain.AIMnemonic) && domain.WeakWord(mark, p.wordProgress(ctx, userID, key))
 }
 
-// savedMnemonic loads the aid the learner asked for earlier, if any.
 func (p wordPages) savedMnemonic(r *http.Request, userID int64, key string) *MnemonicView {
 	if p.mnemonics == nil {
 		return nil
@@ -85,8 +78,7 @@ func (p wordPages) savedMnemonic(r *http.Request, userID int64, key string) *Mne
 	return newMnemonicView(m)
 }
 
-// mnemonicPrompt sends only catalog fields; the browser names the word by its
-// key and never supplies text for the model.
+// why: only catalog fields may reach the model; the browser names the word by key and must never supply prompt text
 func mnemonicPrompt(w domain.Word) string {
 	prompt, _ := json.Marshal(struct {
 		Kanji   string
@@ -127,8 +119,6 @@ func parseMnemonic(answer string, now time.Time) (domain.WordMnemonic, error) {
 	return m, nil
 }
 
-// writeMnemonic writes a new memory aid for one of the learner's weak
-// words and keeps it, replacing any earlier one.
 func (p wordPages) writeMnemonic(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !p.AIAvailable(r.Context(), userID, domain.AIMnemonic) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI memory aids require Gemini to be configured and an allowlisted account.", "AI 記憶法需要設定 Gemini，並以允許的帳號登入。"))

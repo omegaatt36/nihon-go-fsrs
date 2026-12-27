@@ -25,57 +25,36 @@ const (
 	authMethodPrivateKeyJWT = "private_key_jwt"
 	clientAssertionType     = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 
-	// assertionClockSkew tolerates clocks that disagree a little.
-	assertionClockSkew = time.Minute
-	// assertionMaxLifetime bounds how far ahead an assertion may expire, and
-	// so how long its jti has to be remembered.
+	assertionClockSkew   = time.Minute
 	assertionMaxLifetime = time.Hour
-	// assertionReplayLimit bounds the remembered jti values; real clients
-	// sign one assertion per token request.
 	assertionReplayLimit = 10000
 	assertionMaxJTI      = 256
-	// jwksRefetchAfter keeps an unknown kid from refetching the key set on
-	// every request, while still picking up a rotated key quickly.
-	jwksRefetchAfter = time.Minute
-	jwksMaxKeys      = 20
-	rsaMinBits       = 2048
+	jwksRefetchAfter     = time.Minute
+	jwksMaxKeys          = 20
+	rsaMinBits           = 2048
 )
 
-// supportedAuthMethods are the token endpoint authentication methods this
-// server accepts, in the order its metadata lists them.
 var supportedAuthMethods = []string{authMethodNone, authMethodPrivateKeyJWT}
 
-// supportedAssertionAlgs are the client assertion signatures this server
-// checks with the standard library.
 var supportedAssertionAlgs = []string{"ES256", "PS256", "RS256"}
 
 var (
-	// errClientAuth means the token request's client authentication failed.
 	errClientAuth = errors.New("client authentication failed")
-	// errReplayFull means too many assertions are being remembered to take
-	// another.
 	errReplayFull = errors.New("too many client assertions in flight")
 )
 
-// clientKeySet describes where a private_key_jwt client's public keys are:
-// a JWKS URL on the client's own host, or keys inline in its metadata.
 type clientKeySet struct {
 	URI    string
 	Inline []publicJWK
-	// Alg is the one signature algorithm the client declared, if it did.
-	Alg string
+	Alg    string
 }
 
-// publicJWK is one usable signing key from a JSON Web Key Set.
 type publicJWK struct {
 	ID  string
 	Alg string
 	Key crypto.PublicKey
 }
 
-// clientAuthMethods turns a client's declared methods into the ones this
-// server accepts. The plural list says what the client can use and the
-// singular field what it prefers; a client that declares neither is public.
 func clientAuthMethods(preferred string, declared []string) []string {
 	all := slices.Clone(declared)
 	if preferred != "" {
@@ -93,9 +72,6 @@ func clientAuthMethods(preferred string, declared []string) []string {
 	return methods
 }
 
-// parseClientKeySet checks the keys of a private_key_jwt client. A JWKS URL
-// must be HTTPS on the client ID's own host, so the host list that guards
-// metadata fetches guards key fetches too.
 func parseClientKeySet(host, jwksURI string, inline json.RawMessage, alg string) (clientKeySet, error) {
 	if alg != "" && !slices.Contains(supportedAssertionAlgs, alg) {
 		return clientKeySet{}, fmt.Errorf("signing algorithm %q is not supported", alg)
@@ -121,8 +97,6 @@ func parseClientKeySet(host, jwksURI string, inline json.RawMessage, alg string)
 	}
 }
 
-// parseJWKS reads the signing keys of a JSON Web Key Set (RFC 7517). Keys
-// this server cannot use, such as encryption keys, are skipped.
 func parseJWKS(body []byte) ([]publicJWK, error) {
 	var set struct {
 		Keys []struct {
@@ -183,8 +157,6 @@ func parseJWKS(body []byte) ([]publicJWK, error) {
 	return keys, nil
 }
 
-// clientAssertion is a parsed private_key_jwt assertion (RFC 7523) whose
-// signature has not been checked yet.
 type clientAssertion struct {
 	alg, kid  string
 	signed    []byte
@@ -243,7 +215,6 @@ func decodeJWTPart(part string, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-// audiences reads aud, which RFC 7519 allows as a string or a list.
 func (c assertionClaims) audiences() []string {
 	var one string
 	if err := json.Unmarshal(c.Audience, &one); err == nil {
@@ -254,9 +225,6 @@ func (c assertionClaims) audiences() []string {
 	return many
 }
 
-// checkClaims applies RFC 7523 section 3: the client is both issuer and
-// subject, the assertion is meant for this server, it is current, and it
-// carries a jti to stop replays.
 func (a clientAssertion) checkClaims(clientID string, audiences []string, now time.Time) error {
 	c := a.claims
 	if c.Issuer != clientID || c.Subject != clientID {
@@ -287,8 +255,6 @@ func (a clientAssertion) checkClaims(clientID string, audiences []string, now ti
 	return nil
 }
 
-// unixTime reads a NumericDate claim. Values outside year 0 to a few
-// thousand years ahead are clamped, which every check then refuses.
 func unixTime(seconds float64) time.Time {
 	const maxSeconds = 1 << 36
 	switch {
@@ -300,8 +266,6 @@ func unixTime(seconds float64) time.Time {
 	return time.Unix(int64(seconds), 0)
 }
 
-// verify checks the signature with one of keys: the key with the
-// assertion's kid, or any key when the assertion names none.
 func (a clientAssertion) verify(keys []publicJWK) bool {
 	for _, k := range keys {
 		if a.kid != "" && k.ID != a.kid || k.Alg != "" && k.Alg != a.alg {
@@ -325,8 +289,6 @@ func verifySignature(alg string, key crypto.PublicKey, signed, signature []byte)
 			return rsa.VerifyPSS(pub, crypto.SHA256, digest[:], signature, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash}) == nil
 		}
 	case *ecdsa.PublicKey:
-		// JWS carries an ECDSA signature as r and s, 32 bytes each
-		// (RFC 7518, section 3.4).
 		if alg != "ES256" || len(signature) != 64 {
 			return false
 		}
@@ -337,8 +299,6 @@ func verifySignature(alg string, key crypto.PublicKey, signed, signature []byte)
 	return false
 }
 
-// assertionReplay remembers each assertion's jti until it expires, so a
-// captured assertion cannot be sent again.
 type assertionReplay struct {
 	mu   sync.Mutex
 	seen map[string]time.Time
@@ -348,7 +308,6 @@ func newAssertionReplay() *assertionReplay {
 	return &assertionReplay{seen: map[string]time.Time{}}
 }
 
-// remember records the jti and reports whether it is new.
 func (r *assertionReplay) remember(clientID, jti string, expiresAt, now time.Time) (bool, error) {
 	key := clientID + "\x00" + jti
 	r.mu.Lock()
@@ -370,10 +329,6 @@ func (r *assertionReplay) remember(clientID, jti string, expiresAt, now time.Tim
 	return true, nil
 }
 
-// authenticateClient checks the client authentication of a token or
-// revocation request and returns the client's ID. A request with a
-// client_assertion is checked as private_key_jwt; one without is a public
-// client, which its metadata must allow.
 func (o *oauthServer) authenticateClient(ctx context.Context, form url.Values, now time.Time) (string, error) {
 	assertionTypeValue, rawAssertion := form.Get("client_assertion_type"), form.Get("client_assertion")
 	if assertionTypeValue == "" && rawAssertion == "" {
@@ -419,7 +374,6 @@ func (o *oauthServer) authenticateClient(ctx context.Context, form url.Values, n
 		return "", fmt.Errorf("%w: %w", errClientAuth, err)
 	}
 	if !assertion.verify(keys) {
-		// The client may have rotated its key since the set was cached.
 		if keys, err = o.clients.keys(ctx, client.Keys, now, true); err != nil || !assertion.verify(keys) {
 			return "", fmt.Errorf("%w: signature does not verify", errClientAuth)
 		}
@@ -434,8 +388,6 @@ func (o *oauthServer) authenticateClient(ctx context.Context, form url.Values, n
 	return clientID, nil
 }
 
-// assertionAudiences are the aud values a client assertion may carry: the
-// token endpoint, as RFC 7523 suggests, or the issuer identifier.
 func (o *oauthServer) assertionAudiences() []string {
 	return []string{o.issuer + oauthTokenPath, o.issuer, o.issuer + "/"}
 }
@@ -445,10 +397,6 @@ type cachedKeys struct {
 	fetchedAt time.Time
 }
 
-// keys returns the client's signing keys. A fetched set is cached like the
-// metadata document, including the stale copy used while a refetch fails;
-// refresh refetches it once the cached copy is a minute old, for a client
-// that has just rotated its key.
 func (r *clientResolver) keys(ctx context.Context, set clientKeySet, now time.Time, refresh bool) ([]publicJWK, error) {
 	if set.URI == "" {
 		return set.Inline, nil

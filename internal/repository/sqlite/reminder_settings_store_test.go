@@ -8,9 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// TestReminderSettingsStoreRoundtrip drives the adapter through the real SQLite
-// store: an absent row reads as the disabled defaults, and a saved row
-// roundtrips intact through a fresh store handle (restart semantics).
 func TestReminderSettingsStoreRoundtrip(t *testing.T) {
 	local := time.Local
 	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")

@@ -7,7 +7,6 @@
   let { data }: { data: OnyomiRulesData } = $props();
 
   const rules = $derived(data.Rules ?? []);
-  // Each question of a rule asks another kanji.
   const practiceRound = 3;
   function practise(rule: string) {
     return app.start(`/ui/quiz?kind=onyomi&focus=${encodeURIComponent(rule)}`, 'push', practiceRound);

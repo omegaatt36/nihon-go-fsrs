@@ -6,7 +6,6 @@
 
   let { recap }: { recap: WeeklyRecap } = $props();
 
-  // A share of a handful of reviews says more about luck than about memory.
   const minReviews = 10;
   const week = $derived(recap.Week);
   const recallPct = $derived(week.Reviews ? Math.round((week.Recalled / week.Reviews) * 100) : 0);

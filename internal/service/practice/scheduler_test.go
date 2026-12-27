@@ -28,36 +28,32 @@ type stubProgressRepository struct {
 	getOK     bool
 	getErr    error
 	upsertErr error
-	upserted  []study.Progress // records every Upsert call, in order
+	upserted  []study.Progress
 
 	dueAcross       []study.Progress
 	dueAcrossErr    error
-	dueAcrossLimits []int // records the limit argument of every DueAcrossKinds call
+	dueAcrossLimits []int
 
 	learnedIn    map[string]struct{}
 	learnedInErr error
 
 	touched      []study.Progress
 	touchedErr   error
-	touchedSince []time.Time // records the cutoff of every TouchedSince call
+	touchedSince []time.Time
 
 	answers    []study.AnswerRecord
 	answersErr error
 
-	activityDays []activityDayCall // records every RecordActivityDay call, in order
+	activityDays []activityDayCall
 	activityErr  error
 
-	marks    map[string]string
-	marksErr error
-	// marksCalls counts every MarksFor call, so tests can pin the fetch-once
-	// contract of NextDueWhere/VocabFilter.
+	marks      map[string]string
+	marksErr   error
 	marksCalls int
 
-	introduced map[string]struct{}
-	plan       study.DailyPlan
-	// noSlots makes IntroduceItem refuse every unmet item, as a spent daily plan does.
-	noSlots bool
-	// introducedCalls records every key IntroduceItem admitted.
+	introduced      map[string]struct{}
+	plan            study.DailyPlan
+	noSlots         bool
 	introducedCalls []string
 }
 
@@ -130,17 +126,14 @@ func (s *stubProgressRepository) RecordActivityDay(_ context.Context, userID int
 	return s.activityErr
 }
 
-// Unused here, but required to satisfy ProgressRepository.
 func (s *stubProgressRepository) Streak(context.Context, int64, time.Time) (int, error) {
 	return 0, nil
 }
 
-// Unused here, but required to satisfy ProgressRepository.
 func (s *stubProgressRepository) Forecast(context.Context, int64, time.Time, int) ([]study.ForecastDay, error) {
 	return nil, nil
 }
 
-// Unused here, but required to satisfy ProgressRepository.
 func (s *stubProgressRepository) RecallReport(context.Context, int64, time.Time) (study.RecallReport, error) {
 	return study.RecallReport{}, nil
 }
@@ -318,8 +311,6 @@ func TestRecordAnswerUpsertError(t *testing.T) {
 	}
 }
 
-// Listening answers must land on the listening direction's own progress row,
-// sharing no bucket with the other three vocab directions.
 func TestRecordAnswerVocabListeningUsesOwnDirection(t *testing.T) {
 	repo := &stubProgressRepository{getOK: false}
 	s := NewScheduler(repo)
@@ -343,7 +334,6 @@ func TestRecordAnswerVocabListeningUsesOwnDirection(t *testing.T) {
 	}
 }
 
-// A correct listening answer advances the memory state at the persistence layer.
 func TestRecordAnswerVocabListeningAdvances(t *testing.T) {
 	repo := &stubProgressRepository{getOK: false}
 	s := NewScheduler(repo)
@@ -357,8 +347,6 @@ func TestRecordAnswerVocabListeningAdvances(t *testing.T) {
 	}
 }
 
-// An answer must mark the learner active on the answer time's local
-// calendar day, addressed to the same user whose progress is upserted.
 func TestRecordAnswerRecordsActivityDay(t *testing.T) {
 	repo := &stubProgressRepository{getOK: false}
 	s := NewScheduler(repo)
@@ -379,8 +367,6 @@ func TestRecordAnswerRecordsActivityDay(t *testing.T) {
 	}
 }
 
-// Best-effort: a RecordActivityDay failure must not fail the answer nor
-// skip the progress upsert that carries the scoring.
 func TestRecordAnswerActivityDayErrorDoesNotFailAnswer(t *testing.T) {
 	repo := &stubProgressRepository{getOK: false, activityErr: errors.New("boom")}
 	s := NewScheduler(repo)
@@ -402,7 +388,7 @@ func TestNextKeyEmptyPoolReturnsEmptyWithoutPanic(t *testing.T) {
 }
 
 func TestNextKeyNilSchedulerFallsBackToRandom(t *testing.T) {
-	var s *Scheduler // deliberately nil (no DB configured)
+	var s *Scheduler
 	keys := []string{"a", "b", "c"}
 	got := nextKey(t, s, domain.ItemKana, "forward", keys, time.Now())
 	if !slices.Contains(keys, got) {
@@ -419,9 +405,6 @@ func TestNextKeyNilRepoFallsBackToRandom(t *testing.T) {
 	}
 }
 
-// A learner who already practices hundreds of words must not get a listening
-// card for every one of them on the first day: met words start in that
-// direction only ten a day, then new words need a daily-plan slot again.
 func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 	taipei, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
@@ -457,8 +440,6 @@ func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 	}
 }
 
-// Over the real table a beginner meets every seion before any dakuon, yoon or
-// loanword sound, in the order the kana chart teaches them.
 func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	pool := NewQuiz(domain.All).PoolKeys(domain.SetAll)
@@ -471,8 +452,6 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 			t.Fatalf("NextKey stopped after %d kana", len(got))
 		}
 		got = append(got, key)
-		// Answered kana leave the new bucket; the stub's seen set stays empty so
-		// that only new kana can come up.
 		pool = slices.DeleteFunc(pool, func(k string) bool { return k == key })
 	}
 	var want []string
@@ -492,8 +471,6 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	}
 }
 
-// A spent daily plan must never let an unseen item through any bucket: the
-// learner gets seen items, and nothing at all when none were seen.
 func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	tests := []struct {
@@ -517,7 +494,6 @@ func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 	}
 }
 
-// nextKey asks s for a key and fails the test when it cannot choose.
 func nextKey(t *testing.T, s *Scheduler, kind study.ItemKind, direction string, keys []string, now time.Time) string {
 	t.Helper()
 	key, err := s.NextKey(t.Context(), 1, kind, direction, keys, now)
@@ -535,8 +511,6 @@ func TestNextKeyReturnsReadErrors(t *testing.T) {
 	}
 }
 
-// The three key groups are disjoint, so each observed draw proves exactly one
-// bucket fired. The fixed seed keeps the 1000 draws deterministic.
 func TestNextKeyAllBranchesReachable(t *testing.T) {
 	repo := &stubProgressRepository{
 		due:  []study.Progress{{ItemKey: "due1"}},
@@ -569,8 +543,6 @@ func TestNextKeyAllBranchesReachable(t *testing.T) {
 	}
 }
 
-// NextDue must trust DueAcrossKinds' ordering and build from due[0], proving
-// selection genuinely spans drills instead of one kind.
 func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -594,8 +566,6 @@ func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 	}
 }
 
-// Skipping unresolvable heads only works when NextDue receives the rows behind
-// the head, so the old limit=1 contract would silently break the skip.
 func TestNextDueRequestsABoundedScan(t *testing.T) {
 	repo := &stubProgressRepository{
 		dueAcross: []study.Progress{{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}},
@@ -610,8 +580,6 @@ func TestNextDueRequestsABoundedScan(t *testing.T) {
 	}
 }
 
-// A stale key left by a data change must be skipped for the next resolvable
-// row, never looped on or replaced by a random pick.
 func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -636,8 +604,6 @@ func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 	}
 }
 
-// If no scanned row resolves, NextDueWhere reports nothing due instead of
-// looping.
 func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -669,7 +635,7 @@ func TestNextDuePropagatesQueueReadFailure(t *testing.T) {
 }
 
 func TestNextDueNilSchedulerReportsNothingDue(t *testing.T) {
-	var s *Scheduler // deliberately nil (no DB configured)
+	var s *Scheduler
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
@@ -682,10 +648,8 @@ func TestNextDueNilRepoReportsNothingDue(t *testing.T) {
 	}
 }
 
-// Nil-safety convention: a missing database degrades to no figures (nil map,
-// no error), never an error page or misleading all-zeros.
 func TestDueCountsNilSchedulerReturnsNilNoError(t *testing.T) {
-	var s *Scheduler // deliberately nil (no DB configured)
+	var s *Scheduler
 	got, err := s.DueCounts(context.Background(), 1, time.Now(), nil)
 	if err != nil || got != nil {
 		t.Errorf("DueCounts(nil scheduler) = (%v, %v), want (nil, nil)", got, err)
@@ -700,10 +664,8 @@ func TestDueCountsNilRepoReturnsNilNoError(t *testing.T) {
 	}
 }
 
-// Nil-safety convention for the forecast: a missing database degrades to
-// no chart data (nil slice, no error), never an error page.
 func TestForecastNilSchedulerReturnsNilNoError(t *testing.T) {
-	var s *Scheduler // deliberately nil (no DB configured)
+	var s *Scheduler
 	got, err := s.Forecast(context.Background(), 1, time.Now(), 7, nil)
 	if err != nil || got != nil {
 		t.Errorf("Forecast(nil scheduler) = (%v, %v), want (nil, nil)", got, err)
@@ -718,8 +680,6 @@ func TestForecastNilRepoReturnsNilNoError(t *testing.T) {
 	}
 }
 
-// A known-marked vocab key must vanish from every NextKey bucket: due, new,
-// and random. 500 seeded draws give each bucket many chances to slip up.
 func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -737,7 +697,6 @@ func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
 	}
 }
 
-// When every vocab key is known-marked there is nothing left to pick.
 func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{marks: map[string]string{"a": domain.MarkKnown, "b": domain.MarkKnown}}
@@ -748,7 +707,6 @@ func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
 	}
 }
 
-// Known exclusion is vocab-only: the same mark on a kana key never removes it.
 func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{marks: map[string]string{"あ": domain.MarkKnown}}
@@ -759,8 +717,6 @@ func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 	}
 }
 
-// Weak items must be picked more often than unmarked due peers:
-// SelectionWeight gives the weak key weight 4 against the peer's 1.
 func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
 	repo := &stubProgressRepository{
 		due: []study.Progress{
@@ -788,8 +744,6 @@ func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
 	}
 }
 
-// 今日の復習: a vocab row marked known after the queue was built is skipped,
-// the next resolvable row surfaces instead (on the mixed queue).
 func TestNextDueExcludesKnownVocabRow(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -814,8 +768,6 @@ func TestNextDueExcludesKnownVocabRow(t *testing.T) {
 	}
 }
 
-// Weak marks do not reorder the queue: a weak vocab row was reset to
-// due-immediately when marked, so it surfaces at the head like any overdue row.
 func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -840,8 +792,6 @@ func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
 	}
 }
 
-// Marks are per-kind semantics, not per-key: a kana row whose key happens to
-// carry a mark is never skipped from the mixed queue.
 func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -861,8 +811,6 @@ func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
 	}
 }
 
-// Marking is independent of progress, so answering an already-marked word
-// must still record and advance normally.
 func TestRecordAnswerMarkedVocabStillRecords(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{getOK: false, marks: map[string]string{"水\tみず": domain.MarkKnown}}
@@ -879,7 +827,6 @@ func TestRecordAnswerMarkedVocabStillRecords(t *testing.T) {
 	}
 }
 
-// A marks lookup failure must degrade to an unfiltered pool, never block practice.
 func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	repo := &stubProgressRepository{
@@ -905,9 +852,6 @@ func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
 	}
 }
 
-// NextDueWhere must fetch marks exactly once per call: the old marks==nil
-// sentinel re-fetched for every row when MarksFor legitimately returned
-// nil,nil or errored.
 func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for name, repo := range map[string]*stubProgressRepository{
@@ -933,8 +877,6 @@ func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 	}
 }
 
-// VocabFilter drops known-marked words and keeps everything else, mirroring
-// NextKey's marks rule.
 func TestVocabFilterDropsKnownKeepsWeakAndUnmarked(t *testing.T) {
 	repo := &stubProgressRepository{marks: map[string]string{
 		"水\tみず": domain.MarkKnown,
@@ -957,7 +899,6 @@ func TestVocabFilterDropsKnownKeepsWeakAndUnmarked(t *testing.T) {
 	}
 }
 
-// No database configured: no filter, the caller behaves as before.
 func TestVocabFilterNilSchedulerAndNilRepoReturnNil(t *testing.T) {
 	var s *Scheduler
 	if got := s.VocabFilter(context.Background(), 1); got != nil {
@@ -968,7 +909,6 @@ func TestVocabFilterNilSchedulerAndNilRepoReturnNil(t *testing.T) {
 	}
 }
 
-// A marks lookup failure degrades to an unfiltered pool, like NextKey.
 func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
 	repo := &stubProgressRepository{marksErr: errors.New("boom")}
 	s := NewScheduler(repo)
@@ -986,7 +926,6 @@ func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
 	}
 }
 
-// Marks are fetched once per VocabFilter call, not once per word.
 func TestVocabFilterFetchesMarksOnce(t *testing.T) {
 	repo := &stubProgressRepository{}
 	s := NewScheduler(repo)
@@ -997,8 +936,6 @@ func TestVocabFilterFetchesMarksOnce(t *testing.T) {
 	}
 }
 
-// The shadow rating travels in the attempt's Picked field; a correct flag
-// alone cannot tell "hard" from "good".
 func TestRecordAnswerShadowUsesSelfRating(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	due := map[string]time.Time{}

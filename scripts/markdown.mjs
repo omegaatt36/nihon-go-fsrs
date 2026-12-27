@@ -1,10 +1,6 @@
-// Turns the Markdown that docs/ uses into HTML: headings, paragraphs, flat
-// lists, tables, fenced code, links, code spans, bold and italics. It throws on
-// anything else, and where GitHub would show the page differently, so the
-// website and GitHub never disagree about a page.
 
+// why: page templates fill {{…}} placeholders, so document text must never be able to look like one
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-  // The page templates fill in {{…}}; text from a document must not look like one.
   .replaceAll('{{', '&#123;&#123;');
 
 const han = '[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}，。、；：？！「」（）]';
@@ -12,7 +8,6 @@ const brokenSentence = new RegExp(`${han}\\n${han}`, 'u');
 const punctuation = /[\p{P}\p{S}]/u;
 const listItem = /^(?:(-)|(\d+)\.) (.+)$/;
 
-// The anchor GitHub gives a heading, before it numbers repeated ones.
 export const slug = text => text.replace(/`|\*/g, '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '').replaceAll(' ', '-');
 
 function cells(line) {
@@ -20,7 +15,6 @@ function cells(line) {
   return line.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(cell => cell.trim());
 }
 
-// Splits a document into blocks. Text inside them is still Markdown.
 export function parse(markdown) {
   const lines = markdown.replace(/\n+$/, '').split('\n');
   const blocks = [];
@@ -77,8 +71,6 @@ export function parse(markdown) {
   return blocks;
 }
 
-// GitHub leaves the asterisks in the text when emphasis ends in punctuation and
-// a letter follows, which Chinese runs into often: **「好」**的.
 function checkEmphasis(source, start, end, mark) {
   const [before, first, last, after] = [source[start - 1], source[start + mark.length], source[end - mark.length - 1], source[end]];
   const open = !before || /\s/.test(before) || punctuation.test(before);
@@ -90,7 +82,6 @@ function checkEmphasis(source, start, end, mark) {
 
 const span = /(`+)([^`]+)\1|<(https?:\/\/[^\s>]+)>|\[((?:[^\][`]|`[^`]*`)+)\]\(([^()\s]+)\)|\*\*(.+?)\*\*|\*([^*]+)\*/gs;
 
-// The words of a text, without the Markdown around them.
 export const words = source => source.replace(span, (_, ticks, code, auto, label, url, bold, italic) => code ?? auto ?? words(label ?? bold ?? italic));
 
 export function inline(source, link) {
@@ -118,9 +109,6 @@ export function inline(source, link) {
   return html;
 }
 
-// Renders blocks. `ids` gives each heading its id, `link` turns a link's target
-// into an address, `picture` gives a picture's address and size in CSS pixels, and
-// `copy` returns what follows a code block with that id.
 export function render(blocks, { ids, link, picture, copy }) {
   const say = text => inline(text, link);
   let codes = 0;

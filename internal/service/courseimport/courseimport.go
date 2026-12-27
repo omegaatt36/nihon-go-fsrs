@@ -1,6 +1,3 @@
-// Package courseimport loads textbook course files from a directory into one
-// learner's courses, so a deployment can keep its own textbooks without
-// uploading them through the UI.
 package courseimport
 
 import (
@@ -16,31 +13,19 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Result counts what one ImportDir run stored. Failed lists the files that
-// could not be read, parsed or saved, with the reason.
 type Result struct {
 	Files   int
 	Lessons int
 	Words   int
 	Matched int
-	// Own counts the words drilled from the textbook's own reading and meaning.
-	Own    int
-	Failed []string
+	Own     int
+	Failed  []string
 }
 
-// ImportDir imports every .json, .csv and .tsv file under dir for userID, in
-// lexical path order. Each file goes through the same parser and matching as
-// an upload: a whole-book file replaces that book's lessons, a lesson file or
-// table replaces only its lessons. The lesson the learner reached is kept, and
-// progress lives on the drilled words' keys, so running it at every start is
-// safe.
-// A bad file is skipped and reported; only an unreadable dir is an error.
 func ImportDir(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string) (Result, error) {
 	return ImportDirFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
 }
 
-// ImportDirFor is ImportDir for a language whose course checks are rules, as
-// course.Parse takes them.
 func ImportDirFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) (Result, error) {
 	return importFS(ctx, store, catalog, userID, os.DirFS(dir), rules)
 }
@@ -101,8 +86,6 @@ func importFile(ctx context.Context, store course.Store, catalog *domain.Catalog
 	return nil
 }
 
-// AtStartup runs ImportDir when dir is set and logs the outcome. A missing user
-// or a failed import is logged and never stops the app.
 func AtStartup(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string) {
 	if userID <= 0 {
 		if strings.TrimSpace(dir) == "" {
@@ -114,8 +97,6 @@ func AtStartup(ctx context.Context, store course.Store, catalog *domain.Catalog,
 	AtStartupFor(ctx, store, catalog, userID, dir, domain.JapaneseLessonRules)
 }
 
-// AtStartupFor imports for an account resolved by the caller. The English
-// development account can have ID zero, unlike a Telegram account.
 func AtStartupFor(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64, dir string, rules course.LessonRules) {
 	if strings.TrimSpace(dir) == "" || userID < 0 {
 		return

@@ -16,7 +16,6 @@
     corrected?: string;
     correctedTranslation?: string;
     feedback?: string;
-    /** The saved correction's id, once the learner added it to the sentence drill. */
     savedId?: number;
     saving?: boolean;
   }
@@ -35,7 +34,6 @@
   let loading = $state(false);
   let error = $state('');
   let showTranslation = $state(true);
-  /** The target words the learner has used so far in the weak words scene. */
   let used = $state<string[]>([]);
   const targets = $derived(scene === WEAK_SCENE ? data.WeakWords ?? [] : []);
   let course = $state(0);
@@ -47,7 +45,6 @@
   onDestroy(() => { disposed = true; });
 
   const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
-  // A link from a lesson's dialogue opens the scene that replays it, and one from a summary the weak words scene.
   let started = false;
   $effect(() => {
     if (started) return;

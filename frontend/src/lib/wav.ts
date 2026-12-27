@@ -1,9 +1,6 @@
-/** Sample rate the pronunciation recorder captures at and the server accepts. */
 export const SPEAK_RATE = 16000;
-/** Longest recording the server accepts, in seconds. */
 export const SPEAK_MAX_SECONDS = 10;
 
-/** Wraps 16-bit mono PCM chunks in a canonical 44-byte WAV header. */
 export function encodeWav(chunks: Int16Array[], rate = SPEAK_RATE): Uint8Array {
   const samples = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   const out = new Uint8Array(44 + samples * 2);
@@ -28,7 +25,6 @@ export function encodeWav(chunks: Int16Array[], rate = SPEAK_RATE): Uint8Array {
   return out;
 }
 
-/** Keeps at most `max` samples, dropping whatever arrives after the limit. */
 export function trimChunks(chunks: Int16Array[], max = SPEAK_RATE * SPEAK_MAX_SECONDS): Int16Array[] {
   const out: Int16Array[] = [];
   let left = max;

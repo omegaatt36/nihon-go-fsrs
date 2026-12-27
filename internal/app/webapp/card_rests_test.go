@@ -9,7 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// missFor answers item wrong once a day for days days, the last one now.
 func missFor(t *testing.T, h *Handler, userID int64, item study.DueItem, days int, now time.Time) {
 	t.Helper()
 	for d := days - 1; d >= 0; d-- {
@@ -51,7 +50,6 @@ func TestACardMissedForDaysRestsUntilCalledBack(t *testing.T) {
 	if view.PracticeCount != 2 {
 		t.Errorf("notebook round = %d items, want the resting word left out", view.PracticeCount)
 	}
-	// A right answer in practice the learner chose leaves the rest as it is.
 	if err := h.scheduler.RecordAnswer(t.Context(), userID, stuck.Kind, stuck.Direction, stuck.ItemKey, true, study.InputChoice, now); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +69,6 @@ func TestACardMissedForDaysRestsUntilCalledBack(t *testing.T) {
 	if got := due(); got != 3 {
 		t.Errorf("due = %d, want the word back in the queue", got)
 	}
-	// The old misses are spent: one more does not send it straight back.
 	missFor(t, h, userID, stuck, 1, now.Add(time.Minute))
 	if cards, err := h.scheduler.RestingCards(t.Context(), userID, now.Add(time.Minute)); err != nil || len(cards) != 0 {
 		t.Errorf("resting after one more miss = %+v, %v; want none", cards, err)

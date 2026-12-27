@@ -12,43 +12,27 @@ import (
 )
 
 const (
-	// weeksShown is how many weeks the stats page lists, this one included.
-	weeksShown = 8
-	// recapDays is how many days into a week Home shows the last week's recap.
-	recapDays = 3
-	// comebackGap is the shortest wait before a right answer counts as a
-	// word recalled again rather than one just practised.
-	comebackGap = 3 * 24 * time.Hour
-	// comebackLookback is how far before a week a miss may be for that week's
-	// right answer to count as a comeback.
+	weeksShown       = 8
+	recapDays        = 3
+	comebackGap      = 3 * 24 * time.Hour
 	comebackLookback = 60 * 24 * time.Hour
 )
 
-// weekView is one Monday-to-Sunday week of practice.
 type weekView struct {
-	// Start is the week's Monday, YYYY-MM-DD.
-	Start string
-	// Days counts the days practised.
-	Days int
-	// Met counts items answered for the first time.
-	Met int
-	// Learned counts words mastered that week that are still mastered now.
-	Learned int
-	// Reviews counts scheduled reviews, and Recalled the right ones.
+	Start    string
+	Days     int
+	Met      int
+	Learned  int
 	Reviews  int
 	Recalled int
 }
 
-// weeklyRecapView looks back on last week on the home page.
 type weeklyRecapView struct {
-	Week weekView
-	// Milestones are those first reached that week.
+	Week       weekView
 	Milestones []milestoneView
-	// Comeback names a word missed before and recalled that week after a gap.
-	Comeback string `json:",omitempty"`
+	Comeback   string `json:",omitempty"`
 }
 
-// summarizeWeeks counts each week that starts on one of mondays.
 func summarizeWeeks(mondays []time.Time, days []string, answers []study.AnswerRecord, learnedAt map[string]time.Time) []weekView {
 	weeks := make([]weekView, len(mondays))
 	active := make(map[string]struct{}, len(days))
@@ -103,10 +87,6 @@ func summarizeWeeks(mondays []time.Time, days []string, answers []study.AnswerRe
 	return weeks
 }
 
-// comebackWord picks the word that waited longest before a right review in
-// [start, end), among words missed before that review and not missed again
-// after it in the window; empty when there is none. words is the drill that
-// asks them.
 func comebackWord(answers []study.AnswerRecord, words study.ItemKind, start, end time.Time) string {
 	missed := make(map[string]bool)
 	candidate := make(map[string]time.Duration)
@@ -136,7 +116,6 @@ func comebackWord(answers []study.AnswerRecord, words study.ItemKind, start, end
 	return best
 }
 
-// recentWeeks lists the last count weeks, the current one first.
 func (h *Handler) recentWeeks(ctx context.Context, userID int64, now time.Time, count int) ([]weekView, error) {
 	mondays := make([]time.Time, count)
 	for i := range mondays {
@@ -165,8 +144,6 @@ func (h *Handler) weekInputs(ctx context.Context, userID int64) ([]string, map[s
 	return days, learnedAt, nil
 }
 
-// weeklyRecap looks back on last week during the first days of a week; nil
-// on other days and after a week without practice.
 func (h *Handler) weeklyRecap(ctx context.Context, userID int64, now time.Time) *weeklyRecapView {
 	if h.scheduler == nil || domain.DaysIntoWeek(now) >= recapDays {
 		return nil
@@ -194,7 +171,6 @@ func (h *Handler) weeklyRecap(ctx context.Context, userID int64, now time.Time) 
 	return v
 }
 
-// milestonesBetween lists the milestones first reached in [start, end).
 func (h *Handler) milestonesBetween(ctx context.Context, userID int64, start, end time.Time) []milestoneView {
 	if h.milestones == nil {
 		return nil

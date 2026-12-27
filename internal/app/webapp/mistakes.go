@@ -16,27 +16,19 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// mistakesRoundSize is how many items one practice round of the mistakes
-// notebook asks.
 const mistakesRoundSize = 10
 
-// mistakesHref starts a practice round of the mistakes notebook; the first
-// question adds when it started, which the rest of the round keeps.
 func mistakesHref(since time.Time) string {
 	params := url.Values{"kind": {"mistakes"}}
 	setRoundStart(params, since)
 	return "/ui/quiz?" + params.Encode()
 }
 
-// mistakes is what the notebook holds: the corrections the learner saved,
-// newest first, and their most-missed items by drill.
 type mistakes struct {
 	corrections []domain.Correction
 	missed      map[study.ItemKind][]study.Progress
 }
 
-// loadMistakes reads the notebook for the drills in kinds. A failed read
-// leaves its part out and joins the error, so the page can show the rest.
 func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.ItemKind) (mistakes, error) {
 	var failed error
 	m := mistakes{missed: make(map[study.ItemKind][]study.Progress, len(kinds))}
@@ -59,10 +51,6 @@ func (h *Handler) loadMistakes(ctx context.Context, userID int64, kinds []study.
 	return m, failed
 }
 
-// round orders the notebook into a practice round: corrections and missed
-// items take turns, so a round mixes both, and missed items of every drill
-// come most-missed first. Items the learner marked known, or that no drill
-// can ask now, are left out.
 func (m mistakes) round(resolves webpart.AskableFunc, marks map[string]string) ([]practice.DueItem, error) {
 	var missed []study.Progress
 	for _, rows := range m.missed {
@@ -114,8 +102,6 @@ func (m mistakes) round(resolves webpart.AskableFunc, marks map[string]string) (
 	return out, nil
 }
 
-// mistakeRound is the learner's practice round over m. Resting cards stay out,
-// or the round would keep asking the very cards that need the break.
 func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) ([]practice.DueItem, error) {
 	items, err := m.round(h.itemResolver(ctx, userID, nil), h.scheduler.MarksFor(ctx, userID))
 	if err != nil {
@@ -128,9 +114,6 @@ func (h *Handler) mistakeRound(ctx context.Context, userID int64, m mistakes) ([
 	return withoutResting(items, resting), nil
 }
 
-// handleMistakesQuiz serves the next unanswered question of a notebook round.
-// Like a lesson check it keeps no round state: the round is the notebook's
-// order, less what the learner answered since the round started.
 func (h *Handler) handleMistakesQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
 	ctx := r.Context()
 	since := parseRoundStart(r.URL.Query(), time.Now())

@@ -9,7 +9,6 @@ import (
 	"slices"
 )
 
-// emptyObjectSchema accepts only an empty arguments object.
 var emptyObjectSchema = json.RawMessage(`{"type":"object","additionalProperties":false}`)
 
 func (s *Server) dispatch(ctx context.Context, req request) (any, *rpcError) {
@@ -30,8 +29,6 @@ func (s *Server) dispatch(ctx context.Context, req request) (any, *rpcError) {
 	return nil, &rpcError{Code: codeMethodNotFound, Message: "Method not found: " + req.Method}
 }
 
-// complete marks a result of revision Version as final; earlier revisions
-// have no resultType.
 func (s *Server) complete(req request, result map[string]any) map[string]any {
 	if req.modern {
 		result["resultType"] = "complete"
@@ -47,8 +44,6 @@ func (s *Server) capabilities() map[string]any {
 	return map[string]any{"tools": map[string]any{}}
 }
 
-// initialize answers the handshake of revisions before Version. The server
-// keeps no session, so the handshake only settles the version.
 func (s *Server) initialize(req request) (any, *rpcError) {
 	var params struct {
 		ProtocolVersion string `json:"protocolVersion"`
@@ -92,8 +87,6 @@ type toolInfo struct {
 	Annotations map[string]any  `json:"annotations,omitempty"`
 }
 
-// toolList lists the tools the request may use, in the order they were
-// configured, so clients can cache the list.
 func (s *Server) toolList(ctx context.Context) []toolInfo {
 	tools := make([]toolInfo, 0, len(s.cfg.Tools))
 	for _, tool := range s.cfg.Tools {

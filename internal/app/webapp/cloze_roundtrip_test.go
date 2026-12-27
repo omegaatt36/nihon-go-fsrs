@@ -24,7 +24,6 @@ func TestClozeQuizRoundTrip(t *testing.T) {
 	}
 }
 
-// A blank written as the kanji headword also accepts its reading when typed.
 func TestClozeTypedAnswerAcceptsReading(t *testing.T) {
 	cat := testutil.Catalog()
 	var s domain.ClozeSentence

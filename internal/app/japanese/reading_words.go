@@ -16,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// maxLookupRunes bounds one lookup to a long sentence; the reader only sends one sentence at a time.
 const maxLookupRunes = 400
 
 type ReadingWordView struct {
@@ -26,12 +25,8 @@ type ReadingWordView struct {
 	Summary    string
 	Level      domain.JLPTLevel
 	DetailHref string
-	// State says whether the learner can still ask to learn the word next;
-	// empty when their progress cannot be read.
-	State readingWordState `json:",omitempty"`
-	// Count is how often a whole article uses the word; zero in the words of one
-	// sentence.
-	Count int `json:",omitempty"`
+	State      readingWordState `json:",omitempty"`
+	Count      int              `json:",omitempty"`
 }
 
 func newReadingWordView(word domain.Word, surface string, state readingWordState, english bool) ReadingWordView {
@@ -58,9 +53,6 @@ type ReadingWordsView struct {
 	Words []ReadingWordView
 }
 
-// sentenceWords matches a sentence's content words to the word list
-// and the learner's textbooks.
-// It runs the local dictionary only; nothing leaves the server.
 func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, userID int64) {
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
 	if text == "" || utf8.RuneCountInString(text) > maxLookupRunes {
@@ -105,7 +97,6 @@ func wordState(p progress.Words, key string) readingWordState {
 	return readingWordNew
 }
 
-// readingCatalogIndex maps spellings and kana readings to word positions.
 type readingCatalogIndex struct {
 	words      []domain.Word
 	bySpelling map[string][]int
@@ -137,11 +128,7 @@ func (idx *readingCatalogIndex) at(positions []int) []domain.Word {
 	return words
 }
 
-// matches finds the entries for one lemma. A spelling shared by several
-// readings (角: かど, かく, つの; 行く: いく, ゆく) is narrowed by the
-// sentence's own reading when that leaves at least one entry. A word written
-// in kana that several entries share matches none, so it never gets the gloss
-// of a homophone (かく could be 書く, 描く or 欠く); see homophones.
+// why: a kana lemma shared by several entries must match none, or it would silently take a homophone's gloss
 func (idx *readingCatalogIndex) matches(lemma reading.Lemma) []domain.Word {
 	for _, spelling := range []string{lemma.Base, lemma.Surface} {
 		words := idx.at(idx.bySpelling[spelling])
@@ -167,9 +154,6 @@ func (idx *readingCatalogIndex) matches(lemma reading.Lemma) []domain.Word {
 	return nil
 }
 
-// homophones returns the easiest entries a lemma written in kana could be,
-// such as 在る and 有る for ある. A harder one (或る) is left out, since a
-// learner's text rarely means it.
 func (idx *readingCatalogIndex) homophones(lemma reading.Lemma) []domain.Word {
 	if !isKanaOnly(lemma.Base) {
 		return nil
@@ -178,13 +162,10 @@ func (idx *readingCatalogIndex) homophones(lemma reading.Lemma) []domain.Word {
 	if len(words) == 0 {
 		return nil
 	}
-	// N5 is the easiest level, so the greatest name.
 	easiest := slices.MaxFunc(words, func(a, b domain.Word) int { return cmp.Compare(a.Level, b.Level) }).Level
 	return slices.DeleteFunc(words, func(w domain.Word) bool { return w.Level != easiest })
 }
 
-// learnerIndex looks words up in the word list first, then among the words
-// only the learner's textbooks have.
 type learnerIndex []*readingCatalogIndex
 
 func (rd readingPages) learnerIndex(ctx context.Context, userID int64) learnerIndex {
@@ -216,8 +197,6 @@ func (x learnerIndex) first(lemma reading.Lemma, find func(*readingCatalogIndex,
 	return nil
 }
 
-// readingFits compares an entry's reading with the written text's. An
-// inflected word (行き) only shares the stem, so the entry's last kana is dropped.
 func readingFits(kana string, lemma reading.Lemma) bool {
 	if lemma.Surface == lemma.Base {
 		return kana == lemma.Reading

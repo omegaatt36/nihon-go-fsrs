@@ -25,8 +25,6 @@ func TestGenerateEmptyAnswerDiagnostics(t *testing.T) {
 	}
 }
 
-// scriptedGemini answers each request with the next reply and records every
-// request body it served.
 type scriptedGemini struct {
 	bodies []map[string]any
 }
@@ -64,7 +62,6 @@ func (g *scriptedGemini) thinking(i int) any {
 	return config["thinkingConfig"]
 }
 
-// jsonPrompt asks for an answer in JSON.
 var jsonPrompt = Prompt{Text: "question", Schema: map[string]any{"type": "OBJECT"}}
 
 const geminiOK = `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}]}`

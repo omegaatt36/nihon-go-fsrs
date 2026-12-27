@@ -74,8 +74,6 @@ func TestClozeQuizGenerateBasics(t *testing.T) {
 	}
 }
 
-// Core drill-integrity rule: the ◯ placeholder must not leak the blanked
-// headword through Prefix or Suffix.
 func TestClozeQuizPromptNeverContainsAnswer(t *testing.T) {
 	q := NewClozeQuiz(testClozeSentences(), testClozeWords())
 	for range 100 {
@@ -88,8 +86,6 @@ func TestClozeQuizPromptNeverContainsAnswer(t *testing.T) {
 
 func TestClozeQuizSetFilterWidening(t *testing.T) {
 	q := NewClozeQuiz(testClozeSentences(), testClozeWords())
-	// N1 alone holds one sentence: Generate widens to the whole pool rather
-	// than dead-ending.
 	question := q.Generate(domain.SetN1)
 	if len(question.Options) != optionCount {
 		t.Fatalf("widened generate returned %d options", len(question.Options))
@@ -128,8 +124,6 @@ func TestClozeQuizDistractorScriptMatchesBlank(t *testing.T) {
 		if question.Answer != "ひらがな" {
 			t.Fatalf("answer %q, want the kana blank", question.Answer)
 		}
-		// A kanji-spelled distractor next to a kana blank would be eliminable
-		// by script alone, so every distractor must render in kana.
 		for _, opt := range question.Options {
 			if opt == question.Answer {
 				continue

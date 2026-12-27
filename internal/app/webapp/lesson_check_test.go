@@ -27,7 +27,6 @@ const testCheckCourseJSON = `{"book":"小測課本","lessons":[
  {"lesson":2,"title":"第二課","words":[
   {"ja":"本","kana":"ほん","zh":"書","pos":"名詞"}]}]}`
 
-// checkQuestion is the union of the question views a lesson check asks.
 type checkQuestion struct {
 	ItemKey  string
 	Word     domain.Word
@@ -46,7 +45,6 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	course := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {testCheckCourseJSON}})).Data.ID
 	id := strconv.FormatInt(course, 10)
 
-	// An answer before the check starts does not count toward it.
 	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemSentence, domain.SentenceCompose, "私は学生です。", true, study.InputChoice, time.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +78,6 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 			t.Fatalf("NextHref = %q, want the check's start kept", got.Data.NextHref)
 		}
 		href = got.Data.NextHref
-		// The first question is missed; an in-round retry of it does not count.
 		if err := h.scheduler.RecordAnswer(ctx, 0, kind, "", key, i != 0, study.InputChoice, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -128,8 +125,6 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	}
 }
 
-// The drills teach a sentence or a grammar point nobody answered before asking
-// it. A check would give its answer away, so it asks straight off.
 func TestLessonCheckNeverShowsAnItemFirst(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	href := "/ui/api/quiz?kind=checkpoint&course=" + importSampleCourse(t, h) + "&lesson=1"

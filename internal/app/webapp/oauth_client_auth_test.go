@@ -27,14 +27,11 @@ const (
 	testSignedJWKSURI  = "https://chatgpt.com/oauth/jwks.json"
 )
 
-// testSignedClientMetadata is shaped like ChatGPT's client metadata
-// document: it prefers private_key_jwt with RS256 and also allows none.
 var testSignedClientMetadata = `{"client_id":"` + testSignedClientID + `","client_name":"ChatGPT",` +
 	`"redirect_uris":["` + testSignedRedirect + `"],"grant_types":["authorization_code","refresh_token"],` +
 	`"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"],` +
 	`"token_endpoint_auth_signing_alg":"RS256","jwks_uri":"` + testSignedJWKSURI + `"}`
 
-// testKeys are made once; an RSA key takes a moment to generate.
 var testKeys = struct {
 	rsa, rsaOther *rsa.PrivateKey
 	ec            *ecdsa.PrivateKey
@@ -62,7 +59,6 @@ func mustECKey() *ecdsa.PrivateKey {
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-// jwk renders a public key as a JSON Web Key.
 func jwk(kid string, key crypto.PublicKey) map[string]any {
 	switch pub := key.(type) {
 	case *rsa.PublicKey:
@@ -82,7 +78,6 @@ func jwksJSON(t *testing.T, keys ...map[string]any) string {
 	return mustJSON(t, map[string]any{"keys": keys})
 }
 
-// signAssertion signs claims as a client assertion with alg and kid.
 func signAssertion(t *testing.T, alg, kid string, key crypto.Signer, claims map[string]any) string {
 	t.Helper()
 	header := map[string]any{"alg": alg, "typ": "JWT"}
@@ -117,8 +112,6 @@ func signAssertion(t *testing.T, alg, kid string, key crypto.Signer, claims map[
 
 var jtiCounter int
 
-// validAssertionClaims are valid claims for the signed test client, with a
-// fresh jti each call.
 func validAssertionClaims(now time.Time) map[string]any {
 	jtiCounter++
 	return map[string]any{

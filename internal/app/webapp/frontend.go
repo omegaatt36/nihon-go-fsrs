@@ -65,8 +65,6 @@ func serveFrontendAsset(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-	// Go knows this type only where the host's MIME table does, and the
-	// container image has none.
 	if strings.HasSuffix(name, ".webmanifest") {
 		w.Header().Set("Content-Type", "application/manifest+json")
 	}

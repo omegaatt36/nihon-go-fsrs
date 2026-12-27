@@ -43,7 +43,6 @@ func TestGenerateGrammar(t *testing.T) {
 			}
 			seen[o] = true
 		}
-		// それ and あれ both read 那 in Chinese, so neither stands in for the other.
 		if q.Answer == "それ" && slices.Contains(q.Options, "あれ") || q.Answer == "あれ" && slices.Contains(q.Options, "それ") {
 			t.Fatalf("alike forms offered together: %v for %q", q.Options, q.Answer)
 		}

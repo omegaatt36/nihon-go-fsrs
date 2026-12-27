@@ -28,16 +28,12 @@ const (
 	protectedResourcePath  = "/.well-known/oauth-protected-resource"
 	authServerMetadataPath = "/.well-known/oauth-authorization-server"
 
-	// oauthRequestsPerWindow caps sign-in traffic per client address; each
-	// consent page may fetch a client metadata document.
 	oauthRequestsPerWindow = 60
 	oauthRequestWindow     = time.Minute
 	oauthLimiterKeys       = 10000
 	oauthFormLimit         = 16 << 10
 )
 
-// MCPResource checks a deployment's public URL and returns the URL of its MCP
-// endpoint, the resource OAuth tokens are issued for.
 func MCPResource(publicURL string) (string, error) {
 	origin, err := publicOrigin(publicURL)
 	if err != nil {
@@ -46,9 +42,6 @@ func MCPResource(publicURL string) (string, error) {
 	return origin + mcpPath, nil
 }
 
-// publicOrigin returns a deployment's public URL without a trailing slash. It
-// must be HTTPS, or plain HTTP on a loopback host for local testing, and have
-// no path.
 func publicOrigin(publicURL string) (string, error) {
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
@@ -69,20 +62,13 @@ func newFormKey() []byte {
 	return key
 }
 
-// oauthServer lets AI apps sign in to the MCP endpoint on a learner's behalf.
 type oauthServer struct {
 	service *oauth.Service
-	// suggest says the server keeps card suggestions, so an app may ask for
-	// cards:suggest; otherwise that scope is neither offered nor granted.
 	suggest bool
-	// issuer is the deployment's public URL without a trailing slash.
 	issuer  string
 	clients *clientResolver
-	// formKey signs consent forms to the session that saw them; it is new at
-	// every start, so a restart voids consent pages left open.
 	formKey []byte
 	limit   *ratelimit.Limiter
-	// replay remembers the jti of each private_key_jwt assertion.
 	replay  *assertionReplay
 	proxies Proxies
 }
@@ -115,7 +101,6 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 	}, nil
 }
 
-// admit counts a request against the caller's limit.
 func (o *oauthServer) admit(r *http.Request) bool {
 	if o.limit.Allow(o.proxies.limiterKey(r), time.Now()) {
 		return true
@@ -124,7 +109,6 @@ func (o *oauthServer) admit(r *http.Request) bool {
 	return false
 }
 
-// resourceMetadataURL is where the MCP endpoint's 401 points clients.
 func (o *oauthServer) resourceMetadataURL() string {
 	return o.issuer + protectedResourcePath + mcpPath
 }
@@ -142,7 +126,6 @@ func (h *Handler) registerOAuthRoutes(mux router) {
 	mux.HandleFunc("POST "+oauthRevokePath, h.oauth.handleRevoke)
 }
 
-// handleProtectedResource serves RFC 9728 metadata for the MCP endpoint.
 func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Request) {
 	writeMetadata(w, map[string]any{
 		"resource":                 o.service.Resource(),
@@ -153,7 +136,6 @@ func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Req
 	})
 }
 
-// scopes are the scopes the server offers.
 func (o *oauthServer) scopes() []string {
 	if o.suggest {
 		return oauth.Scopes
@@ -161,7 +143,6 @@ func (o *oauthServer) scopes() []string {
 	return []string{domain.ScopeProgressRead}
 }
 
-// handleServerMetadata serves RFC 8414 authorization server metadata.
 func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Request) {
 	writeMetadata(w, map[string]any{
 		"issuer":                                                o.issuer,
@@ -181,8 +162,6 @@ func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Reques
 	})
 }
 
-// writeMetadata answers a discovery request. Browser-based clients read
-// these documents too, so any origin may.
 func writeMetadata(w http.ResponseWriter, doc map[string]any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -190,7 +169,6 @@ func writeMetadata(w http.ResponseWriter, doc map[string]any) {
 	_ = json.NewEncoder(w).Encode(doc)
 }
 
-// authorizeRequest is a validated authorization request.
 type authorizeRequest struct {
 	client      oauthClient
 	redirectURI string
@@ -200,9 +178,7 @@ type authorizeRequest struct {
 	resource    string
 }
 
-// authorizeError is a bad authorization request. Until the client and its
-// redirect URI check out, the learner is told on the page; after that the
-// error goes back to the client, as RFC 6749 section 4.1.2.1 asks.
+// why: RFC 6749 4.1.2.1 — errors go to the client redirect only after client and redirect URI are validated; before that they stay on this page
 type authorizeError struct {
 	redirect    bool
 	code        string
@@ -241,8 +217,6 @@ func (o *oauthServer) parseAuthorize(ctx context.Context, q url.Values, now time
 	return req, nil
 }
 
-// redirect sends the browser back to the client with params, plus the
-// issuer so the client can tell which server answered (RFC 9207).
 func (o *oauthServer) redirect(w http.ResponseWriter, r *http.Request, req authorizeRequest, params url.Values) {
 	u, err := url.Parse(req.redirectURI)
 	if err != nil {
@@ -271,8 +245,6 @@ func (o *oauthServer) refuse(w http.ResponseWriter, r *http.Request, req authori
 	renderOAuthMessage(w, r, http.StatusBadRequest, msg)
 }
 
-// handleOAuthAuthorize shows the consent page, or asks the learner to sign
-// in first.
 func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	o := h.oauth
 	if !o.admit(r) {
@@ -296,7 +268,6 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	renderOAuthConsent(w, r, req, o.formToken(h.readSessionCookie(r), req))
 }
 
-// handleOAuthDecision records the learner's answer on the consent page.
 func (h *Handler) handleOAuthDecision(w http.ResponseWriter, r *http.Request) {
 	o := h.oauth
 	r.Body = http.MaxBytesReader(w, r.Body, oauthFormLimit)
@@ -339,8 +310,6 @@ func (h *Handler) handleOAuthDecision(w http.ResponseWriter, r *http.Request) {
 	o.redirect(w, r, req, url.Values{"code": {code}})
 }
 
-// formToken ties a consent form to the session that saw it and to the exact
-// request, so another site cannot submit consent for the learner.
 func (o *oauthServer) formToken(sessionID string, req authorizeRequest) string {
 	mac := hmac.New(sha256.New, o.formKey)
 	for _, part := range []string{sessionID, req.client.ID, req.redirectURI, req.challenge, req.scope, req.resource, req.state} {
@@ -350,8 +319,6 @@ func (o *oauthServer) formToken(sessionID string, req authorizeRequest) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// handleToken serves the token endpoint. Public clients name themselves
-// with client_id; private_key_jwt clients sign a client assertion.
 func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
@@ -418,10 +385,7 @@ func (o *oauthServer) handleToken(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleRevoke serves RFC 7009 token revocation. Unknown tokens still get
-// 200, so the endpoint does not reveal which tokens exist. Holding a token
-// is enough to revoke it, so a client assertion is checked only when the
-// client sends one.
+// why: RFC 7009 — unknown tokens still get 200 so the endpoint does not reveal which tokens exist
 func (o *oauthServer) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !o.admit(r) {
@@ -448,8 +412,6 @@ func (o *oauthServer) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// authenticate checks a request's client authentication, answering it with
-// an error when that fails.
 func (o *oauthServer) authenticate(w http.ResponseWriter, r *http.Request, form url.Values, now time.Time) (string, bool) {
 	clientID, err := o.authenticateClient(r.Context(), form, now)
 	switch {

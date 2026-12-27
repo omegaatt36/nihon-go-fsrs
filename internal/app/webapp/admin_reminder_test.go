@@ -215,8 +215,6 @@ func TestAdminTriggerFailsOpenWithMessageOnError(t *testing.T) {
 	}
 }
 
-// A user_id query param scopes the trigger to one learner: the cycle path
-// must stay untouched and the outcome box explains a skip.
 func TestAdminTriggerSingleUserSend(t *testing.T) {
 	trig := &triggerStub{sendOut: reminder.SendOutcome{UserID: 7, Reason: reminder.SendReasonAlreadySent}}
 	src := &statusSourceStub{users: []reminder.UserStatus{{UserID: 7, TotalDue: 3}}}

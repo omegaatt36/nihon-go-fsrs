@@ -22,16 +22,11 @@ func newTestHandlerWithDB(t *testing.T) *Handler {
 	return h
 }
 
-// Returns the store so tests can seed rows directly: any answer recorded
-// through the handlers lands at least 10 minutes in the future.
 func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 	t.Helper()
 	return newTestHandlerTeaching(t, nil)
 }
 
-// newTestHandlerTeaching is newTestHandlerWithStore for a deployment that
-// teaches language with the given drills; nil is Japanese, with every drill when
-// none is given.
 func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
@@ -72,7 +67,6 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 	return h, store
 }
 
-// Drives a full round-trip through the real handlers the way the frontend does.
 func answerKana(t *testing.T, h *Handler, wrong bool) {
 	t.Helper()
 	q := decodeEnvelope[japanese.KanaQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?mode=hiragana&direction=forward&set=all", nil)).Data
@@ -96,7 +90,7 @@ func TestStatsReflectsRecordedProgress(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	before := time.Now()
 	answerKana(t, h, false)
-	answerKana(t, h, true) // wrong on purpose (likely a different item): stays in its first learning step
+	answerKana(t, h, true)
 	after := time.Now()
 
 	stats := getStats(t, h)
@@ -108,11 +102,6 @@ func TestStatsReflectsRecordedProgress(t *testing.T) {
 		t.Errorf("answer history = %d answers over %d days, want 2 over 7", stats.DailyTotal, len(stats.Daily))
 	}
 
-	// End-to-end: the full webapp answer flow (POST /ui/answer →
-	// scheduler.RecordAnswer → activity row) must have marked the dev-mode
-	// learner active on the answer instant's local calendar day. The handler
-	// clocks the answer with its own time.Now(), so accept either day if the
-	// suite crossed local midnight between the snapshot and the POST.
 	days, err := store.ActivityDays(context.Background(), 0)
 	if err != nil {
 		t.Fatalf("ActivityDays after real answer POST: %v", err)
@@ -126,8 +115,6 @@ func TestStatsReflectsRecordedProgress(t *testing.T) {
 	}
 }
 
-// Seeds one due progress row at the given instant, in the dev-mode learner's
-// namespace (userID 0), mirroring sqlite's own forecast seeds.
 func seedDueIn(t *testing.T, s *sqlite.Store, kind study.ItemKind, key string, due time.Time) {
 	t.Helper()
 	p := study.Progress{UserID: 0, ItemKind: kind, ItemKey: key, Direction: "rev", DueAt: due, LastSeen: due}
@@ -136,16 +123,12 @@ func seedDueIn(t *testing.T, s *sqlite.Store, kind study.ItemKind, key string, d
 	}
 }
 
-// The stats page renders all 7 days starting today — including zero-count
-// days — plus the 30-day total, from a real store seeded across the horizon.
 func TestStatsShowsSevenDayForecast(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, now.Location())
-	// Seed offsets are relative to the test's clock; -1 is overdue and folds
-	// into the handler's today bucket.
 	seedCounts := map[int]int{-1: 1, 0: 1, 2: 1, 5: 2}
-	seedDueIn(t, store, domain.ItemKana, "あ", today.AddDate(0, 0, -1)) // overdue folds into today
+	seedDueIn(t, store, domain.ItemKana, "あ", today.AddDate(0, 0, -1))
 	seedDueIn(t, store, domain.ItemKana, "い", today)
 	seedDueIn(t, store, domain.ItemKana, "う", today.AddDate(0, 0, 2))
 	seedDueIn(t, store, domain.ItemKana, "え", today.AddDate(0, 0, 5))
@@ -157,19 +140,13 @@ func TestStatsShowsSevenDayForecast(t *testing.T) {
 		t.Fatalf("stats rendered %d forecast days, want 7: %+v", len(rows), rows)
 	}
 
-	// Anchor on the handler's clock: rows[0] is whichever "today" handleStats
-	// saw, which may be one day past the test's snapshot if the suite crossed
-	// local midnight between seeding and rendering. Every other expectation
-	// derives from that anchor, so the test cannot flake on the boundary.
 	anchor, err := time.ParseInLocation(time.DateOnly, rows[0].Date, today.Location())
 	if err != nil {
 		t.Fatalf("first forecast day %q is not YYYY-MM-DD: %v", rows[0].Date, err)
 	}
 	anchorNoon := time.Date(anchor.Year(), anchor.Month(), anchor.Day(), 12, 0, 0, 0, today.Location())
-	shift := int(anchorNoon.Sub(today).Hours() / 24) // 0 normally, 1 across a midnight crossing
+	shift := int(anchorNoon.Sub(today).Hours() / 24)
 
-	// countFor returns the expected count for the anchored offset: each seed
-	// lands at (offset - shift), and anything before today folds into day 0.
 	countFor := func(anchoredOffset int) int {
 		n := 0
 		for off, c := range seedCounts {
@@ -198,7 +175,6 @@ func TestStatsShowsSevenDayForecast(t *testing.T) {
 		t.Errorf("rendered %d zero-count days, want 4 (zero days must not be skipped)", zeroDays)
 	}
 
-	// Today holds the week's max (2), so its bar spans full width.
 	if shift == 0 && rows[0].WidthPct != 100 {
 		t.Errorf("today's bar width = %d%%, want 100%% for the week's busiest day", rows[0].WidthPct)
 	}
@@ -207,8 +183,6 @@ func TestStatsShowsSevenDayForecast(t *testing.T) {
 	}
 }
 
-// A nil scheduler degrades to no forecast section at all — never a misleading
-// flat-zero chart and never a panic.
 func TestStatsWithoutSchedulerOmitsForecast(t *testing.T) {
 	if got := getStats(t, newTestHandler(t)); len(got.Forecast) != 0 {
 		t.Errorf("nil scheduler rendered a forecast: %+v", got.Forecast)
@@ -217,7 +191,7 @@ func TestStatsWithoutSchedulerOmitsForecast(t *testing.T) {
 
 func TestReviewListsWrongAnswerAndRetryWorks(t *testing.T) {
 	h := newTestHandlerWithDB(t)
-	answerKana(t, h, true) // wrong: lands in the review list
+	answerKana(t, h, true)
 
 	review := decodeEnvelope[reviewView](t, serve(t, h.handleReview, "/ui/review", nil)).Data
 	var entry reviewEntryView

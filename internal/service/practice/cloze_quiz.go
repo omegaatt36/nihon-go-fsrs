@@ -6,9 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// ClozeQuestion is a single example-sentence fill-in-the-blank prompt.
-// Sentence and Word let the result show the completed sentence,
-// translation, and full word record.
 type ClozeQuestion struct {
 	Set      domain.WordSet
 	Sentence domain.ClozeSentence
@@ -16,24 +13,15 @@ type ClozeQuestion struct {
 	Answer   string
 	Options  []string
 	Word     domain.Word
-	// Accepted lists every typed answer that scores correct: the blanked form,
-	// plus the reading when the blank is written in kanji.
 	Accepted []string
 }
 
-// ClozeQuiz generates four-choice example-sentence cloze questions from the
-// generated sentence table. It also holds the vocabulary table so Sentence.Key
-// resolves to its source word and distractors come from real headwords.
 type ClozeQuiz struct {
 	sentences []domain.ClozeSentence
 	words     map[string]domain.Word
-	// forms caches per-level distractor pools for both scripts, built once at
-	// construction since the vocab table never changes at runtime.
-	forms map[domain.JLPTLevel]clozeForms
+	forms     map[domain.JLPTLevel]clozeForms
 }
 
-// clozeForms is one level's distractor pool: headword spellings paired with
-// their reading's morae, so selection can close the count-the-morae shortcut.
 type clozeForms struct {
 	kanji []clozeForm
 	kana  []clozeForm
@@ -44,8 +32,6 @@ type clozeForm struct {
 	morae int
 }
 
-// NewClozeQuiz builds a ClozeQuiz over the given sentence table and vocabulary
-// table. It panics below four sentences, matching the other quizzes' minimum-pool rule.
 func NewClozeQuiz(sentences []domain.ClozeSentence, words []domain.Word) *ClozeQuiz {
 	if len(sentences) < 4 {
 		panic("clozequiz: need at least four sentences to build choices")
@@ -66,18 +52,11 @@ func NewClozeQuiz(sentences []domain.ClozeSentence, words []domain.Word) *ClozeQ
 	return &ClozeQuiz{sentences: sentences, words: wordByKey, forms: forms}
 }
 
-// Generate returns one randomized cloze question for the requested JLPT set, with the SetAllWords
-// fallback and sub-four pool widening the other quizzes use. Distractors are
-// same-level headwords rendered in the blanked form's script, biased toward
-// readings within one mora of the answer's (see similarClozeForms).
 func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...PickFunc[domain.ClozeSentence]) ClozeQuestion {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
-// GeneratePlanned requires the picker to select an eligible answer: ok=false when it
-// finds none, instead of falling back to a random item the daily plan never admitted.
 func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
@@ -131,9 +110,6 @@ func clozeAccepted(answer string, word domain.Word) []string {
 	return accepted
 }
 
-// distractors returns shuffled distinct option texts for the blanked form,
-// preferring same-level readings within one mora of the answer's and topping up
-// from the whole level when the tight tier runs short.
 func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 	pool := q.forms[s.Level]
 	candidates := pool.kanji
@@ -168,8 +144,6 @@ func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 			return out
 		}
 	}
-	// Same level exhausted (tiny band or heavy duplicates): fall through to
-	// every level rather than emit fewer than three distractors.
 	for level, all := range q.forms {
 		if level == s.Level {
 			continue
@@ -183,8 +157,6 @@ func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 	return out
 }
 
-// allCandidates merges a level's script-specific pool with the other script's,
-// so a cross-level top-up can still fill either blank style.
 func allCandidates(f clozeForms, kanjiBlank bool) []clozeForm {
 	primary, secondary := f.kana, f.kanji
 	if kanjiBlank {
@@ -197,8 +169,6 @@ func allCandidates(f clozeForms, kanjiBlank bool) []clozeForm {
 	return append(first, second...)
 }
 
-// splitSimilar partitions candidates into readings within one mora of the
-// answer's (shuffled first tier) and the rest (shuffled second tier).
 func splitSimilar(candidates []clozeForm, answerMorae int) (similar, plain []clozeForm) {
 	for _, f := range candidates {
 		diff := answerMorae - f.morae
@@ -213,8 +183,6 @@ func splitSimilar(candidates []clozeForm, answerMorae int) (similar, plain []clo
 	return similar, plain
 }
 
-// filterBySet returns the sentences whose source word's level belongs to s,
-// matching the other drills' set filtering via WordSet.Matches.
 func (q *ClozeQuiz) filterBySet(s domain.WordSet) []domain.ClozeSentence {
 	out := make([]domain.ClozeSentence, 0, len(q.sentences))
 	for _, c := range q.sentences {
@@ -225,8 +193,6 @@ func (q *ClozeQuiz) filterBySet(s domain.WordSet) []domain.ClozeSentence {
 	return out
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered pool, mirroring
-// ParticleQuiz.PoolKeys, for home-card coverage and progress bars.
 func (q *ClozeQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := q.filterBySet(set)
 	keys := make([]string, len(pool))

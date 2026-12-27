@@ -35,8 +35,6 @@ func TestProgressResetRejectsUnknownDrill(t *testing.T) {
 	}
 }
 
-// The mixed review queue serves the most overdue row; "only" must skip rows of
-// drills the learner left out, however overdue they are.
 func TestDueQueueOnlyServesChosenDrills(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	now := time.Now()
@@ -49,8 +47,6 @@ func TestDueQueueOnlyServesChosenDrills(t *testing.T) {
 	if kindOfQuestionView[got.View] != "verb" {
 		t.Errorf("view %q with only=verb, want a verb question", got.View)
 	}
-	// The client replaces its round href with this one; losing "only" here lets
-	// every later question draw from the drills the learner excluded.
 	if want := "/ui/quiz?kind=due&only=verb"; got.Data.NextHref != want {
 		t.Errorf("NextHref = %q, want %q", got.Data.NextHref, want)
 	}

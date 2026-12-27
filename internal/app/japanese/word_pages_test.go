@@ -20,7 +20,6 @@ func TestParseMnemonicKeepsAtMostThreeExamples(t *testing.T) {
 	}
 }
 
-// The frontend translates a word's directions by their key.
 func TestProgressRowsNameTheirDirection(t *testing.T) {
 	rows := browseItemProgressRows([]study.Progress{{Direction: string(domain.WordReadingMeaning), DueAt: time.Now()}}, time.Now())
 	if len(rows) != 1 || rows[0].DirectionKey != string(domain.WordReadingMeaning) {

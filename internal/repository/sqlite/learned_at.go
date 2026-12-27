@@ -11,9 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// LearnedAt maps each item of kind whose every direction is in review to the
-// time its last direction entered review. An item is left out when the history
-// cannot tell: it entered review before answers recorded their state.
 func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error) {
 	learned, err := s.LearnedKeys(ctx, userID, kind)
 	if err != nil {
@@ -30,14 +27,10 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 
 	type card struct{ key, direction string }
 	type entry struct {
-		// known is false once a stored answer has no state: the card's state
-		// before the next answer is then unknown.
 		known   bool
 		state   fsrs.State
 		entered time.Time
 	}
-	// The card index groups each direction's answers in insertion order.
-	// Only its final review transition contributes to the item's latest time.
 	out := make(map[string]time.Time, len(learned))
 	var current card
 	var e entry

@@ -1,4 +1,3 @@
-// Each take owns its stream, including permission requests that resolve after navigation.
 export class Take {
   private recorder?: MediaRecorder;
   private stream?: MediaStream;

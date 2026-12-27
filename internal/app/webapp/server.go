@@ -12,19 +12,14 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 )
 
-// Server is the Mini App HTTP server. It implements coordinator.Server so the
-// coordinator can register it next to the Telegram bot.
 type Server struct {
-	listen  string
-	params  Params
-	handler *Handler
-	// ownSessions is the session store the server opened itself, and closes.
+	listen      string
+	params      Params
+	handler     *Handler
 	ownSessions *SessionStore
 	srv         *http.Server
 }
 
-// NewServer creates a Mini App server bound to listen. All dependencies travel
-// in Params, the same struct newHandler consumes.
 func NewServer(listen string, params Params) (*Server, error) {
 	s := &Server{listen: listen}
 	if params.Sessions == nil && params.SessionRepo != nil {
@@ -47,13 +42,10 @@ func NewServer(listen string, params Params) (*Server, error) {
 	return s, nil
 }
 
-// DueCounts counts, by drill, what a learner has to review now, as their home
-// page shows it. The reminder asks it, so both name the same number.
 func (s *Server) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
 	return s.handler.dueCounts(ctx, userID, now)
 }
 
-// Start blocks until ctx is cancelled or listening fails.
 func (s *Server) Start(ctx context.Context) error {
 	if s.ownSessions != nil {
 		defer s.ownSessions.Close()
@@ -97,17 +89,13 @@ func (s *Server) Stop(ctx context.Context) error {
 
 func (s *Server) Name() string { return "Mini App Server" }
 
-// serve assembles the shipped middleware chain. Server.Start and the end-to-end
-// test share it, so the composition under test is the real one.
 func (h *Handler) serve(metrics *observability.Metrics) http.Handler {
 	mux := http.NewServeMux()
 	h.registerRoutes(mux)
 	return requestLogging(secureHeaders(recoverPanics(rejectCrossOrigin(mux))), h.cookieName, metrics)
 }
 
-// secureHeaders lets only Telegram Web, which embeds the Mini App, put the app
-// in a frame, so another site cannot lay its own page over the admin's
-// buttons. The consent page sets a stricter policy of its own.
+// why: frame-ancestors allows only Telegram Web to frame the Mini App, so another site cannot overlay its page on the admin's buttons (clickjacking)
 func secureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self' https://*.telegram.org; object-src 'none'; base-uri 'self'")
@@ -116,7 +104,6 @@ func secureHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// Recover at the HTTP boundary so failures retain an honest status and response format.
 func recoverPanics(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -136,10 +123,7 @@ func recoverPanics(next http.Handler) http.Handler {
 	})
 }
 
-// rejectCrossOrigin refuses state-changing requests a browser marks as
-// cross-origin (Sec-Fetch-Site, or Origin against Host). SameSite=Lax alone
-// still sends the session cookie to sibling subdomains of the same site, so a
-// compromised neighbour could otherwise POST /ui/answer or mint live tokens.
+// why: SameSite=Lax alone still sends the session cookie to sibling subdomains; a compromised neighbour could otherwise POST /ui/answer or mint live tokens
 func rejectCrossOrigin(next http.Handler) http.Handler {
 	cop := http.NewCrossOriginProtection()
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,8 +133,6 @@ func rejectCrossOrigin(next http.Handler) http.Handler {
 	return cop.Handler(next)
 }
 
-// statusWriter captures the response status for the request log; WriteHeader
-// may legitimately never fire when a handler only calls Write.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -170,10 +152,6 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// requestLogging emits one INFO line per request with the outcome and whether
-// the session cookie rode along — the absence of that cookie on top-level
-// navigation is exactly what used to make /ui/admin undiagnosable. Probes are
-// skipped: they hit every few seconds and never carry a session.
 func requestLogging(next http.Handler, cookieName string, metrics *observability.Metrics) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ui/health" {

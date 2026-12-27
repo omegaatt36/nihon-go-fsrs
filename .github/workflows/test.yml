@@ -74,6 +74,11 @@ jobs:
           node --test scripts/check-api-types.test.mjs
           node scripts/check-api-types.mjs "$RUNNER_TEMP/api-responses"
 
+      - name: Code comments
+        run: |
+          node --test scripts/check-comments.test.mjs
+          node scripts/check-comments.mjs
+
       - name: Website builds and the Chinese documentation is up to date
         run: |
           node --test scripts/markdown.test.mjs scripts/doc-translations.test.mjs scripts/site-search.test.mjs scripts/site-trial.test.mjs

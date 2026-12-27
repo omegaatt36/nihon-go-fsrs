@@ -15,8 +15,6 @@ const (
 	joinRequestColumns = `id, issuer, subject, email, email_verified, requested_at, declined_at`
 )
 
-// AccountAccess returns what the admin decided about userID; ok is false when
-// they decided nothing.
 func (s *Store) AccountAccess(ctx context.Context, userID int64) (domain.AccountAccess, bool, error) {
 	a, err := scanAccountAccess(s.db.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE user_id=?`, userID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -28,7 +26,6 @@ func (s *Store) AccountAccess(ctx context.Context, userID int64) (domain.Account
 	return a, true, nil
 }
 
-// AccountAccesses lists every account the admin decided about, by ID.
 func (s *Store) AccountAccesses(ctx context.Context) ([]domain.AccountAccess, error) {
 	accounts, err := queryAll(ctx, s.db, scanAccountAccess, `SELECT `+accountColumns+` FROM accounts ORDER BY user_id`)
 	if err != nil {
@@ -37,9 +34,6 @@ func (s *Store) AccountAccesses(ctx context.Context) ([]domain.AccountAccess, er
 	return accounts, nil
 }
 
-// PutAccountAccess replaces what is stored about a.UserID and records event.
-// With signOut it also deletes every credential the account holds, in the same
-// transaction, so a suspended account cannot keep one.
 func (s *Store) PutAccountAccess(ctx context.Context, a domain.AccountAccess, event domain.AccessEvent, signOut bool) error {
 	return s.inTx(ctx, "put account access", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
@@ -59,8 +53,6 @@ func (s *Store) PutAccountAccess(ctx context.Context, a domain.AccountAccess, ev
 	})
 }
 
-// RecordSignOut deletes the sessions and pending sign-in codes of event.UserID
-// and records event.
 func (s *Store) RecordSignOut(ctx context.Context, event domain.AccessEvent) error {
 	return s.inTx(ctx, "sign out account", func(tx *sql.Tx) error {
 		for _, table := range []string{"sessions", "sign_in_codes"} {
@@ -72,7 +64,6 @@ func (s *Store) RecordSignOut(ctx context.Context, event domain.AccessEvent) err
 	})
 }
 
-// AccessEvents lists the admin's latest decisions, newest first.
 func (s *Store) AccessEvents(ctx context.Context, limit int) ([]domain.AccessEvent, error) {
 	events, err := queryAll(ctx, s.db, func(row rowScanner) (domain.AccessEvent, error) {
 		var (
@@ -92,8 +83,6 @@ func (s *Store) AccessEvents(ctx context.Context, limit int) ([]domain.AccessEve
 	return events, nil
 }
 
-// PutJoinRequest stores a request unless maxPending already wait or the person
-// already asked; stored is false then.
 func (s *Store) PutJoinRequest(ctx context.Context, req domain.JoinRequest, maxPending int) (stored bool, err error) {
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO join_requests(issuer, subject, email, email_verified, requested_at)
@@ -110,8 +99,6 @@ func (s *Store) PutJoinRequest(ctx context.Context, req domain.JoinRequest, maxP
 	return n > 0, nil
 }
 
-// JoinRequest finds the request made with an outside sign-in, declined ones
-// included.
 func (s *Store) JoinRequest(ctx context.Context, issuer, subject string) (domain.JoinRequest, bool, error) {
 	req, err := scanJoinRequest(s.db.QueryRowContext(ctx, `SELECT `+joinRequestColumns+` FROM join_requests WHERE issuer=? AND subject=?`, issuer, subject))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -123,8 +110,6 @@ func (s *Store) JoinRequest(ctx context.Context, issuer, subject string) (domain
 	return req, true, nil
 }
 
-// PendingJoinRequests lists the requests that wait for an answer, the oldest
-// first.
 func (s *Store) PendingJoinRequests(ctx context.Context) ([]domain.JoinRequest, error) {
 	requests, err := queryAll(ctx, s.db, scanJoinRequest, `SELECT `+joinRequestColumns+` FROM join_requests WHERE declined_at IS NULL ORDER BY id`)
 	if err != nil {
@@ -133,10 +118,6 @@ func (s *Store) PendingJoinRequests(ctx context.Context) ([]domain.JoinRequest, 
 	return requests, nil
 }
 
-// ApproveJoinRequest turns a waiting request into the account event.UserID,
-// which starts with neither AI nor audio, and links its outside sign-in to it.
-// approved is false when the request is gone, or when its sign-in was linked to
-// an account in the meantime, which settles it.
 func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event domain.AccessEvent) (approved bool, err error) {
 	err = s.inTx(ctx, "approve join request", func(tx *sql.Tx) error {
 		req, err := scanJoinRequest(tx.QueryRowContext(ctx, `DELETE FROM join_requests WHERE id=? AND declined_at IS NULL RETURNING `+joinRequestColumns, id))
@@ -155,8 +136,6 @@ func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event domain.A
 		if linked, err := result.RowsAffected(); err != nil || linked == 0 {
 			return err
 		}
-		// A plain insert: an ID that is somehow taken must fail, not take over
-		// that account.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(user_id, approved_at, ai, audio) VALUES(?,?,0,0)`, event.UserID, formatTime(event.At)); err != nil {
 			return err
 		}
@@ -167,8 +146,6 @@ func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event domain.A
 	return approved && err == nil, err
 }
 
-// DeclineJoinRequest marks a waiting request as declined, which keeps the
-// person from asking again until it is purged.
 func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event domain.AccessEvent) (declined bool, err error) {
 	err = s.inTx(ctx, "decline join request", func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `UPDATE join_requests SET declined_at=? WHERE id=? AND declined_at IS NULL RETURNING email`, formatTime(event.At), id).Scan(&event.Label)
@@ -184,8 +161,6 @@ func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event domain.A
 	return declined && err == nil, err
 }
 
-// PurgeAccess deletes waiting requests, declined requests and events that are
-// older than the given times.
 func (s *Store) PurgeAccess(ctx context.Context, pendingBefore, declinedBefore, eventsBefore time.Time) error {
 	return s.inTx(ctx, "purge access", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM join_requests WHERE declined_at IS NULL AND requested_at<? OR declined_at<?`, formatTime(pendingBefore), formatTime(declinedBefore)); err != nil {
@@ -238,7 +213,6 @@ func scanJoinRequest(row rowScanner) (domain.JoinRequest, error) {
 	return req, nil
 }
 
-// inTx runs change in a transaction that commits only when it returns nil.
 func (s *Store) inTx(ctx context.Context, what string, change func(tx *sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

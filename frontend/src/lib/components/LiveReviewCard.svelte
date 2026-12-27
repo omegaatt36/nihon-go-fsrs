@@ -7,15 +7,12 @@
   import type { LiveTurn } from '../live';
   import type { LiveReview } from '../models';
 
-  // What the coach's quiz in one finished conversation would write to the
-  // schedule. Nothing is written until the learner confirms the ticked items.
   let { sessionId, turns }: { sessionId: number; turns: LiveTurn[] } = $props();
   let review = $state<LiveReview | null>(null);
   let chosen = $state<Record<number, boolean>>({});
   let loading = $state(false);
   let applying = $state(false);
   let error = $state('');
-  /** Saved correction ids by the correction's index, once the learner added it to the notebook. */
   let saved = $state<Record<number, number>>({});
   let saving = $state(-1);
   let disposed = false;

@@ -20,10 +20,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
-// mcpPath is where AI assistants reach the learner's progress.
 const mcpPath = "/mcp"
 
-// Each learner's assistants may make mcpCallsPerWindow calls a minute.
 const (
 	mcpCallsPerWindow = 120
 	mcpCallWindow     = time.Minute
@@ -37,13 +35,11 @@ const (
 	maxHistory       = 90
 )
 
-// mcpInstructions takes the study language's English name.
 const mcpInstructions = "Read-only view of one learner's %s study in nihon-go-fsrs, a spaced-repetition app. " +
 	"Use get_today for what is due now, get_textbook_position for where they are in their textbook, " +
 	"get_weak_items for what they keep getting wrong and get_study_history for recent days. " +
 	"The tools cannot answer drills or change progress: suggest what to practise and let the learner do it in the app."
 
-// mcpSuggestInstructions are added when the token may suggest cards.
 const mcpSuggestInstructions = " If suggest_sentence_card is listed, use it only when the learner asks you to save a sentence to practise, " +
 	"such as a corrected version of something they wrote. It adds nothing to their drills: the learner adds or dismisses each suggestion in the app."
 
@@ -52,23 +48,16 @@ type (
 	mcpSourceKey struct{}
 )
 
-// mcpUserID is the learner whose token authenticated the call.
 func mcpUserID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(mcpUserKey{}).(int64)
 	return id, ok
 }
 
-// mcpSource names the assistant that made the call: the name of its token,
-// which is the app's own name for a token it got by signing in.
 func mcpSource(ctx context.Context) string {
 	name, _ := ctx.Value(mcpSourceKey{}).(string)
 	return name
 }
 
-// tokenAuthenticator lets a request in when its token is live, grants
-// progress:read and belongs to a learner who may still sign in. The
-// account is checked on every request, so taking a learner off the allowlist or
-// suspending them cuts their assistants off at once.
 type tokenAuthenticator struct {
 	tokens *accesstoken.Service
 	access *access.Service
@@ -98,7 +87,6 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 	return mcp.GrantScope(ctx, token.Scope), nil
 }
 
-// newProgressMCP builds the endpoint AI assistants read progress from.
 func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	var resourceMetadata string
 	if h.oauth != nil {
@@ -128,9 +116,6 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	return server, nil
 }
 
-// progressTool wraps a tool body with the caller's learner and a reporter.
-// The reporter is built per call over the handler's stores, which tests
-// swap in place.
 func progressTool(h *Handler, describer progress.Describer, run func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error)) func(context.Context, json.RawMessage) (any, error) {
 	return func(ctx context.Context, args json.RawMessage) (any, error) {
 		userID, ok := mcpUserID(ctx)
@@ -282,17 +267,15 @@ type lessonRefJSON struct {
 }
 
 type positionJSON struct {
-	HasTextbook bool   `json:"hasTextbook"`
-	Note        string `json:"note,omitempty"`
-	Series      string `json:"series,omitempty"`
-	Volume      int    `json:"volume,omitempty"`
-	Volumes     int    `json:"volumes,omitempty"`
-	Course      string `json:"course,omitempty"`
-	Lesson      int    `json:"lesson,omitempty"`
-	LessonTitle string `json:"lessonTitle,omitempty"`
-	Lessons     int    `json:"lessons,omitempty"`
-	// LessonWords and SeriesWords split the words into learned (reviewed
-	// well enough or marked known), learning and not seen yet.
+	HasTextbook bool            `json:"hasTextbook"`
+	Note        string          `json:"note,omitempty"`
+	Series      string          `json:"series,omitempty"`
+	Volume      int             `json:"volume,omitempty"`
+	Volumes     int             `json:"volumes,omitempty"`
+	Course      string          `json:"course,omitempty"`
+	Lesson      int             `json:"lesson,omitempty"`
+	LessonTitle string          `json:"lessonTitle,omitempty"`
+	Lessons     int             `json:"lessons,omitempty"`
 	LessonWords *wordCountsJSON `json:"lessonWords,omitempty"`
 	SeriesWords *wordCountsJSON `json:"seriesWords,omitempty"`
 	FirstUnmet  *lessonRefJSON  `json:"firstLessonWithUnmetWords,omitempty"`

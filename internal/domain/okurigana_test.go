@@ -53,7 +53,6 @@ func TestSplitAffixes(t *testing.T) {
 	}
 }
 
-// Rejections keep broken or misleading entries out of kanji→reading questions.
 func TestSplitAffixesRejects(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -111,8 +110,8 @@ func TestKanaAffixesSharesVisibleAffixes(t *testing.T) {
 		other string
 		want  bool
 	}{
-		{"わすれる", true}, // same okurigana, different reading
-		{"はなす", false}, // the leak the alignment exists to close
+		{"わすれる", true},
+		{"はなす", false},
 		{"はく", false},
 		{"なつやすみ", false},
 	}
@@ -124,7 +123,6 @@ func TestKanaAffixesSharesVisibleAffixes(t *testing.T) {
 		})
 	}
 
-	// A word exposing no affixes constrains nothing, so every reading passes.
 	bare, ok := SplitAffixes("電車", "でんしゃ")
 	if !ok {
 		t.Fatal("SplitAffixes(電車, でんしゃ) = not ok")

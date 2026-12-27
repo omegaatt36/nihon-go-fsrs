@@ -41,8 +41,6 @@ func browseMarkPost(t *testing.T, h *Handler, key, mark string) (int, string) {
 	return rec.Code, rec.Body.String()
 }
 
-// seedVocabProgress writes one review-state progress row per direction, so a
-// weak reset has something to pull down.
 func seedVocabProgress(t *testing.T, store *sqlite.Store, key string, directions ...domain.WordDirection) {
 	t.Helper()
 	ctx := context.Background()
@@ -96,8 +94,6 @@ func TestMarkKnownLeavesProgressUntouched(t *testing.T) {
 	if mark, _ := userMark(t, store, key); mark != domain.MarkKnown {
 		t.Fatalf("mark = %q, want known", mark)
 	}
-	// a known mark never touches memory state; the learner's FSRS
-	// state must survive byte-for-byte in case the mark is later removed.
 	rows := progressRows(t, store, key)
 	if len(rows) != 2 {
 		t.Fatalf("progress rows = %d, want 2", len(rows))
@@ -144,8 +140,6 @@ func TestForgottenResetsAllDirectionsInOneTx(t *testing.T) {
 		t.Fatalf("progress rows = %d, want 3", len(rows))
 	}
 	for _, p := range rows {
-		// every vocab direction returns to a New card due now,
-		// while the answer counts are preserved.
 		if p.State != fsrs.New || p.Stability != 0 {
 			t.Errorf("direction %s state = %v stability = %v, want a reset New card", p.Direction, p.State, p.Stability)
 		}
@@ -198,8 +192,6 @@ func TestUnmarkKeepsProgressWhereItIs(t *testing.T) {
 	if _, marked := userMark(t, store, key); marked {
 		t.Fatal("mark survived unmark")
 	}
-	// unmarking never rewrites history — the resets from the
-	// weak mark stay, so the word re-enters selection as it was left.
 	rows := progressRows(t, store, key)
 	if len(rows) != 1 || rows[0].State != fsrs.New {
 		t.Errorf("unmark altered progress: %+v", rows)
@@ -221,7 +213,6 @@ func TestSwitchForgottenToKnownKeepsResets(t *testing.T) {
 	if mark, _ := userMark(t, store, key); mark != domain.MarkKnown {
 		t.Fatalf("mark = %q, want known (one mark per word)", mark)
 	}
-	// memory state never moves back on a mark change — the earlier reset stays.
 	if rows := progressRows(t, store, key); len(rows) != 1 || rows[0].State != fsrs.New {
 		t.Errorf("switching weak→known undid the reset: %+v", rows)
 	}
@@ -247,8 +238,6 @@ func TestSwitchKnownToForgottenAppliesResets(t *testing.T) {
 	}
 }
 
-// failingApplyRepo fails only the transactional weak apply, so the handler's
-// Failure behavior (500, nothing persisted) is exercised at the repo seam.
 type failingApplyRepo struct {
 	practice.ProgressRepository
 }
@@ -284,7 +273,6 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 	if code != http.StatusInternalServerError {
 		t.Fatalf("failed apply status = %d, want 500, body: %s", code, body)
 	}
-	// no partial state — the mark must not land either.
 	if _, marked := userMark(t, store, key); marked {
 		t.Error("mark persisted despite failed apply")
 	}
@@ -355,9 +343,6 @@ func TestBrowseDetailShowsMark(t *testing.T) {
 	}
 }
 
-// unmarking must send the word back into selection. This crosses the
-// whole stack — handler POST unmarks in the real store, the scheduler's
-// VocabFilter reads it back, and the word re-joins the drill pool.
 func TestUnmarkReturnsWordToSelection(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	w := firstWord(t, domain.LevelN5)
@@ -388,8 +373,6 @@ func TestUnmarkReturnsWordToSelection(t *testing.T) {
 	}
 }
 
-// browseMatchingWords returns n consecutive catalog words, so tests never
-// depend on any single entry's content.
 func browseMatchingWords(t *testing.T, n int) []domain.Word {
 	t.Helper()
 	out := make([]domain.Word, 0, n)

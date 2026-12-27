@@ -11,8 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// A drill missing one of its parts would panic on the first request that
-// reaches it, so every registered drill must supply all of them.
 func TestRegisteredDrillsAreComplete(t *testing.T) {
 	h := newTestHandlerWithDB(t)
 	for kind, d := range h.drills {
@@ -30,8 +28,6 @@ func TestRegisteredDrillsAreComplete(t *testing.T) {
 	}
 }
 
-// The review queue, the retry links and the drill screens reach drills only
-// through the registry, so a drill kind missing from it could never be asked.
 func TestEveryDrillKindIsRegistered(t *testing.T) {
 	h := newTestHandlerWithDB(t)
 	for _, kind := range domain.ItemKinds {
@@ -41,8 +37,6 @@ func TestEveryDrillKindIsRegistered(t *testing.T) {
 	}
 }
 
-// The review queue refuses the name of a drill this server lacks, so the
-// browser names the others from the bootstrap response when one is left out.
 func TestBootstrapNamesTheDrillsReviewAccepts(t *testing.T) {
 	for _, tt := range []struct {
 		name   string

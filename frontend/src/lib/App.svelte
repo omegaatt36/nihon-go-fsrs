@@ -32,7 +32,6 @@
 
   const screen = $derived(app.screen);
   const limit = $derived(app.roundBarLimit);
-  // Pages that own their navigation (home, login, a round, the summary) show no back link.
   const hasBack = $derived(!['home', 'login', 'loading', 'boot_error', 'restricted', 'question', 'result', 'summary'].includes(screen.view));
 
   let target: HTMLElement;
@@ -44,7 +43,6 @@
     document.title = app.t('app.title');
   });
 
-  // A screen change moves focus to the new screen unless one of its controls already took it.
   $effect(() => {
     void screen;
     void tick().then(() => {

@@ -4,7 +4,6 @@ function cardKey(miss: Miss): string {
   return JSON.stringify([miss.kind, miss.key, miss.direction]);
 }
 
-/** A round's progress in plain data, so an interrupted round can be picked up after a reload. */
 export interface SessionState {
   total: number;
   correct: number;
@@ -32,7 +31,6 @@ export class Session {
 
   record(correct: boolean, miss: Miss, retry = false): void {
     this.answers++;
-    // Retries reinforce a first attempt; they must not inflate round accuracy.
     if (retry) return;
     this.total++;
     if (correct) {
