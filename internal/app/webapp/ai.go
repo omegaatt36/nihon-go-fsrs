@@ -14,20 +14,14 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
-// aiAvailable reports whether userID may see and use feature at all; the
-// daily quota is checked only when a call is made.
 func (h *Handler) aiAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool {
 	return h.ai.Offers(feature) && h.liveAllowed(ctx, userID)
 }
 
-// learnerNow is now in the learner's daily-plan zone, so "today" for a quota
-// matches the day the home page counts answers for.
 func (h *Handler) learnerNow(r *http.Request, userID int64, now time.Time) time.Time {
 	return h.learnerLocalTime(r.Context(), userID, now)
 }
 
-// learnerLocalTime is now in the time zone of the learner's daily plan, or
-// unchanged when they have none.
 func (h *Handler) learnerLocalTime(ctx context.Context, userID int64, now time.Time) time.Time {
 	plan, ok, err := h.scheduler.DailyPlan(ctx, userID, now)
 	if err != nil {
@@ -39,8 +33,6 @@ func (h *Handler) learnerLocalTime(ctx context.Context, userID int64, now time.T
 	return now
 }
 
-// inPlanZone is now in plan's time zone, or unchanged when the zone does not
-// resolve.
 func inPlanZone(plan study.DailyPlan, now time.Time) time.Time {
 	zone, err := domain.ParseTimezone(plan.Timezone)
 	if err != nil {
@@ -49,7 +41,6 @@ func inPlanZone(plan study.DailyPlan, now time.Time) time.Time {
 	return now.In(zone)
 }
 
-// askText asks the model for a text answer, as ask does.
 func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, feature domain.AIFeature, prompt ai.Prompt) (answer string, ok bool) {
 	ok = h.ask(w, r, userID, feature, prompt, func(text string) error {
 		answer = text
@@ -58,9 +49,6 @@ func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, 
 	return answer, ok
 }
 
-// ask sends prompt to the model for a learner who may use feature, and hands
-// the answer to read. When that fails it writes the error response and
-// returns false.
 func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) bool {
 	if err := h.askAI(r.Context(), userID, feature, prompt, read); err != nil {
 		h.renderAIError(w, r, feature, err)
@@ -69,16 +57,13 @@ func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feat
 	return true
 }
 
-// askAI is ask for a caller that handles the failure itself.
 func (h *Handler) askAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error {
 	call := ai.Call{UserID: userID, Now: h.learnerLocalTime(ctx, userID, time.Now())}
 	return h.ai.Ask(ctx, call, feature, prompt, read)
 }
 
-// renderAIError answers a call that ai.Service refused or that failed.
 func (h *Handler) renderAIError(w http.ResponseWriter, r *http.Request, feature domain.AIFeature, err error) {
 	if limit, ok := errors.AsType[*ai.LimitError](err); ok {
-		// Whole seconds, rounded up, so a retry never comes too early.
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(limit.RetryAfter.Seconds())))))
 		if limit.Reason == ai.LiveBusy {
 			renderError(w, r, http.StatusTooManyRequests, "live session limit reached; try again later")

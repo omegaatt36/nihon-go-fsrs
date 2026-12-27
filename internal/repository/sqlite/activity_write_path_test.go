@@ -10,15 +10,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// Two answers on the same learner-local day through the
-// real RecordAnswer path must leave exactly one activity row, so the streak
-// never inflates on busy days.
 func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 
-	// Without a plan the learner's days follow the computer's zone, where these
-	// two times can be different dates.
 	if err := s.InitializeDailyPlan(ctx, 7, "UTC"); err != nil {
 		t.Fatalf("InitializeDailyPlan failed: %v", err)
 	}

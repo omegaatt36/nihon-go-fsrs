@@ -12,11 +12,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// mockTicketTTL bounds how long an exam can be handed in after it was built.
 const mockTicketTTL = 12 * time.Hour
 
-// mockSecondsPerQuestion sets the suggested time: the N5 vocabulary paper
-// allows about this long per question.
 const mockSecondsPerQuestion = 40
 
 type mockQuestionView struct {
@@ -33,12 +30,8 @@ type mockExamView struct {
 	Set      string
 	Minutes  int
 	Sections []mockSectionView
-	// Missing names the sections left out because the data pack lacks
-	// their sentences.
-	Missing []string
-	// Token carries the answers, encrypted, so grading needs no server
-	// state and the page cannot read them.
-	Token string
+	Missing  []string
+	Token    string
 }
 
 type mockSectionScore struct {
@@ -67,7 +60,6 @@ type mockResultView struct {
 	Missed   []mockMissView
 }
 
-// mockTicket is what the token carries. Short JSON names keep the token small.
 type mockTicket struct {
 	Set    string           `json:"s"`
 	Issued int64            `json:"t"`
@@ -86,14 +78,11 @@ type mockTicketItem struct {
 	Gloss     string `json:"g,omitempty"`
 }
 
-// mockExams builds and grades mock tests.
 type mockExams struct {
 	webpart.Host
 	builder *practice.MockExamBuilder
-	// tickets carry the answers, so a restart voids exams in progress.
 	tickets *webpart.Sealer
-	// drills link a missed question to its drill.
-	drills map[study.ItemKind]webpart.Drill
+	drills  map[study.ItemKind]webpart.Drill
 }
 
 func newMockExams(h webpart.Host, builder *practice.MockExamBuilder, drills []webpart.Drill) mockExams {
@@ -143,8 +132,6 @@ func (m mockExams) serve(w http.ResponseWriter, r *http.Request, _ int64) {
 	}
 }
 
-// mockExamViews splits an exam into what the page shows and what the token keeps.
-// The token keeps each word's gloss in English when english is set.
 func mockExamViews(exam practice.MockExam, english bool) (mockExamView, mockTicket) {
 	view := mockExamView{Set: string(exam.Set)}
 	ticket := mockTicket{Set: string(exam.Set)}
@@ -190,8 +177,6 @@ func (m mockExams) grade(w http.ResponseWriter, r *http.Request, _ int64) {
 	}
 }
 
-// score marks choices against the ticket. A missing or blank choice
-// counts as wrong, as an unanswered question does on the real test.
 func (m mockExams) score(t mockTicket, choices []string, seconds int) mockResultView {
 	result := mockResultView{Set: t.Set, Total: len(t.Items), Seconds: max(seconds, 0)}
 	for i, item := range t.Items {

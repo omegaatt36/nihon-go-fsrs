@@ -22,7 +22,6 @@ const (
 	minDurationMS    = 50
 )
 
-// PlanRecord is one JSONL record emitted by `plan` and consumed by `render`.
 type PlanRecord struct {
 	SchemaVersion string           `json:"schema_version"`
 	ItemID        string           `json:"item_id"`
@@ -41,7 +40,6 @@ type PlanRecord struct {
 	ReviewStatus  string           `json:"review_status,omitempty"`
 }
 
-// MoraAdjustment overrides acoustic parameters of one mora in VOICEVOX AudioQuery.
 type MoraAdjustment struct {
 	Index           int      `json:"index"`
 	Text            string   `json:"text"`
@@ -50,7 +48,6 @@ type MoraAdjustment struct {
 	Pitch           *float64 `json:"pitch,omitempty"`
 }
 
-// PitchDemoOverride defines an auxiliary pitch-accent demonstration clip for a word.
 type PitchDemoOverride struct {
 	Text         string           `json:"text"`
 	Reading      string           `json:"reading"`
@@ -62,7 +59,6 @@ type PitchDemoOverride struct {
 	ReviewStatus string           `json:"review_status,omitempty"`
 }
 
-// OverrideRule customizes synthesis or review metadata for one matching plan item.
 type OverrideRule struct {
 	ItemID       string             `json:"item_id,omitempty"`
 	MatchKanji   string             `json:"match_kanji,omitempty"`
@@ -77,13 +73,11 @@ type OverrideRule struct {
 	PitchDemo    *PitchDemoOverride `json:"pitch_demo,omitempty"`
 }
 
-// BuildCache stores incremental synthesis and QC telemetry in --cache-dir.
 type BuildCache struct {
 	SchemaVersion string                     `json:"schema_version"`
 	Items         map[string]BuildCacheEntry `json:"items"`
 }
 
-// BuildCacheEntry records the cache key and verified MP3 properties for one item.
 type BuildCacheEntry struct {
 	CacheKey     string  `json:"cache_key"`
 	PlanKey      string  `json:"plan_key"`
@@ -99,21 +93,18 @@ type BuildCacheEntry struct {
 	UpdatedAt    string  `json:"updated_at"`
 }
 
-// FailedItem records one failed render item so --retry-failed can resume it.
 type FailedItem struct {
 	ItemID     string `json:"item_id"`
 	TargetFile string `json:"target_file"`
 	Error      string `json:"error"`
 }
 
-// FailedItemsFile is persisted in --cache-dir/failed-items.json whenever render has failures.
 type FailedItemsFile struct {
 	SchemaVersion string       `json:"schema_version"`
 	UpdatedAt     string       `json:"updated_at"`
 	Items         []FailedItem `json:"items"`
 }
 
-// PlanSummary summarizes the planned items and hit estimates for `plan`.
 type PlanSummary struct {
 	Total               int            `json:"total"`
 	ByKind              map[string]int `json:"by_kind"`
@@ -128,7 +119,6 @@ type PlanSummary struct {
 	ToRender            int            `json:"to_render"`
 }
 
-// RenderReport captures execution metrics for an optional --report JSON file.
 type RenderReport struct {
 	SchemaVersion      string       `json:"schema_version"`
 	CreatedAt          string       `json:"created_at"`
@@ -157,13 +147,11 @@ type RenderReport struct {
 	FailedItems        []FailedItem `json:"failed_items,omitempty"`
 }
 
-// CoverageKindSummary summarizes manifest clip coverage against a planned corpus.
 type CoverageKindSummary struct {
 	Planned int `json:"planned"`
 	Covered int `json:"covered"`
 }
 
-// VerifyReport captures validation results for `verify`.
 type VerifyReport struct {
 	SchemaVersion string                         `json:"schema_version"`
 	AudioDir      string                         `json:"audio_dir"`

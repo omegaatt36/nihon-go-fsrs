@@ -8,9 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// sentenceRuby gives a correct sentence the dictionary readings of its words;
-// nil when it has none, the study language has no dictionary or it fails to
-// load, so the sentence shows plainly.
 func (h *Handler) sentenceRuby(ctx context.Context, text string) []domain.RubySegment {
 	if h.dictionary == nil {
 		return nil

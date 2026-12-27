@@ -10,8 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// LinkIdentity links an outside sign-in to id.UserID, or refreshes the label of
-// one already linked there. linked is false when it belongs to another learner.
 func (s *Store) LinkIdentity(ctx context.Context, id domain.Identity) (linked bool, err error) {
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO identities(user_id, issuer, subject, label, linked_at) VALUES(?,?,?,?,?)
@@ -27,8 +25,6 @@ func (s *Store) LinkIdentity(ctx context.Context, id domain.Identity) (linked bo
 	return n > 0, nil
 }
 
-// IdentityUser returns the learner an outside sign-in is linked to; ok is false
-// when it is linked to nobody.
 func (s *Store) IdentityUser(ctx context.Context, issuer, subject string) (userID int64, ok bool, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT user_id FROM identities WHERE issuer=? AND subject=?`, issuer, subject).Scan(&userID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -40,7 +36,6 @@ func (s *Store) IdentityUser(ctx context.Context, issuer, subject string) (userI
 	return userID, true, nil
 }
 
-// UserIdentities lists the outside sign-ins linked to a learner, oldest first.
 func (s *Store) UserIdentities(ctx context.Context, userID int64) ([]domain.Identity, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, issuer, subject, label, linked_at FROM identities WHERE user_id=? ORDER BY id`, userID)
 	if err != nil {
@@ -65,8 +60,6 @@ func (s *Store) UserIdentities(ctx context.Context, userID int64) ([]domain.Iden
 	return identities, nil
 }
 
-// UnlinkIdentity removes one of a learner's outside sign-ins; removed is false
-// when they have none with that ID.
 func (s *Store) UnlinkIdentity(ctx context.Context, userID, id int64) (removed bool, err error) {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM identities WHERE user_id=? AND id=?`, userID, id)
 	if err != nil {

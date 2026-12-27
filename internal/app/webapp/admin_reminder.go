@@ -10,15 +10,11 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
-// AdminReminderStatusSource provides read-only data for the admin status page.
 type AdminReminderStatusSource interface {
 	UserStatuses(ctx context.Context) ([]reminder.UserStatus, error)
 	LastCycle() (reminder.CycleResult, bool)
 }
 
-// AdminReminderTrigger runs reminder work with exactly the scheduled
-// semantics, including dedup queries and per-user error isolation.
-// SendUser reminds one specific user instead of the whole base.
 type AdminReminderTrigger interface {
 	RunOnce(ctx context.Context) (reminder.CycleResult, error)
 	SendUser(ctx context.Context, userID int64) (reminder.SendOutcome, error)
@@ -32,16 +28,13 @@ type adminView struct {
 	Last                reminder.CycleResult
 	Triggered           *reminder.CycleResult `json:",omitempty"`
 	TriggerError        string
-	// SendResult is the outcome of a single-user send, when the trigger was
-	// scoped to one user rather than the whole base.
-	SendResult *reminder.SendOutcome `json:",omitempty"`
-	// RequestsOpen says strangers may ask to join.
-	RequestsOpen bool
-	Requests     []adminRequestView
-	Accounts     []adminAccountView
-	Events       []adminEventView
-	AccessError  string
-	status       int
+	SendResult          *reminder.SendOutcome `json:",omitempty"`
+	RequestsOpen        bool
+	Requests            []adminRequestView
+	Accounts            []adminAccountView
+	Events              []adminEventView
+	AccessError         string
+	status              int
 }
 
 func (h *Handler) handleAdmin(w http.ResponseWriter, r *http.Request) {
@@ -61,8 +54,6 @@ func (h *Handler) handleAdminTrigger(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusServiceUnavailable, "reminder feature is not enabled")
 		return
 	}
-	// A user_id query param scopes the trigger to one learner; without it the
-	// whole base gets the standard cycle.
 	if raw := r.URL.Query().Get("user_id"); raw != "" {
 		userID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || userID <= 0 {

@@ -3,7 +3,6 @@ import { normalizePrefs, normalizeSettings, type Prefs, type Settings } from './
 export type SyncStatus = 'local' | 'saving' | 'saved' | 'failed';
 export interface Preferences { settings: Settings; prefs: Prefs }
 
-/** A single account owns the queue. Cancelling prevents stale completions from changing the next account. */
 export class PreferenceSync {
   private account = '';
   private generation = 0;
@@ -33,7 +32,7 @@ export class PreferenceSync {
           const data = JSON.parse(raw);
           this.pending = { settings: normalizeSettings(data.settings), prefs: normalizePrefs(data.prefs) };
         }
-      } catch { /* Storage may be unavailable. */ }
+      } catch {   }
     }
     this.status(this.pending ? 'failed' : account ? 'saved' : 'local');
     return this.pending;
@@ -54,7 +53,7 @@ export class PreferenceSync {
     if (!this.account) { this.status('local'); return; }
     this.pending = { settings: normalizeSettings(value.settings), prefs: normalizePrefs(value.prefs) };
     this.revision++;
-    try { localStorage.setItem(this.key(), JSON.stringify(this.pending)); } catch { /* Keep the in-memory queue. */ }
+    try { localStorage.setItem(this.key(), JSON.stringify(this.pending)); } catch {   }
     this.status('saving');
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.retry(), 200);
@@ -78,7 +77,7 @@ export class PreferenceSync {
       if (generation !== this.generation) return;
       if (revision === this.revision) {
         this.pending = undefined;
-        try { localStorage.removeItem(this.key()); } catch { /* Storage may be unavailable. */ }
+        try { localStorage.removeItem(this.key()); } catch {   }
         this.status('saved');
       }
     } catch {

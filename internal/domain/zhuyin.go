@@ -2,8 +2,6 @@ package domain
 
 import "strings"
 
-// zhuyinInitials hold two-letter initials before the one-letter ones they
-// start with.
 var zhuyinInitials = []struct{ pinyin, zhuyin string }{
 	{"zh", "ㄓ"},
 	{"ch", "ㄔ"},
@@ -28,8 +26,6 @@ var zhuyinInitials = []struct{ pinyin, zhuyin string }{
 	{"s", "ㄙ"},
 }
 
-// zhuyinFinals are keyed by the final as pinyin writes it after an initial,
-// with v for ü.
 var zhuyinFinals = map[string]string{
 	"a": "ㄚ", "o": "ㄛ", "e": "ㄜ", "ai": "ㄞ", "ei": "ㄟ", "ao": "ㄠ", "ou": "ㄡ", "an": "ㄢ", "en": "ㄣ", "ang": "ㄤ", "eng": "ㄥ", "er": "ㄦ",
 	"i": "ㄧ", "ia": "ㄧㄚ", "ie": "ㄧㄝ", "iao": "ㄧㄠ", "iu": "ㄧㄡ", "ian": "ㄧㄢ", "in": "ㄧㄣ", "iang": "ㄧㄤ", "ing": "ㄧㄥ",
@@ -37,16 +33,12 @@ var zhuyinFinals = map[string]string{
 	"v": "ㄩ", "ve": "ㄩㄝ", "van": "ㄩㄢ", "vn": "ㄩㄣ", "iong": "ㄩㄥ",
 }
 
-// zhuyinBareFinals are the syllables without an initial that pinyin spells
-// unlike the final after one.
 var zhuyinBareFinals = map[string]string{
 	"yi": "i", "ya": "ia", "ye": "ie", "yao": "iao", "you": "iu", "yan": "ian", "yin": "in", "yang": "iang", "ying": "ing",
 	"yu": "v", "yue": "ve", "yuan": "van", "yun": "vn", "yong": "iong",
 	"wu": "u", "wa": "ua", "wo": "uo", "wai": "uai", "wei": "ui", "wan": "uan", "wen": "un", "wang": "uang", "weng": "ong",
 }
 
-// Zhuyin writes one pinyin syllable with tone marks in Zhuyin, the letters
-// Taiwan learns to read with; "" when it is not a syllable.
 func Zhuyin(pinyin string) string {
 	syllable := pinyinFinal(pinyin)
 	initial, final := "", syllable
@@ -67,7 +59,6 @@ func Zhuyin(pinyin string) string {
 	if !ok {
 		return ""
 	}
-	// ㄓ and the letters like it are syllables of their own.
 	if final == "i" && initial != "" && strings.Contains("ㄓㄔㄕㄖㄗㄘㄙ", initial) {
 		letters = ""
 	}

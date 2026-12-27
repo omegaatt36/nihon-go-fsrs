@@ -31,8 +31,6 @@ func TestBuildGuestPurgeCallbackGating(t *testing.T) {
 	}
 }
 
-// Rows seed relative to the real clock because the callback computes its cutoff
-// from time.Now() at tick time; a fixed past date erases the 7-day boundary.
 func TestSessionJanitorPurgesExpiredGuestProgressRows(t *testing.T) {
 	ctx := context.Background()
 	store, err := sqlite.Open(ctx, ":memory:")
@@ -60,7 +58,6 @@ func TestSessionJanitorPurgesExpiredGuestProgressRows(t *testing.T) {
 		t.Fatalf("buildGuestPurgeCallback(scheduler, true) = nil, want non-nil")
 	}
 
-	// Short interval so a tick fires well inside the wait budget.
 	sessions := newSessionStoreWithJanitor(newMemorySessionRepo(), 20*time.Millisecond, cb)
 	t.Cleanup(sessions.Close)
 

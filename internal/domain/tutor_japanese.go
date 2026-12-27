@@ -2,8 +2,6 @@ package domain
 
 import "fmt"
 
-// japaneseTutor is what the AI features tell the model when the learner
-// studies Japanese, written for each learner language.
 var japaneseTutor = map[string]TutorInstructions{
 	"en": {
 		Explain:      japaneseExplainEN,
@@ -111,8 +109,6 @@ const japaneseLiveCoachEN = `You are my Japanese speaking coach. I am a beginner
 
 `
 
-// japaneseLiveMission writes hints and the summary in feedback, the
-// learner's language.
 func japaneseLiveMission(s RolePlayScenario, feedback string) string {
 	return fmt.Sprintf(`Run a short N5 spoken Japanese role-play. You are %s. Setting: %s.
 The learner's goal is to %s. After their greeting, stay in character. Use one short Japanese question at a time and wait. Never supply the learner's lines. Ask for repetition if unclear.

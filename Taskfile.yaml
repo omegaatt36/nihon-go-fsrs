@@ -78,6 +78,13 @@ tasks:
       - API_RESPONSES_DIR="$PWD/tmp/api-responses" go test -count=1 ./internal/app/webapp
       - node scripts/check-api-types.mjs tmp/api-responses
 
+  comments:
+    desc: Check that source files hold only directives and budgeted why-comments
+    cmds:
+      - go test -count=1 ./internal
+      - node --test scripts/check-comments.test.mjs
+      - node scripts/check-comments.mjs
+
   reading-check:
     desc: Check configured reading feeds without storing article content or calling Gemini
     cmds:

@@ -15,8 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// envelope mirrors apiView with a typed payload, so a test decodes a response
-// straight into the handler's own view struct.
 type envelope[T any] struct {
 	View string `json:"view"`
 	Data T      `json:"data"`
@@ -32,8 +30,6 @@ func decodeEnvelope[T any](t *testing.T, rec *httptest.ResponseRecorder) envelop
 	return e
 }
 
-// keepResponse saves an answer to API_RESPONSES_DIR, when that is set, for
-// scripts/check-api-types.mjs to compare with the frontend's types.
 func keepResponse(t *testing.T, body []byte) {
 	t.Helper()
 	dir := os.Getenv("API_RESPONSES_DIR")
@@ -46,8 +42,6 @@ func keepResponse(t *testing.T, body []byte) {
 	}
 }
 
-// serve runs handler on an authenticated request for user 0 and requires 200.
-// A non-nil form makes it a form POST.
 func serve(t *testing.T, handler http.HandlerFunc, target string, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := serveStatus(handler, target, form)
@@ -88,7 +82,6 @@ func decodeEnvelopeError(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return body.Error
 }
 
-// question is the union of every question view's fields the answer form needs.
 type question struct {
 	Mode         domain.Mode
 	Direction    string
@@ -111,8 +104,6 @@ var kindOfQuestionView = map[string]string{
 	"verb_quiz": "verb", "adjective_quiz": "adjective", "particle_quiz": "particle", "cloze_quiz": "cloze",
 }
 
-// answerForm mirrors the frontend's answerBody: the item's identity and how it
-// was asked, never its answer.
 func answerForm(view string, q question, picked string) url.Values {
 	kind := kindOfQuestionView[view]
 	form := url.Values{"kind": {kind}, "picked": {picked}, "set": {q.Set}}
@@ -140,7 +131,6 @@ func answerForm(view string, q question, picked string) url.Values {
 	return form
 }
 
-// itemKey is the progress key a question is about.
 func (q question) itemKey(view string) string {
 	switch kindOfQuestionView[view] {
 	case "kana":

@@ -16,8 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// grammarSentenceView is a textbook sentence with the grammar point's form
-// blanked; it has the cloze drill's shape so the frontend draws it the same way.
 type grammarSentenceView struct {
 	Key         string
 	Prefix      string
@@ -27,60 +25,46 @@ type grammarSentenceView struct {
 	Level       string
 }
 
-// grammarExampleView is a sentence that shows a grammar point in use.
 type grammarExampleView struct {
 	JA    string
 	ZH    string
 	Audio string
 }
 
-// GrammarQuizView asks for the form that fills a grammar point's blank.
 type GrammarQuizView struct {
-	Direction string
-	Prompt    string
-	Answer    string
-	Options   []string
-	ItemKey   string
-	Lesson    int
-	// Title names the grammar point; the explanation waits for the result,
-	// unless the learner meets the point for the first time.
-	Title    string
-	Sentence grammarSentenceView
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Direction    string
+	Prompt       string
+	Answer       string
+	Options      []string
+	ItemKey      string
+	Lesson       int
+	Title        string
+	Sentence     grammarSentenceView
+	NextHref     string
 	FromDueQueue bool
-	// First is set when the learner has never answered the point, so the app
-	// teaches it before it asks. Pattern, Note and Example come only with it.
-	First   bool
-	Pattern string
-	Note    string
-	// Example is another sentence of the point than the one asked, so the
-	// lesson does not give the answer away; nil when the point has no other.
-	Example *grammarExampleView
+	First        bool
+	Pattern      string
+	Note         string
+	Example      *grammarExampleView
 }
 
 type GrammarAnswerView struct {
-	Correct bool
-	Picked  string
-	Answer  string
-	Prompt  string
-	// Title, Pattern and Note explain the point after every answer.
-	Title   string
-	Pattern string
-	Note    string
-	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
+	Correct  bool
+	Picked   string
+	Answer   string
+	Prompt   string
+	Title    string
+	Pattern  string
+	Note     string
 	Audio    string
 	Speech   string
 	NextHref string
 }
 
-// learnerGrammar is every grammar point the learner's courses hold.
 type learnerGrammar struct {
 	courses []course.Course
 	catalog *domain.Catalog
-	// locale picks the language of the textbook-free points; it only matters
-	// to a question shown or scored.
-	locale string
+	locale  string
 }
 
 func (d grammarDrill) load(ctx context.Context, userID int64, locale string) (learnerGrammar, error) {
@@ -91,8 +75,6 @@ func (d grammarDrill) load(ctx context.Context, userID int64, locale string) (le
 	return learnerGrammar{courses: courses, catalog: d.Catalog(), locale: locale}, nil
 }
 
-// reached returns the grammar points of every course up to the lesson it has
-// reached, then the textbook-free points, which need no course.
 func (l learnerGrammar) reached() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
@@ -101,8 +83,6 @@ func (l learnerGrammar) reached() []domain.CourseGrammar {
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-// all returns every grammar point of every course, reached or not, and the
-// textbook-free points.
 func (l learnerGrammar) all() []domain.CourseGrammar {
 	var out []domain.CourseGrammar
 	for _, c := range l.courses {
@@ -111,7 +91,6 @@ func (l learnerGrammar) all() []domain.CourseGrammar {
 	return append(out, l.catalog.OpenGrammarDrill(l.locale)...)
 }
 
-// find returns the first course's grammar point with the given key.
 func (l learnerGrammar) find(key string) (domain.CourseGrammar, bool) {
 	for _, g := range l.all() {
 		if g.ItemKey() == key {
@@ -121,7 +100,6 @@ func (l learnerGrammar) find(key string) (domain.CourseGrammar, bool) {
 	return domain.CourseGrammar{}, false
 }
 
-// keys returns the progress keys of every grammar point a learner can be asked.
 func (d grammarDrill) keys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	grammar, err := d.load(ctx, userID, "")
 	if err != nil {
@@ -138,9 +116,6 @@ func grammarNextHref(scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=grammar" + scope.Query()
 }
 
-// serve asks a grammar cloze from one course's lessons when the URL names a
-// course, otherwise from every course up to its current lesson and the
-// textbook-free points.
 func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	grammar, err := d.load(r.Context(), userID, webpart.RequestLocale(r))
 	if err != nil {
@@ -231,8 +206,6 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-// lessonExample returns a sentence of g other than the one asked, to show while
-// the point is taught.
 func (d grammarDrill) lessonExample(g domain.CourseGrammar, asked domain.GrammarBlank) *grammarExampleView {
 	for _, e := range g.Examples {
 		if e.Target != asked.Target {
@@ -242,8 +215,6 @@ func (d grammarDrill) lessonExample(g domain.CourseGrammar, asked domain.Grammar
 	return nil
 }
 
-// answer scores the pick against the sentence the question showed, found again
-// by its text around the blank.
 func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	grammar, err := d.load(r.Context(), userID, webpart.RequestLocale(r))
 	if err != nil {
@@ -267,7 +238,6 @@ func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 		return
 	}
 
-	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
 	nextHref := grammarNextHref(webpart.CourseScope{})
 	if fromDueQueue {
 		nextHref = webpart.DueNextHref()
@@ -289,11 +259,6 @@ func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// grammarExample finds the example an answer is about by its blanked frame and,
-// when the form names it, its translation, and reports whether picked fills it.
-// The first match is the one the drill asked; a repeat of it (あれは何ですか。
-// after それは何ですか。, both 那個是什麼？) cannot be told apart from it, so its
-// blank is a right answer too, shown with its own sentence.
 func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked string) (domain.GrammarBlank, bool, bool) {
 	var asked domain.GrammarBlank
 	found := false
@@ -317,8 +282,6 @@ func grammarExample(examples []domain.GrammarBlank, prefix, suffix, zh, picked s
 	return asked, true, false
 }
 
-// grammarDrill asks for the form that fills a grammar point's blank, from the
-// learner's textbooks and the built-in points.
 type grammarDrill struct{ webpart.Host }
 
 func newGrammarDrill(h webpart.Host) webpart.Drill {
@@ -329,7 +292,6 @@ func newGrammarDrill(h webpart.Host) webpart.Drill {
 		TitleEN: "Grammar",
 		Label:   d.label,
 		Enabled: func(w http.ResponseWriter, r *http.Request) bool {
-			// Textbook-free grammar needs no course store.
 			return len(d.Catalog().OpenGrammarDrill("")) > 0 || d.CoursesEnabled(w, r)
 		},
 		Available: func() bool { return d.HasCourses() || len(d.Catalog().OpenGrammarDrill("")) > 0 },
@@ -358,9 +320,6 @@ func newGrammarDrill(h webpart.Host) webpart.Drill {
 	}
 }
 
-// progress counts the learned grammar points of every course up to the lesson
-// it has reached, plus the textbook-free points. ok is false when there is no
-// point to ask, so the home screen leaves the drill out.
 func (d grammarDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	grammar, err := d.load(ctx, userID, "")
 	if err != nil {

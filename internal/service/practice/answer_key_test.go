@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Every generated question must be reproducible from the identity the client
-// sends back, or grading against the catalog would mark a right answer wrong.
 func TestAnswerReproducesGeneratedQuestions(t *testing.T) {
 	const draws = 300
 

@@ -1,9 +1,5 @@
-// Run with npm test. Exercises the converter imported by the Svelte frontend.
 import { romajiToKana } from "../src/lib/romaji.ts";
 
-// A representative subset of domain.All sufficient to exercise every converter
-// branch. Real wiring uses the full injected table; the converter algorithm
-// itself never depends on the table being exhaustive.
 const kana = [
   { h: "あ", k: "ア", r: "a" }, { h: "い", k: "イ", r: "i" },
   { h: "う", k: "ウ", r: "u" }, { h: "え", k: "エ", r: "e" },
@@ -42,7 +38,6 @@ const kana = [
 ];
 
 const cases = [
-  // mode arg, input, expected (mode "h" → hiragana by default)
   ["hiragana", "a", "あ"],
   ["hiragana", "i", "い"],
   ["hiragana", "ka", "か"],
@@ -52,30 +47,26 @@ const cases = [
   ["katakana", "ko", "コ"],
   ["katakana", "sha", "シャ"],
 
-  // Hepburn n-handling
-  ["hiragana", "kon", "こん"],         // n before EOF → single ん
-  ["hiragana", "konichi", "こにち"],        // single n: no ん, `ni` merges
-  ["hiragana", "konnichi", "こんにち"],       // nn-split: one ん, then `ni` merges
-  ["hiragana", "konnnichiwa", "こんにちわ"],   // n-run ≥3: leading nn collapses to ONE ん (IME habit)
-  ["hiragana", "konnnnichi", "こんんにち"],    // run of 4: one collapsed ん + ん + ni + chi
+  ["hiragana", "kon", "こん"],
+  ["hiragana", "konichi", "こにち"],
+  ["hiragana", "konnichi", "こんにち"],
+  ["hiragana", "konnnichiwa", "こんにちわ"],
+  ["hiragana", "konnnnichi", "こんんにち"],
   ["hiragana", "nihon", "にほん"],
-  ["hiragana", "kin'ya", "きんや"],      // apostrophe escape: n'ya does NOT join
-  ["hiragana", "kinya", "きにゃ"],        // ... whereas `kinya` does merge
+  ["hiragana", "kin'ya", "きんや"],
+  ["hiragana", "kinya", "きにゃ"],
 
-  // Sokuon
   ["hiragana", "katte", "かって"],
   ["hiragana", "katta", "かった"],
   ["katakana", "katta", "カッタ"],
-  ["hiragana", "tte", "って"],            // t-doubling at start of partial input
-  ["hiragana", "sshi", "っし"],            // `sshi` from `asshi` etc.
+  ["hiragana", "tte", "って"],
+  ["hiragana", "sshi", "っし"],
 
-  // Mixed passthrough preserves unknown chars (a space, capital, punct)
   ["hiragana", "a ", "あ "],
   ["hiragana", "a.", "あ."],
 
-  // Chōonpu
-  ["katakana", "ko-", "コー"],            // katakana long vowel
-  ["hiragana", "ko-", "こ-"],             // hiragana has no ー, leave as-is
+  ["katakana", "ko-", "コー"],
+  ["hiragana", "ko-", "こ-"],
 ];
 
 let failures = 0;

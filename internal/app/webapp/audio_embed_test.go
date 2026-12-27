@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// Clips live on disk (NIHONGO_AUDIO_DIR); embedding them again would bloat the
-// binary back past the image-size budget, so the embed FS must stay mp3-free.
 func TestEmbeddedAudioContainsNoMP3s(t *testing.T) {
 	var clips []string
 	err := fs.WalkDir(content, ".", func(p string, d fs.DirEntry, err error) error {

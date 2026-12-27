@@ -9,20 +9,15 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// restingCardView is one card the learner kept missing, out of the queue
-// until BackOn.
 type restingCardView struct {
 	Kind      study.ItemKind
 	Direction string
 	Key       string
 	Label     string
 	Wrong     int
-	// BackOn is the learner-local day 'YYYY-MM-DD' the card comes back.
-	BackOn string
+	BackOn    string
 }
 
-// restingCards lists the resting cards of the drills in kinds, the ones that
-// come back first leading.
 func (h *Handler) restingCards(r *http.Request, userID int64, kinds []study.ItemKind, now time.Time) []restingCardView {
 	cards, err := h.scheduler.RestingCards(r.Context(), userID, now)
 	if err != nil {
@@ -50,7 +45,6 @@ func (h *Handler) restingCards(r *http.Request, userID int64, kinds []study.Item
 	return out
 }
 
-// withoutResting leaves the resting cards out of a practice round.
 func withoutResting(items []practice.DueItem, resting []study.Progress) []practice.DueItem {
 	if len(resting) == 0 {
 		return items
@@ -68,9 +62,6 @@ func withoutResting(items []practice.DueItem, resting []study.Progress) []practi
 	return kept
 }
 
-// handleRestEnd brings a resting card back to today's reviews and answers with
-// the refreshed mistakes notebook. Ending a rest that is already over changes
-// nothing, so a repeated request is harmless.
 func (h *Handler) handleRestEnd(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {

@@ -59,8 +59,6 @@ func main() {
 		outPath, len(sentences), skipped)
 }
 
-// targetParticles is the drill's blankable set. Excluded on purpose: の (structural),
-// か and や, sentence-final mood particles, conjunctions, and compound particles.
 func targetParticles() map[string]struct{} {
 	out := make(map[string]struct{}, len(domain.ParticleOptions))
 	for _, p := range domain.ParticleOptions {
@@ -71,18 +69,16 @@ func targetParticles() map[string]struct{} {
 
 type tok struct {
 	surface string
-	pos     [4]string // first four POS features, padded with ""
+	pos     [4]string
 	offset  int
 	isPart  bool
 }
 
-// analyze records byte offsets by accumulating surface lengths. Kagome surfaces
-// concatenate back to the input exactly, so offsets index the original string.
 func analyze(t *tokenizer.Tokenizer, s string) []tok {
 	out := make([]tok, 0, 16)
 	off := 0
 	for _, tkn := range t.Analyze(s, tokenizer.Normal) {
-		if tkn.Class == tokenizer.DUMMY { // BOS/EOS markers
+		if tkn.Class == tokenizer.DUMMY {
 			continue
 		}
 		features := tkn.POS()
@@ -99,8 +95,6 @@ func analyze(t *tokenizer.Tokenizer, s string) []tok {
 	return out
 }
 
-// pickParticleBlank blanks the first eligible particle occurrence. Ineligible:
-// ruby-marked sentences, particles adjacent to another particle, sentence-initial ones.
 func pickParticleBlank(t *tokenizer.Tokenizer, key string, level domain.JLPTLevel, sentence, translation string) (domain.ParticleSentence, bool) {
 	if strings.Contains(sentence, "[") {
 		return domain.ParticleSentence{}, false

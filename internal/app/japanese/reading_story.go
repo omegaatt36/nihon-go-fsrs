@@ -19,20 +19,13 @@ import (
 )
 
 const (
-	// storyMinWords is how many mastered words a story needs to say anything.
-	storyMinWords = 30
-	// maxStoryWords caps the words sent with a request. A new sample each time
-	// also keeps one story from resembling the last.
-	maxStoryWords = 300
-	// storyMinSentences and storyMaxSentences bound what counts as a story.
+	storyMinWords     = 30
+	maxStoryWords     = 300
 	storyMinSentences = 3
 	storyMaxSentences = 20
-	// storyTimeout leaves the server time to answer before its write timeout,
-	// also when the first draft needs a second.
-	storyTimeout = 25 * time.Second
+	storyTimeout      = 25 * time.Second
 )
 
-// storySchema makes the model answer in the shape parseStory reads.
 var storySchema = map[string]any{
 	"type":     "OBJECT",
 	"required": []string{"title", "sentences"},
@@ -52,8 +45,6 @@ var storySchema = map[string]any{
 	},
 }
 
-// storyOffer says how many words the learner has mastered and how many a
-// story needs.
 type storyOffer struct {
 	Words  int
 	Needed int
@@ -74,7 +65,6 @@ func (rd readingPages) storyOffer(r *http.Request, userID int64) *storyOffer {
 	return &storyOffer{Words: len(masteredKeys(p)), Needed: storyMinWords}
 }
 
-// masteredKeys lists the words the learner mastered or marked known.
 func masteredKeys(p progress.Words) []string {
 	keys := make([]string, 0, len(p.Learned))
 	for key := range p.Learned {
@@ -88,8 +78,6 @@ func masteredKeys(p progress.Words) []string {
 	return keys
 }
 
-// story has the AI write a short text from the words the learner knows and
-// keeps it with their own texts.
 func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !rd.canWriteStories(r, userID) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI texts require Gemini to be configured and an allowlisted account.", "AI 短文需要設定 Gemini，並以允許的帳號登入。"))
@@ -112,7 +100,6 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	// Before the request, or a full list would cost the learner one of the day's uses.
 	if len(kept) >= domain.OwnTextLimit {
 		renderOwnTextsFull(w, r)
 		return
@@ -125,7 +112,6 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 	rd.saveOwnText(w, r, userID, story)
 }
 
-// storyWords samples the words to build on, spelled as the prompt says.
 func storyWords(keys []string) []string {
 	rand.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
 	words := make([]string, 0, min(len(keys), maxStoryWords))
@@ -135,9 +121,6 @@ func storyWords(keys []string) []string {
 	return words
 }
 
-// writeStory asks for a draft and checks it against the learner's words, as
-// the reading list measures any text. A draft that is too hard gets one second
-// try that names the words to avoid; the easier of the two is kept.
 func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Words, words []string) (domain.OwnText, error) {
 	ctx, cancel := context.WithTimeout(r.Context(), storyTimeout)
 	defer cancel()

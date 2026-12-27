@@ -9,7 +9,6 @@ const due = (Hiragana) => question(Hiragana, { FromDueQueue: true, Direction: 'l
 const graded = ({ body }) => ({ view: 'result', data: { Correct: body.get('picked') === 'right', Picked: body.get('picked'), NextHref: HREF } });
 const failed = { status: 500, payload: { error: 'Internal Server Error' } };
 
-/** A server that asks a new kana every time, and a missed one again when the round names it. */
 function practice(more = {}) {
   let asked = 0;
   return {
@@ -364,7 +363,6 @@ test('today\'s plan for the summary is the home page, or nothing when it cannot 
   assert.equal(app.error, '');
 });
 
-/** Presses a key on the page, or in target when a control has the focus. */
 function press(window, key, more = {}) {
   const event = Object.assign(new Event('keydown', { cancelable: true }), { key, ...more });
   window.dispatchEvent(event);
@@ -456,7 +454,6 @@ test('a new round carries nothing over from the one before', async t => {
   await app.answer('wrong');
   assert.equal(app.retryQueued, true);
 
-  // The queue runs dry, so the missed card is all that is left of this round.
   server.replies['/ui/api/quiz'] = ({ call }) => call.includes('focus=') ? ask({ call }) : { view: 'due_unavailable', data: null };
   for (let i = 0; i < 2; i++) await app.next();
   assert.equal(app.isRetry, true);

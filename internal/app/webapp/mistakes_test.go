@@ -26,7 +26,6 @@ func TestMistakesRoundOrder(t *testing.T) {
 				{ItemKind: domain.ItemKana, ItemKey: "あ", Wrong: 2, LastSeen: now.Add(time.Hour)},
 				{ItemKind: domain.ItemKana, ItemKey: "ん", Wrong: 1, LastSeen: now},
 			},
-			// A saved correction already missed in the sentence drill is asked once.
 			domain.ItemSentence: {{ItemKind: domain.ItemSentence, ItemKey: "古い文です。", Wrong: 3, LastSeen: now}},
 		},
 	}
@@ -68,7 +67,6 @@ func TestMistakesNotebookRoundAsksEachItemOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A missed word the learner then marked known stays out of the round.
 	if err := store.Mark(ctx, 0, teacher, domain.MarkKnown); err != nil {
 		t.Fatal(err)
 	}

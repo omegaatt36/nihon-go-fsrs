@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// Nothing only Japanese needs, its drills, reading pages and dictionary, may
-// reach a second app through the shared packages, or it could not leave them
-// behind.
 func TestLinksNoJapaneseParts(t *testing.T) {
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", ".").Output()
 	if err != nil {

@@ -7,23 +7,13 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// lessonStepView is one step of the day's path through a textbook lesson.
-// Count is how many of the lesson's items of that kind were answered today,
-// or the role-play lines sent today; the step is done once it reaches Goal.
 type lessonStepView struct {
-	// Kind is words, grammar, sentences, order or rolePlay.
-	Kind  string
-	Count int
-	Goal  int
-	// CatchUp is set on a words step that goes back to an earlier lesson
-	// because the current one has no word left to meet.
+	Kind    string
+	Count   int
+	Goal    int
 	CatchUp *catchUpView `json:",omitempty"`
 }
 
-// catchUpView is the earlier lesson a words step drills: Course and Lesson
-// name it, Volume is its volume number (0 when it has none) and Unmet counts
-// its words not yet met. The drill covers that volume's lessons up to it, so
-// it has wrong options even when the lesson is short.
 type catchUpView struct {
 	Course int64
 	Lesson int
@@ -31,25 +21,17 @@ type catchUpView struct {
 	Unmet  int
 }
 
-// A drill needs this many items to offer wrong options; the course page
-// disables a lesson's drill below it too.
 const (
 	lessonMinWords     = 4
 	lessonMinSentences = 4
 )
 
-// Goals for one day. A lesson with fewer items asks for all of them.
 const (
 	lessonWordGoal     = 5
 	lessonDrillGoal    = 3
 	lessonRolePlayGoal = 3
 )
 
-// catchUpWords turns the words step back to the series' earliest reached
-// lesson with a word not yet met, once the current lesson has none. Steps
-// stay as they are when the current lesson still has a word to meet, when
-// every reached word is met, or when that lesson's volume has too few words
-// up to it for a drill.
 func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
 	current := s.Current()
 	for _, key := range current.Keys(current.Reached().Number, true, h.words.Key) {
@@ -77,11 +59,6 @@ func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progre
 	return append([]lessonStepView{step}, steps...)
 }
 
-// lessonPath lists today's steps for lesson of c, in the order a class takes
-// them: the new words first, then grammar, sentences and word order, then a
-// conversation. A step the lesson has too little for is left out, and so is
-// role-play when it is unavailable. Review is the client's last step, since
-// the due count is already on the page.
 func (h *Handler) lessonPath(c course.Course, lesson int, day *learningDay, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	add := func(kind string, itemKind study.ItemKind, keys []string, minimum, goal int) {

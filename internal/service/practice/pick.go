@@ -9,22 +9,16 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// PickFunc selects, from a question engine's filtered pool, the index of the
-// item to ask. Out of range means it found nothing: GeneratePlanned then has
-// no question, while Generate falls back to a random one.
 type PickFunc[T any] func(pool []T) (int, error)
 
 type keyed interface{ ItemKey() string }
 
-// Focus selects the item whose ItemKey equals key. Retry links, which name one
-// missed item, and the review queue use it.
 func Focus[T keyed](key string) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		return slices.IndexFunc(pool, func(item T) bool { return item.ItemKey() == key }), nil
 	}
 }
 
-// poolPicker asks the scheduler which item of the pool to quiz next.
 func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		keys := make([]string, len(pool))
@@ -39,9 +33,6 @@ func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind s
 	}
 }
 
-// learnedPicker is poolPicker over the items the learner has learned in the
-// direction learnedIn, for a listening direction: what the learner cannot read
-// yet is not something to catch by ear.
 func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, learnedIn, direction string, now time.Time) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		learned, err := s.LearnedKeysIn(ctx, userID, kind, learnedIn)
@@ -56,10 +47,6 @@ func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kin
 	}
 }
 
-// ScopedPick narrows the pool a picker chooses from to the items keep
-// accepts, so a drill keeps to the textbook while distractors still come from
-// the whole pool. A pool with none of them is left whole, so the drill still
-// runs before the book has taught any.
 func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		if !slices.ContainsFunc(pool, keep) {
@@ -69,8 +56,6 @@ func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 	}
 }
 
-// onlyPick is ScopedPick without the fallback: a pool with no item keep
-// accepts has nothing to ask.
 func onlyPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		var index []int

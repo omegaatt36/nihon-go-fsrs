@@ -15,8 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// seedDueProgress's fixed due time cannot express a multi-row order, so this
-// variant takes an explicit DueAt.
 func seedProgressDue(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string, dueAt time.Time) {
 	t.Helper()
 	if err := store.Upsert(context.Background(), study.Progress{
@@ -30,7 +28,6 @@ func seedProgressDue(t *testing.T, store *sqlite.Store, kind study.ItemKind, dir
 	}
 }
 
-// answerDueCorrect answers the question correctly and returns the result's next href.
 func answerDueCorrect(t *testing.T, h *Handler, view string, q question) string {
 	t.Helper()
 	got := decodeEnvelope[struct {
@@ -43,15 +40,10 @@ func answerDueCorrect(t *testing.T, h *Handler, view string, q question) string 
 	return got.Data.NextHref
 }
 
-// End-to-end seam over a real store, scheduler, and handlers. Seeded ranks pin
-// the serve order, the conflicting query state proves each due row overrides
-// it, and each answer must update its own drill's row only.
 func TestDueQueueWalksAllThreeKindsInOrder(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	now := time.Now()
 
-	// Deliberately outside the request's own drill state, so a leaked query
-	// param would surface as a wrong field below.
 	kana := findKana(t, domain.KindYoon)
 	word := findWord(t, domain.LevelN4)
 	verb := findVerb(t, domain.LevelN4)
@@ -72,8 +64,6 @@ func TestDueQueueWalksAllThreeKindsInOrder(t *testing.T) {
 	}
 
 	for i, step := range steps {
-		// Stale drill state rides along on purpose: the due row decides every
-		// field, so none of these params may leak into the served question.
 		got := decodeEnvelope[question](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due&mode=katakana&direction=forward&set=seion&form=masu", nil))
 		q := got.Data
 		if kindOfQuestionView[got.View] != step.kind {
@@ -111,14 +101,11 @@ func TestDueQueueWalksAllThreeKindsInOrder(t *testing.T) {
 		}
 	}
 
-	// Drained by answers rather than empty from the start: unavailable must win.
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil)).View; got != "due_unavailable" {
 		t.Errorf("view = %q, want due_unavailable once every seeded item has been answered", got)
 	}
 }
 
-// The sentence drills each own a due-flag branch when re-deriving their next
-// href; losing it collapses a mixed run into a single drill.
 func TestSentenceDrillDueAnswerKeepsQueueHref(t *testing.T) {
 	h := newTestHandler(t)
 	cloze := testutil.Cloze()[0]

@@ -5,9 +5,7 @@ import (
 	"net/http"
 )
 
-// securityMessage and the event and reason names below are read by log
-// watchers such as CrowdSec, as docs/security.md describes. Treat them as an
-// interface: add names, but do not rename them.
+// why: securityMessage and the event/reason names are an interface read by log watchers such as CrowdSec; add names, never rename them
 const securityMessage = "security event"
 
 const (
@@ -29,9 +27,6 @@ const (
 	reasonNotAdmin   = "not_admin"
 )
 
-// logSecurity writes the one line a log watcher acts on. It names the client's
-// address and nothing about the account or the credential, so the log can
-// leave the machine.
 func (p Proxies) logSecurity(r *http.Request, event, reason string) {
 	client := ""
 	if addr := p.client(r); addr.IsValid() {

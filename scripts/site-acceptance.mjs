@@ -1,12 +1,3 @@
-// Opens the built website in headless Chrome and checks what a visitor needs:
-// no sideways scrolling, no script errors, nothing loaded from another host,
-// every animation ending with all content visible, the whole page shown at
-// once with reduced motion, and documentation whose menu and Copy buttons work,
-// and a trial round that can be played to its end. Saves screenshots for a person to look at. No npm
-// dependencies.
-//
-//   node scripts/site-acceptance.mjs [site directory] [screenshot directory]
-//   (default: tmp/site tmp/site-screenshots)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,7 +32,6 @@ let browser, ws;
 try {
   browser = spawn(chrome, ['--headless=new', '--hide-scrollbars', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
   const activePort = join(dir, 'DevToolsActivePort');
-  // Chrome creates the file before it writes the port, so wait for a whole line.
   let debugPort;
   await until(() => browser.exitCode === null && existsSync(activePort) && (debugPort = readFileSync(activePort, 'utf8').match(/^(\d+)\n/)?.[1]), 'Chrome did not start', 400);
   const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
@@ -84,7 +74,6 @@ try {
     if (document.documentElement.scrollWidth > innerWidth) wide.push('page is ' + document.documentElement.scrollWidth + 'px wide');
     return wide;
   })()`), [], `${name} does not fit its width`);
-  // Text a visitor should be able to read once everything has played.
   const hidden = () => evaluate(`[...document.querySelectorAll('main *')].filter(e => !e.children.length && e.textContent.trim() && !e.closest('[hidden]') && e.checkVisibility() && (() => { let o = 1; for (let p = e; p; p = p.parentElement) o *= getComputedStyle(p).opacity; return o < 0.99; })()).map(e => e.outerHTML.slice(0, 90))`);
   const clean = name => assert.deepEqual(problems, [], `${name} had problems`);
 
@@ -96,7 +85,6 @@ try {
       const name = `${language}-${size}`;
       await open(path, screen);
       for (let frame = 1; frame <= 3; frame++) { await shoot(`${name}-hero-${frame}`); await sleep(1200); }
-      // Scroll the way a reader does, so every card gets its turn on screen.
       await evaluate(`document.documentElement.style.scrollBehavior = 'auto'`);
       const pages = await evaluate('Math.ceil(document.documentElement.scrollHeight / (innerHeight * 0.6))');
       for (let page = 1; page <= pages; page++) {
@@ -149,7 +137,6 @@ try {
       }
     }
   }
-  // Always the first option, to see right and wrong answers alike.
   for (const [language, path] of [['en', '/try/'], ['zh-TW', '/zh-TW/try/']]) {
     for (const [size, screen] of [['phone', { width: 390, height: 844 }], ['narrow', { width: 320, height: 640, motion: 'reduce' }], ['desktop', { width: 1366, height: 860, scheme: 'dark' }]]) {
       const name = `${language}-try-${size}`;
@@ -175,7 +162,6 @@ try {
       clean(name);
     }
   }
-  // A word from the page's language finds a section, and Enter opens it.
   for (const [path, word, heading] of [['/docs/', 'microphone', 'could-not-access-microphone'], ['/zh-TW/docs/drills/', '麥克風', 'could-not-access-microphone']]) {
     for (const [size, screen] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1366, height: 860, scheme: 'dark' }]]) {
       const name = `search${path.replaceAll('/', '-')}${size}`;

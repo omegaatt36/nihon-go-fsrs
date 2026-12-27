@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// Strictly negative IDs keep guests clear of positive Telegram user_ids.
-// 1000 samples is a range check, not a distribution test.
 func TestGuestMintUserIDRangeAndNegativity(t *testing.T) {
 	t.Helper()
 	const (

@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Small fixed table spanning every VerbClass across both JLPT sets, so
-// set-filtered and all-pool paths each clear the four-entry minimum.
 var verbPool = []domain.Word{
 	{Kanji: "書く", Kana: "かく", Romaji: "kaku", Simple: "to write", Level: domain.LevelN5},
 	{Kanji: "話す", Kana: "はなす", Romaji: "hanasu", Simple: "to talk", Level: domain.LevelN5},
@@ -91,7 +89,6 @@ func TestVerbQuizPanicsWhenNoVerbsFound(t *testing.T) {
 }
 
 func TestVerbQuizKeepsSmallRequestedSet(t *testing.T) {
-	// Choices no longer require other verbs, so a one-verb set stays filtered.
 	tiny := []domain.Word{
 		{Kanji: "書く", Kana: "かく", Simple: "to write", Level: domain.LevelN5},
 		{Kanji: "話す", Kana: "はなす", Simple: "to talk", Level: domain.LevelN5},
@@ -143,8 +140,6 @@ func TestVerbQuizGenerateWithPickerOutOfRangeFallsBackToRandom(t *testing.T) {
 	}
 }
 
-// The result needs Word and Class to render the dictionary entry and
-// the 五段/一段/不規則 label.
 func TestVerbQuizCarriesWordAndClassForRender(t *testing.T) {
 	q := NewVerbQuiz(verbPool)
 	got := q.Generate(domain.FormMasu, domain.SetAllWords)
@@ -262,7 +257,6 @@ func TestVerbQuizDoesNotOfferTouAlternateAsWrong(t *testing.T) {
 	}
 }
 
-// ら抜き 食べれる and 来れる are common speech, so marking them wrong would teach a falsehood.
 func TestVerbQuizNeverOffersRaNukiAsWrong(t *testing.T) {
 	q := NewVerbQuiz(verbPool)
 	for _, tc := range []struct{ key, raNuki string }{

@@ -16,75 +16,44 @@ type homeCardView struct {
 	Title    string
 	Due      dueCountView
 	Coverage webpart.Progress
-	// Started is true once the learner has answered this drill, or when
-	// their history is unavailable, so the home screen can tuck away the
-	// drills they have not begun.
-	Started bool
+	Started  bool
 }
 
-// streakView counts the learner's practice by week, so a day off never breaks
-// it; see domain.WeeklyStreak. Show distinguishes real counts (including 0)
-// from "no data source", so a missing database omits the figures instead of
-// rendering fake zeros.
 type streakView struct {
 	Show         bool
 	DaysThisWeek int
 	Weeks        int
-	// WeekGoal is how many active days count a week toward Weeks.
-	WeekGoal int
+	WeekGoal     int
 }
 
 type homeView struct {
-	Day           *learningDay
-	Plan          study.DailyPlan
-	PlanAvailable bool
-	// MoreNewItems is how many new items the learner may add for today now that
-	// the limit is reached; 0 offers none.
-	MoreNewItems  int
-	TotalDue      dueCountView
-	Streak        streakView
-	Cards         []homeCardView
-	WordPath      wordPathView
-	LearningState string
-	TodayAnswers  int
-	// Linking into /ui/quiz?kind=due with TotalDue zero would bounce the learner
-	// into due_unavailable, so home hides the 今日の復習 entry instead.
-	DueAvailable bool
-	// IsAdmin gates the /ui/admin entry.
-	IsAdmin bool
-	// ReminderConfigured gates the リマインダー設定 entry: without a settings
-	// store the /ui/reminder page is a dead end, so home omits the link.
+	Day                *learningDay
+	Plan               study.DailyPlan
+	PlanAvailable      bool
+	MoreNewItems       int
+	TotalDue           dueCountView
+	Streak             streakView
+	Cards              []homeCardView
+	WordPath           wordPathView
+	LearningState      string
+	TodayAnswers       int
+	DueAvailable       bool
+	IsAdmin            bool
 	ReminderConfigured bool
-	// AgentsConfigured gates the AI assistants entry.
-	AgentsConfigured bool
-	// LiveAvailable gates the AI会話 entry: the voice chat must be configured
-	// and this learner allowed to spend on it.
-	LiveAvailable bool
-	// RolePlayAvailable gates the scene practice entry the same way.
-	RolePlayAvailable bool
-	// ReadingAvailable gates the reading entry: only some study languages come
-	// with reading pages.
-	ReadingAvailable bool
-	// WordListAvailable gates the word list entry: only some study languages
-	// come with one.
-	WordListAvailable bool
-	// Readable lists the built-in passages the learner can read now.
-	Readable []webpart.ReadablePassage `json:",omitempty"`
-	// Resting counts the cards out of the queue after too many missed days.
-	Resting int `json:",omitempty"`
-	// CoursesAvailable gates the 我的課本 entry.
-	CoursesAvailable bool
-	// MockAvailable gates the mock test entry.
-	MockAvailable bool
-	// Tracks are the training focuses the learner can pick: JLPT levels and
-	// textbooks. DefaultTrack is shown until they pick one.
-	Tracks       []trackView
-	DefaultTrack string
-	// Recap looks back on last week during the first days of a week.
-	Recap *weeklyRecapView `json:",omitempty"`
+	AgentsConfigured   bool
+	LiveAvailable      bool
+	RolePlayAvailable  bool
+	ReadingAvailable   bool
+	WordListAvailable  bool
+	Readable           []webpart.ReadablePassage `json:",omitempty"`
+	Resting            int                       `json:",omitempty"`
+	CoursesAvailable   bool
+	MockAvailable      bool
+	Tracks             []trackView
+	DefaultTrack       string
+	Recap              *weeklyRecapView `json:",omitempty"`
 }
 
-// isAdmin mirrors requireAdmin’s identity check.
 func (h *Handler) isAdmin(userID int64) bool {
 	if h.adminID == 0 {
 		return false
@@ -92,8 +61,6 @@ func (h *Handler) isAdmin(userID int64) bool {
 	return userID == h.adminID
 }
 
-// homeCard builds one drill's card view. Indexing a nil dueCounts map reads zero;
-// Due.Show being false, not the zero itself, keeps the figure off the page.
 func homeCard(kind study.ItemKind, title string, dueCounts map[study.ItemKind]int, hasDueRepo bool, coverage webpart.Progress) homeCardView {
 	return homeCardView{
 		Kind:     kind,
@@ -109,9 +76,6 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One clock for the whole request: two independent time.Now() calls could
-	// straddle local midnight and mix a day-D due total with a day-D+1 streak.
-	// Its zone is the learner's, whose calendar activity days are kept on.
 	now := time.Now()
 	plan, planAvailable, planErr := h.scheduler.DailyPlan(r.Context(), userID, now)
 	if planErr != nil {
@@ -125,13 +89,8 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load due counts", "error", err)
 	}
-	// A nil map means no progress database; a non-nil empty map means nothing is due yet.
-	// Repository errors fold into the same omit state instead of failing the page.
 	hasDueRepo := err == nil && dueCounts != nil
 
-	// Streak degrades like DueCounts: a nil scheduler omits the figures
-	// entirely; a configured database always shows the counts, including 0
-	// — an inactive learner sees a truthful 0, never a nonzero guess.
 	streak := streakView{}
 	if h.scheduler != nil {
 		week, err := h.scheduler.WeekStreak(r.Context(), userID, now)
@@ -207,8 +166,6 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// markStarted sets Started on each card. A card with mastered or due items is
-// started without asking; without a history every card counts as started.
 func (h *Handler) markStarted(ctx context.Context, userID int64, now time.Time, cards []homeCardView, hasHistory bool) {
 	for i := range cards {
 		c := &cards[i]
@@ -226,8 +183,6 @@ func (h *Handler) markStarted(ctx context.Context, userID int64, now time.Time, 
 	}
 }
 
-// wordPathLimit is the daily new-item limit the path's estimate uses, or 0 when
-// the plan is unavailable and no estimate should be shown.
 func wordPathLimit(plan study.DailyPlan, available bool) int {
 	if !available {
 		return 0

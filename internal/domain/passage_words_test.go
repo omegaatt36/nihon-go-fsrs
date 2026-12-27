@@ -42,7 +42,6 @@ func TestWithBuiltinWordsLeavesOutWhatThePackHas(t *testing.T) {
 			t.Errorf("%q was added although the pack has it under another spelling", key)
 		}
 	}
-	// 煎る is harder than いる, so the pack does not have いる.
 	for _, key := range []string{"いる\tいる", "日本語\tにほんご", "働く\tはたらく"} {
 		if _, ok := got[key]; !ok {
 			t.Errorf("%q is missing", key)

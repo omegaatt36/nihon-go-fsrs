@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// tableColumns are the headers a course table may use. Every row names its
-// book and lesson; type is "word" (the default), "example" or "dialogue", and
-// a dialogue row may name its speaker. The book's
-// series and volume are taken from the first row that has them.
 var tableColumns = map[string]bool{
 	"book": true, "lesson": true, "title": true, "type": true,
 	"ja": true, "kana": true, "zh": true, "pos": true,
@@ -18,25 +14,18 @@ var tableColumns = map[string]bool{
 	"speaker": true,
 }
 
-// splitForms reads a table cell listing conjugation forms, separated by
-// spaces, commas or slashes.
 func splitForms(cell string) []string {
 	return strings.FieldsFunc(cell, func(r rune) bool {
 		return r == ' ' || r == ',' || r == '/' || r == ';' || r == '、' || r == '　'
 	})
 }
 
-// parseTable reads a spreadsheet export: a header row, then one word or
-// example sentence per row. A tab in the header line makes it TSV, otherwise
-// it is CSV. The lessons it names replace only those lessons, like a JSON
-// array of lessons.
 func parseTable(text string) (Import, error) {
 	header, _, _ := strings.Cut(text, "\n")
 	r := csv.NewReader(strings.NewReader(text))
 	if strings.Contains(header, "\t") {
 		r.Comma = '\t'
 	} else {
-		// Only for CSV: in TSV a leading tab would swallow an empty field.
 		r.TrimLeadingSpace = true
 	}
 	r.FieldsPerRecord = -1

@@ -13,9 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// fakeSettingsStore behaves like the sqlite-backed adapter: an absent row
-// reads as the defaults, Save replaces the row. Keyed per user so the page
-// handlers can be asserted through the store itself.
 type fakeSettingsStore struct {
 	mu   sync.Mutex
 	rows map[int64]domain.ReminderSettings
@@ -80,7 +77,6 @@ func reminderView(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int) 
 	return got.Data
 }
 
-// A user with no stored row sees the defaults — disabled, 05:30, the process zone.
 func TestReminderSettingsGetRendersDefaults(t *testing.T) {
 	local := time.Local
 	t.Cleanup(func() { time.Local = local })
@@ -103,7 +99,6 @@ func TestReminderSettingsUnavailableWithoutStore(t *testing.T) {
 	}
 }
 
-// A saved row renders its own values, not the defaults.
 func TestReminderSettingsGetRendersSavedValues(t *testing.T) {
 	h, store := newReminderTestHandler(t)
 	if err := store.Save(t.Context(), 0, domain.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns"}); err != nil {
@@ -115,7 +110,6 @@ func TestReminderSettingsGetRendersSavedValues(t *testing.T) {
 	}
 }
 
-// A valid submission persists through the store and confirms with the persisted values.
 func TestReminderSettingsPostValidPersistsAndConfirms(t *testing.T) {
 	h, store := newReminderTestHandler(t)
 	got := reminderView(t, postReminderSettings(t, h, url.Values{"enabled": {"on"}, "time": {"07:15"}, "timezone": {"America/Bogota"}}), http.StatusOK)
@@ -131,8 +125,6 @@ func TestReminderSettingsPostValidPersistsAndConfirms(t *testing.T) {
 	}
 }
 
-// Invalid input is rejected with a message, the submitted values come back for
-// the form, and the prior row is untouched.
 func TestReminderSettingsPostInvalidKeepsPriorSettings(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -163,8 +155,6 @@ func TestReminderSettingsPostInvalidKeepsPriorSettings(t *testing.T) {
 	}
 }
 
-// Non-dev mode so requireAuth's real cookie arm runs: no session and no
-// init_data header must deny both GET and POST.
 func TestReminderSettingsRequireAuth(t *testing.T) {
 	h := newGuestTestHandler(t, false)
 	h.reminderSettings = newFakeSettingsStore()

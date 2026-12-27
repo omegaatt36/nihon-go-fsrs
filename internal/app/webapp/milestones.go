@@ -11,39 +11,28 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// milestoneView is one reached milestone as the pages show it.
 type milestoneView struct {
-	Kind domain.MilestoneKind
-	// Count is the number of mastered words.
-	Count int `json:",omitempty"`
-	// Level names a word list, such as N5.
-	Level string `json:",omitempty"`
-	// Lesson and Volume name a textbook lesson, and Book its series.
-	Lesson int    `json:",omitempty"`
-	Volume int    `json:",omitempty"`
-	Book   string `json:",omitempty"`
-	// ReachedAt is empty for a milestone reached before milestones were kept.
+	Kind      domain.MilestoneKind
+	Count     int        `json:",omitempty"`
+	Level     string     `json:",omitempty"`
+	Lesson    int        `json:",omitempty"`
+	Volume    int        `json:",omitempty"`
+	Book      string     `json:",omitempty"`
 	ReachedAt *time.Time `json:",omitempty"`
 }
 
-// milestonesView lists the milestones reached, newest first, and the next word count to reach.
 type milestonesView struct {
 	Reached []milestoneView
-	// Words is the learner's mastered word count and Next the next count
-	// worth marking; Next is 0 past the last one.
-	Words int
-	Next  int
+	Words   int
+	Next    int
 }
 
-// reachedNow lists the milestones the learner's progress reaches now, with
-// the courses that lesson milestones name and the mastered word count.
 func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, courses map[int64]course.Course, words int, ok bool) {
 	learned, err := h.scheduler.LearnedKeys(ctx, userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load mastered words for milestones", "error", err)
 		return nil, nil, 0, false
 	}
-	// Words marked known are left out: a milestone counts what the schedule saw learned.
 	words = len(learned)
 	for _, n := range domain.WordMilestones {
 		if words >= n {
@@ -88,8 +77,6 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 	return ids, courses, words, true
 }
 
-// reachMilestones keeps the milestones reached now and returns those reached
-// for the first time, for the summary to announce.
 func (h *Handler) reachMilestones(ctx context.Context, userID int64, now time.Time) []milestoneView {
 	if h.milestones == nil || h.scheduler == nil {
 		return nil
@@ -112,8 +99,6 @@ func (h *Handler) reachMilestones(ctx context.Context, userID int64, now time.Ti
 	return views
 }
 
-// milestoneList keeps the milestones reached now, so the list is current even
-// when they were reached outside a round, and lists every one reached.
 func (h *Handler) milestoneList(ctx context.Context, userID int64, now time.Time) *milestonesView {
 	if h.milestones == nil || h.scheduler == nil {
 		return nil
@@ -146,8 +131,6 @@ func (h *Handler) milestoneList(ctx context.Context, userID int64, now time.Time
 	return v
 }
 
-// sortMilestones puts the newest first; those kept without a time list the
-// larger counts and later lessons first.
 func sortMilestones(ms []milestoneView) {
 	slices.SortFunc(ms, func(a, b milestoneView) int {
 		if c := cmp.Compare(reachedUnix(b), reachedUnix(a)); c != 0 {
@@ -157,7 +140,6 @@ func sortMilestones(ms []milestoneView) {
 	})
 }
 
-// courseMap is the learner's courses by id, empty when they cannot be read.
 func (h *Handler) courseMap(ctx context.Context, userID int64) map[int64]course.Course {
 	list, err := h.loadCourses(ctx, userID)
 	if err != nil {
@@ -178,8 +160,6 @@ func reachedUnix(v milestoneView) int64 {
 	return v.ReachedAt.Unix()
 }
 
-// describeMilestone turns a stored milestone into its view; ok is false when
-// it names a course the learner has since removed, or no longer parses.
 func describeMilestone(id string, at time.Time, courses map[int64]course.Course) (milestoneView, bool) {
 	m, err := domain.ParseMilestone(id)
 	if err != nil {

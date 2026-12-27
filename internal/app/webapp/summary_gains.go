@@ -13,27 +13,17 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// maxGainWords is how many newly learned words the summary names.
 const maxGainWords = 5
 
-// summaryGainsView is what a round added to the learner's progress.
 type summaryGainsView struct {
-	// Met counts items answered for the first time during the round.
-	Met int
-	// Learned counts words that reached review in every direction during the
-	// round, and Words names the first of them.
+	Met     int
 	Learned int
 	Words   []string
-	// Tracks are the home focuses whose words the round moved on, so the
-	// summary can show the one the learner studies.
-	Tracks []trackGainView
+	Tracks  []trackGainView
 }
 
-// trackGainView is a home focus's word count now and how much of it the round added.
 type trackGainView struct {
-	// ID matches the home screen's trackView.ID.
-	ID string
-	// Lesson and Volume name a textbook's current lesson; Level names a word list.
+	ID      string
 	Lesson  int    `json:",omitempty"`
 	Volume  int    `json:",omitempty"`
 	Level   string `json:",omitempty"`
@@ -42,12 +32,8 @@ type trackGainView struct {
 	Added   int
 }
 
-// maxRoundAge bounds how far back a summary looks, so a hand-edited start time
-// cannot turn one summary into a scan of the whole history.
 const maxRoundAge = 24 * time.Hour
 
-// roundStart reads the round's start time from the summary form; ok is false
-// when it is missing or out of range.
 func roundStart(r *http.Request, now time.Time) (time.Time, bool) {
 	since, err := time.Parse(time.RFC3339, r.PostFormValue("round_started"))
 	if err != nil || since.After(now.Add(time.Minute)) || now.Sub(since) > maxRoundAge {
@@ -56,7 +42,6 @@ func roundStart(r *http.Request, now time.Time) (time.Time, bool) {
 	return since, true
 }
 
-// summaryGains reports what the learner gained since the round began.
 func (h *Handler) summaryGains(ctx context.Context, userID int64, since time.Time) (summaryGainsView, error) {
 	var v summaryGainsView
 	answers, err := h.scheduler.AnswersSince(ctx, userID, since)
@@ -96,8 +81,6 @@ func (h *Handler) summaryGains(ctx context.Context, userID int64, since time.Tim
 	return v, nil
 }
 
-// trackGains counts, for each home focus, its words learned now and those of
-// added among them.
 func (h *Handler) trackGains(ctx context.Context, userID int64, added []string) []trackGainView {
 	p, ok := h.loadWordProgress(ctx, userID)
 	if !ok {

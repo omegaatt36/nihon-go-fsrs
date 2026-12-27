@@ -1,4 +1,3 @@
-/** Advancement uses a timer so reduced-motion CSS cannot change drill behavior. */
 export function autoNext(ms: number, advance: () => void, events: EventTarget = window): () => void {
   const timer = setTimeout(() => { cleanup(); advance(); }, ms);
   function cleanup(): void {

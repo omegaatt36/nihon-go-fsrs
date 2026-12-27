@@ -40,7 +40,6 @@ func TestSeriesOfPrefersTheCourseFile(t *testing.T) {
 	}
 }
 
-// matchedKey drills only the entries the word list matched.
 func matchedKey(e Entry) string { return e.ItemKey }
 
 func seriesCourse(id int64, title string, lessons ...int) Course {

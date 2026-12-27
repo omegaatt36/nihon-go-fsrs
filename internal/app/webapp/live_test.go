@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// fakeGemini stands in for the auth_tokens endpoint and records the request it served.
 type fakeGemini struct {
 	transport http.RoundTripper
 	gotKey    string
@@ -56,7 +55,6 @@ func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fake
 	return h
 }
 
-// signIn attaches a fresh session for userID; dev mode needs one too since browser sign-in.
 func signIn(h *Handler, req *http.Request, userID int64) {
 	sid, err := h.sessions.Issue(req.Context(), userID, "", deviceSession)
 	if err != nil {
@@ -135,7 +133,6 @@ func TestLiveTokenUpstreamFailure(t *testing.T) {
 			if rec := postLiveToken(h, 0); rec.Code != http.StatusBadGateway {
 				t.Errorf("status = %d, want 502", rec.Code)
 			}
-			// Only the short pause between tries is left, not a whole session.
 			rec := postLiveToken(h, 0)
 			seconds, _ := strconv.Atoi(rec.Header().Get("Retry-After"))
 			if rec.Code != http.StatusTooManyRequests || seconds < 1 || seconds > 30 {
@@ -145,7 +142,6 @@ func TestLiveTokenUpstreamFailure(t *testing.T) {
 	}
 }
 
-// Every token is billable, so only a restricted allowlist's own users may mint one.
 func TestLiveTokenAuthorization(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -440,7 +436,6 @@ func TestLiveSpeakingMission(t *testing.T) {
 	}
 }
 
-// japaneseCoach is the Live coach's instruction for a Japanese learner.
 func japaneseCoach(t *testing.T, d practice.Digest, locale string) string {
 	t.Helper()
 	return liveCoachInstruction(domain.Japanese.TutorFor(locale).LiveCoach, d, locale, newTestHandler(t).drillTitle(locale))

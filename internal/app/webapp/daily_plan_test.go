@@ -61,8 +61,6 @@ func TestDailyPlanSaveRejectsBadInput(t *testing.T) {
 	}
 }
 
-// With today's slots spent, a drill serves only what the learner has met before,
-// and says so when that is nothing, instead of slipping in a random new item.
 func TestQuizHonorsSpentDailyPlan(t *testing.T) {
 	for _, target := range []string{
 		"/ui/api/quiz?kind=kana",
@@ -115,9 +113,6 @@ func TestQuizServesSeenItemWhenDailyPlanSpent(t *testing.T) {
 	}
 }
 
-// Asking for more opens the drill the limit stopped and leaves the saved limit
-// as it was. The home page counts the extra items, but still estimates the days
-// left from the saved limit.
 func TestLearnMoreToday(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	ctx := t.Context()

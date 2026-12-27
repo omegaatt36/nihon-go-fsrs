@@ -3,7 +3,6 @@ import type { BuiltinKind, Kind } from './models.ts';
 
 export type Input = 'choice' | 'type';
 
-/** How a drill over words asks: 'mixed' plays learned items too, any other direction leaves listening out. */
 export interface WordDrillSettings {
   direction: string;
   input: Input;
@@ -16,39 +15,26 @@ export interface Settings {
   adjective: { form: string; set: string };
   particle: { set: string };
   cloze: { set: string; input: Input };
-  /** The textbook sentence drill follows each textbook's current lesson: 'mixed' adds listening to learned sentences, 'zh_ja' keeps to translations. */
   sentence: { direction: string };
-  /** The grammar drill has no options; it follows the textbook's current lesson too. */
   grammar: Record<string, never>;
-  /** The word-order drill follows the textbook's current lesson too. */
   order: Record<string, never>;
   counter: { group: string };
   kanji: { direction: string; set: string };
-  /** The on'yomi drill has no options; every rule keeps its own schedule. */
   onyomi: Record<string, never>;
-  /** The lesson word drill follows each textbook's current lesson. */
   lesson_word: WordDrillSettings;
-  /** The drills the study app brought, by kind; one the learner never set is missing. */
   app_drills: Record<string, WordDrillSettings>;
 }
 
 export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word'];
 
-// Preferences used to list the drills to review instead of the ones left out. The drills here
-// existed before the adjective drill: a list holding all of them was saved as "every drill",
-// so a drill added later is not left out for missing from it.
 const ORIGINAL_KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
 
 export interface Prefs {
   autoAudio: boolean;
   autoNext: boolean;
-  /** Questions per round; 0 means no limit. */
   sessionLength: number;
-  /** Drills left out of Today's Review; they keep their progress but stay out of the queue. */
   reviewOff: Kind[];
-  /** The home screen's training focus, a track ID such as "n5" or "course:3"; empty until picked. */
   focus: string;
-  /** Preferred UI language; empty follows Telegram/browser settings. */
   locale: LocalePref;
 }
 
@@ -91,7 +77,6 @@ function write(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // WebViews may disable storage; settings then last for this visit only.
   }
 }
 
@@ -99,7 +84,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Keeps a stored value only when it has the type of its default, so a stale or edited entry cannot break a screen. */
 function merge<T extends object>(defaults: T, stored: unknown): T {
   const out = { ...defaults };
   if (!isRecord(stored)) return out;
@@ -110,7 +94,6 @@ function merge<T extends object>(defaults: T, stored: unknown): T {
   return out;
 }
 
-/** Merges a server or localStorage value over the defaults, ignoring extra and mistyped fields. */
 export function normalizeSettings(stored: unknown): Settings {
   const section = (key: keyof Settings) => (isRecord(stored) ? stored[key] : undefined);
   return {
@@ -161,22 +144,16 @@ export function savePrefs(prefs: Prefs): void {
   write(PREFS_KEY, prefs);
 }
 
-/** The settings of the lesson word drill or a drill the study app brought. */
 export function wordDrillSettings(settings: Settings, kind: Kind): WordDrillSettings {
   return kind === 'lesson_word' ? settings.lesson_word : settings.app_drills[kind] ?? defaultWordDrill;
 }
 
-/**
- * Whether the quiz URL can ask for a typed answer in this drill and direction. A lesson word or
- * an app's own question says itself that it can be typed, so its URL never does.
- */
 export function canType(kind: Kind, direction?: string): boolean {
   if (kind === 'kana') return direction !== 'writing';
   if (kind === 'cloze') return true;
   return kind === 'vocab' && direction !== 'reading_to_meaning' && !isListening(direction);
 }
 
-/** Whether the question's prompt is its audio clip, so answers wait until it has played. */
 export function isListening(direction?: string): boolean {
   return direction === 'listening' || direction === 'listening_to_word';
 }
@@ -191,28 +168,23 @@ export function quizHref(settings: Settings, kind: Kind): string {
   return `/ui/quiz?${params}`;
 }
 
-/** The vocabulary drill on one JLPT level, keeping the learner's direction and input mode. */
 export function wordPathHref(settings: Settings, set: string): string {
   return quizHref({ ...settings, vocab: { ...settings.vocab, set } }, 'vocab');
 }
 
-/** Starts an end-of-lesson check; the server stamps the start on the first question's NextHref. */
 export function lessonCheckHref(course: number, lesson: number): string {
   return `/ui/quiz?${new URLSearchParams({ kind: 'checkpoint', course: String(course), lesson: String(lesson) })}`;
 }
 
-/** Starts a round over the mistakes notebook; the server stamps the start as for a check. */
 export function mistakesHref(): string {
   return '/ui/quiz?kind=mistakes';
 }
 
-/** A lesson check or a notebook round sets its own length, whatever the session length. */
 export function isFixedRoundHref(href: string): boolean {
   const kind = new URL(href, 'http://nihongo.local').searchParams.get('kind');
   return kind === 'checkpoint' || kind === 'mistakes';
 }
 
-/** The vocabulary drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseHref(settings: Settings, course: number, lesson: number, only = false): string {
   const params = new URLSearchParams(quizHref(settings, 'vocab').split('?')[1]);
   params.set('set', 'all');
@@ -222,14 +194,12 @@ export function courseHref(settings: Settings, course: number, lesson: number, o
   return `/ui/quiz?${params}`;
 }
 
-/** The textbook sentence drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseSentenceHref(settings: Settings, course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'sentence', ...settings.sentence, course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }
 
-/** The same round without its listening questions, for a device that turned out not to play one. */
 export function withoutListening(href: string): string {
   const url = new URL(href, 'http://nihongo.local');
   if (url.searchParams.get('direction') !== 'mixed') return href;
@@ -237,31 +207,24 @@ export function withoutListening(href: string): string {
   return url.pathname + url.search;
 }
 
-/** The lesson word drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseLessonWordHref(settings: Settings, course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'lesson_word', direction: settings.lesson_word.direction, course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }
 
-/** The grammar drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseGrammarHref(course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'grammar', course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }
 
-/** The word-order drill over a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
 export function courseOrderHref(course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'order', course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }
 
-/**
- * The mixed review queue over the drills the server offers, without the ones left out. The
- * server serves every drill when none is named, and rejects the name of one it does not offer.
- */
 export function reviewHref(offered: readonly Kind[], off: readonly Kind[]): string {
   const params = new URLSearchParams({ kind: 'due' });
   const kinds = offered.filter((kind) => !off.includes(kind));
@@ -269,9 +232,6 @@ export function reviewHref(offered: readonly Kind[], off: readonly Kind[]): stri
   return `/ui/quiz?${params}`;
 }
 
-// Go encodes maps with alphabetically sorted keys, so the label tables arrive as
-// "all, n1, n2 …" and "all, dakuon, gaikoku, seion, yoon". A learner expects the
-// teaching order, which only the frontend knows.
 const ORDER: Record<string, string[]> = {
   mode: ['hiragana', 'katakana'],
   direction: ['forward', 'reverse', 'listening', 'writing'],
@@ -284,7 +244,6 @@ const ORDER: Record<string, string[]> = {
   kdir: ['read', 'pick', 'write'],
 };
 
-/** The options of one label group as [value, label] pairs in teaching order. */
 export function optionsOf(labels: Record<string, Record<string, string>>, group: string): [string, string][] {
   const table = labels[group] ?? {};
   const order = ORDER[group] ?? [];

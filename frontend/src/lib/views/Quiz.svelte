@@ -16,8 +16,6 @@
   import WordDetail from '../components/WordDetail.svelte';
   import WriteAnswer from './WriteAnswer.svelte';
 
-  // One screen for both phases: the question stays visible after the answer, so
-  // feedback lands on the very thing that was asked rather than on a new page.
   let { screen }: { screen: Extract<Screen, { view: 'question' | 'result' }> } = $props();
 
   const q = $derived(screen.view === 'result' ? screen.question : screen.data);
@@ -26,15 +24,11 @@
   const direction = $derived(q.Direction ?? '');
   const listening = $derived(isListening(direction));
 
-  // reading → meaning and vocabulary listening have glosses as answers; meaning → kanji has one as the prompt.
   const glossOptions = $derived(kind === 'vocab' && (direction === 'reading_to_meaning' || direction === 'listening'));
   const glossPrompt = $derived(kind === 'vocab' && direction === 'meaning_to_reading');
-  // A course's word and a drill the study app brought: a prompt the learner reads, an answer with its pronunciation.
   const appHint = $derived(app.appDrillHint(kind));
   const wordAnswer = $derived(kind === 'lesson_word' || !!appHint);
-  // What these play is answered with its meaning, so its text waits for the result.
   const meaningListening = $derived((kind === 'sentence' || wordAnswer) && listening);
-  // Otherwise the sentence drill shows a translation and asks for the sentence.
   const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || (wordAnswer && !listening));
   const answerLang = $derived(meaningListening ? htmlLang(app.locale) : app.targetLang);
   const sentence = $derived(kind === 'particle' || kind === 'cloze' || kind === 'grammar' ? q.Sentence : undefined);
@@ -48,13 +42,10 @@
   });
 
   const counterMeaning = $derived(localizedCounterMeaning(q.Counter, q.Meaning, app.locale));
-  // Picking or writing a kanji starts from its readings, with the meaning as the clue.
   const kanjiFromReadings = $derived(kind === 'kanji' && direction !== 'read');
   const kanjiMeaning = $derived(kanjiPromptMeaning(q.Kanji, app.locale));
-  // A false friend is flagged before the answer, so the learner does not trust the Chinese meaning, and explained after it.
   const falseFriend = $derived(kind === 'vocab' ? falseFriendNote(q.Word, app.locale) : '');
 
-  // Handwriting keeps the drawing on screen after the answer, so it replaces the answer comparison.
   const writing = $derived((kind === 'kana' && direction === 'writing') || (kind === 'kanji' && direction === 'write'));
   const outcome = $derived<'correct' | 'skipped' | 'wrong' | null>(
     !result ? null : result.Correct ? 'correct' : result.Picked === '' ? 'skipped' : 'wrong',
@@ -132,7 +123,6 @@
       <p>
         {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
       </p>
-      <!-- The grammar drill's translation is its clue, so it shows before the answer. -->
       {#if result || kind === 'grammar'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
     {:else if q.StemOnly && q.Affixes}
       <p>
@@ -164,7 +154,6 @@
   {/if}
 
   {#if result?.Onyomi}
-    <!-- The options below mark both readings, which leaves room for the rule above the Next button. -->
     {@render verdictBlock()}
   {:else if result && !writing}
     <section class="compare" role="status">

@@ -9,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// Non-dev mode so requireAuth's real cookie arm runs instead of the dev
-// always-admit shortcut.
 func newGuestTestHandler(t *testing.T, guestEnabled bool) *Handler {
 	t.Helper()
 	quiz := practice.NewQuiz(domain.All)
@@ -36,8 +34,6 @@ func seedGuestSession(t *testing.T, h *Handler, userID int64) string {
 	return sid
 }
 
-// A negative guest userID must pass without any allowlist entry once the flag
-// is set. Non-dev mode keeps the dev always-admit arm out of the way.
 func TestRequireAuthAdmitsNegativeUserIDSessionWhenGuestAllowed(t *testing.T) {
 	h := newGuestTestHandler(t, true)
 
@@ -54,7 +50,6 @@ func TestRequireAuthAdmitsNegativeUserIDSessionWhenGuestAllowed(t *testing.T) {
 	}
 }
 
-// The same negative-id cookie must be rejected once the flag is off.
 func TestRequireAuthRejectsNegativeUserIDSessionWhenGuestDisabled(t *testing.T) {
 	h := newGuestTestHandler(t, false)
 

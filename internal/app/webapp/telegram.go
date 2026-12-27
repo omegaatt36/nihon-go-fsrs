@@ -20,7 +20,6 @@ var (
 	ErrMissingHash     = errors.New("missing hash in init data")
 )
 
-// TelegramInitData is the parsed, HMAC-verified Telegram WebApp init data.
 type TelegramInitData struct {
 	UserID       int64
 	Username     string
@@ -31,8 +30,6 @@ type TelegramInitData struct {
 	Hash         string
 }
 
-// ValidateTelegramInitData follows Telegram's five-step "Checking authorization": build data_check_string,
-// then verify its HMAC-SHA256 (https://core.telegram.org/widgets/login). maxAge bounds staleness. Pass 0 to skip it.
 func ValidateTelegramInitData(initData, botToken string, maxAge time.Duration) (*TelegramInitData, error) {
 	if initData == "" || botToken == "" {
 		return nil, ErrInvalidInitData

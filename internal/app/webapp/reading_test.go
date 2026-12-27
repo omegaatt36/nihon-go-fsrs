@@ -54,7 +54,6 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 	gemini := newFakeGemini(t, http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"private reasoning","thought":true},{"text":"這裡的「は」提示主題。"}]}}]}`)
 	usage := newFakeAIUsage()
 	feedData := `<rss><channel><item><title>日本</title><link>https://news.example.com/a</link><pubDate>2026-11-17T00:00:00Z</pubDate><description><![CDATA[<p>日本は秋です。紅葉がきれいです。</p>]]></description></item></channel></rss>`
-	// The source service uses fixed URLs; intercept its requests without opening a network port.
 	original := http.DefaultTransport
 	http.DefaultTransport = liveTransportFunc(func(_ *http.Request) (*http.Response, error) {
 		w := httptest.NewRecorder()

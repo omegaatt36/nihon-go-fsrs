@@ -18,7 +18,6 @@ test('every line with a line after it asks for that line among others of the dia
 
 test('a short dialogue offers fewer choices and drops a question with none to pick from', () => {
   const questions = nextLineQuestions([line('はい。', 'A'), line('いいえ。', 'B'), line('はい。', 'A')], () => 0);
-  // After はい。 comes いいえ。, and the only other line is the one just heard.
   assert.deepEqual(questions, []);
   const three = nextLineQuestions([line('こんにちは。'), line('お元気ですか。'), line('元気です。')], () => 0);
   assert.equal(three.length, 2);

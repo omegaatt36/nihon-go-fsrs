@@ -7,7 +7,6 @@
   import { onBackground } from '../telegram';
   import { Recorder, canRecord } from '../recorder';
 
-  // Reads `text` aloud and scores it; `kana` is its reading when the caller knows it.
   let { text, kana = '' }: { text: string; kana?: string } = $props();
   let phase = $state<'idle' | 'recording' | 'scoring'>('idle');
   let result = $state<PronounceResult | null>(null);

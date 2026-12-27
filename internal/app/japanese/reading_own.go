@@ -17,25 +17,17 @@ import (
 )
 
 const (
-	// ownTextSource is the reading source made of the learner's own texts.
-	ownTextSource = "own"
-	// ownArticlePrefix starts the article ID of an own text.
+	ownTextSource    = "own"
 	ownArticlePrefix = "own-"
-	// ownTitleFromText is how much of the first sentence names a text pasted
-	// without a title.
 	ownTitleFromText = 24
 )
 
-// ownReadingSource lists the learner's own texts; the web app names it.
 var ownReadingSource = reading.Source{ID: ownTextSource, Graded: true}
 
-// OwnTextSavedView names the article a saved text opens as; empty after a delete.
 type OwnTextSavedView struct {
 	ID string
 }
 
-// keepsOwnTexts reports whether the learner can keep texts of their own to
-// read. Guests cannot: their data is purged and nothing would clean the texts up.
 func (rd readingPages) keepsOwnTexts(userID int64) bool {
 	return rd.ownTexts != nil && userID >= 0
 }
@@ -67,13 +59,11 @@ func (rd readingPages) ownTextFeed(ctx context.Context, userID int64) (reading.F
 	return feed, nil
 }
 
-// saveOwn keeps a pasted text for the learner to read.
 func (rd readingPages) saveOwn(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !rd.keepsOwnTexts(userID) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "Guest mode cannot keep texts. Please sign in first.", "訪客模式不能保存文章，請先登入。"))
 		return
 	}
-	// Form encoding writes up to nine bytes for a kana or kanji.
 	r.Body = http.MaxBytesReader(w, r.Body, 10*(domain.OwnTextMaxRunes+domain.OwnTextTitleMaxRunes))
 	text := domain.OwnText{Created: time.Now()}
 	problem := ownTextTooLong(r)
@@ -87,8 +77,6 @@ func (rd readingPages) saveOwn(w http.ResponseWriter, r *http.Request, userID in
 	rd.saveOwnText(w, r, userID, text)
 }
 
-// pastedText cuts a pasted text into sentences, or says what the learner can
-// change about it.
 func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
 	title, text = strings.Join(strings.Fields(title), " "), strings.TrimSpace(text)
 	switch {
@@ -113,7 +101,6 @@ func ownTextTooLong(r *http.Request) string {
 	return webpart.LocaleText(r, "This text is too long. Keep it to 20,000 characters.", "文章太長了，最多 20,000 個字。")
 }
 
-// titleFromText names a text without a title after its first sentence.
 func titleFromText(first string) string {
 	if runes := []rune(first); len(runes) > ownTitleFromText {
 		return string(runes[:ownTitleFromText]) + "…"
@@ -144,14 +131,12 @@ func renderOwnTextsFull(w http.ResponseWriter, r *http.Request) {
 	webpart.RenderUserError(w, r, http.StatusConflict, fmt.Sprintf(webpart.LocaleText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
 }
 
-// deleteOwn removes one of the learner's texts. Progress on its words stays.
 func (rd readingPages) deleteOwn(w http.ResponseWriter, r *http.Request, userID int64) {
 	id, err := strconv.ParseInt(strings.TrimPrefix(r.PostFormValue("id"), ownArticlePrefix), 10, 64)
 	if err != nil || !rd.keepsOwnTexts(userID) {
 		webpart.RenderError(w, r, http.StatusBadRequest, "bad id")
 		return
 	}
-	// A text that is already gone, as after a second tap, is what was asked for.
 	if _, err := rd.ownTexts.DeleteOwnText(r.Context(), userID, id); err != nil {
 		slog.ErrorContext(r.Context(), "failed to delete an own text", "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")

@@ -9,27 +9,18 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// ItemKanji tracks the single-kanji drill, keyed by the character, with one
-// memory state per KanjiDirection.
 const ItemKanji study.ItemKind = "kanji"
 
-// KanjiDirection selects which way a kanji question runs.
 type KanjiDirection string
 
 const (
-	// KanjiRead shows the kanji and asks for one of its readings.
-	KanjiRead KanjiDirection = "read"
-	// KanjiPick shows the meaning and readings and asks to pick the kanji.
-	KanjiPick KanjiDirection = "pick"
-	// KanjiWrite shows the meaning and readings and asks the learner to write
-	// the kanji by hand, then grade themselves against the standard glyph.
+	KanjiRead  KanjiDirection = "read"
+	KanjiPick  KanjiDirection = "pick"
 	KanjiWrite KanjiDirection = "write"
 )
 
-// KanjiDirections lists the directions in teaching order.
 var KanjiDirections = []KanjiDirection{KanjiRead, KanjiPick, KanjiWrite}
 
-// Valid reports whether d is a supported KanjiDirection.
 func (d KanjiDirection) Valid() bool {
 	switch d {
 	case KanjiRead, KanjiPick, KanjiWrite:
@@ -39,7 +30,6 @@ func (d KanjiDirection) Valid() bool {
 	}
 }
 
-// Default returns d when valid, KanjiRead otherwise.
 func (d KanjiDirection) Default() KanjiDirection {
 	if d.Valid() {
 		return d
@@ -47,7 +37,6 @@ func (d KanjiDirection) Default() KanjiDirection {
 	return KanjiRead
 }
 
-// Label is the direction's learner-facing name.
 func (d KanjiDirection) Label() string {
 	switch d {
 	case KanjiPick:
@@ -59,31 +48,21 @@ func (d KanjiDirection) Label() string {
 	}
 }
 
-// Kanji is one character with its readings, following KANJIDIC2's notation:
-// on readings in katakana; kun readings in hiragana, where "." marks the start
-// of the okurigana (た.べる) and a leading or trailing "-" marks a prefix or
-// suffix use.
 type Kanji struct {
-	Char string
-	On   []string
-	Kun  []string
-	// Meaning is the Traditional Chinese gloss; MeaningEN the English one.
-	// Either may be empty, and the UI falls back to the other.
+	Char      string
+	On        []string
+	Kun       []string
 	Meaning   string
 	MeaningEN string
 	Strokes   int
 	Level     JLPTLevel
-	// Pinyin is the Mandarin reading in Hanyu Pinyin, with tone marks or tone
-	// numbers, for hints that link the Chinese sound to the on'yomi. Optional.
-	Pinyin string `json:",omitempty"`
+	Pinyin    string `json:",omitempty"`
 }
 
-// ItemKey returns the progress key: the character itself.
 func (k Kanji) ItemKey() string {
 	return k.Char
 }
 
-// Readings returns every reading in display form, on readings first.
 func (k Kanji) Readings() []string {
 	out := make([]string, 0, len(k.On)+len(k.Kun))
 	seen := make(map[string]bool, cap(out))
@@ -102,12 +81,10 @@ func (k Kanji) Readings() []string {
 	return out
 }
 
-// OnReadings returns the on readings in display form.
 func (k Kanji) OnReadings() []string {
 	return displayReadings(k.On)
 }
 
-// KunReadings returns the kun readings in display form.
 func (k Kanji) KunReadings() []string {
 	return displayReadings(k.Kun)
 }
@@ -122,8 +99,6 @@ func displayReadings(raw []string) []string {
 	return out
 }
 
-// PrimaryReadings returns the readings a question may ask for: the first on
-// reading and the first kun reading, since data sources list the common ones first.
 func (k Kanji) PrimaryReadings() []string {
 	var out []string
 	if on := k.OnReadings(); len(on) > 0 {
@@ -135,18 +110,14 @@ func (k Kanji) PrimaryReadings() []string {
 	return out
 }
 
-// Accepts reports whether reading is one of k's readings in display form.
 func (k Kanji) Accepts(reading string) bool {
 	return reading != "" && slices.Contains(k.Readings(), reading)
 }
 
-// HasReading reports whether k has some reading.
 func (k Kanji) HasReading() bool {
 	return len(k.Readings()) > 0
 }
 
-// KanjiReadingDisplay turns a KANJIDIC2-style reading into what the learner
-// sees: "た.べる" becomes "た（べる）" and the affix dashes are dropped.
 func KanjiReadingDisplay(raw string) string {
 	r := strings.Trim(strings.TrimSpace(raw), "-")
 	stem, okurigana, ok := strings.Cut(r, ".")
@@ -156,30 +127,20 @@ func KanjiReadingDisplay(raw string) string {
 	return stem + "（" + okurigana + "）"
 }
 
-// KanjiReadingSound returns the hiragana a display reading sounds like, with
-// the okurigana kept: "た（べる）" becomes "たべる" and "ニチ" becomes "にち".
 func KanjiReadingSound(display string) string {
 	return foldKana(strings.NewReplacer("（", "", "）", "").Replace(display))
 }
 
-// KanjiReadingStem returns the hiragana of the part of a display reading the
-// kanji itself spells: "た（べる）" becomes "た". Readings sharing a stem sound
-// alike, so a distractor must not share one with the answer.
 func KanjiReadingStem(display string) string {
 	stem, _, _ := strings.Cut(display, "（")
 	return foldKana(stem)
 }
 
-// IsKanjiChar reports whether s is exactly one Han character.
 func IsKanjiChar(s string) bool {
 	r, size := utf8.DecodeRuneInString(s)
 	return size > 0 && size == len(s) && isHan(r)
 }
 
-// MergeKanji returns primary followed by fallback entries for characters
-// primary lacks. A primary entry missing a gloss borrows it from the fallback
-// entry for the same character, so a data pack carrying English glosses only
-// keeps the built-in Chinese ones.
 func MergeKanji(primary, fallback []Kanji) []Kanji {
 	byChar := make(map[string]Kanji, len(fallback))
 	for _, k := range fallback {
@@ -209,11 +170,8 @@ func MergeKanji(primary, fallback []Kanji) []Kanji {
 	return out
 }
 
-// kanjiExampleLimit caps the example words kept per character.
 const kanjiExampleLimit = 3
 
-// indexKanjiWords maps each kanji character to the words spelling it, easiest
-// first: lower JLPT level, then shorter spelling.
 func indexKanjiWords(words []Word) map[string][]Word {
 	idx := make(map[string][]Word)
 	for _, w := range words {
@@ -241,7 +199,6 @@ func indexKanjiWords(words []Word) map[string][]Word {
 	return idx
 }
 
-// levelRank orders JLPT levels from easiest; an unknown level sorts last.
 func levelRank(l JLPTLevel) int {
 	switch l {
 	case LevelN5:

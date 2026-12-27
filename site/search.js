@@ -1,14 +1,8 @@
-// Searches the documentation in the browser. The build writes every section of
-// a language's pages to docs/search.json, which loads when a reader first uses
-// the box. Nothing typed here leaves the page.
 
 const latin = /^[a-z0-9]/;
 const wide = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
 const folded = text => text.normalize('NFKC').toLowerCase();
 
-// Where a word of the query is in a text, or -1. A Latin word has to start a
-// word there, so "ai" does not find "daily". Japanese and Chinese have no spaces
-// to go by.
 function position(text, term) {
   for (let at = text.indexOf(term); at >= 0; at = text.indexOf(term, at + 1)) {
     if (!latin.test(term) || !/[\p{L}\p{N}]/u.test(text[at - 1] ?? '')) return at;
@@ -16,8 +10,6 @@ function position(text, term) {
   return -1;
 }
 
-// Finds the sections that hold every word of the query, best first. A section is
-// [page title, heading, address, text]; a page's own title counts most.
 export function find(sections, query, limit = 12) {
   const terms = folded(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
@@ -30,7 +22,6 @@ export function find(sections, query, limit = 12) {
       const whole = weigh(term);
       if (whole) { score += whole; return true; }
       if (!wide.test(term) || term.length < 3) return false;
-      // 匯入課本 is not written as one in 匯入自己的課本, so its pairs may stand apart.
       const pairs = [...term].slice(1).map((char, i) => weigh([...term][i] + char));
       if (pairs.filter(Boolean).length < 0.6 * pairs.length) return false;
       score += pairs.reduce((sum, weight) => sum + weight, 0) / pairs.length / 2;
@@ -41,10 +32,7 @@ export function find(sections, query, limit = 12) {
   return found.sort((a, b) => b.score - a.score || a.order - b.order).slice(0, limit);
 }
 
-// Cuts a text down to what is around the first word found, as pieces that say
-// whether they are a match.
 export function excerpt(text, query, length = wide.test(text) ? 70 : 120) {
-  // Lower case can change how long a text is, and then its places no longer fit.
   const plain = folded(text).length === text.length ? folded(text) : text;
   const terms = folded(query).split(/\s+/).filter(Boolean);
   const first = Math.min(...terms.map(term => position(plain, term)).filter(at => at >= 0), text.length);
@@ -105,7 +93,7 @@ function start(form) {
     if (!query) return close();
     let all;
     try { all = await load(); } catch { status.textContent = form.dataset.failed; form.classList.add('open'); return; }
-    if (query !== box.value.trim()) return; // typed on while it loaded
+    if (query !== box.value.trim()) return;
     const found = find(all, query);
     list.replaceChildren(...found.map(one => result(one, query)));
     status.textContent = found.length ? form.dataset.found.replace('{n}', found.length) : form.dataset.none;
@@ -120,7 +108,7 @@ function start(form) {
     list.querySelector('a')?.click();
   });
   form.addEventListener('keydown', event => {
-    if (event.isComposing) return; // the keys belong to a Chinese or Japanese keyboard
+    if (event.isComposing) return;
     const links = [...list.querySelectorAll('a')];
     const at = links.indexOf(document.activeElement);
     if (event.key === 'Escape') { close(); box.focus(); close(); }

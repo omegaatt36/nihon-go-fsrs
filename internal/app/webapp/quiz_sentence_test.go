@@ -80,7 +80,6 @@ func TestSentenceQuizOnlyLessonAndFocus(t *testing.T) {
 			t.Fatalf("lesson 2 only asked %q from lesson %d", q.ItemKey, q.Lesson)
 		}
 	}
-	// Focus reaches a lesson past the one the learner reached, so review links keep working.
 	q := decodeEnvelope[sentenceQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=sentence&focus="+url.QueryEscape("それは辞書です。"), nil)).Data
 	if q.ItemKey != "それは辞書です。" || q.Prompt != "那是字典。" {
 		t.Errorf("focus question = %+v", q)
@@ -154,7 +153,6 @@ func TestSentenceAnswerAudio(t *testing.T) {
 	}
 }
 
-// mixedSentences collects n questions of a mixed round over lesson 1, by direction.
 func mixedSentences(t *testing.T, h *Handler, course string, n int) map[string][]sentenceQuizView {
 	t.Helper()
 	asked := map[string][]sentenceQuizView{}

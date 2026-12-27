@@ -74,16 +74,14 @@ func TestRunOnceEmitsStructuredSummary(t *testing.T) {
 	})
 }
 
-// TestRunCycleMixedOutcomesCountsExact: one cycle over a mixed user base must land each user in exactly the right counter, with
-// opted-out users distinguished from dedup/silent skips.
 func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 3},  // enabled + due → sent
-		2: {domain.ItemVocab: 2}, // enabled + already sent → dedup
-		4: {domain.ItemKana: 4},  // enabled + due, but muted below
-		5: {domain.ItemKana: 5},  // enabled + due, fire minute not reached → waiting
+		1: {domain.ItemKana: 3},
+		2: {domain.ItemVocab: 2},
+		4: {domain.ItemKana: 4},
+		5: {domain.ItemKana: 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -91,10 +89,9 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(0, "UTC")
 	settings.byUser[2] = enabledSettings(0, "UTC")
-	settings.errOn[6] = errors.New("db down") // settings read fails → errored
-	// user 3: no row → default disabled
+	settings.errOn[6] = errors.New("db down")
 	settings.byUser[4] = domain.ReminderSettings{Enabled: false, MinuteOfDay: 0, Timezone: "UTC"}
-	settings.byUser[5] = enabledSettings(9*60+30, "UTC") // local 09:30 > now 09:00
+	settings.byUser[5] = enabledSettings(9*60+30, "UTC")
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2, 3, 4, 5, 6}},
 		Dues:     counter,
@@ -182,8 +179,6 @@ func fixedClock(at time.Time) func() time.Time {
 	return func() time.Time { return at }
 }
 
-// stepClock returns a clock that advances by step on every call after the
-// first, standing in for ticker ticks.
 func stepClock(start time.Time, step time.Duration) func() time.Time {
 	n := 0
 	return func() time.Time {
@@ -235,12 +230,9 @@ func (f *dedupFake) ReminderSent(_ context.Context, userID int64, day time.Time)
 	return false, nil
 }
 
-// settingsFake serves per-user settings, falling back to the disabled default
-// for users with no row — mirroring the production store's semantics.
 type settingsFake struct {
 	byUser map[int64]domain.ReminderSettings
-	// errOn makes Get fail for those user IDs, exercising the read-error path.
-	errOn map[int64]error
+	errOn  map[int64]error
 }
 
 func newSettingsFake() *settingsFake {
@@ -262,8 +254,6 @@ func (s *settingsFake) Save(_ context.Context, userID int64, settings domain.Rem
 	return nil
 }
 
-// enabledSettings returns an enabled settings row in the given IANA zone and
-// local minute of day.
 func enabledSettings(minuteOfDay int, timezone string) domain.ReminderSettings {
 	return domain.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: true}
 }
@@ -271,7 +261,6 @@ func enabledSettings(minuteOfDay int, timezone string) domain.ReminderSettings {
 func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) Deps {
 	settings := newSettingsFake()
 	for _, id := range users {
-		// Enabled at minute 0 in UTC so generic cycle tests fire immediately.
 		settings.byUser[id] = enabledSettings(0, "UTC")
 	}
 	return Deps{
@@ -368,7 +357,6 @@ func TestRunOnceIsolatesPerUserFailures(t *testing.T) {
 		2: {domain.ItemVocab: 2},
 		3: {domain.ItemVerb: 4},
 	}, err: nil}
-	// send fails for user 2 to exercise per-user isolation
 	sender := &senderStub{err: errors.New("telegram down")}
 	dedup := newDedupFake()
 	deps := testDeps([]int64{1, 2, 3}, counter, sender, dedup, now)
@@ -390,8 +378,6 @@ func TestRunOnceIsolatesPerUserFailures(t *testing.T) {
 	}
 }
 
-// flakySenderStub fails the first send for a user once, then succeeds —
-// standing in for a transient Telegram outage.
 type flakySenderStub struct {
 	failed map[int64]bool
 	sent   map[int64]string
@@ -412,7 +398,6 @@ func (s *flakySenderStub) SendReminder(_ context.Context, userID int64, text, _ 
 	return nil
 }
 
-// TestRunOnceFailedSendRetriesNextTick: a failed send must not mark the day, so a later tick retries and only then records the dedup mark.
 func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
@@ -429,9 +414,8 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 		Settings: settings,
 		Now:      fixedClock(time.Time{}),
 	}
-	fireAt := time.Date(2026, 8, 26, 21, 30, 0, 0, time.UTC) // 05:30 local on 08-27
+	fireAt := time.Date(2026, 8, 26, 21, 30, 0, 0, time.UTC)
 
-	// First tick: send fails, day stays unmarked.
 	deps.Now = fixedClock(fireAt)
 	if err := runOnce(context.Background(), deps, fireAt); err != nil {
 		t.Fatalf("first runOnce: %v", err)
@@ -440,7 +424,6 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 		t.Fatalf("failed tick sent=%v marked=%v, want no send and no mark", sender.sent, dedup.marked)
 	}
 
-	// Second tick one minute later: send succeeds, day marked exactly once.
 	retryAt := fireAt.Add(time.Minute)
 	deps.Now = fixedClock(retryAt)
 	if err := runOnce(context.Background(), deps, retryAt); err != nil {
@@ -540,7 +523,6 @@ func TestRunOnceCanceledContextStopsBetweenUsers(t *testing.T) {
 	}
 }
 
-// userLocalDay is the test-facing form of userLocalFrame's dedup day.
 func userLocalDay(now time.Time, timezone string) time.Time {
 	_, day, err := userLocalFrame(now, timezone)
 	if err != nil {
@@ -549,8 +531,6 @@ func userLocalDay(now time.Time, timezone string) time.Time {
 	return day
 }
 
-// TestScanOnceDefaultOffSendsNothing: a user with no enabled settings row
-// never receives a scheduled reminder.
 func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
@@ -559,7 +539,7 @@ func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 	sender := &senderStub{}
 	dedup := newDedupFake()
 	deps := testDeps([]int64{1}, counter, sender, dedup, now)
-	deps.Settings = newSettingsFake() // no rows at all → everyone disabled
+	deps.Settings = newSettingsFake()
 
 	if err := runOnce(context.Background(), deps, now); err != nil {
 		t.Fatalf("runOnce: %v", err)
@@ -569,9 +549,6 @@ func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 	}
 }
 
-// TestScanOnceFiresAtLocalTimeNotBefore drives the +08:00 / 05:30 scenario:
-// the user's 05:30 local lands at 21:30 UTC the previous UTC day, fires once
-// there, and does not fire before that moment.
 func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
@@ -589,7 +566,6 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 		Now:      fixedClock(time.Time{}),
 	}
 
-	// 20:00 UTC = 04:00 local → too early.
 	deps.Now = fixedClock(time.Date(2026, 8, 26, 20, 0, 0, 0, time.UTC))
 	if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 		t.Fatalf("runOnce before local time: %v", err)
@@ -598,7 +574,6 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 		t.Fatalf("sent before the user's local reminder time: %v", sender.sent)
 	}
 
-	// 21:30 UTC = 05:30 local on 2026-08-27 → fires.
 	fireAt := time.Date(2026, 8, 26, 21, 30, 0, 0, time.UTC)
 	deps.Now = fixedClock(fireAt)
 	if err := runOnce(context.Background(), deps, fireAt); err != nil {
@@ -613,8 +588,6 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	}
 }
 
-// TestScanOnceSendsOncePerLocalDay ticks twice more after a fire and asserts
-// no duplicate is sent for the same local day.
 func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
@@ -623,8 +596,6 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	dedup := newDedupFake()
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(330, "Asia/Taipei")
-	// Clock starts 30s before the local fire moment and advances a minute per
-	// call, mimicking ticker wakes.
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
@@ -634,7 +605,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 		Now:      stepClock(time.Date(2026, 8, 26, 21, 29, 30, 0, time.UTC), time.Minute),
 	}
 
-	for i := range 3 { // pre-fire tick, fire tick, post-fire tick
+	for i := range 3 {
 		if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 			t.Fatalf("scan %d: %v", i+1, err)
 		}
@@ -647,9 +618,6 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	}
 }
 
-// TestScanOnceNegativeOffsetUsesLocalDay covers a west-of-UTC learner: after
-// midnight UTC the user is still on the previous local day, so the reminder
-// stays deduped; it fires again only on their next local day.
 func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
@@ -657,7 +625,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	sender := &senderStub{}
 	dedup := newDedupFake()
 	settings := newSettingsFake()
-	settings.byUser[1] = enabledSettings(300, "America/Bogota") // 05:00 at UTC-5
+	settings.byUser[1] = enabledSettings(300, "America/Bogota")
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
@@ -667,7 +635,6 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 		Now:      fixedClock(time.Time{}),
 	}
 
-	// Fire at 10:00 UTC = 05:00 local on 2026-08-27.
 	deps.Now = fixedClock(time.Date(2026, 8, 27, 10, 0, 0, 0, time.UTC))
 	if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 		t.Fatalf("first scan: %v", err)
@@ -676,8 +643,6 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 		t.Fatalf("sent = %v, want one send", sender.sent)
 	}
 
-	// 02:00 UTC next UTC day = still 2026-08-27 21:00 local → deduped even
-	// though the UTC date has rolled over.
 	deps.Now = fixedClock(time.Date(2026, 8, 28, 2, 0, 0, 0, time.UTC))
 	if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 		t.Fatalf("scan on next UTC day: %v", err)
@@ -686,7 +651,6 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 		t.Fatalf("sent = %v, want no duplicate while the local day has not changed", sender.sent)
 	}
 
-	// 10:00 UTC = 05:00 local on 2026-08-28 → a new local day, fires again.
 	deps.Now = fixedClock(time.Date(2026, 8, 28, 10, 0, 0, 0, time.UTC))
 	if err := runOnce(context.Background(), deps, deps.Now()); err != nil {
 		t.Fatalf("scan on next local day: %v", err)
@@ -719,9 +683,6 @@ func TestRunRemindersContextCancelExitsPromptly(t *testing.T) {
 	}
 }
 
-// An IANA zone follows daylight saving by itself: the same stored name lands on
-// a different wall clock in winter and summer, so nobody has to edit settings
-// when the clocks change.
 func TestUserLocalFrameFollowsDaylightSaving(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -746,8 +707,6 @@ func TestUserLocalFrameFollowsDaylightSaving(t *testing.T) {
 	}
 }
 
-// A stored zone that no longer resolves must cost that one user their reminder,
-// never the cycle.
 func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	settings := newSettingsFake()

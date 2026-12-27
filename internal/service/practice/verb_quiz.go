@@ -6,8 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// VerbQuestion is a single verb-conjugation multiple-choice prompt. Word and
-// Class let the result show the entry plus the 五段/一段/不規則 label.
 type VerbQuestion struct {
 	Form    domain.VerbForm
 	Set     domain.WordSet
@@ -18,17 +16,11 @@ type VerbQuestion struct {
 	Class   domain.VerbClass
 }
 
-// VerbQuiz generates four-choice conjugation questions over the subset of
-// domain.IsVerb words.
 type VerbQuiz struct {
-	verbs []domain.Word
-	// classes caches Classify(w.Kanji, w.Kana) per ItemKey. The pool is
-	// immutable after construction, so the cache never misses for pool words.
+	verbs   []domain.Word
 	classes map[string]domain.VerbClass
 }
 
-// NewVerbQuiz builds a VerbQuiz over the words domain.IsVerb accepts. It
-// panics when no verbs remain after filtering.
 func NewVerbQuiz(words []domain.Word) *VerbQuiz {
 	verbs := make([]domain.Word, 0, len(words))
 	for _, w := range words {
@@ -46,21 +38,15 @@ func NewVerbQuiz(words []domain.Word) *VerbQuiz {
 	return &VerbQuiz{verbs: verbs, classes: classes}
 }
 
-// classify returns w's cached class. w comes from q.verbs, so the cache hits.
 func (q *VerbQuiz) classify(w domain.Word) domain.VerbClass {
 	return q.classes[w.ItemKey()]
 }
 
-// Generate returns one randomized conjugation question for the requested form and set, mirroring the other
-// quizzes' fallbacks. Each distractor applies a wrong conjugation to the selected verb.
 func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...PickFunc[domain.Word]) VerbQuestion {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
-// GeneratePlanned requires the picker to select an eligible answer: ok=false when it
-// finds none, instead of falling back to a random item the daily plan never admitted.
 func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick PickFunc[domain.Word]) (VerbQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
@@ -111,7 +97,6 @@ func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePic
 	}, true, nil
 }
 
-// verbsWithForm keeps the verbs that take form.
 func verbsWithForm(words []domain.Word, form domain.VerbForm) []domain.Word {
 	out := make([]domain.Word, 0, len(words))
 	for _, w := range words {
@@ -122,8 +107,6 @@ func verbsWithForm(words []domain.Word, form domain.VerbForm) []domain.Word {
 	return out
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered verb pool, without
-// Generate's widening fallback, so the size reflects the caller's set choice.
 func (q *VerbQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := filterWordsBySet(q.verbs, set)
 	keys := make([]string, len(pool))
@@ -133,8 +116,6 @@ func (q *VerbQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-// verbOptions varies the selected verb's endings so recognizing its reading
-// alone cannot reveal the answer. The domain remains the source of truth.
 func verbOptions(w domain.Word, class domain.VerbClass, form domain.VerbForm, answer string) []string {
 	runes := []rune(w.Kana)
 	stem := string(runes[:len(runes)-1])
@@ -151,10 +132,9 @@ func verbOptions(w domain.Word, class domain.VerbClass, form domain.VerbForm, an
 	default:
 		candidates = rowSwapCandidates(w.Kana, form)
 	}
-	// alsoValid holds forms that are right but not taught, so they never appear as wrong answers.
 	alsoValid := map[string]bool{}
 	if form == domain.FormPotential && class == domain.VerbIchidan {
-		alsoValid[stem+"れる"] = true // ら抜き: 食べれる
+		alsoValid[stem+"れる"] = true
 	}
 	if class == domain.VerbIrregular {
 		suffixes, base := irregularDistractors(w.Kana, form)
@@ -163,13 +143,12 @@ func verbOptions(w domain.Word, class domain.VerbClass, form domain.VerbForm, an
 			candidates = append(candidates, base+suffix)
 		}
 		if form == domain.FormPotential && !strings.HasSuffix(w.Kana, "する") {
-			alsoValid[base+"これる"] = true // ら抜き: 来れる
+			alsoValid[base+"これる"] = true
 		}
 	}
 	wrong := make([]string, 0, len(candidates))
 	seen := map[string]bool{answer: true}
 	for _, candidate := range candidates {
-		// 問う prefers とうて/とうた, but its rarer regular forms are also valid.
 		if form == domain.FormTe && answer == w.Kana+"て" && candidate == stem+"って" ||
 			form == domain.FormTa && answer == w.Kana+"た" && candidate == stem+"った" {
 			continue
@@ -185,8 +164,6 @@ func verbOptions(w domain.Word, class domain.VerbClass, form domain.VerbForm, an
 	return options
 }
 
-// rowSwapCandidates mixes godan row swaps with ichidan suffixes, so each form's
-// distractors are the conjugations a learner confuses with it (書かれる for 書ける).
 func rowSwapCandidates(kana string, form domain.VerbForm) []string {
 	runes := []rune(kana)
 	stem := string(runes[:len(runes)-1])
@@ -229,8 +206,6 @@ var (
 	}
 )
 
-// irregularDistractors returns wrong endings for する/来る compounds and the
-// prefix they attach to. Endings that are valid elsewhere (愛せる from 愛す) are left out.
 func irregularDistractors(kana string, form domain.VerbForm) (suffixes []string, base string) {
 	if stem, ok := strings.CutSuffix(kana, "する"); ok {
 		base = stem

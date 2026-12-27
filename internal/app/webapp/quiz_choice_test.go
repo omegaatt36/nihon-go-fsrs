@@ -56,9 +56,6 @@ func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *
 	return h, store
 }
 
-// An app can serve a drill this package has never heard of, on its own: the
-// drill is asked, graded, scheduled and reviewed, and every shared page that
-// lists drills shows it.
 func TestAppBringsItsOwnDrill(t *testing.T) {
 	h, store := newChoiceTestHandler(t)
 

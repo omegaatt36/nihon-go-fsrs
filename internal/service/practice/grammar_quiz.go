@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// GrammarQuestion blanks one grammar point in a textbook sentence and asks for
-// the form that fills it, with the sentence's translation as the clue.
 type GrammarQuestion struct {
 	Point   domain.GrammarPoint
 	Example domain.GrammarBlank
@@ -17,18 +15,14 @@ type GrammarQuestion struct {
 	Options []string
 }
 
-// GrammarPicker asks the scheduler which grammar point to quiz next.
 func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CourseGrammar] {
 	return poolPicker[domain.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 
-// GenerateGrammar asks about g with one of its sentences at random. ok is false
-// when g has no sentence or too few wrong forms to offer.
 func GenerateGrammar(g domain.CourseGrammar) (GrammarQuestion, bool) {
 	if len(g.Examples) == 0 {
 		return GrammarQuestion{}, false
 	}
-	// A repeated frame would ask the same question twice with two right answers.
 	asked := make([]domain.GrammarBlank, 0, len(g.Examples))
 	for _, e := range g.Examples {
 		if !e.Repeat {

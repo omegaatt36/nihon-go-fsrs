@@ -10,9 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
-// Every place that names a number of reviews must name the one the queue hands
-// out, or Home sends the learner to an empty queue and the reminder calls them
-// back every day for nothing.
 func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 	h, mcpServer, secret := newMCPTestHandler(t, nil)
 	store := h.courses.(*sqlite.Store)

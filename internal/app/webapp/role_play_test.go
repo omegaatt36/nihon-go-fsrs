@@ -53,7 +53,6 @@ func postRolePlay(h *Handler, req rolePlayRequest) *httptest.ResponseRecorder {
 	return rec
 }
 
-// rolePlayLines is a scene in which the learner has spoken n times.
 func rolePlayLines(n int) []domain.RolePlayLine {
 	lines := []domain.RolePlayLine{{Role: domain.RolePlayPartner, Text: "いらっしゃいませ。"}}
 	for range n {
@@ -271,8 +270,6 @@ func TestCourseVocabulary(t *testing.T) {
 	}
 }
 
-// withDialogueCourse gives h a store holding one textbook whose reached
-// lesson has the dialogue lines, and returns the course's ID.
 func withDialogueCourse(t *testing.T, h *Handler, dialogue []course.Line) int64 {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")

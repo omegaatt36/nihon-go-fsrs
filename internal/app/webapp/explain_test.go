@@ -16,8 +16,6 @@ import (
 
 const explainReply = `{"candidates":[{"content":{"parts":[{"text":"て形是「書いて」。"}]}}]}`
 
-// newExplainTestHandler serves the drills with Gemini configured and a fake
-// model behind the text tutor.
 func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
 	t.Helper()
 	cat := testutil.Catalog()
@@ -44,7 +42,6 @@ type explainedVerb struct {
 	Explain string
 }
 
-// missVerb asks one te-form question and answers it, right or wrong.
 func missVerb(t *testing.T, h *Handler, correct bool) explainedVerb {
 	t.Helper()
 	q := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=all", nil)).Data
@@ -149,8 +146,6 @@ func TestExplainRejectsTicketsItDidNotIssue(t *testing.T) {
 	}
 }
 
-// The key is new at every start, so a ticket from an earlier process no
-// longer opens.
 func TestExplainTicketDoesNotOutliveTheProcess(t *testing.T) {
 	h, _, _ := newExplainTestHandler(t, http.StatusOK, 5)
 	miss := missVerb(t, h, false)

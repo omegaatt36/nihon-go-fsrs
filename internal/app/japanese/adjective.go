@@ -13,18 +13,15 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// AdjectiveQuizView is the adjective-conjugation question. Choice-only drill,
-// so Accepted is always the single-element [Answer].
 type AdjectiveQuizView struct {
-	Form     domain.AdjForm
-	Set      domain.WordSet
-	Prompt   string
-	Answer   string
-	Options  []string
-	Word     domain.Word
-	Accepted []string
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Form         domain.AdjForm
+	Set          domain.WordSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Word         domain.Word
+	Accepted     []string
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -46,7 +43,6 @@ func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int
 	if !d.Enabled(w, r) {
 		return
 	}
-	// Resolve the form before picking so picker and generator read one bucket.
 	form := domain.AdjForm(r.URL.Query().Get("form")).Default()
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	if !set.Valid() {
@@ -88,13 +84,10 @@ func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int
 	}
 }
 
-// Choice-only drill, so no input=type parameter.
 func adjectiveNextHref(form domain.AdjForm, set domain.WordSet) string {
 	return "/ui/quiz?kind=adjective&form=" + string(form) + "&set=" + string(set)
 }
 
-// adjectiveFormRows lists every drilled form after an answer, with the tested one marked,
-// so the whole い or な pattern is seen together. It reuses the verb result's row shape.
 func adjectiveFormRows(kana string, class domain.AdjClass, tested domain.AdjForm) []FormRow {
 	rows := make([]FormRow, 0, len(domain.AdjForms))
 	for _, f := range domain.AdjForms {
@@ -128,7 +121,6 @@ type AdjectiveAnswerView struct {
 	NextHref   string
 }
 
-// answer grades against the catalog adjective the form names.
 func (d adjectiveDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -170,7 +162,6 @@ func (d adjectiveDrill) answer(w http.ResponseWriter, r *http.Request, userID in
 	}
 }
 
-// adjectiveDrill is the adjective drill over the loaded catalog.
 type adjectiveDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.AdjectiveQuiz]

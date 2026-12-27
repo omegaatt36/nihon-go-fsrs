@@ -74,7 +74,6 @@ func TestWeakWordsTakesWeakAndMissedWordsOfAnyTopic(t *testing.T) {
 	for _, target := range got {
 		keys = append(keys, target.Key)
 	}
-	// 傘 is marked weak; 鳥 is in the book; 猫 was only missed. 犬 is due but never missed, and 本 is known.
 	want := []string{words[0].ItemKey(), words[4].ItemKey(), words[1].ItemKey()}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("WeakWords = %q, want %q", keys, want)

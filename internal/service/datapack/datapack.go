@@ -1,5 +1,3 @@
-// Package datapack loads optional external Japanese vocabulary, kanji, cloze,
-// audio, grammar, grammar example and reading-source files from a directory at startup.
 package datapack
 
 import (
@@ -17,45 +15,26 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-// Loaded holds the runtime catalog and reading sources resolved from a data
-// pack directory (or the built-in defaults when dir is empty).
 type Loaded struct {
-	Catalog        *domain.Catalog
-	ReadingSources []reading.Source
-	// Files names the data pack files that were found, relative to the pack
-	// directory, so the app can show what it is running on.
-	Files []string
-	// Attribution is the pack's ATTRIBUTION.md, if it has one.
-	Attribution string
-	// AudioFiles names the manifest and attribution files found in audioDir.
-	AudioFiles []string
-	// AudioAttribution is the audio pack's ATTRIBUTION.audio.md, if present.
+	Catalog          *domain.Catalog
+	ReadingSources   []reading.Source
+	Files            []string
+	Attribution      string
+	AudioFiles       []string
 	AudioAttribution string
-	// AudioPackClips counts clips indexed by audio-manifest.json.
-	AudioPackClips int
+	AudioPackClips   int
 }
 
-// attributionFile is the credits file cmd/pack-jmdict writes next to the data.
 const attributionFile = "ATTRIBUTION.md"
 
-// grammarExamplesFile holds the example sentences of the built-in open grammar
-// points (domain.StarterGrammar), written by cmd/pack-jmdict.
 const grammarExamplesFile = "grammar-examples.json"
 
-// maxAttributionBytes bounds the credits text kept in memory and served.
 const maxAttributionBytes = 64 << 10
 
-// Load reads optional data pack JSON files from dir. When dir is empty or
-// whitespace, it returns the built-in starter catalog with no extra reading
-// sources. Missing individual files inside an existing dir are ignored;
-// malformed files or an invalid dir path return an error.
 func Load(dir string) (*Loaded, error) {
 	return LoadWithAudio(dir, "")
 }
 
-// LoadWithAudio loads optional data pack JSON files from dataDir and overlays
-// optional audio-manifest.json and ATTRIBUTION.audio.md from audioDir before
-// building the immutable Catalog indices.
 func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
 	dir := strings.TrimSpace(dataDir)
 	audioDir = strings.TrimSpace(audioDir)
@@ -192,7 +171,6 @@ func LoadWithAudio(dataDir, audioDir string) (*Loaded, error) {
 	}, nil
 }
 
-// readAttribution returns the pack's credits text, cut at maxAttributionBytes.
 func readAttribution(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {

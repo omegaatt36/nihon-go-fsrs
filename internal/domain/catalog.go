@@ -8,18 +8,13 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// Catalog bundles the runtime vocabulary, kanji, sentence cloze, kana audio,
-// and textbook grammar data injected into the practice engines and HTTP handler.
 type Catalog struct {
-	Words     []Word
-	Particles []ParticleSentence
-	Cloze     []ClozeSentence
-	KanaAudio map[string]string
-	Grammar   *GrammarCatalog
-	// OpenGrammar holds the textbook-free grammar points; nil until a data pack
-	// supplies their sentences.
-	OpenGrammar *OpenGrammar
-	// Kanji defaults to StarterKanji; WithKanji replaces it.
+	Words         []Word
+	Particles     []ParticleSentence
+	Cloze         []ClozeSentence
+	KanaAudio     map[string]string
+	Grammar       *GrammarCatalog
+	OpenGrammar   *OpenGrammar
 	Kanji         []Kanji
 	AudioManifest *AudioManifest
 
@@ -28,7 +23,6 @@ type Catalog struct {
 	kanjiWords     map[string][]Word
 }
 
-// NewCatalog builds an immutable Catalog and precomputes its lookup indices.
 func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentence, kanaAudio map[string]string, grammar *GrammarCatalog) *Catalog {
 	words = MarkFalseFriends(words)
 	var audio map[string]string
@@ -49,29 +43,24 @@ func NewCatalog(words []Word, particles []ParticleSentence, cloze []ClozeSentenc
 	}
 }
 
-// WithKanji returns a copy of c whose kanji pool is kanji.
 func (c *Catalog) WithKanji(kanji []Kanji) *Catalog {
 	out := *c
 	out.Kanji = kanji
 	return &out
 }
 
-// WithOpenGrammar returns a copy of c whose textbook-free grammar is og.
 func (c *Catalog) WithOpenGrammar(og *OpenGrammar) *Catalog {
 	out := *c
 	out.OpenGrammar = og
 	return &out
 }
 
-// WithAudioManifest returns a copy of c carrying the optional audio manifest m.
 func (c *Catalog) WithAudioManifest(m *AudioManifest) *Catalog {
 	out := *c
 	out.AudioManifest = m
 	return &out
 }
 
-// ExampleAudio returns the versioned audio reference for a Japanese example
-// sentence when present in the catalog's audio manifest.
 func (c *Catalog) ExampleAudio(jp string) string {
 	if c == nil || c.AudioManifest == nil {
 		return ""
@@ -80,7 +69,6 @@ func (c *Catalog) ExampleAudio(jp string) string {
 	return ref
 }
 
-// CounterAudio returns the versioned audio reference for a counter item's written form.
 func (c *Catalog) CounterAudio(written string) string {
 	if c == nil || c.AudioManifest == nil {
 		return ""
@@ -89,7 +77,6 @@ func (c *Catalog) CounterAudio(written string) string {
 	return ref
 }
 
-// GrammarAudio returns the versioned audio reference for a grammar example sentence.
 func (c *Catalog) GrammarAudio(pointKey, jp string) string {
 	if c == nil || c.AudioManifest == nil {
 		return ""
@@ -98,8 +85,6 @@ func (c *Catalog) GrammarAudio(pointKey, jp string) string {
 	return ref
 }
 
-// ReadingAudio returns the versioned audio reference for a graded reading sentence,
-// falling back to a matching example sentence clip when no reading clip exists.
 func (c *Catalog) ReadingAudio(source, articleID, revision string, idx int, plainJP string) string {
 	if c == nil || c.AudioManifest == nil {
 		return ""
@@ -111,9 +96,6 @@ func (c *Catalog) ReadingAudio(source, articleID, revision string, idx int, plai
 	return ref
 }
 
-// CourseEntryAudio resolves audio and optional pitch-demo clips for a textbook
-// word, preferring entry-specific clips and inheriting matched catalog audio
-// only when both share the same spoken kana form.
 func (c *Catalog) CourseEntryAudio(e course.Entry) (audio, demoAudio, demoText string) {
 	if c == nil {
 		return "", "", ""
@@ -163,8 +145,6 @@ func (c *Catalog) CourseEntryAudio(e course.Entry) (audio, demoAudio, demoText s
 	return audio, demoAudio, demoText
 }
 
-// OpenGrammarDrill returns the textbook-free grammar points that have
-// sentences, explained in locale.
 func (c *Catalog) OpenGrammarDrill(locale string) []CourseGrammar {
 	if c == nil {
 		return nil
@@ -172,7 +152,6 @@ func (c *Catalog) OpenGrammarDrill(locale string) []CourseGrammar {
 	return c.OpenGrammar.Grammar(locale)
 }
 
-// KanjiExamples returns up to three catalog words spelled with char, easiest first.
 func (c *Catalog) KanjiExamples(char string) []Word {
 	if c == nil {
 		return nil
@@ -180,13 +159,10 @@ func (c *Catalog) KanjiExamples(char string) []Word {
 	return c.kanjiWords[char]
 }
 
-// DefaultCatalog returns the built-in starter catalog with no external data
-// pack loaded.
 func DefaultCatalog() *Catalog {
 	return NewCatalog(BuiltinWords(), nil, nil, nil, nil)
 }
 
-// VocabIndex returns the precomputed index over Catalog.Words, or nil when c is nil.
 func (c *Catalog) VocabIndex() *VocabIndex {
 	if c == nil {
 		return nil
@@ -194,7 +170,6 @@ func (c *Catalog) VocabIndex() *VocabIndex {
 	return c.vocabIdx
 }
 
-// FindWord returns the vocabulary entry matching ItemKey key.
 func (c *Catalog) FindWord(key string) (Word, bool) {
 	if c == nil {
 		return Word{}, false
@@ -202,8 +177,6 @@ func (c *Catalog) FindWord(key string) (Word, bool) {
 	return c.vocabIdx.Find(key)
 }
 
-// KanaAudioFile returns the clip path relative to the audio root for a
-// kana's hiragana key, or empty when no kana audio pack is loaded.
 func (c *Catalog) KanaAudioFile(hiragana string) string {
 	if c == nil || len(c.KanaAudio) == 0 {
 		return ""
@@ -215,13 +188,10 @@ func (c *Catalog) KanaAudioFile(hiragana string) string {
 	return "kana/" + name
 }
 
-// BuildCourse converts a parsed course file using this catalog's vocabulary index.
 func (c *Catalog) BuildCourse(in course.Import) course.Course {
 	return c.VocabIndex().BuildCourse(in)
 }
 
-// CourseGrammar returns the grammar points for book up to through (or only
-// lesson through when only is true).
 func (c *Catalog) CourseGrammar(book course.Course, through int, only bool) []CourseGrammar {
 	if c == nil || c.Grammar == nil {
 		return nil
@@ -229,8 +199,6 @@ func (c *Catalog) CourseGrammar(book course.Course, through int, only bool) []Co
 	return c.Grammar.CourseGrammar(book, through, only)
 }
 
-// OrderKanaWords returns the catalog's N5 kana words used by the word-order
-// chunker.
 func (c *Catalog) OrderKanaWords() map[string]bool {
 	if c == nil {
 		return nil
@@ -238,8 +206,6 @@ func (c *Catalog) OrderKanaWords() map[string]bool {
 	return c.orderKanaWords
 }
 
-// CourseOrders returns word-order drill items for book, enriching chunking
-// with the catalog's N5 kana words.
 func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []CourseOrder {
 	return CourseOrders(book, through, only, c.OrderKanaWords())
 }

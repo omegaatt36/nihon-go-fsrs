@@ -5,29 +5,19 @@ import (
 	"unicode"
 )
 
-// PronounceMark is one kana of the expected reading, or one extra kana that
-// was heard, with how it compares.
 type PronounceMark struct {
-	Text string
-	// Status is "ok", "wrong" (heard as Heard), "missing" or "extra".
+	Text   string
 	Status string
 	Heard  string
 }
 
-// PronounceScore compares what a speaker was asked to say with what was heard.
 type PronounceScore struct {
 	Expected string
 	Heard    string
-	// Score is the share of expected kana that were heard, 0 to 100.
-	Score int
-	Marks []PronounceMark
+	Score    int
+	Marks    []PronounceMark
 }
 
-// NormalizeKana turns text into the plain hiragana it sounds like: katakana
-// becomes hiragana, a long-vowel mark becomes the vowel it stretches, を becomes
-// お, and anything that is not kana (punctuation, spaces) is dropped. It
-// reports false when text holds a letter that is not kana, such as a kanji,
-// a digit or a Latin letter, since its sound is unknown.
 func NormalizeKana(text string) (string, bool) {
 	var out []rune
 	ok := true
@@ -66,7 +56,6 @@ var kanaRows = map[rune]string{
 	'お': "おこそとのほもよろをごぞどぼぽぉょ",
 }
 
-// vowelOf returns the vowel kana that lengthens c, or 0 for ん and other marks.
 func vowelOf(c rune) rune {
 	for vowel, row := range kanaRows {
 		if strings.ContainsRune(row, c) {
@@ -76,9 +65,6 @@ func vowelOf(c rune) rune {
 	return 0
 }
 
-// sameSound reports whether heard kana h stands for expected kana e, given the
-// expected kana before it. Particles は and へ sound like わ and え, and a long
-// e or o is often written with い or う.
 func sameSound(e, h, before rune) bool {
 	if e == h {
 		return true
@@ -94,13 +80,10 @@ func sameSound(e, h, before rune) bool {
 	return false
 }
 
-// ScorePronunciation aligns the heard kana to the expected kana by edit
-// distance and scores the share of expected kana heard right.
 func ScorePronunciation(expected, heard string) PronounceScore {
 	want, _ := NormalizeKana(expected)
 	got, _ := NormalizeKana(heard)
 	e, h := []rune(want), []rune(got)
-	// cost[i][j] is the edit distance between e[i:] and h[j:].
 	cost := make([][]int, len(e)+1)
 	for i := range cost {
 		cost[i] = make([]int, len(h)+1)
@@ -141,7 +124,6 @@ func ScorePronunciation(expected, heard string) PronounceScore {
 		}
 	}
 	if len(e) > 0 {
-		// Extra sounds count against the score too, so a long ramble never scores full.
 		extra := len(score.Marks) - len(e)
 		score.Score = max(0, (right-extra)*100/len(e))
 	}

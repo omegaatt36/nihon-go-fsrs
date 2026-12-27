@@ -9,20 +9,14 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// grammarListExamples is how many of a point's sentences the list shows.
 const grammarListExamples = 2
 
-// GrammarListView is the built-in N5 grammar points, to look up and practise.
 type GrammarListView struct {
-	Points []GrammarListPoint
-	// Learned and Started count the points mastered and the points practised
-	// at least once.
+	Points  []GrammarListPoint
 	Learned int
 	Started int
 }
 
-// GrammarListPoint is one point with its original explanation. Examples come
-// from the data pack, each with the Tatoeba number its licence asks to credit.
 type GrammarListPoint struct {
 	Key        string
 	Pattern    string
@@ -30,17 +24,15 @@ type GrammarListPoint struct {
 	Meaning    string
 	Connection string
 	Examples   []grammarListExample
-	// Drillable is true when the pack gave the point sentences to practise with.
-	Drillable bool
-	Learned   bool
-	Started   bool
+	Drillable  bool
+	Learned    bool
+	Started    bool
 }
 
 type grammarListExample struct {
 	JA      string
 	Meaning string
 	Audio   string
-	// Tatoeba is the sentence's Tatoeba number; zero for another source.
 	Tatoeba int
 }
 

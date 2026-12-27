@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// PushKey returns the private key that identifies this server to push services,
-// keeping candidate as that key when there is none yet.
 func (s *Store) PushKey(ctx context.Context, candidate []byte) ([]byte, error) {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO push_key(id, private_key) VALUES(1,?) ON CONFLICT(id) DO NOTHING`, candidate); err != nil {
 		return nil, fmt.Errorf("sqlite: keep push key: %w", err)
@@ -21,8 +19,6 @@ func (s *Store) PushKey(ctx context.Context, candidate []byte) ([]byte, error) {
 	return key, nil
 }
 
-// PutPushSubscription stores the subscription of a device, replacing the one it
-// had. A browser that signed in again brings its endpoint to the new session.
 func (s *Store) PutPushSubscription(ctx context.Context, sub domain.PushSubscription) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -42,8 +38,6 @@ func (s *Store) PutPushSubscription(ctx context.Context, sub domain.PushSubscrip
 	return nil
 }
 
-// PushSubscriptions lists the devices of userID that receive notifications and
-// are still signed in at now.
 func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]domain.PushSubscription, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.session_id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN sessions s ON s.id=p.session_id
@@ -66,9 +60,6 @@ func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Ti
 	return subs, nil
 }
 
-// DeletePushSubscription removes the subscription of one device. Endpoint, when
-// not empty, must still be the one it has, so a slow answer about an old one
-// does not remove its replacement.
 func (s *Store) DeletePushSubscription(ctx context.Context, sessionID, endpoint string) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE session_id=? AND (?='' OR endpoint=?)`, sessionID, endpoint, endpoint); err != nil {
 		return fmt.Errorf("sqlite: delete push subscription: %w", err)

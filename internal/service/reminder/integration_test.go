@@ -11,15 +11,9 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
-// TestRunOnceRealStoreSkipsSentAfterRestart drives runOnce end to end against
-// the real SQLite store and practice scheduler (only the Telegram send is
-// stubbed), then reopens the same database file as a second "process" and
-// verifies the restart semantics: an already-sent user is not messaged again.
 func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "nihon-go.db")
-	// UTC on purpose: user 1's settings use offset 0, so the dedup day in the
-	// assertion below is 2026-08-27 regardless of the host's time zone.
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 
 	store1, err := sqlite.Open(ctx, path)
@@ -30,14 +24,12 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	for _, p := range []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: due, LastSeen: due},
 		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: due, LastSeen: due},
-		// User 2 has progress but nothing due today, so runOnce must stay silent.
 		{UserID: 2, ItemKind: domain.ItemKana, ItemKey: "い", DueAt: now.Add(24 * time.Hour), LastSeen: due},
 	} {
 		if err := store1.Upsert(ctx, p); err != nil {
 			t.Fatalf("seed progress %+v: %v", p, err)
 		}
 	}
-	// User 1 opts in at 00:00 UTC; user 2 stays on the disabled default.
 	settings := sqlite.ReminderSettingsStore{Store: store1}
 	if err := settings.Save(ctx, 1, domain.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC", Telegram: true}); err != nil {
 		t.Fatalf("seed user 1 reminder settings: %v", err)

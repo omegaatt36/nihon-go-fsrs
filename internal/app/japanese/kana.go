@@ -13,34 +13,25 @@ import (
 )
 
 type KanaQuizView struct {
-	Mode      domain.Mode
-	Direction domain.Direction
-	Set       domain.KanaSet
-	Prompt    string
-	Answer    string
-	Options   []string
-	// Canonical regardless of direction, so the result can show them.
-	Romaji string
-	Glyph  string
-	// Canonical item identity; the stored direction also distinguishes the script.
-	Hiragana string
-	// Audio and PromptAudio drive the listening direction's pre-answer clip.
-	Audio       string
-	PromptAudio bool
-	NextHref    string
-	// Round-tripped with the answer so handleAnswer can send the learner
-	// back to the queue instead of rebuilding this drill's next URL.
+	Mode         domain.Mode
+	Direction    domain.Direction
+	Set          domain.KanaSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Romaji       string
+	Glyph        string
+	Hiragana     string
+	Audio        string
+	PromptAudio  bool
+	NextHref     string
 	FromDueQueue bool
 }
 
-// kanaPromptAudio reports whether the question may play the kana's clip before
-// the answer: the listening prompt is the clip, and the writing prompt is the
-// romaji the clip only repeats. The other prompts would give the answer away.
 func kanaPromptAudio(d domain.Direction) bool {
 	return d == domain.DirectionListening || d == domain.DirectionWriting
 }
 
-// Forwards input=type only when the current phase was typed, keeping the next question typed.
 func kanaNextHref(mode domain.Mode, direction domain.Direction, set domain.KanaSet, input webpart.InputMode) string {
 	s := "/ui/quiz?mode=" + string(mode) + "&direction=" + string(direction) + "&set=" + string(set)
 	if input == webpart.InputType {
@@ -59,15 +50,10 @@ type KanaAnswerView struct {
 	Glyph     string
 	Picked    string
 	NextHref  string
-	// Identifies missed items for the client-side session summary.
-	// retry list without deriving it from Glyph, which follows Mode.
-	ItemKey string
-	// Keyed off ItemKey, the hiragana spelling the audio table indexes. Empty renders
-	// the speechSynthesis button instead.
-	Audio string
+	ItemKey   string
+	Audio     string
 }
 
-// answer scores the answer against the kana table entry the form names.
 func (d kanaDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -116,23 +102,18 @@ func (d kanaDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, 
 	}
 }
 
-// serve asks the kana drill, which is also what /ui/quiz asks
-// when the kind names no other drill.
 func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	mode := domain.Mode(r.URL.Query().Get("mode"))
 	direction := domain.Direction(r.URL.Query().Get("direction"))
 	if !direction.Valid() {
-		// Resolve before Generate runs so the picker scopes progress lookups to the same bucket.
 		direction = domain.DirectionForward
 	}
 	set := domain.KanaSet(r.URL.Query().Get("set"))
-	// Resolve before the picker so it reads the progress bucket the answer is recorded in.
 	mode = set.PracticeMode(mode)
 	input := webpart.InputMode(r.URL.Query().Get("input"))
 
 	pick := d.Scheduler().KanaPicker(r.Context(), userID, direction, time.Now(), mode)
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		// /ui/review retry links target one missed item.
 		pick = practice.Focus[domain.Kana](focus)
 	}
 	q, ok, err := d.Quiz.GeneratePlanned(mode, direction, set, pick)
@@ -146,7 +127,6 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	}
 
 	if q.Direction == domain.DirectionWriting {
-		// A drawing is the answer; there is no typed form of it.
 		input = webpart.InputChoice
 	}
 	tmpl := "quiz"
@@ -173,7 +153,6 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	}
 }
 
-// kanaDrill is the kana drill over the loaded catalog.
 type kanaDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.Quiz]
@@ -182,11 +161,10 @@ type kanaDrill struct {
 func newKanaDrill(h webpart.Host, quiz *practice.Quiz) webpart.Drill {
 	d := kanaDrill{h, webpart.NewQuizContent("kana", quiz, func() []string { return quiz.PoolKeys(domain.SetAll) })}
 	return webpart.Drill{
-		Kind:    domain.ItemKana,
-		Title:   "五十音",
-		TitleEN: "Kana",
-		Typable: func(string) bool { return true },
-		// Built from static tables, so always available.
+		Kind:      domain.ItemKana,
+		Title:     "五十音",
+		TitleEN:   "Kana",
+		Typable:   func(string) bool { return true },
 		Enabled:   func(http.ResponseWriter, *http.Request) bool { return true },
 		Available: func() bool { return true },
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
@@ -199,7 +177,6 @@ func newKanaDrill(h webpart.Host, quiz *practice.Quiz) webpart.Drill {
 		RetryHref: func(key, direction string, typed bool) string {
 			mode, dir := domain.ParseKanaProgressDirection(direction)
 			if domain.IsLoanwordKey(key) {
-				// A hiragana retry could not ask a katakana-only sound.
 				mode = domain.ModeKatakana
 			}
 			href := "/ui/quiz?mode=" + string(mode) + "&direction=" + url.QueryEscape(string(dir)) + "&set=all&focus=" + url.QueryEscape(key)
@@ -239,8 +216,6 @@ func kanaAskable(d practice.DueItem) (bool, error) {
 	if _, ok := kanaKeys[d.ItemKey]; !ok {
 		return false, nil
 	}
-	// Loanword sounds are practised and recorded in katakana only; a hiragana
-	// row for one is a leftover the hiragana pool can no longer ask.
 	mode, _ := domain.ParseKanaProgressDirection(d.Direction)
 	return mode == domain.ModeKatakana || !domain.IsLoanwordKey(d.ItemKey), nil
 }

@@ -20,7 +20,6 @@ const (
 	ratedKind   ItemKind = "rated"
 )
 
-// testPolicy exercises every policy knob with kinds no study app uses.
 var testPolicy = Policy{
 	MarkedKinds:        map[ItemKind]bool{markedKind: true},
 	KnownMark:          "known",
@@ -40,20 +39,16 @@ type cardID struct {
 	itemKey   string
 }
 
-// stubSchedulerStore keeps cards in a map and answers the queue reads from
-// the fields a test sets.
 type stubSchedulerStore struct {
 	cards map[cardID]Progress
 
-	due          []Progress
-	dueErr       error
-	dueAcross    []Progress
-	dueAcrossErr error
-	seen         map[string]struct{}
-	introduced   map[string]struct{}
-	// noSlots makes IntroduceItem refuse every unmet item, as a spent daily plan does.
-	noSlots bool
-	// introducedCalls records every key IntroduceItem admitted.
+	due             []Progress
+	dueErr          error
+	dueAcross       []Progress
+	dueAcrossErr    error
+	seen            map[string]struct{}
+	introduced      map[string]struct{}
+	noSlots         bool
 	introducedCalls []string
 	plan            DailyPlan
 	marks           map[string]string
@@ -123,7 +118,6 @@ func (s *stubSchedulerStore) MarksFor(context.Context, int64) (map[string]string
 	return s.marks, nil
 }
 
-// historyStore adds the answer history that rollouts count starts from.
 type historyStore struct {
 	*stubSchedulerStore
 	answers []AnswerRecord
@@ -173,7 +167,6 @@ func TestPickDue(t *testing.T) {
 	}
 }
 
-// A weak item weighs WeakWeight against a due peer's 1, so it comes up more often.
 func TestPickDueFavorsWeakItems(t *testing.T) {
 	s := seededScheduler(&stubSchedulerStore{due: []Progress{{ItemKey: "plain"}, {ItemKey: "hard"}}})
 	allowed := map[string]struct{}{"plain": {}, "hard": {}}
@@ -191,8 +184,6 @@ func TestPickDueFavorsWeakItems(t *testing.T) {
 	}
 }
 
-// A failed read must not pass for a pool with nothing left to ask, which the
-// learner is told means the daily plan is spent.
 func TestNextKeyReportsFailedReads(t *testing.T) {
 	boom := errors.New("boom")
 	met := map[string]struct{}{"a": {}}
@@ -217,7 +208,6 @@ func TestNextKeyReportsFailedReads(t *testing.T) {
 	}
 }
 
-// One failed source does not stop practice while another has an item to ask.
 func TestNextKeyAsksFromTheSourcesItCanRead(t *testing.T) {
 	store := &stubSchedulerStore{seen: map[string]struct{}{"a": {}}, dueErr: errors.New("boom"), introducedErr: errors.New("boom")}
 	s := seededScheduler(store)
@@ -267,8 +257,6 @@ func TestPickNew(t *testing.T) {
 	}
 }
 
-// Met items start in a rollout direction only RolloutDailyStarts a
-// learner-local day; after that a new item needs a daily-plan slot again.
 func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 	taipei, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
@@ -307,8 +295,6 @@ func TestPickNewRollsOutADirectionAFewADay(t *testing.T) {
 	}
 }
 
-// A known mark takes an item of a marked kind out of the pool and the mixed
-// queue; the same mark on another kind changes nothing.
 func TestKnownMarksApplyOnlyToMarkedKinds(t *testing.T) {
 	store := &stubSchedulerStore{marks: map[string]string{"k": "known"}}
 	s := seededScheduler(store)
@@ -374,8 +360,6 @@ func TestAnswerWithRequestIDRequiresAtomicRecording(t *testing.T) {
 	}
 }
 
-// Regression pin: rows once keyed without direction, so a miss in one
-// direction reset the memory built up in another.
 func TestRecordAnswerDirectionsAccumulateIndependently(t *testing.T) {
 	store := newStubSchedulerStore()
 	s := seededScheduler(store)
@@ -404,8 +388,6 @@ func TestRecordAnswerDirectionsAccumulateIndependently(t *testing.T) {
 	}
 }
 
-// Morning and evening in New York fall on two dates in Taipei. The learner
-// practised on one day, whatever zone the server passes the time in.
 func TestRecordAnswerMarksTheLearnersDay(t *testing.T) {
 	taipei, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
@@ -443,8 +425,6 @@ func TestRecordAnswerMarksTheLearnersDay(t *testing.T) {
 	}
 }
 
-// A right answer before the card is due is extra practice: it does not move
-// the card further away.
 func TestRecordAnswerEarlyPracticeKeepsTheSchedule(t *testing.T) {
 	store := newStubSchedulerStore()
 	s := seededScheduler(store)
@@ -460,8 +440,6 @@ func TestRecordAnswerEarlyPracticeKeepsTheSchedule(t *testing.T) {
 	}
 }
 
-// A self-rated kind takes the rating from Picked, so "again" counts as a miss
-// even though the answer is marked right.
 func TestRecordAnswerSelfRatedKindUsesTheRating(t *testing.T) {
 	store := newStubSchedulerStore()
 	s := seededScheduler(store)
@@ -473,7 +451,6 @@ func TestRecordAnswerSelfRatedKindUsesTheRating(t *testing.T) {
 	}
 }
 
-// restingStore keeps the misses a rest is decided on.
 type restingStore struct {
 	*stubSchedulerStore
 	misses []time.Time
@@ -510,14 +487,12 @@ func TestACardMissedOnManyDaysRests(t *testing.T) {
 	}
 	rested := testNow.Add(14 * day)
 	tests := []struct {
-		name    string
-		kind    ItemKind
-		misses  []time.Time
-		readErr error
-		// restedUntil is the card's rest before the answer.
+		name        string
+		kind        ItemKind
+		misses      []time.Time
+		readErr     error
 		restedUntil time.Time
-		// want is when the card is due again after a rest; zero for no rest.
-		want time.Time
+		want        time.Time
 	}{
 		{name: "missed on the third day", kind: plainKind, misses: daysAgo(2, 1), want: rested},
 		{name: "several misses in one day are one day", kind: plainKind, misses: daysAgo(1, 1, 1)},
@@ -590,7 +565,6 @@ func TestDueFiguresLeaveOutWhatCannotBeAsked(t *testing.T) {
 			card(markedKind, "mastered", now.AddDate(0, 0, -3)),
 			card(plainKind, "deleted", now.AddDate(0, 0, -2)),
 			card(markedKind, "shaky", now.AddDate(0, 0, -1)),
-			// A mark on another kind's item with the same key means nothing.
 			card(plainKind, "mastered", now),
 		},
 	})
@@ -606,8 +580,6 @@ func TestDueFiguresLeaveOutWhatCannotBeAsked(t *testing.T) {
 	}
 }
 
-// A count that quietly left out what it could not check would tell a learner
-// with reviews waiting that they are done.
 func TestDueFiguresReportFailedReads(t *testing.T) {
 	boom := errors.New("boom")
 	card := []Progress{{ItemKind: plainKind, Direction: "forward", ItemKey: "a"}}

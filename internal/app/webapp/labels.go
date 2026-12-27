@@ -7,8 +7,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// appLabelsTable holds the label strings of every enum the frontend shows. Map
-// keys are the client-facing enum strings.
 var appLabelsTable = map[string]any{
 	"mode": map[domain.Mode]string{
 		domain.ModeHiragana: domain.ModeHiragana.Label(),
@@ -43,7 +41,6 @@ var appLabelsTable = map[string]any{
 		domain.SetN1:       domain.SetN1.Label(),
 		domain.SetAllWords: domain.SetAllWords.Label(),
 	},
-	// The verb set axis reuses domain.WordSet, so "vset" above already covers it.
 	"vbform": map[domain.VerbForm]string{
 		domain.FormMasu:        domain.FormMasu.Label(),
 		domain.FormTe:          domain.FormTe.Label(),
@@ -76,8 +73,6 @@ var appLabelsTable = map[string]any{
 	},
 }
 
-// labels are the label strings of the bootstrap response: the enum tables, and
-// under "ui" the shared interface labels with each drill's title by its kind.
 func (h *Handler) labels() map[string]any {
 	ui := maps.Clone(uiLabels)
 	for kind, d := range h.drills {
@@ -98,15 +93,11 @@ var uiLabels = map[string]string{
 	"verdictIncorrect": "答錯了",
 }
 
-// kanaJSONOnce is the romaji-to-kana table the bootstrap envelope carries.
-// Sokuon, n, and chōonpu rules live in JS; the gojuon table does not encode allophones.
 var kanaJSONOnce = kanaJSONString()
 
 func kanaJSONString() []byte {
 	entries := make([]map[string]string, 0, len(domain.All))
 	for _, k := range domain.All {
-		// Gaikoku entries are katakana-only; emitting them would output katakana glyphs
-		// in hiragana mode.
 		if k.Kind == domain.KindGaikoku {
 			continue
 		}

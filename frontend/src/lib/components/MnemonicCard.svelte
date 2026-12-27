@@ -6,7 +6,6 @@
   import { app } from '../controller.svelte';
   import type { WordMnemonic } from '../models';
 
-  // The word's memory aid; `allowed` lets the learner ask the AI for a new one.
   let { itemKey, allowed, saved }: { itemKey: string; allowed: boolean; saved: WordMnemonic | null } = $props();
   let fresh = $state<WordMnemonic | null>(null);
   let loading = $state(false);

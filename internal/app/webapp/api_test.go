@@ -225,8 +225,6 @@ func TestAPIBootstrapDoesNotLeakSession(t *testing.T) {
 	}
 }
 
-// The web app takes the target language and speech voice from the bootstrap
-// response, so a deployment that does not name its language gets Japanese.
 func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
 	h := newTestHandler(t)
 	rec := httptest.NewRecorder()
@@ -245,7 +243,6 @@ func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
 	}
 }
 
-// A server must offer drills the registry can serve.
 func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -266,8 +263,6 @@ func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
 	}
 }
 
-// A study language that is given but incomplete is rejected at startup
-// instead of falling back to Japanese.
 func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 	tests := []struct {
 		name string

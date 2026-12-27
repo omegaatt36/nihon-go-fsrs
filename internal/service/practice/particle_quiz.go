@@ -6,8 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// ParticleQuestion is a single particle fill-in-the-blank prompt. Sentence and
-// Word let the result show the completed sentence, translation, and word.
 type ParticleQuestion struct {
 	Set      domain.WordSet
 	Sentence domain.ParticleSentence
@@ -15,19 +13,14 @@ type ParticleQuestion struct {
 	Answer   string
 	Options  []string
 	Word     domain.Word
-	// Accepted is always [Answer]: a particle has exactly one correct form.
 	Accepted []string
 }
 
-// ParticleQuiz generates four-choice particle fill-in-the-blank questions from the generated sentence table.
-// It also holds the vocabulary table, so Sentence.Key resolves to its source word without caller wiring.
 type ParticleQuiz struct {
 	sentences []domain.ParticleSentence
 	words     map[string]domain.Word
 }
 
-// NewParticleQuiz builds a ParticleQuiz over the given sentence table and vocabulary table.
-// It panics below four sentences, matching NewWordQuiz's minimum-pool rule.
 func NewParticleQuiz(sentences []domain.ParticleSentence, words []domain.Word) *ParticleQuiz {
 	if len(sentences) < 4 {
 		panic("particlequiz: need at least four sentences to build choices")
@@ -42,16 +35,11 @@ func NewParticleQuiz(sentences []domain.ParticleSentence, words []domain.Word) *
 	}
 }
 
-// Generate returns one randomized particle question for the requested JLPT set, with the SetAllWords
-// fallback and sub-four pool widening the other quizzes use. Options come from domain.ParticleOptions minus the answer.
 func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...PickFunc[domain.ParticleSentence]) ParticleQuestion {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
-// GeneratePlanned requires the picker to select an eligible answer: ok=false when it
-// finds none, instead of falling back to a random item the daily plan never admitted.
 func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
@@ -87,8 +75,6 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pi
 		options = append(options, p)
 	}
 	rand.Shuffle(len(options), func(i, j int) { options[i], options[j] = options[j], options[i] })
-	// Truncate to three distractors, then insert the answer at a random
-	// position, keeping the option count at exactly optionCount.
 	options = append(options[:distractorCount:distractorCount], answer)
 	shuffleStrings(options)
 
@@ -103,8 +89,6 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pi
 	}, true, nil
 }
 
-// filterBySet returns the sentences whose source word's level belongs to s,
-// matching the other drills' set filtering via WordSet.Matches.
 func (q *ParticleQuiz) filterBySet(s domain.WordSet) []domain.ParticleSentence {
 	out := make([]domain.ParticleSentence, 0, len(q.sentences))
 	for _, p := range q.sentences {
@@ -115,8 +99,6 @@ func (q *ParticleQuiz) filterBySet(s domain.WordSet) []domain.ParticleSentence {
 	return out
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered pool, mirroring
-// WordQuiz.PoolKeys, for home-card coverage and progress bars.
 func (q *ParticleQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := q.filterBySet(set)
 	keys := make([]string, len(pool))

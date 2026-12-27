@@ -12,14 +12,9 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// flagApp is a study app that is neither Japanese nor this app: it teaches
-// which country a flag belongs to. It uses only the public core packages, as
-// a second app would once core is its own module, and keeps its cards in a
-// map behind the smaller storage contracts.
 type flagApp struct {
-	cards  map[string]study.Progress
-	active map[time.Time]bool
-	// met holds the flags the daily plan let in, newLimit of them a day.
+	cards    map[string]study.Progress
+	active   map[time.Time]bool
 	met      map[string]bool
 	newLimit int
 }
@@ -96,8 +91,6 @@ func (a *flagApp) IntroducedKeys(context.Context, int64, study.ItemKind) (map[st
 	return keys, nil
 }
 
-// answer records one answer the way the app would: read the card, advance
-// it with the core's FSRS rules, and store it.
 func (a *flagApp) answer(t *testing.T, key string, correct bool, now time.Time) study.Progress {
 	t.Helper()
 	ctx := t.Context()
@@ -121,9 +114,6 @@ func (a *flagApp) answer(t *testing.T, key string, correct bool, now time.Time) 
 	return next
 }
 
-// A second app can run spaced repetition from the core packages alone: new
-// cards, a miss that comes back soon, a right answer that waits longer, and
-// a review queue in due order.
 func TestASecondAppStudiesWithTheCoreAlone(t *testing.T) {
 	app := newFlagApp()
 	start := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
@@ -158,9 +148,6 @@ func TestASecondAppStudiesWithTheCoreAlone(t *testing.T) {
 	}
 }
 
-// A second app can also let the core scheduler choose what to ask: new flags
-// only as far as the daily plan allows, and a missed flag back in the review
-// queue once it is due.
 func TestASecondAppSchedulesWithTheCore(t *testing.T) {
 	app := newFlagApp()
 	scheduler := study.NewScheduler(app, study.Policy{})
@@ -168,7 +155,6 @@ func TestASecondAppSchedulesWithTheCore(t *testing.T) {
 	start := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	flags := []string{"blue-white-red", "red-white-red", "green-white-red"}
 
-	// Each round leaves out the flags already asked, so only new ones can come up.
 	var asked []string
 	for range flags {
 		pool := slices.DeleteFunc(slices.Clone(flags), func(k string) bool { return slices.Contains(asked, k) })
@@ -195,8 +181,6 @@ func TestASecondAppSchedulesWithTheCore(t *testing.T) {
 	}
 }
 
-// A second app can take its lessons from a course file: it checks the file,
-// says how its own entries are keyed and measures what the learner can do.
 func TestASecondAppImportsACourseWithTheCore(t *testing.T) {
 	const file = "book,lesson,type,ja,zh\n" +
 		"Flags of Europe,1,word,blue-white-red,France\n" +

@@ -10,15 +10,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// correctionView answers a save or a delete: ID is the saved correction's,
-// 0 after a delete.
 type correctionView struct {
 	ID int64
 }
 
-// handleCorrectionSave keeps a role-play correction the learner chose to
-// practise, so the sentence drill asks for it with their own line as a wrong
-// option.
 func (h *Handler) handleCorrectionSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -47,8 +42,6 @@ func (h *Handler) handleCorrectionSave(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleCorrectionDelete takes a saved correction back out of the drill. Its
-// progress stays, so saving it again picks up where it left off.
 func (h *Handler) handleCorrectionDelete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {

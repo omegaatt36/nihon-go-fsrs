@@ -72,8 +72,6 @@ func TestLessonPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []lessonStepView
 			for _, s := range h.lessonPath(tt.course, 1, tt.day, tt.rolePlay) {
-				// Grammar notes and word-order chunks come from the catalog; this
-				// test pins the steps the sample lesson controls.
 				if s.Kind != "grammar" && s.Kind != "order" {
 					got = append(got, s)
 				}

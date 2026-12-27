@@ -16,7 +16,6 @@ func (f *fakeUserLister) KnownUsers(context.Context) ([]int64, error) {
 	return f.users, f.err
 }
 
-// stubGate admits the accounts it lists.
 type stubGate []int64
 
 func (g stubGate) Allowed(_ context.Context, userID int64) bool { return slices.Contains(g, userID) }

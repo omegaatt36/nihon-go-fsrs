@@ -1,11 +1,3 @@
-// Gemini Live voice chat. The page asks the server for a single-use token
-// (POST /ui/api/live-token, which also carries today's study digest as the
-// system instruction), then talks to the Live API over a WebSocket directly:
-// 16 kHz PCM from the mic goes up, 24 kHz PCM comes back and is played
-// gaplessly. The API key never reaches the browser.
-//
-// This file owns the audio pipeline only. What the user sees is reported
-// through LiveUI, so the component decides how to show it.
 
 import { getAPILocale } from "./api.ts";
 import workletURL from "./pcm_worklet.ts?worker&url";
@@ -14,7 +6,6 @@ const LIVE_WS_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 const CAPTURE_RATE = 16000;
 const PLAYBACK_RATE = 24000;
-// The token's own expiry cuts the conversation off; stop a little earlier so the user sees why.
 const EXPIRY_MARGIN_MS = 5000;
 
 interface LiveGrant {
@@ -23,7 +14,6 @@ interface LiveGrant {
   model: string;
   system_instruction: string;
   expires_at: string;
-  /** The server can grade the learner's answers once the conversation ends. */
   review?: boolean;
 }
 
@@ -60,9 +50,7 @@ export interface LiveUI {
   running(on: boolean): void;
   expires(at: number): void;
   retryAfter(at: number): void;
-  /** `fresh` starts a new transcript line; otherwise `text` extends the last one. */
   transcript(role: Role, text: string, fresh: boolean): void;
-  /** The conversation ended and its answers can be reviewed against the schedule. */
   finished(sessionId: number, turns: LiveTurn[]): void;
 }
 
@@ -103,8 +91,7 @@ class LiveSession {
   constructor(ui: LiveUI, voice: string) {
     this.ui = ui;
     this.voice = voice;
-    // Created inside the click handler's synchronous part, before any await,
-    // so iOS still counts them as started by a user gesture.
+    // why: created in the click handler's synchronous part, before any await, so iOS still counts them as started by a user gesture
     this.capture = new AudioContext({ sampleRate: CAPTURE_RATE });
     this.playback = new AudioContext({ sampleRate: PLAYBACK_RATE });
     void this.capture.resume();
@@ -116,7 +103,6 @@ class LiveSession {
     this.ui.running(true);
     this.connectTimer = window.setTimeout(() => this.stop("msgTimeout"), 60000);
 
-    // Mic first: the token's start window is short, and a permission prompt can outlast it.
     this.mic = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
     });
@@ -178,7 +164,6 @@ class LiveSession {
       );
     };
     ws.onmessage = (e: MessageEvent<string | Blob>) => {
-      // The API sends JSON in binary frames, so a Blob is the normal case.
       const text = typeof e.data === "string" ? Promise.resolve(e.data) : e.data.text();
       void text.then((raw) => {
         if (!this.stopped) this.handle(JSON.parse(raw) as LiveServerMessage);
@@ -215,7 +200,6 @@ class LiveSession {
 
   private sendAudio(pcm: ArrayBuffer): void {
     if (!this.ready || this.ws?.readyState !== WebSocket.OPEN) return;
-    // Drop stale microphone frames once roughly a second of encoded audio is queued.
     if (this.ws.bufferedAmount >= 44 * 1024) return;
     this.ws.send(
       JSON.stringify({
@@ -224,8 +208,6 @@ class LiveSession {
     );
   }
 
-  // play queues one PCM16 chunk right after the previous one, so chunk
-  // boundaries never gap or overlap.
   private play(bytes: Uint8Array): void {
     const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
     const buffer = this.playback.createBuffer(1, pcm.length, PLAYBACK_RATE);
@@ -242,7 +224,6 @@ class LiveSession {
     source.onended = () => this.playing.delete(source);
   }
 
-  // The user talked over the model: drop whatever is still queued.
   private clearPlayback(): void {
     for (const source of this.playing) source.stop();
     this.playing.clear();
@@ -258,9 +239,6 @@ class LiveSession {
     this.unsent = true;
   }
 
-  // The server keeps the transcript for prompt tuning. The whole transcript is
-  // sent each time, so a lost request is repaired by the next one; keepalive
-  // lets the final upload outlive a closing page.
   private flushTranscript(): void {
     if (!this.sessionId || !this.unsent) return;
     this.unsent = false;
@@ -269,7 +247,6 @@ class LiveSession {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
-      // The browser limits in-flight keepalive bodies to 64 KiB.
       keepalive: new TextEncoder().encode(body).byteLength <= 64 * 1024,
     }).then((response) => {
       if (!response.ok) this.unsent = true;
@@ -280,7 +257,6 @@ class LiveSession {
     this.mic?.getAudioTracks().forEach((track) => { track.enabled = !muted; });
   }
 
-  // stop is idempotent: socket close, timer expiry and the user's tap can all race into it.
   stop(statusKey: StatusKey): void {
     if (this.stopped) return;
     this.stopped = true;
@@ -323,7 +299,6 @@ async function startSession(ui: LiveUI, voice: string): Promise<void> {
   }
 }
 
-/** voice is the BCP 47 tag the learner's target-language speech is transcribed in. */
 export function toggleLive(ui: LiveUI, voice: string): void {
   if (session) session.stop("msgEnded");
   else void startSession(ui, voice);

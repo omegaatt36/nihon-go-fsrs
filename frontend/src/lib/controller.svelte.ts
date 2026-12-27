@@ -1,6 +1,3 @@
-// Application controller: what is on screen, who is signed in, and the state of
-// the current practice round. Components render it and call its methods; the Go
-// backend stays the authority on grading and scheduling.
 
 import { tick } from 'svelte';
 import { answerBody, missOf, retryHref } from './answer.ts';
@@ -69,13 +66,10 @@ class App {
   screen = $state.raw<Screen>({ view: 'loading' });
   config = $state.raw<Bootstrap | null>(null);
   loggedIn = $state(false);
-  /** True after "switch account", so the login screen can offer the way back. */
   canResume = $state(false);
   pending = $state(false);
   error = $state('');
-  /** Where a visitor's request to join stands, shown on the sign-in page. */
   joinOutcome = $state<JoinOutcome | ''>('');
-  /** Where a word detail's back link returns: the word list or a reading article. */
   detailReturn = $state('');
   preferenceStatus = $state<SyncStatus>('local');
   settings = $state<Settings>(loadSettings());
@@ -83,20 +77,14 @@ class App {
   tally = $state({ total: 0, correct: 0, streak: 0 });
   audioState = $state.raw<AudioState>({ status: 'idle', audio: '', text: '', rate: 1 });
   listeningReady = $state(false);
-  /** The focus the home screen showed last, so importing a textbook can keep it. */
   homeTrack = '';
   answerToRetry = $state<string | null>(null);
-  /** Today's round that was left before its summary, offered on the home screen. */
   unfinished = $state.raw<RoundSnapshot | undefined>();
-  /** The short session in progress, whose rounds run one after another. */
   guide = $state.raw<Guide | undefined>();
-  /** The steps of the short session the summary on screen reports. */
   sessionSteps = $state.raw<GuideStep[] | undefined>();
   retryQueued = $state(false);
-  /** The question on screen is a word met for the first time, shown before it is asked. */
   learning = $state(false);
   private draining = $state(false);
-  /** An IME composition is in progress; Enter then confirms a candidate rather than submitting. */
   composing = false;
 
   nativeBack = $state(false);
@@ -104,16 +92,12 @@ class App {
   private tg: TelegramWebApp | null = null;
   private session = new Session();
   private dailyLimit = $state<number | undefined>();
-  /** How many questions a fixed round asks, as the server last said; 0 until it says. */
   private fixedRoundTotal = $state(0);
-  /** The last round came from today's plan, so its summary leads back into the plan. */
   private planRound = $state(false);
   private sessionHref = '';
   private dueSkipped = new Set<string>();
   private answerRequestID = '';
-  /** When the round on screen, or its short session, began. */
   private startedAt = '';
-  /** The question on screen is an in-round retry of a miss. */
   private retrying = $state(false);
   private locationQueued = false;
   private activeMock?: { url: string; state: unknown };
@@ -127,7 +111,6 @@ class App {
   private accountGeneration = 0;
   private preferenceSync = new PreferenceSync((status) => { this.preferenceStatus = status; });
   telegramLang = $state('');
-  /** Telegram signs its Mini App in again by itself, so signing out there does nothing. */
   inTelegram = $state(false);
   private preLoginLocale: LocalePref | null = null;
 
@@ -149,7 +132,6 @@ class App {
     return this.t(`kind.${kind}` as MessageKey);
   };
 
-  /** What the study app says about a drill it brought itself; undefined for the built-in ones. */
   appDrill(kind: Kind): OfferedDrill | undefined {
     return this.config?.Drills?.find((drill) => drill.Kind === kind && drill.Title);
   }
@@ -164,17 +146,14 @@ class App {
     return (this.locale === 'en' ? drill?.ListenHintEN : drill?.ListenHint) ?? '';
   }
 
-  /** The drills this server offers, in the order its pages list them. */
   get drillKinds(): readonly Kind[] {
     return this.config?.Drills?.map((drill) => drill.Kind) ?? KINDS;
   }
 
-  /** The drill that asks the words of a textbook's lessons. */
   get courseWordKind(): Kind {
     return this.config?.Drills?.find((drill) => drill.CourseWords)?.Kind ?? 'vocab';
   }
 
-  /** A drill over the words of a textbook's lessons: every lesson up to `lesson`, or that lesson alone. */
   courseWordsHref(course: number, lesson: number, only = false): string {
     const href = this.courseWordKind === 'lesson_word' ? courseLessonWordHref : courseHref;
     return href(this.settings, course, lesson, only);
@@ -184,12 +163,10 @@ class App {
     return reviewHref(this.drillKinds, this.prefs.reviewOff);
   }
 
-  /** The language being learned, for lang attributes on its text. */
   get targetLang(): string {
     return this.config?.Language?.Target || 'ja';
   }
 
-  /** The voice for speaking and hearing the language being learned. */
   get speechVoice(): string {
     return this.config?.Language?.SpeechVoice || 'ja-JP';
   }
@@ -211,7 +188,6 @@ class App {
     return this.dailyLimit ?? this.prefs.sessionLength;
   }
 
-  /** The length the round's progress bar shows: the round limit, or a fixed round's own length. */
   get roundBarLimit(): number {
     return this.roundLimit || (isFixedRoundHref(this.sessionHref || '/') ? this.fixedRoundTotal : 0);
   }
@@ -236,10 +212,8 @@ class App {
     return this.config?.UserID ?? '';
   }
 
-  /** The week whose recap was closed during this visit, so Home hides it at once. */
   private recapClosedNow = $state('');
 
-  /** Whether the learner closed the recap of the week that starts on week. */
   recapClosed(week: string): boolean {
     return this.recapClosedNow === week || closedRecap(this.account) === week;
   }
@@ -252,7 +226,6 @@ class App {
   stopAudio = (): void => this.player.stop();
   play = (audio: string, text = '', rate = 1): void => this.player.play(audio, text, rate);
 
-  /** Wires global listeners; returns the cleanup. */
   mount(): () => void {
     const stopWatching = onBackground(this.stopAudio);
     const viewport = window.visualViewport;
@@ -290,7 +263,6 @@ class App {
     };
   }
 
-  // ---- boot and authentication ----
 
   async boot(): Promise<void> {
     const generation = ++this.accountGeneration;
@@ -342,10 +314,6 @@ class App {
     return this.signIn('/ui/api/auth?local=true', {});
   }
 
-  /**
-   * Leaves for the outside provider's page: to sign in, to ask to join or to
-   * link it to this account. The provider sends the browser back, which opens the app again.
-   */
   async openProvider(purpose: 'sign-in' | 'join' | 'link'): Promise<void> {
     if (this.pending) return;
     this.pending = true;
@@ -403,7 +371,6 @@ class App {
     await this.go(HOME);
   }
 
-  /** Goes back to an AI app's consent page the learner signed in for, if any. */
   private resumeOAuth(): boolean {
     const target = takeOAuthResume();
     if (!target) return false;
@@ -411,7 +378,6 @@ class App {
     return true;
   }
 
-  /** Replaces the local settings with the account's saved ones after a sign-in. */
   private async confirmSession(): Promise<boolean> {
     const generation = this.accountGeneration;
     try {
@@ -479,7 +445,6 @@ class App {
     this.showLogin();
   }
 
-  /** Ends this device's session on the server, then starts over at the sign-in page. */
   async signOut(guest: boolean): Promise<void> {
     if (this.pending || (guest && !(await confirmDialog(this.tg, this.t('devices.confirmGuest'))))) return;
     this.pending = true;
@@ -488,7 +453,6 @@ class App {
     try {
       ended = (await fetch('/ui/api/auth/sign-out', { method: 'POST', signal: AbortSignal.timeout(REPLY_LIMIT_MS) })).ok;
     } catch {
-      // Reported below.
     }
     this.pending = false;
     if (!ended) {
@@ -500,7 +464,6 @@ class App {
     await this.boot();
   }
 
-  /** Answers a join request or changes an account on the admin page, after confirm when it is given. */
   async changeAccess(action: AccessAction, target: string, confirm?: string): Promise<void> {
     if (confirm && !(await confirmDialog(this.tg, confirm))) return;
     const field = action === 'approve' || action === 'decline' ? 'id' : 'user_id';
@@ -518,7 +481,6 @@ class App {
     window.scrollTo(0, 0);
   }
 
-  // ---- requests and navigation ----
 
   private async request(path: string, body?: URLSearchParams, history: History = 'none', url = path): Promise<boolean> {
     if (this.pending) return false;
@@ -536,7 +498,6 @@ class App {
       const envelope = await api(path, body, undefined, practice ? PRACTICE_LIMIT_MS : REPLY_LIMIT_MS);
       if (generation !== this.accountGeneration) return false;
       const state = navigationState(globalThis.history.state);
-      // A word detail opened from the word list or from a reading article returns there.
       const leavingBrowse = this.screen.view === 'browse' || this.screen.view === 'reading' && this.screen.data.Article !== null;
       const origin = leavingBrowse ? { href: location.pathname + location.search, scroll: window.scrollY } : state.browseReturn;
       if (history !== 'none') globalThis.history.replaceState(withNavigationState(globalThis.history.state, { ...state, scroll: window.scrollY }), '');
@@ -566,7 +527,6 @@ class App {
         const next = authResponse(err.status, { loggedIn: this.loggedIn, view: this.screen.view });
         this.loggedIn = next.loggedIn;
         if (!next.loggedIn) { this.preferenceSync.detach(); this.showLogin(); }
-        // A rejected form comes back as its own screen with the validation message filled in.
         else if (err.envelope && !this.inDrill) {
           await this.show(err.envelope);
           if (err.envelope.view === 'courses' && err.envelope.data.Error) return false;
@@ -614,13 +574,11 @@ class App {
       this.screen = envelope as Plain;
     }
     this.nativeBack = setBackButton(this.tg, this.screen.view !== 'home');
-    // Marking a word or changing an account re-renders the same page; every other change starts at the top.
     if (!(previous.view === this.screen.view && (this.screen.view === 'browse_item' || this.screen.view === 'admin'))) window.scrollTo(0, 0);
     await tick();
     this.autoplay();
   }
 
-  /** The server decides whether a prompt may carry audio; a result always may, as confirmation. */
   private autoplay(): void {
     if (!this.prefs.autoAudio) return;
     const s = this.screen;
@@ -640,7 +598,6 @@ class App {
     }
   }
 
-  /** Opens a page. Leaving a practice round replaces its history entry instead of stacking one. */
   go(path: string): Promise<boolean> {
     return this.request(path, undefined, this.inDrill ? 'replace' : 'push');
   }
@@ -659,13 +616,11 @@ class App {
     const home = location.pathname === '/ui' || location.pathname === '/ui/';
     const path = home ? HOME : location.pathname + location.search;
     if (this.loggedIn && path.startsWith('/ui/quiz')) {
-      // Reloading mid-round lands on the question's page; that continues the round rather than restarting it.
       if (this.unfinished?.url !== path || !(await this.resumeRound('none'))) await this.start(path, 'none');
     }
     else if (await this.request(path)) window.scrollTo(0, navigationState(globalThis.history.state).scroll);
   }
 
-  /** From the Telegram back button or an on-screen back control: one level up. */
   async back(): Promise<void> {
     const view = this.screen.view;
     if (this.activeMock && !(await confirmDialog(this.tg, this.t('mock.confirmExit')))) return;
@@ -692,7 +647,6 @@ class App {
     }
   }
 
-  // ---- practice rounds ----
 
   private resetSession(href: string): void {
     this.session = new Session();
@@ -720,12 +674,10 @@ class App {
     this.noteRoundTotal();
     this.forgetRound();
     const s = this.screen;
-    // The server names the URL that serves the next question; retries must not replace it.
     if (s.view === 'question') this.sessionHref = s.data.NextHref || href;
     return true;
   }
 
-  /** Runs a short session: the given plan steps one after another, then one summary for all of them. */
   async startSession(steps: GuideStep[]): Promise<void> {
     if (this.pending || !steps.length) return;
     this.sessionSteps = undefined;
@@ -734,12 +686,10 @@ class App {
     await this.beginStep('push');
   }
 
-  /** Starts the short session's current step, passing over steps with nothing to ask, or ends the session after the last. */
   private async beginStep(history: History): Promise<void> {
     for (let step = currentStep(this.guide); step; step = currentStep(this.guide)) {
       if (!(await this.begin(step.href, history, step.count))) return;
       if (this.screen.view !== 'unavailable') {
-        // Kept before the step's first answer, so closing the app between steps does not lose the earlier ones.
         this.keepRound();
         return;
       }
@@ -749,7 +699,6 @@ class App {
     await this.end();
   }
 
-  /** A round that reached its length ends the session's step, or the round itself when it is not part of one. */
   private async endRound(): Promise<void> {
     if (!this.guide) return this.end();
     this.guide = recordStep(this.guide, this.tally, [...this.session.misses.values()]);
@@ -764,22 +713,18 @@ class App {
     return this.start(quizHref(defaultSettings, 'kana'));
   }
 
-  /** Practises one JLPT level's words without changing the saved vocabulary set. */
   startWordPath(set: string): Promise<void> {
     return this.start(wordPathHref(this.settings, set));
   }
 
-  /** Asks a set of a lesson's own questions; passing it offers the next lesson. */
   startLessonCheck(course: number, lesson: number): Promise<void> {
     return this.start(lessonCheckHref(course, lesson));
   }
 
-  /** Practises the mistakes notebook: saved corrections and most-missed items, each once. */
   startMistakes(): Promise<void> {
     return this.start(mistakesHref());
   }
 
-  /** Practises a textbook's words without changing the saved vocabulary set. */
   startCourse(course: number, lesson: number, only = false): Promise<void> {
     return this.start(this.courseWordsHref(course, lesson, only));
   }
@@ -796,18 +741,15 @@ class App {
     return this.start(courseOrderHref(course, lesson, only));
   }
 
-  /** Moves the learner on to a lesson, possibly in the series' next volume, and stays on the home screen. */
   advanceLesson(course: number, lesson: number): Promise<boolean> {
     return this.post('/ui/course/current', { id: String(course), lesson: String(lesson), then: 'home' });
   }
 
-  /** Removes an imported textbook after the learner confirms; progress on its words stays. */
   async deleteCourse(course: number, title: string): Promise<void> {
     if (!(await confirmDialog(this.tg, this.t('confirm.deleteCourse', { title })))) return;
     await this.post('/ui/course/delete', { id: String(course) });
   }
 
-  /** Keeps a pasted text and opens it; false leaves the form as it was, with the reason in error. */
   async saveText(event: SubmitEvent): Promise<boolean> {
     event.preventDefault();
     const body = new URLSearchParams(new FormData(event.currentTarget as HTMLFormElement) as unknown as Record<string, string>);
@@ -815,7 +757,6 @@ class App {
     return id !== undefined && this.go(`/ui/reading?source=own&id=${encodeURIComponent(id)}`);
   }
 
-  /** Has the AI write a text from the learner's words and opens it. */
   async writeStory(): Promise<void> {
     const id = await this.changeText('/ui/reading/own/story', new URLSearchParams());
     if (id !== undefined) await this.go(`/ui/reading?source=own&id=${encodeURIComponent(id)}`);
@@ -827,7 +768,6 @@ class App {
     await this.request('/ui/reading?source=own', undefined, 'replace');
   }
 
-  /** Posts a change to the learner's own texts and returns the changed text's id, or undefined after an error. */
   private async changeText(path: string, body: URLSearchParams): Promise<string | undefined> {
     if (this.pending) return undefined;
     this.pending = true;
@@ -859,7 +799,6 @@ class App {
       current = this.screen = { view: 'review', data: { ...screen.data, Suggestions } };
       accepted = true;
       if (add) {
-        // request() skips while another page loads, which would leave the new correction out.
         const refreshed = await api('/ui/review');
         if (refreshed.view !== 'review') throw new Error('unexpected review reply');
         if (current === this.screen) this.screen = refreshed as Plain;
@@ -875,12 +814,10 @@ class App {
     return this.start(this.reviewHref);
   }
 
-  /** Brings a resting card back to today's reviews; the reply is the refreshed mistakes notebook. */
   endRest(card: RestingCard): Promise<boolean> {
     return this.post('/ui/review/rest/end', { kind: card.Kind, direction: card.Direction, key: card.Key });
   }
 
-  /** Erases one drill's progress and history after the learner confirms; the reply is the refreshed home screen. */
   async resetProgress(kind: Kind): Promise<void> {
     const title = this.kindTitle(kind);
     if (!(await confirmDialog(this.tg, this.t('confirm.resetProgress', { title })))) return;
@@ -928,7 +865,6 @@ class App {
     this.unfinished = undefined;
   }
 
-  /** Brings back today's unfinished round; returns false when there is none left to bring back. */
   private restoreRound(): boolean {
     const round = loadRound(this.account);
     if (!round) {
@@ -948,7 +884,6 @@ class App {
     return true;
   }
 
-  /** Continues the round that was left before its summary; false when there was none to continue. */
   async resumeRound(history: History = 'push'): Promise<boolean> {
     if (this.pending || !this.restoreRound()) return false;
     if (this.roundDone) await this.endRound();
@@ -956,7 +891,6 @@ class App {
     return true;
   }
 
-  /** Ends the round that was left before its summary and shows that summary. */
   async finishRound(): Promise<void> {
     if (this.pending || !this.restoreRound()) return;
     await this.end();
@@ -965,7 +899,6 @@ class App {
   async next(history: History = 'replace'): Promise<void> {
     if (this.pending) return;
     if (this.roundDone) return this.endRound();
-    // At the round limit, finish pending reinforcement without counting it as new work.
     const retry = this.session.nextRetry(this.firstAttemptsDone);
     const href = retry ? retryHref(retry, this.settings) : this.withDueExclusions(this.sessionHref || '/ui/quiz');
     const ok = await this.request(href, undefined, history);
@@ -974,7 +907,6 @@ class App {
       this.noteRoundTotal();
     }
     if (!ok && retry) this.session.restoreRetry(retry);
-    // The due queue can run dry mid-round; the round still deserves its summary.
     else if (ok && this.screen.view === 'unavailable' && this.tally.total > 0) {
       this.draining = true;
       await this.next();
@@ -1013,7 +945,6 @@ class App {
   async end(): Promise<void> {
     if (this.pending) return;
     let guide = this.guide;
-    // Leaving mid-step still counts the step's answers so far.
     if (guide && guide.index < guide.steps.length) guide = recordStep(guide, this.tally, [...this.session.misses.values()]);
     const tally = guide ? guideTotals(guide) : { ...this.tally, misses: [...this.session.misses.values()] };
     const body = new URLSearchParams(this.sessionHref.split('?')[1] ?? '');
@@ -1033,7 +964,6 @@ class App {
     }
   }
 
-  /** Today's plan as it stands now, for the summary of a plan round; undefined when it cannot be read. */
   async planToday(): Promise<HomeData | undefined> {
     try {
       const envelope = await api(HOME);
@@ -1043,7 +973,6 @@ class App {
     }
   }
 
-  /** Opens a few more new items for today, then starts the round the daily limit stopped, or stays on the home screen. */
   async learnMoreToday(): Promise<void> {
     if (this.pending) return;
     const path = '/ui/daily-plan/more';
@@ -1056,7 +985,6 @@ class App {
     this.pending = true;
     this.error = '';
     try {
-      // The reply is the home screen, which would flash by before the question.
       await api(path, new URLSearchParams());
     } catch (err) {
       if (generation === this.accountGeneration) this.error = userMessage(err, this.locale);
@@ -1066,7 +994,6 @@ class App {
     if (!this.error) await this.start(this.sessionHref, 'replace', this.dailyLimit);
   }
 
-  // ---- forms and actions ----
 
   async submitForm(event: SubmitEvent, path: string, method: 'GET' | 'POST' = 'POST'): Promise<void> {
     event.preventDefault();
@@ -1075,7 +1002,6 @@ class App {
     else await this.request(path, body);
   }
 
-  /** Turns reminders as notifications on for this device, asking the browser first. */
   async turnOnPush(key: string): Promise<void> {
     if (this.pending) return;
     this.pending = true;
@@ -1092,7 +1018,6 @@ class App {
   }
 
   async turnOffPush(): Promise<void> {
-    // The server stops sending even if the browser keeps its subscription.
     await unsubscribePush().catch(() => {});
     await this.request('/ui/reminder/push', new URLSearchParams({ action: 'unsubscribe' }));
   }
@@ -1116,7 +1041,6 @@ class App {
     };
   }
 
-  /** Hands in a mock test; choices keep the exam's question order, blank when unanswered. */
   async submitMock(token: string, choices: string[], seconds: number): Promise<void> {
     const unanswered = choices.filter((c) => c === '').length;
     if (unanswered > 0 && !(await confirmDialog(this.tg, this.t('mock.confirmUnanswered', { count: unanswered })))) return;
@@ -1144,13 +1068,7 @@ class App {
     this.syncPreferences();
   }
 
-  // ---- keyboard ----
 
-  /**
-   * Digits answer a choice question. Enter and Space are deliberately left to
-   * whichever control has focus: the result screen focuses its Next button, so
-   * a handler here would fire twice and skip a question.
-   */
   private handleKey(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || this.pending) return;
     if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, button, a')) return;

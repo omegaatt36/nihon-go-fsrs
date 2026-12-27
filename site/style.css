@@ -1,6 +1,3 @@
-/* The app's own palette (frontend/src/lib/style.css): Flexoki paper and ink,
-   blue for actions, green for right answers and red for the review stamps. The
-   website adds --field, a warm yellow desk for the deck of cards to lie on. */
 :root {
   --bg: #fffcf0; --surface: #f2f0e5; --surface-2: #e6e4d9;
   --ink: #100f0f; --ink-2: #575653; --line: #cecdc3;
@@ -34,7 +31,6 @@ h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(2.25rem, 5.6vw, 4.25rem); line-height: 1.1; letter-spacing: -.02em; }
 h2 { font-size: clamp(1.75rem, 3.6vw, 2.75rem); letter-spacing: -.01em; }
 h3 { font-size: 1.375rem; }
-/* Chinese headings break after a comma, not inside a word. */
 :lang(zh-TW) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
 a { color: var(--accent); text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
@@ -55,7 +51,6 @@ section { padding-block: clamp(3.5rem, 8vw, 7rem); }
 .top .version { margin-right: auto; font-size: .875rem; color: var(--ink-2); }
 .top .version:hover { color: var(--accent); }
 
-/* ───────── The word whose ink fades with the odds of recalling it, and the app asking for it ───────── */
 .hero { --plot: clamp(9rem, 24vh, 14rem); --above-plot: clamp(1rem, 3vh, 2rem); padding-block: 0 clamp(2rem, 4vw, 3rem); }
 .hero-top { display: grid; grid-template-columns: minmax(0, 1fr) auto clamp(13rem, 25vw, 20rem); gap: clamp(1.25rem, 3vw, 3rem); align-items: center; padding-block: clamp(1rem, 4vh, 3rem) 0; }
 .lead { margin-top: 1.25rem; max-width: 36rem; font-size: 1.1875rem; color: var(--ink-2); }
@@ -65,9 +60,8 @@ section { padding-block: clamp(3.5rem, 8vw, 7rem); }
 .word { display: flex; flex-direction: column; writing-mode: vertical-rl; line-height: 1; }
 .word .ink { font: 600 clamp(5.5rem, min(13vw, 17vh), 10rem)/1.02 var(--brush); }
 .word .reading { font: 600 clamp(1rem, 1.6vw, 1.375rem)/1 var(--brush); letter-spacing: .5em; color: var(--bad); align-self: center; margin-left: .75rem; order: -1; }
-/* The phone stands behind the chart, down to its base line. */
 .asks { position: relative; align-self: stretch; }
-.asks::before { content: ''; display: block; padding-top: 123%; } /* room for the question and its answers */
+.asks::before { content: ''; display: block; padding-top: 123%; }
 .asks picture { position: absolute; inset: 0 0 calc(-1 * (var(--above-plot) + var(--plot))); overflow: hidden; border: .4375rem solid #100f0f; border-bottom: 0; border-radius: 2rem 2rem 0 0; background: var(--bg); }
 .asks img { display: block; width: 100%; height: auto; }
 @media (prefers-color-scheme: dark) { .asks picture { border-color: var(--line); } }
@@ -96,12 +90,10 @@ button { font: inherit; }
 .motion .hero.playing .stamp { opacity: 0; transform: scale(2.2) rotate(14deg); }
 .motion .hero.playing .stamp.hit { opacity: 1; transform: rotate(-8deg); transition: transform .28s cubic-bezier(.3, 1.6, .5, 1), opacity .1s; }
 
-/* ───────── The loop, as a deck of paper cards on the yellow desk ───────── */
 .loop { background: var(--field); color: var(--field-ink); }
 .loop .intro, .loop .fine { color: var(--field-ink-2); }
 .loop :focus-visible { outline-color: var(--bad); }
 .fine { margin-top: 2rem; font-size: .875rem; max-width: 40rem; }
-/* The cards are sheets of the page itself, so every surface on them moves up one step. */
 .deck { --surface-2: var(--surface); display: flex; flex-direction: column; gap: 1.5rem; margin-top: clamp(2rem, 5vw, 3.5rem); }
 .scene { position: relative; }
 .deck .scene { --surface: var(--bg); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); background: var(--surface); color: var(--ink); border-radius: 1.5rem; overflow: hidden; box-shadow: 0 -1px 0 var(--line), 0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / .45); }
@@ -136,7 +128,6 @@ button { font: inherit; }
 .cue { text-align: center; font-size: 1.125rem; }
 
 @media (min-width: 56rem) and (min-height: 44rem) {
-  /* Each card slides over the last one, like a deck being dealt. */
   .deck { gap: 14vh; }
   .deck .scene { position: sticky; top: calc(8vh + var(--n) * .875rem); }
   .deck .scene:nth-child(1) { --n: 0; } .deck .scene:nth-child(2) { --n: 1; }
@@ -144,14 +135,12 @@ button { font: inherit; }
   .fig { min-height: 27rem; }
 }
 
-/* ───────── Real screens ───────── */
 .phones { display: flex; gap: clamp(1rem, 2.5vw, 2.25rem); padding: 3rem calc(max(0px, (100vw - 76rem) / 2) + max(5vw, 1.25rem)) 1.5rem; overflow: auto hidden; scroll-snap-type: x proximity; }
 .phones li { flex: 1 0 min(70vw, 14.5rem); max-width: 18rem; scroll-snap-align: center; }
 .phones img { display: block; width: 100%; height: auto; border: .4375rem solid #100f0f; border-radius: 2rem; box-shadow: 0 1.5rem 2.5rem -1.5rem rgb(0 0 0 / .5); }
 @media (prefers-color-scheme: dark) { .phones img { border-color: var(--line); } }
 .phones p { margin-top: 1rem; color: var(--ink-2); }
 
-/* ───────── What is inside ───────── */
 .box { background: var(--surface); }
 .box .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(2rem, 6vw, 5.5rem); align-items: start; }
 .kana { display: grid; grid-template-columns: repeat(11, 1fr); color: var(--accent); font: 600 clamp(1.25rem, 2.9vw, 2.375rem)/1 var(--brush); }
@@ -167,7 +156,6 @@ dd { color: var(--ink-2); }
 .add li { padding-left: 1.25rem; position: relative; }
 .add li::before { content: ''; position: absolute; left: 0; top: .7em; width: .5rem; height: .5rem; border-radius: 50%; background: var(--bad); }
 
-/* ───────── Running it ───────── */
 .steps { display: grid; gap: 2rem; margin-top: 2.5rem; counter-reset: step; }
 .steps li { position: relative; padding-left: 4rem; counter-increment: step; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: -.375rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
@@ -180,7 +168,6 @@ dd { color: var(--ink-2); }
 .warn { margin-top: 2rem; padding: 1rem 1.25rem; border-radius: .75rem; background: var(--surface-2); max-width: 46rem; }
 .warn code { background: var(--surface); }
 
-/* ───────── One round to try ───────── */
 .trial { padding-block: clamp(1.5rem, 5vh, 3.5rem) 4rem; }
 .trial h1 { font-size: clamp(2rem, 4.4vw, 3.25rem); }
 .sheet { max-width: 38rem; margin-top: 2rem; padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid var(--line); border-radius: 1.5rem; background: var(--surface); }
@@ -211,13 +198,11 @@ dd { color: var(--ink-2); }
 .rule p { margin-top: .5rem; }
 .score dd { color: var(--ink); font-size: 1.25rem; font-weight: 700; }
 
-/* ───────── Data ───────── */
 .data { background: var(--surface-2); }
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem clamp(2rem, 6vw, 5rem); margin-block: 2rem; }
 .sides ul { display: grid; gap: .875rem; margin-top: 1rem; }
 .sides li { padding-top: .875rem; border-top: 1px solid var(--ink-2); }
 
-/* ───────── Searching the documentation ───────── */
 .find { position: relative; max-width: 46rem; margin-bottom: 2rem; }
 .find input { width: 100%; min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid var(--ink-2); border-radius: .75rem; background: var(--surface); color: var(--ink); font: inherit; }
 .find input::placeholder { color: var(--ink-2); opacity: 1; }
@@ -231,7 +216,6 @@ dd { color: var(--ink-2); }
 .found span { display: block; font-size: .9375rem; line-height: 1.5; color: var(--ink-2); }
 .found mark { background: var(--field); color: var(--field-ink); }
 
-/* ───────── Documentation: the menu beside the page, or above it on a phone ───────── */
 .docs { padding-block: 1rem 4rem; }
 .side summary { min-height: 2.75rem; padding-block: .5rem; font-weight: 700; cursor: pointer; }
 .side ul { display: grid; }
@@ -261,7 +245,6 @@ dd { color: var(--ink-2); }
 .doc a[href^="https:"]::after { content: "\2197" / ""; margin-left: .1em; font-size: .8em; }
 .doc table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.55; }
 .doc :is(th, td) { padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-/* Whole names set the column widths instead of being cut to fit. */
 .doc table code { overflow-wrap: break-word; }
 .doc td:first-child { word-break: keep-all; }
 .doc th { border-color: var(--ink-2); white-space: nowrap; }
@@ -283,14 +266,12 @@ dd { color: var(--ink-2); }
   .doc > :is(p, ul, ol) { max-width: 46rem; }
 }
 @media (min-width: 48rem) {
-  /* The settings: names side by side, so they stay whole, and what they do below. */
   .doc .cols-5 tr { display: grid; grid-template-columns: 5fr 6fr 5fr 2fr; column-gap: 1rem; padding-block: .75rem; border-bottom: 1px solid var(--line); }
   .doc .cols-5 :is(th, td) { padding: 0; border: 0; }
   .doc .cols-5 :is(th, td):last-child { grid-column: 1 / -1; padding-top: .375rem; }
   .doc .cols-5 th:last-child { position: absolute; clip-path: inset(50%); }
 }
 @media (max-width: 47.99rem) {
-  /* A row becomes a block, each cell under the name of its column. */
   .doc thead { position: absolute; clip-path: inset(50%); }
   .doc :is(table, tbody, tr, td) { display: block; }
   .doc tr { padding-block: .875rem; border-bottom: 1px solid var(--line); }
@@ -327,11 +308,9 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; margi
   .copy { justify-self: start; }
 }
 
-/* ───────── Motion: everything below is off without the .motion class ───────── */
 .motion .rise.wait { opacity: 0; transform: translateY(1.5rem); }
 .motion .rise { transition: opacity .7s var(--out), transform .7s var(--out); }
 
-/* Hiding is instant, so a reader who scrolls at once still sees the start. */
 .motion .scene.wait * { transition: none !important; }
 .motion .scene.wait :is(.words li, .bubble, .fix, .next, .cue, .saved, .back .opts) { opacity: 0; }
 .motion .scene.wait .words li { transform: translateY(-3.5rem); }
@@ -339,7 +318,6 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; margi
 .motion .scene.wait .fix { transform: translateY(-.75rem); }
 .motion .scene.wait .saved { transform: translateY(-7rem) rotate(9deg); }
 .motion .scene.wait .opts .right { border-color: var(--line); background: var(--surface); color: inherit; font-weight: 400; }
-/* :where keeps this below the rules that give each part its delay. */
 .motion .deck :where(.words li, .bubble, .fix, .next, .cue, .saved, .opts) { transition: opacity .45s, transform .6s var(--out); }
 .motion .deck .words li:nth-child(1) { transition-delay: .5s; }
 .motion .deck .words li:nth-child(2) { transition-delay: .75s; }
@@ -361,7 +339,6 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; margi
 .motion .kana span { transition: color .2s, opacity .6s calc(var(--i) * 80ms), transform .6s calc(var(--i) * 80ms) var(--out); }
 .motion .kana.seen span { transition: color .2s, transform .2s var(--out); }
 
-/* The phones straighten from a fanned hand of cards as they scroll in, where the browser can tie motion to scrolling. */
 @supports (animation-timeline: view()) {
   .motion .phones { view-timeline: --phones block; }
   .motion .phones li { animation: settle linear both; animation-timeline: --phones; animation-range: entry 0% cover 45%; }

@@ -9,9 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// forecastLoc is a non-UTC learner zone (JST, UTC+9): local midnight for
-// "today" lands mid-UTC-day, so a UTC-date grouping would mis-bucket rows
-// and only a learner-local boundary detects the difference.
 var forecastLoc = time.FixedZone("JST", 9*3600)
 
 var forecastNow = time.Date(2026, 8, 29, 10, 0, 0, 0, forecastLoc)
@@ -24,33 +21,27 @@ func seedDue(t *testing.T, s *Store, userID int64, kind study.ItemKind, key stri
 	}
 }
 
-// forecast reads the scheduler's forecast from a real store, whose rows it sorts
-// into days by their stored due times.
 func forecast(t *testing.T, s *Store, userID int64, days int) ([]study.ForecastDay, error) {
 	t.Helper()
 	everything := func(study.DueItem) (bool, error) { return true, nil }
 	return study.NewScheduler(s, study.Policy{}).Forecast(t.Context(), userID, forecastNow, days, everything)
 }
 
-// Seeds every item kind at once, spread across the forecast horizon: two
-// overdue rows and one due today all fold into today's bucket, days +1..+5
-// and +8 exercise the buckets and the horizon cut, and a row due exactly at
-// the local-midnight boundary of today+7 must fall outside the horizon.
 func seedForecast(t *testing.T, s *Store) {
 	t.Helper()
 	d := func(dayOffset, hour int) time.Time {
 		return time.Date(2026, 8, 29+dayOffset, hour, 0, 0, 0, forecastLoc)
 	}
-	seedDue(t, s, 1, domain.ItemKana, "あ", d(-2, 12))     // overdue
-	seedDue(t, s, 1, domain.ItemVocab, "eat", d(-1, 23))  // overdue, late yesterday
-	seedDue(t, s, 1, domain.ItemVerb, "miru", d(0, 5))    // today
-	seedDue(t, s, 1, domain.ItemParticle, "wa", d(1, 0))  // +1
-	seedDue(t, s, 1, domain.ItemCloze, "ga", d(2, 12))    // +2
-	seedDue(t, s, 1, domain.ItemKana, "い", d(3, 12))      // +3
-	seedDue(t, s, 1, domain.ItemVocab, "see", d(5, 12))   // +5
-	seedDue(t, s, 1, domain.ItemVerb, "taberu", d(7, 0))  // today+7: just past the horizon end
-	seedDue(t, s, 1, domain.ItemParticle, "ni", d(8, 12)) // +8: well beyond
-	seedDue(t, s, 2, domain.ItemKana, "う", d(1, 12))      // another learner must not leak
+	seedDue(t, s, 1, domain.ItemKana, "あ", d(-2, 12))
+	seedDue(t, s, 1, domain.ItemVocab, "eat", d(-1, 23))
+	seedDue(t, s, 1, domain.ItemVerb, "miru", d(0, 5))
+	seedDue(t, s, 1, domain.ItemParticle, "wa", d(1, 0))
+	seedDue(t, s, 1, domain.ItemCloze, "ga", d(2, 12))
+	seedDue(t, s, 1, domain.ItemKana, "い", d(3, 12))
+	seedDue(t, s, 1, domain.ItemVocab, "see", d(5, 12))
+	seedDue(t, s, 1, domain.ItemVerb, "taberu", d(7, 0))
+	seedDue(t, s, 1, domain.ItemParticle, "ni", d(8, 12))
+	seedDue(t, s, 2, domain.ItemKana, "う", d(1, 12))
 }
 
 func TestForecastBucketsLearnerLocalDays(t *testing.T) {
@@ -63,11 +54,11 @@ func TestForecastBucketsLearnerLocalDays(t *testing.T) {
 	}
 
 	want := []study.ForecastDay{
-		{Date: "2026-08-29", DueCount: 3}, // 2 overdue + 1 today
+		{Date: "2026-08-29", DueCount: 3},
 		{Date: "2026-08-30", DueCount: 1},
 		{Date: "2026-08-31", DueCount: 1},
 		{Date: "2026-09-01", DueCount: 1},
-		{Date: "2026-09-02", DueCount: 0}, // zero-count day still present
+		{Date: "2026-09-02", DueCount: 0},
 		{Date: "2026-09-03", DueCount: 1},
 		{Date: "2026-09-04", DueCount: 0},
 	}

@@ -2,8 +2,6 @@ package webapp
 
 import "testing"
 
-// An unset allowlist means no limit: it must admit everyone, not lock
-// everyone out.
 func TestAllowlistEmptyIsUnrestricted(t *testing.T) {
 	cases := []string{"", "   "}
 	for _, raw := range cases {
@@ -34,8 +32,6 @@ func TestAllowlistConfiguredRestrictsToListedIDs(t *testing.T) {
 	}
 }
 
-// Fail closed: an entirely malformed list denies everyone instead of falling
-// back to unrestricted.
 func TestAllowlistMalformedEntriesSkippedNotUnrestricted(t *testing.T) {
 	a := NewAllowlist("abc, def")
 	if a.Unrestricted() {

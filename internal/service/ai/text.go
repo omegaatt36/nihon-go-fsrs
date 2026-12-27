@@ -16,19 +16,13 @@ import (
 	"time"
 )
 
-// defaultTextModel answers text requests when no model is configured.
 const defaultTextModel = "gemini-helium"
 
-// Prompt is one request to the text model.
 type Prompt struct {
-	// Instruction is the system instruction the model answers under.
 	Instruction string
-	// Text is the user's part; empty when the prompt is a recording.
-	Text string
-	// WAV is a recording to listen to.
-	WAV []byte
-	// Schema makes the model answer in JSON of this shape; nil asks for text.
-	Schema map[string]any
+	Text        string
+	WAV         []byte
+	Schema      map[string]any
 }
 
 func (p Prompt) payload(thinking bool) map[string]any {
@@ -51,12 +45,10 @@ func (p Prompt) payload(thinking bool) map[string]any {
 	}
 }
 
-// textModel calls Gemini's generateContent.
 type textModel struct {
-	key      string
-	endpoint string
-	client   *http.Client
-	// noThinking is set once the model rejects the thinking setting.
+	key        string
+	endpoint   string
+	client     *http.Client
 	noThinking atomic.Bool
 }
 
@@ -73,23 +65,12 @@ func newTextModel(key, model string, transport http.RoundTripper) *textModel {
 	}
 }
 
-// outputTokens caps every text answer. The cap only bounds a runaway
-// answer; a model that spends its budget thinking still stops at it, so the
-// requests also ask for little thinking.
 const outputTokens = 4096
 
-// thinkingLevel asks the model to think little before answering. The
-// answers are short JSON or a few sentences, and the model's default thinking
-// used up the role-play output budget before it wrote the reply. A model that
-// rejects the setting gets every later request without it.
 const thinkingLevel = "low"
 
-// errThinkingRejected reports that the model refused the thinking setting.
 var errThinkingRejected = errors.New("model rejected the thinking setting")
 
-// generate posts one generateContent request and returns its non-thought
-// text. The first request that the model rejects for its thinking setting is
-// sent once more without it.
 func (t *textModel) generate(ctx context.Context, prompt Prompt) (string, error) {
 	if !t.noThinking.Load() {
 		answer, err := t.post(ctx, prompt, true)
@@ -120,8 +101,6 @@ func (t *textModel) post(ctx context.Context, prompt Prompt, thinking bool) (str
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		// Gemini names the refused field in a 400's message, such as an
-		// unknown thinkingLevel or thinking that this model cannot turn down.
 		if thinking && resp.StatusCode == http.StatusBadRequest {
 			detail, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
 			if strings.Contains(strings.ToLower(string(detail)), "thinking") {
@@ -156,8 +135,6 @@ func (t *textModel) post(ctx context.Context, prompt Prompt, thinking bool) (str
 			}
 		}
 	}
-	// A JSON answer cut off at the cap cannot be parsed, so report the cap
-	// with the token counts instead of a parse error.
 	cut := finish == "MAX_TOKENS" && prompt.Schema != nil
 	if cut || strings.TrimSpace(answer.String()) == "" {
 		return "", fmt.Errorf("model returned no answer (finishReason=%q blockReason=%q thoughtsTokenCount=%d candidatesTokenCount=%d)",

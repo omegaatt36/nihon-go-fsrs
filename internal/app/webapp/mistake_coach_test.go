@@ -24,7 +24,7 @@ func TestRecurringMistakesGroupRepeatedSlips(t *testing.T) {
 	}
 
 	wrong("か", "が", "first")
-	wrong("か", "が", "first") // sent again after a lost response
+	wrong("か", "が", "first")
 	wrong("か", "が", "in-round", "retry", "1")
 	if got := review(); len(got) != 0 {
 		t.Fatalf("one mistake is not yet recurring: %+v", got)

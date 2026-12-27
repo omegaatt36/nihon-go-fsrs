@@ -30,6 +30,7 @@ Run all of these and make sure each one passes:
 task fmt              # format Go code and tidy go.mod
 task                  # go vet + the full Go test suite
 task lint             # golangci-lint
+task comments         # only directives and budgeted why-comments
 task frontend         # svelte-check, frontend tests and the static build
 task frontend-verify  # the committed build output matches the sources
 ```

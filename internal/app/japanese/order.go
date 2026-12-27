@@ -15,40 +15,30 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// OrderQuizView gives a textbook sentence's chunks shuffled under its
-// translation; the learner taps them back into order.
 type OrderQuizView struct {
-	Direction string
-	// Prompt is the translation; Answer is the whole sentence the chunks rejoin to.
-	Prompt string
-	Answer string
-	// Options holds the shuffled chunks.
-	Options  []string
-	ItemKey  string
-	Lesson   int
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Direction    string
+	Prompt       string
+	Answer       string
+	Options      []string
+	ItemKey      string
+	Lesson       int
+	NextHref     string
 	FromDueQueue bool
 	webpart.SentencePreview
 }
 
 type OrderAnswerView struct {
-	Correct bool
-	Picked  string
-	Answer  string
-	// AnswerRuby is Answer with dictionary readings over its kanji words.
+	Correct    bool
+	Picked     string
+	Answer     string
 	AnswerRuby []domain.RubySegment
 	Prompt     string
-	// Chunks is the sentence cut in its own order, shown after every answer.
-	Chunks []string
-	// Audio is the recorded clip when present; Speech is the fallback text to synthesize.
-	Audio    string
-	Speech   string
-	NextHref string
+	Chunks     []string
+	Audio      string
+	Speech     string
+	NextHref   string
 }
 
-// learnerOrders is every sentence of the learner's courses that can be cut into
-// chunks.
 type learnerOrders struct {
 	courses []course.Course
 	catalog *domain.Catalog
@@ -62,7 +52,6 @@ func (d orderDrill) load(ctx context.Context, userID int64) (learnerOrders, erro
 	return learnerOrders{courses: courses, catalog: d.Catalog()}, nil
 }
 
-// reached returns the word-order sentences of every course up to the lesson it has reached.
 func (l learnerOrders) reached() []domain.CourseOrder {
 	var out []domain.CourseOrder
 	for _, c := range l.courses {
@@ -71,7 +60,6 @@ func (l learnerOrders) reached() []domain.CourseOrder {
 	return out
 }
 
-// all returns every word-order sentence of every course, reached or not.
 func (l learnerOrders) all() []domain.CourseOrder {
 	var out []domain.CourseOrder
 	for _, c := range l.courses {
@@ -80,7 +68,6 @@ func (l learnerOrders) all() []domain.CourseOrder {
 	return out
 }
 
-// find returns the first course's word-order sentence with the given key.
 func (l learnerOrders) find(key string) (domain.CourseOrder, bool) {
 	for _, o := range l.all() {
 		if o.ItemKey() == key {
@@ -90,7 +77,6 @@ func (l learnerOrders) find(key string) (domain.CourseOrder, bool) {
 	return domain.CourseOrder{}, false
 }
 
-// keys returns the progress keys of every word-order sentence a learner can be asked.
 func (d orderDrill) keys(ctx context.Context, userID int64) (map[string]struct{}, error) {
 	orders, err := d.load(ctx, userID)
 	if err != nil {
@@ -107,8 +93,6 @@ func orderNextHref(scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=order" + scope.Query()
 }
 
-// serve asks a word-order question from one course's lessons when the URL names
-// a course, otherwise from every course up to its current lesson.
 func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !d.CoursesEnabled(w, r) {
 		return
@@ -187,7 +171,6 @@ func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userI
 	}
 }
 
-// answer scores the arranged chunks, sent joined, against the sentence.
 func (d orderDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.CoursesEnabled(w, r) {
 		return
@@ -210,7 +193,6 @@ func (d orderDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 		return
 	}
 
-	// The frontend keeps the question's NextHref for the round; this one only ends a lone answer.
 	nextHref := orderNextHref(webpart.CourseScope{})
 	if fromDueQueue {
 		nextHref = webpart.DueNextHref()
@@ -231,7 +213,6 @@ func (d orderDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-// orderDrill asks the learner to put a textbook sentence's chunks in order.
 type orderDrill struct{ webpart.Host }
 
 func newOrderDrill(h webpart.Host) webpart.Drill {
@@ -267,9 +248,6 @@ func newOrderDrill(h webpart.Host) webpart.Drill {
 	}
 }
 
-// progress counts the learned word-order sentences of every course up to the
-// lesson it has reached. ok is false when no course has one reached, so the home
-// screen leaves the drill out.
 func (d orderDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {
 	if !d.HasCourses() {
 		return webpart.Progress{}, false

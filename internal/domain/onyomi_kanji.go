@@ -1,16 +1,6 @@
 package domain
 
-// OnyomiKanjiTable is what the on'yomi drill asks: every kanji of JLPT N5 and
-// N4 and of the first three school grades that common words read with an
-// on'yomi, so the hit rates shown to learners leave no exception out. The
-// readings and words were written for this project. The most common on'yomi
-// comes first, and the word uses it.
-//
-// The Mandarin reading is the one taught in Taiwan. The Taiwanese one is in
-// Tâi-lô, the literary reading where that differs, and is given where a rule
-// needs it: for old checked-tone kanji and Mandarin j, q and x.
 var OnyomiKanjiTable = []OnyomiKanji{
-	// JLPT N5
 	onyomiKanji("安", "アン", "", "ān", "", "安全", "あんぜん"),
 	onyomiKanji("一", "イチ・イツ", "", "yī", "it", "一番", "いちばん"),
 	onyomiKanji("飲", "イン", "", "yǐn", "", "飲食", "いんしょく"),
@@ -115,7 +105,6 @@ var OnyomiKanjiTable = []OnyomiKanji{
 	onyomiKanji("六", "ロク・リク", "", "liù", "lio̍k", "六月", "ろくがつ"),
 	onyomiKanji("話", "ワ", "", "huà", "", "会話", "かいわ"),
 
-	// JLPT N4
 	onyomiKanji("悪", "アク・オ", "惡", "è", "ok", "最悪", "さいあく"),
 	onyomiKanji("暗", "アン", "", "àn", "", "暗記", "あんき"),
 	onyomiKanji("以", "イ", "", "yǐ", "", "以外", "いがい"),
@@ -297,7 +286,6 @@ var OnyomiKanjiTable = []OnyomiKanji{
 	onyomiKanji("力", "リョク・リキ", "", "lì", "li̍k", "努力", "どりょく"),
 	onyomiKanji("林", "リン", "", "lín", "", "森林", "しんりん"),
 
-	// Grades 1 to 3, beyond N4
 	onyomiKanji("委", "イ", "", "wěi", "", "委員", "いいん"),
 	onyomiKanji("育", "イク", "", "yù", "io̍k", "教育", "きょういく"),
 	onyomiKanji("羽", "ウ", "", "yǔ", "", "羽毛", "うもう"),

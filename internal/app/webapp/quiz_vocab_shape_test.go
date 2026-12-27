@@ -25,7 +25,6 @@ func TestVocabByShapeAsksEachWordItsOwnWay(t *testing.T) {
 				t.Fatalf("kana-only %q asked for its reading", q.Word.Kana)
 			}
 		case domain.WordReadingMeaning:
-			// A false friend is asked its meaning as well as its reading.
 			if q.Word.HasKanji() && !q.Word.IsFalseFriend() {
 				t.Fatalf("%q asked for its meaning, want its reading", q.Word.Kanji)
 			}
@@ -41,8 +40,6 @@ func TestVocabByShapeAsksEachWordItsOwnWay(t *testing.T) {
 	}
 }
 
-// Kanji → reading is the drill's default. Without its kana-only words a lesson
-// could never be finished in it.
 func TestKanjiToReadingTeachesALessonsKanaOnlyWords(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	const book = `{"book": "課本", "lessons": [{"lesson": 1, "title": "一", "words": [

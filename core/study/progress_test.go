@@ -19,8 +19,6 @@ func mustAdvance(t *testing.T, p Progress, correct bool, now time.Time) Progress
 	return got
 }
 
-// reviewed returns a Progress that has graduated to the Review state: a new item answered
-// correctly, then again once its 10-minute learning step is up.
 func reviewed(t *testing.T, now time.Time) Progress {
 	t.Helper()
 	p := mustAdvance(t, Progress{}, true, now)
@@ -79,8 +77,6 @@ func TestAdvanceGraduatesToReview(t *testing.T) {
 	}
 }
 
-// A correct review pushes the next due date out further each time: stability grows with
-// every successful recall.
 func TestAdvanceCorrectGrowsInterval(t *testing.T) {
 	p := reviewed(t, testNow)
 	for i := range 3 {
@@ -99,7 +95,6 @@ func TestAdvanceCorrectGrowsInterval(t *testing.T) {
 	}
 }
 
-// A wrong answer sends a reviewed item to relearning, due in 10 minutes, and cuts its stability.
 func TestAdvanceLapse(t *testing.T) {
 	p := reviewed(t, testNow)
 	now := p.DueAt
@@ -118,8 +113,6 @@ func TestAdvanceLapse(t *testing.T) {
 	}
 }
 
-// Recalling an item on time must never make it harder: a Hard grade on every correct review
-// would ratchet Difficulty toward its ceiling and stall the interval growth of a never-missed item.
 func TestAdvanceCorrectKeepsDifficulty(t *testing.T) {
 	p := reviewed(t, testNow)
 	start := p.Difficulty
@@ -131,8 +124,6 @@ func TestAdvanceCorrectKeepsDifficulty(t *testing.T) {
 	}
 }
 
-// A corrupt row below the library's memory floor restarts as a new item instead of failing
-// every future answer.
 func TestAdvanceRestartsCorruptRow(t *testing.T) {
 	for name, p := range map[string]Progress{
 		"zero stability":   {State: fsrs.Review, Stability: 0, Difficulty: 5, LastSeen: testNow.Add(-time.Hour)},
@@ -215,8 +206,6 @@ func mustAdvanceShadow(t *testing.T, p Progress, rating string, now time.Time) P
 	return got
 }
 
-// A new sentence's self-rating picks its first learning step; only "again"
-// counts as a miss.
 func TestAdvanceShadowNewSentence(t *testing.T) {
 	again := mustAdvanceShadow(t, Progress{}, "again", testNow)
 	hard := mustAdvanceShadow(t, Progress{}, "hard", testNow)
@@ -239,8 +228,6 @@ func TestAdvanceShadowNewSentence(t *testing.T) {
 	}
 }
 
-// On a sentence in review, "hard" still passes but grows the interval less
-// than "good" and raises difficulty; "again" lapses it.
 func TestAdvanceShadowReviewedSentence(t *testing.T) {
 	p := reviewed(t, testNow)
 	now := p.DueAt
@@ -259,8 +246,6 @@ func TestAdvanceShadowReviewedSentence(t *testing.T) {
 	}
 }
 
-// Shadow "good" and "again" must schedule exactly like a drill's right and
-// wrong answers, so the two paths cannot drift apart.
 func TestAdvanceShadowMatchesDrillGrades(t *testing.T) {
 	for _, start := range []Progress{{}, reviewed(t, testNow)} {
 		now := start.DueAt

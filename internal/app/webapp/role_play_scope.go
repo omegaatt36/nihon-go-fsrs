@@ -10,37 +10,25 @@ import (
 )
 
 const (
-	// maxRolePlayKnownWords caps the known words sent with each turn.
 	maxRolePlayKnownWords = 300
-	// maxRolePlayExamples caps the lesson sentences that show its grammar.
-	maxRolePlayExamples = 6
+	maxRolePlayExamples   = 6
 )
 
-// rolePlayCourseView is a textbook a scene can keep to, at the lesson the
-// learner reached.
 type rolePlayCourseView struct {
 	ID          int64
 	Title       string
 	Lesson      int
 	LessonTitle string
-	// Dialogue is true when the reached lesson has a dialogue to replay.
-	Dialogue bool
+	Dialogue    bool
 }
 
-// rolePlayVocabulary is what a scene keeps to: the reached lesson's words and
-// sentences, and the words the learner already met, learned or marked known,
-// with the textbook's earlier lessons. Japanese words read
-// "漢字(かな)", or kana alone.
 type rolePlayVocabulary struct {
 	LessonWords    []string
 	LessonExamples []string
 	KnownWords     []string
-	// LessonDialogue is the reached lesson's dialogue, one "speaker: line"
-	// each, sent only for the scene that replays it.
 	LessonDialogue []string `json:",omitempty"`
 }
 
-// rolePlayCourses lists the learner's textbooks with a lesson to keep to.
 func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayCourseView {
 	courses, err := h.loadCourses(ctx, userID)
 	if err != nil {
@@ -58,9 +46,6 @@ func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayC
 	return out
 }
 
-// rolePlayScope builds the vocabulary for courseID and returns the reached
-// lesson's dialogue; found is false when the learner has no such course with
-// lessons.
 func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (rolePlayVocabulary, []course.Line, bool, error) {
 	if h.courses == nil {
 		return rolePlayVocabulary{}, nil, false, nil
@@ -73,8 +58,6 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 	return courseVocabulary(c, p, h.words.Key), c.Reached().Dialogue, true, nil
 }
 
-// dialogueLines writes a dialogue for the model, one "speaker: line" each,
-// or the line alone when the book names no speaker.
 func dialogueLines(lines []course.Line) []string {
 	out := make([]string, len(lines))
 	for i, l := range lines {
@@ -101,7 +84,6 @@ func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey) 
 		v.LessonExamples = append(v.LessonExamples, e.Target)
 	}
 
-	// Earlier lessons come first, then the rest of what the learner knows.
 	known := map[string]bool{}
 	add := func(key string) {
 		if inLesson[key] || known[key] || len(v.KnownWords) == maxRolePlayKnownWords {

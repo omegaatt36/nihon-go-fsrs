@@ -1,7 +1,6 @@
 import { formatMessage, type Locale } from './i18n.ts';
 import type { Milestone } from './models.ts';
 
-/** Says what a milestone was, in the interface language. */
 export function milestoneLabel(m: Milestone, locale: Locale): string {
   switch (m.Kind) {
     case 'words':

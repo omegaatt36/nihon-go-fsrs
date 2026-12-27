@@ -1,6 +1,3 @@
-// Command english-web is a prototype second study app: English for Mandarin
-// speakers, built from the shared core and the web package with nothing
-// Japanese switched on. docs/upstream.md describes what it is testing.
 package main
 
 import (
@@ -67,7 +64,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			return fmt.Errorf("start dev login console: %w", err)
 		}
 	}
-	// No built-in words: every word the learner drills comes from a course.
 	catalog := &domain.Catalog{}
 	if err := loadCourses(ctx, store, catalog); err != nil {
 		return err
@@ -106,10 +102,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	return coord.Run(ctx)
 }
 
-// allowedUsers lists the accounts the app serves when one-tap sign-in is on:
-// the local account and, in dev mode, the dev account. The list also opens
-// the AI features to them, which an unrestricted allowlist keeps closed.
-// Empty serves every account and keeps AI to dev mode.
 func allowedUsers() string {
 	if localUserID <= 0 {
 		return ""
@@ -121,9 +113,6 @@ func allowedUsers() string {
 	return strings.Join(ids, ",")
 }
 
-// englishAILimits offers the AI features that work for English today: answer
-// explanations for the sentence drill and role-play. The others build on
-// Japanese words, readings or audio, so they stay off.
 func englishAILimits() map[domain.AIFeature]int {
 	return map[domain.AIFeature]int{
 		domain.AIExplain:   dailyExplain,
@@ -174,8 +163,6 @@ func listenAddress(addr string, localID int64) (string, error) {
 	return addr, nil
 }
 
-// sampleOwner is the account the sample course goes to: the one-tap local
-// account, or the dev account in dev mode.
 func sampleOwner() (int64, bool) {
 	switch {
 	case localUserID != 0:
@@ -187,8 +174,6 @@ func sampleOwner() (int64, bool) {
 	}
 }
 
-// importSample stores the sample course for userID, replacing its earlier
-// copy, so every start gives the learner the same lessons.
 func importSample(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64) error {
 	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
 	if err != nil {

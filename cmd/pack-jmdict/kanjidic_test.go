@@ -13,8 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 )
 
-// sampleKanjidicXML is a hand-written fixture in KANJIDIC2's shape, not real
-// dictionary data.
 const sampleKanjidicXML = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE kanjidic2 [
 <!ELEMENT kanjidic2 (header,character*)>
@@ -71,8 +69,6 @@ func TestParseKanjidic(t *testing.T) {
 	for i, k := range kanji {
 		chars[i] = k.Char
 	}
-	// 丁 has no JLPT level and 戊 no Japanese reading, so both are dropped;
-	// N5 comes first, ordered by frequency rank.
 	if want := []string{"乙", "甲", "丙"}; !slices.Equal(chars, want) {
 		t.Fatalf("chars = %v, want %v", chars, want)
 	}

@@ -62,8 +62,6 @@ func TestGaikokuCount(t *testing.T) {
 	}
 }
 
-// Hepburn collapses づ/ず to "zu" and ぢ/ディ to "di", so All is not required
-// to have unique romaji.
 func TestAllCoversEveryKind(t *testing.T) {
 	if got, want := len(All), 46+20+5+33+23; got != want {
 		t.Fatalf("All has %d kana, want %d", got, want)
@@ -153,8 +151,6 @@ func TestKanaSetValid(t *testing.T) {
 	}
 }
 
-// A romaji typo would silently disable a confusable group forever instead of
-// erroring loudly.
 func TestConfusableTablesRomajiExistInAll(t *testing.T) {
 	known := make(map[string]struct{}, len(All))
 	for _, k := range All {
@@ -187,8 +183,6 @@ func TestConfusableTablesGroupsHaveAtLeastTwoMembers(t *testing.T) {
 	}
 }
 
-// "sa" deliberately sits in two groups, so this pins the union over every
-// matching group rather than the first match alone.
 func TestConfusableRomajiUnionsAcrossGroups(t *testing.T) {
 	got := ConfusableRomaji(ModeHiragana, "sa")
 	for _, want := range []string{"chi", "ki"} {
@@ -201,8 +195,6 @@ func TestConfusableRomajiUnionsAcrossGroups(t *testing.T) {
 	}
 }
 
-// さ/ち are shape-confusable in hiragana while サ/チ are not in katakana.
-// Visual similarity does not transfer across syllabaries.
 func TestConfusableRomajiSyllabariesAreIndependent(t *testing.T) {
 	if got := ConfusableRomaji(ModeHiragana, "sa"); !slices.Contains(got, "chi") {
 		t.Fatalf("hiragana sa/chi must be confusable, got %v", got)
@@ -212,14 +204,12 @@ func TestConfusableRomajiSyllabariesAreIndependent(t *testing.T) {
 	}
 }
 
-// Callers treat an empty result as "no similar pool here", never as an error.
 func TestConfusableRomajiUnknownReturnsNil(t *testing.T) {
 	if got := ConfusableRomaji(ModeHiragana, "nonexistent-romaji"); len(got) != 0 {
 		t.Fatalf("ConfusableRomaji for an unmodeled romaji = %v, want empty", got)
 	}
 }
 
-// Mirrors Kana.Char: any mode other than ModeKatakana is treated as hiragana.
 func TestConfusableRomajiUnknownModeFallsBackToHiragana(t *testing.T) {
 	got := ConfusableRomaji(Mode("garbage"), "sa")
 	want := ConfusableRomaji(ModeHiragana, "sa")

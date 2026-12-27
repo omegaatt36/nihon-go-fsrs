@@ -39,8 +39,6 @@ func TestMarkReminderSentRoundTrip(t *testing.T) {
 	}
 }
 
-// The key is the calendar date in day's own location, so an instant that is
-// still Aug 26 in UTC is already Aug 27 past midnight JST.
 func TestMarkReminderSentKeysByLocalCalendarDate(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)

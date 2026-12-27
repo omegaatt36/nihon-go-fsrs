@@ -1,9 +1,5 @@
 package main
 
-// sampleCourse is an original two-lesson English course for Mandarin
-// speakers, written for this prototype and taken from no textbook. The
-// course file keeps the Japanese app's field names: ja holds the English
-// text, kana its IPA and zh its meaning.
 const sampleCourse = `{"book":"Everyday English (sample)","lessons":[
  {"lesson":1,"title":"Meeting people",
   "words":[

@@ -7,8 +7,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// WordQuestion is a single vocabulary multiple-choice prompt. Word carries the full record so the result
-// view can show the kanji/kana/romaji/audio/example tuple.
 type WordQuestion struct {
 	Direction domain.WordDirection
 	Set       domain.WordSet
@@ -16,31 +14,18 @@ type WordQuestion struct {
 	Answer    string
 	Options   []string
 	Word      domain.Word
-	// Accepted lists every text a typed answer scores correct against: Answer, plus for WordMeaningReading
-	// the word's Alts.
-	Accepted []string
-	// Affixes splits a WordKanjiReading prompt into visible kana and the
-	// hidden kanji run (see domain.SplitAffixes). Zero for other directions.
-	Affixes domain.KanaAffixes
-	// StemOnly marks the degraded question that asks only for
-	// Affixes.Stem's reading. See generateKanjiReading.
-	StemOnly bool
+	Accepted  []string
+	Affixes   domain.KanaAffixes
+	StemOnly  bool
 }
 
-// WordQuiz generates four-choice vocabulary questions from a fixed word table.
 type WordQuiz struct {
-	words []domain.Word
-	// english shows meanings in English where a word has an English gloss (domain.Word.Gloss).
+	words   []domain.Word
 	english bool
 }
 
-// WordFilter narrows a vocab pool before question assembly. GenerateFiltered
-// applies it after the set/direction filters; Scheduler.VocabFilter builds the
-// known-mark exclusion filter from the user's marks.
 type WordFilter func(pool []domain.Word) []domain.Word
 
-// NewWordQuiz builds a WordQuiz over the given word set. It panics below four
-// entries, since distractor selection needs four.
 func NewWordQuiz(words []domain.Word) *WordQuiz {
 	if len(words) < 4 {
 		panic("wordquiz: need at least four words to build choices")
@@ -48,8 +33,6 @@ func NewWordQuiz(words []domain.Word) *WordQuiz {
 	return &WordQuiz{words: words}
 }
 
-// With returns a quiz over q's words followed by extra, such as one learner's
-// own textbook words, or q itself when extra is empty.
 func (q *WordQuiz) With(extra []domain.Word) *WordQuiz {
 	if len(extra) == 0 {
 		return q
@@ -57,8 +40,6 @@ func (q *WordQuiz) With(extra []domain.Word) *WordQuiz {
 	return &WordQuiz{words: slices.Concat(q.words, extra), english: q.english}
 }
 
-// InEnglish returns a quiz over q's words whose meaning prompts and options are
-// English where a word has an English gloss, or q itself when english is false.
 func (q *WordQuiz) InEnglish(english bool) *WordQuiz {
 	if !english || q.english {
 		return q
@@ -66,8 +47,6 @@ func (q *WordQuiz) InEnglish(english bool) *WordQuiz {
 	return &WordQuiz{words: q.words, english: true}
 }
 
-// Generate returns one randomized vocabulary question for the requested direction and set, falling back to
-// safe defaults on invalid values. Kanji-reading routes through generateKanjiReading. Listening filters to HasAudio.
 func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, pick ...PickFunc[domain.Word]) WordQuestion {
 	if !direction.Valid() {
 		direction = domain.WordKanjiReading
@@ -81,14 +60,10 @@ func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, 
 		pool = q.words
 	}
 
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	forced, _ := resolveForced(pool, pick)
 	return q.question(pool, set, direction, forced)
 }
 
-// directionPool keeps the words direction can ask: a reading question needs
-// kanji to read, a listening question needs a clip, and picking the written
-// word by ear needs both.
 func (q *WordQuiz) directionPool(pool []domain.Word, direction domain.WordDirection) []domain.Word {
 	if direction == domain.WordKanjiReading || direction == domain.WordListeningWord {
 		pool = filterHasKanji(pool)
@@ -99,27 +74,11 @@ func (q *WordQuiz) directionPool(pool []domain.Word, direction domain.WordDirect
 	return pool
 }
 
-// GenerateFiltered is Generate with a caller-supplied WordFilter applied at
-// pool-build time (known-mark exclusion) and no widening fallback: when the
-// filtered pool holds fewer than four words it reports ok=false — "nothing to
-// select" — instead of resurrecting filtered-out words from the full table.
 func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick ...PickFunc[domain.Word]) (WordQuestion, bool) {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, ok, _ := q.generateFiltered(direction, set, filter, false, pick...)
 	return question, ok
 }
 
-// GenerateByShape asks a word the way its written shape calls for: a word
-// with kanji asks its reading, and a kana-only word, which has no kanji to
-// read, asks its meaning. Under domain.WordByShape a false friend, whose kanji
-// mislead a Chinese reader, is asked both. pickFor returns the picker for a
-// direction. Each other word is only ever picked in the direction of its
-// shape, so it costs no second card and no second new-item slot. A shape that
-// alone holds words of next goes first, or an ordinary new word of the other
-// shape could take today's slot before them; otherwise the first shape is
-// drawn by the shapes' share of the pool. The other shape is tried when the
-// first has nothing eligible. Distractors widen to the whole table when the
-// pool is short, so a small textbook lesson still gets four options.
 func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet, filter WordFilter, next map[string]bool, pickFor func(domain.WordDirection) PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -133,9 +92,8 @@ func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet
 		return w.HasKanji() && (mode != domain.WordByShape || !w.IsFalseFriend())
 	})
 	type shape struct {
-		direction domain.WordDirection
-		words     []domain.Word
-		// distractors widen the question pool after the shape's own words.
+		direction   domain.WordDirection
+		words       []domain.Word
 		distractors [][]domain.Word
 	}
 	shapes := []shape{
@@ -167,15 +125,11 @@ func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet
 		if len(questionPool) < optionCount {
 			continue
 		}
-		// The shape's words lead questionPool, so i still indexes the pick.
 		return q.question(questionPool, set, sh.direction, i), true, nil
 	}
 	return WordQuestion{}, false, nil
 }
 
-// widenPool returns words followed by the words of more that it lacks. It
-// stops widening once the pool holds a few sets of options, so a large pool
-// keeps its own distractors.
 func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
 	out := slices.Clone(words)
 	seen := make(map[string]bool, len(words))
@@ -196,7 +150,6 @@ func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
 	return out
 }
 
-// GeneratePlanned requires the picker to select an eligible answer.
 func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	return q.generateFiltered(direction, set, filter, true, pick)
 }
@@ -227,8 +180,6 @@ func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.W
 	return q.question(pool, set, direction, forced), true, nil
 }
 
-// resolveForced applies the optional pick func to pool, mirroring Generate's
-// forced-index resolution.
 func resolveForced(pool []domain.Word, pick []PickFunc[domain.Word]) (int, error) {
 	if len(pick) > 0 && pick[0] != nil {
 		return pick[0](pool)
@@ -236,9 +187,6 @@ func resolveForced(pool []domain.Word, pick []PickFunc[domain.Word]) (int, error
 	return -1, nil
 }
 
-// question assembles the WordQuestion from a ready pool: the kanji-reading
-// special path first, then the generic four-choice build. pool must hold at
-// least four words.
 func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction domain.WordDirection, forced int) WordQuestion {
 	if direction == domain.WordKanjiReading {
 		if question, ok := q.generateKanjiReading(pool, set, forced); ok {
@@ -272,10 +220,6 @@ func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction do
 	}
 }
 
-// withoutHomophones keeps the picked word first and drops the words that
-// sound the same (橋 and 箸 are both はし), because a listener cannot tell
-// them apart. When too few are left, other kanji words from the whole table
-// fill the pool. The returned index is the picked word's.
 func (q *WordQuiz) withoutHomophones(pool []domain.Word, forced int) ([]domain.Word, int) {
 	correct := pool[resolveCorrect(len(pool), forced)]
 	soundsDifferent := func(words []domain.Word) []domain.Word {
@@ -288,14 +232,10 @@ func (q *WordQuiz) withoutHomophones(pool []domain.Word, forced int) ([]domain.W
 	return out, 0
 }
 
-// filterBySet returns the words whose JLPT level belongs to s, delegating to
-// the shared filterWordsBySet (also used by VerbQuiz).
 func (q *WordQuiz) filterBySet(s domain.WordSet) []domain.Word {
 	return filterWordsBySet(q.words, s)
 }
 
-// PoolKeys returns the ItemKeys of the set-filtered pool, for scoping progress
-// bars to the current practice set without reimplementing the filtering rule.
 func (q *WordQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := q.filterBySet(set)
 	keys := make([]string, len(pool))
@@ -310,8 +250,6 @@ const (
 	distractorCount = optionCount - 1
 )
 
-// generateKanjiReading closes the leak where visible prompt kana gives the answer away (晴れる shows れる):
-// options share the visible kana, or the question narrows to the stem reading (StemOnly). ok=false uses the generic path.
 func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, forced int) (WordQuestion, bool) {
 	correct := pool[resolveCorrect(len(pool), forced)]
 	affixes, ok := domain.SplitAffixes(correct.Kanji, correct.Kana)
@@ -319,8 +257,6 @@ func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, 
 		return WordQuestion{}, false
 	}
 
-	// The practice set is tried first, so a learner drilling N5 mostly meets N5 distractors. A short result
-	// widens to the whole table: rejecting a harder distractor still exercises the tested reading.
 	options := alignedReadings(pool, correct, affixes)
 	if len(options) < distractorCount {
 		options = alignedReadings(q.words, correct, affixes)
@@ -362,8 +298,6 @@ func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, 
 	}, true
 }
 
-// alignedReadings returns shuffled distinct readings sharing the prompt's visible kana, usable as
-// aligned distractors for correct. No mora tiering: alignment already removes the length signal.
 func alignedReadings(source []domain.Word, correct domain.Word, affixes domain.KanaAffixes) []string {
 	seen := map[string]struct{}{correct.Kana: {}}
 	out := make([]string, 0, len(source))
@@ -381,8 +315,6 @@ func alignedReadings(source []domain.Word, correct domain.Word, affixes domain.K
 	return out
 }
 
-// stemReadings returns shuffled distinct stem readings of the same mora count
-// as answer, so length alone cannot narrow the stem-only option set.
 func (q *WordQuiz) stemReadings(answer string) []string {
 	morae := domain.MoraCount(answer)
 	seen := map[string]struct{}{answer: {}}
@@ -415,8 +347,6 @@ func filterHasKanji(words []domain.Word) []domain.Word {
 	return out
 }
 
-// filterHasAudio returns words usable in listening questions
-// (see domain.Word.HasAudio).
 func filterHasAudio(words []domain.Word) []domain.Word {
 	out := make([]domain.Word, 0, len(words))
 	for _, w := range words {
@@ -427,8 +357,6 @@ func filterHasAudio(words []domain.Word) []domain.Word {
 	return out
 }
 
-// pickDistinctWordOptions returns four pool indices whose rendered options are pairwise distinct, correct
-// answer first (pinned to forced when valid). Distractors bias toward mora-similar words (see similarWordIndices).
 func (q *WordQuiz) pickDistinctWordOptions(pool []domain.Word, direction domain.WordDirection, forced int) []int {
 	const k = 4
 	for range 8 {
@@ -452,9 +380,6 @@ func (q *WordQuiz) pickDistinctWordOptions(pool []domain.Word, direction domain.
 	return q.pickDistinctFallback(pool, direction, k, forced)
 }
 
-// distinctFrom drops the candidates whose option reads the same as the correct
-// word's (後 and 御 are both ご), and all but the first of any that read alike,
-// so a homophone in the similar tier can never fill a slot with a duplicate.
 func (q *WordQuiz) distinctFrom(pool []domain.Word, direction domain.WordDirection, correct int, candidates []int) []int {
 	seen := map[string]struct{}{q.optionText(pool[correct], direction): {}}
 	out := make([]int, 0, len(candidates))
@@ -469,9 +394,6 @@ func (q *WordQuiz) distinctFrom(pool []domain.Word, direction domain.WordDirecti
 	return out
 }
 
-// pickDistinctFallback returns k indices, correct first, whose options are pairwise
-// distinct, walking the pool in random order. With too few distinct options it
-// tops up with repeats, as the plain pickN did, so it always returns k indices.
 func (q *WordQuiz) pickDistinctFallback(pool []domain.Word, direction domain.WordDirection, k, forced int) []int {
 	correct := resolveCorrect(len(pool), forced)
 	order := make([]int, 0, len(pool)-1)
@@ -496,8 +418,6 @@ func (q *WordQuiz) pickDistinctFallback(pool []domain.Word, direction domain.Wor
 	return out
 }
 
-// similarWordIndices returns pool indices within ±1 mora of the correct answer, closing the
-// count-the-morae shortcut. A bonus tier shares the first or last mora and ranks ahead. Tiers shuffle independently.
 func similarWordIndices(pool []domain.Word, correctIdx int) []int {
 	correctMorae := domain.Morae(pool[correctIdx].Kana)
 
@@ -539,9 +459,6 @@ func (q *WordQuiz) optionText(w domain.Word, direction domain.WordDirection) str
 	}
 }
 
-// wordAccepted lists every text an answer scores correct against. A meaning
-// answer takes the gloss in either language, so a learner who switches the
-// interface language mid-question is not marked wrong.
 func wordAccepted(w domain.Word, direction domain.WordDirection, answer string) []string {
 	switch direction {
 	case domain.WordMeaningReading, domain.WordListeningWord:
@@ -565,7 +482,6 @@ func (q *WordQuiz) promptAnswer(w domain.Word, direction domain.WordDirection) (
 	case domain.WordMeaningReading:
 		return w.Gloss(q.english), w.Kanji
 	case domain.WordListening:
-		// The prompt is the audio clip, not visible text.
 		return "", w.Gloss(q.english)
 	case domain.WordListeningWord:
 		return "", w.Kanji

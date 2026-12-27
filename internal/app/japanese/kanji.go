@@ -14,19 +14,15 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// kanjiInfo is what both the question and the result show about one kanji.
 type kanjiInfo struct {
-	// Char is the kanji; the reading question shows it, the others ask for it.
 	Char      string
 	Meaning   string
 	MeaningEN string
-	// On and Kun list the readings in display form (た（べる）).
-	On      []string
-	Kun     []string
-	Strokes int
-	Level   domain.JLPTLevel
-	// Speech is the hiragana to speak for the kanji's taught reading.
-	Speech string
+	On        []string
+	Kun       []string
+	Strokes   int
+	Level     domain.JLPTLevel
+	Speech    string
 }
 
 func kanjiInfoOf(k domain.Kanji) kanjiInfo {
@@ -45,20 +41,16 @@ func kanjiInfoOf(k domain.Kanji) kanjiInfo {
 	return info
 }
 
-// KanjiQuizView is one kanji question. For the pick and write directions the
-// prompt is the readings and Kanji.Char is the answer, so the frontend shows
-// only the meaning and readings before the answer.
 type KanjiQuizView struct {
-	Direction domain.KanjiDirection
-	Set       domain.WordSet
-	Prompt    string
-	Answer    string
-	Options   []string
-	Accepted  []string
-	ItemKey   string
-	Kanji     kanjiInfo
-	NextHref  string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Direction    domain.KanjiDirection
+	Set          domain.WordSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Accepted     []string
+	ItemKey      string
+	Kanji        kanjiInfo
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -70,23 +62,17 @@ type KanjiAnswerView struct {
 	Answer    string
 	Accepted  []string
 	Kanji     kanjiInfo
-	// Examples are catalog words spelled with the kanji, easiest first.
-	Examples []domain.Word
-	Speech   string
-	// Mandarin links the kanji's Chinese sound to its on'yomi. It is set only
-	// after a miss, when a learner who reads Chinese needs a way to recall it.
-	Mandarin *mandarinView `json:",omitempty"`
-	NextHref string
+	Examples  []domain.Word
+	Speech    string
+	Mandarin  *mandarinView `json:",omitempty"`
+	NextHref  string
 }
 
-// mandarinView is a kanji's Mandarin reading and the on'yomi rules it follows.
 type mandarinView struct {
 	Pinyin string
 	Hints  []domain.MandarinHint
 }
 
-// mandarinAfterMiss returns the Mandarin hint for k after a wrong answer, or
-// nil after a right one or when k has neither pinyin nor a rule.
 func mandarinAfterMiss(k domain.Kanji, correct bool) *mandarinView {
 	if correct {
 		return nil
@@ -139,11 +125,9 @@ func (d kanjiDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	pick := d.Scheduler().KanjiPicker(r.Context(), userID, direction, now)
 	poolSet := set
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		// A retry link names its kanji; widen to every level so it is always found.
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
 		pick = practice.Focus[domain.Kanji](focus)
 	} else if scope, ok := d.TextbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
-		// A textbook focus drills the kanji its words have taught, at any level.
 		poolSet = domain.SetAllWords
 		pick = practice.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
 	}
@@ -171,8 +155,6 @@ func (d kanjiDrill) renderUnavailable(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// answer scores a reading against every reading of the kanji, and a
-// picked or self-graded character against the kanji itself.
 func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -237,7 +219,6 @@ func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-// kanjiDrill is the kanji drill over the loaded catalog.
 type kanjiDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.KanjiQuiz]

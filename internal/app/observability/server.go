@@ -1,4 +1,3 @@
-// Package observability serves operational metrics on a separate HTTP listener.
 package observability
 
 import (
@@ -37,7 +36,6 @@ func (s *server) Start(ctx context.Context) error {
 
 func (s *server) Stop(ctx context.Context) error { return s.Shutdown(ctx) }
 
-// Register returns nil when the operator leaves the metrics address empty.
 func Register(c *coordinator.Coordinator, addr string) *Metrics {
 	if addr == "" {
 		return nil

@@ -140,7 +140,6 @@ func TestParseJMdictDTDAndPOS(t *testing.T) {
 		t.Fatalf("len(entries) = %d, want 10", len(idx.entries))
 	}
 
-	// Verify multi-sense POS inheritance and oK filtering on 会う.
 	e, k, r, ok := idx.match("会う", "あう")
 	if !ok || k != "会う" || r != "あう" {
 		t.Fatalf("match(会う) = (%v, %q, %q, %v)", e, k, r, ok)
@@ -171,7 +170,6 @@ func TestParseJMdictDTDAndPOS(t *testing.T) {
 		t.Errorf("domain.IsVerb zh-TW(%+v) = false, want true", wZH)
 	}
 
-	// Check vk, vs-i, n+vs, adj-i, adj-na classifications.
 	checkVerb := func(expr, reading string, wantVerb bool) {
 		t.Helper()
 		entry, kanji, kana, ok := idx.match(expr, reading)
@@ -203,7 +201,6 @@ func TestJLPTCSVAndDeduplication(t *testing.T) {
 		t.Fatal(err)
 	}
 	jlptDir := t.TempDir()
-	// Include BOM, reversed header order in n4.csv, a duplicate (本), a uk kana-only entry, and an unindexed fallback row.
 	n5CSV := "\ufeffexpression,reading,meaning\n本,ほん,book (n5)\n\"\",ありがとう,thank you\n食べる,たべる,to eat\n未登録,みとうろく,custom term\n"
 	n4CSV := "meaning,reading,expression\nbook (dup),ほん,本\nquiet,しずか,静か\n"
 	if err := os.WriteFile(filepath.Join(jlptDir, "n5.csv"), []byte(n5CSV), 0o600); err != nil {
@@ -243,7 +240,6 @@ func TestJLPTCSVAndDeduplication(t *testing.T) {
 func TestTatoebaMatchingAndRoundTrip(t *testing.T) {
 	tmp := t.TempDir()
 
-	// Write gzipped JMdict_e.gz to test .gz streaming too.
 	jmdictPath := filepath.Join(tmp, "JMdict_e.gz")
 	var gzBuf bytes.Buffer
 	gz := gzip.NewWriter(&gzBuf)
@@ -272,7 +268,7 @@ func TestTatoebaMatchingAndRoundTrip(t *testing.T) {
 	jpnTSV := strings.Join([]string{
 		"1\tjpn\t短い。",
 		"2\tjpn\t私は昨日友達と本を読みました。",
-		"3\tjpn\t私は本[ほん]を読む。", // bracketed furigana must be filtered out
+		"3\tjpn\t私は本[ほん]を読む。",
 		"4\tjpn\t駅で友達に会います。",
 		"5\tjpn\t毎日日本語を勉強します。",
 		"6\tjpn\tこの山はとても高いです。",
@@ -346,7 +342,6 @@ func TestTatoebaMatchingAndRoundTrip(t *testing.T) {
 }
 
 func TestOpenTarStreamHelper(t *testing.T) {
-	// Verify links.csv inside a tar stream is accepted (covering tar extraction path).
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	content := []byte("2\t102\n")

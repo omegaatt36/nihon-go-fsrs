@@ -6,7 +6,6 @@ function audio() {
   return { src: '', preload: '', pause() {}, play: async () => {} };
 }
 
-// Installs a browser speech engine with the given voices and records what it is asked to say.
 function fakeSpeech(t, voices = []) {
   const originalSpeech = Object.getOwnPropertyDescriptor(globalThis, 'speechSynthesis');
   const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, 'SpeechSynthesisUtterance');

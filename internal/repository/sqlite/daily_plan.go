@@ -13,15 +13,10 @@ import (
 
 const defaultDailyNewLimit = 5
 
-// queryer is the read surface shared by *sql.DB and *sql.Tx, so the plan
-// arithmetic runs identically inside and outside a reservation transaction.
 type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// DailyPlan returns the learner's plan with today's introductions. The new-item
-// limit is independent of the review backlog, so falling behind on reviews never
-// blocks learning something new.
 func (s *Store) DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, error) {
 	return dailyPlan(ctx, s.db, userID, now)
 }
@@ -31,8 +26,6 @@ func dailyPlan(ctx context.Context, q queryer, userID int64, now time.Time) (stu
 	return p, err
 }
 
-// dailyPlanOn also returns the learner's local date at now, which the plan's
-// rows are kept under.
 func dailyPlanOn(ctx context.Context, q queryer, userID int64, now time.Time) (study.DailyPlan, string, error) {
 	p := defaultDailyPlan()
 	err := q.QueryRowContext(ctx, `SELECT new_limit, timezone FROM daily_plan_settings WHERE user_id=?`, userID).Scan(&p.NewLimit, &p.Timezone)
@@ -71,8 +64,6 @@ func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p study.DailyPl
 	return err
 }
 
-// AllowMoreToday keeps one row per learner: another day's row no longer
-// counts, so it is replaced.
 func (s *Store) AllowMoreToday(ctx context.Context, userID int64, count int, now time.Time) error {
 	if count <= 0 {
 		return fmt.Errorf("sqlite: allow %d more new items", count)
@@ -89,8 +80,6 @@ func (s *Store) AllowMoreToday(ctx context.Context, userID int64, count int, now
 	if !p.Spent() {
 		return nil
 	}
-	// Counted from what today brought in, which a lowered limit can leave
-	// above the limit: the learner still gets count more.
 	extra := p.Introduced + count - p.NewLimit
 	if _, err := tx.ExecContext(ctx, `INSERT INTO daily_plan_extras(user_id,day,extra) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET day=excluded.day,extra=excluded.extra`, userID, day, extra); err != nil {
 		return fmt.Errorf("sqlite: save extra new items: %w", err)
@@ -109,8 +98,6 @@ func (s *Store) InitializeDailyPlan(ctx context.Context, userID int64, timezone 
 	return err
 }
 
-// IntroduceItem reports whether the item may be shown as new. An item with progress
-// or an earlier reservation is free; any other item takes one of today's slots.
 func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind study.ItemKind, key string, now time.Time) (bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -137,7 +124,6 @@ func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind study.Item
 	return true, tx.Commit()
 }
 
-// IntroducedKeys returns the items of kind that have progress or a reservation.
 func (s *Store) IntroducedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT item_key FROM progress WHERE user_id=? AND item_kind=? UNION SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=?`, userID, string(kind), userID, string(kind))
 	if err != nil {

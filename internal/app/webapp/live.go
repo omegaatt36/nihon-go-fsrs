@@ -14,12 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// liveTokenResponse is the JSON /ui/api/live-token returns. SystemInstruction
-// is the learner's own study digest, so it needs no secrecy: the browser
-// sends it in its setup message instead of the token locking it in.
-// SessionID names the recorded conversation the browser uploads its transcript
-// to; it is zero when no store is configured. Review says the conversation's
-// vocabulary answers can be checked and written back afterwards.
 type liveTokenResponse struct {
 	SessionID         int64     `json:"session_id"`
 	Review            bool      `json:"review"`
@@ -29,10 +23,6 @@ type liveTokenResponse struct {
 	ExpiresAt         time.Time `json:"expires_at"`
 }
 
-// liveAllowed reports whether userID may spend Gemini credit. Every token is
-// billable, so guests never may, and other accounts only when the settings or
-// the admin give them AI; dev mode has no identity at all and is the only
-// exception.
 func (h *Handler) liveAllowed(ctx context.Context, userID int64) bool {
 	return h.devMode || userID > 0 && (h.isAdmin(userID) || h.access.Rights(ctx, userID).AI)
 }
@@ -79,8 +69,6 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now()
 	localNow := h.learnerNow(r, userID, now)
-	// The admin pays the bill and is the one tuning the prompt, so the limits
-	// would only get in the way.
 	reservation, err := h.ai.ReserveLive(r.Context(), ai.Call{UserID: userID, Now: localNow}, h.isAdmin(userID))
 	if err != nil {
 		h.renderAIError(w, r, domain.AILive, err)
@@ -123,7 +111,6 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 	var sessionID int64
 	if h.liveSessions != nil {
-		// A failed record costs only the transcript, not the conversation.
 		sessionID, err = h.liveSessions.StartLiveSession(r.Context(), userID, now, token.Model, instruction)
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to record live session", "error", err)
@@ -155,8 +142,6 @@ const (
 	adminLiveSessionLimit  = 50
 )
 
-// handleLiveTranscript stores the browser's transcript of its own session. The
-// browser sends the whole transcript every time, so a lost upload is repaired by the next.
 func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -192,8 +177,6 @@ func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleAdminLiveSessions lists recent conversations with the prompt each ran
-// under, as plain JSON for reading and for pasting into a prompt review.
 func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
@@ -213,8 +196,6 @@ func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// liveMissions ranks the speaking missions, preferring the words of the
-// lessons the focused textbook has reached.
 func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
 	scope, _ := h.textbookScope(ctx, userID)
 	return h.digester.MissionsFor(ctx, userID, now, scope.Words)

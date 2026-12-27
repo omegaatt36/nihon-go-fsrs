@@ -8,9 +8,6 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// AssertFlagsDocumented fails t unless the Markdown file at docPath has, for
-// every flag, a table row naming `--flag` that also names each of its
-// environment variables and aliases and, when it has one, its default value.
 func AssertFlagsDocumented(t testing.TB, docPath string, flags []cli.Flag) {
 	t.Helper()
 	raw, err := os.ReadFile(docPath)

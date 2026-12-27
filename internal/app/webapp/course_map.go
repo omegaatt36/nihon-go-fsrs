@@ -8,38 +8,27 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// courseSummaryView is one textbook on the textbooks page, with a map of
-// where the learner stands in each of its lessons.
 type courseSummaryView struct {
 	course.Summary
-	Map []lessonMapView
-	// Done counts the lessons whose state is lessonDone.
+	Map  []lessonMapView
 	Done int
 }
 
-// lessonMapView is one lesson's cell on a textbook's map.
 type lessonMapView struct {
-	Number int
-	Title  string
-	// Words counts the lesson's drillable words and Known those mastered or
-	// marked known, as on the lesson's own page.
-	Words int
-	Known int
-	// State is lessonDone, lessonStarted or lessonAhead; Current marks the
-	// textbook's current lesson whatever its state.
+	Number  int
+	Title   string
+	Words   int
+	Known   int
 	State   string
 	Current bool
 }
 
 const (
-	// lessonDone is a lesson whose check was passed or whose words and
-	// sentences are all in hand, the same rule as the lesson milestone.
 	lessonDone    = "done"
 	lessonStarted = "started"
 	lessonAhead   = "ahead"
 )
 
-// courseMaps measures every lesson of every course, keyed by course ID.
 func (h *Handler) courseMaps(ctx context.Context, userID int64, courses []course.Course) map[int64][]lessonMapView {
 	learned, err := h.scheduler.LearnedKeys(ctx, userID, h.words.Kind)
 	if err != nil {

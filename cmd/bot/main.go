@@ -51,8 +51,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return fmt.Errorf("WEB_APP_URL is required when BOT_TOKEN is set")
 	}
 	loginCodes := otp.NewStore(store)
-	// An absent, empty, or malformed admin ID keeps the feature off; no error so a
-	// mis-typed env var never blocks an otherwise working deployment.
 	adminID, adminEnabled := webapp.ParseAdminUserID(adminUserID)
 	if !adminEnabled && strings.TrimSpace(adminUserID) != "" {
 		slog.Warn("ignoring invalid ADMIN_USER_ID — admin endpoints stay disabled", "raw", adminUserID)
@@ -127,16 +125,12 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		coord.Register(bot)
 	}
 	if reminders != nil {
-		// The web app takes the reminder's admin page above, and in turn counts
-		// what the reminder names.
 		reminders.Dues = web
 		coord.Register(reminder.NewServer(reminders))
 	}
 	return coord.Run(ctx)
 }
 
-// pushContact is what push services see as the server's operator. Apple's takes
-// only a public https address or a mailto.
 func pushContact() string {
 	if u, err := url.Parse(config.PublicURL); err == nil && u.Scheme == "https" {
 		return config.PublicURL

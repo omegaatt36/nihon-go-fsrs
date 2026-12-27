@@ -20,7 +20,6 @@ func TestVocabQuizMarksAWordNeverAnswered(t *testing.T) {
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", answer)).View; got != "vocab_result" {
 		t.Fatalf("answer view = %q, want vocab_result", got)
 	}
-	// Another direction of the same word is no first sight.
 	again := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=vocab&direction=meaning_to_reading&set=all&focus="+url.QueryEscape(key), nil))
 	if again.Data.Word.ItemKey() != key || again.Data.First {
 		t.Errorf("focused question = %q First=%v, want %q asked without the word first", again.Data.Word.ItemKey(), again.Data.First, key)
@@ -81,7 +80,6 @@ func TestSentenceQuizShowsANewSentenceFirst(t *testing.T) {
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).View; got != "sentence_result" {
 		t.Fatalf("answer view = %q, want sentence_result", got)
 	}
-	// Once answered in one drill, the sentence is no first sight in the other.
 	for _, target := range []string{sentence, order} {
 		again := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 		if again.ItemKey != key || again.First || again.Ruby != nil {

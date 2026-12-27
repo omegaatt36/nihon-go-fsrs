@@ -105,8 +105,6 @@ func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 	}
 }
 
-// TestReminderAdminRunOnceSkipsDisabledUser: a manual full cycle goes through runCycle's settings gate, so a disabled user is neither
-// messaged nor counted as failed.
 func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
@@ -131,8 +129,6 @@ func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	}
 }
 
-// TestReminderAdminSendUserDisabled: on the single-send path, an explicit
-// admin trigger must not message an opted-out user.
 func TestReminderAdminSendUserDisabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
@@ -155,8 +151,6 @@ func TestReminderAdminSendUserDisabled(t *testing.T) {
 	}
 }
 
-// TestReminderAdminSendUserMarksLocalDayForLoop: a single admin send claims the user's LOCAL calendar day, so the scheduled loop — even
-// once the user's own fire time arrives — does not re-send the same day.
 func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
 		1: {domain.ItemKana: 5},
@@ -164,7 +158,7 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	sender := &senderStub{}
 	dedup := newDedupFake()
 	settings := newSettingsFake()
-	settings.byUser[1] = enabledSettings(0, "Asia/Taipei") // 00:00 local at UTC+8
+	settings.byUser[1] = enabledSettings(0, "Asia/Taipei")
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
@@ -175,8 +169,6 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	}
 	admin := NewAdmin(&deps)
 
-	// 21:00 UTC = 05:00 local on 2026-08-27, before the user's fire time —
-	// the loop would not have sent yet, but an admin send may.
 	adminAt := time.Date(2026, 8, 26, 21, 0, 0, 0, time.UTC)
 	deps.Now = fixedClock(adminAt)
 	out, err := admin.SendUser(context.Background(), 1)
@@ -187,8 +179,6 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 		t.Fatalf("dedup day = %v, want the user's local day %v", dedup.days[1], userLocalDay(adminAt, "Asia/Taipei"))
 	}
 
-	// 21:30 UTC = 05:30 local, past the fire minute of the same local day:
-	// the loop must see the admin send's mark and stay silent.
 	loopAt := adminAt.Add(30 * time.Minute)
 	deps.Now = fixedClock(loopAt)
 	if err := runOnce(context.Background(), deps, loopAt); err != nil {
@@ -199,9 +189,6 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	}
 }
 
-// TestReminderAdminUserStatusesReflectEnabled covers the settings-driven
-// RemindedToday display: only enabled users report a dedup state, even if a
-// stale mark exists for a disabled user.
 func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
@@ -242,8 +229,6 @@ func TestReminderAdminListErrorPropagates(t *testing.T) {
 	}
 }
 
-// The single-user send honors the same dedup/silence rules as a cycle but
-// never touches the cycle bookkeeping, and it delivers to exactly one user.
 func TestReminderAdminSendUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{

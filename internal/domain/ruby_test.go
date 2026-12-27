@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Inputs keep the inter-word half-width spaces normalizeExample produces,
-// because that is what ParseRuby sees at render time.
 func TestParseRuby(t *testing.T) {
 	tests := []struct {
 		name string
@@ -87,13 +85,11 @@ func TestParseRuby(t *testing.T) {
 	}
 }
 
-// Regression pin: walking backward from "[" through kanji mis-split 167 of
-// 2845 real ruby groups, so one segment must span the whole word.
 func TestParseRubyWordBoundaries(t *testing.T) {
 	tests := []struct {
 		name string
 		in   string
-		want RubySegment // the one ruby segment expected among the output
+		want RubySegment
 	}{
 		{
 			name: "beautifying prefix ご飯",
@@ -139,8 +135,6 @@ func TestParseRubyWordBoundaries(t *testing.T) {
 
 var bracketGroupRE = regexp.MustCompile(`\[[^\]]*\]`)
 
-// Runs over the synthetic fixture corpus rather than a bare single line so
-// multi-reading and okurigana patterns are exercised at scale.
 func TestParseRubyCorpus(t *testing.T) {
 	words := testFixtureWords()
 	var groups int
@@ -176,8 +170,6 @@ func TestParseRubyCorpus(t *testing.T) {
 	t.Logf("parsed %d ruby groups across %d fixture words", groups, len(words))
 }
 
-// ExampleJP round-trips through a hidden form field, so ParseRuby must stay
-// panic-free on arbitrary bracket soup, not just one unclosed "[".
 func TestParseRubyNeverPanics(t *testing.T) {
 	inputs := []string{
 		"[", "]", "[]", "][", "[[[[[", "]]]]]", "[a[b[c]d]e]",

@@ -44,8 +44,6 @@ func TestChoiceDrillValidate(t *testing.T) {
 	}
 }
 
-// listeningCapitals plays its answers. Two of its items share one, so neither
-// may stand as a wrong option for the other.
 func listeningCapitals() ChoiceDrill {
 	d := capitalsDrill()
 	d.ListenHint, d.ListenHintEN = "聽首都，選出國家。", "Hear the capital and pick the country."

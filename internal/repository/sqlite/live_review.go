@@ -58,8 +58,6 @@ func (s *Store) LiveReviewSession(ctx context.Context, userID, id int64) (domain
 	return out, true, nil
 }
 
-// SaveLiveReview keeps the first review, so two racing requests cannot judge
-// one conversation twice.
 func (s *Store) SaveLiveReview(ctx context.Context, userID, id int64, review domain.LiveReview) (bool, error) {
 	raw, err := json.Marshal(review)
 	if err != nil {

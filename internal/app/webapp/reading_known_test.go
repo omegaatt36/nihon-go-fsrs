@@ -34,7 +34,7 @@ func TestReadingListMeasuresEachArticle(t *testing.T) {
 
 func TestReadingLearnNextQueuesAPassagesNewWords(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	const id = "n5-04" // 私の毎日
+	const id = "n5-04"
 	page := func() japanese.KnownWordsView {
 		return decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+id, nil)).Data.Known[id]
 	}
@@ -91,7 +91,6 @@ func TestHomeListsThePassagesReadableNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	passage := feed.Articles[0]
-	// A word list that covers the passage, as a data pack's does.
 	var words []domain.Word
 	for _, sentence := range passage.Sentences {
 		lemmas, err := reading.New().Lemmas(domain.PlainSegments(sentence))

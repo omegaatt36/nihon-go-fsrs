@@ -14,7 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// reviewMemory is a Review-state memory with the given stability, for rows whose retrievability matters.
 func reviewMemory(stability float64, lastSeen time.Time) study.Progress {
 	return study.Progress{State: fsrs.Review, Stability: stability, Difficulty: 5, DueAt: lastSeen, LastSeen: lastSeen}
 }
@@ -173,7 +172,7 @@ func TestStatsAggregation(t *testing.T) {
 
 	items := []study.Progress{
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "a", DueAt: now.Add(-time.Hour), Correct: 1, Wrong: 1, LastSeen: now.Add(-time.Hour)},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "b", DueAt: now.Add(time.Hour), Correct: 2, Wrong: 0, LastSeen: now.Add(-30 * 24 * time.Hour)}, // outside 7-day window
+		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "b", DueAt: now.Add(time.Hour), Correct: 2, Wrong: 0, LastSeen: now.Add(-30 * 24 * time.Hour)},
 		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "c", State: fsrs.Review, Stability: 100, Difficulty: 5, DueAt: now.Add(-time.Hour), Correct: 3, Wrong: 0, LastSeen: now.Add(-time.Hour)},
 	}
 	for _, it := range items {
@@ -231,8 +230,6 @@ func TestMostMissedOrdersByWrongDescendingAndExcludesZero(t *testing.T) {
 	}
 }
 
-// With direction in the primary key, one item missed in three directions yields
-// three rows sharing one ItemKey, so MostMissed must group by item and sum.
 func TestMostMissedAggregatesAcrossDirectionsWithoutDuplicateItemKey(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
@@ -330,8 +327,6 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 	}
 }
 
-// Counting per row would let one item drilled in several directions push the
-// progress bar past 100%, so Retention folds an item to its weakest direction.
 func TestRetentionAggregatesPerItemNotPerRow(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
@@ -370,8 +365,6 @@ func TestRetentionAggregatesPerItemNotPerRow(t *testing.T) {
 	}
 }
 
-// One ordering must span every kind and direction for the mixed review queue,
-// re-covering not-yet-due exclusion duplicated here rather than delegated to Due.
 func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
@@ -405,8 +398,6 @@ func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 		}
 	}
 
-	// Unlike Due, the caller cannot infer kind/direction from the call itself,
-	// so every cross-kind row must carry its own.
 	if due[1].ItemKind != domain.ItemVocab || due[1].Direction != "kanji_to_reading" {
 		t.Errorf("DueAcrossKinds[1] = %+v, want ItemKind=vocab Direction=kanji_to_reading", due[1])
 	}
@@ -415,8 +406,6 @@ func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 	}
 }
 
-// A fresh install has no rows, so the mixed queue degrades to nothing due
-// instead of failing.
 func TestDueAcrossKindsOnEmptyStore(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
@@ -497,8 +486,6 @@ func TestRetrievabilityForTakesMaxAcrossDirections(t *testing.T) {
 	}
 }
 
-// An item counts as learned only once every direction it was ever answered in is in the review
-// state; one direction still being learned or relearned keeps the whole item out.
 func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
@@ -545,8 +532,6 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 	}
 }
 
-// TouchedSince keeps the cutoff inclusive, spans every kind and direction,
-// stays inside the learner's own rows, and orders newest first.
 func TestTouchedSince(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)

@@ -27,17 +27,11 @@ const (
 
 var testClientMetadata = `{"client_id":"` + testClientID + `","client_name":"Claude","redirect_uris":["` + testRedirectURI + `","http://localhost/callback"],"token_endpoint_auth_method":"none"}`
 
-// newOAuthTestHandler returns a handler with tokens and OAuth on, the
-// routes it serves, and a count of client metadata fetches. The test
-// learner signs in with authenticatedTestRequest.
 func newOAuthTestHandler(t *testing.T) (*Handler, http.Handler, *int) {
 	t.Helper()
 	return newOAuthTestHandlerServing(t, map[string]string{testClientID: testClientMetadata})
 }
 
-// newOAuthTestHandlerServing is newOAuthTestHandler with docs as the
-// documents clients publish, by URL. The map is read at each fetch, so a
-// test may change it to rotate keys.
 func newOAuthTestHandlerServing(t *testing.T, docs map[string]string) (*Handler, http.Handler, *int) {
 	t.Helper()
 	h, store := newTestHandlerWithStore(t)
@@ -86,14 +80,11 @@ func authorizeQuery(edit func(url.Values)) url.Values {
 
 var formTokenPattern = regexp.MustCompile(`name="form_token" value="([^"]+)"`)
 
-// consent loads the consent page as the signed-in learner and submits
-// decision, returning the redirect.
 func consent(t *testing.T, routes http.Handler, decision string) *url.URL {
 	t.Helper()
 	return consentWith(t, routes, nil, decision)
 }
 
-// consentWith is consent for an authorization request changed by edit.
 func consentWith(t *testing.T, routes http.Handler, edit func(url.Values), decision string) *url.URL {
 	t.Helper()
 	q := authorizeQuery(edit)
@@ -244,10 +235,8 @@ func TestOAuthSignInFlow(t *testing.T) {
 
 func TestOAuthAuthorizeRefuses(t *testing.T) {
 	tests := []struct {
-		name string
-		edit func(url.Values)
-		// wantStatus is set when the learner is told on the page; otherwise
-		// the error goes back to the client as wantError.
+		name       string
+		edit       func(url.Values)
 		wantStatus int
 		wantError  string
 	}{

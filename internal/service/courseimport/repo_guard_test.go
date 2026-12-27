@@ -14,9 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// Textbook content is copyrighted, so the only course files the repository may
-// hold are self-written fixtures under a testdata directory. The check runs on
-// every file git would commit, tracked or new.
 func TestRepoHoldsNoCourseFiles(t *testing.T) {
 	root, err := filepath.Abs("../../..")
 	if err != nil {

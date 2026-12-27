@@ -13,18 +13,15 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// ParticleQuizView is the particle quiz question. Choice-only drill,
-// so Accepted is always the single-element [Answer].
 type ParticleQuizView struct {
-	Set      domain.WordSet
-	Prompt   string
-	Answer   string
-	Options  []string
-	Sentence domain.ParticleSentence
-	Word     domain.Word
-	Accepted []string
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Set          domain.WordSet
+	Prompt       string
+	Answer       string
+	Options      []string
+	Sentence     domain.ParticleSentence
+	Word         domain.Word
+	Accepted     []string
+	NextHref     string
 	FromDueQueue bool
 }
 
@@ -63,7 +60,6 @@ func (d particleDrill) serve(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// The drill has one choice-only mode, so no direction, form, or input parameter.
 func particleNextHref(set domain.WordSet) string {
 	return "/ui/quiz?kind=particle&set=" + string(set)
 }
@@ -80,7 +76,6 @@ type ParticleAnswerView struct {
 	NextHref string
 }
 
-// answer scores the picked particle against the catalog sentence the form names.
 func (d particleDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	if !d.Enabled(w, r) {
 		return
@@ -123,7 +118,6 @@ func (d particleDrill) answer(w http.ResponseWriter, r *http.Request, userID int
 	}
 }
 
-// particleDrill is the particle drill over the loaded catalog.
 type particleDrill struct {
 	webpart.Host
 	webpart.QuizContent[practice.ParticleQuiz]
@@ -146,7 +140,6 @@ func newParticleDrill(h webpart.Host, quiz *practice.ParticleQuiz) webpart.Drill
 		Askable: func(context.Context, int64) webpart.AskableFunc { return webpart.AskableIn(d.Known, nil) },
 		Ask:     d.ask,
 		RetryHref: func(key, _ string, _ bool) string {
-			// Single choice-only mode; focus alone pins the item.
 			return "/ui/quiz?kind=particle&set=all&focus=" + url.QueryEscape(key)
 		},
 		AgainHref: func(r *http.Request) string {

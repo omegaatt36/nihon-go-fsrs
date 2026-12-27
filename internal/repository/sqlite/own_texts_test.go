@@ -44,7 +44,6 @@ func TestOwnTextsBelongToOneLearner(t *testing.T) {
 	if found, err := s.DeleteOwnText(ctx, 7, second); err != nil || !found {
 		t.Errorf("DeleteOwnText = %v, %v; want it gone", found, err)
 	}
-	// Devices keep reading progress under the id, so a new text must not take it over.
 	if third, _, err := s.SaveOwnText(ctx, 7, written); err != nil || third <= second {
 		t.Errorf("a text saved after a delete got id %d, want one after %d (%v)", third, second, err)
 	}

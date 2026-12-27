@@ -1,5 +1,3 @@
-// Package sharedflags holds the flags that study apps in different languages
-// define alike.
 package sharedflags
 
 import (
@@ -10,7 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// DailyLimitFlag sets how many calls of feature each learner may make a day.
 func DailyLimitFlag(feature domain.AIFeature, limit *int) cli.Flag {
 	var name, usage string
 	switch feature {
@@ -38,7 +35,6 @@ func DailyLimitFlag(feature domain.AIFeature, limit *int) cli.Flag {
 	}
 }
 
-// DevFlags turn on local development with a login code for one account.
 func DevFlags(enabled *bool, userID *int64) []cli.Flag {
 	return []cli.Flag{
 		&cli.BoolFlag{

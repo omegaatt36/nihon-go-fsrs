@@ -19,7 +19,6 @@ func TestParamsNamesTheDrill(t *testing.T) {
 		{"vocab", domain.ItemVocab},
 		{"verb", domain.ItemVerb},
 		{"adjective", domain.ItemAdjective},
-		// Only a stale or hand-typed URL reaches the fallback.
 		{"nonsense", domain.ItemKana},
 	}
 	for _, tc := range cases {
@@ -33,8 +32,6 @@ func TestParamsNamesTheDrill(t *testing.T) {
 	}
 }
 
-// The frontend builds the direction picker from the bootstrap labels, so a
-// direction missing here strands it before any request fires.
 func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
 	labels, ok := appLabelsTable["vdir"].(map[domain.WordDirection]string)
 	if !ok {

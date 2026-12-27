@@ -169,7 +169,6 @@ func TestCourseSeriesAndActiveVolume(t *testing.T) {
 		t.Fatalf("SaveCourse: %v", err)
 	}
 
-	// A lesson file that names no series keeps the stored one.
 	if _, err := s.SaveCourse(ctx, 7, testCourse("入門一", "壱"), false); err != nil {
 		t.Fatalf("SaveCourse lesson: %v", err)
 	}

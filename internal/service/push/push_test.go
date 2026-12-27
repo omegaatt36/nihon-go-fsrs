@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
-// storeFake keeps everything in memory.
 type storeFake struct {
 	key  []byte
 	subs []domain.PushSubscription
@@ -48,8 +47,6 @@ func (f *storeFake) DeletePushSubscription(_ context.Context, sessionID, _ strin
 	return nil
 }
 
-// pushServiceSpy answers each device's path with its status and records who
-// was sent to.
 type pushServiceSpy struct {
 	*httptest.Server
 	status map[string]int

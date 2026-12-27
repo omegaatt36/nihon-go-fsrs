@@ -12,18 +12,12 @@ import (
 )
 
 const (
-	// coachWindow is how far back the coach looks for repeated mistakes.
-	coachWindow = 30 * 24 * time.Hour
-	// coachMinRepeats is how often a mistake must recur before it is coached.
+	coachWindow     = 30 * 24 * time.Hour
 	coachMinRepeats = 2
 	maxCoachGroups  = 3
 	maxCoachItems   = 3
 )
 
-// recurringMistakeView is one kind of mistake the learner keeps making.
-// Pattern is a reading slip (small_tsu, long_vowel, voicing, small_kana),
-// particle for two particles mixed up, or form for one conjugated form
-// missed again and again. Detail names the particles ("は・が") or the form.
 type recurringMistakeView struct {
 	Pattern string
 	Kind    study.ItemKind
@@ -39,9 +33,6 @@ type recurringItemView struct {
 	RetryHref string
 }
 
-// recurringMistakes groups the learner's recent wrong answers into the
-// mistakes that recur, most frequent first. A wrong answer that fits no
-// pattern is left to the most-missed lists.
 func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs drillInputs, now time.Time) []recurringMistakeView {
 	if h.mistakes == nil {
 		return nil
@@ -80,12 +71,10 @@ func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs dr
 			out = append(out, *g)
 		}
 	}
-	// Records come newest first, so among equal counts the most recent leads.
 	slices.SortStableFunc(out, func(a, b recurringMistakeView) int { return b.Count - a.Count })
 	return out[:min(maxCoachGroups, len(out))]
 }
 
-// mistakePattern names the recurring kind of m, if it has one.
 func mistakePattern(m domain.MistakeRecord) (pattern, detail string, ok bool) {
 	if slip, ok := domain.ReadingSlipOf(m.Expected, m.Picked); ok {
 		return string(slip), "", true

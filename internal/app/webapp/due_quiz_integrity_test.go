@@ -21,8 +21,6 @@ func getDueVocab(t *testing.T, h *Handler) japanese.VocabQuizView {
 	return got.Data
 }
 
-// The audio-gating rule driven through /ui/quiz?kind=due instead of direct
-// vocab requests. Seeding one due item leaves NextDue no other candidate.
 func TestDueQuizVocabAudioGatingByDirection(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -65,8 +63,6 @@ func TestDueQuizVocabAudioGatingByDirection(t *testing.T) {
 	}
 }
 
-// Only words with visible affixes make a real sample: a bare 山 satisfies
-// alignment no matter what the wiring under test does.
 func findOkuriganaWords(t *testing.T, n int) []domain.Word {
 	t.Helper()
 	var out []domain.Word
@@ -89,8 +85,6 @@ func findOkuriganaWords(t *testing.T, n int) []domain.Word {
 	return out
 }
 
-// Wiring check for the mixed queue: due questions must come from the same
-// Generate path, with no parallel option-building logic to drift out of sync.
 func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 	for _, word := range findOkuriganaWords(t, 20) {
 		t.Run(word.Kanji, func(t *testing.T) {
@@ -147,8 +141,6 @@ func TestDueQuizVocabOptionsStayAlignedWithVisibleKana(t *testing.T) {
 	}
 }
 
-// Loanword sounds are katakana only, so a hiragana-direction row for one never
-// resolves; it would render a question whose answer is the only katakana option.
 func TestKanaDrillSkipsHiraganaLoanwordRows(t *testing.T) {
 	resolves := newTestHandler(t).drills[domain.ItemKana].Askable(t.Context(), 0)
 	loanword := domain.Gaikoku[0].ItemKey()
@@ -172,8 +164,6 @@ func TestKanaDrillSkipsHiraganaLoanwordRows(t *testing.T) {
 	}
 }
 
-// A loanword sound practised from the hiragana screen is asked, recorded and
-// reviewed in katakana, so its progress row comes back through the due queue.
 func TestLoanwordReviewLifecycle(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	key := domain.Gaikoku[0].ItemKey()
@@ -199,8 +189,6 @@ func TestLoanwordReviewLifecycle(t *testing.T) {
 	}
 }
 
-// Rows recorded before loanword sounds moved to katakana stay out of the due
-// queue, and their review retry link asks the sound in katakana.
 func TestLegacyHiraganaLoanwordProgress(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	key := domain.Gaikoku[0].ItemKey()

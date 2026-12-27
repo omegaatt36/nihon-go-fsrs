@@ -8,32 +8,21 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// ItemCounter tracks the numbers and counters drill, keyed by the written
-// form (3本, 4時, 300), so each reading keeps its own memory state.
 const ItemCounter study.ItemKind = "counter"
 
-// CounterRead is the counters drill's single direction: see the written form,
-// pick its reading.
 const CounterRead = "read"
 
-// CounterGroup narrows the counters drill to one kind of reading.
 type CounterGroup string
 
 const (
-	// CounterAllGroups asks every item.
 	CounterAllGroups CounterGroup = "all"
-	// CounterThings counts objects, people and animals: 〜つ, 〜人, 〜本 ….
-	CounterThings CounterGroup = "things"
-	// CounterTime reads clock times and dates: 〜時, 〜分, 〜月, 〜日.
-	CounterTime CounterGroup = "time"
-	// CounterNumbers reads plain numbers, where 百 and 千 change sound.
-	CounterNumbers CounterGroup = "numbers"
+	CounterThings    CounterGroup = "things"
+	CounterTime      CounterGroup = "time"
+	CounterNumbers   CounterGroup = "numbers"
 )
 
-// CounterGroups lists the groups in teaching order.
 var CounterGroups = []CounterGroup{CounterAllGroups, CounterThings, CounterTime, CounterNumbers}
 
-// Valid reports whether g names a group.
 func (g CounterGroup) Valid() bool {
 	switch g {
 	case CounterAllGroups, CounterThings, CounterTime, CounterNumbers:
@@ -42,7 +31,6 @@ func (g CounterGroup) Valid() bool {
 	return false
 }
 
-// Label is the group's learner-facing name.
 func (g CounterGroup) Label() string {
 	switch g {
 	case CounterThings:
@@ -56,38 +44,27 @@ func (g CounterGroup) Label() string {
 	}
 }
 
-// Matches reports whether an item of group item belongs to g.
 func (g CounterGroup) Matches(item CounterGroup) bool {
 	return g == CounterAllGroups || !g.Valid() || g == item
 }
 
-// CounterItem is one written number with its readings.
 type CounterItem struct {
-	// Written is what the learner sees: 3本, 何階, 4時, 300.
-	Written string
-	// Readings lists every accepted reading; the first is the one taught.
+	Written  string
 	Readings []string
-	// Counter is the counter word (本), empty for a plain number.
-	Counter string
-	// Meaning says what the counter counts, in Chinese.
-	Meaning string
-	Group   CounterGroup
-	// Wrong lists readings learners mix up with this one, used first as distractors.
-	Wrong []string
+	Counter  string
+	Meaning  string
+	Group    CounterGroup
+	Wrong    []string
 }
 
-// ItemKey returns the item's progress key.
 func (c CounterItem) ItemKey() string {
 	return c.Written
 }
 
-// Accepts reports whether reading is one of the item's readings.
 func (c CounterItem) Accepts(reading string) bool {
 	return slices.Contains(c.Readings, reading)
 }
 
-// counterSpec is one counter's readings for 1–10 and 何, in that order;
-// alternatives are separated by "/" with the taught reading first.
 type counterSpec struct {
 	counter  string
 	meaning  string
@@ -115,7 +92,6 @@ var counterSpecs = []counterSpec{
 	{"日", "號（日期）", CounterTime, [11]string{"ついたち", "ふつか", "みっか", "よっか", "いつか", "むいか", "なのか", "ようか", "ここのか", "とおか", "なんにち"}},
 }
 
-// counterExtras are readings past ten that change sound or are taught on their own.
 var counterExtras = []struct {
 	counter  string
 	n        int
@@ -134,8 +110,6 @@ var counterExtras = []struct {
 	{"日", 24, "にじゅうよっか"},
 }
 
-// counterWrong lists the mix-ups for readings that sound changes alone cannot
-// produce, keyed by written form.
 var counterWrong = map[string][]string{
 	"1つ":    {"ひとり", "いちつ", "ついたち"},
 	"2つ":    {"ふたり", "ふつか", "につ"},
@@ -176,7 +150,6 @@ var counterWrong = map[string][]string{
 	"10000": {"まん", "じゅうせん", "いっまん"},
 }
 
-// CounterByKey returns the item whose ItemKey is key.
 func CounterByKey(key string) (CounterItem, bool) {
 	for _, c := range CounterItems {
 		if c.ItemKey() == key {
@@ -186,8 +159,6 @@ func CounterByKey(key string) (CounterItem, bool) {
 	return CounterItem{}, false
 }
 
-// counterNumbers are the plain numbers the drill asks: the teens with two
-// readings, the tens, and the hundreds and thousands whose sound changes.
 var counterNumbers = []int{
 	11, 14, 17, 19, 40, 70, 90,
 	100, 300, 400, 600, 700, 800, 900,
@@ -195,7 +166,6 @@ var counterNumbers = []int{
 	365, 1500, 3800, 50000, 75000,
 }
 
-// CounterItems is every item the counters drill asks, built once from the tables.
 var CounterItems = buildCounterItems()
 
 func buildCounterItems() []CounterItem {
@@ -235,15 +205,11 @@ func buildCounterItems() []CounterItem {
 }
 
 var (
-	digitReadings = [10][]string{nil, {"いち"}, {"に"}, {"さん"}, {"よん", "し"}, {"ご"}, {"ろく"}, {"なな", "しち"}, {"はち"}, {"きゅう", "く"}}
-	// Hundreds and thousands with their sound changes; index is the digit.
+	digitReadings    = [10][]string{nil, {"いち"}, {"に"}, {"さん"}, {"よん", "し"}, {"ご"}, {"ろく"}, {"なな", "しち"}, {"はち"}, {"きゅう", "く"}}
 	hundredReadings  = [10]string{"", "ひゃく", "にひゃく", "さんびゃく", "よんひゃく", "ごひゃく", "ろっぴゃく", "ななひゃく", "はっぴゃく", "きゅうひゃく"}
 	thousandReadings = [10]string{"", "せん", "にせん", "さんぜん", "よんせん", "ごせん", "ろくせん", "ななせん", "はっせん", "きゅうせん"}
 )
 
-// NumberReadings returns the readings of n, 1 to 99,999,999, the taught one
-// first. Only the teens' units and the tens keep a second reading
-// (じゅうよん / じゅうし); larger numbers use the taught digit readings.
 func NumberReadings(n int) []string {
 	if n <= 0 || n >= 100_000_000 {
 		return nil
@@ -285,7 +251,6 @@ func NumberReadings(n int) []string {
 	return []string{belowTenThousand(n)}
 }
 
-// belowTenThousand reads 0 to 9999 with the taught digit readings; 0 reads as "".
 func belowTenThousand(n int) string {
 	var b strings.Builder
 	b.WriteString(thousandReadings[n/1000])

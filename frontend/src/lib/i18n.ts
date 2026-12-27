@@ -114,25 +114,16 @@ export function localizedAdjClass(classKey: string | undefined, classLabel: stri
 
 const COUNTER_KEYS = new Set(['つ', '人', '台', '枚', '冊', '本', '杯', '個', '頭', '匹', '回', '階', '歳', '時', '分', '月', '日']);
 
-/** The kanji's gloss in the learner's language, falling back to the other one a data pack may carry alone. */
 export function localizedKanjiMeaning(kanji: { Meaning: string; MeaningEN: string } | undefined, locale: Locale): string {
   if (!kanji) return '';
   return locale === 'zh-TW' ? kanji.Meaning || kanji.MeaningEN : kanji.MeaningEN || kanji.Meaning;
 }
 
-/**
- * Short gloss of a word in the interface language: the English gloss in English
- * when the word has one, else the gloss it was written with.
- */
 export function localizedWordGloss(word: { Simple: string; SimpleEN?: string }, locale: Locale): string {
   return locale === 'en' && word.SimpleEN ? word.SimpleEN : word.Simple;
 }
 
-/**
- * Gloss shown on a kanji prompt before answering: strips any clause that
- * contains the answer character itself so Chinese meanings like "山" or "日；太陽"
- * never leak the kanji to pick or write.
- */
+// why: gloss clauses containing the answer kanji itself must be stripped, or meanings like "山" leak what to pick/write
 export function kanjiPromptMeaning(kanji: { Char: string; Meaning: string; MeaningEN: string } | undefined, locale: Locale): string {
   if (!kanji) return '';
   const sep = locale === 'zh-TW' ? '；' : '; ';
@@ -182,7 +173,6 @@ export function localizedFeedWarning(warning: string, locale: Locale): string {
   return warning;
 }
 
-/** A word's false-friend note in the interface language, falling back to the other one; empty for an ordinary word. */
 export function falseFriendNote(word: { FalseFriend?: string; FalseFriendEN?: string } | undefined, locale: Locale): string {
   if (!word) return '';
   return (locale === 'en' ? word.FalseFriendEN || word.FalseFriend : word.FalseFriend || word.FalseFriendEN) ?? '';

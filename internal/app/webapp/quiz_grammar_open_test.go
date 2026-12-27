@@ -15,8 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// newOpenGrammarHandler serves a catalog whose only grammar is the built-in
-// open N5 points, with no course store at all, as a fresh install would run.
 func newOpenGrammarHandler(t *testing.T) *Handler {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")

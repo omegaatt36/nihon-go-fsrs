@@ -9,9 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// gradedLine is one sentence of a graded passage: Japanese with
-// word[reading] furigana (see domain.ParseRuby), its Chinese translation,
-// and its English translation.
 type gradedLine struct {
 	JA string
 	ZH string
@@ -23,14 +20,10 @@ type gradedText struct {
 	Topic   string
 	TopicEN string
 	Title   string
-	// Names — see Article.Names.
-	Names []string
-	Lines []gradedLine
+	Names   []string
+	Lines   []gradedLine
 }
 
-// gradedTexts are original N5 graded passages written for this app, ordered
-// from introductory sentences to elementary grammar and counters. Each line
-// pairs furigana-annotated Japanese with Traditional Chinese and English translations.
 var gradedTexts = []gradedText{
 	{Lesson: 1, Topic: "初次見面", TopicEN: "Nice to meet you", Title: "初めまして", Names: []string{"王", "ウメ"}, Lines: []gradedLine{
 		{"初[はじ]めまして。", "初次見面。", "Nice to meet you."},
@@ -174,8 +167,6 @@ var gradedTexts = []gradedText{
 	}},
 }
 
-// gradedArticles turns the passages into articles, failing on markup that
-// leaves a sentence empty or a line without its translation.
 func gradedArticles() ([]Article, error) {
 	articles := make([]Article, 0, len(gradedTexts))
 	for _, text := range gradedTexts {
@@ -186,7 +177,6 @@ func gradedArticles() ([]Article, error) {
 		}
 		chars := 0
 		for _, line := range text.Lines {
-			// ParseRuby leaves an empty segment between two ruby words.
 			segments := slices.DeleteFunc(domain.ParseRuby(line.JA), func(s domain.RubySegment) bool { return s.Text == "" })
 			plain := plainText(segments)
 			if strings.TrimSpace(plain) == "" || strings.TrimSpace(line.ZH) == "" || strings.TrimSpace(line.EN) == "" {

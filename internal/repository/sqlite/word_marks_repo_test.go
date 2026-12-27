@@ -26,7 +26,6 @@ func TestMarkUpsertOverwriteAndUnmark(t *testing.T) {
 		t.Fatalf("MarksFor after Mark = %q, want %q", got, domain.MarkKnown)
 	}
 
-	// Overwriting the same item_key must replace the mark, not error.
 	if err := s.Mark(ctx, 42, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark overwrite failed: %v", err)
 	}
@@ -48,7 +47,6 @@ func TestMarkUpsertOverwriteAndUnmark(t *testing.T) {
 		t.Fatalf("MarksFor after Unmark = %v, want empty", marks)
 	}
 
-	// Unmarking an absent mark is a no-op, not an error.
 	if err := s.Unmark(ctx, 42, "水\tみず"); err != nil {
 		t.Fatalf("Unmark on absent row failed: %v", err)
 	}
@@ -96,9 +94,6 @@ func TestGuestPurgeDeletesOrphanedGuestMarks(t *testing.T) {
 	stale := now.Add(-8 * 24 * time.Hour)
 	fresh := now.Add(-6 * 24 * time.Hour)
 
-	// -1 goes fully stale, so its marks must go with its progress; -2 keeps
-	// fresh progress, so its marks survive; 42 is a real user and is never
-	// touched, even with stale progress.
 	if err := s.Upsert(ctx, study.Progress{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
 		t.Fatalf("upsert guest -1 failed: %v", err)
 	}
@@ -176,8 +171,6 @@ func TestApplyMarkWithResetsNormalizesResetUserIDs(t *testing.T) {
 	s := openTestStore(t)
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	// Both resets carry a wrong UserID (2); the method must write them
-	// under the intended user 1 regardless.
 	resets := []study.Progress{
 		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
 		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},

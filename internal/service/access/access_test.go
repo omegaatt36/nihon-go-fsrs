@@ -11,15 +11,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// stubAllowlist lists the accounts the settings let in; nil lets in everyone.
 type stubAllowlist []int64
 
 func (a stubAllowlist) IsAuthorized(userID int64) bool { return a == nil || slices.Contains(a, userID) }
 func (a stubAllowlist) Unrestricted() bool             { return a == nil }
 func (a stubAllowlist) IDs() []int64                   { return a }
 
-// stubStore answers lookups with preset accounts. Its embedded Store is nil,
-// so a test that reaches anything else fails loudly.
 type stubStore struct {
 	Store
 	accounts map[int64]domain.AccountAccess

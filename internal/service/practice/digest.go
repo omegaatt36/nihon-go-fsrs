@@ -10,58 +10,34 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// maxDigestItems bounds the digest so a heavy study day never bloats the
-// conversation prompt; the rest are counted in Digest.Omitted.
 const maxDigestItems = 40
 
-// DigestItem is one item the learner answered today, merged across its drill
-// directions.
 type DigestItem struct {
-	Kind study.ItemKind
-	// Key is the item's progress key.
-	Key string
-	// Text is the item as the learner sees it: "食べる（たべる）" for words, "あ・ア" for kana.
-	Text string
-	// Meaning is the English gloss; empty for kana.
-	Meaning string
-	// Correct and Wrong count today's answers from the append-only history.
-	// A repository without history falls back to the progress row's lifetime
-	// totals, so older databases still produce a digest.
-	Correct int
-	Wrong   int
-	// Learning reports a direction still in (re)learning steps. Recall right
-	// after answering is ~100% for everything, so this is the "not yet
-	// stuck" signal that today's rows can actually carry.
+	Kind     study.ItemKind
+	Key      string
+	Text     string
+	Meaning  string
+	Correct  int
+	Wrong    int
 	Learning bool
-	// Weak reports the learner's own weak mark.
-	Weak bool
+	Weak     bool
 }
 
-// Digest summarizes one learner's study for one local calendar day.
 type Digest struct {
-	// Day is the learner-local date, 'YYYY-MM-DD'.
-	Day    string
-	Streak int
-	// Due is the number of drill rows due at the digest's time; see domain.DrillDue.
-	Due int
-	// ShadowDue is the number of shadowing sentences due at the digest's time.
+	Day       string
+	Streak    int
+	Due       int
 	ShadowDue int
-	// Items lists today's items, still-learning first and then most-missed, capped at maxDigestItems.
-	Items []DigestItem
-	// Omitted counts today's items cut by the cap.
-	Omitted int
+	Items     []DigestItem
+	Omitted   int
 }
 
-// Digester builds the daily Digest from a Scheduler and the item catalogs
-// that turn progress keys back into displayable text.
 type Digester struct {
 	scheduler *Scheduler
 	words     map[string]domain.Word
 	kana      map[string]domain.Kana
 }
 
-// NewDigester builds a Digester resolving word-keyed kinds (vocab, verb,
-// particle, cloze) against words and kana against kana.
 func NewDigester(scheduler *Scheduler, words []domain.Word, kana []domain.Kana) *Digester {
 	d := &Digester{
 		scheduler: scheduler,
@@ -82,9 +58,6 @@ type digestKey struct {
 	key  string
 }
 
-// Today digests everything the learner answered since local midnight of now.
-// due holds what Scheduler.DueCounts gave for the same moment.
-// Rows whose key no catalog resolves (stale progress after a data change) are skipped.
 func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due map[study.ItemKind]int) (Digest, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	digest := Digest{Day: midnight.Format(time.DateOnly), Due: domain.DrillDue(due), ShadowDue: due[domain.ItemShadow]}
@@ -125,8 +98,6 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 			merged[k] = item
 			order = append(order, k)
 		}
-		// A store with answer history reports today's counts; otherwise keep
-		// the legacy lifetime fallback.
 		if len(answers) == 0 {
 			item.Correct += p.Correct
 			item.Wrong += p.Wrong
@@ -151,7 +122,6 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 	for _, k := range order {
 		items = append(items, *merged[k])
 	}
-	// TouchedSince's newest-first order is the tiebreak, so equal items keep a deterministic order.
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].Learning != items[j].Learning {
 			return items[i].Learning
@@ -166,8 +136,6 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 	return digest, nil
 }
 
-// Describe returns an item as the learner sees it and its English gloss;
-// ok is false when no catalog the Digester holds knows the key.
 func (d *Digester) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
 	if kind == domain.ItemKana {
 		k, found := d.kana[key]

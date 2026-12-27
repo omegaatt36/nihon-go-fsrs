@@ -6,7 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// botText holds every learner-facing string the bot sends in one locale.
 type botText struct {
 	OpenButton  string
 	Welcome     string
@@ -14,7 +13,6 @@ type botText struct {
 	NotAllowed  string
 	OTPCooldown string
 	OTPFailed   string
-	// LoginCode takes the code as its only %s verb.
 	LoginCode   string
 	LoginUsed   string
 	CmdStart    string
@@ -22,7 +20,6 @@ type botText struct {
 	commandLang string
 }
 
-// botTexts mirrors the Mini App's locales; English is the fallback.
 var botTexts = map[string]botText{
 	domain.LocaleEN: {
 		OpenButton:  "Start practice 🎌",
@@ -51,7 +48,6 @@ var botTexts = map[string]botText{
 	},
 }
 
-// textFor returns the strings for tag, or for fallback when tag is not supported.
 func textFor(tag, fallback string) botText {
 	if locale, ok := domain.ResolveLocale(tag); ok {
 		return botTexts[locale]
@@ -62,7 +58,6 @@ func textFor(tag, fallback string) botText {
 	return botTexts[domain.LocaleEN]
 }
 
-// senderText picks strings from the Telegram user's app language.
 func senderText(c telebot.Context, fallback string) botText {
 	if sender := c.Sender(); sender != nil {
 		return textFor(sender.LanguageCode, fallback)
@@ -70,7 +65,6 @@ func senderText(c telebot.Context, fallback string) botText {
 	return textFor("", fallback)
 }
 
-// commandSets lists the command menu per Telegram language_code; "" is the default list.
 func commandSets(withOTP bool) map[string][]telebot.Command {
 	sets := make(map[string][]telebot.Command, len(botTexts))
 	for _, text := range botTexts {

@@ -6,9 +6,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Quizzes groups the catalog-backed practice engines built for a server.
-// Any field whose catalog pool falls below its minimum requirement is nil,
-// letting the web layer disable that drill cleanly.
 type Quizzes struct {
 	Kana      *Quiz
 	Word      *WordQuiz
@@ -16,12 +13,9 @@ type Quizzes struct {
 	Adjective *AdjectiveQuiz
 	Particle  *ParticleQuiz
 	Cloze     *ClozeQuiz
-	// Kanji is nil when fewer than four kanji have a reading.
-	Kanji *KanjiQuiz
+	Kanji     *KanjiQuiz
 }
 
-// BuildQuizzes constructs all available drills from cat without panicking on
-// sparse or absent optional pools.
 func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	if cat == nil {
 		cat = domain.DefaultCatalog()
@@ -48,10 +42,8 @@ func BuildQuizzes(cat *domain.Catalog) Quizzes {
 	return q
 }
 
-// wordLevels are the sets whose progress the pages count.
 var wordLevels = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1, domain.SetAllWords}
 
-// WordLevels lists the item keys of the word drill by JLPT level; nil without one.
 func (q Quizzes) WordLevels() map[domain.WordSet][]string {
 	if q.Word == nil {
 		return nil
@@ -63,8 +55,6 @@ func (q Quizzes) WordLevels() map[domain.WordSet][]string {
 	return keys
 }
 
-// MockExams builds mock tests over q and kanji; nil without a word drill, which
-// a test cannot do without.
 func (q Quizzes) MockExams(kanji []domain.Kanji) *MockExamBuilder {
 	if q.Word == nil {
 		return nil

@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// testMockWords returns synthetic N5 words written wholly in kanji, plus a
-// few N4 words the N5 exam must never ask.
 func testMockWords() []domain.Word {
 	var out []domain.Word
 	for i := range 30 {
@@ -24,8 +22,6 @@ func testMockWords() []domain.Word {
 	return out
 }
 
-// distinctCloze is testClozeSentences with a different sentence each time,
-// since the exam asks a prompt only once.
 func distinctCloze() []domain.ClozeSentence {
 	out := testClozeSentences()
 	for i := range out {
@@ -73,8 +69,7 @@ func TestMockExamBuild(t *testing.T) {
 			name:      "with sentence tables",
 			cloze:     NewClozeQuiz(distinctCloze(), testClozeWords()),
 			particles: NewParticleQuiz(distinctParticles(), testParticleWords()),
-			// The fixtures hold four N5 sentences each, so those sections stop there.
-			want: map[MockSection]int{MockKanjiReading: 7, MockOrthography: 5, MockContext: 4, MockGrammar: 4},
+			want:      map[MockSection]int{MockKanjiReading: 7, MockOrthography: 5, MockContext: 4, MockGrammar: 4},
 		},
 	}
 	for _, tt := range tests {
@@ -149,19 +144,17 @@ func TestMockExamBuildDefaultsSet(t *testing.T) {
 }
 
 func TestMockFakeSpellings(t *testing.T) {
-	// 校 and 高 share the on reading コウ, so a fake for 学校 should try 学高
-	// before a kanji that only appears somewhere in the word table.
 	kanji := []domain.Kanji{
 		{Char: "学", On: []string{"ガク"}},
 		{Char: "校", On: []string{"コウ"}},
 		{Char: "高", On: []string{"コウ"}},
 		{Char: "交", On: []string{"コウ"}},
 		{Char: "考", On: []string{"コウ"}},
-		{Char: "港", On: []string{"コウ"}}, // sounds alike but no word here uses it
+		{Char: "港", On: []string{"コウ"}},
 	}
 	words := []domain.Word{
 		{Kanji: "学校", Kana: "がっこう", Level: domain.LevelN5},
-		{Kanji: "学交", Kana: "がっこう", Level: domain.LevelN5}, // a homophone spelling must never be a distractor
+		{Kanji: "学交", Kana: "がっこう", Level: domain.LevelN5},
 		{Kanji: "大学", Kana: "だいがく", Level: domain.LevelN5},
 		{Kanji: "先生", Kana: "せんせい", Level: domain.LevelN5},
 	}
@@ -187,8 +180,6 @@ func TestMockFakeSpellings(t *testing.T) {
 	}
 }
 
-// The app must give a usable exam with no data pack: the built-in words and
-// kanji fill both vocabulary sections.
 func TestMockExamWithBuiltInData(t *testing.T) {
 	b := NewMockExamBuilder(NewWordQuiz(domain.StarterWords), nil, nil, domain.StarterKanji)
 	for range 20 {

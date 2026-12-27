@@ -1,7 +1,3 @@
-// Mic capture for the Gemini Live voice chat. It runs inside the
-// AudioWorkletGlobalScope, whose globals are not in the DOM lib, so the two it
-// uses are declared here. live.ts loads the compiled file via addModule and
-// creates the context at 16 kHz, which is the rate the Live API takes.
 export {};
 
 declare class AudioWorkletProcessor {
@@ -9,7 +5,6 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void;
 
-// 100 ms of 16 kHz audio per message keeps latency low without flooding the socket.
 const CHUNK_SAMPLES = 1600;
 
 class PcmCapture extends AudioWorkletProcessor {

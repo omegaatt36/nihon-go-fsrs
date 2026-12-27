@@ -13,7 +13,6 @@ type paramsView struct {
 	Title string
 }
 
-// An unknown kind falls back to kana; only a stale or hand-typed URL reaches that path.
 func (h *Handler) handleParams(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAuth(w, r); !ok {
 		return
@@ -35,9 +34,6 @@ func (h *Handler) renderParams(w http.ResponseWriter, r *http.Request, d webpart
 	}
 }
 
-// Preferences live in browser localStorage rather than server state.
-// preferencesView lists the drills this server offers, the ones whose
-// progress the page can reset.
 type preferencesView struct {
 	Drills []study.ItemKind
 }

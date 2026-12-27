@@ -1,6 +1,3 @@
-// Package access decides who may use the server and what they may use on it.
-// Two sources say so: the allowlist in the server's settings, and the accounts
-// the admin approved, suspended or limited, which are kept in the database.
 package access
 
 import (
@@ -15,52 +12,37 @@ import (
 )
 
 var (
-	// ErrNotFound means there is no such request or account.
 	ErrNotFound = errors.New("access: not found")
-	// ErrAdmin means the change would limit the admin, whom only the server's
-	// settings name.
-	ErrAdmin = errors.New("access: the admin account cannot be limited")
+	ErrAdmin    = errors.New("access: the admin account cannot be limited")
 )
 
-// Allowlist is the server's setting for who may sign in.
 type Allowlist interface {
 	IsAuthorized(userID int64) bool
 	Unrestricted() bool
 	IDs() []int64
 }
 
-// AccountStore keeps what the admin decided about accounts. Every change is
-// stored together with the event that records it.
 type AccountStore interface {
 	AccountAccess(ctx context.Context, userID int64) (domain.AccountAccess, bool, error)
 	AccountAccesses(ctx context.Context) ([]domain.AccountAccess, error)
 	KnownUsers(ctx context.Context) ([]int64, error)
-	// PutAccountAccess replaces what is stored about access.UserID. With
-	// signOut it also ends the account's sessions and sign-in codes, and for a
-	// suspended account everything AI assistants hold.
 	PutAccountAccess(ctx context.Context, access domain.AccountAccess, event domain.AccessEvent, signOut bool) error
 	RecordSignOut(ctx context.Context, event domain.AccessEvent) error
 	AccessEvents(ctx context.Context, limit int) ([]domain.AccessEvent, error)
 }
 
-// Options are what New needs. Store may be nil for a server that only has an
-// allowlist.
 type Options struct {
 	Allowlist Allowlist
 	Store     Store
-	// AdminID is zero without an admin.
-	AdminID int64
-	// Requests lets strangers ask to join.
-	Requests bool
+	AdminID   int64
+	Requests  bool
 }
 
-// Store is everything the service persists.
 type Store interface {
 	AccountStore
 	RequestStore
 }
 
-// Service answers whether an account may use the server.
 type Service struct {
 	allowlist Allowlist
 	store     Store
@@ -68,8 +50,6 @@ type Service struct {
 	requests  bool
 }
 
-// New refuses settings under which taking requests would be pointless or
-// unsafe, rather than starting a server that is more open than it looks.
 func New(o Options) (*Service, error) {
 	if o.Allowlist == nil {
 		return nil, errors.New("access: an allowlist is needed")
@@ -89,15 +69,12 @@ func New(o Options) (*Service, error) {
 	return &Service{allowlist: o.Allowlist, store: o.Store, adminID: o.AdminID, requests: o.Requests}, nil
 }
 
-// Rights are what one account may use.
 type Rights struct {
 	Allowed bool
 	AI      bool
 	Audio   bool
 }
 
-// Rights looks userID up on every call, so a decision takes effect on the next
-// request. A storage failure reads as no rights at all.
 func (s *Service) Rights(ctx context.Context, userID int64) Rights {
 	unrestricted := s.allowlist.Unrestricted()
 	if userID < 0 {
@@ -121,8 +98,6 @@ func (s *Service) Rights(ctx context.Context, userID int64) Rights {
 	return Rights{Allowed: true, AI: decided.AI, Audio: decided.Audio}
 }
 
-// configured is what the settings alone give userID. AI costs the operator
-// money, so an open server keeps it to the admin.
 func (s *Service) configured(userID int64) Rights {
 	listed := s.allowlist.IsAuthorized(userID)
 	return Rights{Allowed: listed, AI: listed && (!s.allowlist.Unrestricted() || s.isAdmin(userID)), Audio: listed}
@@ -130,27 +105,20 @@ func (s *Service) configured(userID int64) Rights {
 
 func (s *Service) isAdmin(userID int64) bool { return s.adminID != 0 && userID == s.adminID }
 
-// Allowed reports whether userID may use the server at all.
 func (s *Service) Allowed(ctx context.Context, userID int64) bool {
 	return s.Rights(ctx, userID).Allowed
 }
 
-// Unrestricted reports whether anyone may sign in, guests included.
 func (s *Service) Unrestricted() bool { return s.allowlist.Unrestricted() }
 
-// Account is one row of the admin page.
 type Account struct {
 	domain.AccountAccess
-	Admin bool
-	// Listed says the server's settings let the account in.
+	Admin  bool
 	Listed bool
 }
 
-// maxAccounts bounds the admin page of a server open to anyone.
 const maxAccounts = 200
 
-// Accounts lists every account that may use the server or was suspended, the
-// admin first.
 func (s *Service) Accounts(ctx context.Context) ([]Account, error) {
 	if s.store == nil {
 		return nil, nil
@@ -195,18 +163,14 @@ func (s *Service) Accounts(ctx context.Context) ([]Account, error) {
 	return accounts[:min(len(accounts), maxAccounts)], nil
 }
 
-// Suspend shuts userID out at once: its sessions, notifications, sign-in codes
-// and everything it gave AI assistants end with it.
 func (s *Service) Suspend(ctx context.Context, adminID, userID int64) error {
 	return s.change(ctx, adminID, userID, domain.AccessSuspend, func(a *domain.AccountAccess, now time.Time) { a.SuspendedAt = now })
 }
 
-// Restore lets a suspended account sign in again, with the rights it had.
 func (s *Service) Restore(ctx context.Context, adminID, userID int64) error {
 	return s.change(ctx, adminID, userID, domain.AccessRestore, func(a *domain.AccountAccess, _ time.Time) { a.SuspendedAt = time.Time{} })
 }
 
-// SetAI lets userID use the AI features, or stops them.
 func (s *Service) SetAI(ctx context.Context, adminID, userID int64, on bool) error {
 	action := domain.AccessAIOff
 	if on {
@@ -215,7 +179,6 @@ func (s *Service) SetAI(ctx context.Context, adminID, userID int64, on bool) err
 	return s.change(ctx, adminID, userID, action, func(a *domain.AccountAccess, _ time.Time) { a.AI = on })
 }
 
-// SetAudio lets userID play the server's audio clips, or stops them.
 func (s *Service) SetAudio(ctx context.Context, adminID, userID int64, on bool) error {
 	action := domain.AccessAudioOff
 	if on {
@@ -224,7 +187,6 @@ func (s *Service) SetAudio(ctx context.Context, adminID, userID int64, on bool) 
 	return s.change(ctx, adminID, userID, action, func(a *domain.AccountAccess, _ time.Time) { a.Audio = on })
 }
 
-// SignOut ends every session of userID. They can sign in again.
 func (s *Service) SignOut(ctx context.Context, adminID, userID int64) error {
 	if _, err := s.current(ctx, userID); err != nil {
 		return err
@@ -252,8 +214,6 @@ func (s *Service) change(ctx context.Context, adminID, userID int64, action doma
 	return nil
 }
 
-// current is what applies to userID now, as a record that can be changed and
-// stored. An account the admin never touched starts from the settings.
 func (s *Service) current(ctx context.Context, userID int64) (domain.AccountAccess, error) {
 	if s.isAdmin(userID) {
 		return domain.AccountAccess{}, ErrAdmin
@@ -275,7 +235,6 @@ func (s *Service) current(ctx context.Context, userID int64) (domain.AccountAcce
 	return domain.AccountAccess{UserID: userID, AI: configured.AI, Audio: configured.Audio}, nil
 }
 
-// Events are the admin's latest decisions, newest first.
 func (s *Service) Events(ctx context.Context, limit int) ([]domain.AccessEvent, error) {
 	if s.store == nil {
 		return nil, nil
@@ -287,8 +246,6 @@ func (s *Service) Events(ctx context.Context, limit int) ([]domain.AccessEvent, 
 	return events, nil
 }
 
-// logChange leaves the email address out: logs travel further than the
-// database does.
 func logChange(ctx context.Context, e domain.AccessEvent) {
 	slog.InfoContext(ctx, "account access changed", "action", e.Action, "admin_id", e.AdminID, "user_id", e.UserID)
 }

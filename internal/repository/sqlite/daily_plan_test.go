@@ -182,8 +182,6 @@ func TestGuestPurgeDailyPlan(t *testing.T) {
 	}
 }
 
-// The learner's extra items count for their own day only, and never touch the
-// saved limit.
 func TestAllowMoreToday(t *testing.T) {
 	const more = 5
 	now := time.Date(2026, 1, 1, 3, 0, 0, 0, time.UTC)
@@ -192,7 +190,7 @@ func TestAllowMoreToday(t *testing.T) {
 		limit    int
 		met      int
 		asks     int
-		then     int // limit saved after asking; negative keeps limit
+		then     int
 		at       time.Time
 		wantPlan study.DailyPlan
 		wantLeft int
@@ -257,8 +255,6 @@ func TestAllowMoreToday(t *testing.T) {
 	}
 }
 
-// A learner can ask again the same day, and after lowering the limit below what
-// today already brought in; each time they get the full count.
 func TestAllowMoreTodayAgain(t *testing.T) {
 	ctx := t.Context()
 	s, err := Open(ctx, ":memory:")
@@ -304,7 +300,6 @@ func TestAllowMoreTodayAgain(t *testing.T) {
 	}
 }
 
-// One budget covers every drill, and the due backlog lowers it before any new item shows.
 func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 	ctx := t.Context()
 	s, err := Open(ctx, ":memory:")
@@ -324,7 +319,7 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 		{domain.ItemKana, "あ", true},
 		{domain.ItemCloze, "s1", true},
 		{domain.ItemParticle, "s1", false},
-		{domain.ItemKana, "あ", true}, // already reserved: free
+		{domain.ItemKana, "あ", true},
 	} {
 		if ok, err := s.IntroduceItem(ctx, 1, step.kind, step.key, now); err != nil || ok != step.want {
 			t.Fatalf("IntroduceItem(%s, %s) = %v, %v, want %v", step.kind, step.key, ok, err, step.want)
@@ -335,7 +330,6 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 		t.Fatalf("IntroducedKeys(kana) = %v, %v, want {あ}", keys, err)
 	}
 
-	// A review backlog never lowers the new-item limit.
 	for i := range 200 {
 		if err := s.Upsert(ctx, study.Progress{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
 			t.Fatal(err)

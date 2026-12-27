@@ -2,7 +2,6 @@
   import { app } from '../controller.svelte';
   import type { OnyomiTally } from '../models';
 
-  // How often the learner guesses a kanji they had not studied, before and after being shown the rule.
   let { tally }: { tally: OnyomiTally } = $props();
 </script>
 

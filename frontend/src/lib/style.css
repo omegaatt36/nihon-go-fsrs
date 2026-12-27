@@ -1,10 +1,3 @@
-/* ───────── Tokens ─────────
-   Flexoki (https://stephango.com/flexoki): paper and ink, blue for the next action,
-   green for success and red for a miss. Every color is a Flexoki value. Text uses
-   its 600 or 700 shades in light mode and 300 in dark mode, so that it stays at
-   4.5:1 on every surface; Flexoki's own 400 and 600 accents do not always.
-   Dark mode is a class on <html>: Telegram's own scheme decides it inside the
-   WebView, the OS setting everywhere else (see telegram.ts). */
 :root {
   --inset-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   --inset-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
@@ -35,7 +28,6 @@
   --band-4: #24837b;
   --band-5: #1a4f8c;
 
-  /* Shared type, spacing and control geometry. Keep the same rhythm in both themes. */
   --text-caption: .8125rem;
   --text-label: .9375rem;
   --text-body: 1rem;
@@ -85,7 +77,6 @@
   color-scheme: dark;
 }
 
-/* ───────── Base ───────── */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -103,11 +94,6 @@ p + p { margin-top: var(--space-2); }
 h2 { font-size: var(--text-title); text-align: center; margin: var(--space-2) 0 var(--space-4); }
 h3 { font-size: var(--text-body); margin-bottom: var(--space-2); }
 code { background: var(--surface-2); padding: 0.1em 0.4em; border-radius: 0.3em; }
-/* Japanese text that carries furigana is at least --text-title, so its
-   half-size furigana stays at 10px or more and grows with enlarged text. A 2.2
-   line height leaves room above each line for that 1em-high annotation, so
-   lines with and without ruby stay evenly spaced. Rules that set their own
-   size or line height, such as the reading view's, keep them. */
 ruby rt { font-size: 0.5em; line-height: 1; }
 :where(:lang(ja):has(> ruby)) { font-size: max(1em, var(--text-title)); line-height: 2.2; }
 a.external { display: inline-flex; align-items: center; gap: var(--space-1); --icon-size: 1em; }
@@ -132,7 +118,6 @@ main {
 .screen > * { flex-shrink: 0; }
 .loading { margin-top: 30vh; }
 
-/* ───────── Controls ───────── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -153,7 +138,6 @@ main {
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); font-weight: 500; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
-/* One selected look for toggles, segments, chips and options. Solid accent stays for the next action. */
 .btn.on,
 .seg > label.on,
 .track-picker button[aria-pressed='true'],
@@ -188,7 +172,7 @@ input:not([type='checkbox']):not([type='radio']), select, textarea {
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
-  font-size: var(--text-body); /* 16px: below this iOS zooms the page on focus */
+  font-size: var(--text-body); /* why: at 16px iOS does not zoom the page on focus; below it, it does */
 }
 input[type='checkbox'] { width: 1.4rem; height: 1.4rem; accent-color: var(--accent); }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
@@ -233,7 +217,6 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .row-main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); }
 .row-btn > svg:last-child { --icon-size: 1rem; color: var(--ink-2); }
 
-/* ───────── Shell ───────── */
 .net-indicator { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); z-index: 50; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 .toast { position: sticky; top: calc(var(--inset-top) + 0.5rem); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius: var(--radius-control); background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); font-size: var(--text-label); }
@@ -244,7 +227,6 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .roundbar .spacer { flex: 1; }
 .roundbar .count { font-size: var(--text-caption); color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 2.5rem; text-align: right; }
 
-/* ───────── Login & home ───────── */
 .brand { font-size: var(--text-jumbo); font-weight: 800; letter-spacing: -0.02em; }
 .brand span { color: var(--accent); }
 .login { padding-top: 8vh; }
@@ -319,7 +301,6 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .links button { min-height: var(--target); border: 0; background: transparent; color: var(--ink-2); font-size: var(--text-caption); text-decoration: underline; cursor: pointer; }
 .start { margin-top: var(--space-6); }
 
-/* ───────── Practice ───────── */
 .quiz { display: flex; flex-direction: column; flex: 1; }
 .kicker { text-align: center; font-size: var(--text-caption); color: var(--ink-2); letter-spacing: 0.04em; }
 .session-step { margin: 0; text-align: center; font-size: var(--text-caption); font-weight: 700; color: var(--accent); }
@@ -432,7 +413,6 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .pos { display: inline-block; margin-right: 0.4em; padding: 0 0.45em; border-radius: 0.4em; background: var(--surface-2); color: var(--ink-2); font-size: 0.7em; font-weight: 600; vertical-align: 0.1em; }
 .opt.good .pos, .opt.bad .pos { background: transparent; color: inherit; opacity: 0.8; }
 
-/* Pitch-accent contour over the reading (pitch.ts) */
 .pitch { display: inline-block; text-align: left; }
 .pitch .contour, .pitch .reading { display: block; white-space: nowrap; }
 .pitch .contour { height: 1em; line-height: 1em; visibility: hidden; user-select: none; }
@@ -441,7 +421,6 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .pitch .mora.high::before { top: 0.12em; }
 .pitch .mora.step::after { content: ''; position: absolute; right: -1px; top: 0.12em; width: 2px; height: calc(0.5em + 2px); background: var(--accent); visibility: visible; }
 
-/* ───────── Summary, stats, review ───────── */
 .score-ring { display: grid; place-items: center; width: 9.5rem; aspect-ratio: 1; margin: var(--space-4) auto; border-radius: 50%; background: conic-gradient(var(--good) calc(var(--p) * 1%), var(--surface-2) 0); }
 .score-ring > div { display: grid; place-items: center; align-content: center; width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--bg); }
 .score-ring strong { font-size: var(--text-numeral); line-height: 1; }
@@ -457,13 +436,11 @@ summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-label); mi
 .recall small { font-size: var(--text-label); font-weight: 400; color: var(--ink-2); }
 .recall span { font-size: var(--text-caption); color: var(--ink-2); }
 .forecast { display: flex; align-items: flex-end; gap: var(--space-1); height: 9rem; margin: var(--space-2) 0; }
-/* Below --text-caption so seven date and weekday labels fit side by side on a 320px screen. */
 .forecast .day { flex: 1; display: grid; grid-template-rows: 1rem 1fr auto auto; justify-items: center; height: 100%; font-size: 0.7rem; color: var(--ink-2); }
 .forecast .n { font-weight: 700; color: var(--ink); }
 .forecast .col { display: flex; align-items: flex-end; width: 100%; padding-inline: var(--space-1); }
 .forecast .col > span { display: block; width: 100%; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--accent); }
 
-/* ───────── Browse & forms ───────── */
 .word-row { display: grid; gap: var(--space-1); width: 100%; padding: var(--space-3) var(--space-4); text-align: left; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); cursor: pointer; }
 .word-main { display: flex; align-items: baseline; gap: var(--space-2); }
 .word-main strong { font-size: var(--text-heading); }
@@ -486,7 +463,6 @@ th { font-weight: 600; color: var(--ink-2); }
 .verdict-line.good { color: var(--good); }
 .verdict-line.bad { color: var(--bad); }
 
-/* ───────── Live ───────── */
 .transcript { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .transcript p { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius); max-width: 88%; }
 .transcript small { display: block; font-size: var(--text-caption); opacity: 0.7; }
@@ -529,7 +505,6 @@ pre.attribution { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(-
 .grammar-point p, .grammar-card p { margin: var(--space-1) 0; }
 .grammar-point .pattern, .grammar-card .pattern { color: var(--ink-2); font-size: var(--text-label); }
 
-/* Handwriting: a square box with a centre cross, the drawing on a canvas, the glyph laid over it to check. */
 .write { display: grid; gap: var(--space-1); }
 .write-box { position: relative; width: min(100%, 17rem); aspect-ratio: 1; margin: 0 auto var(--space-2); border: 2px solid var(--line-strong); border-radius: var(--radius); background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat, var(--surface); overflow: hidden; }
 .write-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); touch-action: none; cursor: crosshair; }

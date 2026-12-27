@@ -16,8 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// englishLessonsJSON has a word with no meaning, which no drill can ask, and a
-// second lesson to move on to.
 const englishLessonsJSON = `{"book":"Street English","lessons":[
  {"lesson":1,"title":"In town","words":[
   {"ja":"street","kana":"striːt","zh":"街道"},
@@ -60,8 +58,6 @@ func courseTrackOf(t *testing.T, h *Handler) courseTrackView {
 	return *tracks[0].Course
 }
 
-// The pages that count a lesson's words count an English course's through the
-// lesson word drill.
 func TestEnglishCoursePagesCountLessonWords(t *testing.T) {
 	h, record, imported := newEnglishLessons(t)
 	if got := imported.Imported; got == nil || got.Entries != 9 || got.Matched != 8 || got.Own != 0 || got.Skipped != 1 {
@@ -101,8 +97,6 @@ func TestEnglishCoursePagesCountLessonWords(t *testing.T) {
 	}
 }
 
-// Words answered in the lesson word drill move the round summary, the weekly
-// figures and the milestones.
 func TestEnglishLessonWordsCountAsLearnedWords(t *testing.T) {
 	h, record, imported := newEnglishLessons(t)
 	since := time.Now().Add(-time.Minute)
@@ -132,8 +126,6 @@ func TestEnglishLessonWordsCountAsLearnedWords(t *testing.T) {
 	}
 }
 
-// A lesson check asks an English lesson's words and sentences without showing
-// one first, and passing it marks the lesson and offers the next.
 func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 	h, _, imported := newEnglishLessons(t)
 	id := strconv.FormatInt(imported.ID, 10)
@@ -178,8 +170,6 @@ func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 	}
 }
 
-// Once the current lesson's words are all met, the words step goes back to the
-// earlier lesson that still has some, as in the Japanese app.
 func TestEnglishWordsStepCatchesUp(t *testing.T) {
 	h, record, imported := newEnglishLessons(t)
 	if _, err := h.courses.SetCurrentLesson(t.Context(), 0, imported.ID, 2); err != nil {
@@ -195,8 +185,6 @@ func TestEnglishWordsStepCatchesUp(t *testing.T) {
 	}
 }
 
-// Role-play in an English course is told the lesson's words and the ones the
-// learner already met.
 func TestEnglishRolePlayKeepsToTheLessonWords(t *testing.T) {
 	h, record, imported := newEnglishLessons(t)
 	record("rain", fsrs.Learning)
@@ -212,7 +200,6 @@ func TestEnglishRolePlayKeepsToTheLessonWords(t *testing.T) {
 	}
 }
 
-// The browser opens a lesson's words in the drill the server names.
 func TestBootstrapNamesTheCourseWordDrill(t *testing.T) {
 	japanese, _ := newTestHandlerWithStore(t)
 	english, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence, domain.ItemLessonWord)

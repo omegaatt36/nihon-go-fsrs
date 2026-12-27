@@ -13,7 +13,6 @@
     return points.filter((p) => [p.Pattern, p.Title, p.Meaning, p.Connection].some((text) => text.toLowerCase().includes(q)));
   });
 
-  // A few questions of one point, each a different sentence when the pack has them.
   const practiceRound = 3;
   function practise(key: string) {
     return app.start(`/ui/quiz?kind=grammar&focus=${encodeURIComponent(key)}`, 'push', practiceRound);

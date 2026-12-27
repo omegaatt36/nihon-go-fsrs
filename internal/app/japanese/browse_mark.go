@@ -9,14 +9,11 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// markUnmark is the form value that clears a word's mark; the others ride
-// domain's own constants.
 const (
 	markUnmark    = "unmark"
 	markForgotten = "forgotten"
 )
 
-// mark updates a word mark or resets its memory state.
 func (p wordPages) mark(w http.ResponseWriter, r *http.Request, userID int64) {
 	if err := r.ParseForm(); err != nil {
 		webpart.RenderError(w, r, http.StatusBadRequest, "bad request")
@@ -64,10 +61,6 @@ func (p wordPages) mark(w http.ResponseWriter, r *http.Request, userID int64) {
 		return
 	}
 
-	// Re-load so the rendered badge and buttons show the state that actually
-	// persisted, not the state we hoped for. If the word vanished between the
-	// writes and the re-read (deleted elsewhere), answer 404 rather than
-	// rendering a ghost view.
 	view, found = p.loadItem(r, userID, key)
 	if !found {
 		webpart.RenderError(w, r, http.StatusNotFound, "not found")

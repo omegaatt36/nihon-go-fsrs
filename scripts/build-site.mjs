@@ -1,15 +1,3 @@
-// Builds the website into static files for GitHub Pages, in every language of
-// site/locales: the introduction page from site/page.html, and the user
-// documentation from docs/ (English) and docs/zh-TW/, and one page to try a round
-// of a drill from site/trial.html. No npm dependencies. It
-// fails on a string only one language has, an unknown placeholder, Markdown it
-// cannot show, a link to a missing file or anchor, and anything a page would
-// load from another host.
-//
-//   node scripts/build-site.mjs [output directory]   (default: tmp/site)
-//
-// RELEASE names the latest release, such as v0.1.18, for the version the pages
-// show. Without it they show none.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,16 +8,11 @@ const repo = 'https://github.com/omegaatt36/nihon-go-fsrs';
 const home = 'https://omegaatt36.github.io/nihon-go-fsrs/';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-// A card answered right every time under core/learning (default FSRS-6 weights,
-// 90% target, no fuzz): the day of each review and the stability it leaves, in
-// days. Day 0 already holds the ten-minute learning step.
 const reviews = [[0, 2.31], [2, 10.97], [13, 46.32], [59, 163.0], [222, 497.88]];
 const lastDay = 300;
 const decay = 0.1542;
 const factor = 0.9 ** (-1 / decay) - 1;
 const recall = (days, stability) => (1 + factor * days / stability) ** -decay;
-// The chart's box runs 0 to 100 both ways: the root of the day across, so early
-// reviews stay apart, and 100% to 88% recall down.
 const across = day => 100 * Math.sqrt(day / lastDay);
 const down = chance => 100 * (1 - chance) / 0.12;
 
@@ -59,8 +42,6 @@ const release = process.env.RELEASE ?? '';
 if (release && !/^v\d+\.\d+\.\d+$/.test(release)) throw new Error(`RELEASE is not a version: ${release}`);
 const releaseLink = text => release && ` <a href="${repo}/releases/tag/${release}"${text}</a>`;
 
-// Fills {{t.…}} from the language's strings and {{v.…}} from the page's values,
-// which may hold placeholders of their own, and notes the strings it used.
 function filler(strings, values, used) {
   const fill = text => text.replace(/\{\{(t|v)\.([\w.-]+)\}\}/g, (_, source, key) => {
     if (source === 't') used.add(key);
@@ -71,7 +52,6 @@ function filler(strings, values, used) {
   return fill;
 }
 
-// The values every page has. `path` is the page's own path, without the language.
 function shared(strings, path) {
   const here = strings.path + path;
   const up = '../'.repeat(here.split('/').length - 1) || './';
@@ -89,8 +69,6 @@ function shared(strings, path) {
   };
 }
 
-// Reads one document and resolves its links: to the page of another document,
-// to the published JSON Schema, or to GitHub for everything the site does not hold.
 function readDoc(name, strings) {
   const file = `docs/${strings.path}${name}.md`;
   const blocks = parse(read(file));
@@ -122,8 +100,6 @@ function linker(doc, all, values) {
   };
 }
 
-// Finds a screenshot a document shows and its size. They are taken at two pixels
-// per CSS pixel.
 function pictures(doc, values) {
   return url => {
     const file = posix.join(posix.dirname(doc.file), url);
@@ -136,7 +112,6 @@ function pictures(doc, values) {
 
 const copyButton = id => `<button type="button" class="copy" data-copy="${id}" data-done="{{t.run.copied}}" hidden>{{t.run.copy}}</button>`;
 
-// Renders every group of pages, each under its name.
 const grouped = (all, render) => Object.entries(groups).map(([group, names]) => render(group, names.map(name => all.find(doc => doc.name === name)))).join('\n');
 
 function menu(all, current, values, link) {
@@ -181,8 +156,6 @@ function docIndex(all, strings) {
   };
 }
 
-// The rules of the trial round in one language. Taiwan reads Mandarin in Zhuyin
-// first, everyone else in Pinyin.
 function trial(strings) {
   const rules = JSON.parse(read('site/trial.json')).map(rule => ({
     id: rule.id, from: rule.from[strings.lang], to: rule.to[strings.lang], text: rule.text[strings.lang],
@@ -197,8 +170,6 @@ function trial(strings) {
   };
 }
 
-// Every section of a language's documentation as [page title, heading, address,
-// text], for site/search.js.
 function searchIndex(all) {
   return all.flatMap(doc => {
     const sections = [];
@@ -216,7 +187,6 @@ function searchIndex(all) {
 }
 
 function build(strings) {
-  // The release's strings go unused in a build that is not told of one.
   const used = new Set(['lang', 'path', 'release.latest', 'release.docs']);
   const make = (path, template, values) => ({ path: strings.path + path, html: filler(strings, values, used)(template) });
   const all = docs.map(name => readDoc(name, strings));

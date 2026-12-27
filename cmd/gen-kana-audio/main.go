@@ -57,8 +57,6 @@ func main() {
 	blobs := map[string][]byte{}
 
 	for _, k := range kana {
-		// Synthesize from katakana. open-jtalk reads an isolated hiragana as a
-		// particle (は "wa", へ "e"), while katakana phonemizes as "ha"/"he".
 		wav := filepath.Join(tmpDir, "k.wav")
 		if err := synth(*endpoint, *speaker, k.Katakana, wav); err != nil {
 			fmt.Fprintf(os.Stderr, "%s (%s): %v\n", k.Hiragana, k.Romaji, err)
@@ -75,8 +73,6 @@ func main() {
 			os.Exit(1)
 		}
 
-		// Content-addressed like the word clips. Homophones (ぢ/じ, づ/ず) do not
-		// collapse: the engine samples, so equal phonemes yield different waveforms.
 		sum := md5.Sum(mp3)
 		name := hex.EncodeToString(sum[:]) + ".mp3"
 		blobs[name] = mp3
@@ -90,8 +86,6 @@ func main() {
 		}
 	}
 
-	// Drop clips no kana maps to anymore. Re-synthesis renames every file, so
-	// leftovers would accumulate forever without this.
 	entries, err := os.ReadDir(outDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -174,8 +168,6 @@ type voiceInfo struct {
 	} `json:"styles"`
 }
 
-// resolveVoice maps a style ID to its display name so the generated header
-// credits the voice that rendered these clips.
 func resolveVoice(endpoint string, speaker int) (string, error) {
 	resp, err := http.Get(endpoint + "/speakers")
 	if err != nil {
@@ -200,8 +192,6 @@ func resolveVoice(endpoint string, speaker int) (string, error) {
 	return "", fmt.Errorf("style id %d not found in /speakers", speaker)
 }
 
-// encode re-encodes the engine's wav to the same mp3 profile pack-anki stores
-// the word clips in, so every clip the Mini App plays decodes the same way.
 func encode(wav []byte, bitrate string) ([]byte, error) {
 	cmd := exec.Command("ffmpeg",
 		"-hide_banner", "-loglevel", "error",

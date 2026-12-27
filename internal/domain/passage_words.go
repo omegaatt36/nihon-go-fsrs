@@ -1,8 +1,5 @@
 package domain
 
-// passageWords are the words of the built-in N5 passages that StarterWords
-// leaves to a data pack. Without them an app with no pack could never call a
-// passage readable. The glosses were written for this project.
 var passageWords = []Word{
 	extra("初め", "はじめ", "[名]開始，一開始", "beginning", LevelN5),
 	extra("私", "わたし", "[代]我", "I, me", LevelN5),
@@ -161,14 +158,10 @@ var passageWords = []Word{
 	extra("ラーメン", "ラーメン", "[名]拉麵", "ramen", LevelN5),
 }
 
-// BuiltinWords returns the word list of an app without a data pack.
 func BuiltinWords() []Word {
 	return MergeVocabulary(StarterWords, passageWords)
 }
 
-// WithBuiltinWords returns a data pack's words followed by the built-in ones it
-// lacks. A passage word is also left out when the pack has it under another
-// spelling, such as 有る for ある or かばん for 鞄, so nobody learns it twice.
 func WithBuiltinWords(pack []Word) []Word {
 	out := MergeVocabulary(pack, StarterWords)
 	spelled := make(map[string]bool, len(out))

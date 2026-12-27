@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// The legacy single-set tests practice against seion only, keeping their
-// assertions valid after the newer sets joined the tables.
 const seionPool = domain.SetSeion
 
 func TestGenerateHiraganaQuestion(t *testing.T) {
@@ -156,8 +154,6 @@ func TestGenerateReverseKatakana(t *testing.T) {
 	}
 }
 
-// Yoon glyphs run three chars (きゃ), so filtering and rendering need their
-// own check for the contracted set.
 func TestGenerateYoonQuestion(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	q := quiz.Generate(domain.ModeHiragana, domain.DirectionForward, domain.SetYoon)
@@ -176,7 +172,6 @@ func TestGenerateYoonQuestion(t *testing.T) {
 	}
 }
 
-// Dakuon set includes both dakuon and handakuon rows.
 func TestGenerateDakuonQuestion(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	q := quiz.Generate(domain.ModeHiragana, domain.DirectionForward, domain.SetDakuon)
@@ -206,8 +201,6 @@ func TestGenerateAllQuestion(t *testing.T) {
 	}
 }
 
-// Loanword sounds are katakana only: hiragana questions in any direction can
-// neither ask nor offer one, and the loanword set always practises katakana.
 func TestGenerateLoanwordSoundsUseKatakana(t *testing.T) {
 	loanword := domain.Gaikoku[0].ItemKey()
 	directions := []domain.Direction{domain.DirectionForward, domain.DirectionReverse, domain.DirectionListening, domain.DirectionWriting}
@@ -250,7 +243,6 @@ func TestEligibleKeepsHiraganaFreeOfLoanwordSounds(t *testing.T) {
 	}
 }
 
-// What a mode can ask stays inside the set's curriculum, and katakana asks all of it.
 func TestEligibleStaysInsidePoolKeys(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	for _, set := range []domain.KanaSet{domain.SetSeion, domain.SetDakuon, domain.SetYoon, domain.SetGaikoku, domain.SetAll} {
@@ -271,8 +263,6 @@ func TestEligibleStaysInsidePoolKeys(t *testing.T) {
 	}
 }
 
-// A table that cannot fill four hiragana choices is refused up front, so no
-// question has to borrow a katakana-only sound or run short of options.
 func TestNewQuizRequiresFourHiraganaKana(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -294,8 +284,6 @@ func TestNewQuizRequiresFourHiraganaKana(t *testing.T) {
 	}
 }
 
-// The smallest accepted table still yields four distinct choices in every mode,
-// set and direction, widening instead of panicking when a set runs short.
 func TestGenerateSmallTableNeverRunsShort(t *testing.T) {
 	kanas := []domain.Kana{domain.All[0], domain.All[1], domain.All[2], domain.All[3], domain.Gaikoku[0], domain.Gaikoku[1]}
 	quiz := NewQuiz(kanas)
@@ -396,8 +384,6 @@ func TestGenerateNilPickerVariadicUnaffected(t *testing.T) {
 	}
 }
 
-// Statistical by design: the cap leaves one distractor plain-random, so 70%
-// sits well above unbiased draws (~10%) while still catching a lost bias.
 func TestGenerateConfusableDistractorsCoOccur(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 	pool := filterPool(domain.All, seionPool)
@@ -434,8 +420,6 @@ func TestGenerateConfusableDistractorsCoOccur(t *testing.T) {
 	}
 }
 
-// Confusability belongs to the kana pair, so reverse questions reuse the
-// forward tables unchanged.
 func TestGenerateReverseConfusableDistractorsCoOccur(t *testing.T) {
 	quiz := NewQuiz(domain.All)
 

@@ -14,7 +14,6 @@ type apiView struct {
 	Data any    `json:"data"`
 }
 
-// render writes the {view, data} envelope the frontend renders.
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -139,32 +138,24 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := struct {
-		DevMode    bool
-		AllowGuest bool
-		// CodeSignIn offers the sign-in code form, BotSignIn says the Telegram
-		// bot hands out codes, and LocalSignIn offers the one-tap local account.
-		CodeSignIn bool
-		BotSignIn  bool
-		// ExternalSignIn names the provider on its button; empty hides it.
+		DevMode        bool
+		AllowGuest     bool
+		CodeSignIn     bool
+		BotSignIn      bool
 		ExternalSignIn string
-		// JoinRequests lets a visitor ask for an account with that provider.
-		JoinRequests bool
-		LocalSignIn  bool
-		HasSession   bool
-		UserID       string
-		AdminEnabled bool
-		LiveEnabled  bool
-		// SpeakEnabled shows pronunciation scoring, which spends Gemini credit.
-		SpeakEnabled bool
-		// ClipsEnabled is false for an account that hears browser speech instead
-		// of the server's audio clips.
-		ClipsEnabled bool
-		Labels       map[string]any
-		Kana         json.RawMessage
-		Preferences  *learnerPreferencesView
-		Language     studyLanguageView
-		// Drills are the drills this server offers, in listing order.
-		Drills []offeredDrillView
+		JoinRequests   bool
+		LocalSignIn    bool
+		HasSession     bool
+		UserID         string
+		AdminEnabled   bool
+		LiveEnabled    bool
+		SpeakEnabled   bool
+		ClipsEnabled   bool
+		Labels         map[string]any
+		Kana           json.RawMessage
+		Preferences    *learnerPreferencesView
+		Language       studyLanguageView
+		Drills         []offeredDrillView
 	}{DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.otp != nil, BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: h.labels(), Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language), Drills: h.drillViews}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the bootstrap data", "error", err)
@@ -172,9 +163,6 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// studyLanguageView tells the web app what the deployment teaches: the
-// target language for lang attributes, the voice for speech and the reading
-// aid it shows.
 type studyLanguageView struct {
 	Target           string
 	LearnerLanguages []string

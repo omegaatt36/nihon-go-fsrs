@@ -2,9 +2,6 @@ package main
 
 import "github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 
-// irregularPast asks for the past tense of common irregular verbs. The wrong
-// options are the forms beginners mix it up with. The English app brings this
-// drill itself, so nothing about it is in the shared web package.
 var irregularPast = practice.ChoiceDrill{
 	Kind:    "irregular_past",
 	Title:   "不規則動詞過去式",

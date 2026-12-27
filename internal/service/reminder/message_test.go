@@ -14,7 +14,6 @@ import (
 
 func TestReminderMessage(t *testing.T) {
 	en := texts[domain.LocaleEN]
-	// 2026-08-26 is a Wednesday and 2026-08-30 a Sunday.
 	wednesday := time.Date(2026, 8, 26, 9, 0, 0, 0, time.UTC)
 	sunday := time.Date(2026, 8, 30, 9, 0, 0, 0, time.UTC)
 	line := fmt.Sprintf(en.Reminder[wednesday.YearDay()%len(en.Reminder)], 3)
@@ -147,7 +146,6 @@ func TestRunOnceAddsTheWeek(t *testing.T) {
 	}
 }
 
-// streakSpy records the time the week was asked for.
 type streakSpy struct{ now time.Time }
 
 func (s *streakSpy) WeekStreak(_ context.Context, _ int64, now time.Time) (domain.WeekStreak, error) {
@@ -155,8 +153,6 @@ func (s *streakSpy) WeekStreak(_ context.Context, _ int64, now time.Time) (domai
 	return domain.WeekStreak{}, nil
 }
 
-// Practice days are kept on the learner's calendar, so the week is too: Monday
-// morning in Tokyo is still Sunday where this server runs.
 func TestRunOnceCountsTheLearnersWeek(t *testing.T) {
 	now := time.Date(2026, 8, 30, 23, 0, 0, 0, time.UTC)
 	streak := &streakSpy{}

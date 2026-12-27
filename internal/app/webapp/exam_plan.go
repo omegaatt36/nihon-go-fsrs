@@ -25,7 +25,6 @@ type examPlanView struct {
 	Error        string
 }
 
-// examPlan estimates a workload; it does not predict future FSRS intervals.
 func examPlan(total, learned, days, minutes int) examPlanView {
 	if learned > total {
 		learned = total
@@ -34,7 +33,6 @@ func examPlan(total, learned, days, minutes int) examPlanView {
 	reserve := (days + 4) / 5
 	studyDays := max(days-reserve, 1)
 	needed := (remaining + studyDays - 1) / studyDays
-	// Estimate every remaining word as one minute of study and two 30-second reviews.
 	capacity := studyDays * minutes / 2
 	return examPlanView{Calculated: true, Total: total, Learned: learned, Remaining: remaining, Days: days, StudyDays: studyDays, NeededPerDay: needed, Capacity: capacity, Fits: remaining <= capacity}
 }

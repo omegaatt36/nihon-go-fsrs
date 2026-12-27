@@ -64,7 +64,6 @@ func TestLiveGateGlobalActiveLimitAndSessionExpiry(t *testing.T) {
 func TestLiveGateHourlyQuotaAndExpiry(t *testing.T) {
 	g := &liveGate{}
 	now := time.Now()
-	// Simulate short, expired sessions without advancing the issuance window.
 	for i := range liveIssuanceLimit {
 		id := int64(i + 1)
 		if retry := g.reserve(id, now); retry != 0 {

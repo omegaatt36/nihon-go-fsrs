@@ -10,8 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// Non-dev mode with a real botToken exercises the initData-HMAC arm the way
-// a real request would. The empty allowlist is fine: every case exits first.
 func newAuthTestHandler(t *testing.T, guestEnabled bool, botToken string) *Handler {
 	t.Helper()
 	quiz := practice.NewQuiz(domain.All)
@@ -31,7 +29,6 @@ func newAuthTestHandler(t *testing.T, guestEnabled bool, botToken string) *Handl
 	return h
 }
 
-// Seven-day guest session TTL, emitted as the cookie's Max-Age in seconds.
 const maxAgeGuestSession = 7 * 24 * 60 * 60
 
 func TestHandleAuthGuest(t *testing.T) {
@@ -110,9 +107,6 @@ func TestHandleAuthGuest(t *testing.T) {
 	})
 
 	t.Run("init_data takes precedence", func(t *testing.T) {
-		// A non-empty botToken so the initData-HMAC arm is actually entered
-		// the way a real request would (the empty-botToken edge is not the
-		// arm this asserts precedence over).
 		h := newAuthTestHandler(t, true, "nonempty-bot-token")
 
 		rec := httptest.NewRecorder()
@@ -137,7 +131,6 @@ func TestHandleAuthGuest(t *testing.T) {
 	})
 }
 
-// Guest sessions are free to mint, so one client may only open a handful per window.
 func TestGuestMintIsRateLimitedPerClient(t *testing.T) {
 	h := newAuthTestHandler(t, true, "")
 

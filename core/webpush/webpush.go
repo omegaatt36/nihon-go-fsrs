@@ -1,6 +1,3 @@
-// Package webpush sends encrypted notifications to browsers through the push
-// service each browser names: message encryption by RFC 8291, server
-// identification (VAPID) by RFC 8292.
 package webpush
 
 import (
@@ -27,32 +24,21 @@ import (
 )
 
 const (
-	saltSize   = 16
-	authSize   = 16
-	recordSize = 4096
-	// maxPayload is what fits in the one record a push message may have, after
-	// its header, padding delimiter and authentication tag.
-	maxPayload = recordSize - saltSize - 4 - 1 - 65 - 1 - 16
-	// tokenLifetime stays under the 24 hours push services accept.
+	saltSize      = 16
+	authSize      = 16
+	recordSize    = 4096
+	maxPayload    = recordSize - saltSize - 4 - 1 - 65 - 1 - 16
 	tokenLifetime = 12 * time.Hour
 )
 
-// ErrGone means the browser dropped the subscription: the app was removed or
-// notifications were turned off. It will never work again.
 var ErrGone = errors.New("webpush: subscription is gone")
 
-// Subscription is where one browser receives notifications, as its
-// PushSubscription describes itself.
 type Subscription struct {
-	// Endpoint is an address at the browser maker's push service.
 	Endpoint string
-	// P256dh is the browser's public key, an uncompressed P-256 point.
-	P256dh []byte
-	// Auth is the secret shared with the browser.
-	Auth []byte
+	P256dh   []byte
+	Auth     []byte
 }
 
-// Validate checks a subscription that came from a browser.
 func (s Subscription) Validate() error {
 	u, err := url.Parse(s.Endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
@@ -67,8 +53,6 @@ func (s Subscription) Validate() error {
 	return nil
 }
 
-// NewKey makes the private key that identifies a server to push services.
-// Browsers tie each subscription to it, so a server must keep the one it has.
 func NewKey() ([]byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -77,7 +61,6 @@ func NewKey() ([]byte, error) {
 	return key.Bytes()
 }
 
-// Sender sends notifications as one server.
 type Sender struct {
 	key       *ecdsa.PrivateKey
 	publicKey string
@@ -86,9 +69,6 @@ type Sender struct {
 	now       func() time.Time
 }
 
-// New returns a sender for the server that key identifies. subject is an https
-// or mailto URL where a push service can reach whoever runs it. client makes
-// requests to addresses that browsers chose, so it should refuse private ones.
 func New(key []byte, subject string, client *http.Client) (*Sender, error) {
 	private, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), key)
 	if err != nil {
@@ -101,11 +81,8 @@ func New(key []byte, subject string, client *http.Client) (*Sender, error) {
 	return &Sender{key: private, publicKey: base64.RawURLEncoding.EncodeToString(public), subject: subject, client: client, now: time.Now}, nil
 }
 
-// PublicKey is what a browser needs as applicationServerKey to subscribe.
 func (s *Sender) PublicKey() string { return s.publicKey }
 
-// Send delivers payload to one browser. The push service keeps it for up to ttl
-// while the device is offline. It returns ErrGone for a subscription to forget.
 func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte, ttl time.Duration) error {
 	ephemeral, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
@@ -146,8 +123,6 @@ func (s *Sender) Send(ctx context.Context, sub Subscription, payload []byte, ttl
 	return nil
 }
 
-// redact drops the address from err: whoever knows an endpoint can address the
-// device, so it stays out of logs.
 func redact(err error) error {
 	if urlErr, ok := errors.AsType[*url.Error](err); ok {
 		return urlErr.Err
@@ -155,7 +130,6 @@ func redact(err error) error {
 	return err
 }
 
-// encrypt seals payload for sub in the single aes128gcm record RFC 8291 allows.
 func encrypt(sub Subscription, payload []byte, ephemeral *ecdh.PrivateKey, salt []byte) ([]byte, error) {
 	if len(payload) > maxPayload {
 		return nil, fmt.Errorf("webpush: payload has %d bytes, limit is %d", len(payload), maxPayload)
@@ -194,11 +168,9 @@ func encrypt(sub Subscription, payload []byte, ephemeral *ecdh.PrivateKey, salt 
 	message = binary.BigEndian.AppendUint32(message, recordSize)
 	message = append(message, byte(len(serverKey)))
 	message = append(message, serverKey...)
-	// 0x02 marks the last record and ends the padding, of which there is none.
 	return gcm.Seal(message, nonce, append(append([]byte(nil), payload...), 0x02), nil), nil
 }
 
-// authorize signs a VAPID token for the push service behind endpoint.
 func (s *Sender) authorize(endpoint string) (string, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil {

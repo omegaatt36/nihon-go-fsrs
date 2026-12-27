@@ -33,7 +33,6 @@
     return label || (account ? nameOf(account) : app.t('admin.access.account', { id }));
   };
 
-  /** Shows the switch as the server last said until the server confirms the change. */
   function toggle(event: Event & { currentTarget: HTMLInputElement }, account: AdminAccount, right: 'ai' | 'audio'): void {
     const on = event.currentTarget.checked;
     event.currentTarget.checked = right === 'ai' ? account.AI : account.Audio;

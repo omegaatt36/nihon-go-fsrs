@@ -1,5 +1,3 @@
-// Command gen-site-trial writes the questions of the website's trial round from
-// the rules and kanji of the on'yomi drill, so the two never disagree.
 package main
 
 import (
@@ -11,8 +9,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// trialRules are the rules the round teaches: the two that need no Taiwanese
-// and hold almost always.
 var trialRules = []string{"n", "ng"}
 
 type text struct {
@@ -29,11 +25,10 @@ type rule struct {
 }
 
 type kanji struct {
-	Char        string `json:"char"`
-	Traditional string `json:"traditional,omitempty"`
-	Zhuyin      string `json:"zhuyin"`
-	Pinyin      string `json:"pinyin"`
-	// Options holds the right reading first.
+	Char        string   `json:"char"`
+	Traditional string   `json:"traditional,omitempty"`
+	Zhuyin      string   `json:"zhuyin"`
+	Pinyin      string   `json:"pinyin"`
 	Options     []string `json:"options"`
 	Word        string   `json:"word"`
 	WordReading string   `json:"wordReading"`
@@ -78,7 +73,6 @@ func generate() ([]byte, error) {
 func trialRule(r domain.OnyomiRule) rule {
 	out := rule{ID: r.ID, From: text{r.FromEN, r.From}, To: text{r.ToEN, r.To}, Text: text{r.TextEN, r.Text}}
 	for _, k := range r.Kanji() {
-		// The round has no place to explain an exception.
 		if !r.Follows(k) {
 			continue
 		}

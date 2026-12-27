@@ -18,48 +18,29 @@ import (
 )
 
 const (
-	// clientMetadataLimit bounds a client metadata document; real ones are a
-	// few hundred bytes.
 	clientMetadataLimit = 64 << 10
-	// clientCacheTTL is how long a fetched document is trusted, so a burst of
-	// sign-ins does not refetch it every time.
-	clientCacheTTL = 10 * time.Minute
-	// clientStaleTTL is how long a cached document still stands in when a
-	// refetch fails, so a short outage at the app's host does not break
-	// token refreshes.
-	clientStaleTTL  = 24 * time.Hour
-	clientCacheSize = 256
+	clientCacheTTL      = 10 * time.Minute
+	clientStaleTTL      = 24 * time.Hour
+	clientCacheSize     = 256
 )
 
 var (
-	// errClientNotAllowed means the client ID's host is not on the
-	// deployment's list of apps that may sign in.
 	errClientNotAllowed = errors.New("oauth client host is not allowed")
-	// errClientInvalid means the client ID or its metadata document is
-	// unusable.
-	errClientInvalid = errors.New("invalid oauth client")
+	errClientInvalid    = errors.New("invalid oauth client")
 )
 
-// DefaultOAuthClientHosts are the hosts whose apps may sign in when the
-// deployment names none: Claude (claude.ai, Claude Code) and ChatGPT.
 var DefaultOAuthClientHosts = []string{"claude.ai", "chatgpt.com", "openai.com"}
 
-// oauthClient is an app as its client metadata document describes it.
 type oauthClient struct {
 	ID           string
 	Name         string
 	Host         string
 	RedirectURIs []string
-	// AuthMethods are the token endpoint authentication methods the client
-	// may use here: the ones it declared that this server also accepts.
-	AuthMethods []string
-	// Keys are where a private_key_jwt client's signing keys are.
-	Keys clientKeySet
+	AuthMethods  []string
+	Keys         clientKeySet
 }
 
-// allowsRedirect reports whether uri is one of the client's redirect URIs.
-// A loopback URI matches on any port, as native apps pick a free one at sign
-// in (RFC 8252, section 7.3).
+// why: RFC 8252 7.3 — native apps pick a free loopback port at sign-in, so loopback redirects match on any port
 func (c oauthClient) allowsRedirect(uri string) bool {
 	for _, registered := range c.RedirectURIs {
 		if uri == registered || sameLoopbackRedirect(uri, registered) {
@@ -78,7 +59,6 @@ func sameLoopbackRedirect(a, b string) bool {
 	return ua.Hostname() == ub.Hostname() && ua.EscapedPath() == ub.EscapedPath() && ua.RawQuery == ub.RawQuery
 }
 
-// secureOrLoopback reports whether u is HTTPS, or plain HTTP to this machine.
 func secureOrLoopback(u *url.URL) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && isLoopbackHost(u.Hostname())
 }
@@ -91,9 +71,6 @@ func isLoopbackHost(host string) bool {
 	return err == nil && addr.IsLoopback()
 }
 
-// clientResolver turns a client ID, the URL of a client metadata document,
-// into the app it describes. Only hosts on the deployment's list are
-// fetched, so a stranger cannot put a look-alike app on the consent page.
 type clientResolver struct {
 	hosts   map[string]bool
 	anyHost bool
@@ -109,7 +86,6 @@ type cachedClient struct {
 	expiresAt time.Time
 }
 
-// newClientResolver allows the given hosts; "*" allows any public host.
 func newClientResolver(hosts []string, fetch func(ctx context.Context, rawURL string) ([]byte, error)) *clientResolver {
 	r := &clientResolver{hosts: map[string]bool{}, fetch: fetch, cache: map[string]cachedClient{}, keyCache: map[string]cachedKeys{}}
 	for _, h := range hosts {
@@ -161,10 +137,6 @@ func (r *clientResolver) resolve(ctx context.Context, clientID string, now time.
 	return client, nil
 }
 
-// parseClientMetadata checks a client ID metadata document: it must name
-// itself, offer a client authentication method this server accepts, and
-// list redirect URIs that are HTTPS or loopback. A client that may use
-// private_key_jwt must say where its keys are.
 func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error) {
 	var doc struct {
 		ClientID                 string          `json:"client_id"`
@@ -208,10 +180,6 @@ func parseClientMetadata(clientID, host string, body []byte) (oauthClient, error
 	}, nil
 }
 
-// fetchClientMetadata downloads a client metadata document or a client's
-// JSON Web Key Set. It follows no
-// redirects and connects only to public addresses, so a client ID cannot
-// make the server reach into its own network.
 func fetchClientMetadata(ctx context.Context, rawURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {

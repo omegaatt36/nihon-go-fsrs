@@ -30,7 +30,6 @@ func decode(t *testing.T, value string) []byte {
 	return raw
 }
 
-// The worked example in RFC 8291, section 5.
 func TestEncryptMatchesTheStandardsExample(t *testing.T) {
 	ephemeral, err := ecdh.P256().NewPrivateKey(decode(t, "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"))
 	if err != nil {
@@ -50,7 +49,6 @@ func TestEncryptMatchesTheStandardsExample(t *testing.T) {
 	}
 }
 
-// browser is a subscriber that can read what it is sent.
 type browser struct {
 	key  *ecdh.PrivateKey
 	auth []byte

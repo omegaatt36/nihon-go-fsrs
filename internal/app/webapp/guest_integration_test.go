@@ -23,8 +23,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// devMode=false so requireAuth's real cookie arms fire. Returns the store so
-// tests can verify rows persisted under a specific userID.
 func newGuestTestHandlerWithDB(t *testing.T, guestEnabled bool) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
@@ -51,8 +49,6 @@ func newGuestTestHandlerWithDB(t *testing.T, guestEnabled bool) (*Handler, *sqli
 	return h, store
 }
 
-// A real botToken exercises the initData-HMAC arm; an admitting allowlist lets
-// the Telegram arm reach cookie issuance instead of bouncing at the gate.
 func newTelegramTestHandlerWithDB(t *testing.T, botToken string, allowlist *Allowlist) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
@@ -75,8 +71,6 @@ func newTelegramTestHandlerWithDB(t *testing.T, botToken string, allowlist *Allo
 	return h, store
 }
 
-// Signs init_data exactly the way ValidateTelegramInitData verifies it, so
-// this fixture tracks any change to that algorithm.
 func makeInitData(t *testing.T, botToken string, userID int64, username string, authDate time.Time) string {
 	t.Helper()
 	userJSON, err := json.Marshal(map[string]any{
@@ -117,8 +111,6 @@ func makeInitData(t *testing.T, botToken string, userID int64, username string, 
 	return values.Encode()
 }
 
-// One guest cookie must carry mint, protected access, a progress row persisted
-// under the negative userID, and visible stats, through existing code paths.
 func TestGuestRoundTripPersistsProgressUnderNegativeUserID(t *testing.T) {
 	h, store := newGuestTestHandlerWithDB(t, true)
 
@@ -197,7 +189,6 @@ func TestGuestRoundTripPersistsProgressUnderNegativeUserID(t *testing.T) {
 	if statsRec.Code != http.StatusOK {
 		t.Fatalf("handleStats status = %d, want 200 (guest cookie reaches /ui/stats), body: %s", statsRec.Code, statsRec.Body.String())
 	}
-	// A just-answered item has full recall, so it counts in the top band.
 	stats := decodeEnvelope[statsView](t, statsRec).Data
 	i := slices.IndexFunc(stats.Sections, func(s statsSectionView) bool { return s.Title == "五十音" })
 	if i < 0 || stats.Sections[i].Bands[len(stats.Sections[i].Bands)-1].Count == 0 {
@@ -205,8 +196,6 @@ func TestGuestRoundTripPersistsProgressUnderNegativeUserID(t *testing.T) {
 	}
 }
 
-// A valid signed init_data must take the Telegram arm and mint a strictly
-// positive userID session, the mirror proof of the guest round-trip above.
 func TestTelegramAuthRoundTripPersistsPositiveUserID(t *testing.T) {
 	const botToken = "test-bot-token"
 	const telegramUserID int64 = 12345

@@ -23,7 +23,6 @@
     const index = next.queue[0];
     if (index === undefined) return;
     select(index);
-    // Release the previous take before playing, even for identical adjacent lines.
     await tick();
     if (!disposed && round?.queue[0] === index) app.play(sentenceAudio[index] ?? '', sentences[index].map(s => s.Text).join(''));
   }
@@ -65,7 +64,6 @@
   }
 
   let selected = $state(0);
-  /** Sentences shown at once, so the tools below a long text stay within reach. */
   const PAGE = 20;
   const pages = $derived(Math.ceil(sentences.length / PAGE));
   const page = $derived(Math.floor(selected / PAGE));
@@ -100,7 +98,6 @@
   let lookingUp = $state<number | null>(null);
   let wordsError = $state('');
   let marking = $state(false);
-  // The server's count, until the learner changes it here.
   let changed = $state<KnownWords | null>(null);
   const passage = $derived(changed ?? vocabulary);
   const queued = $derived(passage?.Next?.length ?? 0);
@@ -156,11 +153,9 @@
     finally { if (!disposed) lookingUp = null; }
   }
 
-  /** Asks for a word to come before the other new words, or takes that back. */
   async function learnNext(word: ReadingWord): Promise<void> {
     if (marking) return;
     marking = true;
-    // Only the words above the text have a count; say what went wrong beside them.
     const inFrequent = !!word.Count;
     if (inFrequent) passageError = ''; else wordsError = '';
     const index = selected;
@@ -169,7 +164,6 @@
       const response = await api('/ui/browse/item/mark', new URLSearchParams({ key: `${word.Kanji}\t${word.Kana}`, mark: add ? 'next' : 'unmark' }));
       if (disposed) return;
       if (response.view !== 'browse_item') throw new Error('unexpected mark response');
-      // The word can stand in several of the sentences looked up so far.
       for (const same of [...frequent, ...Object.values(words).flat()]) {
         if (same.Kanji === word.Kanji && same.Kana === word.Kana) same.State = add ? 'next' : 'new';
       }
@@ -186,7 +180,6 @@
     finally { if (!disposed) marking = false; }
   }
 
-  /** Asks for the new words of the text, or its frequent ones, to come before the other new words, or takes all of them back. */
   async function learnPassage(add: boolean, which: 'all' | 'frequent' = 'all'): Promise<void> {
     if (marking) return;
     marking = true;

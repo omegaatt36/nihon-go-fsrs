@@ -6,8 +6,6 @@
   import type { MessageKey } from '../i18n';
   import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
 
-  // quiet leaves the main button to another action on the screen, such as an unfinished round;
-  // open tells the screen whether a step is left, so it can take the main button back once none is.
   let { day, track, due, beginner, quiet = false, open = $bindable(false) }: { day: NonNullable<HomeData['Day']>; track: Track | undefined | null; due: number; beginner: boolean; quiet?: boolean; open?: boolean } = $props();
 
   const goal = 5;
@@ -34,10 +32,8 @@
     return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
   }
 
-  // drill marks a step a short session can take: a round of questions rather than a page of its own.
   type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; countText?: string; run: () => unknown; drill?: Omit<StepCandidate, 'name'> };
 
-  // A textbook focus turns the day into the current lesson's path.
   const course = $derived(track?.Course?.Today?.length ? track.Course : undefined);
 
   function lessonStep(c: CourseTrack, step: LessonStep): Step {
@@ -62,15 +58,12 @@
     };
   }
 
-  // Another volume's lesson names its volume; this volume's needs only its number.
   function catchUpDetail(c: CourseTrack, back: CatchUp): string {
     return back.Course !== c.ID && back.Volume > 0
       ? app.t('home.day.lesson.catchUpVolumeDetail', { volume: back.Volume, lesson: back.Lesson, count: back.Unmet })
       : app.t('home.day.lesson.catchUpDetail', { lesson: back.Lesson, count: back.Unmet });
   }
 
-  // Review opens a lesson day, so old cards are kept before new ones come in;
-  // cards that come due during the day reopen it.
   function reviewStep(): Step {
     const detail = !due ? 'home.day.reviewClear' : due >= REVIEW_BACKLOG ? 'home.day.reviewBacklog' : 'home.day.reviewLeft';
     return {
@@ -91,8 +84,6 @@
         count: day.Drills, goal, run: practice,
         drill: { href: practiceHref(), left: practiceLeft, review: due > 0 },
       }];
-    // Past the day's goal, due sentences still wait in the reading list, so the
-    // finished step stays open while any are due.
     if (recording && (day.Article || day.Shadowed >= 3)) list.push({
       name: app.t('home.day.shadow'), detail: shadowDetail(),
       count: day.Shadowed, goal: 3, more: day.ShadowDue > 0,
@@ -108,7 +99,6 @@
   const done = $derived(steps.filter(s => s.count >= s.goal).length);
   const next = $derived(steps.find(s => s.count < s.goal));
   $effect(() => { open = !!next; });
-  // The open drill steps, from the next one on, become one short session; pages such as shadowing stay steps of their own.
   let minutes = $state<typeof sessionMinutes[number]>();
   const session = $derived.by(() => {
     if (!next?.drill) return [];
@@ -201,7 +191,6 @@
   .complete { background: var(--good-soft); color: var(--good); }
   .count { font-size: var(--text-label); font-variant-numeric: tabular-nums; }
   .bar { grid-column: 2 / -1; }
-  /* With enlarged text the count column would squeeze step names to a few letters a line. */
   @container (max-width: 15rem) {
     .step { grid-template-columns: auto minmax(0, 1fr); }
     .count { grid-column: 2; }

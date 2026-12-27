@@ -16,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// catalogHost adds what the drills read while they are built.
 type catalogHost struct {
 	webpart.Host
 	catalog *domain.Catalog
@@ -24,7 +23,6 @@ type catalogHost struct {
 
 func (h catalogHost) Catalog() *domain.Catalog { return h.catalog }
 
-// stubHost is a web app that keeps what a page renders.
 type stubHost struct {
 	webpart.Host
 	view string
@@ -107,7 +105,6 @@ func TestMockExamRoundTrip(t *testing.T) {
 		t.Fatalf("all right: %+v", got)
 	}
 
-	// Blank the first answer and drop the last, as a page that ran out of time might.
 	partial := slices.Clone(right[:len(right)-1])
 	partial[0] = ""
 	got := grade(partial)

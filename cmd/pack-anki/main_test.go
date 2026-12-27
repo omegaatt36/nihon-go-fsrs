@@ -8,10 +8,8 @@ import (
 
 func TestSplitKanjiVariants(t *testing.T) {
 	tests := []struct {
-		name string
-		raw  string
-		// kana is the reading; only the nakaten branch consults it, so it
-		// stays empty where it cannot affect the outcome.
+		name      string
+		raw       string
 		kana      string
 		wantKanji string
 		wantAlts  []string
@@ -83,8 +81,6 @@ func TestSplitKanjiVariants(t *testing.T) {
 			wantAlts:  nil,
 		},
 		{
-			// The nakaten separates parts of one katakana compound, not two
-			// spellings; the run-together reading tells the cases apart.
 			name:      "nakaten inside a katakana compound is not a variant list",
 			raw:       "テープ・レコーダー",
 			kana:      "テープレコーダー",
@@ -99,8 +95,6 @@ func TestSplitKanjiVariants(t *testing.T) {
 			wantAlts:  nil,
 		},
 		{
-			// Same delimiter, but the reading names only the first form, so
-			// these really are alternatives.
 			name:      "nakaten variants keep their split when the reading names one form",
 			raw:       "会う・逢う・遭う",
 			kana:      "あう",
@@ -122,7 +116,6 @@ func TestSplitKanjiVariants(t *testing.T) {
 	}
 }
 
-// internal/domain's word-table invariants rely on this no-residue behavior.
 func TestSplitKanjiVariantsNoResidualMarkup(t *testing.T) {
 	raws := []string{
 		"-方", "-界", "-箇月", "(-)なさる", "けれど(も)", "じゃ(あ)",
@@ -226,8 +219,6 @@ func TestTruncateEnglish(t *testing.T) {
 		t.Errorf("truncateEnglish(short) = %q, want unchanged %q", got, short)
 	}
 
-	// Built so the '.' lands well before the cutoff, forcing a
-	// sentence-boundary truncation.
 	sentence := "This is a short first sentence."
 	filler := strings.Repeat("x", 220)
 	long := sentence + " " + filler
@@ -238,11 +229,10 @@ func TestTruncateEnglish(t *testing.T) {
 	if !strings.HasSuffix(got, "…") {
 		t.Fatalf("truncateEnglish result %q should end with an ellipsis", got)
 	}
-	if len([]rune(got)) > maxEnglishLen+1 { // +1 for the appended ellipsis rune
+	if len([]rune(got)) > maxEnglishLen+1 {
 		t.Fatalf("truncateEnglish result is %d runes, want <= %d", len([]rune(got)), maxEnglishLen+1)
 	}
 
-	// No period anywhere falls back to a hard cut plus ellipsis.
 	noPeriod := strings.Repeat("y", 500)
 	got = truncateEnglish(noPeriod)
 	if len([]rune(got)) != maxEnglishLen+1 {
@@ -270,7 +260,6 @@ func TestDedupCrossDeckSameGloss(t *testing.T) {
 	}
 }
 
-// Polysemous case: both glosses survive, merged with the kept N5 side first.
 func TestDedupCrossDeckDivergentGloss(t *testing.T) {
 	words := []word{
 		{Kanji: "上げる・挙げる", Kana: "あげる", Romaji: "ageru", Simple: "to rise", Level: "N4"},
@@ -296,7 +285,7 @@ func TestDedupCrossDeckFieldFallback(t *testing.T) {
 			English: "fire, flame", ExampleJP: "火が強い。", ExampleEN: "The fire is strong.",
 			Audio: "deadbeef.mp3", Level: "N4",
 		},
-		{Kanji: "火", Kana: "ひ", Romaji: "hi", Simple: "fire", Level: "N5"}, // N5 side thin on purpose
+		{Kanji: "火", Kana: "ひ", Romaji: "hi", Simple: "fire", Level: "N5"},
 	}
 	got := dedupCrossDeck(words)
 	if len(got) != 1 {
@@ -320,8 +309,6 @@ func TestDedupCrossDeckFieldFallback(t *testing.T) {
 	}
 }
 
-// TestDedupCrossDeckNoDuplicates asserts unique (Kanji, Kana) pairs pass
-// through untouched, in first-seen order.
 func TestDedupCrossDeckNoDuplicates(t *testing.T) {
 	words := []word{
 		{Kanji: "水", Kana: "みず", Level: "N5"},
@@ -339,8 +326,6 @@ func TestDedupCrossDeckNoDuplicates(t *testing.T) {
 	}
 }
 
-// Guards against inert corrections: a key that stops matching silently stops
-// applying, and 歩く would go back to conjugating as ありいて.
 func TestCorrectKana(t *testing.T) {
 	for key, want := range kanaCorrections {
 		kanji, kana, ok := strings.Cut(key, "\t")
@@ -359,8 +344,6 @@ func TestCorrectKana(t *testing.T) {
 	}
 }
 
-// Repairs readings the decks mechanically transliterated into hiragana, which
-// turned kanji→reading into a transcription drill.
 func TestCorrectLoanwordKana(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -375,8 +358,6 @@ func TestCorrectLoanwordKana(t *testing.T) {
 		{"hiragana headword is untouched", "おいしい", "おいしい", "おいしい"},
 		{"mixed script headword is untouched", "消しゴム", "けしごむ", "けしごむ"},
 		{
-			// Not a transliteration of its own headword, so repairing it is
-			// not this function's job.
 			name:  "katakana headword with an unrelated reading is untouched",
 			kanji: "テープ", kana: "テープレコーダー", want: "テープレコーダー",
 		},
@@ -391,8 +372,6 @@ func TestCorrectLoanwordKana(t *testing.T) {
 	}
 }
 
-// U+301C WAVE DASH once missed the tilde set, shipping bound suffixes as a
-// dash to read. All three tilde spellings must strip.
 func TestStripTildeWaveDash(t *testing.T) {
 	for _, raw := range []string{"〜さん", "～さん", "~さん"} {
 		if got := stripTilde(raw); got != "さん" {
@@ -401,8 +380,6 @@ func TestStripTildeWaveDash(t *testing.T) {
 	}
 }
 
-// The N5 deck names its pronunciation column 发音 while other levels use 発音.
-// Aliasing only the Japanese form once silently dropped every N5 clip.
 func TestParseNotePronunciationAliases(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -420,8 +397,6 @@ func TestParseNotePronunciationAliases(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Pronunciation empty and the clip in the trailing column: the
-			// exact shape N5 notes have.
 			vals := make([]string, len(tt.fields))
 			vals[0] = "会う"
 			vals[1] = "あう"

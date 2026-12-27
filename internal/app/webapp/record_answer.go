@@ -10,12 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// recordAnswer persists an answer the caller graded against a catalog item, so
-// a forged key never reaches the progress table.
-//
-// An in-round retry (retry=1) is graded but never written: the item was missed
-// moments ago, and answering it again within a minute would end its relearning
-// step early and graduate it straight back to review.
+// why: an in-round retry (retry=1) is graded but never written; writing it would end the relearning step early and graduate the item straight back to review
 func (h *Handler) recordAnswer(w http.ResponseWriter, r *http.Request, userID int64, kind study.ItemKind, direction, key string, correct bool, mode study.InputMode) bool {
 	if r.PostFormValue("retry") == "1" {
 		return true
@@ -37,9 +32,6 @@ func (h *Handler) recordAnswer(w http.ResponseWriter, r *http.Request, userID in
 	return true
 }
 
-// noteMistake keeps a wrong first answer for the mistake coach. An in-round
-// retry or an answer without a request ID is not kept, and a failure only
-// logs, since the answer itself is already saved.
 func (h *Handler) noteMistake(r *http.Request, userID int64, kind study.ItemKind, direction, key, expected string) {
 	requestID := r.PostFormValue("request_id")
 	if h.mistakes == nil || requestID == "" || r.PostFormValue("retry") == "1" || expected == "" {

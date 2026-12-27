@@ -14,72 +14,55 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// onyomiParts is the on'yomi drill and the page that lists its rules.
 type onyomiParts struct {
 	webpart.Host
 	guesses domain.OnyomiGuessStore
 }
 
-// OnyomiQuizView asks for the on'yomi of a kanji the learner has not studied.
 type OnyomiQuizView struct {
-	Direction string
-	// ItemKey is the rule the question tests, which the page does not name.
-	ItemKey  string
-	Prompt   string
-	Answer   string
-	Options  []string
-	Onyomi   onyomiPrompt
-	NextHref string
-	// FromDueQueue — see KanaQuizView.FromDueQueue.
+	Direction    string
+	ItemKey      string
+	Prompt       string
+	Answer       string
+	Options      []string
+	Onyomi       onyomiPrompt
+	NextHref     string
 	FromDueQueue bool
 }
 
-// onyomiPrompt is what a learner who reads Chinese knows about the kanji.
 type onyomiPrompt struct {
 	Traditional string `json:",omitempty"`
 	Zhuyin      string
 	Pinyin      string
-	// Taiwanese is set for a rule Mandarin alone cannot answer.
-	Taiwanese string `json:",omitempty"`
-	// Untaught marks a rule the learner has not been shown: this guess is the
-	// one later ones are compared with.
-	Untaught bool
+	Taiwanese   string `json:",omitempty"`
+	Untaught    bool
 }
 
 type OnyomiAnswerView struct {
-	Correct bool
-	Picked  string
-	Answer  string
-	// Speech is the reading to speak.
+	Correct  bool
+	Picked   string
+	Answer   string
 	Speech   string
 	Onyomi   onyomiResult
 	NextHref string
 }
 
-// onyomiResult explains the answer by its rule.
 type onyomiResult struct {
-	Rule onyomiRuleView
-	// Untaught marks the answer that shows the learner the rule for the first time.
-	Untaught bool
-	// Exception marks a kanji that breaks the rule, and FitsRule a pick that
-	// followed it.
-	Exception bool
-	FitsRule  bool
-	// Others are the kanji's other on'yomi, scored right too.
-	Others []string
-	// Word is a common word that uses the answer.
+	Rule        onyomiRuleView
+	Untaught    bool
+	Exception   bool
+	FitsRule    bool
+	Others      []string
 	Word        string
 	WordReading string
 	Tally       *domain.OnyomiTally `json:",omitempty"`
 }
 
-// onyomiRuleView is a rule in the learner's language.
 type onyomiRuleView struct {
-	ID   string
-	From string
-	To   string
-	Text string
-	// Holds of Total kanji the drill asks follow the rule.
+	ID    string
+	From  string
+	To    string
+	Text  string
 	Holds int
 	Total int
 }
@@ -180,8 +163,6 @@ func (d onyomiParts) untaught(ctx context.Context, userID int64, rule domain.Ony
 	return d.Scheduler().NeverAnswered(ctx, userID, domain.ItemOnyomi, rule.ItemKey())
 }
 
-// met returns the kanji the learner has studied or already guessed at. A
-// failed read only makes a question easier than it should be, so it is logged.
 func (d onyomiParts) met(ctx context.Context, userID int64) map[string]bool {
 	studied, err := d.Scheduler().StudiedKanji(ctx, userID)
 	if err != nil {
@@ -205,9 +186,6 @@ func (d onyomiParts) guessed(ctx context.Context, userID int64) []domain.OnyomiG
 	return guesses
 }
 
-// answer scores two things: whether the picked reading is one of the kanji's,
-// and, for the rule's schedule, whether the learner applied the rule. On an
-// exception the second can be right without the first.
 func (d onyomiParts) answer(w http.ResponseWriter, r *http.Request, userID int64, fromDueQueue bool) {
 	rule, ok := domain.OnyomiRuleByID(r.PostFormValue("key"))
 	if !ok {
@@ -224,8 +202,6 @@ func (d onyomiParts) answer(w http.ResponseWriter, r *http.Request, userID int64
 	fits := picked != "" && rule.Agrees(kanji, picked)
 	untaught := d.untaught(r.Context(), userID, rule)
 
-	// Kept before the schedule changes, so an answer sent again after a lost
-	// response cannot turn a guess made before the rule into one made after.
 	d.keepGuess(r, userID, domain.OnyomiGuess{Char: kanji.Char, Rule: rule.ID, Taught: !untaught, Correct: correct, At: time.Now()})
 	if !d.RecordAnswer(w, r, userID, domain.ItemOnyomi, domain.OnyomiGuessDirection, rule.ItemKey(), correct || fits, study.InputChoice) {
 		return
@@ -260,8 +236,6 @@ func (d onyomiParts) answer(w http.ResponseWriter, r *http.Request, userID int64
 	}
 }
 
-// keepGuess counts a guess at a kanji the learner had not studied. A failure
-// only logs, since practice goes on without the count.
 func (d onyomiParts) keepGuess(r *http.Request, userID int64, g domain.OnyomiGuess) {
 	if d.guesses == nil {
 		return
@@ -275,14 +249,11 @@ func (d onyomiParts) keepGuess(r *http.Request, userID int64, g domain.OnyomiGue
 	}
 }
 
-// OnyomiRulesView lists the rules, with how well the learner guesses by them.
 type OnyomiRulesView struct {
 	Rules []onyomiRuleItem
 	Tally domain.OnyomiTally
 }
 
-// onyomiRuleItem is one rule. A rule the learner has not met holds back its
-// text and kanji, so reading the page does not spoil the first guess.
 type onyomiRuleItem struct {
 	onyomiRuleView
 	Started    bool
@@ -293,15 +264,13 @@ type onyomiRuleItem struct {
 }
 
 type onyomiExample struct {
-	Char    string
-	Zhuyin  string
-	Pinyin  string
-	Reading string
-	// Taiwanese — see onyomiPrompt.Taiwanese.
+	Char      string
+	Zhuyin    string
+	Pinyin    string
+	Reading   string
 	Taiwanese string `json:",omitempty"`
 }
 
-// onyomiExamples is how many kanji that follow a rule the page shows.
 const onyomiExamples = 6
 
 func (d onyomiParts) page() webpart.Page {

@@ -15,8 +15,7 @@ import (
 )
 
 const (
-	storyPath = "/ui/api/reading/own/story"
-	// storyMinWords is how many words the learner must know for a story.
+	storyPath     = "/ui/api/reading/own/story"
 	storyMinWords = 30
 )
 
@@ -37,7 +36,6 @@ func storyAnswer(t *testing.T, title string, sentences ...string) string {
 	return string(answer)
 }
 
-// testCatalogWords returns n words of the test word list, 水 first.
 func testCatalogWords(t *testing.T, n int) []domain.Word {
 	t.Helper()
 	all := testutil.Catalog().Words
@@ -50,8 +48,6 @@ func testCatalogWords(t *testing.T, n int) []domain.Word {
 	return all[:n]
 }
 
-// storyFixture is a server whose model gives answers in turn and keeps the
-// words each request asked it to avoid. An empty answer is an outage.
 type storyFixture struct {
 	h     *Handler
 	usage *fakeAIUsage

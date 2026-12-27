@@ -17,8 +17,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// maxLiveReviewPrompt keeps the grading prompt bounded; a longer transcript
-// is cut from the end, since only the first time each item was asked counts.
 const maxLiveReviewPrompt = 64 << 10
 
 var liveReviewSchema = map[string]any{
@@ -57,8 +55,6 @@ var liveReviewSchema = map[string]any{
 	},
 }
 
-// liveItems picks the vocabulary out of the coach's digest; those are the
-// only items a spoken answer can be written back to.
 func liveItems(d practice.Digest) []domain.LiveItem {
 	var items []domain.LiveItem
 	for _, it := range d.Items {
@@ -76,13 +72,11 @@ type liveReviewItemView struct {
 	Outcome     domain.LiveOutcome
 	ToMeaning   bool
 	LearnerSaid string
-	// Writes says the outcome may go into the schedule; Correct says as what.
-	Writes  bool
-	Correct bool
-	Applied bool
+	Writes      bool
+	Correct     bool
+	Applied     bool
 }
 
-// liveCorrectionView is a learner line the review suggests practising.
 type liveCorrectionView struct {
 	Said    string
 	Target  string
@@ -91,13 +85,10 @@ type liveCorrectionView struct {
 }
 
 type liveReviewView struct {
-	SessionID int64
-	Applied   bool
-	// Expired means the window for writing results has passed.
-	Expired bool
-	Items   []liveReviewItemView
-	// Corrections may be added to the mistakes notebook when SaveCorrections
-	// is set, at any time: they write nothing to the schedule by themselves.
+	SessionID       int64
+	Applied         bool
+	Expired         bool
+	Items           []liveReviewItemView
 	Corrections     []liveCorrectionView
 	SaveCorrections bool
 }
@@ -128,10 +119,6 @@ func (h *Handler) liveReviewAvailable(ctx context.Context, userID int64) bool {
 	return h.ai.Enabled() && h.liveReviews != nil && h.liveSessions != nil && h.liveAllowed(ctx, userID)
 }
 
-// handleLiveReview judges the learner's answers in one finished conversation.
-// The browser sends its final transcript along, so the judgement never races
-// the transcript upload. A conversation is judged once; asking again returns
-// the stored review.
 func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -171,8 +158,6 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, *session.Review, now))
 		return
 	}
-	// With no words to grade, a conversation is still worth judging for the
-	// lines the learner could practise, where the notebook keeps them.
 	if now.Sub(session.StartedAt) > domain.LiveReviewWindow || (len(session.Items) == 0 && h.corrections == nil) || !hasLearnerTurn(session.Turns) {
 		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, domain.LiveReview{}, now))
 		return
@@ -198,7 +183,6 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !saved {
-		// Another request judged it first; show that one so both agree.
 		if session, found, err = h.liveReviews.LiveReviewSession(ctx, userID, body.SessionID); err == nil && found && session.Review != nil {
 			review = *session.Review
 		}
@@ -232,8 +216,6 @@ func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {
 	}
 }
 
-// parseLiveReview starts every item as not asked and takes only the model's
-// first verdict per listed index, then checks each against the transcript.
 func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (domain.LiveReview, error) {
 	var raw struct {
 		Items []struct {
@@ -291,8 +273,6 @@ var knownLiveOutcomes = map[domain.LiveOutcome]struct{}{
 	domain.LiveWrong: {}, domain.LiveRevealed: {}, domain.LiveUnclear: {},
 }
 
-// handleLiveReviewApply writes the results the learner kept to the schedule,
-// once per conversation and only inside the review window.
 func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -347,7 +327,6 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		if _, ok := h.catalog.FindWord(it.Item.Key); !ok {
 			continue
 		}
-		// The request ID makes a retried apply a no-op for an item already written.
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}
 		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, string(it.Direction), it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
 			if webpart.RenderAnswerConflict(w, r, err) {

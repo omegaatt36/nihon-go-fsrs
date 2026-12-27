@@ -17,8 +17,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-// seedLearnedProgress writes a review-state row that is not due, so the item counts as learned
-// without adding to any due count.
 func seedLearnedProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string) {
 	t.Helper()
 	now := time.Now()
@@ -36,8 +34,6 @@ func seedLearnedProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind,
 	}
 }
 
-// Written straight to the store: even a wrong answer schedules the next review
-// 10 minutes out, so no handler-driven answer produces a due-now row.
 func seedDueProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind, direction, itemKey string) {
 	t.Helper()
 	now := time.Now()
@@ -52,8 +48,6 @@ func seedDueProgress(t *testing.T, store *sqlite.Store, kind study.ItemKind, dir
 	}
 }
 
-// Picks a kana outside the client-default seion segment, so a broken
-// set-filter fails instead of passing by coincidence.
 func findKana(t *testing.T, kind domain.KanaKind) domain.Kana {
 	t.Helper()
 	for _, k := range domain.All {
@@ -65,9 +59,6 @@ func findKana(t *testing.T, kind domain.KanaKind) domain.Kana {
 	return domain.Kana{}
 }
 
-// These tests build raw urlencoded bodies by hand, so & and = are structural,
-// % and + decode, and net/url rejects a bare ";". Fixtures filter on this
-// or a gloss like "delicious; tasty" corrupts the POST instead of failing.
 func formSafe(fields ...string) bool {
 	for _, f := range fields {
 		if strings.ContainsAny(f, "&=%+;") {
@@ -88,7 +79,6 @@ func findWord(t *testing.T, level domain.JLPTLevel) domain.Word {
 	return domain.Word{}
 }
 
-// HasAudio must hold, or FocusWordPicker falls through to a random pick.
 func findAudioWord(t *testing.T, level domain.JLPTLevel) domain.Word {
 	t.Helper()
 	for _, w := range testutil.Words() {
@@ -111,8 +101,6 @@ func findVerb(t *testing.T, level domain.JLPTLevel) domain.Word {
 	return domain.Word{}
 }
 
-// A due listening row must come back through the mixed queue as the listening
-// question shape: empty prompt, audio, and the queue kept after the answer.
 func TestDueQuizVocabListeningRendersQuestion(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	word := findAudioWord(t, domain.LevelN5)
@@ -131,14 +119,11 @@ func TestDueQuizVocabListeningRendersQuestion(t *testing.T) {
 	if !result.Correct || result.NextHref != webpart.DueNextHref() {
 		t.Errorf("result = correct %v next %q, want correct and the queue href", result.Correct, result.NextHref)
 	}
-	// Post-answer reveal: the exposure the question withheld.
 	if result.Word.Kanji != word.Kanji || result.Word.Kana != word.Kana {
 		t.Errorf("result word = %q/%q, want %q/%q", result.Word.Kanji, result.Word.Kana, word.Kanji, word.Kana)
 	}
 }
 
-// End-to-end pin: a stale head row must be skipped, not rendered as a random
-// stand-in, and the next resolvable item served exactly.
 func TestDueQuizSkipsStaleHeadServesNextResolvable(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	now := time.Now()

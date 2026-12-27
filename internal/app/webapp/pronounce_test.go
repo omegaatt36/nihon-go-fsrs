@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// testWAV builds what the recorder sends: 16 kHz mono 16-bit PCM of silence.
 func testWAV(samples int) []byte {
 	var b bytes.Buffer
 	le := binary.LittleEndian
@@ -58,16 +57,13 @@ func TestPronounceScoresTranscription(t *testing.T) {
 		t.Fatalf("result: %+v", got.Data)
 	}
 	request, _ := json.Marshal(gemini.gotBody)
-	// The model hears only the audio: the target would bias its transcription.
 	if strings.Contains(string(request), "学生") || !strings.Contains(string(request), "audio/wav") || gemini.gotKey != "secret-key" {
 		t.Fatalf("model request: %s", request)
 	}
-	// A word passes its own kana, which wins over the dictionary.
 	rec = postPronounce(h, 0, url.Values{"text": {"何"}, "kana": {"なに"}}, wav)
 	if !strings.Contains(rec.Body.String(), `"Expected":"なに"`) {
 		t.Fatalf("kana not used: %s", rec.Body.String())
 	}
-	// A number has no known reading: the transcription comes back unscored.
 	rec = postPronounce(h, 0, url.Values{"text": {"ABCです"}}, wav)
 	if !strings.Contains(rec.Body.String(), `"Scored":false`) {
 		t.Fatalf("unknown reading scored: %s", rec.Body.String())

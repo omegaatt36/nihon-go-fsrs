@@ -9,21 +9,17 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// CounterQuestion asks for the reading of a written number: 3本 → さんぼん.
 type CounterQuestion struct {
-	Item   domain.CounterItem
-	Prompt string
-	// Answer is the taught reading; Item.Readings lists every accepted one.
+	Item    domain.CounterItem
+	Prompt  string
 	Answer  string
 	Options []string
 }
 
-// CounterPicker returns a PickFunc asking the scheduler which item to quiz next.
 func (s *Scheduler) CounterPicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.CounterItem] {
 	return poolPicker[domain.CounterItem](ctx, s, userID, domain.ItemCounter, domain.CounterRead, now)
 }
 
-// CounterPool returns the items of group, in table order.
 func CounterPool(group domain.CounterGroup) []domain.CounterItem {
 	out := make([]domain.CounterItem, 0, len(domain.CounterItems))
 	for _, c := range domain.CounterItems {
@@ -34,7 +30,6 @@ func CounterPool(group domain.CounterGroup) []domain.CounterItem {
 	return out
 }
 
-// CounterPoolKeys returns the ItemKeys of CounterPool(group).
 func CounterPoolKeys(group domain.CounterGroup) []string {
 	pool := CounterPool(group)
 	keys := make([]string, len(pool))
@@ -44,8 +39,6 @@ func CounterPoolKeys(group domain.CounterGroup) []string {
 	return keys
 }
 
-// GenerateCounter builds a four-choice question for the item pick selects
-// from group's pool; ok is false when pick selects nothing.
 func GenerateCounter(group domain.CounterGroup, pick PickFunc[domain.CounterItem]) (CounterQuestion, bool, error) {
 	pool := CounterPool(group)
 	if pick == nil {
@@ -69,8 +62,6 @@ func GenerateCounter(group domain.CounterGroup, pick PickFunc[domain.CounterItem
 	}, true, nil
 }
 
-// counterSwaps are the sound changes learners mix up. Each group's spellings
-// are swapped for one another to build wrong readings.
 var counterSwaps = [][]string{
 	{"ひゃく", "びゃく", "ぴゃく"},
 	{"せん", "ぜん"},
@@ -95,9 +86,6 @@ var counterSwaps = [][]string{
 	{"なん", "なに"},
 }
 
-// counterDistractors returns three wrong readings for item: its listed
-// mix-ups first, then one sound change away, then two, then readings of other
-// items of the same counter or group, so the choices stay close to the answer.
 func counterDistractors(item domain.CounterItem) []string {
 	used := make(map[string]bool, len(item.Readings)+distractorCount)
 	for _, r := range item.Readings {
@@ -152,7 +140,6 @@ func counterDistractors(item domain.CounterItem) []string {
 	return out
 }
 
-// soundVariants returns every reading one swap from reading.
 func soundVariants(reading string) []string {
 	var out []string
 	for _, group := range counterSwaps {
@@ -179,10 +166,6 @@ func soundVariants(reading string) []string {
 	return out
 }
 
-// swapStartsHere reports whether from, found at i, is a whole spelling there:
-// not the start of a longer spelling (よ in よん, し in しち), and, for a
-// one-kana spelling, standing where a digit's reading does, at the start or
-// after じゅう, so the く of ひゃく is never taken for 9.
 func swapStartsHere(reading string, i int, from string) bool {
 	for _, group := range counterSwaps {
 		for _, other := range group {
@@ -197,8 +180,6 @@ func swapStartsHere(reading string, i int, from string) bool {
 	return i == 0 || strings.HasSuffix(reading[:i], "じゅう")
 }
 
-// sokuonFits keeps a swap that ends in っ only where a k, s, t or p sound follows,
-// the only places a doubled consonant can sit.
 func sokuonFits(to, after string) bool {
 	if !strings.HasSuffix(to, "っ") {
 		return true

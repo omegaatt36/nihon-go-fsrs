@@ -10,62 +10,39 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-// ItemOnyomi tracks the on'yomi drill. A card is one OnyomiRule, keyed by its
-// ID, and every question asks it with another kanji.
 const ItemOnyomi study.ItemKind = "onyomi"
 
-// OnyomiGuessDirection is the drill's only progress direction.
 const OnyomiGuessDirection = "guess"
 
-// OnyomiKanji is one kanji of the on'yomi drill.
 type OnyomiKanji struct {
-	Char string
-	// On lists its on'yomi in katakana, the most common one first.
-	On []string
-	// Traditional is the form written in Taiwan where it differs from Char.
+	Char        string
+	On          []string
 	Traditional string
 	Pinyin      string
-	// Taiwanese is the Tâi-lô reading; empty where no rule needs it.
-	Taiwanese string
-	// Word is a common word read with On[0], and WordReading its kana.
+	Taiwanese   string
 	Word        string
 	WordReading string
 }
 
-// OnyomiRule predicts part of a kanji's on'yomi from its Mandarin or Taiwanese
-// sound. Both were borrowed from the same Middle Chinese reading.
 type OnyomiRule struct {
-	// ID keys the learners' progress, so it never changes.
-	ID string
-	// From is the sound the rule starts from and To what it becomes in
-	// Japanese. Text explains it, in Mandarin and in English.
+	ID           string
 	From, FromEN string
 	To, ToEN     string
 	Text, TextEN string
-	// ByTaiwanese marks a rule Mandarin alone cannot answer, so its questions
-	// show the Taiwanese reading too.
-	ByTaiwanese bool
+	ByTaiwanese  bool
 
-	covers  func(OnyomiKanji) bool
-	follows func(k OnyomiKanji, on string) bool
-	wrong   func(OnyomiKanji) []string
-	// expected is the reading the rule wrongly leads to, for each kanji whose
-	// most common on'yomi breaks it.
+	covers   func(OnyomiKanji) bool
+	follows  func(k OnyomiKanji, on string) bool
+	wrong    func(OnyomiKanji) []string
 	expected map[string]string
 }
 
-// ItemKey returns the key progress is stored under.
 func (r OnyomiRule) ItemKey() string { return r.ID }
 
-// Follows reports whether k's most common on'yomi is what the rule predicts.
 func (r OnyomiRule) Follows(k OnyomiKanji) bool { return r.follows(k, k.On[0]) }
 
-// Agrees reports whether a learner who picked reading for k applied the rule,
-// which on an exception is not the same as being right.
 func (r OnyomiRule) Agrees(k OnyomiKanji, reading string) bool { return r.follows(k, reading) }
 
-// Kanji returns the kanji the rule says something about, in table order,
-// exceptions included.
 func (r OnyomiRule) Kanji() []OnyomiKanji {
 	var out []OnyomiKanji
 	for _, k := range OnyomiKanjiTable {
@@ -76,18 +53,12 @@ func (r OnyomiRule) Kanji() []OnyomiKanji {
 	return out
 }
 
-// Exceptions returns the kanji of Kanji that break the rule.
 func (r OnyomiRule) Exceptions() []OnyomiKanji {
 	return slices.DeleteFunc(r.Kanji(), r.Follows)
 }
 
-// onyomiOptionCount is how many readings a question offers.
 const onyomiOptionCount = 4
 
-// Options returns the readings a question about k offers, k's most common
-// on'yomi first. The others differ from it only in the part the rule predicts
-// where such readings exist, so knowing the rule settles the question. For an
-// exception, one of them is the reading the rule leads to.
 func (r OnyomiRule) Options(k OnyomiKanji) []string {
 	options := []string{k.On[0]}
 	if lure, ok := r.expected[k.Char]; ok {
@@ -104,7 +75,6 @@ func (r OnyomiRule) Options(k OnyomiKanji) []string {
 	return options
 }
 
-// OnyomiRuleByID returns the rule a progress key names.
 func OnyomiRuleByID(id string) (OnyomiRule, bool) {
 	i := slices.IndexFunc(OnyomiRules, func(r OnyomiRule) bool { return r.ID == id })
 	if i < 0 {
@@ -113,7 +83,6 @@ func OnyomiRuleByID(id string) (OnyomiRule, bool) {
 	return OnyomiRules[i], true
 }
 
-// KanjiOf returns the kanji char when the rule covers it.
 func (r OnyomiRule) KanjiOf(char string) (OnyomiKanji, bool) {
 	for _, k := range OnyomiKanjiTable {
 		if k.Char == char {
@@ -123,25 +92,19 @@ func (r OnyomiRule) KanjiOf(char string) (OnyomiKanji, bool) {
 	return OnyomiKanji{}, false
 }
 
-// OnyomiGuess is the first guess a learner made at a kanji they had not
-// studied. It measures whether the rules work on new kanji.
 type OnyomiGuess struct {
-	Char string
-	Rule string
-	// Taught reports whether the learner had been shown the rule before.
+	Char    string
+	Rule    string
 	Taught  bool
 	Correct bool
 	At      time.Time
 }
 
-// OnyomiTally counts guesses right out of all, those made before the learner
-// was taught the rule apart from those made after.
 type OnyomiTally struct {
 	BeforeRight, Before int
 	AfterRight, After   int
 }
 
-// TallyOnyomiGuesses counts guesses.
 func TallyOnyomiGuesses(guesses []OnyomiGuess) OnyomiTally {
 	var t OnyomiTally
 	for _, g := range guesses {
@@ -157,16 +120,11 @@ func TallyOnyomiGuesses(guesses []OnyomiGuess) OnyomiTally {
 	return t
 }
 
-// OnyomiGuessStore keeps the guesses.
 type OnyomiGuessStore interface {
-	// SaveOnyomiGuess keeps g unless the learner has guessed at the kanji
-	// before, so an answer sent again changes nothing.
 	SaveOnyomiGuess(ctx context.Context, userID int64, g OnyomiGuess) error
 	OnyomiGuesses(ctx context.Context, userID int64) ([]OnyomiGuess, error)
 }
 
-// OnyomiRules are in teaching order: the two that hold almost always come
-// first.
 var OnyomiRules = []OnyomiRule{
 	{
 		ID:   "n",
@@ -294,7 +252,6 @@ var OnyomiRules = []OnyomiRule{
 
 func taiwaneseEnds(k OnyomiKanji, stop string) bool { return strings.HasSuffix(k.Taiwanese, stop) }
 
-// velar reports whether k starts with k, kh or h in Taiwanese.
 func velar(k OnyomiKanji) bool { return strings.ContainsAny(firstLetter(k.Taiwanese), "kh") }
 
 func firstLetter(s string) string {

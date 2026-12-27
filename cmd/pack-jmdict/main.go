@@ -1,7 +1,3 @@
-// Command pack-jmdict builds an openly licensed external data pack (words.json,
-// kanji.json, grammar-examples.json and ATTRIBUTION.md) from EDRDG JMdict and
-// KANJIDIC2, open-anki-jlpt-decks JLPT N5-N1 CSVs, and Tatoeba example sentence
-// archives.
 package main
 
 import (
@@ -336,8 +332,6 @@ func ensureDownloads(cfg config) error {
 		}
 	}
 	if !cfg.noGrammar {
-		// The detailed exports name each sentence's contributor, which the
-		// grammar examples credit one by one.
 		for _, lang := range []string{"jpn", "eng", "cmn"} {
 			name := lang + "_sentences_detailed.tsv.bz2"
 			downloads = append(downloads, item{url: tatoebaPerLangBase + lang + "/" + name, dst: filepath.Join(cfg.tatoebaDir, name)})

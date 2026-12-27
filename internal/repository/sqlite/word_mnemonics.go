@@ -37,8 +37,6 @@ func (s *Store) WordMnemonic(ctx context.Context, userID int64, itemKey, locale 
 	return domain.WordMnemonic{Tip: b.Tip, Examples: b.Examples, Created: at}, true, nil
 }
 
-// SaveWordMnemonic replaces the learner's earlier aid for the word, so asking
-// again swaps it rather than piling up versions.
 func (s *Store) SaveWordMnemonic(ctx context.Context, userID int64, itemKey, locale string, m domain.WordMnemonic) error {
 	body, err := json.Marshal(wordMnemonicBody{Tip: m.Tip, Examples: m.Examples})
 	if err != nil {

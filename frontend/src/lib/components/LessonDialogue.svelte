@@ -1,7 +1,4 @@
 <script lang="ts">
-  // A lesson's textbook dialogue: read it, shadow it line by line, or hear a
-  // line and pick the one that comes next. Nothing here is graded or saved;
-  // the dialogue is the learner's own data and stays on their server.
   import { app } from '../controller.svelte';
   import { nextLineQuestions, type NextLineQuestion } from '../dialogue';
   import type { DialogueLine } from '../models';
@@ -94,7 +91,6 @@
     {#if line.ZH}<p class="muted">{line.ZH}</p>{/if}
     <div class="dialogue-actions">
       <button type="button" class="btn" disabled={at === 0} onclick={() => { at--; settled = false; }}>{app.t('course.dialoguePrev')}</button>
-      <!-- Recording is the main step of each line; moving on takes over once it is settled. -->
       {#if at + 1 < lines.length}
         <button type="button" class="btn" class:primary={settled} onclick={() => { at++; settled = false; }}>{app.t('course.dialogueNextLine')}</button>
       {:else}

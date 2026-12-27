@@ -25,8 +25,6 @@ func browseItemGet(t *testing.T, h *Handler, key string) japanese.BrowseItemView
 	return got.Data
 }
 
-// okuriganaWord finds a catalog word whose (Kanji, Kana) pair splits with a
-// trailing okurigana, so the detail page has a stem to put <ruby> over.
 func okuriganaWord(t *testing.T) domain.Word {
 	t.Helper()
 	for _, w := range testutil.Words() {
@@ -75,13 +73,11 @@ func TestBrowseItemOkuriganaRuby(t *testing.T) {
 		t.Fatalf("SplitAffixes(%q, %q) lost its split", w.Kanji, w.Kana)
 	}
 	got := browseItemGet(t, newTestHandler(t), w.ItemKey()).KanjiRuby
-	// The stem wears its reading; the visible affixes stay plain.
 	if !slices.Contains(got, japanese.RubySegView{Text: affixes.Stem, Reading: affixes.Reading}) || !slices.Contains(got, japanese.RubySegView{Text: affixes.Suffix}) {
 		t.Errorf("okurigana word %q ruby = %+v, want stem %q over %q and plain suffix %q", w.Kanji, got, affixes.Stem, affixes.Reading, affixes.Suffix)
 	}
 }
 
-// 例句不遮蔽: the example keeps every segment the catalog markup carries.
 func TestBrowseItemExampleSentenceUnmasked(t *testing.T) {
 	var withExample domain.Word
 	for _, w := range testutil.Words() {
@@ -134,7 +130,6 @@ func TestBrowseItemProgressPerDirection(t *testing.T) {
 		t.Error("practiced word reports Practiced=false")
 	}
 	wantDue := due.Local().Format("2006-01-02 15:04")
-	// Each direction gets its own row; the two seeded rows must not blur.
 	for _, want := range []japanese.ProgressRowView{
 		{DirectionKey: string(domain.WordKanjiReading), Direction: domain.WordKanjiReading.Label(), Percent: 100, Correct: 5, Wrong: 1, Due: wantDue},
 		{DirectionKey: string(domain.WordListening), Direction: domain.WordListening.Label(), Percent: 0, Correct: 1, Wrong: 3, Due: wantDue},

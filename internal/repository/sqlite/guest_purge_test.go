@@ -11,15 +11,13 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Both gates are structural: only negative userIDs sit in the guest namespace,
-// and the staleness cutoff is strictly less-than, so younger rows survive.
 func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 
-	stale := now.Add(-8 * 24 * time.Hour) // older than the 7-day cutoff
-	fresh := now.Add(-6 * 24 * time.Hour) // younger than the 7-day cutoff
+	stale := now.Add(-8 * 24 * time.Hour)
+	fresh := now.Add(-6 * 24 * time.Hour)
 
 	rows := []study.Progress{
 		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowA-guest-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
@@ -78,8 +76,6 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	}
 }
 
-// Every table with a user_id either loses a departed guest's rows or is
-// explained here, so docs/privacy.md stays true when a table is added.
 func TestGuestPurgeCoversEveryTable(t *testing.T) {
 	kept := map[string]string{
 		"progress":           "purged by age, which decides who has departed",
@@ -145,7 +141,6 @@ func TestGuestPurgeDeletesMilestonesAndReminders(t *testing.T) {
 	if err := s.Upsert(ctx, study.Progress{UserID: practising, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -6)}); err != nil {
 		t.Fatal(err)
 	}
-	// A guest who has just arrived has settings before their first answer.
 	if err := s.PutSession(ctx, domain.Session{ID: "device", UserID: signedIn, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.AddDate(0, 0, 7)}, "hash"); err != nil {
 		t.Fatal(err)
 	}

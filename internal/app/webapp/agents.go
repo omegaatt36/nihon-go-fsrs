@@ -12,7 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
-// tokenLifetimes are the choices the page offers, in days; 0 never expires.
 var tokenLifetimes = map[string]time.Duration{
 	"30":  30 * 24 * time.Hour,
 	"90":  90 * 24 * time.Hour,
@@ -20,25 +19,15 @@ var tokenLifetimes = map[string]time.Duration{
 	"0":   0,
 }
 
-// agentsView is the page where a learner lets AI assistants read their
-// progress.
 type agentsView struct {
-	Tokens []agentTokenView
-	// NewToken is the secret of a token just issued. It is shown once and
-	// never again.
-	NewToken string
-	Error    string
-	// Guest is set for a guest account, which cannot hold tokens.
-	Guest bool
-	// ServerURL is the MCP endpoint to add as a connector; empty while OAuth
-	// is off, as the server does not know its public address then.
+	Tokens    []agentTokenView
+	NewToken  string
+	Error     string
+	Guest     bool
 	ServerURL string
-	// Apps are the AI apps the learner allowed through OAuth, one row per
-	// app however many times it signed in.
-	Apps []agentAppView
-	// Suggest says assistants may be allowed to suggest cards.
-	Suggest bool
-	status  int
+	Apps      []agentAppView
+	Suggest   bool
+	status    int
 }
 
 type agentAppView struct {
@@ -47,8 +36,7 @@ type agentAppView struct {
 	Host        string
 	ConnectedAt time.Time
 	LastUsedAt  time.Time
-	// CanSuggest says the learner let the app suggest cards.
-	CanSuggest bool
+	CanSuggest  bool
 }
 
 type agentTokenView struct {
@@ -57,7 +45,6 @@ type agentTokenView struct {
 	CreatedAt  time.Time
 	ExpiresAt  *time.Time `json:",omitempty"`
 	LastUsedAt *time.Time `json:",omitempty"`
-	// CanSuggest says the token may suggest cards.
 	CanSuggest bool
 }
 
@@ -69,8 +56,6 @@ func (h *Handler) handleAgents(w http.ResponseWriter, r *http.Request) {
 	h.renderAgents(w, r, userID, agentsView{})
 }
 
-// handleAgentsSave issues a personal token (action=create) or revokes one
-// (action=revoke), then shows the page again.
 func (h *Handler) handleAgentsSave(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -178,9 +163,6 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 	}
 }
 
-// connectedApps folds grants into one row per app, newest first. An app that
-// signed in twice keeps its first connection date and its latest use, and
-// may suggest cards when any of its grants allows that and suggest is on.
 func connectedApps(grants []domain.OAuthGrant, suggest bool) []agentAppView {
 	var apps []agentAppView
 	index := map[string]int{}

@@ -11,10 +11,6 @@ import (
 
 var _ domain.CardSuggestionStore = (*Store)(nil)
 
-// SuggestCard keeps one suggestion per sentence: suggesting the same sentence
-// again replaces its other fields and keeps the first suggestion's time. The
-// count and the insert share a transaction, so two assistants cannot both
-// take the last free place.
 func (s *Store) SuggestCard(ctx context.Context, userID int64, c domain.CardSuggestion) (domain.CardSuggestion, bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

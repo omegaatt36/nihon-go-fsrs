@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 
-// Include nested, dot and underscore files, plus files not yet tracked by git.
 export function verifyFrontend(cwd = process.cwd(), path = 'internal/app/webapp/frontend') {
   execFileSync('git', ['diff', '--exit-code', '--', path], { cwd, stdio: 'pipe' });
   const extra = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', path], { cwd, encoding: 'utf8' });

@@ -63,7 +63,6 @@ test('a restored session keeps its score, misses and pending retries', () => {
   assert.equal(restored.streak, 1);
   assert.deepEqual([...restored.misses.values()], [item, other('う')]);
   assert.equal(restored.pendingRetries, 1);
-  // A miss already retried before the reload is not queued a second time.
   restored.record(false, item);
   assert.equal(restored.hasRetry(item), false);
   assert.deepEqual(restored.nextRetry(true), other('う'));

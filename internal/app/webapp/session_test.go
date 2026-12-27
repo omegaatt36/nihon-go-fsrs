@@ -13,15 +13,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// memorySessionRepo is the in-memory SessionRepository the handler tests run on;
-// the SQLite implementation has its own tests in the sqlite package.
 type memorySessionRepo struct {
 	mu   sync.Mutex
 	rows map[string]domain.Session
 	err  error
 }
 
-// putSession stores a session whose cookie the test already knows.
 func putSession(t *testing.T, s *SessionStore, cookie string, userID int64) {
 	t.Helper()
 	now := time.Now()
@@ -31,7 +28,6 @@ func putSession(t *testing.T, s *SessionStore, cookie string, userID int64) {
 	}
 }
 
-// startSession signs userID in on a device and returns its cookie.
 func startSession(t *testing.T, s *SessionStore, userID int64) string {
 	t.Helper()
 	cookie, err := s.Issue(t.Context(), userID, "Chrome · Android", deviceSession)
@@ -124,7 +120,6 @@ func (r *memorySessionRepo) has(hash string) bool {
 	return ok
 }
 
-// age moves a session's last use and end into the past.
 func (r *memorySessionRepo) age(cookie string, by time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -151,13 +146,11 @@ func TestSessionStoreExpiry(t *testing.T) {
 	}
 }
 
-// Opening the app keeps a device signed in, but never a session that has to end.
 func TestSessionStoreTouch(t *testing.T) {
 	tests := []struct {
-		name  string
-		terms sessionTerms
-		idle  time.Duration
-		// wantEnd is how far from now the session should end afterwards.
+		name         string
+		terms        sessionTerms
+		idle         time.Duration
 		wantEnd      time.Duration
 		wantExtended bool
 	}{
@@ -191,7 +184,6 @@ func TestSessionStoreTouch(t *testing.T) {
 	}
 }
 
-// A read of the table must not yield usable cookies.
 func TestSessionStorePersistsOnlyTheHash(t *testing.T) {
 	repo := newMemorySessionRepo()
 	s := NewSessionStore(repo)
@@ -224,7 +216,6 @@ func TestSessionStoreFailsClosed(t *testing.T) {
 	}
 }
 
-// The janitor exists for expired rows no caller ever revisits again.
 func TestSessionStoreJanitor(t *testing.T) {
 	repo := newMemorySessionRepo()
 	s := newSessionStoreWithJanitor(repo, 20*time.Millisecond, nil)
@@ -245,7 +236,6 @@ func TestSessionStoreJanitor(t *testing.T) {
 	t.Fatalf("janitor did not purge expired session within timeout")
 }
 
-// Server.Stop and deferred cleanup can both call Close on the same store.
 func TestSessionStoreCloseIdempotent(t *testing.T) {
 	s := NewSessionStore(newMemorySessionRepo())
 	s.Close()

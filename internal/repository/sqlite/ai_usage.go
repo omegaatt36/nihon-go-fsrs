@@ -11,8 +11,7 @@ import (
 
 var _ domain.AIUsageStore = (*Store)(nil)
 
-// ReserveAIUse counts one call in a single statement, so two concurrent
-// requests cannot both take the last slot.
+// why: the count and the limit check are one statement, so two concurrent requests cannot both take the last slot
 func (s *Store) ReserveAIUse(ctx context.Context, userID int64, feature domain.AIFeature, day string, limit int) (bool, error) {
 	if limit <= 0 {
 		return false, nil

@@ -15,19 +15,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
-// Config configures the launch bot.
 type Config struct {
-	// BotToken is the Telegram bot token from BotFather.
-	BotToken string
-	// WebAppURL is the public HTTPS URL the inline button opens (the Mini App
-	// served by cmd/web, exposed over TLS).
-	WebAppURL string
-	// Verbose toggles telebot's per-request logging.
-	Verbose bool
-	OTP     otpIssuer
-	Access  otpGate
-	// DefaultLocale answers users whose Telegram app language is neither English
-	// nor Chinese. Empty means English.
+	BotToken      string
+	WebAppURL     string
+	Verbose       bool
+	OTP           otpIssuer
+	Access        otpGate
 	DefaultLocale string
 }
 
@@ -40,10 +33,8 @@ type otpGate interface {
 	Allowed(ctx context.Context, userID int64) bool
 }
 
-// BotServer implements coordinator.Server around a telebot bot.
 type BotServer struct {
-	cfg Config
-	// bot is nil until Start has connected to Telegram.
+	cfg         Config
 	bot         atomic.Pointer[telebot.Bot]
 	otpCooldown otpCooldown
 }
@@ -95,7 +86,6 @@ func NewServer(cfg Config) *BotServer {
 	return &BotServer{cfg: cfg}
 }
 
-// Telebot does not accept a context for its synchronous setup calls.
 type startupTransport struct {
 	ctx context.Context
 }
@@ -120,7 +110,7 @@ func (s *BotServer) Start(ctx context.Context) error {
 		Poller:  &telebot.LongPoller{Timeout: 10 * time.Second},
 	}
 
-	// A stale webhook makes getUpdates return 409, so remove it before polling.
+	// why: Telegram returns 409 from getUpdates while a stale webhook is set, so it must be removed before polling
 	bot, err := telebot.NewBot(settings)
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -144,7 +134,6 @@ func (s *BotServer) Start(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	// Restore Telebot's normal request timeout before polling starts.
 	client.Transport = nil
 	client.Timeout = time.Minute
 	s.bot.Store(bot)
@@ -191,8 +180,6 @@ func (s *BotServer) Start(ctx context.Context) error {
 	return nil
 }
 
-// syncCommands overwrites the command menu on every start, so a deploy that
-// changes commands or their wording never leaves Telegram showing a stale list.
 func (s *BotServer) syncCommands(ctx context.Context, bot *telebot.Bot) {
 	for lang, commands := range commandSets(s.cfg.OTP != nil) {
 		if ctx.Err() != nil {
@@ -216,8 +203,6 @@ func openButton(label, webAppURL string) *telebot.ReplyMarkup {
 	}
 }
 
-// SendReminder messages a learner who has started the bot, with a button that
-// opens the Mini App.
 func (s *BotServer) SendReminder(_ context.Context, userID int64, text, button string) error {
 	bot := s.bot.Load()
 	if bot == nil {

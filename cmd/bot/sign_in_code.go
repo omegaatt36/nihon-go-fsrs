@@ -14,13 +14,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
-// firstUserID is the account of a new server that names none: any positive ID
-// works, and it matches the one the getting-started guide uses.
 const firstUserID = 1
 
-// signInCodeCommand signs in the first device of a server without Telegram,
-// and is the way back in when no device is signed in any more. Whoever can run
-// it can read the database anyway.
 func signInCodeCommand() *cli.Command {
 	var userID int64
 	return &cli.Command{
@@ -64,9 +59,6 @@ func signInCodeCommand() *cli.Command {
 	}
 }
 
-// signInAccount picks the account a code is for: the requested one, else the
-// first configured one, else the only one there is. It refuses to guess
-// between several, and an account the server would turn away.
 func signInAccount(requested int64, configured []int64, allowlist *webapp.Allowlist, allowed func(int64) bool, learners []int64) (int64, error) {
 	if requested != 0 {
 		configured = []int64{requested}

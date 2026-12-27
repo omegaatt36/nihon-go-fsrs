@@ -8,8 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// Question is a single multiple-choice prompt. Romaji and Glyph always describe
-// the picked kana regardless of direction, so the result view shows the canonical pair.
 type Question struct {
 	Mode      domain.Mode
 	Direction domain.Direction
@@ -19,23 +17,15 @@ type Question struct {
 	Prompt    string
 	Answer    string
 	Options   []string
-	// Hiragana is the correct kana's progress ItemKey. Glyph follows the requested Mode, but progress
-	// always keys off the hiragana spelling, so both syllabaries share one memory state.
-	Hiragana string
-	// Audio is the clip for the correct kana; listening questions play it before answering.
-	Audio string
+	Hiragana  string
+	Audio     string
 }
 
-// Quiz generates four-choice questions from a fixed kana table.
 type Quiz struct {
 	kanas     []domain.Kana
 	kanaAudio map[string]string
 }
 
-// NewQuiz builds a Quiz over the given kana set and optional hiragana-to-clip
-// audio map. The slice order is the teaching order: the scheduler introduces new
-// kana from its front. It panics below four kana that hiragana questions can
-// ask (loanword sounds are katakana only), since every question needs four choices.
 func NewQuiz(kanas []domain.Kana, kanaAudio ...map[string]string) *Quiz {
 	if len(filterForMode(kanas, domain.ModeHiragana)) < 4 {
 		panic("quiz: need at least four kana with a hiragana spelling to build choices")
@@ -59,16 +49,11 @@ func (q *Quiz) kanaAudioFile(hiragana string) string {
 	return "kana/" + name
 }
 
-// Generate returns one randomized question for the requested mode, direction, and set. Invalid values fall back to
-// safe defaults, and a sub-four pool widens to SetAll so practice never dead-ends. Optional pick pins the correct answer.
 func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...PickFunc[domain.Kana]) Question {
-	// Only the scheduler's pickers can fail, and those go to GeneratePlanned.
 	question, _, _ := q.generate(mode, direction, set, false, pick...)
 	return question
 }
 
-// GeneratePlanned requires the picker to select an eligible answer: ok=false when it
-// finds none, instead of falling back to a random item the daily plan never admitted.
 func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick PickFunc[domain.Kana]) (Question, bool, error) {
 	return q.generate(mode, direction, set, true, pick)
 }
@@ -118,7 +103,6 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 	}
 	shuffleStrings(options)
 	if direction == domain.DirectionWriting {
-		// The learner draws the answer, so there is nothing to choose from.
 		options = options[:0]
 	}
 
@@ -147,15 +131,12 @@ func kanaPromptAnswer(k domain.Kana, mode domain.Mode, direction domain.Directio
 	case domain.DirectionReverse:
 		return k.Char(mode), k.Romaji
 	case domain.DirectionListening:
-		// The clip is the prompt.
 		return "", k.Char(mode)
 	default:
 		return k.Romaji, k.Char(mode)
 	}
 }
 
-// filterWordsBySet returns pool entries whose JLPT level belongs to s,
-// shared by WordQuiz and VerbQuiz so both drills filter identically.
 func filterWordsBySet(pool []domain.Word, s domain.WordSet) []domain.Word {
 	out := make([]domain.Word, 0, len(pool))
 	for _, w := range pool {
@@ -166,7 +147,6 @@ func filterWordsBySet(pool []domain.Word, s domain.WordSet) []domain.Word {
 	return out
 }
 
-// filterBySet returns the kana whose Kind belongs to the practice set.
 func (q *Quiz) filterBySet(set domain.KanaSet) []domain.Kana {
 	out := make([]domain.Kana, 0, len(q.kanas))
 	for _, k := range q.kanas {
@@ -177,9 +157,6 @@ func (q *Quiz) filterBySet(set domain.KanaSet) []domain.Kana {
 	return out
 }
 
-// eligible returns the kana a question in mode may ask or offer: the set's pool,
-// widened to the whole table below four entries. NewQuiz guarantees the widened
-// pool holds four, so choices never need a kana the mode cannot ask.
 func (q *Quiz) eligible(mode domain.Mode, set domain.KanaSet) []domain.Kana {
 	pool := filterForMode(q.filterBySet(set), mode)
 	if len(pool) < 4 {
@@ -188,8 +165,6 @@ func (q *Quiz) eligible(mode domain.Mode, set domain.KanaSet) []domain.Kana {
 	return pool
 }
 
-// filterForMode drops loanword sounds from hiragana questions: they exist only in
-// katakana, so as options they give the answer away.
 func filterForMode(pool []domain.Kana, mode domain.Mode) []domain.Kana {
 	if mode == domain.ModeKatakana {
 		return pool
@@ -203,9 +178,6 @@ func filterForMode(pool []domain.Kana, mode domain.Mode) []domain.Kana {
 	return out
 }
 
-// PoolKeys returns the ItemKeys of the set's curriculum: every sound in it across
-// both syllabaries, which progress bars count against. It is not the pool one mode
-// can ask; hiragana questions skip loanword sounds (see eligible).
 func (q *Quiz) PoolKeys(set domain.KanaSet) []string {
 	pool := q.filterBySet(set)
 	keys := make([]string, len(pool))
@@ -215,8 +187,6 @@ func (q *Quiz) PoolKeys(set domain.KanaSet) []string {
 	return keys
 }
 
-// pickDistinctOptions returns four pool indices whose rendered options are pairwise distinct, correct
-// answer first (pinned to forced when valid). Duplicate renders like づ/ず ("zu") force re-rolls, then a pickN fallback.
 func pickDistinctOptions(pool []domain.Kana, direction domain.Direction, mode domain.Mode, forced int) []int {
 	const k = 4
 	for range 8 {
@@ -240,8 +210,6 @@ func pickDistinctOptions(pool []domain.Kana, direction domain.Direction, mode do
 	return pickN(len(pool), k, forced)
 }
 
-// confusableIndices returns shuffled pool indices whose Romaji is shape-confusable with the correct
-// answer's (domain.ConfusableRomaji). pickNBiased consumes this single tier front-to-back.
 func confusableIndices(pool []domain.Kana, mode domain.Mode, correctIdx int) []int {
 	confusable := domain.ConfusableRomaji(mode, pool[correctIdx].Romaji)
 	if len(confusable) == 0 {
@@ -272,12 +240,8 @@ func optionText(k domain.Kana, direction domain.Direction, mode domain.Mode) str
 	return k.Char(mode)
 }
 
-// maxSimilarDistractors caps how many of the three distractors come from the similar
-// pool, so at least one distractor is always plain random and not equally plausible.
 const maxSimilarDistractors = 2
 
-// resolveCorrect returns forced when it names a valid index in [0,n), else a uniform random index.
-// It is pulled out so callers know the correct answer before choosing distractors.
 func resolveCorrect(n, forced int) int {
 	if forced >= 0 && forced < n {
 		return forced
@@ -285,8 +249,6 @@ func resolveCorrect(n, forced int) int {
 	return rand.IntN(n)
 }
 
-// pickNBiased returns k distinct indices in [0,n), correct answer first. Up to maxSimilar slots fill from the
-// front of similar. The rest top up randomly, with a relax-to-fit fallback for tiny pools.
 func pickNBiased(n, k, correct int, similar []int, maxSimilar int) []int {
 	used := make(map[int]struct{}, k)
 	used[correct] = struct{}{}
@@ -313,8 +275,6 @@ func pickNBiased(n, k, correct int, similar []int, maxSimilar int) []int {
 		out = append(out, randomFill(n, k-len(out), excluded)...)
 	}
 	if len(out) < k {
-		// Never-dead-end fallback: relax the strict exclusion so a small or
-		// heavily-overlapping pool still reaches k.
 		used = make(map[int]struct{}, k)
 		for _, idx := range out {
 			used[idx] = struct{}{}
@@ -324,8 +284,6 @@ func pickNBiased(n, k, correct int, similar []int, maxSimilar int) []int {
 	return out
 }
 
-// randomFill returns up to need shuffled indices in [0,n) not present in
-// excluded. It can return fewer than need, and callers handle a short result.
 func randomFill(n, need int, excluded map[int]struct{}) []int {
 	rest := make([]int, 0, n-len(excluded))
 	for i := range n {
@@ -340,8 +298,6 @@ func randomFill(n, need int, excluded map[int]struct{}) []int {
 	return rest[:need]
 }
 
-// pickN returns k distinct indices in [0,n) in random order, pinning forced as the
-// correct answer when valid. The pure-random fallback the biased pickers retry into.
 func pickN(n, k, forced int) []int {
 	if forced < 0 || forced >= n {
 		idxs := make([]int, n)

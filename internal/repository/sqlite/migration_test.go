@@ -18,10 +18,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// seedLegacyDB builds a database exactly as a deployed binary left it before the FSRS migration:
-// the first fsrsIndex migrations applied in order, with user_version set to match. It bypasses
-// Store/migrate on purpose, so the pre-upgrade state is constructed independently of the step
-// under test.
 func seedLegacyDB(t *testing.T, path string, fsrsIndex int, seed func(db *sql.DB)) {
 	t.Helper()
 	db, err := sql.Open("sqlite", path)
@@ -66,8 +62,6 @@ func count(t *testing.T, db *sql.DB, table string) int {
 	return n
 }
 
-// The FSRS migration discards Leitner progress, since a box carries no stability to seed from, and
-// leaves every other table alone.
 func TestFSRSMigrationDiscardsProgressKeepsOtherTables(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "leitner.db")
@@ -105,7 +99,6 @@ func TestFSRSMigrationDiscardsProgressKeepsOtherTables(t *testing.T) {
 		t.Fatalf("Upsert into migrated progress table failed: %v", err)
 	}
 
-	// Re-opening a migrated database must be a no-op.
 	if err := store.Close(); err != nil {
 		t.Fatalf("close after migration: %v", err)
 	}
@@ -119,8 +112,6 @@ func TestFSRSMigrationDiscardsProgressKeepsOtherTables(t *testing.T) {
 	}
 }
 
-// Every step from the oldest deployed schema must reach the current version, and land on the same
-// schema a fresh install gets from schema_current.sql directly.
 func TestMigrationFromOldestVersionMatchesFreshSchema(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -165,12 +156,8 @@ func TestMigrationFromOldestVersionMatchesFreshSchema(t *testing.T) {
 	}
 }
 
-// tableOption matches what SQLite's pragmas do not report about a table.
 var tableOption = regexp.MustCompile(`(?i)CHECK\s*\([^)]*\)|AUTOINCREMENT|WITHOUT ROWID|STRICT`)
 
-// schemaOf describes every table, index and trigger so that two databases can
-// be compared. A column added by ALTER TABLE comes last and is written another
-// way than in CREATE TABLE, so a table is described by its parts in name order.
 func schemaOf(t *testing.T, db *sql.DB) map[string][]string {
 	t.Helper()
 	read := func(query string, args ...any) [][2]string {
@@ -219,9 +206,6 @@ func schemaOf(t *testing.T, db *sql.DB) map[string][]string {
 	return schema
 }
 
-// Databases already past a migration never run it again, so an edit to one
-// would split them from new installs. testdata/migrations.sha256 holds the hash
-// of each in order. Only add lines to it.
 func TestReleasedMigrationsNeverChange(t *testing.T) {
 	recorded, err := os.ReadFile("testdata/migrations.sha256")
 	if err != nil {

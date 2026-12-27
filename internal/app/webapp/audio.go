@@ -11,15 +11,9 @@ import (
 	"sync"
 )
 
-// audioHandler serves /ui/static/audio/ from a directory on disk instead of
-// the embedded FS, keeping clip bytes out of the binary. URLs are unchanged:
-// the frontend still requests /ui/static/audio/... relative paths.
 type audioHandler struct {
-	// root is nil when no usable directory is configured; every request then
-	// 404s with a single log line for the whole server, not per path.
 	root fs.FS
-	// private marks clips as per-user so shared caches such as a CDN or an
-	// ingress cache do not hand them to visitors who are not signed in.
+	// why: per-user clips must be marked private so shared caches (CDN/ingress) cannot serve them to signed-out visitors
 	private bool
 
 	mu     sync.Mutex
@@ -28,7 +22,6 @@ type audioHandler struct {
 
 const audioURLPrefix = "/ui/static/audio/"
 
-// Missing paths are attacker-controlled; cap both retained state and log volume.
 const audioLogLimit = 256
 
 func newAudioHandler(dir string) *audioHandler {
@@ -45,8 +38,6 @@ func newAudioHandler(dir string) *audioHandler {
 	return h
 }
 
-// newPrivateAudioHandler is newAudioHandler with the clips cached per user
-// when private is true.
 func newPrivateAudioHandler(dir string, private bool) *audioHandler {
 	h := newAudioHandler(dir)
 	h.private = private
@@ -75,14 +66,10 @@ func (h *audioHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		visibility = "private"
 	}
 	w.Header().Set("Cache-Control", visibility+", max-age=31536000, immutable")
-	// The container image has no MIME table, and browsers told not to sniff
-	// need the type spelled out.
 	w.Header().Set("Content-Type", "audio/mpeg")
 	http.StripPrefix(audioURLPrefix, http.FileServerFS(h.root)).ServeHTTP(w, r)
 }
 
-// logOnce suppresses repeats and stops logging after the process-wide handler
-// budget is exhausted. Hashing also bounds storage for unusually long paths.
 func (h *audioHandler) logOnce(msg, key string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

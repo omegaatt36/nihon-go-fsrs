@@ -13,7 +13,6 @@ func catalogWord(t *testing.T, kanji, kana string) Word {
 	return Word{}
 }
 
-// The deck tag decides the class, so きれい and 嫌い stay な-adjectives despite their final い.
 func TestClassifyAdjective(t *testing.T) {
 	cases := []struct {
 		kanji, kana string
@@ -40,7 +39,6 @@ func TestClassifyAdjective(t *testing.T) {
 	}
 }
 
-// A headword carrying its variant spellings in brackets would print them as the prompt.
 func TestClassifyAdjectiveSkipsBracketedHeadwords(t *testing.T) {
 	w := Word{Kanji: "うっとうしい【鬱陶しい】", Kana: "うっとうしい", Simple: "[イ形]陰沉"}
 	if _, ok := ClassifyAdjective(w); ok {
@@ -52,7 +50,7 @@ func TestConjugateAdjective(t *testing.T) {
 	cases := []struct {
 		kana  string
 		class AdjClass
-		want  [6]string // in AdjForms order
+		want  [6]string
 	}{
 		{"たかい", AdjI, [6]string{"たかくない", "たかかった", "たかくなかった", "たかくて", "たかく", "たかければ"}},
 		{"いい", AdjI, [6]string{"よくない", "よかった", "よくなかった", "よくて", "よく", "よければ"}},
@@ -86,7 +84,6 @@ func TestAdjFormsAreValidAndLabeled(t *testing.T) {
 	}
 }
 
-// Both classes must be present at N5, the default set, or the drill teaches only one pattern.
 func TestAdjectivePoolCoversBothClassesAtN5(t *testing.T) {
 	counts := map[AdjClass]int{}
 	for _, w := range testFixtureWords() {

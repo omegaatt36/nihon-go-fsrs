@@ -9,7 +9,6 @@
   import Ruby from './Ruby.svelte';
   import SpeakCheck from './SpeakCheck.svelte';
 
-  // Sentence drills already show their own sentence above, so `compact` drops the example.
   let { word, example, compact = false }: { word: Word; example?: Segment[] | null; compact?: boolean } = $props();
 </script>
 

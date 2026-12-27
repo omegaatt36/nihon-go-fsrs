@@ -19,8 +19,6 @@ func saveCorrection(t *testing.T, h *Handler, said, ja, zh string) int64 {
 	return got.Data.ID
 }
 
-// A saved correction comes back in the sentence drill, with the learner's own
-// line among the options, until it is deleted.
 func TestCorrectionDrillsAsASentence(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	id := saveCorrection(t, h, "コーヒーがください。", "コーヒーをください。", "請給我咖啡。")

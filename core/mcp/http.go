@@ -15,20 +15,16 @@ import (
 	"strings"
 )
 
-// maxBody bounds a request body; every request this server takes is small.
 const maxBody = 64 << 10
 
-// Header names of the Streamable HTTP transport.
 const (
 	headerProtocolVersion = "MCP-Protocol-Version"
 	headerMethod          = "Mcp-Method"
 	headerName            = "Mcp-Name"
 )
 
-// metaProtocolVersion is the _meta key a modern request names its version in.
 const metaProtocolVersion = "io.modelcontextprotocol/protocolVersion"
 
-// message is any JSON-RPC message a client may send.
 type message struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
@@ -49,15 +45,11 @@ type response struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
-// request is one JSON-RPC request being answered.
 type request struct {
 	message
-	// modern is set when the request names revision Version, and its
-	// results then carry resultType.
 	modern bool
 }
 
-// ServeHTTP answers one POST to the MCP endpoint.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !s.originAllowed(r) {
@@ -65,7 +57,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodPost {
-		// Revision 2026-07-28 has no GET stream and no sessions to DELETE.
 		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
@@ -101,8 +92,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg.Method == "" || isNull(msg.ID) {
-		// A notification, or a response an older client sent back: nothing
-		// here needs either.
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
@@ -127,8 +116,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response{JSONRPC: "2.0", ID: msg.ID, Result: result})
 }
 
-// authenticate checks the bearer token and writes the refusal when it does
-// not pass.
 func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (context.Context, bool) {
 	token, found := bearerToken(r)
 	if !found {
@@ -153,8 +140,6 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (context.C
 	return nil, false
 }
 
-// challenge refuses a request with a Bearer challenge that points the client
-// to the resource metadata, so it can sign in (RFC 6750, RFC 9728).
 func (s *Server) challenge(w http.ResponseWriter, status int, code string) {
 	var params []string
 	if code != "" {
@@ -183,8 +168,6 @@ func bearerToken(r *http.Request) (string, bool) {
 	return token, true
 }
 
-// originAllowed accepts a request with no Origin header, one from the
-// server's own host, or one from a configured origin.
 func (s *Server) originAllowed(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
@@ -197,18 +180,14 @@ func (s *Server) originAllowed(r *http.Request) bool {
 	return err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host)
 }
 
-// classify picks the protocol revision of a request and, for revision
-// Version, checks that the mirrored headers match the body.
 func (s *Server) classify(r *http.Request, msg message) (request, int, *rpcError) {
 	req := request{message: msg}
 	if msg.Method == "initialize" {
-		// The legacy handshake names its version in the body.
 		return req, 0, nil
 	}
 	version := r.Header.Get(headerProtocolVersion)
 	switch {
 	case version == "":
-		// Clients older than 2025-06-18 sent no version header.
 		return req, 0, nil
 	case slices.Contains(legacyVersions, version):
 		return req, 0, nil
@@ -257,8 +236,6 @@ func mismatch(message string) *rpcError {
 
 func quote(s string) string { return "'" + s + "'" }
 
-// decodeHeaderValue undoes the =?base64?…?= encoding clients use for values
-// that are not plain ASCII.
 func decodeHeaderValue(v string) (string, bool) {
 	if v == "" {
 		return "", false
@@ -278,7 +255,6 @@ func decodeHeaderValue(v string) (string, bool) {
 	return string(decoded), true
 }
 
-// modernStatus is the HTTP status revision Version gives a JSON-RPC error.
 func modernStatus(code int) int {
 	switch code {
 	case codeMethodNotFound:

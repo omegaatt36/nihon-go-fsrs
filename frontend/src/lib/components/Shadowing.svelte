@@ -10,9 +10,6 @@
   import type { Segment } from '../models';
   import type { Rating } from '../shadow-round';
 
-  // settled turns true once recording is no longer this line's next step:
-  // the learner has a take, or this browser cannot record. A parent moves its
-  // main button on from recording then.
   let { audio = '', text, rate, segments, settled = $bindable(false) }: { audio?: string; text: string; segments?: Segment[]; rate?: (rating: Rating) => void; settled?: boolean } = $props();
   const supported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   let phase = $state<'idle' | 'asking' | 'recording' | 'saving'>('idle');

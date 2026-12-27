@@ -13,13 +13,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
-// courseDrills are the drills every study language shares, as they ask from
-// the learner's own courses.
 func (h *Handler) courseDrills() []webpart.Drill {
 	return []webpart.Drill{h.sentenceDrill(), h.lessonWordDrill()}
 }
 
-// drill returns the drill for a kind when this server offers it.
 func (h *Handler) drill(kind study.ItemKind) (webpart.Drill, bool) {
 	if !slices.Contains(h.drillKinds, kind) {
 		return webpart.Drill{}, false
@@ -27,54 +24,36 @@ func (h *Handler) drill(kind study.ItemKind) (webpart.Drill, bool) {
 	return h.drills[kind], true
 }
 
-// drillFor returns the drill for a kind as a client sent it.
 func (h *Handler) drillFor(kind string) (webpart.Drill, bool) {
 	return h.drill(study.ItemKind(kind))
 }
 
-// defaultDrill serves a request whose kind names no drill this server offers.
 func (h *Handler) defaultDrill() webpart.Drill {
 	return h.drills[h.drillKinds[0]]
 }
 
-// offeredDrillView is one drill as the browser learns of it at startup. The
-// rest comes with a drill the app brought; the browser has the built-in
-// drills' texts itself.
 type offeredDrillView struct {
-	Kind    study.ItemKind
-	Title   string `json:",omitempty"`
-	TitleEN string `json:",omitempty"`
-	Hint    string `json:",omitempty"`
-	HintEN  string `json:",omitempty"`
-	Badge   string `json:",omitempty"`
-	// CourseWords marks the drill the course pages open for a lesson's words.
-	CourseWords bool `json:",omitempty"`
-	// ListenHint, ListenHintEN and Typed: see practice.ChoiceDrill.
+	Kind         study.ItemKind
+	Title        string `json:",omitempty"`
+	TitleEN      string `json:",omitempty"`
+	Hint         string `json:",omitempty"`
+	HintEN       string `json:",omitempty"`
+	Badge        string `json:",omitempty"`
+	CourseWords  bool   `json:",omitempty"`
 	ListenHint   string `json:",omitempty"`
 	ListenHintEN string `json:",omitempty"`
 	Typed        bool   `json:",omitempty"`
 }
 
-// reservedKinds name something else where a drill's kind goes: the shadowing
-// cards, and the quiz rounds that mix drills.
 var reservedKinds = []study.ItemKind{domain.ItemShadow, "due", "checkpoint", "mistakes"}
 
-// drillOffer is the drills a server offers.
 type drillOffer struct {
-	// kinds are in listing order, the drills the app brought last.
-	kinds []study.ItemKind
-	// drills also holds the drills outside kinds, which old progress and
-	// saved corrections can still name.
+	kinds  []study.ItemKind
 	drills map[study.ItemKind]webpart.Drill
 	views  []offeredDrillView
-	// words names the offered drill that asks a course's words; without one its
-	// Key finds none.
-	words progress.CourseWords
+	words  progress.CourseWords
 }
 
-// newDrillOffer offers the drills of kinds, out of own, and then the ones the
-// app brought as data. It rejects an offer it cannot serve: no drills, an
-// unknown kind, a kind listed twice or an incomplete drill.
 func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, brought []practice.ChoiceDrill) (drillOffer, error) {
 	o := drillOffer{drills: make(map[study.ItemKind]webpart.Drill, len(own)+len(brought))}
 	for _, d := range own {

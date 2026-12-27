@@ -24,15 +24,9 @@ type ReadingView struct {
 	ShadowDue     map[string][]int
 	ReviewShadow  bool
 	DailyShadow   []int
-	// Known measures the listed articles against the learner's mastered
-	// words, by article ID; the reader of one article gets only its own.
-	Known map[string]KnownWordsView `json:",omitempty"`
-	// Frequent lists the words to learn before reading a long article; only on
-	// its own page.
-	Frequent []ReadingWordView `json:",omitempty"`
-	// Story says whether the AI can write a text for the learner; nil where it
-	// cannot be asked to.
-	Story *storyOffer `json:",omitempty"`
+	Known         map[string]KnownWordsView `json:",omitempty"`
+	Frequent      []ReadingWordView         `json:",omitempty"`
+	Story         *storyOffer               `json:",omitempty"`
 }
 
 func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -55,7 +49,6 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	// The reading tutor never sees a learner's textbook.
 	view := ReadingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && rd.AIAvailable(r.Context(), userID, domain.AIReading)}
 	if (source == "n5" || source == courseShadowSource) && rd.Scheduler() != nil {
 		view.ShadowDue, err = rd.shadowDue(r.Context(), userID, feed, time.Now())
@@ -112,7 +105,6 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if source == ownTextSource && view.Article == nil {
 		view.Story = rd.storyOffer(r, userID)
 	}
-	// Article bodies are only needed for the reader, not the list payload.
 	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)
 	for i := range view.Feed.Articles {
 		view.Feed.Articles[i].Sentences = nil
@@ -124,8 +116,6 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// readingFeed loads a source: one the app offers everyone, or one made of the
-// learner's textbook or their own texts.
 func (rd readingPages) readingFeed(ctx context.Context, userID int64, source string) (reading.Feed, error) {
 	switch source {
 	case courseShadowSource:
@@ -147,7 +137,6 @@ func (rd readingPages) readingFeed(ctx context.Context, userID int64, source str
 	return feed, nil
 }
 
-// findArticle returns one article of a source, or renders why it cannot.
 func (rd readingPages) findArticle(w http.ResponseWriter, r *http.Request, userID int64, source, id string) (reading.Article, bool) {
 	feed, err := rd.readingFeed(r.Context(), userID, source)
 	if err != nil {

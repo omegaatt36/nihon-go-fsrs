@@ -11,33 +11,23 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// KanjiQuestion is one kanji prompt. KanjiRead asks for a reading of Item.Char;
-// KanjiPick and KanjiWrite show Item's meaning and readings and ask for the
-// character, as a choice or by hand.
 type KanjiQuestion struct {
 	Item      domain.Kanji
 	Direction domain.KanjiDirection
 	Set       domain.WordSet
 	Prompt    string
 	Answer    string
-	// Options holds four choices; empty for KanjiWrite.
-	Options []string
-	// Accepted lists every answer scored correct: all readings for KanjiRead,
-	// the character otherwise.
-	Accepted []string
+	Options   []string
+	Accepted  []string
 }
 
-// KanjiQuiz builds kanji questions over a fixed kanji table.
 type KanjiQuiz struct {
 	kanji []domain.Kanji
 	byKey map[string]domain.Kanji
 }
 
-// minKanjiPool is the fewest kanji with readings that still yields four choices.
 const minKanjiPool = optionCount
 
-// NewKanjiQuiz returns a quiz over the kanji that have a reading, or nil when
-// fewer than four do.
 func NewKanjiQuiz(kanji []domain.Kanji) *KanjiQuiz {
 	q := &KanjiQuiz{byKey: make(map[string]domain.Kanji, len(kanji))}
 	for _, k := range kanji {
@@ -56,13 +46,11 @@ func NewKanjiQuiz(kanji []domain.Kanji) *KanjiQuiz {
 	return q
 }
 
-// Find returns the kanji whose ItemKey is key.
 func (q *KanjiQuiz) Find(key string) (domain.Kanji, bool) {
 	k, ok := q.byKey[key]
 	return k, ok
 }
 
-// Pool returns the kanji of set, in table order.
 func (q *KanjiQuiz) Pool(set domain.WordSet) []domain.Kanji {
 	out := make([]domain.Kanji, 0, len(q.kanji))
 	for _, k := range q.kanji {
@@ -73,7 +61,6 @@ func (q *KanjiQuiz) Pool(set domain.WordSet) []domain.Kanji {
 	return out
 }
 
-// PoolKeys returns the ItemKeys of Pool(set).
 func (q *KanjiQuiz) PoolKeys(set domain.WordSet) []string {
 	pool := q.Pool(set)
 	keys := make([]string, len(pool))
@@ -83,13 +70,10 @@ func (q *KanjiQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-// KanjiPicker returns a PickFunc asking the scheduler which kanji to quiz next in direction.
 func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction domain.KanjiDirection, now time.Time) PickFunc[domain.Kanji] {
 	return poolPicker[domain.Kanji](ctx, s, userID, domain.ItemKanji, string(direction), now)
 }
 
-// Generate builds a question in direction for the kanji pick selects from
-// set's pool; ok is false when pick selects nothing.
 func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick PickFunc[domain.Kanji]) (KanjiQuestion, bool, error) {
 	direction = direction.Default()
 	if !set.Valid() {
@@ -128,8 +112,6 @@ func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet
 	return out, true, nil
 }
 
-// readingDistractors returns three readings of other kanji that sound unlike
-// any reading of item: same kind (on or kun) and length as answer first.
 func (q *KanjiQuiz) readingDistractors(item domain.Kanji, answer string) []string {
 	taken := make(map[string]bool)
 	for _, r := range item.Readings() {
@@ -181,8 +163,6 @@ func sortReading(r string, sameKind bool, wantLen int, near, kind, rest *[]strin
 	}
 }
 
-// charDistractors returns three other kanji, preferring ones of the same level
-// and a similar stroke count, which look more alike to a beginner.
 func (q *KanjiQuiz) charDistractors(item domain.Kanji) []string {
 	var near, rest []string
 	for _, k := range q.kanji {

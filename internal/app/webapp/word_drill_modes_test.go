@@ -12,9 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-// wordDrillCase is one of the two drills over words that can play and take
-// typed answers: the lesson word drill and one the app brought. Both have an
-// item whose answer is "ice cream".
 type wordDrillCase struct {
 	name              string
 	handler           func(t *testing.T) (*Handler, *sqlite.Store)
@@ -66,7 +63,6 @@ func snacksDrill() practice.ChoiceDrill {
 	}
 }
 
-// wordQuestion is what both drills' question views share.
 type wordQuestion struct {
 	Direction   string
 	Prompt      string
@@ -183,8 +179,6 @@ func TestWordDrillsTakeTypedAnswers(t *testing.T) {
 	}
 }
 
-// A drill that offers neither ignores a request for it, and a listening card
-// it left behind stays out of the review queue.
 func TestChoiceDrillWithoutListeningOrTyping(t *testing.T) {
 	h, store := newChoiceTestHandler(t)
 	seedProgressDue(t, store, capitalKind, practice.ChoiceListening, "it", time.Now().Add(-time.Hour))

@@ -13,33 +13,24 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// browsePageSize is the server-side page size for the browse list. Filters
-// ride in the query string, so pagination links re-encode them verbatim.
 const browsePageSize = 50
 
-// BrowseRowView holds one word entry for the browse list. The summary shows
-// the short gloss in the interface language (domain.Word.Gloss) and falls back
-// to English when a word has no short gloss.
 type BrowseRowView struct {
-	Kanji     string
-	Kana      string
-	Summary   string
-	Level     string
-	Practiced bool
-	// Percent is the word's best recall probability across directions, floored to a whole percent.
-	Percent int
-	Mark    string
-	// DetailHref points at the detail page.
+	Kanji      string
+	Kana       string
+	Summary    string
+	Level      string
+	Practiced  bool
+	Percent    int
+	Mark       string
 	DetailHref string
 }
 
-// browseBandView is one retention-band option of the filter dropdown.
 type browseBandView struct {
 	Value string
 	Label string
 }
 
-// browseBands lists the filter's retention bands, indexed like domain.RetentionBand.
 var browseBands = func() []browseBandView {
 	bands := make([]browseBandView, study.RetentionBands)
 	for i, label := range study.RetentionBandLabels {
@@ -139,7 +130,6 @@ func (p wordPages) serveList(w http.ResponseWriter, r *http.Request, userID int6
 	}
 }
 
-// browseMatches applies every supplied filter; an unset filter matches all.
 func browseMatches(w domain.Word, set domain.WordSet, query, band string, retention map[string]float64) bool {
 	if !set.Matches(w.Level) {
 		return false
@@ -170,8 +160,6 @@ func wordSummary(w domain.Word, english bool) string {
 	return w.English
 }
 
-// browseHref re-encodes the filter set plus a page number, so pagination
-// links carry the learner's filters across pages.
 func browseHref(set domain.WordSet, query, band string, page int) string {
 	v := url.Values{}
 	v.Set("set", string(set))

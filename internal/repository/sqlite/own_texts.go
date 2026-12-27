@@ -14,7 +14,6 @@ var _ domain.OwnTextStore = (*Store)(nil)
 
 func (s *Store) SaveOwnText(ctx context.Context, userID int64, t domain.OwnText) (int64, bool, error) {
 	var id int64
-	// One statement counts and inserts, so two saves at once cannot pass the limit.
 	err := s.db.QueryRowContext(ctx,
 		`INSERT INTO own_texts(user_id, title, sentences, meanings, by_ai, known_pct, created_at)
 		 SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM own_texts WHERE user_id=?) < ?

@@ -28,8 +28,6 @@ func TestKanjiMandarinHints(t *testing.T) {
 	}
 }
 
-// Every built-in kanji carries its Mandarin reading, so the hint can show for
-// the whole starter set.
 func TestStarterKanjiHavePinyin(t *testing.T) {
 	for _, k := range StarterKanji {
 		if pinyinFinal(k.Pinyin) == "" {

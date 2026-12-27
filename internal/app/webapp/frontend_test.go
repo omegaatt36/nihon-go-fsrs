@@ -39,8 +39,6 @@ func TestFrontendNavigationAndRouteIsolation(t *testing.T) {
 		})
 	}
 	t.Run("/ui/static/audio/missing.mp3", func(t *testing.T) {
-		// The allowlist is set, so audio needs a session before a missing
-		// clip can 404.
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/static/audio/missing.mp3", nil))
 		if rec.Code != http.StatusUnauthorized || strings.Contains(rec.Body.String(), "/ui/_app/") {

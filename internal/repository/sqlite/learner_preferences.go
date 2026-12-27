@@ -11,7 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// LearnerPreferences returns the learner's opaque settings and study prefs.
 func (s *Store) LearnerPreferences(ctx context.Context, userID int64) (domain.LearnerPreferences, bool, error) {
 	var settings, prefs string
 	err := s.db.QueryRowContext(ctx, `SELECT settings, prefs FROM learner_preferences WHERE user_id=?`, userID).Scan(&settings, &prefs)
@@ -24,7 +23,6 @@ func (s *Store) LearnerPreferences(ctx context.Context, userID int64) (domain.Le
 	return domain.LearnerPreferences{Settings: json.RawMessage(settings), Prefs: json.RawMessage(prefs)}, true, nil
 }
 
-// SaveLearnerPreferences replaces the learner's settings and prefs in one row.
 func (s *Store) SaveLearnerPreferences(ctx context.Context, userID int64, preferences domain.LearnerPreferences) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO learner_preferences(user_id, settings, prefs, updated_at)
 VALUES(?,?,?,?)

@@ -377,7 +377,6 @@ func TestLoadWithAudioManifestOverlayAndPrecedence(t *testing.T) {
 		t.Errorf("AudioFiles = %v", loaded.AudioFiles)
 	}
 
-	// Built-in StarterWords slice must stay unmutated even when overlay runs without dataDir.
 	if _, err := datapack.LoadWithAudio("", audioDir); err != nil {
 		t.Fatalf("LoadWithAudio audio-only: %v", err)
 	}

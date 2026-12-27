@@ -19,7 +19,6 @@ func TestSetupExamples(t *testing.T) {
 		"../../docs/self-hosting.md", "../../docs/zh-TW/self-hosting.md",
 		"../../docs/troubleshooting.md", "../../docs/zh-TW/troubleshooting.md",
 	} {
-		// The Go runtime reads TZ, and Docker Compose reads the version.
 		testutil.AssertSetupExamples(t, page, flags(), "TZ", "NIHON_GO_VERSION")
 	}
 }

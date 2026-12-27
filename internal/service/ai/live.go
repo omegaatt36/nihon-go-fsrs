@@ -15,16 +15,10 @@ import (
 )
 
 const (
-	defaultLiveModel = "gemini-4-live"
-	authTokensURL    = "https://generativelanguage.googleapis.com/v1beta/auth_tokens"
-	// liveSessionTTL is the token's expireTime, the server-side cap on one
-	// conversation's length and so on its cost.
-	liveSessionTTL = 15 * time.Minute
-	// liveStartWindow is how long the browser has to open the WebSocket
-	// after the token is minted.
-	liveStartWindow = time.Minute
-	// These process-local limits bound credit exposure even for valid identities.
-	// Restarting the server resets them; multiple replicas need a shared limiter.
+	defaultLiveModel    = "gemini-4-live"
+	authTokensURL       = "https://generativelanguage.googleapis.com/v1beta/auth_tokens"
+	liveSessionTTL      = 15 * time.Minute
+	liveStartWindow     = time.Minute
 	liveAttemptCooldown = 30 * time.Second
 	liveIssuanceWindow  = time.Hour
 	liveIssuanceLimit   = 20
@@ -32,27 +26,20 @@ const (
 	liveTrackedUsers    = 256
 )
 
-// LiveToken lets a browser open one Live conversation by itself.
 type LiveToken struct {
-	Token string
-	// Model is the Live model id, without the "models/" prefix.
+	Token     string
 	Model     string
 	ExpiresAt time.Time
 }
 
-// LiveReservation holds a learner's place for one Live conversation. Close
-// gives it back unless Mint succeeded.
 type LiveReservation struct {
 	service *Service
 	userID  int64
-	// free marks a conversation that no limit counts.
 	free    bool
 	release func()
 	minted  bool
 }
 
-// ReserveLive takes a place for one conversation before any other work is
-// done for it. free skips every limit, for the admin who pays the bill.
 func (s *Service) ReserveLive(ctx context.Context, call Call, free bool) (*LiveReservation, error) {
 	r := &LiveReservation{service: s, userID: call.UserID, free: free}
 	if free {
@@ -70,7 +57,6 @@ func (s *Service) ReserveLive(ctx context.Context, call Call, free bool) (*LiveR
 	return r, nil
 }
 
-// Mint asks Gemini for the conversation's token.
 func (r *LiveReservation) Mint(ctx context.Context) (LiveToken, error) {
 	now := time.Now()
 	expires := now.Add(liveSessionTTL)
@@ -82,7 +68,6 @@ func (r *LiveReservation) Mint(ctx context.Context) (LiveToken, error) {
 	return LiveToken{Token: token, Model: r.service.live.model, ExpiresAt: expires}, nil
 }
 
-// Close ends the reservation; call it once.
 func (r *LiveReservation) Close() {
 	if r.free {
 		return
@@ -93,7 +78,6 @@ func (r *LiveReservation) Close() {
 	r.service.gate.finish(r.userID, r.minted, time.Now())
 }
 
-// liveGate limits how many conversations run at once and start per hour.
 type liveGate struct {
 	mu      sync.Mutex
 	users   map[int64]liveSlot
@@ -107,8 +91,6 @@ type liveSlot struct {
 	pending     bool
 }
 
-// reserve runs before any upstream work. Successful sessions occupy their slot
-// until token expiry because the server cannot observe the browser WebSocket.
 func (g *liveGate) reserve(userID int64, now time.Time) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -173,8 +155,6 @@ func (g *liveGate) finish(userID int64, success bool, now time.Time) {
 	g.users[userID] = state
 }
 
-// liveTokens mints single-use Gemini Live ephemeral tokens, so the browser
-// can open the Live API WebSocket itself without ever holding the API key.
 type liveTokens struct {
 	apiKey   string
 	model    string
@@ -190,8 +170,6 @@ func newLiveTokens(apiKey, model string, transport http.RoundTripper) *liveToken
 	return &liveTokens{apiKey: apiKey, model: model, tokenURL: authTokensURL, client: &http.Client{Transport: transport, Timeout: 10 * time.Second}}
 }
 
-// mint asks the Gemini API for a one-session token locked to this endpoint's
-// model and audio responses, so a leaked token cannot select another model.
 func (t *liveTokens) mint(ctx context.Context, expire, newSessionExpire time.Time) (string, error) {
 	body, err := json.Marshal(map[string]any{
 		"uses":                 1,

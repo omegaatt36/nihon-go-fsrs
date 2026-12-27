@@ -12,12 +12,10 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// textFeatures are the features Ask serves.
 var textFeatures = []domain.AIFeature{
 	domain.AIReading, domain.AIPronounce, domain.AIExplain, domain.AIMnemonic, domain.AIRolePlay, domain.AIStory, LiveReview,
 }
 
-// fakeUsage counts calls per feature, for one learner and one day.
 type fakeUsage struct {
 	uses map[domain.AIFeature]int
 	err  error
@@ -40,8 +38,6 @@ func (f *fakeUsage) AIUses(_ context.Context, _ int64, feature domain.AIFeature,
 	return f.uses[feature], nil
 }
 
-// newTestService answers every request with status and one line of text, and
-// allows far more calls a day than an hour does.
 func newTestService(t *testing.T, status int) (*Service, *fakeUsage) {
 	t.Helper()
 	usage := &fakeUsage{uses: make(map[domain.AIFeature]int)}

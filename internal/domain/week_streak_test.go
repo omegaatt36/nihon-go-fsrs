@@ -7,7 +7,6 @@ import (
 
 func TestWeeklyStreakCountsWeeksWithFiveActiveDays(t *testing.T) {
 	loc := time.FixedZone("Asia/Taipei", 8*60*60)
-	// Wednesday 2026-03-11; its week starts on Monday 2026-03-09.
 	now := time.Date(2026, 3, 11, 21, 0, 0, 0, loc)
 	fullWeek := func(monday string, skip ...int) []string {
 		start, _ := time.ParseInLocation(dateLayout, monday, loc)

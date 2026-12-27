@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
-// issueToken gives the test learner a token named name with scope.
 func issueToken(t *testing.T, h *Handler, name, scope string) string {
 	t.Helper()
 	issued, err := h.accessTokens.Issue(context.Background(), accesstoken.IssueRequest{UserID: 0, Name: name, Scope: scope}, time.Now())
@@ -25,7 +24,6 @@ func issueToken(t *testing.T, h *Handler, name, scope string) string {
 	return issued.Secret
 }
 
-// listToolNames lists the MCP tools secret may see.
 func listToolNames(t *testing.T, server http.Handler, secret string) []string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, mcpPath, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
@@ -56,8 +54,6 @@ func reviewSuggestions(t *testing.T, h *Handler) []reviewSuggestionView {
 	return decodeEnvelope[reviewView](t, serve(t, h.handleReview, "/ui/api/review", nil)).Data.Suggestions
 }
 
-// An assistant may only suggest a card; the sentence drill asks it once the
-// learner adds it, and a dismissed suggestion never reaches the drill.
 func TestSuggestedCardsWaitForTheLearner(t *testing.T) {
 	h, server, readSecret := newMCPTestHandler(t, nil)
 	writeSecret := issueToken(t, h, "Claude", domain.ScopeProgressRead+" "+domain.ScopeCardsSuggest)
@@ -133,8 +129,6 @@ func TestSuggestionRequestsRefuse(t *testing.T) {
 	}
 }
 
-// The consent page offers suggestions only when the app asks, ticked, and the
-// learner can untick it.
 func TestOAuthConsentLetsTheLearnerDeclineSuggestions(t *testing.T) {
 	tests := []struct {
 		name      string

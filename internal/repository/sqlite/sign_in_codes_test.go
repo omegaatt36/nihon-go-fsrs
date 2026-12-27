@@ -48,7 +48,6 @@ func TestSignInCodeWorksOnceUntilItExpires(t *testing.T) {
 	}
 }
 
-// The sign-in-code command opens the database of a server that is running.
 func TestSignInCodeFromAnotherProcess(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "nihon-go.db")

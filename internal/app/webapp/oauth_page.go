@@ -11,12 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
-// The consent pages are plain server-rendered HTML rather than SPA views:
-// they must work in the window an AI app opens, before any sign-in, and must
-// never be framed, which the Mini App itself has to allow.
-
-// oauthText picks the page language from Accept-Language: Chinese for a zh
-// browser, English otherwise.
+// why: consent pages are plain server-rendered HTML that must work pre-sign-in in an AI app's window and must never be framed, unlike the Mini App
 func oauthText(r *http.Request, en, zh string) string {
 	if oauthPageChinese(r) {
 		return zh
@@ -30,12 +25,10 @@ func oauthPageChinese(r *http.Request) bool {
 }
 
 type oauthPage struct {
-	Lang    string
-	Title   string
-	Message string
-	// Lines follow Message as separate paragraphs.
-	Lines []string
-	// Link is a button that leaves the page, such as Sign in.
+	Lang     string
+	Title    string
+	Message  string
+	Lines    []string
 	LinkText string
 	LinkURL  string
 	Consent  *oauthConsentForm
@@ -43,10 +36,8 @@ type oauthPage struct {
 
 type oauthConsentForm struct {
 	Allow, Deny string
-	// Suggest labels a ticked box that also lets the app suggest cards; empty
-	// when the app did not ask for that.
-	Suggest string
-	Fields  map[string]string
+	Suggest     string
+	Fields      map[string]string
 }
 
 var oauthPageTemplate = template.Must(template.New("oauth").Parse(`<!doctype html>

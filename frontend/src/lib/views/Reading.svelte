@@ -11,7 +11,6 @@
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const dateTime = (value: string) => new Date(value).toLocaleString(app.locale);
   const own = $derived(data.Feed.Source.ID === 'own');
-  /** The server's limits on one text and on how many it keeps. */
   const MAX_TEXT = 20000;
   const MAX_TEXTS = 50;
   let text = $state('');
@@ -19,13 +18,11 @@
   const length = $derived([...text].length);
   let imported = $state<{ title: string; lines: number } | null>(null);
   let importProblem = $state<SubtitleProblem | ''>('');
-  /** Reads a subtitle file here and puts its lines in the form, to look over before saving. */
   async function pickSubtitles(event: Event): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
     const result = file.size > MAX_SUBTITLE_BYTES ? { problem: 'tooLarge' as const } : readSubtitles(new Uint8Array(await file.arrayBuffer()));
-    // So that choosing the same file again counts as a change.
     input.value = '';
     if ('problem' in result) { importProblem = result.problem; return; }
     importProblem = '';
@@ -35,7 +32,6 @@
   }
   async function save(event: SubmitEvent): Promise<void> {
     if (!(await app.saveText(event))) return;
-    // The list and the text it opens share this component, so the form would still be filled in on the way back.
     text = title = '';
     imported = null;
   }
@@ -108,7 +104,6 @@
   {#if own}
     <form class="card" onsubmit={save}>
       <h3>{app.t('reading.own.add')}</h3>
-      <!-- No accept list: phones can grey out files of a type they do not know, such as .ass. -->
       <label class="field">{app.t('reading.own.subtitles')}<input type="file" onchange={pickSubtitles} /></label>
       <p class="hint">{app.t('reading.own.subtitlesHint')}</p>
       {#if importProblem}<p class="notice bad" role="alert">{app.t(`reading.own.subtitles.${importProblem}`)}</p>

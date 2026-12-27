@@ -27,8 +27,7 @@ func backupBeforeUpgrade(ctx context.Context, path string, version int) (string,
 		return "", err
 	}
 
-	// VACUUM cannot run inside the writer transaction. This reader sees the
-	// last committed state, including frames still in the WAL.
+	// why: VACUUM cannot run inside the writer transaction; this separate reader sees the last committed state, including WAL frames
 	reader, err := sql.Open("sqlite", path)
 	if err != nil {
 		return "", err
@@ -53,7 +52,6 @@ func pruneBackups(dir, latest string) error {
 	if err != nil {
 		return err
 	}
-	// Repeated starts after a failed upgrade share one retention slot.
 	kept := map[string]bool{backupName.FindStringSubmatch(latest)[1]: true}
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]

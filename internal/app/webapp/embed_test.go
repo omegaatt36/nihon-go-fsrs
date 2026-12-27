@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// Check the shipped output rather than trusting a successful frontend compilation.
 func TestEmbeddedFrontendAssetsAreServed(t *testing.T) {
 	entry, err := content.ReadFile("frontend/index.html")
 	if err != nil {
@@ -63,9 +62,6 @@ func TestEmbeddedFrontendAssetsAreServed(t *testing.T) {
 	}
 }
 
-// A phone installs the app only when the manifest and every icon it names load
-// without a session, and an update reaches it only when the service worker is
-// revalidated.
 func TestInstallableAppFilesAreServed(t *testing.T) {
 	mux := http.NewServeMux()
 	serveFrontendAssets(mux)

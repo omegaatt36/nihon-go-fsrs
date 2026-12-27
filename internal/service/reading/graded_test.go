@@ -48,7 +48,6 @@ func TestGradedArticles(t *testing.T) {
 				if strings.ContainsAny(s.Text, " []") || s.Text == "" {
 					t.Fatalf("lesson %d: markup leaked into %q", a.Lesson, plainText(sentence))
 				}
-				// Every kanji carries furigana, and readings are hiragana.
 				if s.Reading == "" && strings.ContainsFunc(s.Text, isHan) {
 					t.Fatalf("lesson %d: %q has no reading in %q", a.Lesson, s.Text, plainText(sentence))
 				}

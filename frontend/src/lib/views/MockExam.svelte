@@ -7,7 +7,6 @@
 
   const LEVELS = ['n5', 'n4', 'n3', 'n2', 'n1'];
   const questions = $derived((data.Sections ?? []).flatMap((s) => s.Questions.map((q) => ({ ...q, section: s.Section as MockSection }))));
-  // The answers stay on the server, so a choice is kept only on this page until hand-in.
   let choices = $state<string[]>([]);
   let index = $state(0);
   let startedAt = $state(0);

@@ -1,15 +1,10 @@
 import workletURL from './pcm_worklet.ts?worker&url';
 import { SPEAK_MAX_SECONDS, SPEAK_RATE, encodeWav, trimChunks } from './wav';
 
-/** Whether this browser can record for pronunciation scoring. */
 export function canRecord(): boolean {
   return globalThis.isSecureContext && !!navigator.mediaDevices?.getUserMedia && typeof AudioContext !== 'undefined' && typeof AudioWorkletNode !== 'undefined';
 }
 
-/**
- * Records one take from the microphone as 16 kHz mono WAV. It stops by itself
- * after the longest take the server accepts; `stop` ends it sooner.
- */
 export class Recorder {
   private context: AudioContext | null = null;
   private mic: MediaStream | null = null;
@@ -41,7 +36,6 @@ export class Recorder {
     }
   }
 
-  /** Ends the take and resolves `result` with the WAV bytes. */
   stop(): void {
     if (!this.done) return;
     const done = this.done;
@@ -50,7 +44,6 @@ export class Recorder {
     done(encodeWav(trimChunks(this.chunks)));
   }
 
-  /** Releases the microphone without producing a take. */
   cancel(): void {
     this.done?.(null);
     this.done = null;

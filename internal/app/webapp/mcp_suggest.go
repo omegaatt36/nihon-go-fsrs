@@ -12,9 +12,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// suggestCardTool lets an assistant with cards:suggest put a sentence card in
-// the learner's waiting list. The learner adds or dismisses it in the app;
-// the tool never adds a card or changes progress itself.
 func suggestCardTool(h *Handler) mcp.Tool {
 	limit := strconv.Itoa(domain.CorrectionMaxRunes)
 	return mcp.Tool{

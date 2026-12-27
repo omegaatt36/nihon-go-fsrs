@@ -14,45 +14,32 @@ import (
 )
 
 const (
-	initDataMaxAge    = 24 * time.Hour
-	sessionCookieName = "nihongo_session"
-	// guestSessionMaxAge is also when a guest's progress is purged.
+	initDataMaxAge     = 24 * time.Hour
+	sessionCookieName  = "nihongo_session"
 	guestSessionMaxAge = 7 * 24 * time.Hour
 )
 
 var (
-	// deviceSession keeps a browser or installed app signed in for as long as
-	// it is opened now and then. The learner can end it from another device.
-	deviceSession = sessionTerms{length: 90 * 24 * time.Hour, renews: true}
-	// telegramSession stays short, because Telegram signs the learner in again
-	// every time it opens the Mini App.
+	deviceSession   = sessionTerms{length: 90 * 24 * time.Hour, renews: true}
 	telegramSession = sessionTerms{length: 24 * time.Hour}
 	guestSession    = sessionTerms{length: guestSessionMaxAge}
 )
 
-// timezoneHeader carries the browser's IANA zone at sign-in, so a learner
-// starts with their own day boundary instead of the server's.
 const timezoneHeader = "X-Nihongo-Timezone"
 
-// initDataHeader carries Telegram's signed initData. A header keeps the
-// credential out of URLs, so proxy access logs and history never record it.
 const initDataHeader = "X-Telegram-Init-Data"
 
-// Guest sessions are free to mint, so each client may only open a few an hour.
 const (
 	guestMintsPerWindow = 5
 	guestMintWindow     = time.Hour
 	guestLimiterKeys    = 10000
 )
 
-// A code cannot be guessed within its five minutes even without a limit; this
-// only keeps a script from hammering the database.
 const (
 	codeTriesPerWindow = 30
 	codeTryWindow      = time.Minute
 )
 
-// admit counts a request against the caller's limit.
 func (h *Handler) admit(r *http.Request, limit *ratelimit.Limiter, reason string) bool {
 	if limit.Allow(h.proxies.limiterKey(r), time.Now()) {
 		return true
@@ -61,8 +48,6 @@ func (h *Handler) admit(r *http.Request, limit *ratelimit.Limiter, reason string
 	return false
 }
 
-// requireAuth admits only a session. Telegram's signed initData is traded for
-// one at sign-in and opens nothing by itself.
 func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	userID, hasSession := h.sessionUserID(r)
 	if hasSession {
@@ -76,8 +61,6 @@ func (h *Handler) requireAuth(w http.ResponseWriter, r *http.Request) (int64, bo
 	return 0, false
 }
 
-// verifyInitData checks what Telegram signed. A forgery is worth a line in the
-// security log; a Mini App left open for a day is not.
 func (h *Handler) verifyInitData(r *http.Request, initData string) (*TelegramInitData, error) {
 	data, err := ValidateTelegramInitData(initData, h.botToken, initDataMaxAge)
 	if err != nil && !errors.Is(err, ErrExpiredInitData) {
@@ -86,8 +69,6 @@ func (h *Handler) verifyInitData(r *http.Request, initData string) (*TelegramIni
 	return data, err
 }
 
-// sessionUserID resolves the session cookie to a user who may still use the
-// server; guest IDs (negative) are only valid while access is unrestricted.
 func (h *Handler) sessionUserID(r *http.Request) (int64, bool) {
 	sid := h.readSessionCookie(r)
 	if sid == "" {
@@ -107,7 +88,6 @@ func (h *Handler) readSessionCookie(r *http.Request) string {
 	return ""
 }
 
-// AuthResponse is the JSON returned by /ui/api/auth.
 type AuthResponse struct {
 	Authorized bool   `json:"authorized"`
 	Nickname   string `json:"nickname,omitempty"`
@@ -169,8 +149,6 @@ func (h *Handler) handleAuth(w http.ResponseWriter, r *http.Request) {
 	h.signIn(w, r, telegramData.UserID, nickname, "Telegram", telegramSession)
 }
 
-// signIn starts a session on device for an authenticated user and answers the
-// auth request.
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, nickname, device string, terms sessionTerms) {
 	err := h.issueSessionCookie(w, r, userID, device, terms)
 	if errors.Is(err, errNotAllowed) {
@@ -188,9 +166,6 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request, userID int64, n
 	writeAuthJSON(w, AuthResponse{Authorized: true, Nickname: nickname})
 }
 
-// adoptDeviceTimezone gives a learner who never saved a daily plan the zone
-// their browser reported, keeping the default new-item limit. A saved plan is
-// the learner's choice and stays untouched.
 func (h *Handler) adoptDeviceTimezone(r *http.Request, userID int64) {
 	h.adoptTimezone(r, userID, strings.TrimSpace(r.Header.Get(timezoneHeader)))
 }
@@ -212,9 +187,6 @@ func writeAuthJSON(w http.ResponseWriter, resp AuthResponse) {
 
 var errNotAllowed = errors.New("account may not use this server")
 
-// issueSessionCookie starts a session and ends the one this browser held
-// before, which no cookie could reach any more. Every way of signing in ends
-// here, so the check covers one that forgets its own.
 func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, userID int64, device string, terms sessionTerms) error {
 	if !h.access.Allowed(r.Context(), userID) {
 		return errNotAllowed
@@ -232,8 +204,6 @@ func (h *Handler) issueSessionCookie(w http.ResponseWriter, r *http.Request, use
 	return nil
 }
 
-// touchSession records that the app was opened on this device, which keeps a
-// renewing session and its cookie alive.
 func (h *Handler) touchSession(w http.ResponseWriter, r *http.Request) {
 	cookie := h.readSessionCookie(r)
 	session, ok := h.sessions.Session(r.Context(), cookie)
@@ -242,7 +212,6 @@ func (h *Handler) touchSession(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleSignOut ends the session of the browser that asks.
 func (h *Handler) handleSignOut(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if session, ok := h.sessions.Session(r.Context(), h.readSessionCookie(r)); ok {
@@ -263,8 +232,6 @@ func (h *Handler) setSessionCookie(w http.ResponseWriter, r *http.Request, sid s
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int(ttl.Seconds()),
 	}
-	// Telegram Web embeds the app cross-site. Partition its session by
-	// top-level site while keeping standalone browser sessions first-party.
 	if cookie.Secure && r.Header.Get("X-Nihongo-Embedded") == "1" {
 		cookie.SameSite = http.SameSiteNoneMode
 		cookie.Partitioned = true

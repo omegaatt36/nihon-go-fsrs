@@ -18,18 +18,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-// App is the entry point shared by every cmd/* binary.
 type App struct {
-	Flags []cli.Flag
-	// Main is the application body. It receives a context cancelled on
-	// SIGINT/SIGTERM so long-running servers can shut down gracefully.
-	Main cli.ActionFunc
-	// Commands run instead of Main when named on the command line. They see
-	// the values of Flags too.
+	Flags    []cli.Flag
+	Main     cli.ActionFunc
 	Commands []*cli.Command
 }
 
-// Run executes the command. A non-nil error from Main is fatal.
 func (a *App) Run() {
 	cmd := &cli.Command{
 		Flags:    a.Flags,
@@ -64,8 +58,6 @@ func wrap(main cli.ActionFunc) cli.ActionFunc {
 	}
 }
 
-// setLocalTimezone gives time.Local a named zone so it can be used as the
-// default for learners whose browser has not reported one.
 func setLocalTimezone(name, localtimePath string) error {
 	if name == "" {
 		time.Local = hostTimezone(localtimePath)

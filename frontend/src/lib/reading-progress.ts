@@ -20,7 +20,6 @@ export function loadReadingProgress(storage: Storage, account: string, source: s
   } catch { return fallback; }
 }
 
-/** Whether this device has the article marked as read. */
 export function finishedReading(account: string, source: string, article: string): boolean {
   try { return loadReadingProgress(localStorage, account, source, article, 1).completed; }
   catch { return false; }
