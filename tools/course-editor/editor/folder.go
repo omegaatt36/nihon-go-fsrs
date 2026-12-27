@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,10 +23,15 @@ type BookSlot struct {
 // ScanCourseDir inspects dir for course files (preferring dir/courses when
 // present) and pairs them with grammar files under dir/grammar by normalized
 // book title first, then by lowercase filename stem.
+// Valid slots are returned alongside any file or catalog errors.
 func ScanCourseDir(dir string) ([]BookSlot, error) {
+	var issues []error
+	var grammars []course.GrammarBookFile
 	coursesDir := dir
 	if info, err := os.Stat(filepath.Join(dir, "courses")); err == nil && info.IsDir() {
 		coursesDir = filepath.Join(dir, "courses")
+	} else if err != nil && !os.IsNotExist(err) {
+		return nil, err
 	}
 
 	grammarByTitle := map[string]string{}
@@ -43,8 +49,10 @@ func ScanCourseDir(dir string) ([]BookSlot, error) {
 			p := filepath.Join(grammarDir, e.Name())
 			g, err := LoadGrammarFile(p)
 			if err != nil {
+				issues = append(issues, fmt.Errorf("%s: %w", p, err))
 				continue
 			}
+			grammars = append(grammars, g)
 			if norm := course.NormalizeBookTitle(g.Book); norm != "" {
 				if _, exists := grammarByTitle[norm]; !exists {
 					grammarByTitle[norm] = p
@@ -55,6 +63,8 @@ func ScanCourseDir(dir string) ([]BookSlot, error) {
 				grammarByStem[stem] = p
 			}
 		}
+	} else if err != nil && !os.IsNotExist(err) {
+		issues = append(issues, err)
 	}
 
 	entries, err := os.ReadDir(coursesDir)
@@ -69,6 +79,7 @@ func ScanCourseDir(dir string) ([]BookSlot, error) {
 		p := filepath.Join(coursesDir, e.Name())
 		book, err := LoadCourseFile(p)
 		if err != nil {
+			issues = append(issues, fmt.Errorf("%s: %w", p, err))
 			continue
 		}
 		grammarPath := grammarByTitle[course.NormalizeBookTitle(book.Book)]
@@ -91,9 +102,12 @@ func ScanCourseDir(dir string) ([]BookSlot, error) {
 		return slots[i].CoursePath < slots[j].CoursePath
 	})
 	if len(slots) == 0 {
-		return nil, fmt.Errorf("no valid course files found in %s", coursesDir)
+		issues = append(issues, fmt.Errorf("no valid course files found in %s", coursesDir))
 	}
-	return slots, nil
+	if _, err := course.NewGrammarCatalog(grammars...); err != nil {
+		issues = append(issues, fmt.Errorf("%s: %w", grammarDir, err))
+	}
+	return slots, errors.Join(issues...)
 }
 
 func isCourseExt(ext string) bool {

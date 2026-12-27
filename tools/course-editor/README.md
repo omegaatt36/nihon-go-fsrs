@@ -10,7 +10,7 @@ It reuses the root module's public packages directly via a local `replace`:
 - `core/course`: course parsing (`Parse`), textbook grammar rule files
   (`ParseGrammarFile`, `NewGrammarPoint`, `NormalizeBookTitle`).
 - `jpcourse`: `LessonRules`, `VerbForms`, `AdjForms`, `IsPureKana`,
-  `FileOrderWords`, and `InspectOrderChunks`.
+  `FileOrderWords`, `InspectOrderChunks`, and `VocabIndex` for the same word matching as the importer.
 
 ## Run Against Your Course Repository or Files
 
@@ -42,6 +42,22 @@ Optional integrations:
   Switching books or opening another file prompts before discarding unsaved
   changes.
 
+CSV, TSV, single lessons and lesson arrays open as imports. Save prompts for
+a different whole-book JSON file. Existing file permissions are preserved.
+New files are private (0600 on Unix). Edits made during a save stay marked
+as unsaved. Finish saving before opening or switching books.
+
+Folder mode lists readable books even when another file fails. The folder
+check exits nonzero for unreadable or malformed inputs and validates grammar
+keys across all grammar files, including unpaired files.
+
+Run the same checks as CI from this module without installing a desktop stack:
+
+```sh
+go vet ./editor/...
+go test -race -count=1 ./editor/...
+```
+
 Headless validation smoke test (no GUI window):
 
 ```sh
@@ -67,7 +83,7 @@ this preview automatically probes static/VF CJK fonts in order unless disabled:
 
 Pass `--system-font` to compare against FluidUI's default Inter + system
 font fallback path. Pass `--theme=light` or `--theme=dark` for the initial
-appearance.
+Flexoki appearance. The editor uses the same light and dark colors as the web app.
 
 ## Linux / Wayland / fcitx5 IME Testing Checklist
 

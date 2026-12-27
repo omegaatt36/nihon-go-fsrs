@@ -33,6 +33,12 @@ jobs:
           go-version: ${{ steps.goversion.outputs.version }}
           check-latest: true
 
+      - name: Check course editor without desktop dependencies
+        working-directory: tools/course-editor
+        run: |
+          go vet ./editor/...
+          go test -race -count=1 ./editor/...
+
       - name: Verify generated SQLite queries
         run: |
           version=$(sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go)

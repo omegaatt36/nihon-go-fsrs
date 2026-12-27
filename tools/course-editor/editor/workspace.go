@@ -3,11 +3,13 @@
 package editor
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -19,6 +21,7 @@ import (
 // grammar rule file.
 type Workspace struct {
 	CoursePath   string
+	ImportOnly   bool
 	GrammarPath  string
 	Book         course.File
 	Grammar      course.GrammarBookFile
@@ -26,23 +29,92 @@ type Workspace struct {
 	DirtyGrammar bool
 }
 
-// LoadCourseFile parses a whole-book JSON, lesson JSON, lesson array JSON, CSV
-// or TSV file into a normalized whole-book course.File.
-func LoadCourseFile(path string) (course.File, error) {
-	raw, err := os.ReadFile(path)
+// LoadCourseFile preserves whether the source needs conversion to a whole book.
+func LoadCourseFile(path string) (course.Import, error) {
+	f, err := os.Open(path)
 	if err != nil {
-		return course.File{}, err
+		return course.Import{}, err
 	}
-	in, err := course.Parse(bytes.NewReader(raw), jpcourse.LessonRules)
+	defer f.Close()
+	return course.Parse(f, jpcourse.LessonRules)
+}
+
+func (w *Workspace) SetCourse(path string, in course.Import) {
+	w.CoursePath = path
+	w.ImportOnly = in.Partial || !strings.EqualFold(filepath.Ext(path), ".json")
+	w.Book = course.File{Book: in.Book, Series: in.Series, Volume: in.Volume, Lessons: in.Lessons}
+	w.DirtyCourse = false
+}
+
+// Snapshot detaches every mutable slice before the UI releases its lock.
+func (w *Workspace) Snapshot() Workspace {
+	out := *w
+	out.Book.Lessons = slices.Clone(w.Book.Lessons)
+	for i := range out.Book.Lessons {
+		l := &out.Book.Lessons[i]
+		l.Words = slices.Clone(l.Words)
+		l.Examples = slices.Clone(l.Examples)
+		l.Dialogue = slices.Clone(l.Dialogue)
+		l.VerbForms = slices.Clone(l.VerbForms)
+		l.AdjectiveForms = slices.Clone(l.AdjectiveForms)
+	}
+	out.Grammar.Points = slices.Clone(w.Grammar.Points)
+	for i := range out.Grammar.Points {
+		p := &out.Grammar.Points[i]
+		p.Options = slices.Clone(p.Options)
+		p.Blanks = slices.Clone(p.Blanks)
+		p.Alike = slices.Clone(p.Alike)
+		for j := range p.Alike {
+			p.Alike[j] = slices.Clone(p.Alike[j])
+		}
+	}
+	return out
+}
+
+// File operations are serialized, but edits may continue during a save.
+func (w *Workspace) CourseSaved(path string, book course.File) {
+	w.CoursePath = path
+	w.ImportOnly = false
+	w.DirtyCourse = !reflect.DeepEqual(w.Book, book)
+}
+
+func (w *Workspace) GrammarSaved(path string, grammar course.GrammarBookFile) {
+	w.GrammarPath = path
+	w.DirtyGrammar = !reflect.DeepEqual(w.Grammar, grammar)
+}
+
+func sameFile(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	i, err := os.Stat(a)
 	if err != nil {
-		return course.File{}, err
+		return false
 	}
-	return course.File{
-		Book:    in.Book,
-		Series:  in.Series,
-		Volume:  in.Volume,
-		Lessons: in.Lessons,
-	}, nil
+	j, err := os.Stat(b)
+	return err == nil && os.SameFile(i, j)
+}
+
+// WriteCourse writes a snapshot while protecting its import source and paired file.
+func (ws *Workspace) WriteCourse(path string) error {
+	if ws.ImportOnly && sameFile(path, ws.CoursePath) {
+		return fmt.Errorf("choose a new JSON file to preserve the import source")
+	}
+	if sameFile(path, ws.GrammarPath) {
+		return fmt.Errorf("course and grammar need different files")
+	}
+	return SaveCourseFile(path, ws.Book)
+}
+
+// WriteGrammar protects both the original import and its new destination.
+func (ws *Workspace) WriteGrammar(path, savedCoursePath string) error {
+	if sameFile(path, ws.CoursePath) || sameFile(path, savedCoursePath) {
+		return fmt.Errorf("course and grammar need different files")
+	}
+	return SaveGrammarFile(path, ws.Grammar)
 }
 
 // MarshalJSONPretty encodes v with 2-space indentation without HTML escaping so
@@ -61,6 +133,9 @@ func MarshalJSONPretty(v any) ([]byte, error) {
 // SaveCourseFile validates book with course.Parse and jpcourse.LessonRules,
 // then writes formatted JSON atomically via a temporary file in the same dir.
 func SaveCourseFile(path string, book course.File) error {
+	if !strings.EqualFold(filepath.Ext(path), ".json") {
+		return fmt.Errorf("choose a .json destination")
+	}
 	data, err := MarshalJSONPretty(book)
 	if err != nil {
 		return err
@@ -78,7 +153,12 @@ func LoadGrammarFile(path string) (course.GrammarBookFile, error) {
 		return course.GrammarBookFile{}, err
 	}
 	defer f.Close()
-	return course.ParseGrammarFile(f)
+	// The data pack loader uses encoding/json directly and rejects a BOM.
+	r := bufio.NewReader(f)
+	if prefix, _ := r.Peek(3); string(prefix) == "\ufeff" {
+		return course.GrammarBookFile{}, fmt.Errorf("grammar JSON must be UTF-8 without a BOM")
+	}
+	return course.ParseGrammarFile(r)
 }
 
 // SaveGrammarFile writes formatted grammar JSON atomically after checking that
@@ -114,7 +194,14 @@ func writeFileAtomic(path string, data []byte) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
+	mode := os.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	} else if !os.IsNotExist(err) {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -313,9 +400,15 @@ func (w *Workspace) AddGrammarPoint(lessonNum int) int {
 	if strings.TrimSpace(w.Grammar.Book) == "" {
 		w.Grammar.Book = w.Book.Book
 	}
-	idx := len(w.Grammar.Points) + 1
+	var key string
+	for idx := len(w.Grammar.Points) + 1; ; idx++ {
+		key = fmt.Sprintf("%s-l%02d-point-%d", course.NormalizeBookTitle(w.Grammar.Book), lessonNum, idx)
+		if !slices.ContainsFunc(w.Grammar.Points, func(p course.GrammarPointDef) bool { return p.Key == key }) {
+			break
+		}
+	}
 	w.Grammar.Points = append(w.Grammar.Points, course.GrammarPointDef{
-		Key:     fmt.Sprintf("new-l%02d-point-%d", lessonNum, idx),
+		Key:     key,
 		Lesson:  lessonNum,
 		Title:   "新文法",
 		Options: []string{"", "", "", ""},

@@ -4,13 +4,14 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 func OwnWord(e course.Entry) (Word, bool) {
 	if e.ItemKey != "" {
 		return Word{}, false
 	}
-	pairs := courseSpellings(e.Word, e.Reading)
+	pairs := jpcourse.CourseSpellings(e.Word, e.Reading)
 	if len(pairs) == 0 {
 		return Word{}, false
 	}
