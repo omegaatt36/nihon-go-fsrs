@@ -66,7 +66,9 @@ function start(main) {
     at('sound').textContent = question.sound;
     at('question').textContent = at('question').dataset[asked];
     at('verdict').textContent = at('why').textContent = '';
-    at('next').hidden = true;
+    // Room for the verdict and the button is kept from the start, so the page stays put when they come.
+    at('next').hidden = at('verdict').parentElement.hidden = asked === 'before';
+    at('next').disabled = true;
     at('options').replaceChildren(...question.options.map(reading => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -90,7 +92,7 @@ function start(main) {
     at('verdict').textContent = filled(at('verdict').dataset[correct ? 'right' : 'wrong'], question);
     const rule = rules.find(rule => rule.id === question.rule);
     fill('why', { ...question, from: rule.from, to: rule.to });
-    at('next').hidden = false;
+    at('next').disabled = false;
     at('next').focus({ preventScroll: true });
     at('next').scrollIntoView({ block: 'nearest' });
   }
