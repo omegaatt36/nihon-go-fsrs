@@ -21,15 +21,12 @@ const (
 	DefaultVoicevoxSpeaker  = 10005
 )
 
-// TTSClient calls a local VOICEVOX / VOICEVOX Nemo HTTP engine to synthesize
-// preview audio without extra dependencies.
 type TTSClient struct {
 	Endpoint   string
 	Speaker    int
 	HTTPClient *http.Client
 }
 
-// Synthesize calls /audio_query then /synthesis and returns WAV bytes.
 func (c *TTSClient) Synthesize(ctx context.Context, text string) ([]byte, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -88,8 +85,6 @@ func (c *TTSClient) Synthesize(ctx context.Context, text string) ([]byte, error)
 	return wav, nil
 }
 
-// AudioPlayer plays WAV preview clips through an installed system audio tool,
-// cancelling any previous clip when a new one starts.
 type AudioPlayer struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -108,8 +103,6 @@ var audioPlayers = []playerCandidate{
 	{bin: "afplay", args: func(p string) []string { return []string{p} }},
 }
 
-// PlayWAV writes wav to a temporary file and plays it with the first available
-// system player. Canceling via Stop or starting another clip returns nil.
 func (p *AudioPlayer) PlayWAV(ctx context.Context, wav []byte) error {
 	bin, argsFn, err := findAudioPlayer()
 	if err != nil {
@@ -154,7 +147,6 @@ func (p *AudioPlayer) PlayWAV(ctx context.Context, wav []byte) error {
 	return nil
 }
 
-// Stop cancels any active audio playback.
 func (p *AudioPlayer) Stop() {
 	if p == nil {
 		return

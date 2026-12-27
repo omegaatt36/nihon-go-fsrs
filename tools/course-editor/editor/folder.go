@@ -11,7 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// BookSlot pairs one course file with its matching grammar rule file, if any.
 type BookSlot struct {
 	Key         string
 	BookTitle   string
@@ -20,10 +19,6 @@ type BookSlot struct {
 	Label       string
 }
 
-// ScanCourseDir inspects dir for course files (preferring dir/courses when
-// present) and pairs them with grammar files under dir/grammar by normalized
-// book title first, then by lowercase filename stem.
-// Valid slots are returned alongside any file or catalog errors.
 func ScanCourseDir(dir string) ([]BookSlot, error) {
 	var issues []error
 	var grammars []course.GrammarBookFile

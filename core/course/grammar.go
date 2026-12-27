@@ -8,14 +8,11 @@ import (
 	"strings"
 )
 
-// GrammarBookFile is the JSON shape of one textbook's grammar rule pack under
-// <data-dir>/grammar/*.json.
 type GrammarBookFile struct {
 	Book   string            `json:"book"`
 	Points []GrammarPointDef `json:"points"`
 }
 
-// GrammarPointDef defines one serialized grammar point before regex compilation.
 type GrammarPointDef struct {
 	Key     string     `json:"key"`
 	Lesson  int        `json:"lesson"`
@@ -27,27 +24,17 @@ type GrammarPointDef struct {
 	Alike   [][]string `json:"alike,omitempty"`
 }
 
-// GrammarPoint is one grammar point of a textbook lesson: a short explanation
-// and how to find and blank it in the lesson's own example sentences.
 type GrammarPoint struct {
-	// Key is the point's progress key; it never changes once published.
-	Key    string
-	Lesson int
-	// Title names the point; Pattern shows its shape.
+	Key     string
+	Lesson  int
 	Title   string
 	Pattern string
 	Note    string
-	// blanks find the point in a sentence: the first match's first group is
-	// the blank.
-	blanks []*regexp.Regexp
-	// Options are the forms a blank chooses among, the right one included.
+	blanks  []*regexp.Regexp
 	Options []string
-	// Alike lists forms a translation cannot tell apart; one never stands as a
-	// distractor for another in the same group.
-	Alike [][]string
+	Alike   [][]string
 }
 
-// GrammarBlank is a sentence with the point's form cut out.
 type GrammarBlank struct {
 	Target  string
 	Meaning string
@@ -55,26 +42,19 @@ type GrammarBlank struct {
 	Blank   string
 	After   string
 	Lesson  int
-	// Repeat marks a sentence that blanks to an earlier one's frame with the
-	// same translation. The drill asks only the earlier one, and accepts either
-	// blank for it.
-	Repeat bool
+	Repeat  bool
 }
 
-// CourseGrammar is a grammar point with the sentences of one course that use it.
 type CourseGrammar struct {
 	Point    GrammarPoint
 	Course   int64
 	Examples []GrammarBlank
 }
 
-// ItemKey returns the point's progress key.
 func (g CourseGrammar) ItemKey() string {
 	return g.Point.Key
 }
 
-// Blank finds the point in sentence target, returning the text before, the
-// blank and the text after. ok is false when the point does not occur in it.
 func (p GrammarPoint) Blank(target string) (before, blank, after string, ok bool) {
 	for _, re := range p.blanks {
 		if m := re.FindStringSubmatchIndex(target); m != nil && m[2] >= 0 {
@@ -84,7 +64,6 @@ func (p GrammarPoint) Blank(target string) (before, blank, after string, ok bool
 	return "", "", "", false
 }
 
-// BlankPatterns returns the source regex strings of p's blank matchers.
 func (p GrammarPoint) BlankPatterns() []string {
 	out := make([]string, len(p.blanks))
 	for i, re := range p.blanks {
@@ -93,8 +72,6 @@ func (p GrammarPoint) BlankPatterns() []string {
 	return out
 }
 
-// Distractors returns the forms that may stand beside answer as wrong choices:
-// every option except answer and those a translation cannot tell from it.
 func (p GrammarPoint) Distractors(answer string) []string {
 	skip := map[string]bool{answer: true}
 	for _, group := range p.Alike {
@@ -115,8 +92,6 @@ func (p GrammarPoint) Distractors(answer string) []string {
 	return out
 }
 
-// NewGrammarPoint validates and compiles def without requiring a lesson number,
-// so textbook-free grammar sets can reuse the same blank and distractor logic.
 func NewGrammarPoint(def GrammarPointDef) (GrammarPoint, error) {
 	key := strings.TrimSpace(def.Key)
 	if key == "" {
@@ -157,8 +132,6 @@ func NewGrammarPoint(def GrammarPointDef) (GrammarPoint, error) {
 	return p, nil
 }
 
-// ParseGrammarFile strictly decodes one textbook grammar JSON file, rejecting
-// oversized inputs, unknown fields and trailing JSON values.
 func ParseGrammarFile(r io.Reader) (GrammarBookFile, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
 	if err != nil {
@@ -181,15 +154,11 @@ func ParseGrammarFile(r io.Reader) (GrammarBookFile, error) {
 	return file, nil
 }
 
-// GrammarCatalog holds compiled textbook grammar rules loaded from external
-// data packs. A nil *GrammarCatalog is safe to query and returns no rules.
 type GrammarCatalog struct {
 	books map[string][]GrammarPoint
 	byKey map[string]GrammarPoint
 }
 
-// NewGrammarCatalog validates and compiles one or more grammar book files into
-// an immutable lookup catalog.
 func NewGrammarCatalog(files ...GrammarBookFile) (*GrammarCatalog, error) {
 	gc := &GrammarCatalog{
 		books: make(map[string][]GrammarPoint, len(files)),
@@ -222,8 +191,6 @@ func NewGrammarCatalog(files ...GrammarBookFile) (*GrammarCatalog, error) {
 	return gc, nil
 }
 
-// PointsFor returns the grammar points loaded for a textbook, matched by title
-// with spaces ignored, or nil when none exist.
 func (gc *GrammarCatalog) PointsFor(book string) []GrammarPoint {
 	if gc == nil {
 		return nil
@@ -231,7 +198,6 @@ func (gc *GrammarCatalog) PointsFor(book string) []GrammarPoint {
 	return gc.books[NormalizeBookTitle(book)]
 }
 
-// PointByKey finds a point of any book by its key.
 func (gc *GrammarCatalog) PointByKey(key string) (GrammarPoint, bool) {
 	if gc == nil {
 		return GrammarPoint{}, false
@@ -240,9 +206,6 @@ func (gc *GrammarCatalog) PointByKey(key string) (GrammarPoint, bool) {
 	return p, ok
 }
 
-// CourseGrammar returns the course's grammar points for every lesson up to
-// through, or that lesson alone when only is set, each with the lesson's
-// translated example sentences that use it.
 func (gc *GrammarCatalog) CourseGrammar(c Course, through int, only bool) []CourseGrammar {
 	points := gc.PointsFor(c.Title)
 	if len(points) == 0 {
@@ -281,8 +244,6 @@ func (gc *GrammarCatalog) CourseGrammar(c Course, through int, only bool) []Cour
 	return out
 }
 
-// NormalizeBookTitle strips ASCII spaces, full-width spaces and tabs so a
-// grammar pack still matches a course title with spacing differences.
 func NormalizeBookTitle(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r == ' ' || r == '　' || r == '\t' {

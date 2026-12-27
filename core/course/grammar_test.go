@@ -53,7 +53,6 @@ func TestNewGrammarPointAndCatalogValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGrammarPoint without lesson: %v", err)
 	}
-	// Mutating input slices must not affect the compiled point.
 	def.Options[0] = "changed"
 	def.Alike[0][0] = "changed"
 	if p.Key != "p1" || p.Options[0] != "is" || p.Alike[0][0] != "is" {

@@ -11,7 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
-// VocabMatch summarizes whether a course word matches a Data Pack words.json entry.
 type VocabMatch struct {
 	Matched  bool
 	Kanji    string
@@ -27,13 +26,11 @@ type vocabEntry struct {
 	Audio string `json:"Audio"`
 }
 
-// VocabCatalog indexes a Data Pack's words.json for read-only match previews.
 type VocabCatalog struct {
 	entries []vocabEntry
 	matcher *jpcourse.VocabIndex
 }
 
-// LoadVocabDir reads <dataDir>/words.json. An empty dataDir returns (nil, nil).
 func LoadVocabDir(dataDir string) (*VocabCatalog, error) {
 	if strings.TrimSpace(dataDir) == "" {
 		return nil, nil
@@ -54,7 +51,6 @@ func LoadVocabDir(dataDir string) (*VocabCatalog, error) {
 	return &VocabCatalog{entries: entries, matcher: jpcourse.NewVocabIndex(words)}, nil
 }
 
-// Count returns the number of indexed Data Pack entries.
 func (v *VocabCatalog) Count() int {
 	if v == nil {
 		return 0
@@ -62,7 +58,6 @@ func (v *VocabCatalog) Count() int {
 	return len(v.entries)
 }
 
-// Lookup matches a textbook word against the indexed Data Pack entries.
 func (v *VocabCatalog) Lookup(w course.FileWord) VocabMatch {
 	if v == nil {
 		return VocabMatch{}

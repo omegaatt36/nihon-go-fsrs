@@ -9,34 +9,24 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-// Word-order sentences are cut into this many chunks at least and at most;
-// shorter ones are no puzzle and longer ones are a chore on a phone.
 const (
 	OrderMinChunks = 3
 	OrderMaxChunks = 7
 )
 
-// CourseOrder is one textbook sentence cut into the chunks the learner arranges.
 type CourseOrder struct {
 	course.Sentence
 	Chunks []string
 }
 
-// ItemKey returns the sentence's progress key.
 func (o CourseOrder) ItemKey() string {
 	return o.Target
 }
 
-// orderParticles are the particles that close a chunk when they follow a
-// word. Longer ones come first so から wins over か.
 var orderParticles = []string{"から", "まで", "より", "では", "には", "へは", "とは", "でも", "など", "だけ", "は", "が", "を", "に", "で", "へ", "と", "も", "の", "や"}
 
-// orderCopulas follow a word without closing its chunk, though some start
-// with a particle's kana.
 var orderCopulas = []string{"ではありません", "じゃありません", "でしょう", "でした", "です", "じゃ"}
 
-// orderKanaWords are common kana-only words of beginner sentences. A word in
-// a kana run must be known to cut the particle after it off from it.
 var orderKanaWords = []string{
 	"これ", "それ", "あれ", "どれ", "ここ", "そこ", "あそこ", "どこ", "こちら", "そちら", "あちら", "どちら",
 	"この", "その", "あの", "どの", "わたし", "あなた", "だれ", "なに", "なん", "いつ", "いくら", "いくつ",
@@ -45,35 +35,25 @@ var orderKanaWords = []string{
 	"たまご", "たばこ", "はし", "はさみ", "みかん", "りんご", "かばん", "にんじん", "きれい", "いろいろ",
 }
 
-// orderSuffixes follow a name in its chunk: 王さんは.
 var orderSuffixes = []string{"さん", "ちゃん", "くん", "さま", "たち"}
 
-// orderPrenominals point at the noun after them and stay in its chunk.
 var orderPrenominals = map[string]bool{"この": true, "その": true, "あの": true, "どの": true, "どんな": true}
 
-// orderLoneWords stand alone before the rest of the sentence: 昨日 公園で, not 昨日公園で.
 var orderLoneWords = map[string]bool{
 	"今": true, "今日": true, "昨日": true, "明日": true, "今朝": true, "今晩": true, "ゆうべ": true, "毎日": true, "毎朝": true, "毎晩": true,
 	"先週": true, "今週": true, "来週": true, "先月": true, "今月": true, "来月": true, "去年": true, "今年": true, "来年": true, "一番": true,
 }
 
-// orderChainParticles may follow another particle in one chunk: 台北へも, 日本では.
 var orderChainParticles = []string{"は", "も", "の"}
 
-// orderChainHeads are the particles another particle may follow.
 var orderChainHeads = []string{"から", "まで", "より", "に", "で", "へ", "と"}
 
-// orderFinals end a sentence and stay with its last chunk.
 var orderFinals = []string{"よね", "かね", "か", "よ", "ね"}
 
-// orderCounters close a number: 2つ 食べます, 1時間 勉強しました.
 var orderCounters = []string{"週間", "時間", "か月", "ヶ月", "時半", "つ", "月", "時", "分", "回", "台", "枚", "人", "冊", "本", "匹", "杯", "階", "日", "年", "歳", "円", "個", "度"}
 
-// orderNumberTails may follow a counter: 3時間ぐらい.
 var orderNumberTails = []string{"ぐらい", "くらい", "ごろ"}
 
-// chainParticle returns the particle at the start of s that may follow the
-// particle that chunk ends with, such as へも or などが.
 func chainParticle(chunk, s string) string {
 	if strings.HasSuffix(chunk, "など") || strings.HasSuffix(chunk, "だけ") {
 		return prefixIn(s, []string{"は", "も", "が", "を", "に", "で"})
@@ -86,8 +66,6 @@ func chainParticle(chunk, s string) string {
 	return ""
 }
 
-// CourseOrderWords returns the course's own words of more than one character,
-// which the chunker recognizes beside its built-in ones.
 func CourseOrderWords(c course.Course) map[string]bool {
 	words := map[string]bool{}
 	for _, l := range c.Lessons {
@@ -100,9 +78,6 @@ func CourseOrderWords(c course.Course) map[string]bool {
 	return words
 }
 
-// FileOrderWords returns the words of more than one character across parsed
-// or edited file lessons, for chunking before a course is matched against a
-// vocabulary catalog.
 func FileOrderWords(lessons []course.FileLesson) map[string]bool {
 	words := map[string]bool{}
 	for _, l := range lessons {
@@ -115,10 +90,6 @@ func FileOrderWords(lessons []course.FileLesson) map[string]bool {
 	return words
 }
 
-// InspectOrderChunks cuts a one-sentence example into the chunks the learner
-// arranges and explains why a sentence is rejected. When the chunk count falls
-// outside [OrderMinChunks, OrderMaxChunks], the produced chunks are still
-// returned alongside ok=false for diagnostics and UI previews.
 func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok bool, reason string) {
 	ja = strings.TrimSpace(ja)
 	body := strings.TrimRight(ja, "。？！?!")
@@ -140,13 +111,13 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 	}
 
 	const (
-		start    = iota // nothing in the chunk yet
-		kanji           // inside kanji, katakana or digits: more of them join a compound
-		word            // just after a known word
-		tail            // inside kana that is not a known word, such as a verb ending
-		particle        // after a particle: the next word starts a chunk
-		closed          // after a lone word or a counted number: the next word starts a chunk
-		prefix          // after お or ご before a kanji word
+		start = iota
+		kanji
+		word
+		tail
+		particle
+		closed
+		prefix
 	)
 	var cur strings.Builder
 	state, last, number := start, "", false
@@ -184,7 +155,6 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 			}
 		}
 		if state == word && IsKanaWord(last) && strings.HasPrefix(rest, "な") {
-			// A na-adjective keeps its な: きれいな 国です.
 			cur.WriteString("な")
 			i += len("な")
 			state, last = tail, ""
@@ -207,7 +177,6 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 				continue
 			}
 		}
-		// A word starts a chunk unless it extends the one before it.
 		fresh := state == particle || state == closed || state == tail ||
 			(state == word && !orderPrenominals[last] && (IsKanaWord(last) || orderLoneWords[last]))
 		if state == closed && number && (unicode.IsDigit(r) || r == '半') {
@@ -281,11 +250,6 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 	return chunks, true, ""
 }
 
-// OrderChunks cuts a one-sentence example into the chunks the learner
-// arranges: each word with the particles after it, a comma ending its chunk,
-// and a verb or adjective kept whole with its endings. words adds the course's
-// own words to the built-in ones. It reports false for a sentence it should
-// not cut: more than one sentence, brackets or quotes, or too few or many chunks.
 func OrderChunks(ja string, words map[string]bool) ([]string, bool) {
 	chunks, ok, _ := InspectOrderChunks(ja, words)
 	if !ok {
@@ -294,8 +258,6 @@ func OrderChunks(ja string, words map[string]bool) ([]string, bool) {
 	return chunks, true
 }
 
-// orderParticle returns the particle that s starts with, if any. や joins a
-// word such as 賑やか unless a new word follows it.
 func orderParticle(s string) string {
 	p := prefixIn(s, orderParticles)
 	if p == "や" {
@@ -306,7 +268,6 @@ func orderParticle(s string) string {
 	return p
 }
 
-// numberLen measures a number with its counter and any ぐらい after it.
 func numberLen(s string) int {
 	n := 0
 	if strings.HasPrefix(s, "何") {
@@ -347,9 +308,6 @@ func longestWord(s string, words map[string]bool) string {
 	return best
 }
 
-// CourseOrders returns the course's sentences that cut cleanly into chunks, for
-// every lesson up to through, or that lesson alone when only is set.
-// extraWords supplies additional known kana nouns (such as Catalog.OrderKanaWords).
 func CourseOrders(c course.Course, through int, only bool, extraWords ...map[string]bool) []CourseOrder {
 	words := CourseOrderWords(c)
 	for _, m := range extraWords {

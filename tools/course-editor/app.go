@@ -45,17 +45,15 @@ type studio struct {
 	activeWordIdx     int
 	activeExampleIdx  int
 	activeDialogueIdx int
-	activeGrammarIdx  int // index into ws.Grammar.Points; -1 when none
+	activeGrammarIdx  int
 
 	loading bool
 
-	// Top bar & status properties
 	fileInfoText *fluidui.Property[string]
 	summaryText  *fluidui.Property[string]
 	statusText   *fluidui.Property[string]
 	themeLabel   *fluidui.Property[string]
 
-	// Book metadata & lesson list
 	hasFolderBooks *fluidui.Property[bool]
 	bookOptions    *fluidui.Property[[]fluidui.SelectOption]
 	selectedBook   *fluidui.Property[string]
@@ -65,14 +63,12 @@ type studio struct {
 	lessonRows     *fluidui.Property[[]listRow]
 	lessonSelect   *fluidui.Property[listRow]
 
-	// Active lesson metadata & forms
 	lessonNumber  *fluidui.Property[string]
 	lessonTitle   *fluidui.Property[string]
 	lessonSummary *fluidui.Property[string]
 	verbFormProps map[string]*fluidui.Property[bool]
 	adjFormProps  map[string]*fluidui.Property[bool]
 
-	// Words tab
 	wordRows   *fluidui.Property[[]listRow]
 	wordSelect *fluidui.Property[listRow]
 	wordJA     *fluidui.Property[string]
@@ -81,14 +77,12 @@ type studio struct {
 	wordPOS    *fluidui.Property[string]
 	wordHint   *fluidui.Property[string]
 
-	// Examples / OrderChunks tab
 	exampleRows   *fluidui.Property[[]listRow]
 	exampleSelect *fluidui.Property[listRow]
 	exampleJA     *fluidui.Property[string]
 	exampleZH     *fluidui.Property[string]
 	orderPreview  *fluidui.Property[string]
 
-	// Dialogue tab
 	dialogueRows    *fluidui.Property[[]listRow]
 	dialogueSelect  *fluidui.Property[listRow]
 	dialogueSpeaker *fluidui.Property[string]
@@ -96,7 +90,6 @@ type studio struct {
 	dialogueZH      *fluidui.Property[string]
 	dialogueSummary *fluidui.Property[string]
 
-	// Grammar tab
 	grammarBook    *fluidui.Property[string]
 	grammarRows    *fluidui.Property[[]listRow]
 	grammarSelect  *fluidui.Property[listRow]
@@ -109,7 +102,6 @@ type studio struct {
 	grammarAlike   *fluidui.Property[string]
 	grammarPreview *fluidui.Property[string]
 
-	// IME scratchpad & book diagnostics
 	imeSingle *fluidui.Property[string]
 	imeMulti  *fluidui.Property[string]
 	imeReport *fluidui.Property[string]
