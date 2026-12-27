@@ -45,8 +45,6 @@
 {:else if result.Onyomi}
   {@const o = result.Onyomi}
   <section class="card onyomi-card">
-    <p><span lang="ja">{o.Word}（{o.WordReading}）</span> <AudioButton text={o.WordReading} /></p>
-    {#if o.Others?.length}<p class="hint">{app.t('result.onyomi.others')} <span lang="ja">{o.Others.join('・')}</span></p>{/if}
     <p class="label">{app.t(o.Untaught ? 'result.onyomi.newRule' : 'result.onyomi.rule')}</p>
     <p class="onyomi-rule"><strong>{o.Rule.From} → {o.Rule.To}</strong></p>
     {#if o.Exception}<p>{app.t(o.FitsRule && !result.Correct ? 'result.onyomi.exceptionFits' : 'result.onyomi.exception')}</p>{/if}
@@ -54,6 +52,8 @@
       <p>{o.Rule.Text}</p>
       <p class="hint">{app.t('onyomi.holds', { holds: o.Rule.Holds, total: o.Rule.Total })}</p>
     {/if}
+    <p><span lang="ja">{o.Word}（{o.WordReading}）</span> <AudioButton text={o.WordReading} /></p>
+    {#if o.Others?.length}<p class="hint">{app.t('result.onyomi.others')} <span lang="ja">{o.Others.join('・')}</span></p>{/if}
     {#if o.Tally}<OnyomiTally tally={o.Tally} />{/if}
   </section>
 {:else if kind === 'kanji' && kanji}

@@ -653,6 +653,7 @@ try {
   await until(() => evaluate('!!document.querySelector(".opt") && !!window.lastQuestion?.Kanji?.Char && window.lastQuestion?.Direction === "pick"'), 'kanji quiz did not load');
   assert.equal(await evaluate('(() => { const h = document.querySelector(".prompt .hint")?.textContent ?? ""; return h.includes(window.lastQuestion.Kanji.Char); })()'), false, 'kanji meaning hint leaked the answer char');
 
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await goto('/ui/quiz?kind=onyomi');
   await waitText('先憑感覺猜');
   assert.equal(await evaluate('document.querySelector(".prompt").textContent.includes(window.lastQuestion.Onyomi.Zhuyin)'), true, 'the on\'yomi question should show the Mandarin sound');
@@ -660,6 +661,8 @@ try {
   await click('.opt');
   await waitText('這題背後的規則');
   await waitText('看規則之前猜對');
+  assert.ok(await evaluate('document.querySelector(".onyomi-rule").getBoundingClientRect().bottom < document.querySelector(".dock").getBoundingClientRect().top'), 'the rule should show above the Next button without scrolling');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
   await goto('/ui/onyomi');
   await waitText('音讀規則');
   assert.equal(await evaluate('document.querySelectorAll(".rule").length'), 10);

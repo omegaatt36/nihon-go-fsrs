@@ -163,7 +163,10 @@
     <p class="hint false-friend" lang={htmlLang(app.locale)}><span class="chip accent">{app.t('quiz.falseFriend')}</span>{#if result} {falseFriend}{/if}</p>
   {/if}
 
-  {#if result && !writing}
+  {#if result?.Onyomi}
+    <!-- The options below mark both readings, which leaves room for the rule above the Next button. -->
+    {@render verdictBlock()}
+  {:else if result && !writing}
     <section class="compare" role="status">
       {#if outcome === 'skipped'}
         <p class="skipped"><span class="label">{app.t('quiz.compare.yours')}</span><span class="skip-tag">{app.t('quiz.compare.unanswered')}</span></p>
