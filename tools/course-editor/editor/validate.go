@@ -68,6 +68,7 @@ type LessonReport struct {
 	DialogueDistinct int
 	DialogueSpeakers int
 	GrammarCount     int
+	WordProblems     [][]WordProblem
 	OrderPreviews    []OrderPreview
 	Diagnostics      []Diagnostic
 }
@@ -135,31 +136,25 @@ func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCata
 		seenWords := map[string]bool{}
 		lr.WordCount = len(l.Words)
 		for i, w := range l.Words {
-			ja := strings.TrimSpace(w.Target)
-			kana := strings.TrimSpace(w.Reading)
-			zh := strings.TrimSpace(w.Meaning)
-			pos := strings.TrimSpace(w.POS)
-			if ja == "" && kana == "" {
-				addDiag(SeverityError, l.Lesson, "words", "word #%d has neither ja nor kana", i+1)
-			}
-			if kana != "" && !KanaReading(w) {
-				lr.NonPureKanaCount++
-				addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): kana %q is not pure kana", i+1, ja, kana)
-			}
-			if kana == "" {
-				addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): kana is empty", i+1, ja)
-			}
-			if zh == "" {
-				addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): zh is empty", i+1, ja)
-			}
-			if pos == "" {
-				addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): pos is empty", i+1, ja)
-			}
-			if wk := ja + "\x00" + kana; ja != "" || kana != "" {
-				if seenWords[wk] {
+			ja, kana := strings.TrimSpace(w.Target), strings.TrimSpace(w.Reading)
+			problems := wordProblems(w, seenWords)
+			lr.WordProblems = append(lr.WordProblems, problems)
+			for _, problem := range problems {
+				switch problem {
+				case WordEmpty:
+					addDiag(SeverityError, l.Lesson, "words", "word #%d has neither ja nor kana", i+1)
+				case WordNotKana:
+					lr.NonPureKanaCount++
+					addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): kana %q is not pure kana", i+1, ja, kana)
+				case WordNoReading:
+					addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): kana is empty", i+1, ja)
+				case WordNoMeaning:
+					addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): zh is empty", i+1, ja)
+				case WordNoPOS:
+					addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): pos is empty", i+1, ja)
+				case WordDuplicated:
 					addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s / %s): duplicate word", i+1, ja, kana)
 				}
-				seenWords[wk] = true
 			}
 		}
 
