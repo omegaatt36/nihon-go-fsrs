@@ -3,6 +3,8 @@ package domain
 import (
 	"strings"
 	"unicode"
+
+	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 const prolongedSoundMark = 'ー'
@@ -37,33 +39,8 @@ func (a KanaAffixes) StemIsKanjiOnly() bool {
 }
 
 func SplitAffixes(kanji, kana string) (KanaAffixes, bool) {
-	if !ContainsKanji(kanji) {
-		return KanaAffixes{}, false
-	}
-
-	rs := []rune(kanji)
-	start := 0
-	for start < len(rs) && isKana(rs[start]) {
-		start++
-	}
-	end := len(rs)
-	for end > start && isKana(rs[end-1]) {
-		end--
-	}
-
-	a := KanaAffixes{
-		Prefix: string(rs[:start]),
-		Stem:   string(rs[start:end]),
-		Suffix: string(rs[end:]),
-	}
-
-	if !strings.HasPrefix(kana, a.Prefix) || !strings.HasSuffix(kana, a.Suffix) ||
-		len(kana) <= len(a.Prefix)+len(a.Suffix) {
-		return KanaAffixes{}, false
-	}
-	a.Reading = kana[len(a.Prefix) : len(kana)-len(a.Suffix)]
-
-	return a, true
+	prefix, stem, suffix, reading, ok := jpcourse.SplitReading(kanji, kana)
+	return KanaAffixes{Prefix: prefix, Stem: stem, Suffix: suffix, Reading: reading}, ok
 }
 
 func (a KanaAffixes) SharesVisibleAffixes(other string) bool {
