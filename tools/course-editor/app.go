@@ -52,6 +52,12 @@ type studio struct {
 	closeConfirmed bool
 	ask            func(question) bool
 
+	hasLesson   *fluidui.Property[bool]
+	hasWord     *fluidui.Property[bool]
+	hasExample  *fluidui.Property[bool]
+	hasDialogue *fluidui.Property[bool]
+	hasPoint    *fluidui.Property[bool]
+
 	fileInfoText *fluidui.Property[string]
 	summaryText  *fluidui.Property[string]
 	statusText   *fluidui.Property[string]
@@ -128,6 +134,11 @@ func newStudio(app *application.App, ws *editor.Workspace, family skins.Family, 
 		player:           &editor.AudioPlayer{},
 		activeTab:        fluidui.NewProperty("forms"),
 		activeGrammarIdx: -1,
+		hasLesson:        fluidui.NewProperty(false),
+		hasWord:          fluidui.NewProperty(false),
+		hasExample:       fluidui.NewProperty(false),
+		hasDialogue:      fluidui.NewProperty(false),
+		hasPoint:         fluidui.NewProperty(false),
 		fileInfoText:     fluidui.NewProperty(""),
 		summaryText:      fluidui.NewProperty(""),
 		statusText:       fluidui.NewProperty(initialStatusText(fontLabel, vocab)),
