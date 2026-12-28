@@ -57,7 +57,8 @@ The pages for contributors are only here, in English.
   with an English downstream in mind.
 - [English prototype](english-prototype.md): the second study app that tests
   that plan.
-- [Translation](translation.md): Weblate and interface strings.
+- [Translation](translation.md): interface strings, the Chinese documentation and
+  adding a language.
 - [Releasing](releasing.md): how versions and container images are published.
 - [Website](website.md): how the introduction and these pages reach GitHub Pages.
 - [Frontend design system](../frontend/DESIGN.md).

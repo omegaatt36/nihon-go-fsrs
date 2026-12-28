@@ -81,5 +81,5 @@ About page.
 
 Interface strings live in `frontend/src/lib/locales/en.json` and `zh-TW.json`.
 Add every new key to both files and keep the keys sorted. The i18n test checks
-both. [docs/translation.md](docs/translation.md) covers Weblate, the Chinese
-documentation and adding a language.
+both. [docs/translation.md](docs/translation.md) covers the Chinese documentation
+and adding a language.
