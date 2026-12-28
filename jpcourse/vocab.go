@@ -12,6 +12,8 @@ type VocabEntry struct {
 	Level               string
 }
 
+// VocabIndex finds the vocabulary entry a word stands for. Methods return its index in
+// the list given to NewVocabIndex, and a nil index matches nothing.
 type VocabIndex struct {
 	words              []VocabEntry
 	bySpelling, byKana map[string][]int
@@ -34,6 +36,9 @@ func NewVocabIndex(words []VocabEntry) *VocabIndex {
 	return idx
 }
 
+// MatchCatalogWord goes by the written form, then by a reading only one entry has. The
+// entry must then share the word's kanji: 子ども finds 子供, but 乗る never takes the
+// progress of its homophone 載る.
 func (idx *VocabIndex) MatchCatalogWord(word, reading string) (int, bool) {
 	if idx == nil {
 		return 0, false

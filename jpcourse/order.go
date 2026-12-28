@@ -240,6 +240,9 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 	return chunks, true, ""
 }
 
+// OrderChunks cuts a sentence into the pieces a learner puts in order, each word with
+// the particles after it. words adds to the built-in ones. It reports false for more
+// than one sentence, for brackets or quotes, and for too few or too many pieces.
 func OrderChunks(ja string, words map[string]bool) ([]string, bool) {
 	chunks, ok, _ := InspectOrderChunks(ja, words)
 	if !ok {

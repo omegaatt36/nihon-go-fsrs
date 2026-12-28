@@ -23,19 +23,30 @@ const dueAcrossKindsLimit = 10
 
 const maxAnswerAttempts = 5
 
+// Policy is what an app adds to the shared scheduler. The zero value treats every kind
+// alike: no marks, new items in random order and no limit on starting a new direction.
 type Policy struct {
-	MarkedKinds        map[ItemKind]bool
-	KnownMark          string
-	WeakMark           string
-	WeakWeight         float64
-	NextMark           string
-	OrderedKinds       map[ItemKind]bool
+	MarkedKinds map[ItemKind]bool
+	KnownMark   string
+	WeakMark    string
+	WeakWeight  float64
+	NextMark    string
+	// OrderedKinds introduce new items in the pool's order instead of at random.
+	OrderedKinds map[ItemKind]bool
+	// RolloutDirections are directions added to items the learner may already know by
+	// the hundred. Only RolloutDailyStarts of them start a day, or the first day would
+	// flood the reviews after it.
 	RolloutDirections  map[ItemKind]map[string]bool
 	RolloutDailyStarts int
-	SelfRatedKinds     map[ItemKind]bool
-	Rest               RestRule
+	// SelfRatedKinds take AnswerAttempt.Picked as an "again", "hard" or "good" rating
+	// instead of right or wrong.
+	SelfRatedKinds map[ItemKind]bool
+	Rest           RestRule
 }
 
+// RestRule takes a card missed on MissedDays different days within Window out of the
+// queue for For. A zero MissedDays never rests a card, and kinds in Never always stay
+// in the queue.
 type RestRule struct {
 	MissedDays int
 	Window     time.Duration
@@ -43,12 +54,16 @@ type RestRule struct {
 	Never      map[ItemKind]bool
 }
 
+// SchedulerStore is what every Scheduler needs. A store can offer more by also
+// implementing AnswerRecorder, AnswerHistory, MarkReader or RestStore.
 type SchedulerStore interface {
 	CardStore
 	QueueReader
 	NewItemStore
 }
 
+// Scheduler picks the next item and records answers. A nil Scheduler, or one without a
+// store, picks at random and records nothing. It is safe for concurrent use.
 type Scheduler struct {
 	store  SchedulerStore
 	policy Policy
@@ -91,6 +106,9 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 	return marks
 }
 
+// NextKey picks from allKeys, and returns "" when nothing is due or seen and today has
+// no room for a new item. An error means progress could not be read, so "" then does
+// not say the pool is spent.
 func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
 	if len(allKeys) == 0 {
 		return "", nil
@@ -320,6 +338,9 @@ func (s *Scheduler) NextDue(ctx context.Context, userID int64, now time.Time) (D
 	return s.NextDueWhere(ctx, userID, now, func(DueItem) (bool, error) { return true, nil })
 }
 
+// NextDueWhere returns the most overdue card that resolves accepts, skipping cards of
+// items the app no longer has. An error from resolves ends the scan. excluded applies
+// to this call only.
 func (s *Scheduler) NextDueWhere(ctx context.Context, userID int64, now time.Time, resolves func(DueItem) (bool, error), excluded ...DueItem) (DueItem, bool, error) {
 	if !s.ready() || resolves == nil {
 		return DueItem{}, false, nil
@@ -446,6 +467,10 @@ func (s *Scheduler) randIntN(n int) int {
 	return s.rng.IntN(n)
 }
 
+// RecordAnswer saves one answer and marks the day as active. Correct extra practice
+// before the card is due does not move it; a miss does. An attempt with a request ID
+// needs a store that implements AnswerRecorder, or nothing is saved and the error is
+// errors.ErrUnsupported.
 func (s *Scheduler) RecordAnswer(ctx context.Context, userID int64, kind ItemKind, direction, itemKey string, correct bool, mode InputMode, now time.Time, attempt AnswerAttempt) error {
 	if !s.ready() {
 		return nil

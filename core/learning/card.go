@@ -1,3 +1,5 @@
+// Package learning schedules study items with the FSRS memory model. It knows nothing
+// about what is being learned.
 package learning
 
 import (

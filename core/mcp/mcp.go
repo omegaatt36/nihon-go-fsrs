@@ -1,3 +1,6 @@
+// Package mcp serves tools over the Streamable HTTP transport of the Model Context
+// Protocol. It keeps no sessions, so any replica can answer any request. Every request
+// needs a bearer token, and an Authenticator decides what the token grants.
 package mcp
 
 import (
@@ -31,11 +34,20 @@ type Tool struct {
 	Name        string
 	Title       string
 	Description string
+	// InputSchema is the JSON Schema of the arguments. Nil accepts only an empty
+	// object.
 	InputSchema json.RawMessage
 	ReadOnly    bool
-	Additive    bool
-	Scope       string
-	Call        func(ctx context.Context, args json.RawMessage) (any, error)
+	// Additive tells the client that the tool only adds. It is ignored for a ReadOnly
+	// tool.
+	Additive bool
+	// Scope is an OAuth scope needed beyond the server's. Without it, as told by
+	// GrantScope, the tool is neither listed nor callable.
+	Scope string
+	// Call returns a value that encodes to a JSON object. A *ToolError reaches the
+	// model as a failed call it can correct; any other error becomes an internal
+	// error.
+	Call func(ctx context.Context, args json.RawMessage) (any, error)
 }
 
 type ToolError struct {
@@ -56,6 +68,8 @@ func DecodeArgs(args json.RawMessage, v any) error {
 
 type grantedScopeKey struct{}
 
+// GrantScope records the space-separated scope of the request's token. An
+// Authenticator calls it on the context it returns.
 func GrantScope(ctx context.Context, scope string) context.Context {
 	return context.WithValue(ctx, grantedScopeKey{}, strings.Fields(scope))
 }
@@ -68,6 +82,9 @@ func allowed(ctx context.Context, tool Tool) bool {
 	return slices.Contains(granted, tool.Scope)
 }
 
+// Authenticator returns the context the tools run with. ErrInvalidToken,
+// ErrInsufficientScope and ErrRateLimited pick the HTTP answer, and any other error is
+// an internal error.
 type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (context.Context, error)
 }
@@ -86,7 +103,9 @@ type Config struct {
 	Auth             Authenticator
 	ResourceMetadata string
 	Scope            string
-	AllowedOrigins   []string
+	// AllowedOrigins are the browser origins allowed besides the server's own host.
+	// Any other Origin is refused, to stop DNS rebinding.
+	AllowedOrigins []string
 }
 
 type Server struct {

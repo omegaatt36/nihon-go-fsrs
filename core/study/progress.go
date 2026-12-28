@@ -1,3 +1,6 @@
+// Package study holds what every study app shares about a learner's memory: cards and
+// how answers change them, answer history, the daily plan and the store interfaces.
+// Each app names its own item kinds and directions.
 package study
 
 import (
@@ -19,6 +22,9 @@ func RetentionBand(r float64) int {
 	return learning.RetentionBand(r)
 }
 
+// InputMode records how an answer was given. It never changes the grade: recognition
+// and recall are already separate cards, and grading a picked answer as hard would
+// push the card's difficulty up at every review.
 type InputMode int
 
 type AnswerAttempt struct {
@@ -52,6 +58,8 @@ const (
 	InputSpoken
 )
 
+// Progress is one learner's memory of one item in one direction. A zero State means
+// never answered, or reset by Forget.
 type Progress struct {
 	UserID         int64
 	ItemKind       ItemKind
@@ -65,7 +73,10 @@ type Progress struct {
 	Correct        int
 	Wrong          int
 	LastSeen       time.Time
-	RestedUntil    time.Time
+	// RestedUntil is when the card's latest rest ends or ended, and zero without one.
+	// Only CardStore.Get and RestStore fill it, and writing a zero value keeps the
+	// stored one.
+	RestedUntil time.Time
 }
 
 type ProgressStats struct {
@@ -132,6 +143,8 @@ func Advance(p Progress, correct bool, now time.Time) (Progress, error) {
 	return advanceRated(p, grade(correct), now)
 }
 
+// AdvanceShadow is Advance for a learner who rates themselves: rating is "again",
+// "hard" or "good".
 func AdvanceShadow(p Progress, rating string, now time.Time) (Progress, error) {
 	switch rating {
 	case "again":
@@ -153,6 +166,8 @@ func advanceRated(p Progress, rating fsrs.Rating, now time.Time) (Progress, erro
 	return p.withCard(card), nil
 }
 
+// Forget returns p as if it was never answered. A rest ends too, and misses before now
+// no longer count toward one.
 func Forget(p Progress, now time.Time) Progress {
 	p.RestedUntil = now
 	return p.withCard(p.card().Reset(now))

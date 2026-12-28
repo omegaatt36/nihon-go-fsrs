@@ -10,6 +10,8 @@ type AnswerRecord struct {
 	Correct    bool
 	InputMode  InputMode
 	IsNew      bool
+	// PreviousAt is the card's answer before this one, and zero for a new card or
+	// extra practice.
 	PreviousAt time.Time
 }
 
@@ -20,11 +22,14 @@ type DailyAnswerCount struct {
 }
 
 type DailyPlan struct {
-	NewLimit   int
-	Timezone   string
+	NewLimit int
+	Timezone string
+	// ExtraToday counts the new items the learner asked for on top of NewLimit, for
+	// today only.
 	ExtraToday int
 	Introduced int
-	Saved      bool
+	// Saved is false while the learner still runs on the defaults.
+	Saved bool
 }
 
 func (p DailyPlan) LimitToday() int { return p.NewLimit + p.ExtraToday }

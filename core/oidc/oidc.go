@@ -1,3 +1,5 @@
+// Package oidc signs people in with an OpenID Connect provider, using the
+// authorization code flow with PKCE.
 package oidc
 
 import (
@@ -35,6 +37,8 @@ type Config struct {
 	RedirectURL  string
 }
 
+// Provider reads its endpoints on first use, so a provider that is down does not keep
+// the app from starting.
 type Provider struct {
 	cfg    Config
 	client *http.Client
@@ -52,6 +56,8 @@ type metadata struct {
 	TokenAuthMethods      []string `json:"token_endpoint_auth_methods_supported"`
 }
 
+// Attempt is one sign-in under way. The caller keeps it where only the browser that
+// started the sign-in can present it again.
 type Attempt struct {
 	State    string
 	Nonce    string
@@ -59,9 +65,11 @@ type Attempt struct {
 }
 
 type Identity struct {
-	Issuer        string
-	Subject       string
-	Email         string
+	Issuer string
+	// Subject identifies the person at Issuer and never changes, unlike Email.
+	Subject string
+	Email   string
+	// EmailVerified is false when anyone could have typed that address.
 	EmailVerified bool
 }
 
@@ -132,6 +140,7 @@ func (p *Provider) AuthURL(ctx context.Context, a Attempt) (string, error) {
 	return u.String(), nil
 }
 
+// Exchange expects the caller to have matched the answer's state to a.
 func (p *Provider) Exchange(ctx context.Context, code string, a Attempt) (Identity, error) {
 	meta, err := p.discover(ctx)
 	if err != nil {
