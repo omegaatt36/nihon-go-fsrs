@@ -121,15 +121,12 @@ func main() {
 	})
 
 	win := app.Window.NewFluidUIWindow(application.FluidUIWindowOptions{
-		Title:     windowTitleBase,
-		Width:     1280,
-		Height:    820,
-		MinWidth:  960,
-		MinHeight: 640,
-		KeyBindings: map[string]func(application.Window){
-			"ctrl+s":  func(application.Window) { go s.saveAllShortcut() },
-			"super+s": func(application.Window) { go s.saveAllShortcut() },
-		},
+		Title:       windowTitleBase,
+		Width:       1280,
+		Height:      820,
+		MinWidth:    960,
+		MinHeight:   640,
+		KeyBindings: keyBindings(s),
 		Content: window.Content(
 			s.buildUI,
 			window.Theme(family),
@@ -150,6 +147,17 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func keyBindings(s *studio) map[string]func(application.Window) {
+	bindings := map[string]func(application.Window){}
+	for _, mod := range []string{"ctrl", "super"} {
+		bindings[mod+"+s"] = func(application.Window) { go s.saveAllShortcut() }
+		bindings[mod+"+z"] = func(application.Window) { s.undo() }
+		bindings[mod+"+shift+z"] = func(application.Window) { s.redo() }
+		bindings[mod+"+y"] = func(application.Window) { s.redo() }
+	}
+	return bindings
 }
 
 func runFolderCheck(dir string, vocab *editor.VocabCatalog) int {

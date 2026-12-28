@@ -41,6 +41,9 @@ Optional integrations:
 - `Ctrl+S` (or `Cmd+S` on macOS): saves modified course and/or grammar files.
   Switching books, opening another file, closing the window or quitting prompts
   before discarding unsaved changes.
+- `Ctrl+Z` and `Ctrl+Shift+Z` or `Ctrl+Y` (`Cmd` on macOS), or **Undo** and
+  **Redo**: step through the last 100 changes to the open book. Typing in one
+  field counts as one change. Opening another book or grammar file starts over.
 
 CSV, TSV, single lessons and lesson arrays open as imports. Save prompts for
 a different whole-book JSON file. Existing file permissions are preserved.

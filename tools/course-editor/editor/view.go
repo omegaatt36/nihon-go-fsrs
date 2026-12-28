@@ -12,6 +12,8 @@ type View struct {
 	Folder    Folder
 	Vocab     *VocabCatalog
 	Opened    int
+	CanUndo   bool
+	CanRedo   bool
 
 	validate sync.Once
 	report   BookReport

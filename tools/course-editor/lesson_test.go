@@ -28,26 +28,35 @@ func TestTypingLessonNumberPastAnotherLesson(t *testing.T) {
 	}
 }
 
-func TestDeleteLessonAsksAboutItsContents(t *testing.T) {
-	ws := editor.NewTemplateWorkspace()
-	ws.AddLesson()
-	s := newTestStudio(ws)
-	var asked []string
-	answer := false
-	s.ask = func(q question) bool { asked = append(asked, q.message); return answer }
+func TestDeletedLessonComesBack(t *testing.T) {
+	s := newTestStudio(editor.NewTemplateWorkspace())
+	s.deleteLesson()
+	if s.hasLesson.Get() || !strings.Contains(s.statusText.Get(), "Undo brings it back") {
+		t.Fatalf("lessons %+v, status %q", s.lessonRows.Get(), s.statusText.Get())
+	}
+	s.undo()
+	if v := s.session.View(); len(v.Lesson().Words) != 4 || len(v.Grammar.Points) != 1 || v.Dirty() || s.canUndo.Get() {
+		t.Fatalf("after undo: %+v, dirty=%v", v.Lesson(), v.Dirty())
+	}
+}
 
-	_ = s.deleteLesson()
-	if len(ws.Book.Lessons) != 2 || len(asked) != 1 || !strings.Contains(asked[0], "4 words") || !strings.Contains(asked[0], "1 grammar points") {
-		t.Fatalf("%d lessons left, asked %q", len(ws.Book.Lessons), asked)
+func TestUndoShowsWhatItChanged(t *testing.T) {
+	s := newTestStudio(editor.NewTemplateWorkspace())
+	s.wordSelect.Set(s.wordRows.Get()[2])
+	s.wordZH.Set("列車")
+	s.wordSelect.Set(s.wordRows.Get()[0])
+	s.activeTab.Set(string(editor.AreaGrammar))
+	s.undo()
+	if s.activeTab.Get() != string(editor.AreaWords) || s.wordZH.Get() != "電車" {
+		t.Fatalf("undo shows %q on tab %q", s.wordZH.Get(), s.activeTab.Get())
 	}
-	answer = true
-	_ = s.deleteLesson()
-	if len(ws.Book.Lessons) != 1 || len(ws.Grammar.Points) != 0 {
-		t.Fatalf("lessons %+v, points %+v", ws.Book.Lessons, ws.Grammar.Points)
+	s.redo()
+	if s.wordZH.Get() != "列車" {
+		t.Fatalf("redo shows %q", s.wordZH.Get())
 	}
-	_ = s.deleteLesson()
-	if len(ws.Book.Lessons) != 0 || len(asked) != 2 {
-		t.Fatalf("asked %q about an empty lesson", asked)
+	s.redo()
+	if s.statusText.Get() != "Nothing to redo." {
+		t.Errorf("status %q", s.statusText.Get())
 	}
 }
 
@@ -92,9 +101,8 @@ func TestFieldsNeedSomethingToEdit(t *testing.T) {
 	check("one word", map[string]bool{"lesson": true, "word": true})
 	s.session.DeleteWord()
 	check("word deleted", map[string]bool{"lesson": true})
-	s.ask = func(question) bool { return true }
-	_ = s.deleteLesson()
-	_ = s.deleteLesson()
+	s.deleteLesson()
+	s.deleteLesson()
 	check("no lesson", nil)
 }
 
