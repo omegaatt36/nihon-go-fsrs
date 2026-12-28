@@ -231,7 +231,11 @@ func (s *studio) saveAllAction() error {
 	if saveGrammar {
 		name, ok, err := s.saveGrammarFile(&ws, savedCoursePath)
 		if err != nil {
-			s.statusText.Set("Save grammar failed: " + err.Error())
+			status := "Save grammar failed: " + err.Error()
+			if len(saved) > 0 {
+				status = "Saved " + saved[0] + ". " + status
+			}
+			s.statusText.Set(status)
 			return nil
 		}
 		if !ok {
