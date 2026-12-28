@@ -98,8 +98,24 @@ files and out of this repository.
 - `alike` groups forms a translation cannot tell apart; one is never used as a
   wrong option for another in the same group.
 - A field with any other name is an error, and the server does not start with such
-  a file. The [course editor](../tools/course-editor/README.md) checks the same
-  rules without a server.
+  a file. [Check the pack](#checking-a-pack) before you serve it.
+
+### Checking a pack
+
+This command loads a pack the way the server does, without starting it:
+
+```sh
+go run ./cmd/check-reading --data-dir=./tmp/open-pack
+```
+
+If it stops with `load data pack:`, the server would refuse the pack too, and the
+rest of the line names the file and the reason. Without that line, the server
+accepts the pack's JSON files. The command then fetches the reading feeds, so a
+later message is about a feed. It does not look at the audio folder.
+
+The [course editor](../tools/course-editor/README.md) cannot check a whole pack. Its
+`--check --dir` is for a folder of course files with their grammar rules. It takes
+the other JSON files of a pack for courses, so it reports errors even in a sound one.
 
 ## Audio folder
 
