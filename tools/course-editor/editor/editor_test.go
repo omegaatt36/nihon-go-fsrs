@@ -191,3 +191,24 @@ func TestDeleteLessonTakesItsGrammarAlong(t *testing.T) {
 		t.Fatalf("points after deleting lesson 1: %+v", ws.Grammar.Points)
 	}
 }
+
+func TestKanaReadingAcceptsWhatTheAppReads(t *testing.T) {
+	for _, c := range []struct {
+		ja, kana string
+		want     bool
+	}{
+		{"駅", "えき", true},
+		{"駅", " えき ", true},
+		{"いい", "よい／いい", true},
+		{"食べます（食べる）", "たべます（たべる）", true},
+		{"コーヒー", "コーヒー", true},
+		{"切符", "kippu", false},
+		{"切符", "切ぷ", false},
+		{"良い／いい", "よい／良い", false},
+		{"駅", "", false},
+	} {
+		if got := KanaReading(course.FileWord{Target: c.ja, Reading: c.kana}); got != c.want {
+			t.Errorf("KanaReading(%q, %q) = %v, want %v", c.ja, c.kana, got, c.want)
+		}
+	}
+}
