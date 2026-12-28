@@ -32,7 +32,7 @@ func (s *studio) refreshReports() {
 	lessonRows := make([]listRow, 0, len(book.Lessons))
 	var selectedLessonRow listRow
 	for i, l := range book.Lessons {
-		lr := report.Lessons[l.Lesson]
+		lr := report.Lessons[i]
 		row := listRow{
 			Key:   fmt.Sprintf("lesson-%d", i),
 			Title: fmt.Sprintf("L%d: %s", l.Lesson, fallback(l.Title, "(untitled)")),
@@ -56,7 +56,7 @@ func (s *studio) refreshReports() {
 
 	if lIdx >= 0 && lIdx < len(book.Lessons) {
 		l := book.Lessons[lIdx]
-		lr := report.Lessons[l.Lesson]
+		lr := report.Lessons[lIdx]
 
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "Words: %d (non-pure-kana: %d)\n", lr.WordCount, lr.NonPureKanaCount)
@@ -176,18 +176,10 @@ func (s *studio) refreshReports() {
 			if p.Lesson != l.Lesson {
 				continue
 			}
-			var matchSummary string
-			var foundReport *editor.GrammarPointReport
-			for i := range lr.GrammarReports {
-				if lr.GrammarReports[i].PointIndex == idx {
-					foundReport = &lr.GrammarReports[i]
-					break
-				}
-			}
-			if foundReport != nil && foundReport.CompileError != "" {
+			pr := report.Grammar[idx]
+			matchSummary := fmt.Sprintf("matches: %d | issues: %d", len(pr.Matches), len(pr.Issues))
+			if pr.CompileError != "" {
 				matchSummary = "COMPILE ERROR"
-			} else if foundReport != nil {
-				matchSummary = fmt.Sprintf("matches: %d | issues: %d", len(foundReport.Matches), len(foundReport.Issues))
 			}
 			row := listRow{
 				Key:   fmt.Sprintf("g-%d", idx),
@@ -198,9 +190,7 @@ func (s *studio) refreshReports() {
 			grammarRows = append(grammarRows, row)
 			if idx == gIdx {
 				selectedGrammarRow = row
-				if foundReport != nil {
-					grammarText = formatGrammarReport(*foundReport)
-				}
+				grammarText = formatGrammarReport(pr)
 			}
 		}
 	}

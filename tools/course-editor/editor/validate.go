@@ -50,6 +50,7 @@ type GrammarPointReport struct {
 	PointIndex   int
 	Key          string
 	Lesson       int
+	NoLesson     bool
 	CompileError string
 	Matches      []GrammarMatchPreview
 	Issues       []string
@@ -67,14 +68,14 @@ type LessonReport struct {
 	DialogueSpeakers int
 	GrammarCount     int
 	OrderPreviews    []OrderPreview
-	GrammarReports   []GrammarPointReport
 	Diagnostics      []Diagnostic
 }
 
 type BookReport struct {
 	ParseError              string
 	BookTitleMatchesGrammar bool
-	Lessons                 map[int]LessonReport
+	Lessons                 []LessonReport
+	Grammar                 []GrammarPointReport
 	Diagnostics             []Diagnostic
 	ErrorCount              int
 	WarningCount            int
@@ -83,7 +84,7 @@ type BookReport struct {
 func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 	report := BookReport{
 		BookTitleMatchesGrammar: true,
-		Lessons:                 make(map[int]LessonReport, len(book.Lessons)),
+		Lessons:                 make([]LessonReport, len(book.Lessons)),
 	}
 	addDiag := func(severity string, lesson int, section, format string, args ...any) {
 		d := Diagnostic{
@@ -98,12 +99,6 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 		} else {
 			report.WarningCount++
 		}
-		if lesson > 0 {
-			lr := report.Lessons[lesson]
-			lr.Lesson = lesson
-			lr.Diagnostics = append(lr.Diagnostics, d)
-			report.Lessons[lesson] = lr
-		}
 	}
 
 	if data, err := MarshalJSONPretty(book); err != nil {
@@ -115,18 +110,17 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 	}
 
 	orderDict := jpcourse.FileOrderWords(book.Lessons)
-	lessonsByNum := make(map[int]course.FileLesson, len(book.Lessons))
-	seenLessonNums := map[int]bool{}
+	lessonsByNum := make(map[int]int, len(book.Lessons))
 
-	for _, l := range book.Lessons {
-		if seenLessonNums[l.Lesson] {
-			addDiag(SeverityError, l.Lesson, "lesson", "duplicate lesson number %d", l.Lesson)
-		}
-		seenLessonNums[l.Lesson] = true
-		lessonsByNum[l.Lesson] = l
-
-		lr := report.Lessons[l.Lesson]
+	for i, l := range book.Lessons {
+		lr := &report.Lessons[i]
 		lr.Lesson = l.Lesson
+		firstDiag := len(report.Diagnostics)
+		if _, exists := lessonsByNum[l.Lesson]; exists {
+			addDiag(SeverityError, l.Lesson, "lesson", "duplicate lesson number %d", l.Lesson)
+		} else {
+			lessonsByNum[l.Lesson] = i
+		}
 
 		checkDuplicateForms(l.Lesson, "verb_forms", l.VerbForms, addDiag)
 		checkDuplicateForms(l.Lesson, "adjective_forms", l.AdjectiveForms, addDiag)
@@ -225,8 +219,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 		}
 		lr.DialogueDistinct = len(seenDlgJA)
 		lr.DialogueSpeakers = len(seenSpeakers)
-		lr.Diagnostics = report.Lessons[l.Lesson].Diagnostics
-		report.Lessons[l.Lesson] = lr
+		lr.Diagnostics = slices.Clone(report.Diagnostics[firstDiag:])
 	}
 
 	if len(grammar.Points) > 0 {
@@ -237,6 +230,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 	}
 
 	seenKeys := map[string]bool{}
+	report.Grammar = make([]GrammarPointReport, 0, len(grammar.Points))
 	for idx, def := range grammar.Points {
 		key := strings.TrimSpace(def.Key)
 		pr := GrammarPointReport{
@@ -244,6 +238,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 			Key:        key,
 			Lesson:     def.Lesson,
 		}
+		firstDiag := len(report.Diagnostics)
 		if key != "" {
 			if seenKeys[key] {
 				msg := fmt.Sprintf("duplicate grammar key %q", key)
@@ -253,7 +248,8 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 			seenKeys[key] = true
 		}
 
-		lesson, exists := lessonsByNum[def.Lesson]
+		lessonIdx, exists := lessonsByNum[def.Lesson]
+		pr.NoLesson = !exists
 		if !exists {
 			msg := fmt.Sprintf("grammar %q references missing lesson %d", key, def.Lesson)
 			pr.Issues = append(pr.Issues, msg)
@@ -269,7 +265,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 			seenJA := map[string]bool{}
 			frames := map[string]bool{}
 			matched := 0
-			for _, ex := range lesson.Examples {
+			for _, ex := range book.Lessons[lessonIdx].Examples {
 				ja := strings.TrimSpace(ex.Target)
 				zh := strings.TrimSpace(ex.Meaning)
 				if ja == "" || zh == "" || seenJA[ja] {
@@ -322,11 +318,12 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 			}
 		}
 
-		lr := report.Lessons[def.Lesson]
-		lr.Lesson = def.Lesson
-		lr.GrammarCount++
-		lr.GrammarReports = append(lr.GrammarReports, pr)
-		report.Lessons[def.Lesson] = lr
+		report.Grammar = append(report.Grammar, pr)
+		if exists {
+			lr := &report.Lessons[lessonIdx]
+			lr.GrammarCount++
+			lr.Diagnostics = append(lr.Diagnostics, report.Diagnostics[firstDiag:]...)
+		}
 	}
 
 	return report

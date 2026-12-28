@@ -19,12 +19,12 @@ func TestNewTemplateWorkspaceIsValid(t *testing.T) {
 	if !report.BookTitleMatchesGrammar {
 		t.Fatal("expected book title to match grammar")
 	}
-	lr := report.Lessons[1]
+	lr := report.Lessons[0]
 	if lr.WordCount != 4 || lr.OrderPassed != 4 || lr.GrammarCount != 1 {
 		t.Fatalf("unexpected lesson report: %+v", lr)
 	}
-	if len(lr.GrammarReports[0].Matches) != 3 {
-		t.Fatalf("expected 3 grammar matches, got %d", len(lr.GrammarReports[0].Matches))
+	if len(report.Grammar[0].Matches) != 3 {
+		t.Fatalf("expected 3 grammar matches, got %d", len(report.Grammar[0].Matches))
 	}
 }
 
@@ -117,17 +117,17 @@ func TestValidateOrderAndGrammarDiagnostics(t *testing.T) {
 	if report.ErrorCount == 0 || report.WarningCount == 0 {
 		t.Fatalf("expected errors and warnings, got %+v", report)
 	}
-	lr := report.Lessons[1]
+	lr := report.Lessons[0]
 	if lr.NonPureKanaCount != 1 {
 		t.Errorf("NonPureKanaCount = %d, want 1", lr.NonPureKanaCount)
 	}
 	if lr.OrderPassed != 0 || lr.OrderPreviews[2].OK || !strings.Contains(lr.OrderPreviews[2].Reason, "outside [3,7]") {
 		t.Errorf("unexpected order preview: %+v", lr.OrderPreviews)
 	}
-	if lr.GrammarReports[0].CompileError == "" {
+	if report.Grammar[0].CompileError == "" {
 		t.Error("expected compile error for invalid regex")
 	}
-	matches := lr.GrammarReports[1].Matches
+	matches := report.Grammar[1].Matches
 	if len(matches) != 2 || !matches[1].Repeat || matches[0].EnoughDistractors {
 		t.Errorf("unexpected grammar matches: %+v", matches)
 	}
@@ -146,5 +146,19 @@ func TestWorkspaceMutators(t *testing.T) {
 	}
 	if idx, ok := ws.MoveDialogueLine(0, 0, 1); !ok || idx != 1 || ws.Book.Lessons[0].Dialogue[1].Speaker != "佐藤" {
 		t.Fatalf("MoveDialogueLine failed: idx=%d ok=%v lines=%+v", idx, ok, ws.Book.Lessons[0].Dialogue)
+	}
+}
+
+func TestLessonsWithOneNumberKeepTheirOwnReports(t *testing.T) {
+	ws := NewTemplateWorkspace()
+	ws.AddLesson()
+	ws.Book.Lessons[1].Lesson = ws.Book.Lessons[0].Lesson
+	report := Validate(ws.Book, ws.Grammar)
+	first, second := report.Lessons[0], report.Lessons[1]
+	if first.WordCount != 4 || first.OrderPassed != 4 || first.GrammarCount != 1 || len(first.Diagnostics) != 0 {
+		t.Errorf("first lesson = %+v", first)
+	}
+	if second.WordCount != 0 || len(second.Diagnostics) != 1 {
+		t.Errorf("second lesson = %+v", second)
 	}
 }
