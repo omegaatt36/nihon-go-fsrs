@@ -7,6 +7,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
+const toolbarID = "toolbar"
+
 func (s *studio) buildUI() fluidui.Element {
 	toolbar := fluidui.FlexRow(
 		fluidui.Button("Open Folder").Variant(fluidui.Outline).Do(s.openFolderDialog),
@@ -18,10 +20,10 @@ func (s *studio) buildUI() fluidui.Element {
 		fluidui.Button("New Sample").Variant(fluidui.Ghost).Do(s.resetToSampleAction),
 		fluidui.Button("").BindText(s.themeLabel).Variant(fluidui.Ghost).OnClick(s.toggleTheme),
 		fluidui.FlexColumn(
-			fluidui.Text("").BindText(s.summaryText).Weight(600).FontSize(13),
-			fluidui.Text("").BindText(s.fileInfoText).FontSize(11),
+			fluidui.Text("").BindText(s.summaryText).Weight(600).FontSize(13).Truncate().MaxWidth(fluidui.Percent(100)),
+			fluidui.Text("").BindText(s.fileInfoText).FontSize(11).Truncate().MaxWidth(fluidui.Percent(100)),
 		).Grow(1).MinWidth(fluidui.Px(0)).Align(fluidui.AlignEnd),
-	).Gap(8).Padding(10, 12).Align(fluidui.AlignCenter).NoShrink().Fluid()
+	).ID(toolbarID).Gap(8).Padding(10, 12).Align(fluidui.AlignCenter).NoShrink().Fluid()
 
 	folderSection := fluidui.FlexColumn(
 		fluidui.Text("Folder Books").Weight(600).FontSize(13),

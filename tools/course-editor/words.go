@@ -21,7 +21,7 @@ var wordColumns = []wordColumn{
 	{"ja", "漢字", 3, func(w *course.FileWord) *string { return &w.Target }},
 	{"kana", "假名", 3, func(w *course.FileWord) *string { return &w.Reading }},
 	{"zh", "中文", 4, func(w *course.FileWord) *string { return &w.Meaning }},
-	{"pos", "詞性", 2, func(w *course.FileWord) *string { return &w.POS }},
+	{"pos", "詞性", 2.5, func(w *course.FileWord) *string { return &w.POS }},
 }
 
 var wordProblemTexts = map[editor.WordProblem]struct {
@@ -44,7 +44,7 @@ var wordDrillTexts = map[editor.WordDrill]string{
 }
 
 const (
-	statusWidth = 128
+	statusWidth = 104
 	deleteWidth = 36
 	focusTries  = 5
 	wordListID  = "words"

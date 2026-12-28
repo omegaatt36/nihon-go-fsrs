@@ -15,7 +15,11 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
-const windowTitleBase = "Nihon-go FSRS Course Studio (FluidUI Preview)"
+const (
+	windowTitleBase = "Nihon-go FSRS Course Studio (FluidUI Preview)"
+	minWindowWidth  = 1200
+	minWindowHeight = 640
+)
 
 var defaultCJKFontCandidates = []string{
 	"/usr/share/fonts/truetype/SourceHanSansTW-Regular.otf",
@@ -126,8 +130,8 @@ func main() {
 		Title:       windowTitleBase,
 		Width:       1280,
 		Height:      820,
-		MinWidth:    960,
-		MinHeight:   640,
+		MinWidth:    minWindowWidth,
+		MinHeight:   minWindowHeight,
 		KeyBindings: keyBindings(s),
 		Content: window.Content(
 			s.buildUI,
