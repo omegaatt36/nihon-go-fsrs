@@ -111,10 +111,12 @@ func main() {
 	})
 
 	tts := &editor.TTSClient{Endpoint: *voicevoxURL, Speaker: *speakerID}
-	s = newStudio(app, editor.NewSession(ws, vocab, folder), family, dark, fontLabel, tts)
+	s = newStudio(app, editor.NewSession(ws, vocab, folder), family, dark, fontLabel, tts, draftStore())
+	status := s.statusText.Get()
 	if scanErr != nil {
-		s.statusText.Set(scanErr.Error())
+		status = scanErr.Error()
 	}
+	s.opened(status, true)
 	app.OnShutdown(func() { s.player.Stop() })
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		quitOnSignals(app.Quit)
@@ -147,6 +149,15 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func draftStore() *editor.DraftStore {
+	dir, err := editor.DefaultDraftDir()
+	if err != nil {
+		log.Printf("drafts are off: %v", err)
+		return nil
+	}
+	return &editor.DraftStore{Dir: dir}
 }
 
 func keyBindings(s *studio) map[string]func(application.Window) {

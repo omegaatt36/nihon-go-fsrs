@@ -35,7 +35,8 @@ type studio struct {
 	session *editor.Session
 	tts     *editor.TTSClient
 	player  *editor.AudioPlayer
-	ask     func(question) bool
+	ask     func(question) string
+	drafts  *drafts
 
 	fileMu         sync.Mutex
 	closeMu        sync.Mutex
@@ -112,7 +113,7 @@ type studio struct {
 	diagRows  *ref[[]listRow]
 }
 
-func newStudio(app *application.App, session *editor.Session, family skins.Family, dark bool, fontLabel string, tts *editor.TTSClient) *studio {
+func newStudio(app *application.App, session *editor.Session, family skins.Family, dark bool, fontLabel string, tts *editor.TTSClient, store *editor.DraftStore) *studio {
 	s := &studio{
 		app:          app,
 		family:       family,
@@ -129,6 +130,7 @@ func newStudio(app *application.App, session *editor.Session, family skins.Famil
 		imeReport:    fluidui.NewProperty(""),
 	}
 	s.ask = s.askInDialog
+	s.drafts = newDrafts(session, store, s.draftFailed)
 	s.bindBook()
 	s.bindLesson()
 	s.bindWord()

@@ -16,32 +16,70 @@ func (s *studio) resetToSampleAction() error {
 		return nil
 	}
 	defer s.fileMu.Unlock()
-	if !s.confirmDiscardIfDirty(true, true) {
+	if !s.leaveBook(true, true) {
 		return nil
 	}
 	s.session.OpenFolder(editor.Folder{}, editor.NewTemplateWorkspace())
-	s.statusText.Set("Loaded original synthetic sample workspace (in memory).")
+	s.opened("Loaded original synthetic sample workspace (in memory).", true)
 	return nil
 }
 
-func (s *studio) confirmDiscardIfDirty(checkCourse, checkGrammar bool) bool {
+const (
+	keepDraft = "Keep Draft"
+	discard   = "Discard"
+	replace   = "Replace"
+)
+
+func unsavedParts(v *editor.View, course, grammar bool) string {
+	switch course, grammar = course && v.DirtyCourse, grammar && v.DirtyGrammar; {
+	case course && grammar:
+		return "course and grammar"
+	case course:
+		return "course"
+	case grammar:
+		return "grammar"
+	}
+	return ""
+}
+
+func (s *studio) leaveBook(course, grammar bool) bool {
 	v := s.session.View()
-	dc, dg := checkCourse && v.DirtyCourse, checkGrammar && v.DirtyGrammar
-	if !dc && !dg {
+	parts := unsavedParts(v, course, grammar)
+	if parts == "" {
 		return true
 	}
-	var parts []string
-	if dc {
-		parts = append(parts, "course")
+	q := question{title: "Unsaved Changes", message: "Discard unsaved " + parts + " changes?", choices: []string{discard}}
+	if s.drafts.store != nil {
+		q.message = "Keep the unsaved " + parts + " changes as a draft? They come back when you open this book again."
+		q.choices = []string{keepDraft, discard}
 	}
-	if dg {
-		parts = append(parts, "grammar")
+	var err error
+	switch s.ask(q) {
+	case keepDraft:
+		err = s.drafts.keepNow()
+	case discard:
+		err = s.drafts.discard(v.DraftName())
+	default:
+		return false
 	}
-	return s.ask(question{
-		title:   "Unsaved Changes",
-		message: "Discard unsaved " + strings.Join(parts, " and ") + " changes?",
-		confirm: "Discard",
-	})
+	if err != nil {
+		s.draftFailed(err)
+	}
+	return err == nil
+}
+
+func (s *studio) draftFailed(err error) { s.statusText.Set("Draft failed: " + err.Error()) }
+
+func (s *studio) opened(status string, withGrammar bool) {
+	draft, err := s.drafts.restore(withGrammar)
+	switch {
+	case err != nil:
+		s.draftFailed(err)
+	case draft != nil:
+		s.statusText.Set("Restored unsaved changes from " + draft.KeptAt.Local().Format("Jan 2, 15:04") + ". Undo returns to the file.")
+	default:
+		s.statusText.Set(status)
+	}
 }
 
 func (s *studio) switchFolderBook(key string) {
@@ -52,7 +90,7 @@ func (s *studio) switchFolderBook(key string) {
 	defer s.fileMu.Unlock()
 	books := s.session.View().Folder.Books
 	i := slices.IndexFunc(books, func(b editor.BookSlot) bool { return b.Key == key })
-	if i < 0 || !s.confirmDiscardIfDirty(true, true) {
+	if i < 0 {
 		return
 	}
 	ws, err := loadInitialWorkspace(books[i].CoursePath, books[i].GrammarPath)
@@ -60,8 +98,11 @@ func (s *studio) switchFolderBook(key string) {
 		s.statusText.Set("Open book failed: " + err.Error())
 		return
 	}
+	if !s.leaveBook(true, true) {
+		return
+	}
 	s.session.Open(ws, key)
-	s.statusText.Set("Opened book: " + books[i].Label)
+	s.opened("Opened book: "+books[i].Label, true)
 }
 
 func (s *studio) openFolderDialog() error {
@@ -70,9 +111,6 @@ func (s *studio) openFolderDialog() error {
 		return nil
 	}
 	defer s.fileMu.Unlock()
-	if !s.confirmDiscardIfDirty(true, true) {
-		return nil
-	}
 	dlg := s.app.Dialog.OpenFile().
 		SetTitle("Open Course Folder").
 		CanChooseDirectories(true).
@@ -98,12 +136,15 @@ func (s *studio) openFolderDialog() error {
 		s.statusText.Set("Load first book failed: " + err.Error())
 		return nil
 	}
-	s.session.OpenFolder(editor.Folder{Dir: dir, Books: slots, Active: slots[0].Key}, ws)
-	if scanErr != nil {
-		s.statusText.Set(scanErr.Error())
+	if !s.leaveBook(true, true) {
 		return nil
 	}
-	s.statusText.Set(fmt.Sprintf("Opened folder: %s (%d book(s))", dir, len(slots)))
+	s.session.OpenFolder(editor.Folder{Dir: dir, Books: slots, Active: slots[0].Key}, ws)
+	status := fmt.Sprintf("Opened folder: %s (%d book(s))", dir, len(slots))
+	if scanErr != nil {
+		status = scanErr.Error()
+	}
+	s.opened(status, true)
 	return nil
 }
 
@@ -124,11 +165,7 @@ func (s *studio) saveAllAction() error {
 		s.statusText.Set("No unsaved changes.")
 		return nil
 	}
-	defer func() {
-		if err := s.session.RescanFolder(); err != nil {
-			s.statusText.Set("Scan folder failed: " + err.Error())
-		}
-	}()
+	defer s.afterSave(ws.DraftName())
 
 	var saved []string
 	if saveCourse {
@@ -161,6 +198,19 @@ func (s *studio) saveAllAction() error {
 	}
 	s.statusText.Set("Saved " + strings.Join(saved, " & "))
 	return nil
+}
+
+func (s *studio) afterSave(draftName string) {
+	if err := errors.Join(
+		s.drafts.discard(draftName),
+		s.drafts.discard(s.session.View().DraftName()),
+		s.drafts.keepNow(),
+	); err != nil {
+		s.draftFailed(err)
+	}
+	if err := s.session.RescanFolder(); err != nil {
+		s.statusText.Set("Scan folder failed: " + err.Error())
+	}
 }
 
 func (s *studio) saveCourseFile(ws *editor.Workspace) (string, bool, error) {
@@ -216,11 +266,11 @@ func (s *studio) confirmOverwrite(path string, write func(path string, overwrite
 	if !errors.Is(err, editor.ErrChangedOnDisk) {
 		return err == nil, err
 	}
-	if !s.ask(question{
+	if s.ask(question{
 		title:   "File Changed on Disk",
 		message: filepath.Base(path) + " was changed by another program after you opened it. Replace it with your version?",
-		confirm: "Replace",
-	}) {
+		choices: []string{replace},
+	}) != replace {
 		return false, nil
 	}
 	err = write(path, true)
@@ -268,8 +318,14 @@ func (s *studio) openCourse(path string) {
 			return
 		}
 	}
-	if !s.confirmDiscardIfDirty(true, !keepGrammar) {
+	if !s.leaveBook(true, !keepGrammar) {
 		return
+	}
+	if keepGrammar && !v.DirtyCourse {
+		if err := s.drafts.discard(v.DraftName()); err != nil {
+			s.draftFailed(err)
+			return
+		}
 	}
 	active := path
 	if inFolder {
@@ -280,7 +336,7 @@ func (s *studio) openCourse(path string) {
 	} else {
 		s.session.Open(next, active)
 	}
-	s.statusText.Set("Opened course: " + path)
+	s.opened("Opened course: "+path, !keepGrammar)
 }
 
 func (s *studio) openGrammarDialog() error {
@@ -289,7 +345,8 @@ func (s *studio) openGrammarDialog() error {
 		return nil
 	}
 	defer s.fileMu.Unlock()
-	if !s.confirmDiscardIfDirty(false, true) {
+	if parts := unsavedParts(s.session.View(), false, true); parts != "" &&
+		s.ask(question{title: "Unsaved Changes", message: "Discard unsaved grammar changes?", choices: []string{discard}}) != discard {
 		return nil
 	}
 	dlg := s.app.Dialog.OpenFile().

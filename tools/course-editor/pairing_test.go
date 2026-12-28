@@ -26,7 +26,7 @@ func openTestFolder(t *testing.T, titles ...string) *studio {
 		t.Fatal(err)
 	}
 	folder := editor.Folder{Dir: dir, Books: slots, Active: slots[0].Key}
-	return newStudio(nil, editor.NewSession(ws, nil, folder), flexokiFamily(), false, "", nil)
+	return newStudio(nil, editor.NewSession(ws, nil, folder), flexokiFamily(), false, "", nil, nil)
 }
 
 func addTestPoint(t *testing.T, s *studio, path string) {
@@ -106,9 +106,9 @@ func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 	addTestPoint(t, s, filepath.Join(s.session.View().Folder.Dir, "grammar", "a.json"))
 	a, b := s.session.View().Folder.Books[0].Key, s.session.View().Folder.Books[1].Key
 
-	s.ask = func(q question) bool {
+	s.ask = func(q question) string {
 		t.Errorf("asked %q when nothing is lost", q.message)
-		return false
+		return ""
 	}
 	s.openCourse(a)
 	if !s.session.View().DirtyGrammar || len(s.session.View().Grammar.Points) != 1 {
@@ -116,9 +116,9 @@ func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 	}
 
 	var asked string
-	s.ask = func(q question) bool {
+	s.ask = func(q question) string {
 		asked = q.message
-		return false
+		return ""
 	}
 	s.openCourse(b)
 	if asked != "Discard unsaved grammar changes?" || s.session.View().Book.Book != "A" {

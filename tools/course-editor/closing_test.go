@@ -9,14 +9,14 @@ import (
 )
 
 func newTestStudio(ws *editor.Workspace) *studio {
-	return newStudio(nil, editor.NewSession(ws, nil, editor.Folder{}), flexokiFamily(), false, "", nil)
+	return newStudio(nil, editor.NewSession(ws, nil, editor.Folder{}), flexokiFamily(), false, "", nil, nil)
 }
 
 func TestCloseWithoutChangesAsksNothing(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	s.ask = func(question) bool {
+	s.ask = func(question) string {
 		t.Error("asked about changes that do not exist")
-		return false
+		return ""
 	}
 	if !s.allowClose(func() { t.Error("closed a second time") }) {
 		t.Fatal("a clean workspace blocked closing")
@@ -28,8 +28,8 @@ func TestCloseWithChangesWaitsForTheAnswer(t *testing.T) {
 	s.wordZH.Set("edited")
 
 	asked := make(chan string)
-	answer := make(chan bool)
-	s.ask = func(q question) bool {
+	answer := make(chan string)
+	s.ask = func(q question) string {
 		asked <- q.message
 		return <-answer
 	}
@@ -45,7 +45,7 @@ func TestCloseWithChangesWaitsForTheAnswer(t *testing.T) {
 	if s.allowClose(proceed) {
 		t.Fatal("a second attempt closed while the question was open")
 	}
-	answer <- true
+	answer <- discard
 	<-closed
 	if !s.allowClose(func() { t.Error("asked again after the answer") }) {
 		t.Fatal("quitting after the confirmed close was blocked")
@@ -56,19 +56,19 @@ func TestCancelledCloseAsksAgainNextTime(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
 	s.grammarNote.Set("edited")
 
-	answers := make(chan bool)
-	s.ask = func(question) bool { return <-answers }
+	answers := make(chan string)
+	s.ask = func(question) string { return <-answers }
 	if s.allowClose(func() { t.Error("closed after Cancel") }) {
 		t.Fatal("closed with unsaved changes")
 	}
-	answers <- false
+	answers <- ""
 	waitForAnswer(s)
 
 	closed := make(chan struct{})
 	if s.allowClose(func() { close(closed) }) {
 		t.Fatal("a cancelled close counted as confirmed")
 	}
-	answers <- true
+	answers <- discard
 	<-closed
 }
 

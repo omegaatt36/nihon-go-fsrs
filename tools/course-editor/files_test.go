@@ -18,7 +18,7 @@ func TestBusyStudioKeepsCurrentWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	slots := []editor.BookSlot{{Key: w.CoursePath, CoursePath: w.CoursePath}, {Key: next, CoursePath: next}}
-	s := newStudio(nil, editor.NewSession(w, nil, editor.Folder{Dir: dir, Books: slots, Active: w.CoursePath}), flexokiFamily(), false, "", nil)
+	s := newStudio(nil, editor.NewSession(w, nil, editor.Folder{Dir: dir, Books: slots, Active: w.CoursePath}), flexokiFamily(), false, "", nil, nil)
 	s.fileMu.Lock()
 	s.switchFolderBook(next)
 	s.lessonTitle.Set("edited")
@@ -68,13 +68,13 @@ func TestSaveAsksBeforeReplacingOutsideChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	asked, replace := 0, false
-	s.ask = func(question) bool { asked++; return replace }
+	asked, reply := 0, ""
+	s.ask = func(question) string { asked++; return reply }
 	s.saveAllShortcut()
 	if got, _ := os.ReadFile(path); asked != 1 || string(got) != string(outside) || !s.session.View().DirtyCourse {
 		t.Fatalf("asked %d times, dirty=%v, file = %s", asked, s.session.View().DirtyCourse, got)
 	}
-	replace = true
+	reply = replace
 	s.saveAllShortcut()
 	if in, err := editor.LoadCourseFile(path); err != nil || in.Lessons[0].Title != "mine" || s.session.View().DirtyCourse {
 		t.Fatalf("replaced file = %+v, %v (%s)", in, err, s.statusText.Get())

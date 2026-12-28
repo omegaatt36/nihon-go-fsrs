@@ -39,11 +39,18 @@ Optional integrations:
   preview buttons on the Words, Examples and Dialogue tabs via local VOICEVOX
   Nemo (`pw-play`, `paplay`, `aplay`, `ffplay` or `afplay`).
 - `Ctrl+S` (or `Cmd+S` on macOS): saves modified course and/or grammar files.
-  Switching books, opening another file, closing the window or quitting prompts
-  before discarding unsaved changes.
+  Switching books, opening another file, closing the window or quitting offers to
+  keep unsaved changes as a draft or discard them.
 - `Ctrl+Z` and `Ctrl+Shift+Z` or `Ctrl+Y` (`Cmd` on macOS), or **Undo** and
   **Redo**: step through the last 100 changes to the open book. Typing in one
   field counts as one change. Opening another book or grammar file starts over.
+
+Unsaved changes are written to a private draft about two seconds after an edit,
+so a crash loses little. Opening the book again brings them back, and **Undo**
+returns to the file. Saving or discarding deletes the draft. Drafts never go next
+to your course files. They are in `~/.local/state/nihon-go-course-editor/drafts`
+on Linux (or under `XDG_STATE_HOME`), `~/Library/Application Support` on macOS and
+`%AppData%` on Windows.
 
 CSV, TSV, single lessons and lesson arrays open as imports. Save prompts for
 a different whole-book JSON file. Existing file permissions are preserved.
