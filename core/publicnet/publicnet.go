@@ -1,3 +1,5 @@
+// Package publicnet makes HTTP requests to addresses that someone else chose, without
+// letting them reach into the server's own network.
 package publicnet
 
 import (

@@ -1,3 +1,5 @@
+// Package jpcourse holds the Japanese rules for textbook courses, shared by the app
+// and the course editor so both read a file the same way.
 package jpcourse
 
 import (
@@ -26,6 +28,8 @@ func ValidAdjForm(form string) bool {
 	return slices.Contains(AdjForms, form)
 }
 
+// LessonRules is the course.LessonRules of Japanese. It trims the form names it
+// checks.
 func LessonRules(l *course.FileLesson) error {
 	if err := validForms(l.Lesson, "verb_forms", l.VerbForms, ValidVerbForm); err != nil {
 		return err

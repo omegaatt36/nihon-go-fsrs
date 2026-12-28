@@ -1,3 +1,5 @@
+// Package webpush sends encrypted notifications to browsers: message encryption by RFC
+// 8291 and server identification (VAPID) by RFC 8292.
 package webpush
 
 import (
@@ -31,6 +33,7 @@ const (
 	tokenLifetime = 12 * time.Hour
 )
 
+// ErrGone means the browser dropped the subscription, which will never work again.
 var ErrGone = errors.New("webpush: subscription is gone")
 
 type Subscription struct {
@@ -53,6 +56,8 @@ func (s Subscription) Validate() error {
 	return nil
 }
 
+// NewKey makes the private key that identifies a server. Browsers tie each
+// subscription to it, so a server must keep the one it has.
 func NewKey() ([]byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -69,6 +74,9 @@ type Sender struct {
 	now       func() time.Time
 }
 
+// New takes in subject an https or mailto URL where a push service can reach whoever
+// runs the server. client requests addresses that browsers chose, so it should refuse
+// private ones.
 func New(key []byte, subject string, client *http.Client) (*Sender, error) {
 	private, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), key)
 	if err != nil {

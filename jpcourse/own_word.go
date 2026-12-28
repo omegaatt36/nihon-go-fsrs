@@ -6,6 +6,8 @@ import (
 	"unicode"
 )
 
+// OwnWord reads a word the vocabulary list does not have. ok is false when it has no
+// reading in kana, so the app cannot drill it.
 func OwnWord(word, reading string) (written, kana string, ok bool) {
 	pairs := CourseSpellings(word, reading)
 	if len(pairs) == 0 {
@@ -24,6 +26,8 @@ func OwnWord(word, reading string) (written, kana string, ok bool) {
 	return written, kana, true
 }
 
+// SplitReading takes the kana around the kanji off both spelling and reading: 食べる with
+// たべる gives stem 食, suffix べる and reading た.
 func SplitReading(written, kana string) (prefix, stem, suffix, reading string, ok bool) {
 	runes := []rune(written)
 	if !slices.ContainsFunc(runes, isHan) {

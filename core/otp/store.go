@@ -17,7 +17,10 @@ const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const codeLength = 8
 
 type Codes interface {
+	// PutCode replaces the code userID had pending.
 	PutCode(ctx context.Context, codeHash string, userID int64, expiresAt time.Time) error
+	// TakeCode removes a code, so it works once. ok is false when it is unknown, used
+	// or expired at now.
 	TakeCode(ctx context.Context, codeHash string, now time.Time) (userID int64, ok bool, err error)
 }
 

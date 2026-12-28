@@ -67,11 +67,17 @@ type Import struct {
 	Series  string
 	Volume  int
 	Lessons []FileLesson
+	// Partial is true for a file that holds some lessons of a book, which replace only
+	// those lessons.
 	Partial bool
 }
 
+// ErrInvalid wraps every reason Parse rejects a file.
 var ErrInvalid = errors.New("invalid course file")
 
+// FieldError points at one field of the file, so an app can say in the learner's
+// language where the problem is. Row, Lesson and Item count from 1 and are 0 where
+// they do not apply.
 type FieldError struct {
 	Field             string
 	Row, Lesson, Item int
@@ -81,8 +87,12 @@ type FieldError struct {
 func (e *FieldError) Error() string { return ErrInvalid.Error() + ": " + e.Detail }
 func (e *FieldError) Unwrap() error { return ErrInvalid }
 
+// LessonRules checks what depends on the language being learned. It runs on each
+// lesson after the book's structure is checked and its text is trimmed.
 type LessonRules func(l *FileLesson) error
 
+// Parse reads a whole book, one lesson, a JSON array of lessons of one book, or a CSV
+// or TSV table. Lessons come back sorted by number. rules may be nil.
 func Parse(r io.Reader, rules LessonRules) (Import, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
 	if err != nil {

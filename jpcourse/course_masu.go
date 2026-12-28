@@ -19,6 +19,10 @@ var godanDictEnding = map[string]string{
 	"に": "ぬ", "び": "ぶ", "み": "む", "り": "る",
 }
 
+// MatchCourseWord is MatchCatalogWord for a textbook word: it also tries the
+// dictionary form of a ます form, for the verb group in pos. When several entries fit,
+// like あげます for 上げる and 揚げる, it takes the one whose gloss shares the most Chinese
+// characters with meaning. A tie matches nothing.
 func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (int, bool) {
 	if idx == nil {
 		return 0, false
@@ -41,6 +45,8 @@ func (idx *VocabIndex) MatchCourseWord(word, reading, pos, meaning string) (int,
 	return 0, false
 }
 
+// CourseSpellings splits textbook notation into pairs of spelling and reading: きれい（な）
+// loses its bracket and いい／よい gives two pairs.
 func CourseSpellings(word, reading string) [][2]string {
 	words := courseAlternatives(word)
 	readings := courseAlternatives(reading)
