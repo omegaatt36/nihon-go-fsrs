@@ -37,6 +37,12 @@ title the same across files of one book. JSON is read strictly: an unknown
 key is an error. The JSON shapes are described by
 [`schema/course.schema.json`](schema/course.schema.json) (JSON Schema 2020-12).
 
+You do not have to write JSON by hand. A [spreadsheet export](#csv-or-tsv) works
+too, and the experimental [course editor](../tools/course-editor/README.md) is a
+desktop app for writing course and grammar files. It points out problems and shows
+how the app will ask each word. There is no download: you run it from this
+repository with Go, as its README describes.
+
 ### One lesson
 
 ```json
