@@ -9,7 +9,7 @@ require (
 	github.com/ikawaha/kagome/v2 v2.11.1
 	github.com/longbridgeapp/opencc v0.3.13
 	github.com/open-spaced-repetition/go-fsrs/v4 v4.1.0
-	github.com/urfave/cli/v3 v3.16.0
+	github.com/urfave/cli/v3 v3.16.3
 	gopkg.in/telebot.v4 v4.0.1
 	modernc.org/sqlite v1.64.0
 )
