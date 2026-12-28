@@ -21,7 +21,7 @@ func (s *studio) refreshReports() {
 	gIdx := s.activeGrammarIdx
 	s.mu.Unlock()
 
-	report := editor.Validate(book, grammar)
+	report := editor.Validate(book, grammar, s.vocab)
 	if report.ErrorCount == 0 && report.WarningCount == 0 {
 		s.summaryText.Set("OK (0 errors, 0 warnings)")
 	} else {
@@ -254,7 +254,7 @@ func (s *studio) updateIMEReport() {
 	single := s.imeSingle.Get()
 	multi := s.imeMulti.Get()
 	s.mu.Lock()
-	dict := jpcourse.FileOrderWords(s.ws.Book.Lessons)
+	dict := editor.OrderWords(s.ws.Book, s.vocab)
 	s.mu.Unlock()
 
 	chunks, ok, reason := jpcourse.InspectOrderChunks(single, dict)

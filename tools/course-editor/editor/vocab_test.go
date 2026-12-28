@@ -3,6 +3,7 @@ package editor
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -51,5 +52,31 @@ func TestVocabCatalogLookup(t *testing.T) {
 	}
 	if m := cat.Lookup(course.FileWord{Target: "会います", Reading: "あいます", POS: "動詞I"}); !m.Matched || m.Kanji != "会う" {
 		t.Errorf("masu match = %+v", m)
+	}
+}
+
+func TestOrderPreviewKnowsTheWordsOfTheApp(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "words.json"), []byte(`[{"Kanji":"おみやげ","Kana":"おみやげ","Level":"N5"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := LoadVocabDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := course.File{Book: "Demo", Lessons: []course.FileLesson{{
+		Lesson:   1,
+		Words:    []course.FileWord{{Target: "駅", Reading: "えき"}},
+		Examples: []course.FileExample{{Target: "私はこちらこそと言いました。", Meaning: "我說彼此彼此。"}},
+	}}}
+	preview := Validate(book, course.GrammarBookFile{}, nil).Lessons[0].OrderPreviews[0]
+	if !slices.Contains(preview.Chunks, "こちらこそと") {
+		t.Errorf("chunks = %q, want こちらこそ in one piece", preview.Chunks)
+	}
+	if words := OrderWords(book, pack); !words["おみやげ"] {
+		t.Errorf("order words of the pack missing: %v", words)
+	}
+	if OrderWords(book, nil)["おみやげ"] {
+		t.Error("a pack word leaked into the built-in words")
 	}
 }

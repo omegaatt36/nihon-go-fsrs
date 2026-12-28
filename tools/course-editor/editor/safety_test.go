@@ -101,7 +101,7 @@ func TestAtomicSavePermissions(t *testing.T) {
 func TestLessonRetainsDiagnostics(t *testing.T) {
 	w := NewTemplateWorkspace()
 	w.Book.Lessons[0].Words[0].Reading = ""
-	r := Validate(w.Book, w.Grammar)
+	r := Validate(w.Book, w.Grammar, nil)
 	ds := r.Lessons[0].Diagnostics
 	if r.WarningCount == 0 || len(ds) == 0 || !strings.Contains(ds[0].Message, "kana is empty") {
 		t.Fatalf("missing lesson warning: %+v", ds)

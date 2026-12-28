@@ -12,7 +12,7 @@ import (
 
 func TestNewTemplateWorkspaceIsValid(t *testing.T) {
 	ws := NewTemplateWorkspace()
-	report := Validate(ws.Book, ws.Grammar)
+	report := Validate(ws.Book, ws.Grammar, nil)
 	if report.ErrorCount != 0 || report.WarningCount != 0 {
 		t.Fatalf("template diagnostics = %+v (errors=%d warnings=%d)", report.Diagnostics, report.ErrorCount, report.WarningCount)
 	}
@@ -110,7 +110,7 @@ func TestValidateOrderAndGrammarDiagnostics(t *testing.T) {
 		},
 	}
 
-	report := Validate(book, grammar)
+	report := Validate(book, grammar, nil)
 	if report.BookTitleMatchesGrammar {
 		t.Error("expected BookTitleMatchesGrammar = false")
 	}
@@ -153,7 +153,7 @@ func TestLessonsWithOneNumberKeepTheirOwnReports(t *testing.T) {
 	ws := NewTemplateWorkspace()
 	ws.AddLesson()
 	ws.Book.Lessons[1].Lesson = ws.Book.Lessons[0].Lesson
-	report := Validate(ws.Book, ws.Grammar)
+	report := Validate(ws.Book, ws.Grammar, nil)
 	first, second := report.Lessons[0], report.Lessons[1]
 	if first.WordCount != 4 || first.OrderPassed != 4 || first.GrammarCount != 1 || len(first.Diagnostics) != 0 {
 		t.Errorf("first lesson = %+v", first)
