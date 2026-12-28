@@ -104,6 +104,7 @@ func (s *studio) syncAllFromWorkspace() {
 func (s *studio) syncActiveLesson() {
 	s.setLoading(true)
 	s.mu.Lock()
+	s.numberEdit = nil
 	var num, title string
 	var verbSet, adjSet []string
 	if l := s.activeLessonLocked(); l != nil {
@@ -180,6 +181,7 @@ func (s *studio) syncActiveDialogue() {
 func (s *studio) syncActiveGrammar() {
 	s.setLoading(true)
 	s.mu.Lock()
+	s.numberEdit = nil
 	var key, title, pattern, note, blanks, options, alike string
 	if p := s.activeGrammarLocked(); p != nil {
 		key, title, pattern, note = p.Key, p.Title, p.Pattern, p.Note
@@ -219,7 +221,12 @@ func (s *studio) renumberLesson(text string) {
 		return
 	}
 	s.mu.Lock()
-	err = s.ws.RenumberLesson(s.activeLessonIdx, number)
+	if l := s.activeLessonLocked(); l != nil {
+		if s.numberEdit == nil {
+			s.numberEdit = &numberEdit{points: s.ws.GrammarPointsIn(l.Lesson)}
+		}
+		err = s.ws.RenumberLesson(s.activeLessonIdx, number, s.numberEdit.points)
+	}
 	s.mu.Unlock()
 	if err != nil {
 		s.showLessonError(err.Error())
@@ -247,7 +254,7 @@ func (s *studio) deleteLesson() error {
 		s.mu.Unlock()
 		return nil
 	}
-	number, points := l.Lesson, s.ws.GrammarPointsIn(l.Lesson)
+	number, points := l.Lesson, len(s.ws.GrammarPointsIn(l.Lesson))
 	contents := len(l.Words) + len(l.Examples) + len(l.Dialogue) + points
 	message := fmt.Sprintf("Delete lesson %d with its %d words, %d examples, %d dialogue lines and %d grammar points?",
 		number, len(l.Words), len(l.Examples), len(l.Dialogue), points)
