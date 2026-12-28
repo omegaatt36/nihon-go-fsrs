@@ -273,3 +273,16 @@ func TestSaveWritesThroughSymlink(t *testing.T) {
 		t.Fatal("saved through a broken link")
 	}
 }
+
+func TestSavedEmptyLessonFollowsTheSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "book.json")
+	w := NewTemplateWorkspace()
+	w.AddLesson()
+	if err := w.WriteCourse(path, false); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(raw), "null") {
+		t.Fatalf("saved %s, %v", raw, err)
+	}
+}
