@@ -18,21 +18,20 @@ func TestBusyStudioKeepsCurrentWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	slots := []editor.BookSlot{{Key: w.CoursePath, CoursePath: w.CoursePath}, {Key: next, CoursePath: next}}
-	family := flexokiFamily()
-	s := newStudio(nil, w, family, false, "", nil, nil, dir, slots)
+	s := newStudio(nil, editor.NewSession(w, nil, editor.Folder{Dir: dir, Books: slots, Active: w.CoursePath}), flexokiFamily(), false, "", nil)
 	s.fileMu.Lock()
 	s.switchFolderBook(next)
-	w.DirtyCourse = true
+	s.lessonTitle.Set("edited")
 	s.saveAllShortcut()
 	s.fileMu.Unlock()
-	if s.ws != w || !w.DirtyCourse {
+	if v := s.session.View(); v.CoursePath != w.CoursePath || s.selectedBook.Get() != w.CoursePath || !v.DirtyCourse {
 		t.Fatal("overlapping action replaced the workspace or cleared pending changes")
 	}
 	if _, err := os.Stat(w.CoursePath); !os.IsNotExist(err) {
 		t.Fatalf("unexpected write: %v", err)
 	}
 	s.saveAllShortcut()
-	if w.DirtyCourse {
+	if s.session.View().DirtyCourse {
 		t.Fatalf("save failed: %s", s.statusText.Get())
 	}
 	if _, err := editor.LoadCourseFile(w.CoursePath); err != nil {
@@ -58,7 +57,7 @@ func TestFolderCheckExitCode(t *testing.T) {
 
 func TestSaveAsksBeforeReplacingOutsideChanges(t *testing.T) {
 	s := openTestFolder(t, "A")
-	path := s.folderBooks[0].Key
+	path := s.session.View().Folder.Books[0].Key
 	s.lessonTitle.Set("mine")
 	outside, err := os.ReadFile(path)
 	if err != nil {
@@ -72,17 +71,17 @@ func TestSaveAsksBeforeReplacingOutsideChanges(t *testing.T) {
 	asked, replace := 0, false
 	s.ask = func(question) bool { asked++; return replace }
 	s.saveAllShortcut()
-	if got, _ := os.ReadFile(path); asked != 1 || string(got) != string(outside) || !s.ws.DirtyCourse {
-		t.Fatalf("asked %d times, dirty=%v, file = %s", asked, s.ws.DirtyCourse, got)
+	if got, _ := os.ReadFile(path); asked != 1 || string(got) != string(outside) || !s.session.View().DirtyCourse {
+		t.Fatalf("asked %d times, dirty=%v, file = %s", asked, s.session.View().DirtyCourse, got)
 	}
 	replace = true
 	s.saveAllShortcut()
-	if in, err := editor.LoadCourseFile(path); err != nil || in.Lessons[0].Title != "mine" || s.ws.DirtyCourse {
+	if in, err := editor.LoadCourseFile(path); err != nil || in.Lessons[0].Title != "mine" || s.session.View().DirtyCourse {
 		t.Fatalf("replaced file = %+v, %v (%s)", in, err, s.statusText.Get())
 	}
 	s.lessonTitle.Set("mine again")
 	s.saveAllShortcut()
-	if asked != 2 || s.ws.DirtyCourse {
+	if asked != 2 || s.session.View().DirtyCourse {
 		t.Fatalf("asked %d times in total, want 2 (%s)", asked, s.statusText.Get())
 	}
 }

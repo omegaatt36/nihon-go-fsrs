@@ -388,15 +388,24 @@ func (w *Workspace) AddLesson() int {
 	return len(w.Book.Lessons) - 1
 }
 
+func (w *Workspace) CheckLessonNumber(idx, number int) error {
+	if number < 1 || number > maxLessonNumber {
+		return fmt.Errorf("lesson numbers run from 1 to %d", maxLessonNumber)
+	}
+	for i, l := range w.Book.Lessons {
+		if i != idx && l.Lesson == number {
+			return fmt.Errorf("lesson %d already exists", number)
+		}
+	}
+	return nil
+}
+
 func (w *Workspace) RenumberLesson(idx, number int, points []int) error {
 	if idx < 0 || idx >= len(w.Book.Lessons) || w.Book.Lessons[idx].Lesson == number {
 		return nil
 	}
-	if number < 1 || number > maxLessonNumber {
-		return fmt.Errorf("lesson numbers run from 1 to %d", maxLessonNumber)
-	}
-	if slices.ContainsFunc(w.Book.Lessons, func(l course.FileLesson) bool { return l.Lesson == number }) {
-		return fmt.Errorf("lesson %d already exists", number)
+	if err := w.CheckLessonNumber(idx, number); err != nil {
+		return err
 	}
 	w.Book.Lessons[idx].Lesson = number
 	w.DirtyCourse = true

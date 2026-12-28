@@ -6,256 +6,242 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/wailsapp/wails/v3/pkg/fluidui"
+
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
-func (s *studio) refreshReports() {
-	s.mu.Lock()
-	snapshot := s.ws.Snapshot()
-	book, grammar := snapshot.Book, snapshot.Grammar
-	lIdx := s.activeLessonIdx
-	wIdx := s.activeWordIdx
-	eIdx := s.activeExampleIdx
-	dIdx := s.activeDialogueIdx
-	gIdx := s.activeGrammarIdx
-	s.mu.Unlock()
-
-	report := editor.Validate(book, grammar, s.vocab)
+func summary(v *editor.View) string {
+	report := v.Report()
 	if report.ErrorCount == 0 && report.WarningCount == 0 {
-		s.summaryText.Set("OK (0 errors, 0 warnings)")
-	} else {
-		s.summaryText.Set(fmt.Sprintf("%d error(s), %d warning(s)", report.ErrorCount, report.WarningCount))
+		return "OK (0 errors, 0 warnings)"
 	}
-	s.refreshFileStatus()
+	return fmt.Sprintf("%d error(s), %d warning(s)", report.ErrorCount, report.WarningCount)
+}
 
-	lessonRows := make([]listRow, 0, len(book.Lessons))
-	var selectedLessonRow listRow
-	for i, l := range book.Lessons {
-		lr := report.Lessons[i]
-		row := listRow{
+func fileInfo(v *editor.View) string {
+	return fmt.Sprintf("Course: %s%s | Grammar: %s%s",
+		displayPath(v.CoursePath, "unsaved sample"), dirtyStar(v.DirtyCourse),
+		displayPath(v.GrammarPath, "none"), dirtyStar(v.DirtyGrammar))
+}
+
+func bookOptions(v *editor.View) []fluidui.SelectOption {
+	opts := make([]fluidui.SelectOption, 0, len(v.Folder.Books))
+	for _, slot := range v.Folder.Books {
+		opts = append(opts, fluidui.SelectOption{Value: slot.Key, Label: slot.Label})
+	}
+	return opts
+}
+
+func lessonRows(v *editor.View) []listRow {
+	rows := make([]listRow, 0, len(v.Book.Lessons))
+	for i, l := range v.Book.Lessons {
+		lr := v.Report().Lessons[i]
+		rows = append(rows, listRow{
 			Key:   fmt.Sprintf("lesson-%d", i),
 			Title: fmt.Sprintf("L%d: %s", l.Lesson, fallback(l.Title, "(untitled)")),
 			Meta:  fmt.Sprintf("W:%d E:%d O:%d/%d D:%d G:%d", lr.WordCount, lr.ExampleCount, lr.OrderPassed, lr.OrderTotal, lr.DialogueLines, lr.GrammarCount),
 			Index: i,
+		})
+	}
+	return rows
+}
+
+func lessonSummary(v *editor.View) string {
+	lr := v.LessonReport()
+	if lr == nil {
+		return "No lesson selected."
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Words: %d (non-pure-kana: %d)\n", lr.WordCount, lr.NonPureKanaCount)
+	fmt.Fprintf(&sb, "Examples: %d (OrderChunks passed: %d/%d)\n", lr.ExampleCount, lr.OrderPassed, lr.OrderTotal)
+	fmt.Fprintf(&sb, "Dialogue: %d lines (%d distinct, %d speakers)\n", lr.DialogueLines, lr.DialogueDistinct, lr.DialogueSpeakers)
+	fmt.Fprintf(&sb, "Grammar points: %d\n", lr.GrammarCount)
+	if len(lr.Diagnostics) == 0 {
+		sb.WriteString("\nNo diagnostics for this lesson.")
+		return sb.String()
+	}
+	sb.WriteString("\nDiagnostics:\n")
+	for _, d := range lr.Diagnostics {
+		fmt.Fprintf(&sb, "- [%s] %s: %s\n", strings.ToUpper(d.Severity), d.Section, d.Message)
+	}
+	return sb.String()
+}
+
+func wordRows(v *editor.View) []listRow {
+	l := v.Lesson()
+	if l == nil {
+		return nil
+	}
+	rows := make([]listRow, 0, len(l.Words))
+	for i, w := range l.Words {
+		flag := "OK"
+		if strings.TrimSpace(w.Reading) == "" {
+			flag = "NO-KANA"
+		} else if !editor.KanaReading(w) {
+			flag = "NON-KANA"
 		}
-		lessonRows = append(lessonRows, row)
-		if i == lIdx {
-			selectedLessonRow = row
+		match := ""
+		if v.Vocab != nil {
+			match = " [OWN]"
+			if vm := v.Vocab.Lookup(w); vm.Matched {
+				match = " [" + strings.TrimSpace("PACK "+vm.Level) + "]"
+			}
+		}
+		rows = append(rows, listRow{
+			Key:   fmt.Sprintf("w-%d-%d", v.Selection.Lesson, i),
+			Title: fmt.Sprintf("%s (%s)", fallback(w.Target, "?"), fallback(w.Reading, "—")),
+			Meta:  fmt.Sprintf("%s · %s [%s]%s", fallback(w.Meaning, "—"), fallback(w.POS, "—"), flag, match),
+			Index: i,
+		})
+	}
+	return rows
+}
+
+func wordHint(v *editor.View) string {
+	w := v.Word()
+	if w == nil {
+		return "Select or add a word."
+	}
+	kana := "empty"
+	if strings.TrimSpace(w.Reading) != "" {
+		kana = "INVALID: contains non-kana characters"
+		if editor.KanaReading(*w) {
+			kana = "pure kana OK"
 		}
 	}
-	s.lessonRows.Set(lessonRows)
-
-	var wordRows, exampleRows, dialogueRows, grammarRows []listRow
-	var selectedWordRow, selectedExampleRow, selectedDialogueRow, selectedGrammarRow listRow
-	lessonSummary := "No lesson selected."
-	wordHint := "Select or add a word."
-	orderText := "Select or add an example sentence."
-	dialogueSummary := "No dialogue lines."
-	pointCanMove := false
-	grammarText := "Select or add a grammar point for this lesson."
-
-	if lIdx >= 0 && lIdx < len(book.Lessons) {
-		l := book.Lessons[lIdx]
-		lr := report.Lessons[lIdx]
-
-		var sb strings.Builder
-		fmt.Fprintf(&sb, "Words: %d (non-pure-kana: %d)\n", lr.WordCount, lr.NonPureKanaCount)
-		fmt.Fprintf(&sb, "Examples: %d (OrderChunks passed: %d/%d)\n", lr.ExampleCount, lr.OrderPassed, lr.OrderTotal)
-		fmt.Fprintf(&sb, "Dialogue: %d lines (%d distinct, %d speakers)\n", lr.DialogueLines, lr.DialogueDistinct, lr.DialogueSpeakers)
-		fmt.Fprintf(&sb, "Grammar points: %d\n", lr.GrammarCount)
-		if len(lr.Diagnostics) == 0 {
-			sb.WriteString("\nNo diagnostics for this lesson.")
-		} else {
-			sb.WriteString("\nDiagnostics:\n")
-			for _, d := range lr.Diagnostics {
-				fmt.Fprintf(&sb, "- [%s] %s: %s\n", strings.ToUpper(d.Severity), d.Section, d.Message)
+	pack := "Data Pack: not loaded (pass --data-dir to check word matching)"
+	if v.Vocab != nil {
+		pack = "Data Pack: OWN word (no match in words.json)"
+		if vm := v.Vocab.Lookup(*w); vm.Matched {
+			audio := "no clip"
+			if vm.HasAudio {
+				audio = "has audio"
 			}
-		}
-		lessonSummary = sb.String()
-
-		for i, w := range l.Words {
-			flag := "OK"
-			if strings.TrimSpace(w.Reading) == "" {
-				flag = "NO-KANA"
-			} else if !editor.KanaReading(w) {
-				flag = "NON-KANA"
-			}
-			matchTag := ""
-			if s.vocab != nil {
-				vm := s.vocab.Lookup(w)
-				if vm.Matched {
-					if vm.Level != "" {
-						matchTag = fmt.Sprintf(" [PACK %s]", vm.Level)
-					} else {
-						matchTag = " [PACK]"
-					}
-				} else {
-					matchTag = " [OWN]"
-				}
-			}
-			row := listRow{
-				Key:   fmt.Sprintf("w-%d-%d", lIdx, i),
-				Title: fmt.Sprintf("%s (%s)", fallback(w.Target, "?"), fallback(w.Reading, "—")),
-				Meta:  fmt.Sprintf("%s · %s [%s]%s", fallback(w.Meaning, "—"), fallback(w.POS, "—"), flag, matchTag),
-				Index: i,
-			}
-			wordRows = append(wordRows, row)
-			if i == wIdx {
-				selectedWordRow = row
-				kanaStatus := "empty"
-				if strings.TrimSpace(w.Reading) != "" {
-					if editor.KanaReading(w) {
-						kanaStatus = "pure kana OK"
-					} else {
-						kanaStatus = "INVALID: contains non-kana characters"
-					}
-				}
-				vocabLine := "Data Pack: not loaded (pass --data-dir to check word matching)"
-				if s.vocab != nil {
-					vm := s.vocab.Lookup(w)
-					if vm.Matched {
-						audioTag := "no clip"
-						if vm.HasAudio {
-							audioTag = "has audio"
-						}
-						vocabLine = fmt.Sprintf("Data Pack: MATCHED (%s / %s, %s, %s, %s)",
-							vm.Kanji, vm.Kana, fallback(vm.Level, "no level"), fallback(vm.Simple, "no gloss"), audioTag)
-					} else {
-						vocabLine = "Data Pack: OWN word (no match in words.json)"
-					}
-				}
-				wordHint = fmt.Sprintf("ja: %s\nkana check: %s\nzh: %s\npos: %s\n%s",
-					w.Target, kanaStatus, fallback(w.Meaning, "(empty)"), fallback(w.POS, "(empty)"), vocabLine)
-			}
-		}
-
-		for i, ex := range l.Examples {
-			badge := "FAIL"
-			if i < len(lr.OrderPreviews) && lr.OrderPreviews[i].OK {
-				badge = fmt.Sprintf("OK(%d)", len(lr.OrderPreviews[i].Chunks))
-			}
-			row := listRow{
-				Key:   fmt.Sprintf("e-%d-%d", lIdx, i),
-				Title: fallback(ex.Target, "(empty sentence)"),
-				Meta:  fmt.Sprintf("[%s] %s", badge, fallback(ex.Meaning, "—")),
-				Index: i,
-			}
-			exampleRows = append(exampleRows, row)
-			if i == eIdx && i < len(lr.OrderPreviews) {
-				selectedExampleRow = row
-				op := lr.OrderPreviews[i]
-				if op.OK {
-					orderText = fmt.Sprintf("PASS (%d chunks):\n%s", len(op.Chunks), formatChunks(op.Chunks))
-				} else {
-					var b strings.Builder
-					fmt.Fprintf(&b, "SKIPPED: %s", op.Reason)
-					if len(op.Chunks) > 0 {
-						fmt.Fprintf(&b, "\nProduced (%d chunks): %s", len(op.Chunks), formatChunks(op.Chunks))
-					}
-					orderText = b.String()
-				}
-			}
-		}
-
-		for i, d := range l.Dialogue {
-			row := listRow{
-				Key:   fmt.Sprintf("d-%d-%d", lIdx, i),
-				Title: fmt.Sprintf("#%d %s: %s", i+1, fallback(d.Speaker, "?"), fallback(d.Target, "(empty)")),
-				Meta:  fallback(d.Meaning, "—"),
-				Index: i,
-			}
-			dialogueRows = append(dialogueRows, row)
-			if i == dIdx {
-				selectedDialogueRow = row
-			}
-		}
-		dialogueSummary = fmt.Sprintf("Lines: %d\nDistinct lines: %d (need >= 3 for 'What comes next?')\nSpeakers: %d",
-			lr.DialogueLines, lr.DialogueDistinct, lr.DialogueSpeakers)
-
-		for idx, p := range grammar.Points {
-			pr := report.Grammar[idx]
-			if p.Lesson != l.Lesson && !pr.NoLesson {
-				continue
-			}
-			matchSummary := fmt.Sprintf("matches: %d | issues: %d", len(pr.Matches), len(pr.Issues))
-			if pr.CompileError != "" {
-				matchSummary = "COMPILE ERROR"
-			}
-			if pr.NoLesson {
-				matchSummary = fmt.Sprintf("lesson %d does not exist", p.Lesson)
-			}
-			row := listRow{
-				Key:   fmt.Sprintf("g-%d", idx),
-				Title: fallback(p.Key, "(empty key)"),
-				Meta:  fmt.Sprintf("%s | %s", fallback(p.Title, "(untitled)"), matchSummary),
-				Index: idx,
-			}
-			grammarRows = append(grammarRows, row)
-			if idx == gIdx {
-				selectedGrammarRow = row
-				grammarText = formatGrammarReport(pr)
-				pointCanMove = pr.NoLesson
-			}
+			pack = fmt.Sprintf("Data Pack: MATCHED (%s / %s, %s, %s, %s)",
+				vm.Kanji, vm.Kana, fallback(vm.Level, "no level"), fallback(vm.Simple, "no gloss"), audio)
 		}
 	}
+	return fmt.Sprintf("ja: %s\nkana check: %s\nzh: %s\npos: %s\n%s",
+		w.Target, kana, fallback(w.Meaning, "(empty)"), fallback(w.POS, "(empty)"), pack)
+}
 
-	s.wordRows.Set(wordRows)
-	s.exampleRows.Set(exampleRows)
-	s.dialogueRows.Set(dialogueRows)
-	s.grammarRows.Set(grammarRows)
+func exampleRows(v *editor.View) []listRow {
+	l, lr := v.Lesson(), v.LessonReport()
+	if l == nil {
+		return nil
+	}
+	rows := make([]listRow, 0, len(l.Examples))
+	for i, ex := range l.Examples {
+		badge := "FAIL"
+		if op := lr.OrderPreviews[i]; op.OK {
+			badge = fmt.Sprintf("OK(%d)", len(op.Chunks))
+		}
+		rows = append(rows, listRow{
+			Key:   fmt.Sprintf("e-%d-%d", v.Selection.Lesson, i),
+			Title: fallback(ex.Target, "(empty sentence)"),
+			Meta:  fmt.Sprintf("[%s] %s", badge, fallback(ex.Meaning, "—")),
+			Index: i,
+		})
+	}
+	return rows
+}
 
-	diagRows := make([]listRow, 0, len(report.Diagnostics))
-	for i, d := range report.Diagnostics {
+func orderPreview(v *editor.View) string {
+	if v.Example() == nil {
+		return "Select or add an example sentence."
+	}
+	op := v.LessonReport().OrderPreviews[v.Selection.Example]
+	if op.OK {
+		return fmt.Sprintf("PASS (%d chunks):\n%s", len(op.Chunks), formatChunks(op.Chunks))
+	}
+	text := "SKIPPED: " + op.Reason
+	if len(op.Chunks) > 0 {
+		text += fmt.Sprintf("\nProduced (%d chunks): %s", len(op.Chunks), formatChunks(op.Chunks))
+	}
+	return text
+}
+
+func dialogueRows(v *editor.View) []listRow {
+	l := v.Lesson()
+	if l == nil {
+		return nil
+	}
+	rows := make([]listRow, 0, len(l.Dialogue))
+	for i, d := range l.Dialogue {
+		rows = append(rows, listRow{
+			Key:   fmt.Sprintf("d-%d-%d", v.Selection.Lesson, i),
+			Title: fmt.Sprintf("#%d %s: %s", i+1, fallback(d.Speaker, "?"), fallback(d.Target, "(empty)")),
+			Meta:  fallback(d.Meaning, "—"),
+			Index: i,
+		})
+	}
+	return rows
+}
+
+func dialogueSummary(v *editor.View) string {
+	lr := v.LessonReport()
+	if lr == nil {
+		return "No dialogue lines."
+	}
+	return fmt.Sprintf("Lines: %d\nDistinct lines: %d (need >= 3 for 'What comes next?')\nSpeakers: %d",
+		lr.DialogueLines, lr.DialogueDistinct, lr.DialogueSpeakers)
+}
+
+func grammarRows(v *editor.View) []listRow {
+	l := v.Lesson()
+	if l == nil {
+		return nil
+	}
+	var rows []listRow
+	for i, p := range v.Grammar.Points {
+		pr := v.Report().Grammar[i]
+		if p.Lesson != l.Lesson && !pr.NoLesson {
+			continue
+		}
+		matches := fmt.Sprintf("matches: %d | issues: %d", len(pr.Matches), len(pr.Issues))
+		if pr.CompileError != "" {
+			matches = "COMPILE ERROR"
+		}
+		if pr.NoLesson {
+			matches = fmt.Sprintf("lesson %d does not exist", p.Lesson)
+		}
+		rows = append(rows, listRow{
+			Key:   fmt.Sprintf("g-%d", i),
+			Title: fallback(p.Key, "(empty key)"),
+			Meta:  fmt.Sprintf("%s | %s", fallback(p.Title, "(untitled)"), matches),
+			Index: i,
+		})
+	}
+	return rows
+}
+
+func grammarPreview(v *editor.View) string {
+	if v.Point() == nil {
+		return "Select or add a grammar point for this lesson."
+	}
+	return formatGrammarReport(v.Report().Grammar[v.Selection.Point])
+}
+
+func diagnosticRows(v *editor.View) []listRow {
+	diagnostics := v.Report().Diagnostics
+	rows := make([]listRow, 0, len(diagnostics))
+	for i, d := range diagnostics {
 		title := fmt.Sprintf("[%s] %s", strings.ToUpper(d.Severity), d.Section)
 		if d.Lesson > 0 {
 			title = fmt.Sprintf("[%s] L%02d %s", strings.ToUpper(d.Severity), d.Lesson, d.Section)
 		}
-		diagRows = append(diagRows, listRow{
-			Key:   fmt.Sprintf("diag-%d", i),
-			Title: title,
-			Meta:  d.Message,
-			Index: i,
-		})
+		rows = append(rows, listRow{Key: fmt.Sprintf("diag-%d", i), Title: title, Meta: d.Message, Index: i})
 	}
-	s.diagRows.Set(diagRows)
-
-	s.setLoading(true)
-	if selectedLessonRow.Key != "" {
-		s.lessonSelect.Set(selectedLessonRow)
-	}
-	if selectedWordRow.Key != "" {
-		s.wordSelect.Set(selectedWordRow)
-	}
-	if selectedExampleRow.Key != "" {
-		s.exampleSelect.Set(selectedExampleRow)
-	}
-	if selectedDialogueRow.Key != "" {
-		s.dialogueSelect.Set(selectedDialogueRow)
-	}
-	s.grammarSelect.Set(selectedGrammarRow)
-	s.setLoading(false)
-
-	s.hasLesson.Set(selectedLessonRow.Key != "")
-	s.hasWord.Set(selectedWordRow.Key != "")
-	s.hasExample.Set(selectedExampleRow.Key != "")
-	s.hasDialogue.Set(selectedDialogueRow.Key != "")
-	s.hasPoint.Set(selectedGrammarRow.Key != "")
-
-	s.lessonSummary.Set(lessonSummary)
-	s.wordHint.Set(wordHint)
-	s.orderPreview.Set(orderText)
-	s.dialogueSummary.Set(dialogueSummary)
-	s.grammarPreview.Set(grammarText)
-	s.pointCanMove.Set(pointCanMove)
+	return rows
 }
 
 func (s *studio) updateIMEReport() {
 	single := s.imeSingle.Get()
 	multi := s.imeMulti.Get()
-	s.mu.Lock()
-	dict := editor.OrderWords(s.ws.Book, s.vocab)
-	s.mu.Unlock()
+	v := s.session.View()
+	dict := editor.OrderWords(v.Book, v.Vocab)
 
 	chunks, ok, reason := jpcourse.InspectOrderChunks(single, dict)
 	orderLine := "empty"
@@ -348,15 +334,6 @@ func parseAlikeGroups(s string) [][]string {
 		}
 	}
 	return groups
-}
-
-func contains(list []string, target string) bool {
-	for _, v := range list {
-		if v == target {
-			return true
-		}
-	}
-	return false
 }
 
 func fallback(s, alt string) string {

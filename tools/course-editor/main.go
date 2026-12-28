@@ -58,7 +58,7 @@ func main() {
 		return
 	}
 
-	var folderBooks []editor.BookSlot
+	var folder editor.Folder
 	var scanErr error
 	var ws *editor.Workspace
 	if *dirPath != "" {
@@ -70,7 +70,7 @@ func main() {
 		if err != nil {
 			log.Print(err)
 		}
-		folderBooks = slots
+		folder = editor.Folder{Dir: *dirPath, Books: slots, Active: slots[0].Key}
 		ws, err = loadInitialWorkspace(slots[0].CoursePath, slots[0].GrammarPath)
 		if err != nil {
 			log.Fatal(err)
@@ -111,7 +111,7 @@ func main() {
 	})
 
 	tts := &editor.TTSClient{Endpoint: *voicevoxURL, Speaker: *speakerID}
-	s = newStudio(app, ws, family, dark, fontLabel, vocab, tts, *dirPath, folderBooks)
+	s = newStudio(app, editor.NewSession(ws, vocab, folder), family, dark, fontLabel, tts)
 	if scanErr != nil {
 		s.statusText.Set(scanErr.Error())
 	}
