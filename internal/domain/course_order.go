@@ -12,7 +12,7 @@ const OrderArrange = "arrange"
 func OrderVocabulary(words []Word) map[string]bool {
 	out := make(map[string]bool)
 	for _, w := range words {
-		if w.Level == LevelN5 && w.Kanji != "" && len([]rune(w.Kanji)) > 2 && jpcourse.IsKanaWord(w.Kanji) {
+		if jpcourse.InOrderVocabulary(string(w.Level), w.Kanji) {
 			out[w.Kanji] = true
 		}
 	}

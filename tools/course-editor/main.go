@@ -50,7 +50,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		report := editor.Validate(ws.Book, ws.Grammar)
+		report := editor.Validate(ws.Book, ws.Grammar, vocab)
 		printCheckReport(ws, report, vocab)
 		if report.ErrorCount > 0 {
 			os.Exit(1)
@@ -169,7 +169,7 @@ func runFolderCheck(dir string, vocab *editor.VocabCatalog) int {
 			exitCode = 1
 			continue
 		}
-		report := editor.Validate(ws.Book, ws.Grammar)
+		report := editor.Validate(ws.Book, ws.Grammar, vocab)
 		printCheckReport(ws, report, vocab)
 		if report.ErrorCount > 0 {
 			exitCode = 1

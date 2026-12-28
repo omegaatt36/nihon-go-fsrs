@@ -22,14 +22,16 @@ type VocabMatch struct {
 
 type vocabEntry struct {
 	jpcourse.VocabEntry
-	Level string
 	Audio string `json:"Audio"`
 }
 
 type VocabCatalog struct {
 	entries []vocabEntry
 	matcher *jpcourse.VocabIndex
+	order   map[string]bool
 }
+
+var builtinOrderVocabulary = jpcourse.OrderVocabulary(nil)
 
 func LoadVocabDir(dataDir string) (*VocabCatalog, error) {
 	if strings.TrimSpace(dataDir) == "" {
@@ -48,7 +50,14 @@ func LoadVocabDir(dataDir string) (*VocabCatalog, error) {
 	for i, e := range entries {
 		words[i] = e.VocabEntry
 	}
-	return &VocabCatalog{entries: entries, matcher: jpcourse.NewVocabIndex(words)}, nil
+	return &VocabCatalog{entries: entries, matcher: jpcourse.NewVocabIndex(words), order: jpcourse.OrderVocabulary(words)}, nil
+}
+
+func (v *VocabCatalog) orderVocabulary() map[string]bool {
+	if v == nil {
+		return builtinOrderVocabulary
+	}
+	return v.order
 }
 
 func (v *VocabCatalog) Count() int {

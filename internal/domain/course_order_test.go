@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -70,5 +71,34 @@ func TestOrdersCoverSampleCourse(t *testing.T) {
 		if o.Lesson != 3 {
 			t.Errorf("only lesson 3 asked, got lesson %d", o.Lesson)
 		}
+	}
+}
+
+func TestCourseEditorCutsWithTheWordsOfTheApp(t *testing.T) {
+	n4 := func(kanji, kana string) Word { return Word{Kanji: kanji, Kana: kana, Level: LevelN4} }
+	n5 := func(kanji, kana string, alts ...string) Word {
+		return Word{Kanji: kanji, Kana: kana, Alts: alts, Level: LevelN5}
+	}
+	for name, pack := range map[string][]Word{
+		"no pack":            nil,
+		"unrelated words":    {n5("てつだう", "てつだう"), n5("手伝い", "てつだい"), n4("はじめる", "はじめる")},
+		"same word at N4":    {n4("すみません", "すみません"), n4("おいしい", "おいしい"), n4("美味しい", "おいしい")},
+		"same sound in N5":   {n5("済みません", "すみません"), n5("美味しい", "おいしい"), n5("林檎", "りんご")},
+		"another spelling":   {n5("美味しい", "おいしい", "おいしい"), n5("有難う", "ありがとう", "ありがとう")},
+		"reading left empty": {n5("とても", "")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			entries := make([]jpcourse.VocabEntry, len(pack))
+			for i, w := range pack {
+				entries[i] = jpcourse.VocabEntry{Kanji: w.Kanji, Kana: w.Kana, Alts: w.Alts, Level: string(w.Level)}
+			}
+			app := OrderVocabulary(WithBuiltinWords(pack))
+			if pack == nil {
+				app = OrderVocabulary(BuiltinWords())
+			}
+			if editor := jpcourse.OrderVocabulary(entries); !maps.Equal(app, editor) {
+				t.Errorf("app cuts with %v, editor with %v", slices.Sorted(maps.Keys(app)), slices.Sorted(maps.Keys(editor)))
+			}
+		})
 	}
 }

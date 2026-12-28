@@ -9,6 +9,7 @@ import (
 type VocabEntry struct {
 	Kanji, Kana, Simple string
 	Alts                []string
+	Level               string
 }
 
 type VocabIndex struct {

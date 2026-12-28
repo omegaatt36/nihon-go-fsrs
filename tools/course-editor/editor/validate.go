@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -81,7 +82,13 @@ type BookReport struct {
 	WarningCount            int
 }
 
-func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
+func OrderWords(book course.File, vocab *VocabCatalog) map[string]bool {
+	words := jpcourse.FileOrderWords(book.Lessons)
+	maps.Copy(words, vocab.orderVocabulary())
+	return words
+}
+
+func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCatalog) BookReport {
 	report := BookReport{
 		BookTitleMatchesGrammar: true,
 		Lessons:                 make([]LessonReport, len(book.Lessons)),
@@ -109,7 +116,7 @@ func Validate(book course.File, grammar course.GrammarBookFile) BookReport {
 		addDiag(SeverityError, 0, "course", "%v", err)
 	}
 
-	orderDict := jpcourse.FileOrderWords(book.Lessons)
+	orderDict := OrderWords(book, vocab)
 	lessonsByNum := make(map[int]int, len(book.Lessons))
 
 	for i, l := range book.Lessons {
