@@ -29,8 +29,8 @@ type weekView struct {
 
 type weeklyRecapView struct {
 	Week       weekView
-	Milestones []milestoneView
-	Comeback   string `json:",omitempty"`
+	Milestones []milestoneView `json:",omitempty"`
+	Comeback   string          `json:",omitempty"`
 }
 
 func summarizeWeeks(mondays []time.Time, days []string, answers []study.AnswerRecord, learnedAt map[string]time.Time) []weekView {
