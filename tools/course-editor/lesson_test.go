@@ -66,7 +66,7 @@ func TestPointOfMissingLessonCanMoveIn(t *testing.T) {
 	if !s.pointCanMove.Get() {
 		t.Fatal("the point cannot be moved")
 	}
-	s.moveGrammarPointHere()
+	s.session.MovePointHere()
 	if ws.Grammar.Points[0].Lesson != 2 || s.pointCanMove.Get() {
 		t.Fatalf("point is in lesson %d", ws.Grammar.Points[0].Lesson)
 	}
@@ -86,11 +86,11 @@ func TestFieldsNeedSomethingToEdit(t *testing.T) {
 		}
 	}
 	check("sample lesson", map[string]bool{"lesson": true, "word": true, "example": true, "dialogue": true, "point": true})
-	s.addLesson()
+	s.session.AddLesson()
 	check("empty lesson", map[string]bool{"lesson": true})
-	s.addWord()
+	s.session.AddWord()
 	check("one word", map[string]bool{"lesson": true, "word": true})
-	s.deleteWord()
+	s.session.DeleteWord()
 	check("word deleted", map[string]bool{"lesson": true})
 	s.ask = func(question) bool { return true }
 	_ = s.deleteLesson()
@@ -113,7 +113,7 @@ func TestTypingLessonNumberLeavesOtherPointsAlone(t *testing.T) {
 	}
 
 	s.grammarSelect.Set(s.grammarRows.Get()[1])
-	s.moveGrammarPointHere()
+	s.session.MovePointHere()
 	s.lessonNumber.Set("4")
 	if points() != [2]int{4, 4} {
 		t.Fatalf("points in %v after moving one in, want [4 4]", points())

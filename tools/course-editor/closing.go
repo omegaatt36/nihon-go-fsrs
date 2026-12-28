@@ -9,9 +9,9 @@ import (
 )
 
 func (s *studio) allowClose(proceed func()) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closeConfirmed || (!s.ws.DirtyCourse && !s.ws.DirtyGrammar) {
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.closeConfirmed || !s.session.View().Dirty() {
 		return true
 	}
 	if s.closeAsking {
@@ -20,10 +20,10 @@ func (s *studio) allowClose(proceed func()) bool {
 	s.closeAsking = true
 	go func() {
 		confirmed := s.confirmDiscardIfDirty(true, true)
-		s.mu.Lock()
+		s.closeMu.Lock()
 		s.closeAsking = false
 		s.closeConfirmed = confirmed
-		s.mu.Unlock()
+		s.closeMu.Unlock()
 		if confirmed {
 			proceed()
 		}

@@ -37,7 +37,7 @@ func (s *studio) buildUI() fluidui.Element {
 		fluidui.NewSeparator(),
 		fluidui.FlexRow(
 			fluidui.Text("Lessons").Weight(600).FontSize(13).NoShrink().Grow(1),
-			fluidui.Button("+ Add").Variant(fluidui.Secondary).OnClick(s.addLesson),
+			fluidui.Button("+ Add").Variant(fluidui.Secondary).OnClick(s.session.AddLesson),
 			fluidui.Button("Del").Variant(fluidui.Destructive).Do(s.deleteLesson),
 		).Gap(6).Align(fluidui.AlignCenter).Fluid(),
 		fluidui.List(s.lessonRows, renderCompactRow).Key(rowKey).Select(s.lessonSelect).Grow(1).MinHeight(fluidui.Px(0)),
@@ -85,14 +85,14 @@ func (s *studio) buildFormsTab() fluidui.Element {
 	verbBoxes := make([]fluidui.Element, 0, len(jpcourse.VerbForms))
 	for _, f := range jpcourse.VerbForms {
 		verbBoxes = append(verbBoxes, fluidui.FlexRow(
-			fluidui.Checkbox().BindChecked(s.verbFormProps[f]).BindEnabled(s.hasLesson),
+			fluidui.Checkbox().BindChecked(s.verbForms[f]).BindEnabled(s.hasLesson),
 			fluidui.Text(f).FontSize(13),
 		).Gap(6).Align(fluidui.AlignCenter))
 	}
 	adjBoxes := make([]fluidui.Element, 0, len(jpcourse.AdjForms))
 	for _, f := range jpcourse.AdjForms {
 		adjBoxes = append(adjBoxes, fluidui.FlexRow(
-			fluidui.Checkbox().BindChecked(s.adjFormProps[f]).BindEnabled(s.hasLesson),
+			fluidui.Checkbox().BindChecked(s.adjForms[f]).BindEnabled(s.hasLesson),
 			fluidui.Text(f).FontSize(13),
 		).Gap(6).Align(fluidui.AlignCenter))
 	}
@@ -123,8 +123,8 @@ func (s *studio) buildFormsTab() fluidui.Element {
 func (s *studio) buildWordsTab() fluidui.Element {
 	left := fluidui.FlexColumn(
 		fluidui.FlexRow(
-			fluidui.Button("+ Word").Variant(fluidui.Secondary).OnClick(s.addWord),
-			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.deleteWord),
+			fluidui.Button("+ Word").Variant(fluidui.Secondary).OnClick(s.session.AddWord),
+			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.session.DeleteWord),
 		).Gap(6),
 		fluidui.List(s.wordRows, renderCompactRow).Key(rowKey).Select(s.wordSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(310)).Gap(8).MinHeight(fluidui.Px(0))
@@ -149,8 +149,8 @@ func (s *studio) buildWordsTab() fluidui.Element {
 func (s *studio) buildExamplesTab() fluidui.Element {
 	left := fluidui.FlexColumn(
 		fluidui.FlexRow(
-			fluidui.Button("+ Example").Variant(fluidui.Secondary).OnClick(s.addExample),
-			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.deleteExample),
+			fluidui.Button("+ Example").Variant(fluidui.Secondary).OnClick(s.session.AddExample),
+			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.session.DeleteExample),
 		).Gap(6),
 		fluidui.List(s.exampleRows, renderCompactRow).Key(rowKey).Select(s.exampleSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(360)).Gap(8).MinHeight(fluidui.Px(0))
@@ -173,10 +173,10 @@ func (s *studio) buildExamplesTab() fluidui.Element {
 func (s *studio) buildDialogueTab() fluidui.Element {
 	left := fluidui.FlexColumn(
 		fluidui.FlexRow(
-			fluidui.Button("+ Line").Variant(fluidui.Secondary).OnClick(s.addDialogueLine),
-			fluidui.Button("Up").Variant(fluidui.Outline).OnClick(func() { s.moveDialogueLine(-1) }),
-			fluidui.Button("Down").Variant(fluidui.Outline).OnClick(func() { s.moveDialogueLine(1) }),
-			fluidui.Button("Del").Variant(fluidui.Destructive).OnClick(s.deleteDialogueLine),
+			fluidui.Button("+ Line").Variant(fluidui.Secondary).OnClick(s.session.AddLine),
+			fluidui.Button("Up").Variant(fluidui.Outline).OnClick(func() { s.session.MoveLine(-1) }),
+			fluidui.Button("Down").Variant(fluidui.Outline).OnClick(func() { s.session.MoveLine(1) }),
+			fluidui.Button("Del").Variant(fluidui.Destructive).OnClick(s.session.DeleteLine),
 		).Gap(6),
 		fluidui.List(s.dialogueRows, renderCompactRow).Key(rowKey).Select(s.dialogueSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(360)).Gap(8).MinHeight(fluidui.Px(0))
@@ -201,10 +201,10 @@ func (s *studio) buildGrammarTab() fluidui.Element {
 	left := fluidui.FlexColumn(
 		labeledField("Grammar Book Title", fluidui.Input().Placeholder("Must match course book").BindValue(s.grammarBook).Fluid()),
 		fluidui.FlexRow(
-			fluidui.Button("+ Point").Variant(fluidui.Secondary).OnClick(s.addGrammarPoint),
-			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.deleteGrammarPoint),
+			fluidui.Button("+ Point").Variant(fluidui.Secondary).OnClick(s.session.AddPoint),
+			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.session.DeletePoint),
 		).Gap(6),
-		fluidui.Button("Move Here").Variant(fluidui.Outline).BindVisible(s.pointCanMove).OnClick(s.moveGrammarPointHere),
+		fluidui.Button("Move Here").Variant(fluidui.Outline).BindVisible(s.pointCanMove).OnClick(s.session.MovePointHere),
 		fluidui.List(s.grammarRows, renderCompactRow).Key(rowKey).Select(s.grammarSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(290)).Gap(8).MinHeight(fluidui.Px(0))
 

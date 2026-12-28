@@ -25,14 +25,21 @@ func openTestFolder(t *testing.T, titles ...string) *studio {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newStudio(nil, ws, flexokiFamily(), false, "", nil, nil, dir, slots)
+	folder := editor.Folder{Dir: dir, Books: slots, Active: slots[0].Key}
+	return newStudio(nil, editor.NewSession(ws, nil, folder), flexokiFamily(), false, "", nil)
 }
 
-func addTestPoint(s *studio, path string) {
-	s.addGrammarPoint()
+func addTestPoint(t *testing.T, s *studio, path string) {
+	t.Helper()
+	s.session.AddPoint()
 	s.grammarBlanks.Set("(a)")
 	s.grammarOptions.Set("a\nb\nc\nd")
-	s.ws.GrammarPath = path
+	written := s.session.View().Snapshot()
+	if err := written.WriteGrammar(path, false); err != nil {
+		t.Fatal(err)
+	}
+	s.session.GrammarSaved(&written)
+	s.grammarNote.Set("not saved yet")
 }
 
 func TestNewGrammarStaysWithItsBook(t *testing.T) {
@@ -42,23 +49,23 @@ func TestNewGrammarStaysWithItsBook(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := openTestFolder(t, "A", "B")
-			a, b := s.folderBooks[0].Key, s.folderBooks[1].Key
-			path := filepath.Join(s.folderDir, file)
-			addTestPoint(s, path)
+			a, b := s.session.View().Folder.Books[0].Key, s.session.View().Folder.Books[1].Key
+			path := filepath.Join(s.session.View().Folder.Dir, file)
+			addTestPoint(t, s, path)
 			s.saveAllShortcut()
-			if s.ws.DirtyGrammar {
+			if s.session.View().DirtyGrammar {
 				t.Fatalf("save failed: %s", s.statusText.Get())
 			}
 			if s.selectedBook.Get() != a {
 				t.Errorf("selected %q after the save, want %q", s.selectedBook.Get(), a)
 			}
 			s.switchFolderBook(b)
-			if len(s.ws.Grammar.Points) != 0 {
-				t.Fatalf("book B shows the grammar of A: %+v", s.ws.Grammar)
+			if len(s.session.View().Grammar.Points) != 0 {
+				t.Fatalf("book B shows the grammar of A: %+v", s.session.View().Grammar)
 			}
 			s.switchFolderBook(a)
-			if s.ws.GrammarPath != path || len(s.ws.Grammar.Points) != 1 {
-				t.Fatalf("grammar after switching back = %q with %d points", s.ws.GrammarPath, len(s.ws.Grammar.Points))
+			if s.session.View().GrammarPath != path || len(s.session.View().Grammar.Points) != 1 {
+				t.Fatalf("grammar after switching back = %q with %d points", s.session.View().GrammarPath, len(s.session.View().Grammar.Points))
 			}
 		})
 	}
@@ -66,45 +73,45 @@ func TestNewGrammarStaysWithItsBook(t *testing.T) {
 
 func TestOpenCourseReplacesTheOldGrammar(t *testing.T) {
 	s := openTestFolder(t, "A", "B")
-	paths := []string{s.folderBooks[0].Key, s.folderBooks[1].Key}
-	addTestPoint(s, filepath.Join(s.folderDir, "grammar", "a.json"))
+	paths := []string{s.session.View().Folder.Books[0].Key, s.session.View().Folder.Books[1].Key}
+	addTestPoint(t, s, filepath.Join(s.session.View().Folder.Dir, "grammar", "a.json"))
 	s.saveAllShortcut()
 
 	s.openCourse(paths[1])
-	if s.ws.Book.Book != "B" || s.ws.Grammar.Book != "B" || s.ws.GrammarPath != "" || len(s.ws.Grammar.Points) != 0 {
-		t.Fatalf("opened %q with grammar %+v from %q", s.ws.Book.Book, s.ws.Grammar, s.ws.GrammarPath)
+	if s.session.View().Book.Book != "B" || s.session.View().Grammar.Book != "B" || s.session.View().GrammarPath != "" || len(s.session.View().Grammar.Points) != 0 {
+		t.Fatalf("opened %q with grammar %+v from %q", s.session.View().Book.Book, s.session.View().Grammar, s.session.View().GrammarPath)
 	}
 	if s.selectedBook.Get() != paths[1] {
 		t.Errorf("selected %q, want %q", s.selectedBook.Get(), paths[1])
 	}
 	s.openCourse(paths[0])
-	if len(s.ws.Grammar.Points) != 1 {
-		t.Fatalf("paired grammar not opened: %+v", s.ws.Grammar)
+	if len(s.session.View().Grammar.Points) != 1 {
+		t.Fatalf("paired grammar not opened: %+v", s.session.View().Grammar)
 	}
 }
 
 func TestOpenCourseFromSampleDropsSampleGrammar(t *testing.T) {
 	folder := openTestFolder(t, "A")
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	s.openCourse(folder.folderBooks[0].Key)
+	s.openCourse(folder.session.View().Folder.Books[0].Key)
 	s.lessonTitle.Set("edited")
 	s.saveAllShortcut()
-	if s.ws.DirtyCourse || len(s.ws.Grammar.Points) != 0 {
-		t.Fatalf("status %q, grammar %+v", s.statusText.Get(), s.ws.Grammar)
+	if s.session.View().DirtyCourse || len(s.session.View().Grammar.Points) != 0 {
+		t.Fatalf("status %q, grammar %+v", s.statusText.Get(), s.session.View().Grammar)
 	}
 }
 
 func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 	s := openTestFolder(t, "A", "B")
-	addTestPoint(s, filepath.Join(s.folderDir, "grammar", "a.json"))
-	a, b := s.folderBooks[0].Key, s.folderBooks[1].Key
+	addTestPoint(t, s, filepath.Join(s.session.View().Folder.Dir, "grammar", "a.json"))
+	a, b := s.session.View().Folder.Books[0].Key, s.session.View().Folder.Books[1].Key
 
 	s.ask = func(q question) bool {
 		t.Errorf("asked %q when nothing is lost", q.message)
 		return false
 	}
 	s.openCourse(a)
-	if !s.ws.DirtyGrammar || len(s.ws.Grammar.Points) != 1 {
+	if !s.session.View().DirtyGrammar || len(s.session.View().Grammar.Points) != 1 {
 		t.Fatal("reopening the course dropped its unsaved grammar")
 	}
 
@@ -114,7 +121,7 @@ func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 		return false
 	}
 	s.openCourse(b)
-	if asked != "Discard unsaved grammar changes?" || s.ws.Book.Book != "A" {
-		t.Fatalf("asked %q, now on %q", asked, s.ws.Book.Book)
+	if asked != "Discard unsaved grammar changes?" || s.session.View().Book.Book != "A" {
+		t.Fatalf("asked %q, now on %q", asked, s.session.View().Book.Book)
 	}
 }

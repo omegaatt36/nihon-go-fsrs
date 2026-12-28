@@ -9,7 +9,7 @@ import (
 )
 
 func newTestStudio(ws *editor.Workspace) *studio {
-	return newStudio(nil, ws, flexokiFamily(), false, "", nil, nil, "", nil)
+	return newStudio(nil, editor.NewSession(ws, nil, editor.Folder{}), flexokiFamily(), false, "", nil)
 }
 
 func TestCloseWithoutChangesAsksNothing(t *testing.T) {
@@ -92,9 +92,9 @@ func TestEverySignalAsksToQuit(t *testing.T) {
 
 func waitForAnswer(s *studio) {
 	for {
-		s.mu.Lock()
+		s.closeMu.Lock()
 		asking := s.closeAsking
-		s.mu.Unlock()
+		s.closeMu.Unlock()
 		if !asking {
 			return
 		}

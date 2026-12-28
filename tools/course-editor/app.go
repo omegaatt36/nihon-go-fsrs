@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -9,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/fluidui/skins"
 	"github.com/wailsapp/wails/v3/pkg/fluidui/window"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
@@ -20,197 +24,320 @@ type listRow struct {
 	Index int
 }
 
-type numberEdit struct {
-	points []int
-}
-
 func rowKey(r listRow) string { return r.Key }
 
 type studio struct {
-	mu     sync.Mutex
-	fileMu sync.Mutex
-	app    *application.App
-	win    *application.WebviewWindow
-	view   *window.View
-	family skins.Family
-	dark   bool
+	app     *application.App
+	win     *application.WebviewWindow
+	view    *window.View
+	family  skins.Family
+	dark    bool
+	session *editor.Session
+	tts     *editor.TTSClient
+	player  *editor.AudioPlayer
+	ask     func(question) bool
 
-	ws *editor.Workspace
-
-	folderDir     string
-	folderBooks   []editor.BookSlot
-	activeBookKey string
-	vocab         *editor.VocabCatalog
-	tts           *editor.TTSClient
-	player        *editor.AudioPlayer
-
-	activeTab         *fluidui.Property[string]
-	activeLessonIdx   int
-	activeWordIdx     int
-	activeExampleIdx  int
-	activeDialogueIdx int
-	activeGrammarIdx  int
-	numberEdit        *numberEdit
-
-	loading        bool
+	fileMu         sync.Mutex
+	closeMu        sync.Mutex
 	closeAsking    bool
 	closeConfirmed bool
-	ask            func(question) bool
 
-	hasLesson   *fluidui.Property[bool]
-	hasWord     *fluidui.Property[bool]
-	hasExample  *fluidui.Property[bool]
-	hasDialogue *fluidui.Property[bool]
-	hasPoint    *fluidui.Property[bool]
-
-	fileInfoText *fluidui.Property[string]
-	summaryText  *fluidui.Property[string]
+	activeTab    *fluidui.Property[string]
 	statusText   *fluidui.Property[string]
 	themeLabel   *fluidui.Property[string]
+	selectedBook *fluidui.Property[string]
+	imeSingle    *fluidui.Property[string]
+	imeMulti     *fluidui.Property[string]
 
-	hasFolderBooks *fluidui.Property[bool]
-	bookOptions    *fluidui.Property[[]fluidui.SelectOption]
-	selectedBook   *fluidui.Property[string]
-	bookTitle      *fluidui.Property[string]
-	bookSeries     *fluidui.Property[string]
-	bookVolume     *fluidui.Property[string]
-	lessonRows     *fluidui.Property[[]listRow]
-	lessonSelect   *fluidui.Property[listRow]
+	fileInfoText   *ref[string]
+	summaryText    *ref[string]
+	hasFolderBooks *ref[bool]
+	bookOptions    *ref[[]fluidui.SelectOption]
+	bookTitle      *ref[string]
+	bookSeries     *ref[string]
+	bookVolume     *ref[string]
 
-	lessonNumber  *fluidui.Property[string]
-	lessonError   *fluidui.Property[string]
-	lessonInvalid *fluidui.Property[bool]
-	lessonTitle   *fluidui.Property[string]
-	lessonSummary *fluidui.Property[string]
-	verbFormProps map[string]*fluidui.Property[bool]
-	adjFormProps  map[string]*fluidui.Property[bool]
+	lessonRows    *ref[[]listRow]
+	lessonSelect  *ref[listRow]
+	hasLesson     *ref[bool]
+	lessonNumber  *ref[string]
+	lessonError   *ref[string]
+	lessonInvalid *ref[bool]
+	lessonTitle   *ref[string]
+	lessonSummary *ref[string]
+	verbForms     map[string]*ref[bool]
+	adjForms      map[string]*ref[bool]
 
-	wordRows   *fluidui.Property[[]listRow]
-	wordSelect *fluidui.Property[listRow]
-	wordJA     *fluidui.Property[string]
-	wordKana   *fluidui.Property[string]
-	wordZH     *fluidui.Property[string]
-	wordPOS    *fluidui.Property[string]
-	wordHint   *fluidui.Property[string]
+	wordRows   *ref[[]listRow]
+	wordSelect *ref[listRow]
+	hasWord    *ref[bool]
+	wordJA     *ref[string]
+	wordKana   *ref[string]
+	wordZH     *ref[string]
+	wordPOS    *ref[string]
+	wordHint   *ref[string]
 
-	exampleRows   *fluidui.Property[[]listRow]
-	exampleSelect *fluidui.Property[listRow]
-	exampleJA     *fluidui.Property[string]
-	exampleZH     *fluidui.Property[string]
-	orderPreview  *fluidui.Property[string]
+	exampleRows   *ref[[]listRow]
+	exampleSelect *ref[listRow]
+	hasExample    *ref[bool]
+	exampleJA     *ref[string]
+	exampleZH     *ref[string]
+	orderPreview  *ref[string]
 
-	dialogueRows    *fluidui.Property[[]listRow]
-	dialogueSelect  *fluidui.Property[listRow]
-	dialogueSpeaker *fluidui.Property[string]
-	dialogueJA      *fluidui.Property[string]
-	dialogueZH      *fluidui.Property[string]
-	dialogueSummary *fluidui.Property[string]
+	dialogueRows    *ref[[]listRow]
+	dialogueSelect  *ref[listRow]
+	hasDialogue     *ref[bool]
+	dialogueSpeaker *ref[string]
+	dialogueJA      *ref[string]
+	dialogueZH      *ref[string]
+	dialogueSummary *ref[string]
 
-	grammarBook    *fluidui.Property[string]
-	grammarRows    *fluidui.Property[[]listRow]
-	grammarSelect  *fluidui.Property[listRow]
-	grammarKey     *fluidui.Property[string]
-	grammarTitle   *fluidui.Property[string]
-	grammarPattern *fluidui.Property[string]
-	grammarNote    *fluidui.Property[string]
-	grammarBlanks  *fluidui.Property[string]
-	grammarOptions *fluidui.Property[string]
-	grammarAlike   *fluidui.Property[string]
-	grammarPreview *fluidui.Property[string]
-	pointCanMove   *fluidui.Property[bool]
+	grammarBook    *ref[string]
+	grammarRows    *ref[[]listRow]
+	grammarSelect  *ref[listRow]
+	hasPoint       *ref[bool]
+	grammarKey     *ref[string]
+	grammarTitle   *ref[string]
+	grammarPattern *ref[string]
+	grammarNote    *ref[string]
+	grammarBlanks  *ref[string]
+	grammarOptions *ref[string]
+	grammarAlike   *ref[string]
+	grammarPreview *ref[string]
+	pointCanMove   *ref[bool]
 
-	imeSingle *fluidui.Property[string]
-	imeMulti  *fluidui.Property[string]
 	imeReport *fluidui.Property[string]
-	diagRows  *fluidui.Property[[]listRow]
+	diagRows  *ref[[]listRow]
 }
 
-func newStudio(app *application.App, ws *editor.Workspace, family skins.Family, dark bool, fontLabel string, vocab *editor.VocabCatalog, tts *editor.TTSClient, folderDir string, folderBooks []editor.BookSlot) *studio {
+func newStudio(app *application.App, session *editor.Session, family skins.Family, dark bool, fontLabel string, tts *editor.TTSClient) *studio {
 	s := &studio{
-		app:              app,
-		family:           family,
-		dark:             dark,
-		ws:               ws,
-		folderDir:        folderDir,
-		folderBooks:      folderBooks,
-		activeBookKey:    ws.CoursePath,
-		vocab:            vocab,
-		tts:              tts,
-		player:           &editor.AudioPlayer{},
-		activeTab:        fluidui.NewProperty("forms"),
-		activeGrammarIdx: -1,
-		hasLesson:        fluidui.NewProperty(false),
-		hasWord:          fluidui.NewProperty(false),
-		hasExample:       fluidui.NewProperty(false),
-		hasDialogue:      fluidui.NewProperty(false),
-		hasPoint:         fluidui.NewProperty(false),
-		fileInfoText:     fluidui.NewProperty(""),
-		summaryText:      fluidui.NewProperty(""),
-		statusText:       fluidui.NewProperty(initialStatusText(fontLabel, vocab)),
-		themeLabel:       fluidui.NewProperty(themeButtonLabel(dark)),
-		hasFolderBooks:   fluidui.NewProperty(len(folderBooks) > 0),
-		bookOptions:      fluidui.NewProperty[[]fluidui.SelectOption](nil),
-		selectedBook:     fluidui.NewProperty(""),
-		bookTitle:        fluidui.NewProperty(""),
-		bookSeries:       fluidui.NewProperty(""),
-		bookVolume:       fluidui.NewProperty(""),
-		lessonRows:       fluidui.NewProperty[[]listRow](nil),
-		lessonSelect:     fluidui.NewProperty(listRow{}),
-		lessonNumber:     fluidui.NewProperty(""),
-		lessonError:      fluidui.NewProperty(""),
-		lessonInvalid:    fluidui.NewProperty(false),
-		lessonTitle:      fluidui.NewProperty(""),
-		lessonSummary:    fluidui.NewProperty(""),
-		verbFormProps:    make(map[string]*fluidui.Property[bool], len(jpcourse.VerbForms)),
-		adjFormProps:     make(map[string]*fluidui.Property[bool], len(jpcourse.AdjForms)),
-		wordRows:         fluidui.NewProperty[[]listRow](nil),
-		wordSelect:       fluidui.NewProperty(listRow{}),
-		wordJA:           fluidui.NewProperty(""),
-		wordKana:         fluidui.NewProperty(""),
-		wordZH:           fluidui.NewProperty(""),
-		wordPOS:          fluidui.NewProperty(""),
-		wordHint:         fluidui.NewProperty(""),
-		exampleRows:      fluidui.NewProperty[[]listRow](nil),
-		exampleSelect:    fluidui.NewProperty(listRow{}),
-		exampleJA:        fluidui.NewProperty(""),
-		exampleZH:        fluidui.NewProperty(""),
-		orderPreview:     fluidui.NewProperty(""),
-		dialogueRows:     fluidui.NewProperty[[]listRow](nil),
-		dialogueSelect:   fluidui.NewProperty(listRow{}),
-		dialogueSpeaker:  fluidui.NewProperty(""),
-		dialogueJA:       fluidui.NewProperty(""),
-		dialogueZH:       fluidui.NewProperty(""),
-		dialogueSummary:  fluidui.NewProperty(""),
-		grammarBook:      fluidui.NewProperty(""),
-		grammarRows:      fluidui.NewProperty[[]listRow](nil),
-		grammarSelect:    fluidui.NewProperty(listRow{}),
-		grammarKey:       fluidui.NewProperty(""),
-		grammarTitle:     fluidui.NewProperty(""),
-		grammarPattern:   fluidui.NewProperty(""),
-		grammarNote:      fluidui.NewProperty(""),
-		grammarBlanks:    fluidui.NewProperty(""),
-		grammarOptions:   fluidui.NewProperty(""),
-		grammarAlike:     fluidui.NewProperty(""),
-		grammarPreview:   fluidui.NewProperty(""),
-		pointCanMove:     fluidui.NewProperty(false),
-		imeSingle:        fluidui.NewProperty(""),
-		imeMulti:         fluidui.NewProperty(""),
-		imeReport:        fluidui.NewProperty(""),
-		diagRows:         fluidui.NewProperty[[]listRow](nil),
+		app:          app,
+		family:       family,
+		dark:         dark,
+		session:      session,
+		tts:          tts,
+		player:       &editor.AudioPlayer{},
+		activeTab:    fluidui.NewProperty("forms"),
+		statusText:   fluidui.NewProperty(initialStatusText(fontLabel, session.View().Vocab)),
+		themeLabel:   fluidui.NewProperty(themeButtonLabel(dark)),
+		selectedBook: fluidui.NewProperty(session.View().Folder.Active),
+		imeSingle:    fluidui.NewProperty(""),
+		imeMulti:     fluidui.NewProperty(""),
+		imeReport:    fluidui.NewProperty(""),
 	}
 	s.ask = s.askInDialog
-	for _, f := range jpcourse.VerbForms {
-		s.verbFormProps[f] = fluidui.NewProperty(false)
-	}
-	for _, f := range jpcourse.AdjForms {
-		s.adjFormProps[f] = fluidui.NewProperty(false)
-	}
+	s.bindBook()
+	s.bindLesson()
+	s.bindWord()
+	s.bindExample()
+	s.bindDialogue()
+	s.bindGrammar()
 
-	s.syncFolderOptions()
-	s.syncAllFromWorkspace()
-	s.wireWatchers()
+	s.selectedBook.Watch(func(key string) {
+		if key != "" && key != session.View().Folder.Active {
+			go s.switchFolderBook(key)
+		}
+	})
+	session.Watch(func() { s.selectedBook.Set(session.View().Folder.Active) })
+	session.Watch(s.updateWindowTitle)
+	s.imeSingle.Watch(func(string) { s.updateIMEReport() })
+	s.imeMulti.Watch(func(string) { s.updateIMEReport() })
 	s.updateIMEReport()
 	return s
+}
+
+func (s *studio) bindBook() {
+	s.fileInfoText = show(s.session, fileInfo)
+	s.summaryText = show(s.session, summary)
+	s.hasFolderBooks = show(s.session, func(v *editor.View) bool { return len(v.Folder.Books) > 0 })
+	s.bookOptions = show(s.session, bookOptions)
+	s.diagRows = show(s.session, diagnosticRows)
+
+	s.bookTitle = show(s.session, func(v *editor.View) string { return v.Book.Book })
+	s.bookTitle.set = func(text string) { s.session.EditBook("title", func(b *course.File) { b.Book = text }) }
+	s.bookSeries = show(s.session, func(v *editor.View) string { return v.Book.Series })
+	s.bookSeries.set = func(text string) { s.session.EditBook("series", func(b *course.File) { b.Series = text }) }
+	s.bookVolume = parsed(s.session, &typedText{}, atBook, func(v *editor.View) string {
+		if v.Book.Volume <= 0 {
+			return ""
+		}
+		return strconv.Itoa(v.Book.Volume)
+	}, func(text string) {
+		volume := 0
+		if text = strings.TrimSpace(text); text != "" {
+			var err error
+			if volume, err = strconv.Atoi(text); err != nil {
+				s.statusText.Set("Invalid volume number: " + text)
+				return
+			}
+		}
+		s.session.EditBook("volume", func(b *course.File) { b.Volume = volume })
+	})
+}
+
+func (s *studio) bindLesson() {
+	s.lessonRows = show(s.session, lessonRows)
+	s.lessonSelect = selection(s.session, lessonRows, func(v *editor.View) int { return v.Selection.Lesson }, s.session.SelectLesson)
+	s.hasLesson = show(s.session, func(v *editor.View) bool { return v.Lesson() != nil })
+	s.lessonSummary = show(s.session, lessonSummary)
+
+	typed := &typedText{}
+	s.lessonNumber = parsed(s.session, typed, atLesson, lessonNumber, func(text string) {
+		if number, err := strconv.Atoi(strings.TrimSpace(text)); err == nil {
+			_ = s.session.RenumberLesson(number)
+		}
+	})
+	s.lessonError = show(s.session, func(v *editor.View) string {
+		text, pending := typed.pending(lessonNumber(v), atLesson(v))
+		if !pending {
+			return ""
+		}
+		number, err := strconv.Atoi(strings.TrimSpace(text))
+		if err != nil {
+			return "Enter a number. The lesson keeps its old one."
+		}
+		if err := v.CheckLessonNumber(v.Selection.Lesson, number); err != nil {
+			return err.Error()
+		}
+		return ""
+	})
+	s.lessonInvalid = show(s.session, func(v *editor.View) bool { return s.lessonError.get(v) != "" })
+
+	s.lessonTitle = field(s.session, (*editor.View).Lesson, func(l *course.FileLesson) *string { return &l.Title }, "title", s.session.EditLesson)
+	s.verbForms = make(map[string]*ref[bool], len(jpcourse.VerbForms))
+	for _, form := range jpcourse.VerbForms {
+		s.verbForms[form] = show(s.session, func(v *editor.View) bool {
+			l := v.Lesson()
+			return l != nil && slices.Contains(l.VerbForms, form)
+		})
+		s.verbForms[form].set = func(bool) { s.session.ToggleVerbForm(form) }
+	}
+	s.adjForms = make(map[string]*ref[bool], len(jpcourse.AdjForms))
+	for _, form := range jpcourse.AdjForms {
+		s.adjForms[form] = show(s.session, func(v *editor.View) bool {
+			l := v.Lesson()
+			return l != nil && slices.Contains(l.AdjectiveForms, form)
+		})
+		s.adjForms[form].set = func(bool) { s.session.ToggleAdjForm(form) }
+	}
+}
+
+func (s *studio) bindWord() {
+	text := func(name string, of func(*course.FileWord) *string) *ref[string] {
+		return field(s.session, (*editor.View).Word, of, name, s.session.EditWord)
+	}
+	s.wordRows = show(s.session, wordRows)
+	s.wordSelect = selection(s.session, wordRows, func(v *editor.View) int { return v.Selection.Word }, s.session.SelectWord)
+	s.hasWord = show(s.session, func(v *editor.View) bool { return v.Word() != nil })
+	s.wordJA = text("ja", func(w *course.FileWord) *string { return &w.Target })
+	s.wordKana = text("kana", func(w *course.FileWord) *string { return &w.Reading })
+	s.wordZH = text("zh", func(w *course.FileWord) *string { return &w.Meaning })
+	s.wordPOS = text("pos", func(w *course.FileWord) *string { return &w.POS })
+	s.wordHint = show(s.session, wordHint)
+}
+
+func (s *studio) bindExample() {
+	text := func(name string, of func(*course.FileExample) *string) *ref[string] {
+		return field(s.session, (*editor.View).Example, of, name, s.session.EditExample)
+	}
+	s.exampleRows = show(s.session, exampleRows)
+	s.exampleSelect = selection(s.session, exampleRows, func(v *editor.View) int { return v.Selection.Example }, s.session.SelectExample)
+	s.hasExample = show(s.session, func(v *editor.View) bool { return v.Example() != nil })
+	s.exampleJA = text("ja", func(e *course.FileExample) *string { return &e.Target })
+	s.exampleZH = text("zh", func(e *course.FileExample) *string { return &e.Meaning })
+	s.orderPreview = show(s.session, orderPreview)
+}
+
+func (s *studio) bindDialogue() {
+	text := func(name string, of func(*course.FileLine) *string) *ref[string] {
+		return field(s.session, (*editor.View).Line, of, name, s.session.EditLine)
+	}
+	s.dialogueRows = show(s.session, dialogueRows)
+	s.dialogueSelect = selection(s.session, dialogueRows, func(v *editor.View) int { return v.Selection.Line }, s.session.SelectLine)
+	s.hasDialogue = show(s.session, func(v *editor.View) bool { return v.Line() != nil })
+	s.dialogueSpeaker = text("speaker", func(l *course.FileLine) *string { return &l.Speaker })
+	s.dialogueJA = text("ja", func(l *course.FileLine) *string { return &l.Target })
+	s.dialogueZH = text("zh", func(l *course.FileLine) *string { return &l.Meaning })
+	s.dialogueSummary = show(s.session, dialogueSummary)
+}
+
+func (s *studio) bindGrammar() {
+	text := func(name string, of func(*course.GrammarPointDef) *string) *ref[string] {
+		return field(s.session, (*editor.View).Point, of, name, s.session.EditPoint)
+	}
+	lines := func(name string, format func(*course.GrammarPointDef) string, apply func(*course.GrammarPointDef, string)) *ref[string] {
+		return parsed(s.session, &typedText{}, atPoint, func(v *editor.View) string {
+			if p := v.Point(); p != nil {
+				return format(p)
+			}
+			return ""
+		}, func(text string) {
+			s.session.EditPoint(name, func(p *course.GrammarPointDef) { apply(p, text) })
+		})
+	}
+	s.grammarBook = show(s.session, func(v *editor.View) string { return v.Grammar.Book })
+	s.grammarBook.set = s.session.EditGrammarBook
+	s.grammarRows = show(s.session, grammarRows)
+	s.grammarSelect = selection(s.session, grammarRows, func(v *editor.View) int { return v.Selection.Point }, s.session.SelectPoint)
+	s.hasPoint = show(s.session, func(v *editor.View) bool { return v.Point() != nil })
+	s.grammarKey = text("key", func(p *course.GrammarPointDef) *string { return &p.Key })
+	s.grammarTitle = text("title", func(p *course.GrammarPointDef) *string { return &p.Title })
+	s.grammarPattern = text("pattern", func(p *course.GrammarPointDef) *string { return &p.Pattern })
+	s.grammarNote = text("note", func(p *course.GrammarPointDef) *string { return &p.Note })
+	s.grammarBlanks = lines("blanks",
+		func(p *course.GrammarPointDef) string { return strings.Join(p.Blanks, "\n") },
+		func(p *course.GrammarPointDef, text string) { p.Blanks = splitLines(text) })
+	s.grammarOptions = lines("options",
+		func(p *course.GrammarPointDef) string { return strings.Join(p.Options, "\n") },
+		func(p *course.GrammarPointDef, text string) { p.Options = splitLines(text) })
+	s.grammarAlike = lines("alike",
+		func(p *course.GrammarPointDef) string { return formatAlikeGroups(p.Alike) },
+		func(p *course.GrammarPointDef, text string) { p.Alike = parseAlikeGroups(text) })
+	s.grammarPreview = show(s.session, grammarPreview)
+	s.pointCanMove = show(s.session, func(v *editor.View) bool {
+		return v.Point() != nil && v.Report().Grammar[v.Selection.Point].NoLesson
+	})
+}
+
+func selection(session *editor.Session, rows func(*editor.View) []listRow, selected func(*editor.View) int, choose func(int)) *ref[listRow] {
+	return &ref[listRow]{
+		session: session,
+		get: func(v *editor.View) listRow {
+			idx := selected(v)
+			for _, r := range rows(v) {
+				if r.Index == idx {
+					return r
+				}
+			}
+			return listRow{}
+		},
+		set: func(r listRow) {
+			if r.Key != "" {
+				choose(r.Index)
+			}
+		},
+	}
+}
+
+func field[T any](session *editor.Session, selected func(*editor.View) *T, of func(*T) *string, name string, edit func(string, func(*T))) *ref[string] {
+	return &ref[string]{
+		session: session,
+		get: func(v *editor.View) string {
+			if it := selected(v); it != nil {
+				return *of(it)
+			}
+			return ""
+		},
+		set: func(text string) { edit(name, func(it *T) { *of(it) = text }) },
+	}
+}
+
+func lessonNumber(v *editor.View) string {
+	if l := v.Lesson(); l != nil {
+		return strconv.Itoa(l.Lesson)
+	}
+	return ""
 }
 
 func initialStatusText(fontLabel string, vocab *editor.VocabCatalog) string {
@@ -238,4 +365,35 @@ func (s *studio) toggleTheme() {
 		}
 		s.view.Invalidate()
 	}
+}
+
+func (s *studio) updateWindowTitle() {
+	if s.win == nil {
+		return
+	}
+	v := s.session.View()
+	title := windowTitleBase
+	if strings.TrimSpace(v.Book.Book) != "" {
+		title = v.Book.Book + dirtyStar(v.Dirty()) + " — " + windowTitleBase
+	}
+	s.win.SetTitle(title)
+}
+
+func (s *studio) deleteLesson() error {
+	v := s.session.View()
+	l := v.Lesson()
+	if l == nil {
+		return nil
+	}
+	points := len(v.GrammarPointsIn(l.Lesson))
+	message := fmt.Sprintf("Delete lesson %d with its %d words, %d examples, %d dialogue lines and %d grammar points?",
+		l.Lesson, len(l.Words), len(l.Examples), len(l.Dialogue), points)
+	if len(l.Words)+len(l.Examples)+len(l.Dialogue)+points > 0 &&
+		!s.ask(question{title: "Delete Lesson", message: message, confirm: "Delete"}) {
+		return nil
+	}
+	if s.session.DeleteLesson(v.Selection.Lesson) {
+		s.statusText.Set(fmt.Sprintf("Deleted lesson %d.", l.Lesson))
+	}
+	return nil
 }
