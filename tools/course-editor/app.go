@@ -56,6 +56,8 @@ type studio struct {
 	bookTitle      *ref[string]
 	bookSeries     *ref[string]
 	bookVolume     *ref[string]
+	canUndo        *ref[bool]
+	canRedo        *ref[bool]
 
 	lessonRows    *ref[[]listRow]
 	lessonSelect  *ref[listRow]
@@ -118,7 +120,7 @@ func newStudio(app *application.App, session *editor.Session, family skins.Famil
 		session:      session,
 		tts:          tts,
 		player:       &editor.AudioPlayer{},
-		activeTab:    fluidui.NewProperty("forms"),
+		activeTab:    fluidui.NewProperty(string(editor.AreaLesson)),
 		statusText:   fluidui.NewProperty(initialStatusText(fontLabel, session.View().Vocab)),
 		themeLabel:   fluidui.NewProperty(themeButtonLabel(dark)),
 		selectedBook: fluidui.NewProperty(session.View().Folder.Active),
@@ -152,6 +154,8 @@ func (s *studio) bindBook() {
 	s.summaryText = show(s.session, summary)
 	s.hasFolderBooks = show(s.session, func(v *editor.View) bool { return len(v.Folder.Books) > 0 })
 	s.bookOptions = show(s.session, bookOptions)
+	s.canUndo = show(s.session, func(v *editor.View) bool { return v.CanUndo })
+	s.canRedo = show(s.session, func(v *editor.View) bool { return v.CanRedo })
 	s.diagRows = show(s.session, diagnosticRows)
 
 	s.bookTitle = show(s.session, func(v *editor.View) string { return v.Book.Book })
@@ -379,21 +383,40 @@ func (s *studio) updateWindowTitle() {
 	s.win.SetTitle(title)
 }
 
-func (s *studio) deleteLesson() error {
-	v := s.session.View()
-	l := v.Lesson()
-	if l == nil {
-		return nil
+func (s *studio) deleteLesson() {
+	l := s.session.View().Lesson()
+	if l != nil && s.session.DeleteLesson() {
+		s.statusText.Set(fmt.Sprintf("Deleted lesson %d. Undo brings it back.", l.Lesson))
 	}
-	points := len(v.GrammarPointsIn(l.Lesson))
-	message := fmt.Sprintf("Delete lesson %d with its %d words, %d examples, %d dialogue lines and %d grammar points?",
-		l.Lesson, len(l.Words), len(l.Examples), len(l.Dialogue), points)
-	if len(l.Words)+len(l.Examples)+len(l.Dialogue)+points > 0 &&
-		!s.ask(question{title: "Delete Lesson", message: message, confirm: "Delete"}) {
-		return nil
+}
+
+func (s *studio) undo() { s.travel(s.session.Undo, "undo", "Undid the last change.") }
+
+func (s *studio) redo() { s.travel(s.session.Redo, "redo", "Did the change again.") }
+
+func (s *studio) travel(move func() (editor.Area, bool), name, done string) {
+	area, ok := move()
+	if !ok {
+		s.statusText.Set("Nothing to " + name + ".")
+		return
 	}
-	if s.session.DeleteLesson(v.Selection.Lesson) {
-		s.statusText.Set(fmt.Sprintf("Deleted lesson %d.", l.Lesson))
+	if area != editor.AreaBook {
+		s.activeTab.Set(string(area))
 	}
-	return nil
+	s.statusText.Set(done)
+	s.landFocusedText()
+}
+
+func (s *studio) landFocusedText() {
+	if s.view == nil {
+		return
+	}
+	ui := s.view.UI
+	ui.Post(func() {
+		id := ui.Focused()
+		ui.Blur()
+		if id != "" {
+			ui.FocusWidget(id)
+		}
+	})
 }

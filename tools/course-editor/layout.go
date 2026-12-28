@@ -4,6 +4,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
 
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
+	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
 func (s *studio) buildUI() fluidui.Element {
@@ -12,6 +13,8 @@ func (s *studio) buildUI() fluidui.Element {
 		fluidui.Button("Open Course").Variant(fluidui.Outline).Do(s.openCourseDialog),
 		fluidui.Button("Open Grammar").Variant(fluidui.Outline).Do(s.openGrammarDialog),
 		fluidui.Button("Save (Ctrl+S)").Variant(fluidui.Default).Do(s.saveAllAction),
+		fluidui.Button("Undo").Variant(fluidui.Outline).BindEnabled(s.canUndo).OnClick(s.undo),
+		fluidui.Button("Redo").Variant(fluidui.Outline).BindEnabled(s.canRedo).OnClick(s.redo),
 		fluidui.Button("New Sample").Variant(fluidui.Ghost).Do(s.resetToSampleAction),
 		fluidui.Button("").BindText(s.themeLabel).Variant(fluidui.Ghost).OnClick(s.toggleTheme),
 		fluidui.FlexColumn(
@@ -38,27 +41,27 @@ func (s *studio) buildUI() fluidui.Element {
 		fluidui.FlexRow(
 			fluidui.Text("Lessons").Weight(600).FontSize(13).NoShrink().Grow(1),
 			fluidui.Button("+ Add").Variant(fluidui.Secondary).OnClick(s.session.AddLesson),
-			fluidui.Button("Del").Variant(fluidui.Destructive).Do(s.deleteLesson),
+			fluidui.Button("Del").Variant(fluidui.Destructive).OnClick(s.deleteLesson),
 		).Gap(6).Align(fluidui.AlignCenter).Fluid(),
 		fluidui.List(s.lessonRows, renderCompactRow).Key(rowKey).Select(s.lessonSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(300)).NoShrink().MinHeight(fluidui.Px(0)).Gap(8).Padding(12)
 
 	tabBar := fluidui.Tabs().
 		BindValue(s.activeTab).
-		Tab("forms", "課程 / Forms").
-		Tab("words", "單字 (Words)").
-		Tab("examples", "例句 / 語序").
-		Tab("dialogue", "會話 (Dialogue)").
-		Tab("grammar", "文法 (Grammar)").
+		Tab(string(editor.AreaLesson), "課程 / Forms").
+		Tab(string(editor.AreaWords), "單字 (Words)").
+		Tab(string(editor.AreaExamples), "例句 / 語序").
+		Tab(string(editor.AreaDialogue), "會話 (Dialogue)").
+		Tab(string(editor.AreaGrammar), "文法 (Grammar)").
 		Tab("ime", "IME 測試 / 總覽").
 		Gap(0).NoShrink().Fluid()
 
 	pages := fluidui.Pages(s.activeTab).
-		Page("forms", s.buildFormsTab()).
-		Page("words", s.buildWordsTab()).
-		Page("examples", s.buildExamplesTab()).
-		Page("dialogue", s.buildDialogueTab()).
-		Page("grammar", s.buildGrammarTab()).
+		Page(string(editor.AreaLesson), s.buildFormsTab()).
+		Page(string(editor.AreaWords), s.buildWordsTab()).
+		Page(string(editor.AreaExamples), s.buildExamplesTab()).
+		Page(string(editor.AreaDialogue), s.buildDialogueTab()).
+		Page(string(editor.AreaGrammar), s.buildGrammarTab()).
 		Page("ime", s.buildIMEReportTab()).
 		Grow(1).MinWidth(fluidui.Px(0)).MinHeight(fluidui.Px(0)).Fluid()
 

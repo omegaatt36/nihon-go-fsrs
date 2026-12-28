@@ -17,7 +17,7 @@ func TestViewStaysAsItWasRead(t *testing.T) {
 	s := newTestSession()
 	before := s.View()
 	s.EditWord("zh", setZH("edited"))
-	s.DeleteLesson(0)
+	s.DeleteLesson()
 	if before.Word().Meaning != "車站" || before.Dirty() || len(before.Grammar.Points) != 1 {
 		t.Fatalf("an old view changed: %+v", before.Word())
 	}

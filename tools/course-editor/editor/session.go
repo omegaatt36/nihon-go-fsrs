@@ -7,7 +7,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 )
 
-const numberKey = "lesson:number"
+var numberKey = editKey{AreaLesson, "number"}
 
 type Selection struct {
 	Lesson  int
@@ -31,6 +31,7 @@ type Session struct {
 	vocab    *VocabCatalog
 	opened   int
 	carried  []int
+	history  history
 	view     *View
 	nextID   int
 	watchers map[int]func()
@@ -91,6 +92,8 @@ func (s *Session) View() *View {
 			Folder:    folder,
 			Vocab:     s.vocab,
 			Opened:    s.opened,
+			CanUndo:   len(s.history.undo) > 0,
+			CanRedo:   len(s.history.redo) > 0,
 		}
 	}
 	return s.view
@@ -101,7 +104,8 @@ func (s *Session) open(ws *Workspace) {
 	s.opened++
 	s.sel = Selection{Point: -1}
 	s.selectLesson(0)
-	s.carried = nil
+	s.forgetHistory()
+	s.markSaved()
 }
 
 func (s *Session) Open(ws *Workspace, active string) {
@@ -115,7 +119,9 @@ func (s *Session) Open(ws *Workspace, active string) {
 func (s *Session) OpenKeepingGrammar(ws *Workspace, active string) {
 	s.change(func() bool {
 		ws.KeepGrammar(s.ws)
+		saved := s.history.saved.grammar
 		s.open(ws)
+		s.history.saved.grammar = saved
 		s.folder.Active = active
 		return true
 	})
@@ -136,7 +142,8 @@ func (s *Session) OpenGrammar(path string) error {
 	}
 	s.change(func() bool {
 		s.ws.KeepGrammar(next)
-		s.carried = nil
+		s.forgetHistory()
+		s.history.saved.grammar = new(s.contents().grammar)
 		s.sel.Point = s.firstPoint()
 		return true
 	})
@@ -146,6 +153,8 @@ func (s *Session) OpenGrammar(path string) error {
 func (s *Session) CourseSaved(saved *Workspace) {
 	s.change(func() bool {
 		s.ws.CourseSaved(saved)
+		s.history.saved.book = &saved.Book
+		s.history.typing = editKey{}
 		return true
 	})
 }
@@ -153,6 +162,8 @@ func (s *Session) CourseSaved(saved *Workspace) {
 func (s *Session) GrammarSaved(saved *Workspace) {
 	s.change(func() bool {
 		s.ws.GrammarSaved(saved)
+		s.history.saved.grammar = &saved.Grammar
+		s.history.typing = editKey{}
 		return true
 	})
 }
@@ -178,19 +189,10 @@ func (s *Session) RescanFolder() error {
 	return nil
 }
 
-func (s *Session) edit(key string, fn func() bool) {
-	s.change(func() bool {
-		if key != numberKey {
-			s.carried = nil
-		}
-		return fn()
-	})
-}
-
 func (s *Session) choose(target *int, idx int) {
 	s.change(func() bool {
 		*target = idx
-		s.carried = nil
+		s.stopTyping()
 		return true
 	})
 }
@@ -206,7 +208,7 @@ func (s *Session) SelectLesson(idx int) {
 			return false
 		}
 		s.selectLesson(idx)
-		s.carried = nil
+		s.stopTyping()
 		return true
 	})
 }
@@ -225,7 +227,7 @@ func (s *Session) firstPoint() int {
 }
 
 func (s *Session) EditBook(field string, fn func(*course.File)) {
-	s.edit("book:"+field, func() bool {
+	s.edit(editKey{AreaBook, field}, func() bool {
 		fn(&s.ws.Book)
 		s.ws.DirtyCourse = true
 		return true
@@ -233,7 +235,7 @@ func (s *Session) EditBook(field string, fn func(*course.File)) {
 }
 
 func (s *Session) EditGrammarBook(title string) {
-	s.edit("grammar book", func() bool {
+	s.edit(editKey{AreaGrammar, "book"}, func() bool {
 		s.ws.Grammar.Book = title
 		s.ws.DirtyGrammar = true
 		return true
@@ -241,34 +243,34 @@ func (s *Session) EditGrammarBook(title string) {
 }
 
 func (s *Session) EditLesson(field string, fn func(*course.FileLesson)) {
-	s.edit("lesson:"+field, func() bool {
+	s.edit(editKey{AreaLesson, field}, func() bool {
 		return editItem(s.ws.Book.Lessons, s.sel.Lesson, &s.ws.DirtyCourse, fn)
 	})
 }
 
 func (s *Session) EditWord(field string, fn func(*course.FileWord)) {
-	s.edit("word:"+field, func() bool {
+	s.edit(editKey{AreaWords, field}, func() bool {
 		l := item(s.ws.Book.Lessons, s.sel.Lesson)
 		return l != nil && editItem(l.Words, s.sel.Word, &s.ws.DirtyCourse, fn)
 	})
 }
 
 func (s *Session) EditExample(field string, fn func(*course.FileExample)) {
-	s.edit("example:"+field, func() bool {
+	s.edit(editKey{AreaExamples, field}, func() bool {
 		l := item(s.ws.Book.Lessons, s.sel.Lesson)
 		return l != nil && editItem(l.Examples, s.sel.Example, &s.ws.DirtyCourse, fn)
 	})
 }
 
 func (s *Session) EditLine(field string, fn func(*course.FileLine)) {
-	s.edit("line:"+field, func() bool {
+	s.edit(editKey{AreaDialogue, field}, func() bool {
 		l := item(s.ws.Book.Lessons, s.sel.Lesson)
 		return l != nil && editItem(l.Dialogue, s.sel.Line, &s.ws.DirtyCourse, fn)
 	})
 }
 
 func (s *Session) EditPoint(field string, fn func(*course.GrammarPointDef)) {
-	s.edit("point:"+field, func() bool {
+	s.edit(editKey{AreaGrammar, field}, func() bool {
 		return editItem(s.ws.Grammar.Points, s.sel.Point, &s.ws.DirtyGrammar, fn)
 	})
 }
@@ -306,30 +308,30 @@ func (s *Session) RenumberLesson(number int) (err error) {
 }
 
 func (s *Session) AddLesson() {
-	s.edit("", func() bool {
+	s.edit(editKey{area: AreaBook}, func() bool {
 		s.selectLesson(s.ws.AddLesson())
 		return true
 	})
 }
 
-func (s *Session) DeleteLesson(idx int) (deleted bool) {
-	s.edit("", func() bool {
-		if deleted = idx == s.sel.Lesson && s.ws.DeleteLesson(idx); deleted {
-			s.selectLesson(idx)
+func (s *Session) DeleteLesson() (deleted bool) {
+	s.edit(editKey{area: AreaBook}, func() bool {
+		if deleted = s.ws.DeleteLesson(s.sel.Lesson); deleted {
+			s.selectLesson(s.sel.Lesson)
 		}
 		return deleted
 	})
 	return deleted
 }
 
-func (s *Session) AddWord() { s.add(&s.sel.Word, (*Workspace).AddWord) }
+func (s *Session) AddWord() { s.add(AreaWords, &s.sel.Word, (*Workspace).AddWord) }
 
-func (s *Session) AddExample() { s.add(&s.sel.Example, (*Workspace).AddExample) }
+func (s *Session) AddExample() { s.add(AreaExamples, &s.sel.Example, (*Workspace).AddExample) }
 
-func (s *Session) AddLine() { s.add(&s.sel.Line, (*Workspace).AddDialogueLine) }
+func (s *Session) AddLine() { s.add(AreaDialogue, &s.sel.Line, (*Workspace).AddDialogueLine) }
 
-func (s *Session) add(selected *int, add func(ws *Workspace, lesson int) int) {
-	s.edit("", func() bool {
+func (s *Session) add(area Area, selected *int, add func(ws *Workspace, lesson int) int) {
+	s.edit(editKey{area: area}, func() bool {
 		idx := add(s.ws, s.sel.Lesson)
 		if idx >= 0 {
 			*selected = idx
@@ -339,19 +341,19 @@ func (s *Session) add(selected *int, add func(ws *Workspace, lesson int) int) {
 }
 
 func (s *Session) DeleteWord() {
-	s.remove(&s.sel.Word, (*Workspace).DeleteWord, func(l *course.FileLesson) int { return len(l.Words) })
+	s.remove(AreaWords, &s.sel.Word, (*Workspace).DeleteWord, func(l *course.FileLesson) int { return len(l.Words) })
 }
 
 func (s *Session) DeleteExample() {
-	s.remove(&s.sel.Example, (*Workspace).DeleteExample, func(l *course.FileLesson) int { return len(l.Examples) })
+	s.remove(AreaExamples, &s.sel.Example, (*Workspace).DeleteExample, func(l *course.FileLesson) int { return len(l.Examples) })
 }
 
 func (s *Session) DeleteLine() {
-	s.remove(&s.sel.Line, (*Workspace).DeleteDialogueLine, func(l *course.FileLesson) int { return len(l.Dialogue) })
+	s.remove(AreaDialogue, &s.sel.Line, (*Workspace).DeleteDialogueLine, func(l *course.FileLesson) int { return len(l.Dialogue) })
 }
 
-func (s *Session) remove(selected *int, remove func(ws *Workspace, lesson, idx int) bool, left func(*course.FileLesson) int) {
-	s.edit("", func() bool {
+func (s *Session) remove(area Area, selected *int, remove func(ws *Workspace, lesson, idx int) bool, left func(*course.FileLesson) int) {
+	s.edit(editKey{area: area}, func() bool {
 		if !remove(s.ws, s.sel.Lesson, *selected) {
 			return false
 		}
@@ -361,14 +363,14 @@ func (s *Session) remove(selected *int, remove func(ws *Workspace, lesson, idx i
 }
 
 func (s *Session) MoveLine(delta int) {
-	s.edit("", func() (ok bool) {
+	s.edit(editKey{area: AreaDialogue}, func() (ok bool) {
 		s.sel.Line, ok = s.ws.MoveDialogueLine(s.sel.Lesson, s.sel.Line, delta)
 		return ok
 	})
 }
 
 func (s *Session) AddPoint() {
-	s.edit("", func() bool {
+	s.edit(editKey{area: AreaGrammar}, func() bool {
 		l := item(s.ws.Book.Lessons, s.sel.Lesson)
 		if l != nil {
 			s.sel.Point = s.ws.AddGrammarPoint(l.Lesson)
@@ -378,7 +380,7 @@ func (s *Session) AddPoint() {
 }
 
 func (s *Session) DeletePoint() {
-	s.edit("", func() bool {
+	s.edit(editKey{area: AreaGrammar}, func() bool {
 		ok := s.ws.DeleteGrammarPoint(s.sel.Point)
 		if ok {
 			s.sel.Point = s.firstPoint()
@@ -388,16 +390,16 @@ func (s *Session) DeletePoint() {
 }
 
 func (s *Session) MovePointHere() {
-	s.edit("", func() bool {
+	s.edit(editKey{area: AreaGrammar}, func() bool {
 		l := item(s.ws.Book.Lessons, s.sel.Lesson)
 		return l != nil && s.ws.MoveGrammarPoint(s.sel.Point, l.Lesson)
 	})
 }
 
 func (s *Session) ToggleVerbForm(form string) {
-	s.edit("", func() bool { return s.ws.ToggleVerbForm(s.sel.Lesson, form) })
+	s.edit(editKey{area: AreaLesson}, func() bool { return s.ws.ToggleVerbForm(s.sel.Lesson, form) })
 }
 
 func (s *Session) ToggleAdjForm(form string) {
-	s.edit("", func() bool { return s.ws.ToggleAdjForm(s.sel.Lesson, form) })
+	s.edit(editKey{area: AreaLesson}, func() bool { return s.ws.ToggleAdjForm(s.sel.Lesson, form) })
 }
