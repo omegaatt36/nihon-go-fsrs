@@ -15,7 +15,7 @@ func TestTTSClientSynthesize(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/audio_query":
-			if r.Method != http.MethodPost || r.URL.Query().Get("speaker") != "10005" || r.URL.Query().Get("text") != "えき" {
+			if r.Method != http.MethodPost || r.URL.Query().Get("speaker") != "0" || r.URL.Query().Get("text") != "えき" {
 				http.Error(w, "bad query", http.StatusBadRequest)
 				return
 			}
@@ -37,7 +37,7 @@ func TestTTSClientSynthesize(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := &TTSClient{Endpoint: srv.URL, Speaker: DefaultVoicevoxSpeaker}
+	client := &TTSClient{Endpoint: srv.URL, Speaker: 0}
 	got, err := client.Synthesize(context.Background(), " えき ")
 	if err != nil {
 		t.Fatalf("Synthesize: %v", err)
