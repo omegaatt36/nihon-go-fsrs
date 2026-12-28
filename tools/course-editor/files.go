@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
@@ -42,11 +44,9 @@ func (s *studio) syncFolderOptions() {
 	for _, slot := range slots {
 		opts = append(opts, fluidui.SelectOption{Value: slot.Key, Label: slot.Label})
 	}
-	s.setLoading(true)
 	s.hasFolderBooks.Set(len(opts) > 0)
 	s.bookOptions.Set(opts)
 	s.selectedBook.Set(activeKey)
-	s.setLoading(false)
 }
 
 func (s *studio) refreshFileStatus() {
@@ -212,6 +212,7 @@ func (s *studio) saveAllAction() error {
 		s.statusText.Set("No unsaved changes.")
 		return nil
 	}
+	defer s.rescanFolder()
 
 	var saved []string
 	var savedCoursePath string
@@ -244,10 +245,31 @@ func (s *studio) saveAllAction() error {
 		}
 		saved = append(saved, name)
 	}
-	if len(saved) > 0 {
-		s.statusText.Set("Saved " + strings.Join(saved, " & "))
-	}
+	s.statusText.Set("Saved " + strings.Join(saved, " & "))
 	return nil
+}
+
+func (s *studio) rescanFolder() {
+	s.mu.Lock()
+	dir, coursePath, grammarPath := s.folderDir, s.ws.CoursePath, s.ws.GrammarPath
+	s.mu.Unlock()
+	if dir == "" {
+		return
+	}
+	slots, err := editor.ScanCourseDir(dir)
+	if len(slots) == 0 {
+		s.statusText.Set("Scan folder failed: " + err.Error())
+		return
+	}
+	editor.RememberGrammar(slots, coursePath, grammarPath)
+	s.mu.Lock()
+	s.folderBooks = slots
+	s.activeBookKey = coursePath
+	if slot, ok := editor.FindSlot(slots, coursePath); ok {
+		s.activeBookKey = slot.Key
+	}
+	s.mu.Unlock()
+	s.syncFolderOptions()
 }
 
 func (s *studio) saveCourseFile(ws *editor.Workspace) (string, bool, error) {
@@ -278,9 +300,15 @@ func (s *studio) saveCourseFile(ws *editor.Workspace) (string, bool, error) {
 func (s *studio) saveGrammarFile(ws *editor.Workspace, savedCoursePath string) (string, bool, error) {
 	path := ws.GrammarPath
 	if path == "" {
+		s.mu.Lock()
+		dir, name := editor.SuggestGrammarFile(s.folderDir, cmp.Or(savedCoursePath, ws.CoursePath))
+		s.mu.Unlock()
 		dlg := s.app.Dialog.SaveFile().
-			SetFilename("grammar.json").
+			SetFilename(name).
 			AddFilter("JSON (*.json)", "*.json")
+		if dir != "" {
+			dlg.SetDirectory(dir)
+		}
 		if s.win != nil {
 			dlg.AttachToWindow(s.win)
 		}
@@ -306,9 +334,6 @@ func (s *studio) openCourseDialog() error {
 		return nil
 	}
 	defer s.fileMu.Unlock()
-	if !s.confirmDiscardIfDirty(true, false) {
-		return nil
-	}
 	dlg := s.app.Dialog.OpenFile().
 		SetTitle("Open Course File").
 		AddFilter("Course files (*.json;*.csv;*.tsv)", "*.json;*.csv;*.tsv")
@@ -323,19 +348,47 @@ func (s *studio) openCourseDialog() error {
 	if path == "" {
 		return nil
 	}
-	book, err := editor.LoadCourseFile(path)
+	s.openCourse(path)
+	return nil
+}
+
+func (s *studio) openCourse(path string) {
+	in, err := editor.LoadCourseFile(path)
 	if err != nil {
 		s.statusText.Set("Parse course failed: " + err.Error())
-		return nil
+		return
 	}
 	s.mu.Lock()
-	s.ws.SetCourse(path, book)
+	slot, inFolder := editor.FindSlot(s.folderBooks, path)
+	keepGrammar := s.ws.GrammarBelongsTo(in.Book)
+	s.mu.Unlock()
+
+	next := &editor.Workspace{Grammar: course.GrammarBookFile{Book: in.Book}}
+	next.SetCourse(path, in)
+	if !keepGrammar && slot.GrammarPath != "" {
+		if next.Grammar, err = editor.LoadGrammarFile(slot.GrammarPath); err != nil {
+			s.statusText.Set("Open paired grammar failed: " + err.Error())
+			return
+		}
+		next.GrammarPath = slot.GrammarPath
+	}
+	if !s.confirmDiscardIfDirty(true, !keepGrammar) {
+		return
+	}
+	s.mu.Lock()
+	if keepGrammar {
+		next.KeepGrammar(s.ws)
+	}
+	s.ws = next
 	s.activeBookKey = path
+	if inFolder {
+		s.activeBookKey = slot.Key
+	}
 	s.activeLessonIdx = 0
 	s.mu.Unlock()
+	s.syncFolderOptions()
 	s.syncAllFromWorkspace()
 	s.statusText.Set("Opened course: " + path)
-	return nil
 }
 
 func (s *studio) openGrammarDialog() error {

@@ -49,9 +49,14 @@ data pack loader would reject the file, so finish a new grammar point before
 saving. Edits made during a save stay marked
 as unsaved. Finish saving before opening or switching books.
 
+A grammar file belongs to the book it names; a file name only pairs a course with
+a grammar file no other book names. The folder is scanned again after each save.
+Opening another course opens its own grammar with it.
+
 Folder mode lists readable books even when another file fails. The folder
-check exits nonzero for unreadable or malformed inputs and validates grammar
-keys across all grammar files, including unpaired files.
+check exits nonzero for unreadable or malformed inputs and for a second grammar
+file of one book, which the editor would not open. It validates grammar keys
+across all grammar files, including unpaired files.
 
 Run the same checks as CI from this module without installing a desktop stack:
 
