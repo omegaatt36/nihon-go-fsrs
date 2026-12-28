@@ -36,16 +36,12 @@ func (c *TTSClient) Synthesize(ctx context.Context, text string) ([]byte, error)
 	if endpoint == "" {
 		endpoint = DefaultVoicevoxEndpoint
 	}
-	speaker := c.Speaker
-	if speaker == 0 {
-		speaker = DefaultVoicevoxSpeaker
-	}
 	client := c.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
 
-	spk := strconv.Itoa(speaker)
+	spk := strconv.Itoa(c.Speaker)
 	queryURL := endpoint + "/audio_query?speaker=" + url.QueryEscape(spk) + "&text=" + url.QueryEscape(text)
 	queryReq, err := http.NewRequestWithContext(ctx, http.MethodPost, queryURL, nil)
 	if err != nil {
