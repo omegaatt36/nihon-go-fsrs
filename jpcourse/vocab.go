@@ -157,7 +157,7 @@ func foldKana(s string) string {
 
 func kanaOnly(s string) bool {
 	for _, r := range s {
-		if r != 'ー' && !unicode.In(r, unicode.Hiragana, unicode.Katakana) {
+		if !isKanaRune(r) {
 			return false
 		}
 	}
