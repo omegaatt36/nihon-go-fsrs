@@ -27,13 +27,13 @@ var orderParticles = []string{"から", "まで", "より", "では", "には", 
 
 var orderCopulas = []string{"ではありません", "じゃありません", "でしょう", "でした", "です", "じゃ"}
 
-var orderKanaWords = []string{
+var orderKanaWords = wordSet(
 	"これ", "それ", "あれ", "どれ", "ここ", "そこ", "あそこ", "どこ", "こちら", "そちら", "あちら", "どちら",
 	"この", "その", "あの", "どの", "わたし", "あなた", "だれ", "なに", "なん", "いつ", "いくら", "いくつ",
 	"どう", "どうして", "どうぞ", "どのくらい", "ちょっと", "とても", "あまり", "よく", "いつも", "まだ", "もう",
 	"そして", "それから", "でも", "みんな", "ぜんぶ", "いっしょに", "たくさん", "すこし", "ときどき", "ずっと", "はい", "いいえ",
 	"たまご", "たばこ", "はし", "はさみ", "みかん", "りんご", "かばん", "にんじん", "きれい", "いろいろ",
-}
+)
 
 var orderSuffixes = []string{"さん", "ちゃん", "くん", "さま", "たち"}
 
@@ -98,16 +98,6 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 	}
 	if strings.ContainsAny(body, "。？！?!（）()「」『』… \n") {
 		return nil, false, "contains disallowed punctuation, brackets, quotes, ellipsis, space, or newline"
-	}
-	dict := map[string]bool{}
-	for _, w := range orderKanaWords {
-		dict[w] = true
-	}
-	for w := range orderLoneWords {
-		dict[w] = true
-	}
-	for w := range words {
-		dict[w] = true
 	}
 
 	const (
@@ -193,7 +183,7 @@ func InspectOrderChunks(ja string, words map[string]bool) (chunks []string, ok b
 			continue
 		}
 		if state != prefix && (state != tail || !unicode.Is(unicode.Hiragana, r)) {
-			if w := longestWord(rest, dict); w != "" {
+			if w := longestWord(rest, orderKanaWords, orderLoneWords, words); w != "" {
 				if fresh {
 					flush()
 				}
@@ -298,14 +288,28 @@ func prefixIn(s string, list []string) string {
 	return ""
 }
 
-func longestWord(s string, words map[string]bool) string {
+func longestWord(s string, dicts ...map[string]bool) string {
 	best := ""
-	for w := range words {
-		if len(w) > len(best) && strings.HasPrefix(s, w) {
-			best = w
+	for end := range len(s) + 1 {
+		if end < len(s) && !utf8.RuneStart(s[end]) {
+			continue
+		}
+		for _, dict := range dicts {
+			if _, ok := dict[s[:end]]; ok {
+				best = s[:end]
+				break
+			}
 		}
 	}
 	return best
+}
+
+func wordSet(words ...string) map[string]bool {
+	set := make(map[string]bool, len(words))
+	for _, w := range words {
+		set[w] = true
+	}
+	return set
 }
 
 func CourseOrders(c course.Course, through int, only bool, extraWords ...map[string]bool) []CourseOrder {
