@@ -20,9 +20,9 @@ const (
 	AreaGrammar  Area = "grammar"
 )
 
-type editKey struct {
-	area  Area
-	field string
+type Change struct {
+	Area  Area
+	Field string
 }
 
 type contents struct {
@@ -32,7 +32,7 @@ type contents struct {
 
 type step struct {
 	contents
-	area   Area
+	change Change
 	before Selection
 	after  Selection
 }
@@ -40,7 +40,7 @@ type step struct {
 type history struct {
 	undo   []step
 	redo   []step
-	typing editKey
+	typing Change
 	saved  struct {
 		book    *course.File
 		grammar *course.GrammarBookFile
@@ -69,19 +69,19 @@ func (s *Session) forgetHistory() {
 }
 
 func (s *Session) stopTyping() {
-	s.history.typing, s.carried = editKey{}, nil
+	s.history.typing, s.carried = Change{}, nil
 }
 
-func (s *Session) edit(key editKey, fn func() bool) {
+func (s *Session) edit(key Change, fn func() bool) {
 	s.change(func() bool {
 		if key != numberKey {
 			s.carried = nil
 		}
 		h := &s.history
-		goesOn := key.field != "" && key == h.typing
+		goesOn := key.Field != "" && key == h.typing
 		var last step
 		if !goesOn {
-			last = step{contents: s.contents(), area: key.area, before: s.sel}
+			last = step{contents: s.contents(), change: key, before: s.sel}
 		}
 		if !fn() {
 			return false
@@ -95,22 +95,22 @@ func (s *Session) edit(key editKey, fn func() bool) {
 		h.undo[n].after = s.sel
 		if goesOn && reflect.DeepEqual(h.undo[n].contents, contents{s.ws.Book, s.ws.Grammar}) {
 			h.undo = h.undo[:n]
-			h.typing = editKey{}
+			h.typing = Change{}
 			s.compareWithSaved()
 		}
 		return true
 	})
 }
 
-func (s *Session) Undo() (Area, bool) {
+func (s *Session) Undo() (Change, bool) {
 	return s.travel(&s.history.undo, &s.history.redo, func(st step) Selection { return st.before })
 }
 
-func (s *Session) Redo() (Area, bool) {
+func (s *Session) Redo() (Change, bool) {
 	return s.travel(&s.history.redo, &s.history.undo, func(st step) Selection { return st.after })
 }
 
-func (s *Session) travel(from, to *[]step, sel func(step) Selection) (area Area, ok bool) {
+func (s *Session) travel(from, to *[]step, sel func(step) Selection) (change Change, ok bool) {
 	s.change(func() bool {
 		n := len(*from) - 1
 		if n < 0 {
@@ -118,14 +118,14 @@ func (s *Session) travel(from, to *[]step, sel func(step) Selection) (area Area,
 		}
 		target := (*from)[n]
 		*from = (*from)[:n]
-		*to = append(*to, step{contents: s.contents(), area: target.area, before: target.before, after: target.after})
+		*to = append(*to, step{contents: s.contents(), change: target.change, before: target.before, after: target.after})
 		s.ws.Book, s.ws.Grammar, s.sel = target.book, target.grammar, sel(target)
 		s.stopTyping()
 		s.compareWithSaved()
-		area, ok = target.area, true
+		change, ok = target.change, true
 		return true
 	})
-	return area, ok
+	return change, ok
 }
 
 func (s *Session) compareWithSaved() {

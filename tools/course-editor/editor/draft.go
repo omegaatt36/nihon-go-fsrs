@@ -110,7 +110,7 @@ func (d *DraftStore) Drop(name string) error {
 }
 
 func (s *Session) Restore(d *Draft) (restored bool) {
-	s.edit(editKey{area: AreaBook}, func() bool {
+	s.edit(Change{Area: AreaBook}, func() bool {
 		if d.Course != nil {
 			s.ws.Book, s.ws.DirtyCourse, s.ws.courseOnDisk = d.Course.Book, true, digestOf(d.Course.OnDisk)
 		}

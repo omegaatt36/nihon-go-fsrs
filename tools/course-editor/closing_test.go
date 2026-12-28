@@ -25,7 +25,7 @@ func TestCloseWithoutChangesAsksNothing(t *testing.T) {
 
 func TestCloseWithChangesWaitsForTheAnswer(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	s.wordZH.Set("edited")
+	s.words.cell(0, 2).Set("edited")
 
 	asked := make(chan string)
 	answer := make(chan string)
