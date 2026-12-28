@@ -97,6 +97,9 @@ files and out of this repository.
 - `options` are the answers a blank chooses among, the right one included.
 - `alike` groups forms a translation cannot tell apart; one is never used as a
   wrong option for another in the same group.
+- A field with any other name is an error, and the server does not start with such
+  a file. The [course editor](../tools/course-editor/README.md) checks the same
+  rules without a server.
 
 ## Audio folder
 

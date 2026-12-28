@@ -252,9 +252,6 @@ func readGrammarFile(path string) (course.GrammarBookFile, digest, error) {
 	if err != nil {
 		return course.GrammarBookFile{}, digest{}, err
 	}
-	if bytes.HasPrefix(data, []byte("\ufeff")) {
-		return course.GrammarBookFile{}, digest{}, fmt.Errorf("grammar JSON must be UTF-8 without a BOM")
-	}
 	g, err := course.ParseGrammarFile(bytes.NewReader(data))
 	return g, sha256.Sum256(data), err
 }

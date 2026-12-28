@@ -155,6 +155,20 @@ func TestLoadErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("unknown grammar field", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "grammar"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		raw := `{"book":"Notes","points":[{"key":"k","lesson":1,"blanks":["(は)"],"options":["は","が"],"alikes":[["は","が"]]}]}`
+		if err := os.WriteFile(filepath.Join(dir, "grammar", "notes.json"), []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := datapack.Load(dir); err == nil || !strings.Contains(err.Error(), "notes.json") || !strings.Contains(err.Error(), "alikes") {
+			t.Fatalf("Load = %v, want the file and the misspelled field", err)
+		}
+	})
+
 	t.Run("invalid grammar regex", func(t *testing.T) {
 		dir := t.TempDir()
 		book := course.GrammarBookFile{

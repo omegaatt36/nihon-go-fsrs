@@ -1,6 +1,7 @@
 package datapack
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -228,8 +229,8 @@ func loadGrammarDir(dir string) (*course.GrammarCatalog, []string, error) {
 		if err != nil {
 			return nil, nil, fmt.Errorf("datapack: read %s: %w", p, err)
 		}
-		var book course.GrammarBookFile
-		if err := json.Unmarshal(raw, &book); err != nil {
+		book, err := course.ParseGrammarFile(bytes.NewReader(raw))
+		if err != nil {
 			return nil, nil, fmt.Errorf("datapack: parse %s: %w", p, err)
 		}
 		files = append(files, book)
