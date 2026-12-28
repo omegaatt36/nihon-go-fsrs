@@ -17,6 +17,8 @@
 
 一個檔案放一本書。app 用 `book` 書名辨認是哪一本，所以同一本書的各個檔案要用相同的書名。JSON 會嚴格檢查，出現不認得的欄位就會回報錯誤。JSON 的結構寫在 [`schema/course.schema.json`](../schema/course.schema.json)（JSON Schema 2020-12）。
 
+不一定要手寫 JSON。你可以用[試算表匯出的檔案](#csv-或-tsv)，也可以試試還在實驗階段的[課程編輯器](../../tools/course-editor/README.md)。它是桌面程式，用來編寫課本和文法檔，會指出有問題的地方，也會顯示 app 會怎麼考每個單字。目前沒有可以下載的版本，要照它的 README，在這個 repo 裡用 Go 執行。
+
 ### 單獨一課
 
 ```json
