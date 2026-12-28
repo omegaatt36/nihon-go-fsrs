@@ -17,6 +17,10 @@ or a lighter one in dark mode when the usual accent falls short. The six
 `--band-*` colors run from red to blue, so neighboring stages differ in hue
 for color-blind readers too.
 
+The [course editor](../tools/course-editor/README.md) takes its colors from the same
+file. After changing one, run `go generate` in `tools/course-editor`; a test there
+fails until you do.
+
 | Purpose | CSS |
 | --- | --- |
 | Page, card and inset backgrounds | `--bg`, `--surface`, `--surface-2` |
