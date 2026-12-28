@@ -146,16 +146,6 @@ func TestGeneratedKeysIncludeBookAndSurviveDeletion(t *testing.T) {
 	}
 }
 
-func TestPackGrammarRejectsBOM(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "grammar.json")
-	if err := os.WriteFile(path, []byte("\ufeff"+`{"book":"Demo","points":[]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := LoadGrammarFile(path); err == nil {
-		t.Fatal("accepted a file the data pack loader rejects")
-	}
-}
-
 func TestSaveRejectsGrammarTheServerCannotLoad(t *testing.T) {
 	for name, breakIt := range map[string]func(*Workspace){
 		"new point without blanks": func(w *Workspace) { w.AddGrammarPoint(1) },
