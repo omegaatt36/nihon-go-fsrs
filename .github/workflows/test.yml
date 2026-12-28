@@ -33,11 +33,12 @@ jobs:
           go-version: ${{ steps.goversion.outputs.version }}
           check-latest: true
 
+      # Wails' Go-only backend compiles the window code without GTK or WebKitGTK.
       - name: Check course editor without desktop dependencies
         working-directory: tools/course-editor
         run: |
-          go vet ./editor/...
-          go test -race -count=1 ./editor/...
+          go vet -tags purego ./...
+          go test -race -tags purego -count=1 ./...
 
       - name: Verify generated SQLite queries
         run: |
