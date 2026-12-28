@@ -269,51 +269,40 @@ func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCata
 			pr.Issues = append(pr.Issues, err.Error())
 			addDiag(SeverityError, def.Lesson, "grammar", "%s", err.Error())
 		} else if exists {
-			seenJA := map[string]bool{}
-			frames := map[string]bool{}
+			examples := make([]course.Example, len(book.Lessons[lessonIdx].Examples))
+			for i, ex := range book.Lessons[lessonIdx].Examples {
+				examples[i] = course.Example(ex)
+			}
 			matched := 0
-			for _, ex := range book.Lessons[lessonIdx].Examples {
-				ja := strings.TrimSpace(ex.Target)
-				zh := strings.TrimSpace(ex.Meaning)
-				if ja == "" || zh == "" || seenJA[ja] {
-					continue
-				}
-				before, blank, after, ok := p.Blank(ja)
-				if !ok {
-					continue
-				}
-				seenJA[ja] = true
-				frame := before + "\x00" + after + "\x00" + zh
-				repeat := frames[frame]
-				frames[frame] = true
-				inOptions := slices.Contains(p.Options, blank)
-				distractors := p.Distractors(blank)
+			for _, m := range p.BlankExamples(examples) {
+				inOptions := slices.Contains(p.Options, m.Blank)
+				distractors := p.Distractors(m.Blank)
 				enough := len(distractors) >= minDistractors
 				pr.Matches = append(pr.Matches, GrammarMatchPreview{
-					JA:                ja,
-					ZH:                zh,
-					Before:            before,
-					Blank:             blank,
-					After:             after,
-					Repeat:            repeat,
+					JA:                m.Target,
+					ZH:                m.Meaning,
+					Before:            m.Before,
+					Blank:             m.Blank,
+					After:             m.After,
+					Repeat:            m.Repeat,
 					InOptions:         inOptions,
 					Distractors:       distractors,
 					EnoughDistractors: enough,
 				})
-				if repeat {
-					msg := fmt.Sprintf("grammar %q: repeat frame on %q", key, ja)
+				if m.Repeat {
+					msg := fmt.Sprintf("grammar %q: repeat frame on %q", key, m.Target)
 					pr.Issues = append(pr.Issues, msg)
 					addDiag(SeverityWarning, def.Lesson, "grammar", "%s", msg)
 					continue
 				}
 				matched++
 				if !inOptions {
-					msg := fmt.Sprintf("grammar %q: blank %q on %q not in options", key, blank, ja)
+					msg := fmt.Sprintf("grammar %q: blank %q on %q not in options", key, m.Blank, m.Target)
 					pr.Issues = append(pr.Issues, msg)
 					addDiag(SeverityError, def.Lesson, "grammar", "%s", msg)
 				}
 				if !enough {
-					msg := fmt.Sprintf("grammar %q: blank %q has %d distractors (need >= %d)", key, blank, len(distractors), minDistractors)
+					msg := fmt.Sprintf("grammar %q: blank %q has %d distractors (need >= %d)", key, m.Blank, len(distractors), minDistractors)
 					pr.Issues = append(pr.Issues, msg)
 					addDiag(SeverityError, def.Lesson, "grammar", "%s", msg)
 				}

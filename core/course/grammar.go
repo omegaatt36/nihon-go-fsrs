@@ -64,6 +64,29 @@ func (p GrammarPoint) Blank(target string) (before, blank, after string, ok bool
 	return "", "", "", false
 }
 
+func (p GrammarPoint) BlankExamples(examples []Example) []GrammarBlank {
+	var out []GrammarBlank
+	seen := map[string]bool{}
+	frames := map[string]bool{}
+	for _, e := range examples {
+		target, meaning := strings.TrimSpace(e.Target), strings.TrimSpace(e.Meaning)
+		if target == "" || meaning == "" || seen[target] {
+			continue
+		}
+		before, blank, after, ok := p.Blank(target)
+		if !ok {
+			continue
+		}
+		seen[target] = true
+		frame := before + "\x00" + after + "\x00" + meaning
+		out = append(out, GrammarBlank{
+			Target: target, Meaning: meaning, Before: before, Blank: blank, After: after, Lesson: p.Lesson, Repeat: frames[frame],
+		})
+		frames[frame] = true
+	}
+	return out
+}
+
 func (p GrammarPoint) BlankPatterns() []string {
 	out := make([]string, len(p.blanks))
 	for i, re := range p.blanks {
@@ -220,23 +243,7 @@ func (gc *GrammarCatalog) CourseGrammar(c Course, through int, only bool) []Cour
 		if p.Lesson > through || (only && p.Lesson != through) {
 			continue
 		}
-		g := CourseGrammar{Point: p, Course: c.ID}
-		seen := map[string]bool{}
-		frames := map[string]bool{}
-		for _, e := range lessons[p.Lesson].Examples {
-			target, meaning := strings.TrimSpace(e.Target), strings.TrimSpace(e.Meaning)
-			if target == "" || meaning == "" || seen[target] {
-				continue
-			}
-			if before, blank, after, ok := p.Blank(target); ok {
-				seen[target] = true
-				frame := before + "\x00" + after + "\x00" + meaning
-				g.Examples = append(g.Examples, GrammarBlank{
-					Target: target, Meaning: meaning, Before: before, Blank: blank, After: after, Lesson: p.Lesson, Repeat: frames[frame],
-				})
-				frames[frame] = true
-			}
-		}
+		g := CourseGrammar{Point: p, Course: c.ID, Examples: p.BlankExamples(lessons[p.Lesson].Examples)}
 		if len(g.Examples) > 0 {
 			out = append(out, g)
 		}
