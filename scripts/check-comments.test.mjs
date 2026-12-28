@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,6 +31,21 @@ test('allows machine directives without counting them toward budget', () => {
     checkSource('scripts/run.sh', '#!/bin/sh\necho "$#"\n'),
     { violations: [], whyCount: 0 },
   );
+});
+
+test('rejects prose dressed up as a directive', () => {
+  const story = 'a long story '.repeat(10).trim();
+  const cases = [
+    ['frontend/src/lib/a.ts', `// @ts-ignore ${story}\nconst x = 1;\n`],
+    ['frontend/src/lib/a.ts', '// @ts-ignoring this for now\nconst x = 1;\n'],
+    ['frontend/src/lib/a.ts', '/// <reference to an old ticket\nconst x = 1;\n'],
+    ['frontend/src/lib/A.svelte', `<!-- svelte-ignore a11y_autofocus -- ${story} -->\n<input autofocus />\n`],
+    ['frontend/src/lib/A.svelte', '<!-- svelte-ignore this page is old -->\n<input />\n'],
+  ];
+  for (const [file, src] of cases) {
+    const res = checkSource(file, src);
+    assert.equal(res.violations.length, 1, `expected one violation for ${JSON.stringify(src)}`);
+  }
 });
 
 test('accepts valid why-comments up to three lines and counts them', () => {
@@ -76,9 +92,28 @@ test('rejects mixed directive and non-directive comment groups', () => {
   assert.ok(res.violations.length > 0);
 });
 
+test('checks every file git would commit and no other', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'comments-check-'));
+  try {
+    execFileSync('git', ['init', '-q', dir]);
+    writeFileSync(join(dir, '.gitignore'), 'tmp\n');
+    for (const folder of ['tools/build', 'tmp', 'internal/app/webapp/frontend']) {
+      mkdirSync(join(dir, folder), { recursive: true });
+      writeFileSync(join(dir, folder, 'a.js'), '// ordinary\n');
+    }
+    assert.deepEqual(
+      checkRepo(dir).violations.map((v) => v.split(':')[0]),
+      ['tools/build/a.js'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('enforces global and per-file why-comment budgets', () => {
   const dir = mkdtempSync(join(tmpdir(), 'comments-check-'));
   try {
+    execFileSync('git', ['init', '-q', dir]);
     mkdirSync(join(dir, 'a'), { recursive: true });
     writeFileSync(
       join(dir, 'a/one.ts'),
