@@ -242,3 +242,34 @@ func TestSaveNoticesOutsideChanges(t *testing.T) {
 		})
 	}
 }
+
+func TestSaveWritesThroughSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target, link := filepath.Join(dir, "real", "book.json"), filepath.Join(dir, "book.json")
+	w := NewTemplateWorkspace()
+	if err := w.WriteCourse(target, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	if err := w.OpenCourse(link); err != nil {
+		t.Fatal(err)
+	}
+	w.Book.Lessons[0].Title = "edited"
+	if err := w.WriteCourse(link, false); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the save replaced the link: %v, %v", info, err)
+	}
+	if in, err := LoadCourseFile(target); err != nil || in.Lessons[0].Title != "edited" {
+		t.Fatalf("link target = %+v, %v", in, err)
+	}
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WriteCourse(link, false); err == nil {
+		t.Fatal("saved through a broken link")
+	}
+}
