@@ -220,6 +220,16 @@ func encodeCourse(path string, book course.File) ([]byte, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".json") {
 		return nil, fmt.Errorf("choose a .json destination")
 	}
+	book.Lessons = slices.Clone(book.Lessons)
+	for i := range book.Lessons {
+		l := &book.Lessons[i]
+		if l.Words == nil {
+			l.Words = []course.FileWord{}
+		}
+		if l.Examples == nil {
+			l.Examples = []course.FileExample{}
+		}
+	}
 	data, err := MarshalJSONPretty(book)
 	if err != nil {
 		return nil, err
