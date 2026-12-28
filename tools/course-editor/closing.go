@@ -19,7 +19,7 @@ func (s *studio) allowClose(proceed func()) bool {
 	}
 	s.closeAsking = true
 	go func() {
-		confirmed := s.confirmDiscardIfDirty(true, true)
+		confirmed := s.leaveBook(true, true)
 		s.closeMu.Lock()
 		s.closeAsking = false
 		s.closeConfirmed = confirmed
@@ -54,19 +54,29 @@ func quitOnSignals(quit func()) {
 type question struct {
 	title   string
 	message string
-	confirm string
+	choices []string
 }
 
-func (s *studio) askInDialog(q question) bool {
-	answer := make(chan bool, 1)
+func (s *studio) askInDialog(q question) string {
+	answer := make(chan string, 1)
 	dlg := s.app.Dialog.Question().SetTitle(q.title).SetMessage(q.message)
 	if s.win != nil {
 		dlg.AttachToWindow(s.win)
 	}
-	dlg.AddButton(q.confirm).OnClick(func() { answer <- true })
-	cancel := dlg.AddButton("Cancel").OnClick(func() { answer <- false })
+	var first *application.Button
+	for _, choice := range q.choices {
+		button := dlg.AddButton(choice).OnClick(func() { answer <- choice })
+		if first == nil {
+			first = button
+		}
+	}
+	cancel := dlg.AddButton("Cancel").OnClick(func() { answer <- "" })
 	dlg.SetCancelButton(cancel)
-	dlg.SetDefaultButton(cancel)
+	if len(q.choices) > 0 && q.choices[0] == keepDraft {
+		dlg.SetDefaultButton(first)
+	} else {
+		dlg.SetDefaultButton(cancel)
+	}
 	dlg.Show()
 	return <-answer
 }
