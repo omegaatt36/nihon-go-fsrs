@@ -97,3 +97,25 @@ func TestFieldsNeedSomethingToEdit(t *testing.T) {
 	_ = s.deleteLesson()
 	check("no lesson", nil)
 }
+
+func TestTypingLessonNumberLeavesOtherPointsAlone(t *testing.T) {
+	ws := editor.NewTemplateWorkspace()
+	ws.Book.Lessons[0].Lesson = 3
+	ws.Grammar.Points[0].Lesson = 3
+	ws.AddGrammarPoint(1)
+	s := newTestStudio(ws)
+	points := func() [2]int { return [2]int{ws.Grammar.Points[0].Lesson, ws.Grammar.Points[1].Lesson} }
+
+	s.lessonNumber.Set("1")
+	s.lessonNumber.Set("12")
+	if ws.Book.Lessons[0].Lesson != 12 || points() != [2]int{12, 1} {
+		t.Fatalf("lesson %d, points in %v, want 12 and [12 1]", ws.Book.Lessons[0].Lesson, points())
+	}
+
+	s.grammarSelect.Set(s.grammarRows.Get()[1])
+	s.moveGrammarPointHere()
+	s.lessonNumber.Set("4")
+	if points() != [2]int{4, 4} {
+		t.Fatalf("points in %v after moving one in, want [4 4]", points())
+	}
+}

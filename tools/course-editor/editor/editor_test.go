@@ -168,11 +168,11 @@ func TestRenumberLessonTakesItsGrammarAlong(t *testing.T) {
 	ws.AddLesson()
 	ws.AddGrammarPoint(2)
 	for _, number := range []int{0, 2, maxLessonNumber + 1} {
-		if err := ws.RenumberLesson(0, number); err == nil {
+		if err := ws.RenumberLesson(0, number, ws.GrammarPointsIn(1)); err == nil {
 			t.Errorf("lesson number %d accepted", number)
 		}
 	}
-	if err := ws.RenumberLesson(0, 12); err != nil {
+	if err := ws.RenumberLesson(0, 12, ws.GrammarPointsIn(1)); err != nil {
 		t.Fatal(err)
 	}
 	if ws.Book.Lessons[0].Lesson != 12 || ws.Grammar.Points[0].Lesson != 12 || ws.Grammar.Points[1].Lesson != 2 {

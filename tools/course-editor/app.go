@@ -20,6 +20,10 @@ type listRow struct {
 	Index int
 }
 
+type numberEdit struct {
+	points []int
+}
+
 func rowKey(r listRow) string { return r.Key }
 
 type studio struct {
@@ -46,6 +50,7 @@ type studio struct {
 	activeExampleIdx  int
 	activeDialogueIdx int
 	activeGrammarIdx  int
+	numberEdit        *numberEdit
 
 	loading        bool
 	closeAsking    bool
