@@ -6,8 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTTSClientSynthesize(t *testing.T) {
@@ -55,5 +57,38 @@ func TestTTSClientSynthesize(t *testing.T) {
 	defer errSrv.Close()
 	if _, err := (&TTSClient{Endpoint: errSrv.URL}).Synthesize(context.Background(), "えき"); err == nil || !strings.Contains(err.Error(), "503") {
 		t.Errorf("expected HTTP 503 error, got %v", err)
+	}
+}
+
+func TestStopEndsTheLatestPreview(t *testing.T) {
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("needs sleep")
+	}
+	original := audioPlayers
+	t.Cleanup(func() { audioPlayers = original })
+	started := make(chan struct{}, 2)
+	audioPlayers = []playerCandidate{{bin: sleep, args: func(string) []string {
+		started <- struct{}{}
+		return []string{"30"}
+	}}}
+
+	var p AudioPlayer
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { first <- p.PlayWAV(context.Background(), nil) }()
+	<-started
+	go func() { second <- p.PlayWAV(context.Background(), nil) }()
+	<-started
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+	p.Stop()
+	select {
+	case err := <-second:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Stop left the second preview playing")
 	}
 }

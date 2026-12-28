@@ -82,8 +82,8 @@ func (c *TTSClient) Synthesize(ctx context.Context, text string) ([]byte, error)
 }
 
 type AudioPlayer struct {
-	mu     sync.Mutex
-	cancel context.CancelFunc
+	mu   sync.Mutex
+	stop *context.CancelFunc
 }
 
 type playerCandidate struct {
@@ -121,15 +121,17 @@ func (p *AudioPlayer) PlayWAV(ctx context.Context, wav []byte) error {
 
 	playCtx, cancel := context.WithCancel(ctx)
 	p.mu.Lock()
-	if p.cancel != nil {
-		p.cancel()
+	if p.stop != nil {
+		(*p.stop)()
 	}
-	p.cancel = cancel
+	p.stop = &cancel
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
 		cancel()
-		p.cancel = nil
+		if p.stop == &cancel {
+			p.stop = nil
+		}
 		p.mu.Unlock()
 	}()
 
@@ -148,9 +150,9 @@ func (p *AudioPlayer) Stop() {
 		return
 	}
 	p.mu.Lock()
-	if p.cancel != nil {
-		p.cancel()
-		p.cancel = nil
+	if p.stop != nil {
+		(*p.stop)()
+		p.stop = nil
 	}
 	p.mu.Unlock()
 }
