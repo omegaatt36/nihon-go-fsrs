@@ -43,7 +43,7 @@ run every command the change touches; for Go that is at least the first three:
 | `task lint` | golangci-lint. If it disagrees with CI, install the version pinned in `.github/workflows/test.yml` |
 | `task frontend-verify` | Checks, tests and rebuilds the frontend, then compares the output with the git index, so stage the rebuilt files first |
 | `task api-types` | Compares the server's JSON with `frontend/src/lib/models.ts`, which is written by hand |
-| `task comments` | Checks that source code holds only directives and budgeted why-comments |
+| `task comments` | Checks that source code holds only directives, budgeted why-comments and public API docs |
 | `task site` | Builds the website from `docs/` and lists Chinese sections that are behind |
 | `task integration` | What CI leaves out: race detector, known vulnerabilities, browser checks and the container image. Needs Chrome and Docker; without them, run the parts that work and say which did not |
 
@@ -59,6 +59,6 @@ run every command the change touches; for Go that is at least the first three:
 
 - Write modern, idiomatic Go on the standard library and the modules already here.
   No speculative abstractions and no compatibility layers.
-- Avoid comments. `task comments` (`internal/comments_test.go` and `scripts/check-comments.mjs`) rejects non-directive comments. Only write a `// why: …` (`/* why: … */` in CSS, `# why: …` in shell, max 3 lines, never in tests) for a non-obvious external, runtime, concurrency, or security trap, within the global budget.
+- Avoid comments. `task comments` (`internal/comments_test.go` and `scripts/check-comments.mjs`) rejects non-directive comments. Only write a `// why: …` (`/* why: … */` in CSS, `# why: …` in shell, max 3 lines, never in tests) for a non-obvious external, runtime, concurrency, or security trap, within the global budget. Exported names in `core/` and `jpcourse/` may also have a Go doc comment of at most 5 lines, outside the budget: write what the signature cannot say, such as what an implementation must keep to.
 - Commits, pull requests and code comments are in English. Commits follow
   Conventional Commits, such as `feat(webapp): …`.
