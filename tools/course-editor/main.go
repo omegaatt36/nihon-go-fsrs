@@ -222,8 +222,8 @@ func resolveFont(explicit string, useSystemDefault bool) ([]byte, string, error)
 func printCheckReport(ws *editor.Workspace, report editor.BookReport, vocab *editor.VocabCatalog) {
 	fmt.Printf("Book: %q (series=%q volume=%d lessons=%d)\n", ws.Book.Book, ws.Book.Series, ws.Book.Volume, len(ws.Book.Lessons))
 	fmt.Printf("Grammar: %q (points=%d matches_book=%v)\n", ws.Grammar.Book, len(ws.Grammar.Points), report.BookTitleMatchesGrammar)
-	for _, l := range ws.Book.Lessons {
-		lr := report.Lessons[l.Lesson]
+	for i, l := range ws.Book.Lessons {
+		lr := report.Lessons[i]
 		vocabSuffix := ""
 		if vocab != nil {
 			matched := 0
