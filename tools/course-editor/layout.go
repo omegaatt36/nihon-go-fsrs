@@ -85,14 +85,14 @@ func (s *studio) buildFormsTab() fluidui.Element {
 	verbBoxes := make([]fluidui.Element, 0, len(jpcourse.VerbForms))
 	for _, f := range jpcourse.VerbForms {
 		verbBoxes = append(verbBoxes, fluidui.FlexRow(
-			fluidui.Checkbox().BindChecked(s.verbFormProps[f]),
+			fluidui.Checkbox().BindChecked(s.verbFormProps[f]).BindEnabled(s.hasLesson),
 			fluidui.Text(f).FontSize(13),
 		).Gap(6).Align(fluidui.AlignCenter))
 	}
 	adjBoxes := make([]fluidui.Element, 0, len(jpcourse.AdjForms))
 	for _, f := range jpcourse.AdjForms {
 		adjBoxes = append(adjBoxes, fluidui.FlexRow(
-			fluidui.Checkbox().BindChecked(s.adjFormProps[f]),
+			fluidui.Checkbox().BindChecked(s.adjFormProps[f]).BindEnabled(s.hasLesson),
 			fluidui.Text(f).FontSize(13),
 		).Gap(6).Align(fluidui.AlignCenter))
 	}
@@ -100,8 +100,8 @@ func (s *studio) buildFormsTab() fluidui.Element {
 	return fluidui.ScrollArea(
 		fluidui.FlexColumn(
 			fluidui.FlexRow(
-				fluidui.FlexColumn(labeledField("Lesson #", fluidui.Input().Placeholder("1").BindValue(s.lessonNumber).Fluid())).Width(fluidui.Px(110)),
-				fluidui.FlexColumn(labeledField("Lesson Title", fluidui.Input().Placeholder("休日の過ごし方").BindValue(s.lessonTitle).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
+				fluidui.FlexColumn(labeledField("Lesson #", fluidui.Input().Placeholder("1").BindValue(s.lessonNumber).BindEnabled(s.hasLesson).Fluid())).Width(fluidui.Px(110)),
+				fluidui.FlexColumn(labeledField("Lesson Title", fluidui.Input().Placeholder("休日の過ごし方").BindValue(s.lessonTitle).BindEnabled(s.hasLesson).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
 			).Gap(10).Fluid(),
 			fluidui.Text("").BindText(s.lessonError).BindVisible(s.lessonInvalid).Tone(fluidui.ToneDestructive).FontSize(13),
 			fluidui.Card(
@@ -130,10 +130,10 @@ func (s *studio) buildWordsTab() fluidui.Element {
 	).Width(fluidui.Px(310)).Gap(8).MinHeight(fluidui.Px(0))
 
 	right := fluidui.FlexColumn(
-		labeledField("ja (Written)", fluidui.Input().Placeholder("駅").BindValue(s.wordJA).Fluid()),
-		labeledField("kana (Reading)", fluidui.Input().Placeholder("えき").BindValue(s.wordKana).Fluid()),
-		labeledField("zh (Gloss / Meaning)", fluidui.Input().Placeholder("車站").BindValue(s.wordZH).Fluid()),
-		labeledField("pos (Part of Speech)", fluidui.Input().Placeholder("名詞").BindValue(s.wordPOS).Fluid()),
+		labeledField("ja (Written)", fluidui.Input().Placeholder("駅").BindValue(s.wordJA).BindEnabled(s.hasWord).Fluid()),
+		labeledField("kana (Reading)", fluidui.Input().Placeholder("えき").BindValue(s.wordKana).BindEnabled(s.hasWord).Fluid()),
+		labeledField("zh (Gloss / Meaning)", fluidui.Input().Placeholder("車站").BindValue(s.wordZH).BindEnabled(s.hasWord).Fluid()),
+		labeledField("pos (Part of Speech)", fluidui.Input().Placeholder("名詞").BindValue(s.wordPOS).BindEnabled(s.hasWord).Fluid()),
 		fluidui.Card(
 			fluidui.FlexRow(
 				fluidui.Text("Live Word Check").Weight(600).FontSize(13).Grow(1),
@@ -156,8 +156,8 @@ func (s *studio) buildExamplesTab() fluidui.Element {
 	).Width(fluidui.Px(360)).Gap(8).MinHeight(fluidui.Px(0))
 
 	right := fluidui.FlexColumn(
-		labeledField("ja (Sentence)", fluidui.Textarea().Placeholder("私は駅で切符を買います。").BindValue(s.exampleJA).Height(fluidui.Px(90)).Fluid()),
-		labeledField("zh (Translation)", fluidui.Textarea().Placeholder("我在車站買車票。").BindValue(s.exampleZH).Height(fluidui.Px(90)).Fluid()),
+		labeledField("ja (Sentence)", fluidui.Textarea().Placeholder("私は駅で切符を買います。").BindValue(s.exampleJA).BindEnabled(s.hasExample).Height(fluidui.Px(90)).Fluid()),
+		labeledField("zh (Translation)", fluidui.Textarea().Placeholder("我在車站買車票。").BindValue(s.exampleZH).BindEnabled(s.hasExample).Height(fluidui.Px(90)).Fluid()),
 		fluidui.Card(
 			fluidui.FlexRow(
 				fluidui.Text("Live OrderChunks Preview (3-7 chunks)").Weight(600).FontSize(13).Grow(1),
@@ -182,9 +182,9 @@ func (s *studio) buildDialogueTab() fluidui.Element {
 	).Width(fluidui.Px(360)).Gap(8).MinHeight(fluidui.Px(0))
 
 	right := fluidui.FlexColumn(
-		labeledField("speaker", fluidui.Input().Placeholder("佐藤").BindValue(s.dialogueSpeaker).Fluid()),
-		labeledField("ja (Line)", fluidui.Textarea().Placeholder("すみません、駅はどこですか。").BindValue(s.dialogueJA).Height(fluidui.Px(90)).Fluid()),
-		labeledField("zh (Translation)", fluidui.Textarea().Placeholder("不好意思，車站在哪裡？").BindValue(s.dialogueZH).Height(fluidui.Px(90)).Fluid()),
+		labeledField("speaker", fluidui.Input().Placeholder("佐藤").BindValue(s.dialogueSpeaker).BindEnabled(s.hasDialogue).Fluid()),
+		labeledField("ja (Line)", fluidui.Textarea().Placeholder("すみません、駅はどこですか。").BindValue(s.dialogueJA).BindEnabled(s.hasDialogue).Height(fluidui.Px(90)).Fluid()),
+		labeledField("zh (Translation)", fluidui.Textarea().Placeholder("不好意思，車站在哪裡？").BindValue(s.dialogueZH).BindEnabled(s.hasDialogue).Height(fluidui.Px(90)).Fluid()),
 		fluidui.Card(
 			fluidui.FlexRow(
 				fluidui.Text("Dialogue Summary").Weight(600).FontSize(13).Grow(1),
@@ -210,16 +210,16 @@ func (s *studio) buildGrammarTab() fluidui.Element {
 
 	right := fluidui.ScrollArea(
 		fluidui.FlexColumn(
-			labeledField("key (progress key — do not rename after learners use it)", fluidui.Input().Placeholder("book-l01-topic-wa").BindValue(s.grammarKey).Fluid()),
+			labeledField("key (progress key — do not rename after learners use it)", fluidui.Input().Placeholder("book-l01-topic-wa").BindValue(s.grammarKey).BindEnabled(s.hasPoint).Fluid()),
 			fluidui.FlexRow(
-				fluidui.FlexColumn(labeledField("title", fluidui.Input().BindValue(s.grammarTitle).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
-				fluidui.FlexColumn(labeledField("pattern", fluidui.Input().BindValue(s.grammarPattern).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
+				fluidui.FlexColumn(labeledField("title", fluidui.Input().BindValue(s.grammarTitle).BindEnabled(s.hasPoint).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
+				fluidui.FlexColumn(labeledField("pattern", fluidui.Input().BindValue(s.grammarPattern).BindEnabled(s.hasPoint).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
 			).Gap(8).Fluid(),
-			labeledField("note", fluidui.Textarea().BindValue(s.grammarNote).Height(fluidui.Px(72)).Fluid()),
-			labeledField("blanks (one regex per line; first capture group becomes the blank)", fluidui.Textarea().BindValue(s.grammarBlanks).Height(fluidui.Px(82)).Fluid().WithFontFamily(fluidui.MonospaceFont)),
+			labeledField("note", fluidui.Textarea().BindValue(s.grammarNote).BindEnabled(s.hasPoint).Height(fluidui.Px(72)).Fluid()),
+			labeledField("blanks (one regex per line; first capture group becomes the blank)", fluidui.Textarea().BindValue(s.grammarBlanks).BindEnabled(s.hasPoint).Height(fluidui.Px(82)).Fluid().WithFontFamily(fluidui.MonospaceFont)),
 			fluidui.FlexRow(
-				fluidui.FlexColumn(labeledField("options (one per line)", fluidui.Textarea().BindValue(s.grammarOptions).Height(fluidui.Px(86)).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
-				fluidui.FlexColumn(labeledField("alike groups (one group per line, comma-separated)", fluidui.Textarea().BindValue(s.grammarAlike).Height(fluidui.Px(86)).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
+				fluidui.FlexColumn(labeledField("options (one per line)", fluidui.Textarea().BindValue(s.grammarOptions).BindEnabled(s.hasPoint).Height(fluidui.Px(86)).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
+				fluidui.FlexColumn(labeledField("alike groups (one group per line, comma-separated)", fluidui.Textarea().BindValue(s.grammarAlike).BindEnabled(s.hasPoint).Height(fluidui.Px(86)).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
 			).Gap(8).Fluid(),
 			fluidui.Card(
 				fluidui.Text("Live Grammar Compile & Blank Preview").Weight(600).FontSize(13),

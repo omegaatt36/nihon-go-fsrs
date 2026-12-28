@@ -71,3 +71,29 @@ func TestPointOfMissingLessonCanMoveIn(t *testing.T) {
 		t.Fatalf("point is in lesson %d", ws.Grammar.Points[0].Lesson)
 	}
 }
+
+func TestFieldsNeedSomethingToEdit(t *testing.T) {
+	s := newTestStudio(editor.NewTemplateWorkspace())
+	flags := map[string]func() bool{
+		"lesson": s.hasLesson.Get, "word": s.hasWord.Get, "example": s.hasExample.Get, "dialogue": s.hasDialogue.Get, "point": s.hasPoint.Get,
+	}
+	check := func(state string, want map[string]bool) {
+		t.Helper()
+		for name, get := range flags {
+			if get() != want[name] {
+				t.Errorf("%s: %s fields enabled = %v, want %v", state, name, get(), want[name])
+			}
+		}
+	}
+	check("sample lesson", map[string]bool{"lesson": true, "word": true, "example": true, "dialogue": true, "point": true})
+	s.addLesson()
+	check("empty lesson", map[string]bool{"lesson": true})
+	s.addWord()
+	check("one word", map[string]bool{"lesson": true, "word": true})
+	s.deleteWord()
+	check("word deleted", map[string]bool{"lesson": true})
+	s.ask = func(question) bool { return true }
+	_ = s.deleteLesson()
+	_ = s.deleteLesson()
+	check("no lesson", nil)
+}

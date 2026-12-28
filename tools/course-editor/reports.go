@@ -236,6 +236,12 @@ func (s *studio) refreshReports() {
 	s.grammarSelect.Set(selectedGrammarRow)
 	s.setLoading(false)
 
+	s.hasLesson.Set(selectedLessonRow.Key != "")
+	s.hasWord.Set(selectedWordRow.Key != "")
+	s.hasExample.Set(selectedExampleRow.Key != "")
+	s.hasDialogue.Set(selectedDialogueRow.Key != "")
+	s.hasPoint.Set(selectedGrammarRow.Key != "")
+
 	s.lessonSummary.Set(lessonSummary)
 	s.wordHint.Set(wordHint)
 	s.orderPreview.Set(orderText)
