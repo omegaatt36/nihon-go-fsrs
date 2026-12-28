@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -114,6 +115,7 @@ func (s *studio) syncActiveLesson() {
 	s.mu.Unlock()
 
 	s.lessonNumber.Set(num)
+	s.showLessonError("")
 	s.lessonTitle.Set(title)
 	for _, f := range jpcourse.VerbForms {
 		s.verbFormProps[f].Set(contains(verbSet, f))
@@ -210,11 +212,53 @@ func (s *studio) addLesson() {
 	s.statusText.Set("Added lesson.")
 }
 
-func (s *studio) deleteLesson() {
-	s.mu.Lock()
-	if !s.ws.DeleteLesson(s.activeLessonIdx) {
-		s.mu.Unlock()
+func (s *studio) renumberLesson(text string) {
+	number, err := strconv.Atoi(strings.TrimSpace(text))
+	if err != nil {
+		s.showLessonError("Enter a number. The lesson keeps its old one.")
 		return
+	}
+	s.mu.Lock()
+	err = s.ws.RenumberLesson(s.activeLessonIdx, number)
+	s.mu.Unlock()
+	if err != nil {
+		s.showLessonError(err.Error())
+		return
+	}
+	s.showLessonError("")
+	s.refreshReports()
+}
+
+func (s *studio) showLessonError(message string) {
+	s.lessonError.Set(message)
+	s.lessonInvalid.Set(message != "")
+}
+
+func (s *studio) deleteLesson() error {
+	if !s.fileMu.TryLock() {
+		s.statusText.Set("File operation in progress. Try again when it finishes.")
+		return nil
+	}
+	defer s.fileMu.Unlock()
+	s.mu.Lock()
+	idx := s.activeLessonIdx
+	l := s.activeLessonLocked()
+	if l == nil {
+		s.mu.Unlock()
+		return nil
+	}
+	number, points := l.Lesson, s.ws.GrammarPointsIn(l.Lesson)
+	contents := len(l.Words) + len(l.Examples) + len(l.Dialogue) + points
+	message := fmt.Sprintf("Delete lesson %d with its %d words, %d examples, %d dialogue lines and %d grammar points?",
+		number, len(l.Words), len(l.Examples), len(l.Dialogue), points)
+	s.mu.Unlock()
+	if contents > 0 && !s.ask(question{title: "Delete Lesson", message: message, confirm: "Delete"}) {
+		return nil
+	}
+	s.mu.Lock()
+	if s.activeLessonIdx != idx || !s.ws.DeleteLesson(idx) {
+		s.mu.Unlock()
+		return nil
 	}
 	if s.activeLessonIdx >= len(s.ws.Book.Lessons) {
 		s.activeLessonIdx = len(s.ws.Book.Lessons) - 1
@@ -225,7 +269,8 @@ func (s *studio) deleteLesson() {
 	s.activeGrammarIdx = s.firstGrammarIndexForActiveLessonLocked()
 	s.mu.Unlock()
 	s.syncActiveLesson()
-	s.statusText.Set("Deleted lesson.")
+	s.statusText.Set(fmt.Sprintf("Deleted lesson %d.", number))
+	return nil
 }
 
 func (s *studio) addWord() {
@@ -321,6 +366,15 @@ func (s *studio) deleteGrammarPoint() {
 	s.mu.Lock()
 	if s.ws.DeleteGrammarPoint(s.activeGrammarIdx) {
 		s.activeGrammarIdx = s.firstGrammarIndexForActiveLessonLocked()
+	}
+	s.mu.Unlock()
+	s.syncActiveGrammar()
+}
+
+func (s *studio) moveGrammarPointHere() {
+	s.mu.Lock()
+	if l := s.activeLessonLocked(); l != nil {
+		s.ws.MoveGrammarPoint(s.activeGrammarIdx, l.Lesson)
 	}
 	s.mu.Unlock()
 	s.syncActiveGrammar()

@@ -55,6 +55,10 @@ A grammar file belongs to the book it names; a file name only pairs a course wit
 a grammar file no other book names. The folder is scanned again after each save.
 Opening another course opens its own grammar with it.
 
+Grammar points follow their lesson when its number changes and are deleted with
+it. A point whose lesson does not exist is listed under every lesson, and
+**Move Here** gives it to the open one.
+
 Folder mode lists readable books even when another file fails. The folder
 check exits nonzero for unreadable or malformed inputs and for a second grammar
 file of one book, which the editor would not open. It validates grammar keys

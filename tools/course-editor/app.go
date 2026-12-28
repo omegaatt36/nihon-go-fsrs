@@ -67,6 +67,8 @@ type studio struct {
 	lessonSelect   *fluidui.Property[listRow]
 
 	lessonNumber  *fluidui.Property[string]
+	lessonError   *fluidui.Property[string]
+	lessonInvalid *fluidui.Property[bool]
 	lessonTitle   *fluidui.Property[string]
 	lessonSummary *fluidui.Property[string]
 	verbFormProps map[string]*fluidui.Property[bool]
@@ -104,6 +106,7 @@ type studio struct {
 	grammarOptions *fluidui.Property[string]
 	grammarAlike   *fluidui.Property[string]
 	grammarPreview *fluidui.Property[string]
+	pointCanMove   *fluidui.Property[bool]
 
 	imeSingle *fluidui.Property[string]
 	imeMulti  *fluidui.Property[string]
@@ -138,6 +141,8 @@ func newStudio(app *application.App, ws *editor.Workspace, family skins.Family, 
 		lessonRows:       fluidui.NewProperty[[]listRow](nil),
 		lessonSelect:     fluidui.NewProperty(listRow{}),
 		lessonNumber:     fluidui.NewProperty(""),
+		lessonError:      fluidui.NewProperty(""),
+		lessonInvalid:    fluidui.NewProperty(false),
 		lessonTitle:      fluidui.NewProperty(""),
 		lessonSummary:    fluidui.NewProperty(""),
 		verbFormProps:    make(map[string]*fluidui.Property[bool], len(jpcourse.VerbForms)),
@@ -171,6 +176,7 @@ func newStudio(app *application.App, ws *editor.Workspace, family skins.Family, 
 		grammarOptions:   fluidui.NewProperty(""),
 		grammarAlike:     fluidui.NewProperty(""),
 		grammarPreview:   fluidui.NewProperty(""),
+		pointCanMove:     fluidui.NewProperty(false),
 		imeSingle:        fluidui.NewProperty(""),
 		imeMulti:         fluidui.NewProperty(""),
 		imeReport:        fluidui.NewProperty(""),

@@ -85,17 +85,7 @@ func (s *studio) wireWatchers() {
 		if s.isLoading() {
 			return
 		}
-		parsed, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil {
-			return
-		}
-		s.mu.Lock()
-		if l := s.activeLessonLocked(); l != nil {
-			l.Lesson = parsed
-			s.ws.DirtyCourse = true
-		}
-		s.mu.Unlock()
-		s.refreshReports()
+		s.renumberLesson(v)
 	})
 	s.lessonTitle.Watch(func(v string) {
 		if s.isLoading() {

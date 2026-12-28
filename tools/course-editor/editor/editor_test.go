@@ -162,3 +162,32 @@ func TestLessonsWithOneNumberKeepTheirOwnReports(t *testing.T) {
 		t.Errorf("second lesson = %+v", second)
 	}
 }
+
+func TestRenumberLessonTakesItsGrammarAlong(t *testing.T) {
+	ws := NewTemplateWorkspace()
+	ws.AddLesson()
+	ws.AddGrammarPoint(2)
+	for _, number := range []int{0, 2, maxLessonNumber + 1} {
+		if err := ws.RenumberLesson(0, number); err == nil {
+			t.Errorf("lesson number %d accepted", number)
+		}
+	}
+	if err := ws.RenumberLesson(0, 12); err != nil {
+		t.Fatal(err)
+	}
+	if ws.Book.Lessons[0].Lesson != 12 || ws.Grammar.Points[0].Lesson != 12 || ws.Grammar.Points[1].Lesson != 2 {
+		t.Fatalf("lessons %+v, points %+v", ws.Book.Lessons, ws.Grammar.Points)
+	}
+	if !ws.DirtyCourse || !ws.DirtyGrammar {
+		t.Fatal("renumbering left a file clean")
+	}
+}
+
+func TestDeleteLessonTakesItsGrammarAlong(t *testing.T) {
+	ws := NewTemplateWorkspace()
+	ws.AddLesson()
+	ws.AddGrammarPoint(2)
+	if !ws.DeleteLesson(0) || len(ws.Grammar.Points) != 1 || ws.Grammar.Points[0].Lesson != 2 {
+		t.Fatalf("points after deleting lesson 1: %+v", ws.Grammar.Points)
+	}
+}

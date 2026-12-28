@@ -18,6 +18,8 @@ import (
 
 var ErrChangedOnDisk = errors.New("changed on disk since it was opened")
 
+const maxLessonNumber = 9999
+
 type digest [sha256.Size]byte
 
 type Workspace struct {
@@ -389,12 +391,57 @@ func (w *Workspace) AddLesson() int {
 	return len(w.Book.Lessons) - 1
 }
 
+func (w *Workspace) RenumberLesson(idx, number int) error {
+	if idx < 0 || idx >= len(w.Book.Lessons) || w.Book.Lessons[idx].Lesson == number {
+		return nil
+	}
+	if number < 1 || number > maxLessonNumber {
+		return fmt.Errorf("lesson numbers run from 1 to %d", maxLessonNumber)
+	}
+	if slices.ContainsFunc(w.Book.Lessons, func(l course.FileLesson) bool { return l.Lesson == number }) {
+		return fmt.Errorf("lesson %d already exists", number)
+	}
+	old := w.Book.Lessons[idx].Lesson
+	w.Book.Lessons[idx].Lesson = number
+	w.DirtyCourse = true
+	for i := range w.Grammar.Points {
+		if w.Grammar.Points[i].Lesson == old {
+			w.MoveGrammarPoint(i, number)
+		}
+	}
+	return nil
+}
+
 func (w *Workspace) DeleteLesson(idx int) bool {
 	if idx < 0 || idx >= len(w.Book.Lessons) {
 		return false
 	}
+	number := w.Book.Lessons[idx].Lesson
 	w.Book.Lessons = slices.Delete(w.Book.Lessons, idx, idx+1)
 	w.DirtyCourse = true
+	if count := w.GrammarPointsIn(number); count > 0 {
+		w.Grammar.Points = slices.DeleteFunc(w.Grammar.Points, func(p course.GrammarPointDef) bool { return p.Lesson == number })
+		w.DirtyGrammar = true
+	}
+	return true
+}
+
+func (w *Workspace) GrammarPointsIn(lesson int) int {
+	count := 0
+	for _, p := range w.Grammar.Points {
+		if p.Lesson == lesson {
+			count++
+		}
+	}
+	return count
+}
+
+func (w *Workspace) MoveGrammarPoint(pointIdx, lesson int) bool {
+	if pointIdx < 0 || pointIdx >= len(w.Grammar.Points) || w.Grammar.Points[pointIdx].Lesson == lesson {
+		return false
+	}
+	w.Grammar.Points[pointIdx].Lesson = lesson
+	w.DirtyGrammar = true
 	return true
 }
 

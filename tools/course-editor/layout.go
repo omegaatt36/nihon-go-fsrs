@@ -38,7 +38,7 @@ func (s *studio) buildUI() fluidui.Element {
 		fluidui.FlexRow(
 			fluidui.Text("Lessons").Weight(600).FontSize(13).NoShrink().Grow(1),
 			fluidui.Button("+ Add").Variant(fluidui.Secondary).OnClick(s.addLesson),
-			fluidui.Button("Del").Variant(fluidui.Destructive).OnClick(s.deleteLesson),
+			fluidui.Button("Del").Variant(fluidui.Destructive).Do(s.deleteLesson),
 		).Gap(6).Align(fluidui.AlignCenter).Fluid(),
 		fluidui.List(s.lessonRows, renderCompactRow).Key(rowKey).Select(s.lessonSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(300)).NoShrink().MinHeight(fluidui.Px(0)).Gap(8).Padding(12)
@@ -103,6 +103,7 @@ func (s *studio) buildFormsTab() fluidui.Element {
 				fluidui.FlexColumn(labeledField("Lesson #", fluidui.Input().Placeholder("1").BindValue(s.lessonNumber).Fluid())).Width(fluidui.Px(110)),
 				fluidui.FlexColumn(labeledField("Lesson Title", fluidui.Input().Placeholder("休日の過ごし方").BindValue(s.lessonTitle).Fluid())).Grow(1).MinWidth(fluidui.Px(0)),
 			).Gap(10).Fluid(),
+			fluidui.Text("").BindText(s.lessonError).BindVisible(s.lessonInvalid).Tone(fluidui.ToneDestructive).FontSize(13),
 			fluidui.Card(
 				fluidui.Text("verb_forms").Weight(600).FontSize(13),
 				fluidui.FlexRow(verbBoxes...).Wrap(fluidui.Wrap).GapXY(10, 14).Fluid(),
@@ -203,6 +204,7 @@ func (s *studio) buildGrammarTab() fluidui.Element {
 			fluidui.Button("+ Point").Variant(fluidui.Secondary).OnClick(s.addGrammarPoint),
 			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.deleteGrammarPoint),
 		).Gap(6),
+		fluidui.Button("Move Here").Variant(fluidui.Outline).BindVisible(s.pointCanMove).OnClick(s.moveGrammarPointHere),
 		fluidui.List(s.grammarRows, renderCompactRow).Key(rowKey).Select(s.grammarSelect).Grow(1).MinHeight(fluidui.Px(0)),
 	).Width(fluidui.Px(290)).Gap(8).MinHeight(fluidui.Px(0))
 
