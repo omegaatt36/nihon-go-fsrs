@@ -84,7 +84,7 @@ files and out of this repository.
       "pattern": "N は N です",
       "note": "は marks what the sentence is about.",
       "blanks": ["^[^。]+?(は)"],
-      "options": ["は", "が", "を"],
+      "options": ["は", "が", "を", "に", "で"],
       "alike": [["は", "が"]]
     }
   ]
@@ -94,7 +94,8 @@ files and out of this repository.
 - `key` is the progress key; never change it once learners have used it.
 - `blanks` are regular expressions. In a course example sentence, the first
   match's first group becomes the blank.
-- `options` are the answers a blank chooses among, the right one included.
+- `options` are the answers a blank chooses among, the right one included. A blank
+  needs at least three wrong ones outside its `alike` group, or it is never asked.
 - `alike` groups forms a translation cannot tell apart; one is never used as a
   wrong option for another in the same group.
 - A field with any other name is an error, and the server does not start with such
