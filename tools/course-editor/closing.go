@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -52,15 +51,19 @@ func quitOnSignals(quit func()) {
 	}()
 }
 
-func (s *studio) askDiscard(parts []string) bool {
+type question struct {
+	title   string
+	message string
+	confirm string
+}
+
+func (s *studio) askInDialog(q question) bool {
 	answer := make(chan bool, 1)
-	dlg := s.app.Dialog.Question().
-		SetTitle("Unsaved Changes").
-		SetMessage("Discard unsaved " + strings.Join(parts, " and ") + " changes?")
+	dlg := s.app.Dialog.Question().SetTitle(q.title).SetMessage(q.message)
 	if s.win != nil {
 		dlg.AttachToWindow(s.win)
 	}
-	dlg.AddButton("Discard").OnClick(func() { answer <- true })
+	dlg.AddButton(q.confirm).OnClick(func() { answer <- true })
 	cancel := dlg.AddButton("Cancel").OnClick(func() { answer <- false })
 	dlg.SetCancelButton(cancel)
 	dlg.SetDefaultButton(cancel)

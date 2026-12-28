@@ -50,7 +50,7 @@ type studio struct {
 	loading        bool
 	closeAsking    bool
 	closeConfirmed bool
-	discardPrompt  func(parts []string) bool
+	ask            func(question) bool
 
 	fileInfoText *fluidui.Property[string]
 	summaryText  *fluidui.Property[string]
@@ -176,7 +176,7 @@ func newStudio(app *application.App, ws *editor.Workspace, family skins.Family, 
 		imeReport:        fluidui.NewProperty(""),
 		diagRows:         fluidui.NewProperty[[]listRow](nil),
 	}
-	s.discardPrompt = s.askDiscard
+	s.ask = s.askInDialog
 	for _, f := range jpcourse.VerbForms {
 		s.verbFormProps[f] = fluidui.NewProperty(false)
 	}

@@ -44,6 +44,8 @@ Optional integrations:
 
 CSV, TSV, single lessons and lesson arrays open as imports. Save prompts for
 a different whole-book JSON file. Existing file permissions are preserved.
+A file that another program changed after you opened it is replaced only after
+you confirm.
 New files are private (0600 on Unix). A save is refused when the importer or the
 data pack loader would reject the file, so finish a new grammar point before
 saving. Edits made during a save stay marked

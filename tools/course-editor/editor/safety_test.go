@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,20 +22,18 @@ func TestImportRequiresSeparateJSON(t *testing.T) {
 			if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			in, err := LoadCourseFile(path)
-			if err != nil {
+			var w Workspace
+			if err := w.OpenCourse(path); err != nil {
 				t.Fatal(err)
 			}
-			var w Workspace
-			w.SetCourse(path, in)
-			if !w.ImportOnly || w.WriteCourse(path) == nil {
+			if !w.ImportOnly || w.WriteCourse(path, false) == nil {
 				t.Fatal("import could overwrite its source")
 			}
 			dest := filepath.Join(dir, "out.json")
-			if err := w.WriteCourse(dest); err != nil {
+			if err := w.WriteCourse(dest, false); err != nil {
 				t.Fatal(err)
 			}
-			if w.WriteGrammar(path, dest) == nil || w.WriteGrammar(dest, dest) == nil {
+			if w.WriteGrammar(path, false) == nil || w.WriteGrammar(dest, false) == nil {
 				t.Fatal("grammar could overwrite course")
 			}
 			raw, err := os.ReadFile(path)
@@ -45,7 +44,7 @@ func TestImportRequiresSeparateJSON(t *testing.T) {
 			if err != nil || out.Partial || out.Book != "Demo" {
 				t.Fatalf("converted book: %+v, %v", out, err)
 			}
-			w.CourseSaved(dest, w.Book)
+			w.CourseSaved(&w)
 			if w.ImportOnly || w.CoursePath != dest || w.DirtyCourse {
 				t.Fatal("saved book still treated as import")
 			}
@@ -59,8 +58,8 @@ func TestSnapshotKeepsEditsDirty(t *testing.T) {
 	saved := w.Snapshot()
 	w.Book.Lessons[0].Words[0].Target = "山"
 	w.Grammar.Points[0].Alike[0][0] = "c"
-	w.CourseSaved("course.json", saved.Book)
-	w.GrammarSaved("grammar.json", saved.Grammar)
+	w.CourseSaved(&saved)
+	w.GrammarSaved(&saved)
 	if !w.DirtyCourse || !w.DirtyGrammar {
 		t.Fatal("save cleared edits made after snapshot")
 	}
@@ -68,8 +67,8 @@ func TestSnapshotKeepsEditsDirty(t *testing.T) {
 		t.Fatal("snapshot mutated")
 	}
 	current := w.Snapshot()
-	w.CourseSaved("course.json", current.Book)
-	w.GrammarSaved("grammar.json", current.Grammar)
+	w.CourseSaved(&current)
+	w.GrammarSaved(&current)
 	if w.DirtyCourse || w.DirtyGrammar {
 		t.Fatal("unchanged snapshot still dirty")
 	}
@@ -112,7 +111,7 @@ func TestLessonRetainsDiagnostics(t *testing.T) {
 func TestFolderReportsBrokenAndConflictingGrammar(t *testing.T) {
 	dir := t.TempDir()
 	w := NewTemplateWorkspace()
-	if err := w.WriteCourse(filepath.Join(dir, "book.json")); err != nil {
+	if err := w.WriteCourse(filepath.Join(dir, "book.json"), false); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"first", "second"} {
@@ -167,7 +166,7 @@ func TestSaveRejectsGrammarTheServerCannotLoad(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "grammar.json")
 			w := NewTemplateWorkspace()
-			if err := w.WriteGrammar(path, ""); err != nil {
+			if err := w.WriteGrammar(path, false); err != nil {
 				t.Fatal(err)
 			}
 			before, err := os.ReadFile(path)
@@ -175,12 +174,70 @@ func TestSaveRejectsGrammarTheServerCannotLoad(t *testing.T) {
 				t.Fatal(err)
 			}
 			breakIt(w)
-			if err := w.WriteGrammar(path, ""); err == nil {
+			if err := w.WriteGrammar(path, false); err == nil {
 				t.Fatal("saved a grammar file that stops the server from starting")
 			}
 			after, err := os.ReadFile(path)
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("a refused save changed the file: %v", err)
+			}
+		})
+	}
+}
+
+func TestSaveNoticesOutsideChanges(t *testing.T) {
+	dir := t.TempDir()
+	coursePath, grammarPath := filepath.Join(dir, "book.json"), filepath.Join(dir, "grammar.json")
+	seed := NewTemplateWorkspace()
+	if err := seed.WriteCourse(coursePath, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.WriteGrammar(grammarPath, false); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		path  string
+		write func(*Workspace, bool) error
+	}{
+		"course":  {coursePath, func(w *Workspace, overwrite bool) error { return w.WriteCourse(coursePath, overwrite) }},
+		"grammar": {grammarPath, func(w *Workspace, overwrite bool) error { return w.WriteGrammar(grammarPath, overwrite) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var w Workspace
+			if err := w.OpenCourse(coursePath); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.OpenGrammar(grammarPath); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.write(&w, false); err != nil {
+				t.Fatalf("save of an untouched file: %v", err)
+			}
+			raw, err := os.ReadFile(c.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			outside := append(raw, '\n')
+			if err := os.WriteFile(c.path, outside, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.write(&w, false); !errors.Is(err, ErrChangedOnDisk) {
+				t.Fatalf("save over an outside change = %v, want ErrChangedOnDisk", err)
+			}
+			if got, _ := os.ReadFile(c.path); string(got) != string(outside) {
+				t.Fatal("a refused save replaced the outside change")
+			}
+			if err := c.write(&w, true); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.write(&w, false); err != nil {
+				t.Fatalf("save after replacing: %v", err)
+			}
+			if err := os.Remove(c.path); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.write(&w, false); err != nil {
+				t.Fatalf("save after the file was deleted: %v", err)
 			}
 		})
 	}
