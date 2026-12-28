@@ -61,9 +61,12 @@ across all grammar files, including unpaired files.
 Run the same checks as CI from this module without installing a desktop stack:
 
 ```sh
-go vet ./editor/...
-go test -race -count=1 ./editor/...
+go vet -tags purego ./...
+go test -race -tags purego -count=1 ./...
 ```
+
+The `purego` tag selects Wails' Go-only backend, so the window code compiles
+without the GTK and WebKitGTK headers.
 
 Headless validation smoke test (no GUI window):
 
