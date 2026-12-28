@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,9 +13,18 @@ export const MAX_WHY_COMMENTS = 9;
 export const MAX_WHY_PER_FILE = 4;
 export const MAX_WHY_LINES = 3;
 
-const CHECKED_EXTS = new Set(['.ts', '.svelte', '.mjs', '.js', '.css', '.sh']);
-const SKIP_DIR_NAMES = new Set(['.git', 'node_modules', '.svelte-kit', 'tmp', 'build']);
-const SKIP_REL_PATHS = new Set(['internal/app/webapp/frontend', 'internal/repository/sqlite/sqlitedb']);
+const CHECKED_FILES = ['*.ts', '*.svelte', '*.mjs', '*.js', '*.css', '*.sh'];
+const BUILT_FRONTEND = 'internal/app/webapp/frontend/';
+
+const SVELTE_IGNORE = String.raw`svelte-ignore [a-z0-9_-]+(, ?[a-z0-9_-]+)*( -- \S.{0,79})?`;
+const SCRIPT_DIRECTIVES = [
+  new RegExp(`^//\\s*${SVELTE_IGNORE}$`),
+  /^\/\/\s*@ts-(expect-error|ignore|nocheck)( \S.{0,79})?$/,
+  /^\/\/\/\s*<reference (path|types|lib|no-default-lib)="[^"]*"\s*\/>$/,
+  /^\/\*\s*@vite-ignore\s*\*\/$/,
+  /^\/\*#__PURE__\*\/$/,
+];
+const HTML_DIRECTIVE = new RegExp(`^<!--\\s*${SVELTE_IGNORE}\\s*-->$`);
 
 function isTestPath(relPath) {
   return relPath.endsWith('.test.mjs') || relPath.endsWith('.test.ts') || relPath.startsWith('frontend/tests/');
@@ -39,30 +49,13 @@ function lineOf(starts, offset) {
   return hi + 1;
 }
 
-function isScriptDirective(text) {
-  const t = text.trim();
-  return (
-    /^\/\/\s*svelte-ignore\b/.test(t) ||
-    /^\/\/\s*@ts-expect-error\b/.test(t) ||
-    /^\/\/\s*@ts-ignore\b/.test(t) ||
-    /^\/\/\s*@ts-nocheck\b/.test(t) ||
-    /^\/\/\/\s*<reference\b/.test(t) ||
-    /^\/\*\s*@vite-ignore\s*\*\/$/.test(t) ||
-    /^\/\*#__PURE__\*\/$/.test(t)
-  );
-}
-
-function isHtmlDirective(text) {
-  return /^<!--\s*svelte-ignore\b/.test(text.trim());
-}
-
 function isShellDirective(text, startLine) {
   return startLine === 1 && text.startsWith('#!');
 }
 
 function isDirective(comment, startLine) {
-  if (comment.kind === 'script') return isScriptDirective(comment.text);
-  if (comment.kind === 'html') return isHtmlDirective(comment.text);
+  if (comment.kind === 'script') return SCRIPT_DIRECTIVES.some((re) => re.test(comment.text.trim()));
+  if (comment.kind === 'html') return HTML_DIRECTIVE.test(comment.text.trim());
   if (comment.kind === 'shell') return isShellDirective(comment.text, startLine);
   return false;
 }
@@ -327,25 +320,22 @@ export function checkSource(relPath, source) {
   return { violations, whyCount };
 }
 
-function collectFiles(dir, base, out) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    const rel = base ? `${base}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
-      if (SKIP_DIR_NAMES.has(entry.name) || SKIP_REL_PATHS.has(rel)) continue;
-      collectFiles(full, rel, out);
-      continue;
-    }
-    if (entry.isFile() && CHECKED_EXTS.has(extname(entry.name))) out.push(rel);
-  }
+function sourceFiles(rootDir) {
+  const list = execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate', '--', ...CHECKED_FILES],
+    { cwd: rootDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  return list
+    .split('\0')
+    .filter((rel) => rel && !rel.startsWith(BUILT_FRONTEND) && existsSync(join(rootDir, rel)))
+    .sort();
 }
 
 export function checkRepo(rootDir = root, limits = {}) {
   const maxWhy = limits.maxWhyComments ?? MAX_WHY_COMMENTS;
   const maxPerFile = limits.maxWhyPerFile ?? MAX_WHY_PER_FILE;
-  const files = [];
-  collectFiles(rootDir, '', files);
-  files.sort();
+  const files = sourceFiles(rootDir);
   const violations = [];
   let totalWhy = 0;
 
