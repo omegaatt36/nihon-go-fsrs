@@ -41,6 +41,15 @@ func (w *Workspace) SetCourse(path string, in course.Import) {
 	w.DirtyCourse = false
 }
 
+func (w *Workspace) GrammarBelongsTo(book string) bool {
+	return (w.GrammarPath != "" || w.DirtyGrammar) &&
+		course.NormalizeBookTitle(w.Grammar.Book) == course.NormalizeBookTitle(book)
+}
+
+func (w *Workspace) KeepGrammar(from *Workspace) {
+	w.GrammarPath, w.Grammar, w.DirtyGrammar = from.GrammarPath, from.Grammar, from.DirtyGrammar
+}
+
 func (w *Workspace) Snapshot() Workspace {
 	out := *w
 	out.Book.Lessons = slices.Clone(w.Book.Lessons)
