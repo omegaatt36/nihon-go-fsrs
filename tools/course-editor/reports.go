@@ -52,6 +52,7 @@ func (s *studio) refreshReports() {
 	wordHint := "Select or add a word."
 	orderText := "Select or add an example sentence."
 	dialogueSummary := "No dialogue lines."
+	pointCanMove := false
 	grammarText := "Select or add a grammar point for this lesson."
 
 	if lIdx >= 0 && lIdx < len(book.Lessons) {
@@ -173,13 +174,16 @@ func (s *studio) refreshReports() {
 			lr.DialogueLines, lr.DialogueDistinct, lr.DialogueSpeakers)
 
 		for idx, p := range grammar.Points {
-			if p.Lesson != l.Lesson {
+			pr := report.Grammar[idx]
+			if p.Lesson != l.Lesson && !pr.NoLesson {
 				continue
 			}
-			pr := report.Grammar[idx]
 			matchSummary := fmt.Sprintf("matches: %d | issues: %d", len(pr.Matches), len(pr.Issues))
 			if pr.CompileError != "" {
 				matchSummary = "COMPILE ERROR"
+			}
+			if pr.NoLesson {
+				matchSummary = fmt.Sprintf("lesson %d does not exist", p.Lesson)
 			}
 			row := listRow{
 				Key:   fmt.Sprintf("g-%d", idx),
@@ -191,6 +195,7 @@ func (s *studio) refreshReports() {
 			if idx == gIdx {
 				selectedGrammarRow = row
 				grammarText = formatGrammarReport(pr)
+				pointCanMove = pr.NoLesson
 			}
 		}
 	}
@@ -228,9 +233,7 @@ func (s *studio) refreshReports() {
 	if selectedDialogueRow.Key != "" {
 		s.dialogueSelect.Set(selectedDialogueRow)
 	}
-	if selectedGrammarRow.Key != "" {
-		s.grammarSelect.Set(selectedGrammarRow)
-	}
+	s.grammarSelect.Set(selectedGrammarRow)
 	s.setLoading(false)
 
 	s.lessonSummary.Set(lessonSummary)
@@ -238,6 +241,7 @@ func (s *studio) refreshReports() {
 	s.orderPreview.Set(orderText)
 	s.dialogueSummary.Set(dialogueSummary)
 	s.grammarPreview.Set(grammarText)
+	s.pointCanMove.Set(pointCanMove)
 }
 
 func (s *studio) updateIMEReport() {
