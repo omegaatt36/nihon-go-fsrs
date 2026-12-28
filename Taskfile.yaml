@@ -79,7 +79,7 @@ tasks:
       - node scripts/check-api-types.mjs tmp/api-responses
 
   comments:
-    desc: Check that source files hold only directives and budgeted why-comments
+    desc: Check that source files hold only directives, budgeted why-comments and public API docs
     cmds:
       - go test -count=1 ./internal
       - node --test scripts/check-comments.test.mjs

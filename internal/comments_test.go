@@ -1,6 +1,7 @@
 package internal_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -21,6 +22,7 @@ const (
 	maxWhyComments = 39
 	maxWhyPerFile  = 4
 	maxWhyLines    = 3
+	maxDocLines    = 5
 )
 
 var (
@@ -33,6 +35,7 @@ var (
 		regexp.MustCompile(`^//line \S+:\d+(:\d+)?$`),
 		regexp.MustCompile(`^//export [\p{L}_][\p{L}\p{N}_]*$`),
 	}
+	publicAPI = []string{"core/", "jpcourse/"}
 )
 
 func isDirectiveComment(text string) bool {
@@ -41,6 +44,84 @@ func isDirectiveComment(text string) bool {
 		return err == nil
 	}
 	return slices.ContainsFunc(directives, func(re *regexp.Regexp) bool { return re.MatchString(text) })
+}
+
+func exportedDocs(file *ast.File) map[*ast.CommentGroup]string {
+	docs := map[*ast.CommentGroup]string{}
+	add := func(doc *ast.CommentGroup, name string) {
+		if doc != nil && ast.IsExported(name) {
+			docs[doc] = name
+		}
+	}
+	if file.Doc != nil {
+		docs[file.Doc] = "Package " + file.Name.Name
+	}
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Recv == nil || ast.IsExported(receiverName(d.Recv.List[0].Type)) {
+				add(d.Doc, d.Name.Name)
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				doc := d.Doc
+				if d.Lparen.IsValid() {
+					doc = nil
+				}
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					add(cmp.Or(s.Doc, doc), s.Name.Name)
+					if ast.IsExported(s.Name.Name) {
+						for _, f := range members(s.Type) {
+							if len(f.Names) > 0 {
+								add(f.Doc, f.Names[0].Name)
+							}
+						}
+					}
+				case *ast.ValueSpec:
+					add(cmp.Or(s.Doc, doc), s.Names[0].Name)
+				}
+			}
+		}
+	}
+	return docs
+}
+
+func receiverName(expr ast.Expr) string {
+	for {
+		switch e := expr.(type) {
+		case *ast.StarExpr:
+			expr = e.X
+		case *ast.IndexExpr:
+			expr = e.X
+		case *ast.IndexListExpr:
+			expr = e.X
+		case *ast.Ident:
+			return e.Name
+		default:
+			return ""
+		}
+	}
+}
+
+func members(expr ast.Expr) []*ast.Field {
+	switch t := expr.(type) {
+	case *ast.StructType:
+		return t.Fields.List
+	case *ast.InterfaceType:
+		return t.Methods.List
+	}
+	return nil
+}
+
+func isDocFor(cg *ast.CommentGroup, name string) bool {
+	if len(cg.List) > maxDocLines || !strings.HasPrefix(cg.List[0].Text, "// "+name+" ") {
+		return false
+	}
+	return !slices.ContainsFunc(cg.List, func(c *ast.Comment) bool {
+		text, ok := strings.CutPrefix(c.Text, "// ")
+		return !ok || strings.TrimSpace(text) == "" || strings.HasPrefix(text, "why:")
+	})
 }
 
 func checkComments(rel string, src []byte) (problems []string, why int) {
@@ -57,6 +138,10 @@ func checkComments(rel string, src []byte) (problems []string, why int) {
 	}
 
 	isTest := strings.HasSuffix(rel, "_test.go")
+	var docs map[*ast.CommentGroup]string
+	if !isTest && slices.ContainsFunc(publicAPI, func(dir string) bool { return strings.HasPrefix(rel, dir) }) {
+		docs = exportedDocs(file)
+	}
 	for _, cg := range file.Comments {
 		directiveCount := 0
 		for _, c := range cg.List {
@@ -68,6 +153,7 @@ func checkComments(rel string, src []byte) (problems []string, why int) {
 			continue
 		}
 		first := cg.List[0].Text
+		name, documents := docs[cg]
 		switch {
 		case directiveCount > 0:
 			report(cg.Pos(), "do not mix directives with non-directive comments")
@@ -75,10 +161,13 @@ func checkComments(rel string, src []byte) (problems []string, why int) {
 			report(cg.Pos(), "tests must not carry non-directive comments; express intent in test names and failure messages")
 		case strings.HasPrefix(first, "/*"):
 			report(cg.Pos(), "block comments are forbidden in Go; use `// why: <reason>`")
+		case documents && isDocFor(cg, name):
 		case strings.HasPrefix(first, "// why:"):
 			if checkWhy(cg, report) {
 				why++
 			}
+		case documents:
+			report(cg.Pos(), "documentation of an exported name is one paragraph of at most %d lines that starts with `// %s `", maxDocLines, name)
 		default:
 			report(cg.Pos(), "non-directive comment must start with `// why: <reason>` (got %q)", first)
 		}
@@ -178,6 +267,21 @@ func TestCommentRules(t *testing.T) {
 		{name: "why in a test", file: "a_test.go", src: "package a\n\n// why: the driver needs it\nvar x = 1\n", problems: 1},
 		{name: "plain comment", file: "a.go", src: "package a\n\n// X is one.\nvar X = 1\n", problems: 1},
 		{name: "folder called build", file: "tools/build/a.go", src: "package a\n\n// X is one.\nvar X = 1\n", problems: 1},
+
+		{name: "doc of a package", file: "core/a/a.go", src: "// Package a adds.\npackage a\n"},
+		{name: "doc of a function", file: "jpcourse/a.go", src: "package a\n\n// F adds.\nfunc F() {}\n"},
+		{name: "doc of a method", file: "core/a/a.go", src: "package a\n\ntype T[K any] struct{}\n\n// F adds.\nfunc (t *T[K]) F() {}\n"},
+		{name: "doc of an interface method", file: "core/a/a.go", src: "package a\n\ntype I interface {\n\t// F adds.\n\tF()\n}\n"},
+		{name: "doc of a field", file: "core/a/a.go", src: "package a\n\ntype T struct {\n\t// F is one.\n\tF int\n}\n"},
+		{name: "doc of a grouped error", file: "core/a/a.go", src: "package a\n\nvar (\n\t// ErrA is one.\n\tErrA error\n)\n"},
+		{name: "doc costs no budget but why does", file: "core/a/a.go", src: "package a\n\n// F adds.\nfunc F() {}\n\n// why: the driver needs it\nfunc G() {}\n", why: 1},
+		{name: "doc of an unexported name", file: "core/a/a.go", src: "package a\n\n// f adds.\nfunc f() {}\n", problems: 1},
+		{name: "doc of a method of an unexported type", file: "core/a/a.go", src: "package a\n\ntype t struct{}\n\n// F adds.\nfunc (t) F() {}\n", problems: 1},
+		{name: "doc of another name", file: "core/a/a.go", src: "package a\n\n// This adds.\nfunc F() {}\n", problems: 1},
+		{name: "doc in two paragraphs", file: "core/a/a.go", src: "package a\n\n// F adds.\n//\n// It is fast.\nfunc F() {}\n", problems: 1},
+		{name: "doc of six lines", file: "core/a/a.go", src: "package a\n\n// F adds.\n// b\n// c\n// d\n// e\n// f\nfunc F() {}\n", problems: 1},
+		{name: "comment inside an exported function", file: "core/a/a.go", src: "package a\n\nfunc F() {\n\t// F adds.\n\t_ = 1\n}\n", problems: 1},
+		{name: "doc in a test", file: "core/a/a_test.go", src: "package a\n\n// F adds.\nfunc F() {}\n", problems: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			problems, why := checkComments(c.file, []byte(c.src))
