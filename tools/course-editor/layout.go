@@ -58,7 +58,7 @@ func (s *studio) buildUI() fluidui.Element {
 
 	pages := fluidui.Pages(s.activeTab).
 		Page(string(editor.AreaLesson), s.buildFormsTab()).
-		Page(string(editor.AreaWords), s.buildWordsTab()).
+		Page(string(editor.AreaWords), s.words.build()).
 		Page(string(editor.AreaExamples), s.buildExamplesTab()).
 		Page(string(editor.AreaDialogue), s.buildDialogueTab()).
 		Page(string(editor.AreaGrammar), s.buildGrammarTab()).
@@ -121,32 +121,6 @@ func (s *studio) buildFormsTab() fluidui.Element {
 			).Gap(8).Padding(12).Fluid(),
 		).Gap(12).Padding(4).Fluid(),
 	).Grow(1).MinWidth(fluidui.Px(0)).MinHeight(fluidui.Px(0)).Fluid()
-}
-
-func (s *studio) buildWordsTab() fluidui.Element {
-	left := fluidui.FlexColumn(
-		fluidui.FlexRow(
-			fluidui.Button("+ Word").Variant(fluidui.Secondary).OnClick(s.session.AddWord),
-			fluidui.Button("Delete").Variant(fluidui.Destructive).OnClick(s.session.DeleteWord),
-		).Gap(6),
-		fluidui.List(s.wordRows, renderCompactRow).Key(rowKey).Select(s.wordSelect).Grow(1).MinHeight(fluidui.Px(0)),
-	).Width(fluidui.Px(310)).Gap(8).MinHeight(fluidui.Px(0))
-
-	right := fluidui.FlexColumn(
-		labeledField("ja (Written)", fluidui.Input().Placeholder("駅").BindValue(s.wordJA).BindEnabled(s.hasWord).Fluid()),
-		labeledField("kana (Reading)", fluidui.Input().Placeholder("えき").BindValue(s.wordKana).BindEnabled(s.hasWord).Fluid()),
-		labeledField("zh (Gloss / Meaning)", fluidui.Input().Placeholder("車站").BindValue(s.wordZH).BindEnabled(s.hasWord).Fluid()),
-		labeledField("pos (Part of Speech)", fluidui.Input().Placeholder("名詞").BindValue(s.wordPOS).BindEnabled(s.hasWord).Fluid()),
-		fluidui.Card(
-			fluidui.FlexRow(
-				fluidui.Text("Live Word Check").Weight(600).FontSize(13).Grow(1),
-				fluidui.Button("試聽單字 (VOICEVOX)").Variant(fluidui.Outline).Do(s.previewActiveWord),
-			).Gap(8).Align(fluidui.AlignCenter).Fluid(),
-			fluidui.Text("").BindText(s.wordHint).FontSize(13),
-		).Gap(6).Padding(12).Fluid(),
-	).Grow(1).MinWidth(fluidui.Px(0)).Gap(10)
-
-	return fluidui.FlexRow(left, fluidui.NewSeparator(), right).Gap(12).Grow(1).MinHeight(fluidui.Px(0)).Fluid()
 }
 
 func (s *studio) buildExamplesTab() fluidui.Element {

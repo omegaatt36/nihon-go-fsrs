@@ -30,9 +30,11 @@ func (v *View) Lesson() *course.FileLesson { return item(v.Book.Lessons, v.Selec
 
 func (v *View) LessonReport() *LessonReport { return item(v.Report().Lessons, v.Selection.Lesson) }
 
-func (v *View) Word() *course.FileWord {
+func (v *View) Word() *course.FileWord { return v.WordAt(v.Selection.Word) }
+
+func (v *View) WordAt(idx int) *course.FileWord {
 	if l := v.Lesson(); l != nil {
-		return item(l.Words, v.Selection.Word)
+		return item(l.Words, idx)
 	}
 	return nil
 }

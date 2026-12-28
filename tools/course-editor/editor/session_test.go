@@ -16,7 +16,7 @@ func setZH(text string) func(*course.FileWord) {
 func TestViewStaysAsItWasRead(t *testing.T) {
 	s := newTestSession()
 	before := s.View()
-	s.EditWord("zh", setZH("edited"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("edited"))
 	s.DeleteLesson()
 	if before.Word().Meaning != "車站" || before.Dirty() || len(before.Grammar.Points) != 1 {
 		t.Fatalf("an old view changed: %+v", before.Word())
@@ -54,7 +54,7 @@ func TestSessionTakesEditsFromSeveralGoroutines(t *testing.T) {
 		wg.Go(func() {
 			for range 10 {
 				s.AddWord()
-				s.EditWord("zh", setZH("edited"))
+				s.EditWord(s.View().Selection.Word, "zh", setZH("edited"))
 			}
 		})
 	}

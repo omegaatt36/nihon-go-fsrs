@@ -10,7 +10,8 @@ It reuses the root module's public packages directly via a local `replace`:
 - `core/course`: course parsing (`Parse`), textbook grammar rule files
   (`ParseGrammarFile`, `NewGrammarPoint`, `NormalizeBookTitle`).
 - `jpcourse`: `LessonRules`, `VerbForms`, `AdjForms`, `IsPureKana`,
-  `FileOrderWords`, `InspectOrderChunks`, and `VocabIndex` for the same word matching as the importer.
+  `FileOrderWords`, `InspectOrderChunks`, `OwnWord` and `SplitReading`, and
+  `VocabIndex` for the same word matching as the importer.
 
 ## Run Against Your Course Repository or Files
 
@@ -110,6 +111,21 @@ this preview automatically probes static/VF CJK fonts in order unless disabled:
 Pass `--system-font` to compare against FluidUI's default Inter + system
 font fallback path. Pass `--theme=light` or `--theme=dark` for the initial
 Flexoki appearance. The editor uses the same light and dark colors as the web app.
+
+## Words
+
+The words tab is a table you fill in from the keyboard. Type in the last row to
+add a word, which starts with the part of speech of the word above it.
+
+| Key | Goes to |
+| --- | --- |
+| `Tab`, `Shift+Tab` | the next or previous cell |
+| `Enter` | the first cell of the next row |
+| `Up`, `Down` | the same column of the row above or below |
+
+While an input method is composing, these keys stay with it. The panel on the
+right shows the questions the app asks about the word, in the words of the Data
+Pack when it matches one. Below it, press a problem to go to its cell.
 
 ## Linux / Wayland / fcitx5 IME Testing Checklist
 

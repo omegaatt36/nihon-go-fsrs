@@ -42,17 +42,17 @@ func TestDeletedLessonComesBack(t *testing.T) {
 
 func TestUndoShowsWhatItChanged(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	s.wordSelect.Set(s.wordRows.Get()[2])
-	s.wordZH.Set("列車")
-	s.wordSelect.Set(s.wordRows.Get()[0])
+	s.session.SelectWord(2)
+	s.words.cell(2, 2).Set("列車")
+	s.session.SelectWord(0)
 	s.activeTab.Set(string(editor.AreaGrammar))
 	s.undo()
-	if s.activeTab.Get() != string(editor.AreaWords) || s.wordZH.Get() != "電車" {
-		t.Fatalf("undo shows %q on tab %q", s.wordZH.Get(), s.activeTab.Get())
+	if s.activeTab.Get() != string(editor.AreaWords) || s.words.cell(2, 2).Get() != "電車" {
+		t.Fatalf("undo shows %q on tab %q", s.words.cell(2, 2).Get(), s.activeTab.Get())
 	}
 	s.redo()
-	if s.wordZH.Get() != "列車" {
-		t.Fatalf("redo shows %q", s.wordZH.Get())
+	if s.words.cell(2, 2).Get() != "列車" {
+		t.Fatalf("redo shows %q", s.words.cell(2, 2).Get())
 	}
 	s.redo()
 	if s.statusText.Get() != "Nothing to redo." {
@@ -84,7 +84,7 @@ func TestPointOfMissingLessonCanMoveIn(t *testing.T) {
 func TestFieldsNeedSomethingToEdit(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
 	flags := map[string]func() bool{
-		"lesson": s.hasLesson.Get, "word": s.hasWord.Get, "example": s.hasExample.Get, "dialogue": s.hasDialogue.Get, "point": s.hasPoint.Get,
+		"lesson": s.hasLesson.Get, "example": s.hasExample.Get, "dialogue": s.hasDialogue.Get, "point": s.hasPoint.Get,
 	}
 	check := func(state string, want map[string]bool) {
 		t.Helper()
@@ -94,13 +94,9 @@ func TestFieldsNeedSomethingToEdit(t *testing.T) {
 			}
 		}
 	}
-	check("sample lesson", map[string]bool{"lesson": true, "word": true, "example": true, "dialogue": true, "point": true})
+	check("sample lesson", map[string]bool{"lesson": true, "example": true, "dialogue": true, "point": true})
 	s.session.AddLesson()
 	check("empty lesson", map[string]bool{"lesson": true})
-	s.session.AddWord()
-	check("one word", map[string]bool{"lesson": true, "word": true})
-	s.session.DeleteWord()
-	check("word deleted", map[string]bool{"lesson": true})
 	s.deleteLesson()
 	s.deleteLesson()
 	check("no lesson", nil)

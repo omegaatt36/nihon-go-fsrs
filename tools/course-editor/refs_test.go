@@ -24,16 +24,16 @@ func TestTypedLinesKeepTheirShape(t *testing.T) {
 
 func TestEditTellsOnlyTheFieldsThatChanged(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	heard := 0
-	stop := s.wordZH.Watch(func(string) { heard++ })
-	s.wordKana.Watch(func(string) { t.Error("kana heard about an edit to zh") })
-	s.wordZH.Set("火車站")
-	s.wordZH.Set("火車站")
+	heard, zh := 0, s.words.cell(0, 2)
+	stop := zh.Watch(func(string) { heard++ })
+	s.words.cell(0, 1).Watch(func(string) { t.Error("kana heard about an edit to zh") })
+	zh.Set("火車站")
+	zh.Set("火車站")
 	if heard != 1 {
 		t.Errorf("zh heard %d changes, want 1", heard)
 	}
 	stop()
-	s.wordZH.Set("車站")
+	zh.Set("車站")
 	if heard != 1 {
 		t.Error("zh heard a change after it stopped listening")
 	}

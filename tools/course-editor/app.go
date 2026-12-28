@@ -71,14 +71,7 @@ type studio struct {
 	verbForms     map[string]*ref[bool]
 	adjForms      map[string]*ref[bool]
 
-	wordRows   *ref[[]listRow]
-	wordSelect *ref[listRow]
-	hasWord    *ref[bool]
-	wordJA     *ref[string]
-	wordKana   *ref[string]
-	wordZH     *ref[string]
-	wordPOS    *ref[string]
-	wordHint   *ref[string]
+	words *wordTable
 
 	exampleRows   *ref[[]listRow]
 	exampleSelect *ref[listRow]
@@ -133,7 +126,7 @@ func newStudio(app *application.App, session *editor.Session, family skins.Famil
 	s.drafts = newDrafts(session, store, s.draftFailed)
 	s.bindBook()
 	s.bindLesson()
-	s.bindWord()
+	s.words = &wordTable{s: s}
 	s.bindExample()
 	s.bindDialogue()
 	s.bindGrammar()
@@ -227,20 +220,6 @@ func (s *studio) bindLesson() {
 		})
 		s.adjForms[form].set = func(bool) { s.session.ToggleAdjForm(form) }
 	}
-}
-
-func (s *studio) bindWord() {
-	text := func(name string, of func(*course.FileWord) *string) *ref[string] {
-		return field(s.session, (*editor.View).Word, of, name, s.session.EditWord)
-	}
-	s.wordRows = show(s.session, wordRows)
-	s.wordSelect = selection(s.session, wordRows, func(v *editor.View) int { return v.Selection.Word }, s.session.SelectWord)
-	s.hasWord = show(s.session, func(v *editor.View) bool { return v.Word() != nil })
-	s.wordJA = text("ja", func(w *course.FileWord) *string { return &w.Target })
-	s.wordKana = text("kana", func(w *course.FileWord) *string { return &w.Reading })
-	s.wordZH = text("zh", func(w *course.FileWord) *string { return &w.Meaning })
-	s.wordPOS = text("pos", func(w *course.FileWord) *string { return &w.POS })
-	s.wordHint = show(s.session, wordHint)
 }
 
 func (s *studio) bindExample() {
@@ -396,20 +375,24 @@ func (s *studio) undo() { s.travel(s.session.Undo, "undo", "Undid the last chang
 
 func (s *studio) redo() { s.travel(s.session.Redo, "redo", "Did the change again.") }
 
-func (s *studio) travel(move func() (editor.Area, bool), name, done string) {
-	area, ok := move()
+func (s *studio) travel(move func() (editor.Change, bool), name, done string) {
+	change, ok := move()
 	if !ok {
 		s.statusText.Set("Nothing to " + name + ".")
 		return
 	}
-	if area != editor.AreaBook {
-		s.activeTab.Set(string(area))
+	if change.Area != editor.AreaBook {
+		s.activeTab.Set(string(change.Area))
 	}
 	s.statusText.Set(done)
-	s.landFocusedText()
+	column := columnOf(change)
+	s.landFocusedText(column < 0)
+	if column >= 0 {
+		s.words.focus(s.session.View().Selection.Word, column)
+	}
 }
 
-func (s *studio) landFocusedText() {
+func (s *studio) landFocusedText(stay bool) {
 	if s.view == nil {
 		return
 	}
@@ -417,7 +400,7 @@ func (s *studio) landFocusedText() {
 	ui.Post(func() {
 		id := ui.Focused()
 		ui.Blur()
-		if id != "" {
+		if stay && id != "" {
 			ui.FocusWidget(id)
 		}
 	})

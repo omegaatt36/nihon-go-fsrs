@@ -19,11 +19,11 @@ func undoSteps(s *Session) int {
 func TestTypingInOneFieldIsOneStep(t *testing.T) {
 	s := newTestSession()
 	for _, text := range []string{"火", "火車", "火車站"} {
-		s.EditWord("zh", setZH(text))
+		s.EditWord(s.View().Selection.Word, "zh", setZH(text))
 	}
-	s.EditWord("pos", func(w *course.FileWord) { w.POS = "動詞I" })
+	s.EditWord(s.View().Selection.Word, "pos", func(w *course.FileWord) { w.POS = "動詞I" })
 	s.SelectWord(1)
-	s.EditWord("zh", setZH("票"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("票"))
 	if got := undoSteps(s); got != 3 {
 		t.Fatalf("%d steps, want one per field and word", got)
 	}
@@ -34,8 +34,8 @@ func TestTypingInOneFieldIsOneStep(t *testing.T) {
 
 func TestTypingBackToTheStartLeavesNoStep(t *testing.T) {
 	s := newTestSession()
-	s.EditWord("zh", setZH("車"))
-	s.EditWord("zh", setZH("車站"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("車"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("車站"))
 	if v := s.View(); v.CanUndo || v.Dirty() {
 		t.Fatalf("can undo %v, dirty %v after typing the same text again", v.CanUndo, v.Dirty())
 	}
@@ -82,13 +82,13 @@ func TestEveryActionCanBeUndone(t *testing.T) {
 
 func TestUndoPastASaveIsUnsaved(t *testing.T) {
 	s := newTestSession()
-	s.EditWord("zh", setZH("saved"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("saved"))
 	saved := s.View().Snapshot()
 	if err := saved.WriteCourse(filepath.Join(t.TempDir(), "a.json"), false); err != nil {
 		t.Fatal(err)
 	}
 	s.CourseSaved(&saved)
-	s.EditWord("zh", setZH("later"))
+	s.EditWord(s.View().Selection.Word, "zh", setZH("later"))
 	s.Undo()
 	if v := s.View(); v.DirtyCourse || v.Word().Meaning != "saved" {
 		t.Fatalf("at the saved text %q dirty=%v", v.Word().Meaning, v.DirtyCourse)

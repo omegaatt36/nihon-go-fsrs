@@ -69,64 +69,6 @@ func lessonSummary(v *editor.View) string {
 	return sb.String()
 }
 
-func wordRows(v *editor.View) []listRow {
-	l := v.Lesson()
-	if l == nil {
-		return nil
-	}
-	rows := make([]listRow, 0, len(l.Words))
-	for i, w := range l.Words {
-		flag := "OK"
-		if strings.TrimSpace(w.Reading) == "" {
-			flag = "NO-KANA"
-		} else if !editor.KanaReading(w) {
-			flag = "NON-KANA"
-		}
-		match := ""
-		if v.Vocab != nil {
-			match = " [OWN]"
-			if vm := v.Vocab.Lookup(w); vm.Matched {
-				match = " [" + strings.TrimSpace("PACK "+vm.Level) + "]"
-			}
-		}
-		rows = append(rows, listRow{
-			Key:   fmt.Sprintf("w-%d-%d", v.Selection.Lesson, i),
-			Title: fmt.Sprintf("%s (%s)", fallback(w.Target, "?"), fallback(w.Reading, "—")),
-			Meta:  fmt.Sprintf("%s · %s [%s]%s", fallback(w.Meaning, "—"), fallback(w.POS, "—"), flag, match),
-			Index: i,
-		})
-	}
-	return rows
-}
-
-func wordHint(v *editor.View) string {
-	w := v.Word()
-	if w == nil {
-		return "Select or add a word."
-	}
-	kana := "empty"
-	if strings.TrimSpace(w.Reading) != "" {
-		kana = "INVALID: contains non-kana characters"
-		if editor.KanaReading(*w) {
-			kana = "pure kana OK"
-		}
-	}
-	pack := "Data Pack: not loaded (pass --data-dir to check word matching)"
-	if v.Vocab != nil {
-		pack = "Data Pack: OWN word (no match in words.json)"
-		if vm := v.Vocab.Lookup(*w); vm.Matched {
-			audio := "no clip"
-			if vm.HasAudio {
-				audio = "has audio"
-			}
-			pack = fmt.Sprintf("Data Pack: MATCHED (%s / %s, %s, %s, %s)",
-				vm.Kanji, vm.Kana, fallback(vm.Level, "no level"), fallback(vm.Simple, "no gloss"), audio)
-		}
-	}
-	return fmt.Sprintf("ja: %s\nkana check: %s\nzh: %s\npos: %s\n%s",
-		w.Target, kana, fallback(w.Meaning, "(empty)"), fallback(w.POS, "(empty)"), pack)
-}
-
 func exampleRows(v *editor.View) []listRow {
 	l, lr := v.Lesson(), v.LessonReport()
 	if l == nil {
