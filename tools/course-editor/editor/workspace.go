@@ -151,7 +151,11 @@ func SaveGrammarFile(path string, g course.GrammarBookFile) error {
 	if err != nil {
 		return err
 	}
-	if _, err := course.ParseGrammarFile(bytes.NewReader(data)); err != nil {
+	parsed, err := course.ParseGrammarFile(bytes.NewReader(data))
+	if err == nil {
+		_, err = course.NewGrammarCatalog(parsed)
+	}
+	if err != nil {
 		return fmt.Errorf("grammar validation failed before save: %w", err)
 	}
 	return writeFileAtomic(path, data)

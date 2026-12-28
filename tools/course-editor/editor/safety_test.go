@@ -156,3 +156,32 @@ func TestPackGrammarRejectsBOM(t *testing.T) {
 		t.Fatal("accepted a file the data pack loader rejects")
 	}
 }
+
+func TestSaveRejectsGrammarTheServerCannotLoad(t *testing.T) {
+	for name, breakIt := range map[string]func(*Workspace){
+		"new point without blanks": func(w *Workspace) { w.AddGrammarPoint(1) },
+		"duplicate key":            func(w *Workspace) { w.Grammar.Points = append(w.Grammar.Points, w.Grammar.Points[0]) },
+		"invalid regexp":           func(w *Workspace) { w.Grammar.Points[0].Blanks = []string{"(["} },
+		"empty book title":         func(w *Workspace) { w.Grammar.Book = " " },
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "grammar.json")
+			w := NewTemplateWorkspace()
+			if err := w.WriteGrammar(path, ""); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			breakIt(w)
+			if err := w.WriteGrammar(path, ""); err == nil {
+				t.Fatal("saved a grammar file that stops the server from starting")
+			}
+			after, err := os.ReadFile(path)
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("a refused save changed the file: %v", err)
+			}
+		})
+	}
+}
