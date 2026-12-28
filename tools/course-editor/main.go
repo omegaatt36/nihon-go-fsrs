@@ -184,19 +184,14 @@ func loadInitialWorkspace(coursePath, grammarPath string) (*editor.Workspace, er
 	}
 	ws := &editor.Workspace{}
 	if coursePath != "" {
-		book, err := editor.LoadCourseFile(coursePath)
-		if err != nil {
+		if err := ws.OpenCourse(coursePath); err != nil {
 			return nil, fmt.Errorf("load course %s: %w", coursePath, err)
 		}
-		ws.SetCourse(coursePath, book)
 	}
 	if grammarPath != "" {
-		grammar, err := editor.LoadGrammarFile(grammarPath)
-		if err != nil {
+		if err := ws.OpenGrammar(grammarPath); err != nil {
 			return nil, fmt.Errorf("load grammar %s: %w", grammarPath, err)
 		}
-		ws.GrammarPath = grammarPath
-		ws.Grammar = grammar
 	}
 	if ws.Grammar.Book == "" {
 		ws.Grammar.Book = ws.Book.Book

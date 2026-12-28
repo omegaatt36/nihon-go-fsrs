@@ -55,3 +55,34 @@ func TestFolderCheckExitCode(t *testing.T) {
 		t.Fatal("broken folder passed")
 	}
 }
+
+func TestSaveAsksBeforeReplacingOutsideChanges(t *testing.T) {
+	s := openTestFolder(t, "A")
+	path := s.folderBooks[0].Key
+	s.lessonTitle.Set("mine")
+	outside, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside = append(outside, '\n')
+	if err := os.WriteFile(path, outside, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	asked, replace := 0, false
+	s.ask = func(question) bool { asked++; return replace }
+	s.saveAllShortcut()
+	if got, _ := os.ReadFile(path); asked != 1 || string(got) != string(outside) || !s.ws.DirtyCourse {
+		t.Fatalf("asked %d times, dirty=%v, file = %s", asked, s.ws.DirtyCourse, got)
+	}
+	replace = true
+	s.saveAllShortcut()
+	if in, err := editor.LoadCourseFile(path); err != nil || in.Lessons[0].Title != "mine" || s.ws.DirtyCourse {
+		t.Fatalf("replaced file = %+v, %v (%s)", in, err, s.statusText.Get())
+	}
+	s.lessonTitle.Set("mine again")
+	s.saveAllShortcut()
+	if asked != 2 || s.ws.DirtyCourse {
+		t.Fatalf("asked %d times in total, want 2 (%s)", asked, s.statusText.Get())
+	}
+}

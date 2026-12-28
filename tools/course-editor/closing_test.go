@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"runtime"
-	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
@@ -15,7 +14,7 @@ func newTestStudio(ws *editor.Workspace) *studio {
 
 func TestCloseWithoutChangesAsksNothing(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
-	s.discardPrompt = func([]string) bool {
+	s.ask = func(question) bool {
 		t.Error("asked about changes that do not exist")
 		return false
 	}
@@ -28,10 +27,10 @@ func TestCloseWithChangesWaitsForTheAnswer(t *testing.T) {
 	s := newTestStudio(editor.NewTemplateWorkspace())
 	s.wordZH.Set("edited")
 
-	asked := make(chan []string)
+	asked := make(chan string)
 	answer := make(chan bool)
-	s.discardPrompt = func(parts []string) bool {
-		asked <- parts
+	s.ask = func(q question) bool {
+		asked <- q.message
 		return <-answer
 	}
 	closed := make(chan struct{})
@@ -40,8 +39,8 @@ func TestCloseWithChangesWaitsForTheAnswer(t *testing.T) {
 	if s.allowClose(proceed) {
 		t.Fatal("closed with unsaved changes")
 	}
-	if parts := <-asked; !slices.Equal(parts, []string{"course"}) {
-		t.Fatalf("asked about %v, want the course only", parts)
+	if got := <-asked; got != "Discard unsaved course changes?" {
+		t.Fatalf("asked %q, want the course only", got)
 	}
 	if s.allowClose(proceed) {
 		t.Fatal("a second attempt closed while the question was open")
@@ -58,7 +57,7 @@ func TestCancelledCloseAsksAgainNextTime(t *testing.T) {
 	s.grammarNote.Set("edited")
 
 	answers := make(chan bool)
-	s.discardPrompt = func([]string) bool { return <-answers }
+	s.ask = func(question) bool { return <-answers }
 	if s.allowClose(func() { t.Error("closed after Cancel") }) {
 		t.Fatal("closed with unsaved changes")
 	}

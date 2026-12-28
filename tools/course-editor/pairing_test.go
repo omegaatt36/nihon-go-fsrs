@@ -2,7 +2,6 @@ package main
 
 import (
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -100,8 +99,8 @@ func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 	addTestPoint(s, filepath.Join(s.folderDir, "grammar", "a.json"))
 	a, b := s.folderBooks[0].Key, s.folderBooks[1].Key
 
-	s.discardPrompt = func(parts []string) bool {
-		t.Errorf("asked to discard %v when nothing is lost", parts)
+	s.ask = func(q question) bool {
+		t.Errorf("asked %q when nothing is lost", q.message)
 		return false
 	}
 	s.openCourse(a)
@@ -109,13 +108,13 @@ func TestOpenCourseAsksOnlyForWhatItDrops(t *testing.T) {
 		t.Fatal("reopening the course dropped its unsaved grammar")
 	}
 
-	var asked []string
-	s.discardPrompt = func(parts []string) bool {
-		asked = parts
+	var asked string
+	s.ask = func(q question) bool {
+		asked = q.message
 		return false
 	}
 	s.openCourse(b)
-	if !slices.Equal(asked, []string{"grammar"}) || s.ws.Book.Book != "A" {
-		t.Fatalf("asked %v, now on %q", asked, s.ws.Book.Book)
+	if asked != "Discard unsaved grammar changes?" || s.ws.Book.Book != "A" {
+		t.Fatalf("asked %q, now on %q", asked, s.ws.Book.Book)
 	}
 }

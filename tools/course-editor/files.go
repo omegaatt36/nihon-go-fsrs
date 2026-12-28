@@ -1,14 +1,13 @@
 package main
 
 import (
-	"cmp"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/tools/course-editor/editor"
 )
 
@@ -96,7 +95,11 @@ func (s *studio) confirmDiscardIfDirty(checkCourse, checkGrammar bool) bool {
 	if dg {
 		parts = append(parts, "grammar")
 	}
-	return s.discardPrompt(parts)
+	return s.ask(question{
+		title:   "Unsaved Changes",
+		message: "Discard unsaved " + strings.Join(parts, " and ") + " changes?",
+		confirm: "Discard",
+	})
 }
 
 func (s *studio) switchFolderBook(key string) {
@@ -215,7 +218,6 @@ func (s *studio) saveAllAction() error {
 	defer s.rescanFolder()
 
 	var saved []string
-	var savedCoursePath string
 	if saveCourse {
 		name, ok, err := s.saveCourseFile(&ws)
 		if err != nil {
@@ -226,11 +228,10 @@ func (s *studio) saveAllAction() error {
 			s.statusText.Set("Save cancelled.")
 			return nil
 		}
-		savedCoursePath = name
-		saved = append(saved, filepath.Base(name))
+		saved = append(saved, name)
 	}
 	if saveGrammar {
-		name, ok, err := s.saveGrammarFile(&ws, savedCoursePath)
+		name, ok, err := s.saveGrammarFile(&ws)
 		if err != nil {
 			status := "Save grammar failed: " + err.Error()
 			if len(saved) > 0 {
@@ -287,21 +288,21 @@ func (s *studio) saveCourseFile(ws *editor.Workspace) (string, bool, error) {
 		}
 		path = chosen
 	}
-	if err := ws.WriteCourse(path); err != nil {
+	if ok, err := s.confirmOverwrite(path, ws.WriteCourse); !ok || err != nil {
 		return "", false, err
 	}
 	s.mu.Lock()
-	s.ws.CourseSaved(path, ws.Book)
+	s.ws.CourseSaved(ws)
 	s.mu.Unlock()
 	s.refreshFileStatus()
-	return path, true, nil
+	return filepath.Base(path), true, nil
 }
 
-func (s *studio) saveGrammarFile(ws *editor.Workspace, savedCoursePath string) (string, bool, error) {
+func (s *studio) saveGrammarFile(ws *editor.Workspace) (string, bool, error) {
 	path := ws.GrammarPath
 	if path == "" {
 		s.mu.Lock()
-		dir, name := editor.SuggestGrammarFile(s.folderDir, cmp.Or(savedCoursePath, ws.CoursePath))
+		dir, name := editor.SuggestGrammarFile(s.folderDir, ws.CoursePath)
 		s.mu.Unlock()
 		dlg := s.app.Dialog.SaveFile().
 			SetFilename(name).
@@ -318,14 +319,30 @@ func (s *studio) saveGrammarFile(ws *editor.Workspace, savedCoursePath string) (
 		}
 		path = chosen
 	}
-	if err := ws.WriteGrammar(path, savedCoursePath); err != nil {
+	if ok, err := s.confirmOverwrite(path, ws.WriteGrammar); !ok || err != nil {
 		return "", false, err
 	}
 	s.mu.Lock()
-	s.ws.GrammarSaved(path, ws.Grammar)
+	s.ws.GrammarSaved(ws)
 	s.mu.Unlock()
 	s.refreshFileStatus()
 	return filepath.Base(path), true, nil
+}
+
+func (s *studio) confirmOverwrite(path string, write func(path string, overwrite bool) error) (bool, error) {
+	err := write(path, false)
+	if !errors.Is(err, editor.ErrChangedOnDisk) {
+		return err == nil, err
+	}
+	if !s.ask(question{
+		title:   "File Changed on Disk",
+		message: filepath.Base(path) + " was changed by another program after you opened it. Replace it with your version?",
+		confirm: "Replace",
+	}) {
+		return false, nil
+	}
+	err = write(path, true)
+	return err == nil, err
 }
 
 func (s *studio) openCourseDialog() error {
@@ -353,24 +370,22 @@ func (s *studio) openCourseDialog() error {
 }
 
 func (s *studio) openCourse(path string) {
-	in, err := editor.LoadCourseFile(path)
-	if err != nil {
+	next := &editor.Workspace{}
+	if err := next.OpenCourse(path); err != nil {
 		s.statusText.Set("Parse course failed: " + err.Error())
 		return
 	}
 	s.mu.Lock()
 	slot, inFolder := editor.FindSlot(s.folderBooks, path)
-	keepGrammar := s.ws.GrammarBelongsTo(in.Book)
+	keepGrammar := s.ws.GrammarBelongsTo(next.Book.Book)
 	s.mu.Unlock()
 
-	next := &editor.Workspace{Grammar: course.GrammarBookFile{Book: in.Book}}
-	next.SetCourse(path, in)
+	next.Grammar.Book = next.Book.Book
 	if !keepGrammar && slot.GrammarPath != "" {
-		if next.Grammar, err = editor.LoadGrammarFile(slot.GrammarPath); err != nil {
+		if err := next.OpenGrammar(slot.GrammarPath); err != nil {
 			s.statusText.Set("Open paired grammar failed: " + err.Error())
 			return
 		}
-		next.GrammarPath = slot.GrammarPath
 	}
 	if !s.confirmDiscardIfDirty(true, !keepGrammar) {
 		return
@@ -414,19 +429,17 @@ func (s *studio) openGrammarDialog() error {
 	if path == "" {
 		return nil
 	}
-	g, err := editor.LoadGrammarFile(path)
-	if err != nil {
+	s.mu.Lock()
+	if err := s.ws.OpenGrammar(path); err != nil {
+		s.mu.Unlock()
 		s.statusText.Set("Parse grammar failed: " + err.Error())
 		return nil
 	}
-	s.mu.Lock()
-	s.ws.GrammarPath = path
-	s.ws.Grammar = g
-	s.ws.DirtyGrammar = false
+	book := s.ws.Grammar.Book
 	s.activeGrammarIdx = s.firstGrammarIndexForActiveLessonLocked()
 	s.mu.Unlock()
 	s.setLoading(true)
-	s.grammarBook.Set(g.Book)
+	s.grammarBook.Set(book)
 	s.setLoading(false)
 	s.syncActiveGrammar()
 	s.statusText.Set("Opened grammar: " + path)

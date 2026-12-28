@@ -1,9 +1,10 @@
 package editor
 
 import (
-	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,30 +16,60 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
+var ErrChangedOnDisk = errors.New("changed on disk since it was opened")
+
+type digest [sha256.Size]byte
+
 type Workspace struct {
-	CoursePath   string
-	ImportOnly   bool
-	GrammarPath  string
-	Book         course.File
-	Grammar      course.GrammarBookFile
-	DirtyCourse  bool
-	DirtyGrammar bool
+	CoursePath    string
+	ImportOnly    bool
+	GrammarPath   string
+	Book          course.File
+	Grammar       course.GrammarBookFile
+	DirtyCourse   bool
+	DirtyGrammar  bool
+	importedFrom  string
+	courseOnDisk  digest
+	grammarOnDisk digest
 }
 
 func LoadCourseFile(path string) (course.Import, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return course.Import{}, err
-	}
-	defer f.Close()
-	return course.Parse(f, jpcourse.LessonRules)
+	in, _, err := readCourseFile(path)
+	return in, err
 }
 
-func (w *Workspace) SetCourse(path string, in course.Import) {
+func readCourseFile(path string) (course.Import, digest, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return course.Import{}, digest{}, err
+	}
+	in, err := course.Parse(bytes.NewReader(data), jpcourse.LessonRules)
+	return in, sha256.Sum256(data), err
+}
+
+func (w *Workspace) OpenCourse(path string) error {
+	in, sum, err := readCourseFile(path)
+	if err != nil {
+		return err
+	}
 	w.CoursePath = path
 	w.ImportOnly = in.Partial || !strings.EqualFold(filepath.Ext(path), ".json")
 	w.Book = course.File{Book: in.Book, Series: in.Series, Volume: in.Volume, Lessons: in.Lessons}
 	w.DirtyCourse = false
+	w.courseOnDisk = sum
+	return nil
+}
+
+func (w *Workspace) OpenGrammar(path string) error {
+	g, sum, err := readGrammarFile(path)
+	if err != nil {
+		return err
+	}
+	w.GrammarPath = path
+	w.Grammar = g
+	w.DirtyGrammar = false
+	w.grammarOnDisk = sum
+	return nil
 }
 
 func (w *Workspace) GrammarBelongsTo(book string) bool {
@@ -48,6 +79,7 @@ func (w *Workspace) GrammarBelongsTo(book string) bool {
 
 func (w *Workspace) KeepGrammar(from *Workspace) {
 	w.GrammarPath, w.Grammar, w.DirtyGrammar = from.GrammarPath, from.Grammar, from.DirtyGrammar
+	w.grammarOnDisk = from.grammarOnDisk
 }
 
 func (w *Workspace) Snapshot() Workspace {
@@ -74,15 +106,17 @@ func (w *Workspace) Snapshot() Workspace {
 	return out
 }
 
-func (w *Workspace) CourseSaved(path string, book course.File) {
-	w.CoursePath = path
+func (w *Workspace) CourseSaved(saved *Workspace) {
+	w.CoursePath, w.importedFrom = saved.CoursePath, saved.importedFrom
 	w.ImportOnly = false
-	w.DirtyCourse = !reflect.DeepEqual(w.Book, book)
+	w.DirtyCourse = !reflect.DeepEqual(w.Book, saved.Book)
+	w.courseOnDisk = saved.courseOnDisk
 }
 
-func (w *Workspace) GrammarSaved(path string, grammar course.GrammarBookFile) {
-	w.GrammarPath = path
-	w.DirtyGrammar = !reflect.DeepEqual(w.Grammar, grammar)
+func (w *Workspace) GrammarSaved(saved *Workspace) {
+	w.GrammarPath = saved.GrammarPath
+	w.DirtyGrammar = !reflect.DeepEqual(w.Grammar, saved.Grammar)
+	w.grammarOnDisk = saved.grammarOnDisk
 }
 
 func sameFile(a, b string) bool {
@@ -100,21 +134,67 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(i, j)
 }
 
-func (ws *Workspace) WriteCourse(path string) error {
+func changedOnDisk(path, opened string, sum digest) error {
+	if sum == (digest{}) || !sameFile(path, opened) {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if sha256.Sum256(data) != sum {
+		return fmt.Errorf("%s %w", filepath.Base(path), ErrChangedOnDisk)
+	}
+	return nil
+}
+
+func (ws *Workspace) WriteCourse(path string, overwrite bool) error {
 	if ws.ImportOnly && sameFile(path, ws.CoursePath) {
 		return fmt.Errorf("choose a new JSON file to preserve the import source")
 	}
 	if sameFile(path, ws.GrammarPath) {
 		return fmt.Errorf("course and grammar need different files")
 	}
-	return SaveCourseFile(path, ws.Book)
+	if !overwrite {
+		if err := changedOnDisk(path, ws.CoursePath, ws.courseOnDisk); err != nil {
+			return err
+		}
+	}
+	data, err := encodeCourse(path, ws.Book)
+	if err != nil {
+		return err
+	}
+	if err := writeFileAtomic(path, data); err != nil {
+		return err
+	}
+	if ws.ImportOnly {
+		ws.importedFrom = ws.CoursePath
+	}
+	ws.CoursePath, ws.ImportOnly, ws.courseOnDisk = path, false, sha256.Sum256(data)
+	return nil
 }
 
-func (ws *Workspace) WriteGrammar(path, savedCoursePath string) error {
-	if sameFile(path, ws.CoursePath) || sameFile(path, savedCoursePath) {
+func (ws *Workspace) WriteGrammar(path string, overwrite bool) error {
+	if sameFile(path, ws.CoursePath) || sameFile(path, ws.importedFrom) {
 		return fmt.Errorf("course and grammar need different files")
 	}
-	return SaveGrammarFile(path, ws.Grammar)
+	if !overwrite {
+		if err := changedOnDisk(path, ws.GrammarPath, ws.grammarOnDisk); err != nil {
+			return err
+		}
+	}
+	data, err := encodeGrammar(ws.Grammar)
+	if err != nil {
+		return err
+	}
+	if err := writeFileAtomic(path, data); err != nil {
+		return err
+	}
+	ws.GrammarPath, ws.grammarOnDisk = path, sha256.Sum256(data)
+	return nil
 }
 
 func MarshalJSONPretty(v any) ([]byte, error) {
@@ -129,45 +209,65 @@ func MarshalJSONPretty(v any) ([]byte, error) {
 }
 
 func SaveCourseFile(path string, book course.File) error {
-	if !strings.EqualFold(filepath.Ext(path), ".json") {
-		return fmt.Errorf("choose a .json destination")
-	}
-	data, err := MarshalJSONPretty(book)
+	data, err := encodeCourse(path, book)
 	if err != nil {
 		return err
-	}
-	if _, err := course.Parse(bytes.NewReader(data), jpcourse.LessonRules); err != nil {
-		return fmt.Errorf("course validation failed before save: %w", err)
 	}
 	return writeFileAtomic(path, data)
 }
 
-func LoadGrammarFile(path string) (course.GrammarBookFile, error) {
-	f, err := os.Open(path)
+func encodeCourse(path string, book course.File) ([]byte, error) {
+	if !strings.EqualFold(filepath.Ext(path), ".json") {
+		return nil, fmt.Errorf("choose a .json destination")
+	}
+	data, err := MarshalJSONPretty(book)
 	if err != nil {
-		return course.GrammarBookFile{}, err
+		return nil, err
 	}
-	defer f.Close()
-	r := bufio.NewReader(f)
-	if prefix, _ := r.Peek(3); string(prefix) == "\ufeff" {
-		return course.GrammarBookFile{}, fmt.Errorf("grammar JSON must be UTF-8 without a BOM")
+	if _, err := course.Parse(bytes.NewReader(data), jpcourse.LessonRules); err != nil {
+		return nil, fmt.Errorf("course validation failed before save: %w", err)
 	}
-	return course.ParseGrammarFile(r)
+	return data, nil
+}
+
+func LoadGrammarFile(path string) (course.GrammarBookFile, error) {
+	g, _, err := readGrammarFile(path)
+	return g, err
+}
+
+func readGrammarFile(path string) (course.GrammarBookFile, digest, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return course.GrammarBookFile{}, digest{}, err
+	}
+	if bytes.HasPrefix(data, []byte("\ufeff")) {
+		return course.GrammarBookFile{}, digest{}, fmt.Errorf("grammar JSON must be UTF-8 without a BOM")
+	}
+	g, err := course.ParseGrammarFile(bytes.NewReader(data))
+	return g, sha256.Sum256(data), err
 }
 
 func SaveGrammarFile(path string, g course.GrammarBookFile) error {
-	data, err := MarshalJSONPretty(g)
+	data, err := encodeGrammar(g)
 	if err != nil {
 		return err
+	}
+	return writeFileAtomic(path, data)
+}
+
+func encodeGrammar(g course.GrammarBookFile) ([]byte, error) {
+	data, err := MarshalJSONPretty(g)
+	if err != nil {
+		return nil, err
 	}
 	parsed, err := course.ParseGrammarFile(bytes.NewReader(data))
 	if err == nil {
 		_, err = course.NewGrammarCatalog(parsed)
 	}
 	if err != nil {
-		return fmt.Errorf("grammar validation failed before save: %w", err)
+		return nil, fmt.Errorf("grammar validation failed before save: %w", err)
 	}
-	return writeFileAtomic(path, data)
+	return data, nil
 }
 
 func writeFileAtomic(path string, data []byte) error {
