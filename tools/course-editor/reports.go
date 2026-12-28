@@ -76,10 +76,10 @@ func (s *studio) refreshReports() {
 
 		for i, w := range l.Words {
 			flag := "OK"
-			if w.Reading != "" && !jpcourse.IsPureKana(strings.TrimSpace(w.Reading)) {
-				flag = "NON-KANA"
-			} else if strings.TrimSpace(w.Reading) == "" {
+			if strings.TrimSpace(w.Reading) == "" {
 				flag = "NO-KANA"
+			} else if !editor.KanaReading(w) {
+				flag = "NON-KANA"
 			}
 			matchTag := ""
 			if s.vocab != nil {
@@ -104,8 +104,8 @@ func (s *studio) refreshReports() {
 			if i == wIdx {
 				selectedWordRow = row
 				kanaStatus := "empty"
-				if k := strings.TrimSpace(w.Reading); k != "" {
-					if jpcourse.IsPureKana(k) {
+				if strings.TrimSpace(w.Reading) != "" {
+					if editor.KanaReading(w) {
 						kanaStatus = "pure kana OK"
 					} else {
 						kanaStatus = "INVALID: contains non-kana characters"

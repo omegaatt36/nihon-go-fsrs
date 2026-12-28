@@ -142,7 +142,7 @@ func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCata
 			if ja == "" && kana == "" {
 				addDiag(SeverityError, l.Lesson, "words", "word #%d has neither ja nor kana", i+1)
 			}
-			if kana != "" && !jpcourse.IsPureKana(kana) {
+			if kana != "" && !KanaReading(w) {
 				lr.NonPureKanaCount++
 				addDiag(SeverityWarning, l.Lesson, "words", "word #%d (%s): kana %q is not pure kana", i+1, ja, kana)
 			}
@@ -334,6 +334,12 @@ func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCata
 	}
 
 	return report
+}
+
+func KanaReading(w course.FileWord) bool {
+	return !slices.ContainsFunc(jpcourse.CourseSpellings(w.Target, w.Reading), func(spelling [2]string) bool {
+		return !jpcourse.IsPureKana(spelling[1])
+	})
 }
 
 func checkDuplicateForms(lesson int, field string, forms []string, addDiag func(string, int, string, string, ...any)) {
