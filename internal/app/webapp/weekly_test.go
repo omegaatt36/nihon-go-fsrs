@@ -1,6 +1,8 @@
 package webapp
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +80,9 @@ func TestHomeShowsLastWeekRecapInTheFirstDaysOfAWeek(t *testing.T) {
 	recap := h.weeklyRecap(ctx, 0, monday.Add(10*time.Hour))
 	if recap == nil || recap.Week.Days != 1 || recap.Week.Met != 1 || recap.Week.Learned != 1 {
 		t.Fatalf("Monday recap = %+v, want one day, one new word and one mastered", recap)
+	}
+	if data, err := json.Marshal(recap); err != nil || strings.Contains(string(data), "Milestones") {
+		t.Errorf("recap without milestones = %s, %v, want the field left out", data, err)
 	}
 	if got := h.weeklyRecap(ctx, 0, monday.AddDate(0, 0, recapDays).Add(10*time.Hour)); got != nil {
 		t.Errorf("Thursday recap = %+v, want none", got)
