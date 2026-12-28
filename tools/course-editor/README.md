@@ -20,7 +20,7 @@ by filename stem, and lets you switch books in the sidebar):
 
 ```sh
 cd tools/course-editor
-go run . --dir=/home/raiven/dev/nihon-go-fsrs-course
+go run . --dir=/path/to/your-courses
 ```
 
 Single-file mode:
@@ -28,8 +28,8 @@ Single-file mode:
 ```sh
 cd tools/course-editor
 go run . \
-  --course=/home/raiven/dev/nihon-go-fsrs-course/courses/book1.json \
-  --grammar=/home/raiven/dev/nihon-go-fsrs-course/grammar/book1.json
+  --course=/path/to/your-courses/courses/book1.json \
+  --grammar=/path/to/your-courses/grammar/book1.json
 ```
 
 Optional integrations:
@@ -89,8 +89,8 @@ Headless validation smoke test (no GUI window):
 
 ```sh
 cd tools/course-editor
-go run . --check --dir=/home/raiven/dev/nihon-go-fsrs-course
-go run . --check --dir=/home/raiven/dev/nihon-go-fsrs-course --data-dir=/path/to/open-pack
+go run . --check --dir=/path/to/your-courses
+go run . --check --dir=/path/to/your-courses --data-dir=/path/to/open-pack
 ```
 
 Without `--dir`, `--course` or `--grammar`, the editor opens an original
