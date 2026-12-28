@@ -35,10 +35,11 @@ func TestFlexokiMatchesWebPalette(t *testing.T) {
 				"line": theme.Border, "line-strong": theme.Input,
 				"accent": theme.Primary, "accent-ink": theme.PrimaryForeground, "accent-soft": theme.Accent,
 				"bad": theme.Destructive, "good": theme.Chart[1],
+				"band-1": theme.Chart[2], "band-4": theme.Chart[3],
 			} {
 				declaration := fmt.Sprintf("--%s: #%02x%02x%02x;", token, c.R, c.G, c.B)
 				if c.A != 255 || !strings.Contains(block, declaration) {
-					t.Errorf("editor color differs from CSS: %s", declaration)
+					t.Errorf("%s is not in style.css; run go generate in tools/course-editor", declaration)
 				}
 			}
 		})
