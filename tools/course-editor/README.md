@@ -39,8 +39,8 @@ Optional integrations:
   preview buttons on the Words, Examples and Dialogue tabs via local VOICEVOX
   Nemo (`pw-play`, `paplay`, `aplay`, `ffplay` or `afplay`).
 - `Ctrl+S` (or `Cmd+S` on macOS): saves modified course and/or grammar files.
-  Switching books or opening another file prompts before discarding unsaved
-  changes.
+  Switching books, opening another file, closing the window or quitting prompts
+  before discarding unsaved changes.
 
 CSV, TSV, single lessons and lesson arrays open as imports. Save prompts for
 a different whole-book JSON file. Existing file permissions are preserved.

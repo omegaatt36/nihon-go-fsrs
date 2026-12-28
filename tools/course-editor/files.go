@@ -89,26 +89,14 @@ func (s *studio) confirmDiscardIfDirty(checkCourse, checkGrammar bool) bool {
 	if !dc && !dg {
 		return true
 	}
-	what := "course and grammar"
-	if dc && !dg {
-		what = "course"
-	} else if !dc && dg {
-		what = "grammar"
+	var parts []string
+	if dc {
+		parts = append(parts, "course")
 	}
-	ch := make(chan bool, 1)
-	dlg := s.app.Dialog.Question().
-		SetTitle("Unsaved Changes").
-		SetMessage(fmt.Sprintf("Discard unsaved %s changes?", what))
-	if s.win != nil {
-		dlg.AttachToWindow(s.win)
+	if dg {
+		parts = append(parts, "grammar")
 	}
-	discardBtn := dlg.AddButton("Discard").OnClick(func() { ch <- true })
-	cancelBtn := dlg.AddButton("Cancel").OnClick(func() { ch <- false })
-	dlg.SetCancelButton(cancelBtn)
-	dlg.SetDefaultButton(cancelBtn)
-	_ = discardBtn
-	dlg.Show()
-	return <-ch
+	return s.discardPrompt(parts)
 }
 
 func (s *studio) switchFolderBook(key string) {

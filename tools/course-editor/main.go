@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/fluidui"
 	"github.com/wailsapp/wails/v3/pkg/fluidui/window"
 
@@ -99,19 +100,25 @@ func main() {
 		initialTheme = family.Dark
 	}
 
+	var s *studio
 	app := application.New(application.Options{
-		Name: "nihon-go-course-editor",
+		Name:                        "nihon-go-course-editor",
+		ShouldQuit:                  func() bool { return s == nil || s.shouldQuit() },
+		DisableDefaultSignalHandler: true,
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
 
 	tts := &editor.TTSClient{Endpoint: *voicevoxURL, Speaker: *speakerID}
-	s := newStudio(app, ws, family, dark, fontLabel, vocab, tts, *dirPath, folderBooks)
+	s = newStudio(app, ws, family, dark, fontLabel, vocab, tts, *dirPath, folderBooks)
 	if scanErr != nil {
 		s.statusText.Set(scanErr.Error())
 	}
 	app.OnShutdown(func() { s.player.Stop() })
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		quitOnSignals(app.Quit)
+	})
 
 	win := app.Window.NewFluidUIWindow(application.FluidUIWindowOptions{
 		Title:     windowTitleBase,
@@ -137,6 +144,7 @@ func main() {
 		),
 	})
 	s.win = win
+	win.RegisterHook(events.Common.WindowClosing, s.onWindowClosing)
 	s.updateWindowTitle()
 
 	if err := app.Run(); err != nil {
