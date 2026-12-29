@@ -27,7 +27,8 @@ core/mcp            ── stateless Model Context Protocol server the webapp mo
 internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
       │
       ▼
-internal/service/practice     ── question engines and the Japanese scheduler policy
+internal/service/practice     ── the scheduler as every study app uses it, and the daily plan
+internal/service/jpquiz       ── Japanese question engines and scheduling rules
 internal/service/datapack     ── loads a Data Pack into a domain.Catalog
 internal/service/courseimport ── imports textbook files at start-up
 internal/service/reading      ── graded passages and RSS feeds with furigana
@@ -78,7 +79,8 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/app/observability` | Operational metrics on a listener of their own |
 | `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
-| `internal/service/practice` | One question engine per drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, the drill pickers and the Japanese policy for `study.Scheduler`, the daily plan, the mock test and Live mission ranking |
+| `internal/service/practice` | `study.Scheduler` as every study app uses it: the scheduling rules for courses (`CoursePolicy`), the picker drills share, choice drills, sentences, lesson words and the daily plan. Live mission ranking is still here too |
+| `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
@@ -199,9 +201,12 @@ language changes the scheduler only through `study.Policy`: which kinds take
 word marks, how much a weak mark weighs and which mark puts a new item first,
 which kinds introduce new items in pool order, which directions start a few a
 day, which kinds the daily plan starts beside the cap, which kinds rate
-themselves and when a card the learner keeps missing rests. `practice.Scheduler` wraps it with the Japanese policy (marks on
-vocabulary, kana in table order, listening to words and sentences rolling out
-ten a day, shadowing self-rated) and keeps the drill pickers and progress reads.
+themselves and when a card the learner keeps missing rests. `practice.Scheduler` wraps it with the policy an app passes in, and keeps the
+shared picker and progress reads. `practice.CoursePolicy` holds the rules for
+any course: listening to sentences and lesson words rolls out ten a day, and a
+card missed on many days rests. The English app uses it as it is.
+`jpquiz.Policy` adds the Japanese ones: marks on vocabulary, kana and on'yomi
+in table order, listening to words, shadowing self-rated, and kana never rests.
 Each app names its own drill kinds: `domain` declares the Japanese ones in
 `domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
 which asks a course's own words in any study language. Totals of due cards
@@ -226,7 +231,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 
-The drill pickers share `practice.poolPicker`. A pool item only needs
+The drill pickers share `practice.PoolPicker`. A pool item only needs
 an `ItemKey()` method. Each drill supplies its kind and direction. The
 scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.
