@@ -25,6 +25,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 var (
@@ -83,7 +84,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return fmt.Errorf("set up AI features: %w", err)
 	}
 	coord := coordinator.New()
-	web, err := webapp.NewServer(listen, webapp.Params{
+	params := webapp.Params{
 		Metrics:            observability.Register(coord, host.MetricsListen),
 		Scheduler:          practice.NewScheduler(store),
 		SessionRepo:        store,
@@ -111,11 +112,20 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		LanguageParts:      englishParts,
 		ChoiceDrills:       []practice.ChoiceDrill{irregularPast},
 		Catalog:            catalog,
-	})
+	}
+	reminders, err := host.Reminders(ctx, store, &params, englishForMandarin.LearnerLanguages[0])
+	if err != nil {
+		return err
+	}
+	web, err := webapp.NewServer(listen, params)
 	if err != nil {
 		return err
 	}
 	coord.Register(web)
+	if reminders != nil {
+		reminders.Dues = web
+		coord.Register(reminder.NewServer(reminders))
+	}
 	return coord.Run(ctx)
 }
 
@@ -194,6 +204,7 @@ func mainAccount(adminID int64) (int64, bool) {
 func flags() []cli.Flag {
 	return append(slices.Concat(host.Flags("127.0.0.1:7004", "./tmp/english.db"), sharedflags.DevFlags(&devMode, &devUserID)),
 		host.AdminFlag(),
+		host.ReminderFlag(),
 		sharedflags.DailyLimitFlag(domain.AIExplain, &dailyExplain),
 		sharedflags.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
 		&cli.StringFlag{
