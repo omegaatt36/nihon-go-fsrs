@@ -72,14 +72,14 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, and graded reading with shadowing, the learner's own texts and stories by the AI. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
 | `internal/app/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `internal/app/observability` | Operational metrics on a listener of their own |
 | `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
-| `internal/service/practice` | `study.Scheduler` as every study app uses it: the scheduling rules for courses (`CoursePolicy`), the picker drills share, choice drills, sentences, lesson words and the daily plan. Live mission ranking is still here too |
+| `internal/service/practice` | `study.Scheduler` as every study app uses it: the scheduling rules for courses (`CoursePolicy`), the picker drills share, choice drills, sentences, lesson words, the daily plan, the study log for AI tutors and Live mission ranking |
 | `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
@@ -267,15 +267,18 @@ The parts also carry pages. A `webpart.Page` has a name, and the web app serves
 the browser app at `/ui/<name>` and the page's data to signed-in learners at
 `/ui/api/<name>`; without the page both answer 404. It also lists the other
 requests it makes, such as saving a word's mark. Japanese brings the mock test,
-the grammar list, the word list, a word's own page and the reading pages. The
-home page links to the word list and to reading only where they exist.
+the grammar list, the word list, a word's own page, the reading pages and the
+JLPT exam plan. The home page links to each only where it exists.
 
 The rest of the parts is what shared pages need from the language: the word
 list's keys by JLPT level, which several of them count progress in; the
-dictionary behind furigana and pronunciation scoring; the day's shadowing
-sentences and the passages readable now, for the home page; and the credits for
-the about page. The English app has none of these, so its day has no shadowing
-step, and its binary carries no Japanese dictionary.
+dictionary behind furigana; the day's shadowing sentences and the passages
+readable now, for the home page; pronunciation scoring, which the web app
+offers only when the language brings it; the names of the drills' settings and
+the kana table for the browser; the words and pattern of each Live mission and
+how a kana card reads in a study log; and the credits for the about page. The
+English app brings only credits, so its day has no shadowing step, and its
+binary carries no Japanese dictionary.
 
 The browser saves each drill's answer mode under its kind, and the labels it
 receives name every drill the server built. `webapp.Params.Drills` names the
