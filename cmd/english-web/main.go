@@ -6,12 +6,14 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
+	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -19,19 +21,16 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 var (
-	metricsListen string
-	uiListen      string
+	host          hosting.Config
 	devMode       bool
 	devUserID     int64
-	localUserID   int64
-	dbPath        string
 	coursesDir    string
 	coursesUserID int64
 	geminiAPIKey  string
@@ -43,29 +42,39 @@ var (
 func Main(ctx context.Context, _ *cli.Command) error {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
-	listen, err := listenAddress(uiListen, localUserID)
+	listen, err := listenAddress(host.UIListen, host.LocalUserID)
 	if err != nil {
 		return err
 	}
-	allowlist := webapp.NewAllowlist(allowedUsers())
-	store, err := sqlite.Open(ctx, dbPath)
+	if strings.TrimSpace(host.AllowedUserIDs) == "" {
+		host.AllowedUserIDs = ownAccounts()
+	}
+	signIn, err := host.SignIn()
 	if err != nil {
-		return fmt.Errorf("open progress database %s: %w", dbPath, err)
+		return err
+	}
+	if devMode && (devUserID < 0 || !signIn.Allowlist.IsAuthorized(devUserID)) {
+		return fmt.Errorf("dev user ID must be non-negative and allowed")
+	}
+	store, err := host.OpenStore(ctx)
+	if err != nil {
+		return err
 	}
 	defer store.Close()
 
-	var otpStore *otp.Store
+	loginCodes := otp.NewStore(store)
 	if devMode {
-		if devUserID < 0 {
-			return fmt.Errorf("dev user ID must be non-negative")
-		}
-		otpStore = otp.New()
-		if err := otp.StartDevConsole(ctx, otpStore, devUserID); err != nil {
+		if err := otp.StartDevConsole(ctx, loginCodes, devUserID); err != nil {
 			return fmt.Errorf("start dev login console: %w", err)
 		}
 	}
+	adminID, _ := host.Admin()
+	accounts, err := access.New(access.Options{Allowlist: signIn.Allowlist, Store: store, AdminID: adminID})
+	if err != nil {
+		return err
+	}
 	catalog := &domain.Catalog{}
-	if err := loadCourses(ctx, store, catalog); err != nil {
+	if err := loadCourses(ctx, store, catalog, adminID); err != nil {
 		return err
 	}
 
@@ -75,13 +84,19 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	coord := coordinator.New()
 	web, err := webapp.NewServer(listen, webapp.Params{
-		Metrics:            observability.Register(coord, metricsListen),
+		Metrics:            observability.Register(coord, host.MetricsListen),
 		Scheduler:          practice.NewScheduler(store),
 		SessionRepo:        store,
 		SessionCookieName:  "english_session",
-		Allowlist:          allowlist,
-		OTP:                otpStore,
-		LocalUserID:        localUserID,
+		Allowlist:          signIn.Allowlist,
+		Access:             accounts,
+		AdminUserID:        adminID,
+		Proxies:            signIn.Proxies,
+		External:           signIn.External,
+		Identities:         store,
+		OTP:                loginCodes,
+		LocalUserID:        host.LocalUserID,
+		PublicURL:          host.PublicURL,
 		DevMode:            devMode,
 		LearnerPreferences: store,
 		Courses:            store,
@@ -102,11 +117,11 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	return coord.Run(ctx)
 }
 
-func allowedUsers() string {
-	if localUserID <= 0 {
+func ownAccounts() string {
+	if host.LocalUserID <= 0 {
 		return ""
 	}
-	ids := []string{strconv.FormatInt(localUserID, 10)}
+	ids := []string{strconv.FormatInt(host.LocalUserID, 10)}
 	if devMode {
 		ids = append(ids, strconv.FormatInt(devUserID, 10))
 	}
@@ -125,10 +140,15 @@ func englishAILimits() map[domain.AIFeature]int {
 	}
 }
 
-func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalog) error {
+func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalog, adminID int64) error {
 	owner, ok := sampleOwner()
 	if ok {
 		if err := importSample(ctx, store, catalog, owner); err != nil {
+			return err
+		}
+	} else if adminID != 0 {
+		owner, ok = adminID, true
+		if err := offerSample(ctx, store, catalog, owner); err != nil {
 			return err
 		}
 	}
@@ -141,6 +161,17 @@ func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalo
 		slog.WarnContext(ctx, "course import skipped: set --courses-user-id to a positive account ID")
 	}
 	return nil
+}
+
+func offerSample(ctx context.Context, store course.Store, catalog *domain.Catalog, adminID int64) error {
+	courses, err := store.Courses(ctx, adminID)
+	if err != nil {
+		return fmt.Errorf("list the admin's courses: %w", err)
+	}
+	if len(courses) > 0 {
+		return nil
+	}
+	return importSample(ctx, store, catalog, adminID)
 }
 
 func listenAddress(addr string, localID int64) (string, error) {
@@ -165,8 +196,8 @@ func listenAddress(addr string, localID int64) (string, error) {
 
 func sampleOwner() (int64, bool) {
 	switch {
-	case localUserID != 0:
-		return localUserID, true
+	case host.LocalUserID != 0:
+		return host.LocalUserID, true
 	case devMode:
 		return devUserID, true
 	default:
@@ -186,23 +217,10 @@ func importSample(ctx context.Context, store course.Store, catalog *domain.Catal
 }
 
 func flags() []cli.Flag {
-	return append(sharedflags.DevFlags(&devMode, &devUserID),
-		bootstrap.MetricsFlag(&metricsListen),
+	return append(slices.Concat(host.Flags("127.0.0.1:7004", "./tmp/english.db"), sharedflags.DevFlags(&devMode, &devUserID)),
+		host.AdminFlag(),
 		sharedflags.DailyLimitFlag(domain.AIExplain, &dailyExplain),
 		sharedflags.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
-		&cli.StringFlag{
-			Name:        "ui-listen",
-			Sources:     cli.EnvVars("UI_LISTEN"),
-			Destination: &uiListen,
-			Value:       "127.0.0.1:7004",
-			Usage:       "local address the web app binds to",
-		},
-		&cli.Int64Flag{
-			Name:        "local-user-id",
-			Sources:     cli.EnvVars("LOCAL_USER_ID"),
-			Destination: &localUserID,
-			Usage:       "sign every visitor into this account with one tap (0 = off); bind to localhost",
-		},
 		&cli.StringFlag{
 			Name:        "courses-dir",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
@@ -213,13 +231,13 @@ func flags() []cli.Flag {
 			Name:        "courses-user-id",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
 			Destination: &coursesUserID,
-			Usage:       "user ID that owns the imported courses (defaults to the local account, then the dev account)",
+			Usage:       "user ID that owns the imported courses (defaults to the local account, then the dev account, then the admin)",
 		},
 		&cli.StringFlag{
 			Name:        "gemini-api-key",
 			Sources:     cli.EnvVars("GEMINI_API_KEY"),
 			Destination: &geminiAPIKey,
-			Usage:       "Gemini API key for answer explanations and role-play (empty = AI off; needs --local-user-id or --dev-mode)",
+			Usage:       "Gemini API key for answer explanations and role-play (empty = AI off; open to the local and dev accounts, the admin and accounts on the allowlist)",
 		},
 		&cli.StringFlag{
 			Name:        "gemini-text-model",
@@ -228,20 +246,14 @@ func flags() []cli.Flag {
 			Value:       "gemini-helium",
 			Usage:       "Gemini text model id used for answer explanations and role-play",
 		},
-		&cli.StringFlag{
-			Name:        "db-path",
-			Sources:     cli.EnvVars("DB_PATH"),
-			Destination: &dbPath,
-			Value:       "./tmp/english.db",
-			Usage:       "path to the SQLite progress database (\":memory:\" for a disposable run)",
-		},
 	)
 }
 
 func main() {
 	application := bootstrap.App{
-		Main:  Main,
-		Flags: flags(),
+		Main:     Main,
+		Flags:    flags(),
+		Commands: []*cli.Command{host.SignInCodeCommand()},
 	}
 	application.Run()
 }

@@ -80,7 +80,7 @@ func TestLocalListenFlags(t *testing.T) {
 				args = append(args, "--ui-listen="+tt.flag)
 			}
 			cmd := &cli.Command{Flags: flags(), Action: func(context.Context, *cli.Command) error {
-				got, err := listenAddress(uiListen, localUserID)
+				got, err := listenAddress(host.UIListen, host.LocalUserID)
 				if got != tt.want || (err != nil) != (tt.want == "") {
 					t.Fatalf("address=%q, err=%v, want %q", got, err, tt.want)
 				}
@@ -95,15 +95,16 @@ func TestLocalListenFlags(t *testing.T) {
 
 func TestStartupCourseOwner(t *testing.T) {
 	for _, tt := range []struct {
-		name                       string
-		local, dev, explicit, want int64
-		mode                       bool
+		name                              string
+		local, dev, admin, explicit, want int64
+		mode                              bool
 	}{
-		{"dev zero", 0, 0, 0, 0, true},
-		{"local", 7, 0, 0, 7, false},
-		{"local before dev", 7, 9, 0, 7, true},
-		{"explicit override", 7, 9, 12, 12, true},
-		{"no owner", 0, 0, 0, -1, false},
+		{"dev zero", 0, 0, 0, 0, 0, true},
+		{"local", 7, 0, 0, 0, 7, false},
+		{"local before dev and admin", 7, 9, 5, 0, 7, true},
+		{"admin", 0, 0, 5, 0, 5, false},
+		{"explicit override", 7, 9, 5, 12, 12, true},
+		{"no owner", 0, 0, 0, 0, -1, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			store, err := sqlite.Open(t.Context(), ":memory:")
@@ -111,15 +112,15 @@ func TestStartupCourseOwner(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer store.Close()
-			localUserID, devUserID, coursesUserID, devMode, coursesDir = tt.local, tt.dev, tt.explicit, tt.mode, t.TempDir()
+			host.LocalUserID, devUserID, coursesUserID, devMode, coursesDir = tt.local, tt.dev, tt.explicit, tt.mode, t.TempDir()
 			data := strings.Replace(sampleCourse, "Everyday English (sample)", "Imported course", 1)
 			if err := os.WriteFile(filepath.Join(coursesDir, "lesson.json"), []byte(data), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := loadCourses(t.Context(), store, &domain.Catalog{}); err != nil {
+			if err := loadCourses(t.Context(), store, &domain.Catalog{}, tt.admin); err != nil {
 				t.Fatal(err)
 			}
-			for _, id := range []int64{0, 7, 9, 12} {
+			for _, id := range []int64{0, 5, 7, 9, 12} {
 				courses, err := store.Courses(t.Context(), id)
 				if err != nil {
 					t.Fatal(err)
@@ -138,6 +139,48 @@ func TestStartupCourseOwner(t *testing.T) {
 	}
 }
 
+func TestAdminGetsTheSampleOnlyWithoutCourses(t *testing.T) {
+	const adminID = 5
+	host.LocalUserID, devMode, coursesUserID, coursesDir = 0, false, 0, ""
+	store, err := sqlite.Open(t.Context(), ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	titles := func() []string {
+		t.Helper()
+		if err := loadCourses(t.Context(), store, &domain.Catalog{}, adminID); err != nil {
+			t.Fatal(err)
+		}
+		courses, err := store.Courses(t.Context(), adminID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var titles []string
+		for _, c := range courses {
+			titles = append(titles, c.Title)
+		}
+		return titles
+	}
+	if got := titles(); len(got) != 1 || got[0] != "Everyday English (sample)" {
+		t.Fatalf("a new server gives the admin %q, want the sample", got)
+	}
+	sample, err := store.Courses(t.Context(), adminID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := course.Course{Title: "My course", Lessons: []course.Lesson{{Number: 1}}}
+	if _, err := store.SaveCourse(t.Context(), adminID, own, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.DeleteCourse(t.Context(), adminID, sample[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(); len(got) != 1 || got[0] != "My course" {
+		t.Errorf("after a restart the admin has %q, want only their own course", got)
+	}
+}
+
 func TestAIOpensToTheLocalAccount(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
@@ -150,9 +193,9 @@ func TestAIOpensToTheLocalAccount(t *testing.T) {
 		{"local and dev accounts", 7, 9, true, "7,9"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			localUserID, devUserID, devMode = tt.local, tt.dev, tt.mode
-			if got := allowedUsers(); got != tt.want {
-				t.Errorf("allowedUsers() = %q, want %q", got, tt.want)
+			host.LocalUserID, devUserID, devMode = tt.local, tt.dev, tt.mode
+			if got := ownAccounts(); got != tt.want {
+				t.Errorf("ownAccounts() = %q, want %q", got, tt.want)
 			}
 		})
 	}

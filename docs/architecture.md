@@ -59,9 +59,10 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 |---|---|
 | `cmd/web` | Web app alone, with `--dev-mode` for local work |
 | `cmd/bot` | Web app plus the Telegram bot; the container image runs this |
-| `cmd/english-web` | The [English prototype](english-prototype.md), a second study app on the same core |
-| `cmd/internal/server` | Flags and wiring that `cmd/web` and `cmd/bot` share |
-| `cmd/internal/sharedflags` | The few flags the English prototype has too |
+| `cmd/english-web` | The [English prototype](english-prototype.md), a second study app on the same core; the image holds it too |
+| `cmd/internal/hosting` | Who may sign in and how a server is reached: the flags, their wiring and the `sign-in-code` command, for every study app |
+| `cmd/internal/server` | The rest of the flags and wiring that `cmd/web` and `cmd/bot` share |
+| `cmd/internal/sharedflags` | The daily AI limits and dev flags the English prototype has too |
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
