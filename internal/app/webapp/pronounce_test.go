@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 )
 
 func testWAV(samples int) []byte {
@@ -31,7 +33,7 @@ func postPronounce(h *Handler, userID int64, query url.Values, audio []byte) *ht
 	req.Header.Set("Content-Type", "audio/wav")
 	signIn(h, req, userID)
 	rec := httptest.NewRecorder()
-	h.handlePronounce(rec, req)
+	h.signedIn(h.pronounce)(rec, req)
 	return rec
 }
 
@@ -39,16 +41,13 @@ func TestPronounceScoresTranscription(t *testing.T) {
 	gemini := newFakeGemini(t, http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"{\"heard\":\"わたしわがくせーでした\"}"}]}}]}`)
 	h := newLiveTestHandler(t, true, "", gemini)
 	wav := testWAV(16000)
-	if !validPronounceWAV(wav) {
-		t.Fatal("test recording rejected")
-	}
 	rec := postPronounce(h, 0, url.Values{"text": {"私は学生です。"}}, wav)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
 	var got struct {
 		View string
-		Data pronounceView
+		Data japanese.PronounceView
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)

@@ -21,6 +21,7 @@ type Parts struct {
 	Feeds      []Credit
 	Shadowing  func(ctx context.Context, userID int64, now time.Time, done map[string]bool) ShadowRound
 	Readable   func(ctx context.Context, userID int64, known progress.Words) []ReadablePassage
+	Pronounce  func(w http.ResponseWriter, r *http.Request, userID int64)
 }
 
 type Dictionary interface {
