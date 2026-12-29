@@ -10,7 +10,6 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -40,22 +39,6 @@ func TestEnglishStudyLanguageIsComplete(t *testing.T) {
 func TestIrregularPastDrillIsComplete(t *testing.T) {
 	if err := irregularPast.Validate(); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSampleCourseImports(t *testing.T) {
-	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
-	if err != nil {
-		t.Fatalf("ParseCourseFor: %v", err)
-	}
-	course := (&domain.Catalog{}).BuildCourse(parsed)
-	if len(course.Lessons) != 2 {
-		t.Fatalf("lessons = %d, want 2", len(course.Lessons))
-	}
-	for _, l := range course.Lessons {
-		if len(l.Entries) == 0 || len(l.Examples) < 4 || len(l.Dialogue) == 0 {
-			t.Errorf("lesson %d has %d words, %d examples and %d dialogue lines", l.Number, len(l.Entries), len(l.Examples), len(l.Dialogue))
-		}
 	}
 }
 
@@ -113,7 +96,7 @@ func TestStartupCourseOwner(t *testing.T) {
 			}
 			defer store.Close()
 			host.LocalUserID, devUserID, coursesUserID, devMode, coursesDir = tt.local, tt.dev, tt.explicit, tt.mode, t.TempDir()
-			data := strings.Replace(sampleCourse, "Everyday English (sample)", "Imported course", 1)
+			data := strings.Replace(string(workEnglish), "Work English", "Imported course", 1)
 			if err := os.WriteFile(filepath.Join(coursesDir, "lesson.json"), []byte(data), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -136,48 +119,6 @@ func TestStartupCourseOwner(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestAdminGetsTheSampleOnlyWithoutCourses(t *testing.T) {
-	const adminID = 5
-	host.LocalUserID, devMode, coursesUserID, coursesDir = 0, false, 0, ""
-	store, err := sqlite.Open(t.Context(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	titles := func() []string {
-		t.Helper()
-		if err := loadCourses(t.Context(), store, &domain.Catalog{}, adminID); err != nil {
-			t.Fatal(err)
-		}
-		courses, err := store.Courses(t.Context(), adminID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var titles []string
-		for _, c := range courses {
-			titles = append(titles, c.Title)
-		}
-		return titles
-	}
-	if got := titles(); len(got) != 1 || got[0] != "Everyday English (sample)" {
-		t.Fatalf("a new server gives the admin %q, want the sample", got)
-	}
-	sample, err := store.Courses(t.Context(), adminID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	own := course.Course{Title: "My course", Lessons: []course.Lesson{{Number: 1}}}
-	if _, err := store.SaveCourse(t.Context(), adminID, own, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.DeleteCourse(t.Context(), adminID, sample[0].ID); err != nil {
-		t.Fatal(err)
-	}
-	if got := titles(); len(got) != 1 || got[0] != "My course" {
-		t.Errorf("after a restart the admin has %q, want only their own course", got)
 	}
 }
 

@@ -14,6 +14,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
+var writtenForThisProject = []string{"cmd/english-web/courses/work-english.json"}
+
 func TestRepoHoldsNoCourseFiles(t *testing.T) {
 	root, err := filepath.Abs("../../..")
 	if err != nil {
@@ -24,7 +26,7 @@ func TestRepoHoldsNoCourseFiles(t *testing.T) {
 		t.Skipf("git ls-files: %v", err)
 	}
 	for p := range strings.SplitSeq(strings.TrimRight(string(out), "\x00"), "\x00") {
-		if !courseFile(p) || slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "testdata") {
+		if !courseFile(p) || slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "testdata") || slices.Contains(writtenForThisProject, filepath.ToSlash(p)) {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(root, p))

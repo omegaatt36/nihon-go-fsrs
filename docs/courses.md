@@ -7,7 +7,8 @@ and word-order drills.
 
 Course files are your material and are usually copyrighted. They are loaded at
 runtime and must never be committed to this repository: `go test ./...` fails
-when a file that parses as a course is committed outside a `testdata/` folder.
+when a file that parses as a course is committed outside a `testdata/` folder. The
+one exception is the English app's own course, which was written for this project.
 Every example on this page is written for this documentation.
 
 ## Importing

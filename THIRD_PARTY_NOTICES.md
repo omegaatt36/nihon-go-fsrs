@@ -9,7 +9,9 @@ checked against dictionaries (`internal/domain/onyomi.go`,
 (`internal/service/reading/graded.go`), N5 grammar explanations written for
 this project without a textbook or website as reference
 (`internal/domain/starter_grammar.go`; their example sentences come only from a
-generated data pack), and open-source software dependencies.
+generated data pack), an English course for work written for this project
+(`cmd/english-web/courses/work-english.json`; only its IPA comes from the
+dictionary below), and open-source software dependencies.
 No third-party decks, copyrighted textbooks, or pre-generated audio clips are
 redistributed in this repository.
 
@@ -19,6 +21,37 @@ redistributed in this repository.
   Embedded morphological dictionary derived from MeCab-IPADIC (ICOT / NAIST IPA
   Dictionary License), redistributed as part of Go dependencies to tokenize
   reading passages and particle drills on the server.
+- **CMU Pronouncing Dictionary (`https://github.com/cmusphinx/cmudict`)**
+  The IPA in `cmd/english-web/courses/work-english.json` is converted from it.
+  BSD-2-Clause License:
+
+  > Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+  >
+  > Redistribution and use in source and binary forms, with or without
+  > modification, are permitted provided that the following conditions
+  > are met:
+  >
+  > 1. Redistributions of source code must retain the above copyright
+  >    notice, this list of conditions and the following disclaimer.
+  >    The contents of this file are deemed to be source code.
+  >
+  > 2. Redistributions in binary form must reproduce the above copyright
+  >    notice, this list of conditions and the following disclaimer in
+  >    the documentation and/or other materials provided with the
+  >    distribution.
+  >
+  > THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+  > ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+  > THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+  > PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+  > NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  > SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  > LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  > DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+  > THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  > OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 - **Global Voices 日本語 (`https://jp.globalvoices.org/`)**
   Live RSS feed fetched at runtime in the reading tab. Articles remain the
   property of Global Voices and their respective authors/translators, licensed

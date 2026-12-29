@@ -107,6 +107,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		AI:                 assistant,
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
+		LanguageParts:      englishParts,
 		ChoiceDrills:       []practice.ChoiceDrill{irregularPast},
 		Catalog:            catalog,
 	})
@@ -141,14 +142,9 @@ func englishAILimits() map[domain.AIFeature]int {
 }
 
 func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalog, adminID int64) error {
-	owner, ok := sampleOwner()
+	owner, ok := mainAccount(adminID)
 	if ok {
-		if err := importSample(ctx, store, catalog, owner); err != nil {
-			return err
-		}
-	} else if adminID != 0 {
-		owner, ok = adminID, true
-		if err := offerSample(ctx, store, catalog, owner); err != nil {
+		if err := importWorkEnglish(ctx, store, catalog, owner); err != nil {
 			return err
 		}
 	}
@@ -161,17 +157,6 @@ func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalo
 		slog.WarnContext(ctx, "course import skipped: set --courses-user-id to a positive account ID")
 	}
 	return nil
-}
-
-func offerSample(ctx context.Context, store course.Store, catalog *domain.Catalog, adminID int64) error {
-	courses, err := store.Courses(ctx, adminID)
-	if err != nil {
-		return fmt.Errorf("list the admin's courses: %w", err)
-	}
-	if len(courses) > 0 {
-		return nil
-	}
-	return importSample(ctx, store, catalog, adminID)
 }
 
 func listenAddress(addr string, localID int64) (string, error) {
@@ -194,26 +179,15 @@ func listenAddress(addr string, localID int64) (string, error) {
 	return addr, nil
 }
 
-func sampleOwner() (int64, bool) {
+func mainAccount(adminID int64) (int64, bool) {
 	switch {
 	case host.LocalUserID != 0:
 		return host.LocalUserID, true
 	case devMode:
 		return devUserID, true
 	default:
-		return 0, false
+		return adminID, adminID != 0
 	}
-}
-
-func importSample(ctx context.Context, store course.Store, catalog *domain.Catalog, userID int64) error {
-	parsed, err := course.Parse(strings.NewReader(sampleCourse), englishForMandarin.CourseRules)
-	if err != nil {
-		return fmt.Errorf("parse sample course: %w", err)
-	}
-	if _, err := store.SaveCourse(ctx, userID, catalog.BuildCourse(parsed), true); err != nil {
-		return fmt.Errorf("save sample course: %w", err)
-	}
-	return nil
 }
 
 func flags() []cli.Flag {
