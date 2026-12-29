@@ -4,11 +4,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
-
-var wordPathLevels = []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1}
 
 type wordPathView struct {
 	Show     bool
@@ -34,10 +32,9 @@ func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.
 	return words, true
 }
 
-func (h *Handler) levelView(p progress.Words, set domain.WordSet, newLimit int) wordPathView {
-	keys := h.wordLevels[set]
-	v := wordPathView{Show: true, Set: string(set), Label: set.Label(), Total: len(keys)}
-	v.Learned, v.Learning, v.Unseen = p.Count(keys)
+func levelView(p progress.Words, level webpart.WordLevel, newLimit int) wordPathView {
+	v := wordPathView{Show: true, Set: level.ID, Label: level.Label, Total: len(level.Keys)}
+	v.Learned, v.Learning, v.Unseen = p.Count(level.Keys)
 	if v.Unseen > 0 && newLimit > 0 {
 		v.DaysLeft = (v.Unseen + newLimit - 1) / newLimit
 	}
@@ -49,12 +46,12 @@ func (h *Handler) wordPath(p progress.Words, ok bool, newLimit int) wordPathView
 		return wordPathView{}
 	}
 	anyLevel := false
-	for _, set := range wordPathLevels {
-		if len(h.wordLevels[set]) == 0 {
+	for _, level := range h.wordLevels {
+		if len(level.Keys) == 0 {
 			continue
 		}
 		anyLevel = true
-		if v := h.levelView(p, set, newLimit); v.Learned < v.Total {
+		if v := levelView(p, level, newLimit); v.Learned < v.Total {
 			return v
 		}
 	}

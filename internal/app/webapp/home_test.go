@@ -159,7 +159,7 @@ func TestHomeMarksStartedDrills(t *testing.T) {
 		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemCounter, "reading", "本\t3", false, study.InputChoice, time.Now(), study.AnswerAttempt{}); err != nil {
 			t.Fatal(err)
 		}
-		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), h.wordLevels[domain.SetN5][0])
+		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), levelKeys(h, domain.SetN5)[0])
 		got := started(getHome(t, h).Cards)
 		if !got[domain.ItemCounter] || !got[domain.ItemVocab] || len(got) != 2 {
 			t.Errorf("started = %v, want the counter drill and vocabulary", got)

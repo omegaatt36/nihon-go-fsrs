@@ -40,16 +40,27 @@ func TestSummaryAnnouncesAMilestoneOnceAndStatsListIt(t *testing.T) {
 }
 
 func TestMilestonesNameAFinishedLessonUntilItsCourseIsRemoved(t *testing.T) {
+	h := &Handler{}
 	courses := map[int64]course.Course{7: {ID: 7, Title: "初級日語 2", Series: "初級日語", Volume: 2}}
 	at := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
-	v, ok := describeMilestone(domain.LessonMilestone(7, 3).ID, at, courses)
+	v, ok := h.describeMilestone(domain.LessonMilestone(7, 3).ID, at, courses)
 	if !ok || v.Lesson != 3 || v.Volume != 2 || v.Book != "初級日語" || v.ReachedAt == nil || !v.ReachedAt.Equal(at) {
 		t.Errorf("describeMilestone = %+v, %v; want lesson 3 of volume 2 of 初級日語", v, ok)
 	}
-	if _, ok := describeMilestone(domain.LessonMilestone(8, 1).ID, at, courses); ok {
+	if _, ok := h.describeMilestone(domain.LessonMilestone(8, 1).ID, at, courses); ok {
 		t.Error("a milestone of a removed course is still described")
 	}
-	if v, ok := describeMilestone(domain.WordsMilestone(50).ID, time.Time{}, courses); !ok || v.ReachedAt != nil {
+	if v, ok := h.describeMilestone(domain.WordsMilestone(50).ID, time.Time{}, courses); !ok || v.ReachedAt != nil {
 		t.Errorf("an undated milestone = %+v, %v; want no date", v, ok)
+	}
+}
+
+func TestMilestonesNameTheWordLevelsTheLanguageHas(t *testing.T) {
+	h := newTestHandler(t)
+	if v, ok := h.describeMilestone("level:n5", time.Time{}, nil); !ok || v.Level != "N5" {
+		t.Errorf("describeMilestone(level:n5) = %+v, %v; want N5", v, ok)
+	}
+	if v, ok := h.describeMilestone("level:b1", time.Time{}, nil); ok {
+		t.Errorf("describeMilestone(level:b1) = %+v, want nothing for a level Japanese lacks", v)
 	}
 }

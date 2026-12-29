@@ -3,7 +3,7 @@ package domain
 import "testing"
 
 func TestParseMilestoneReadsBackEveryKind(t *testing.T) {
-	for _, m := range []Milestone{WordsMilestone(50), LevelMilestone(SetN5), LessonMilestone(7, 3)} {
+	for _, m := range []Milestone{WordsMilestone(50), LevelMilestone("n5"), LessonMilestone(7, 3)} {
 		got, err := ParseMilestone(m.ID)
 		if err != nil || got != m {
 			t.Errorf("ParseMilestone(%q) = %+v, %v; want %+v", m.ID, got, err, m)

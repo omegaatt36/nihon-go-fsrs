@@ -118,11 +118,10 @@ func (h *Handler) trackGains(ctx context.Context, userID int64, added []string) 
 			out = append(out, trackGainView{ID: id, Lesson: lesson.Number, Volume: volume, Learned: learned, Total: len(keys), Added: gained})
 		}
 	}
-	for _, set := range trackLevels {
-		keys := h.wordLevels[set]
-		learned, gained := count(keys)
-		if gained > 0 {
-			out = append(out, trackGainView{ID: string(set), Level: set.Label(), Learned: learned, Total: len(keys), Added: gained})
+	for _, level := range h.wordLevels {
+		learned, gained := count(level.Keys)
+		if level.Tracked && gained > 0 {
+			out = append(out, trackGainView{ID: level.ID, Level: level.Label, Learned: learned, Total: len(level.Keys), Added: gained})
 		}
 	}
 	return out

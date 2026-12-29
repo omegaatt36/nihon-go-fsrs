@@ -46,22 +46,17 @@ type nextLessonView struct {
 	Volume int
 }
 
-var trackLevels = []domain.WordSet{domain.SetN5, domain.SetN4}
-
 func (h *Handler) homeTracks(ctx context.Context, userID int64, p progress.Words, ok bool, path wordPathView, newLimit int, day *learningDay) ([]trackView, string) {
 	tracks := h.courseTracks(ctx, userID, p, day)
 	courses := len(tracks)
 	if ok {
-		levels := trackLevels
-		if path.Show && !path.Done && !isTrackLevel(path.Set) {
-			levels = append(append([]domain.WordSet{}, trackLevels...), domain.WordSet(path.Set))
-		}
-		for _, set := range levels {
-			if len(h.wordLevels[set]) == 0 {
+		for _, level := range h.wordLevels {
+			current := path.Show && !path.Done && path.Set == level.ID
+			if len(level.Keys) == 0 || !level.Tracked && !current {
 				continue
 			}
-			v := h.levelView(p, set, newLimit)
-			tracks = append(tracks, trackView{ID: string(set), Short: set.Label(), Title: set.Label() + " 單字", Words: &v})
+			v := levelView(p, level, newLimit)
+			tracks = append(tracks, trackView{ID: level.ID, Short: level.Label, Title: level.Label + " 單字", Words: &v})
 		}
 	}
 	if len(tracks) == 0 {
@@ -78,15 +73,6 @@ func (h *Handler) homeTracks(ctx context.Context, userID int64, p progress.Words
 		}
 	}
 	return tracks, tracks[0].ID
-}
-
-func isTrackLevel(set string) bool {
-	for _, s := range trackLevels {
-		if string(s) == set {
-			return true
-		}
-	}
-	return false
 }
 
 func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Words, day *learningDay) []trackView {

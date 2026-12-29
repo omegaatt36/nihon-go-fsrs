@@ -42,13 +42,21 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}
 		return webpart.Parts{
-			Drills: drills, Pages: pages, WordLevels: levels,
+			Drills: drills, Pages: pages, WordLevels: jlptLevels(levels),
 			Dictionary: reader, Shadowing: texts.shadowRound, Readable: texts.readable,
 			Pronounce: speechScorer{h, reader}.score, Labels: choiceLabels, Kana: kanaTable(),
 			Describe: describeKana(), Missions: missionTopics,
 			Credits: []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
 		}
 	}
+}
+
+func jlptLevels(keys map[domain.WordSet][]string) []webpart.WordLevel {
+	var levels []webpart.WordLevel
+	for _, set := range []domain.WordSet{domain.SetN5, domain.SetN4, domain.SetN3, domain.SetN2, domain.SetN1} {
+		levels = append(levels, webpart.WordLevel{ID: string(set), Label: set.Label(), Tracked: set == domain.SetN5 || set == domain.SetN4, Keys: keys[set]})
+	}
+	return levels
 }
 
 func wordKeyLabel(key string) string {

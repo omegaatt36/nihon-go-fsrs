@@ -189,7 +189,7 @@ func (h *Handler) milestonesBetween(ctx context.Context, userID int64, start, en
 		if courses == nil {
 			courses = h.courseMap(ctx, userID)
 		}
-		if m, ok := describeMilestone(id, at, courses); ok {
+		if m, ok := h.describeMilestone(id, at, courses); ok {
 			out = append(out, m)
 		}
 	}

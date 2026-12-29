@@ -3,6 +3,7 @@ package webapp
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -83,4 +84,14 @@ func TestLanguagePagesFollowTheLanguage(t *testing.T) {
 			})
 		}
 	}
+}
+
+func levelKeys(h *Handler, sets ...domain.WordSet) []string {
+	var keys []string
+	for _, level := range h.wordLevels {
+		if len(sets) == 0 || slices.Contains(sets, domain.WordSet(level.ID)) {
+			keys = append(keys, level.Keys...)
+		}
+	}
+	return keys
 }
