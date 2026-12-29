@@ -76,14 +76,16 @@ type Handler struct {
 	joinLimit  *ratelimit.Limiter
 	proxies    Proxies
 
-	wordLevels map[domain.WordSet][]string
-	pages      []webpart.Page
-	pronounce  func(w http.ResponseWriter, r *http.Request, userID int64)
-	dictionary webpart.Dictionary
-	credits    []webpart.Credit
-	feeds      []webpart.Credit
-	shadowing  func(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound
-	readable   func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
+	wordLevels   map[domain.WordSet][]string
+	pages        []webpart.Page
+	pronounce    func(w http.ResponseWriter, r *http.Request, userID int64)
+	choiceLabels map[string]any
+	kana         []map[string]string
+	dictionary   webpart.Dictionary
+	credits      []webpart.Credit
+	feeds        []webpart.Credit
+	shadowing    func(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound
+	readable     func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
 }
 
 type Params struct {
@@ -198,7 +200,6 @@ func newHandler(p Params) (*Handler, error) {
 		push:                 p.Push,
 		preferences:          p.LearnerPreferences,
 		ai:                   p.AI,
-		digester:             practice.NewDigester(p.Scheduler, cat.Words, domain.All),
 		liveSessions:         p.LiveSessions,
 		missions:             p.MissionHistory,
 		liveReviews:          p.LiveReviews,
@@ -226,6 +227,8 @@ func newHandler(p Params) (*Handler, error) {
 	}
 	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
 	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
+	h.choiceLabels, h.kana = parts.Labels, parts.Kana
+	h.digester = practice.NewDigester(p.Scheduler, cat.Words, parts.Describe, parts.Missions)
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {

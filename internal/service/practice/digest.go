@@ -35,20 +35,21 @@ type Digest struct {
 type Digester struct {
 	scheduler *Scheduler
 	words     map[string]domain.Word
-	kana      map[string]domain.Kana
+	describe  Describe
+	topics    map[string]MissionTopic
 }
 
-func NewDigester(scheduler *Scheduler, words []domain.Word, kana []domain.Kana) *Digester {
+type Describe func(kind study.ItemKind, key string) (text string, ok bool)
+
+func NewDigester(scheduler *Scheduler, words []domain.Word, describe Describe, topics map[string]MissionTopic) *Digester {
 	d := &Digester{
 		scheduler: scheduler,
 		words:     make(map[string]domain.Word, len(words)),
-		kana:      make(map[string]domain.Kana, len(kana)),
+		describe:  describe,
+		topics:    topics,
 	}
 	for _, w := range words {
 		d.words[w.ItemKey()] = w
-	}
-	for _, k := range kana {
-		d.kana[k.ItemKey()] = k
 	}
 	return d
 }
@@ -137,12 +138,10 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 }
 
 func (d *Digester) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
-	if kind == domain.ItemKana {
-		k, found := d.kana[key]
-		if !found {
-			return "", "", false
+	if d.describe != nil {
+		if text, ok := d.describe(kind, key); ok {
+			return text, "", true
 		}
-		return k.Hiragana + "・" + k.Katakana, "", true
 	}
 	w, found := d.words[key]
 	if !found {

@@ -32,18 +32,6 @@ func TestParamsNamesTheDrill(t *testing.T) {
 	}
 }
 
-func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
-	labels, ok := appLabelsTable["vdir"].(map[domain.WordDirection]string)
-	if !ok {
-		t.Fatalf("vdir labels have type %T", appLabelsTable["vdir"])
-	}
-	for _, d := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening} {
-		if labels[d] == "" {
-			t.Errorf("vdir labels lack %s", d)
-		}
-	}
-}
-
 func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
 	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {

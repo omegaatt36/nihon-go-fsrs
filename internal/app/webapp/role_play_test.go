@@ -355,7 +355,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), testutil.Catalog().Words, domain.All)
+	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), testutil.Catalog().Words, nil, nil)
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))
