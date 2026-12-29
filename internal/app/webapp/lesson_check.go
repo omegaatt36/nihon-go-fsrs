@@ -105,13 +105,6 @@ func (h *Handler) lessonCheckPool(c course.Course, lesson int, askable func(key 
 	return pool
 }
 
-func (h *Handler) checkWordDirection(ctx context.Context, userID int64, key string) domain.WordDirection {
-	if w, ok := h.findWord(ctx, userID, key); ok && w.HasKanji() && !w.IsFalseFriend() {
-		return domain.WordKanjiReading
-	}
-	return domain.WordReadingMeaning
-}
-
 func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
 	if !h.coursesEnabled(w, r) {
 		return
@@ -137,8 +130,8 @@ func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, 
 		items[i] = practice.DueItem{Kind: it.Kind, ItemKey: it.ItemKey}
 	}
 	h.askNextUnanswered(w, r, userID, items, check.since, len(items), lessonCheckHref(check.course, check.lesson, check.since), func(item practice.DueItem) practice.DueItem {
-		if item.Kind == domain.ItemVocab {
-			item.Direction = string(h.checkWordDirection(r.Context(), userID, item.ItemKey))
+		if d := h.drills[item.Kind]; d.CheckAs != nil {
+			item.Direction = d.CheckAs(r.Context(), userID, item.ItemKey)
 		}
 		return item
 	})

@@ -87,6 +87,7 @@ type Drill struct {
 	Label      func(key string) string
 	LabelEN    func(key string) string
 	DetailHref func(key string) string
+	CheckAs    func(ctx context.Context, userID int64, key string) string
 	CourseKey  course.EntryKey
 }
 
