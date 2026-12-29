@@ -1,9 +1,9 @@
 # English prototype
 
 `cmd/english-web` is a second study app built from the same packages: English
-for Mandarin speakers in Taiwan. It exists to test the
-[upstream plan](upstream.md). It is not a finished product, and nothing in it
-is Japanese except what the shared web interface still shows.
+for Mandarin speakers in Taiwan. It tests the [upstream plan](upstream.md) by
+running it. It is not a finished product, and nothing in it is Japanese except
+what the shared web interface still shows.
 
 ## Run it
 
@@ -18,10 +18,52 @@ Open <http://localhost:7004/ui/> and tap the sign-in button. With
 two-lesson sample course at every start, replacing the earlier copy.
 
 One-tap sign-in requires a loopback address. Do not forward this port to a
-public network.
+public network. To study on a phone, [host it](#host-it) instead.
 The English app uses the `english_session` cookie. You can stay signed in
 to both apps on localhost.
 The database defaults to `./tmp/english.db`, apart from the Japanese app's.
+
+## Host it
+
+The container image holds the English app next to the Japanese one, as
+`/english-web`. It signs learners in the way the Japanese app does: with a
+one-time code, or with Google once an account is linked. This runs it with
+Docker Compose, beside or without the Japanese app:
+
+```yaml
+services:
+  english:
+    image: ghcr.io/omegaatt36/nihon-go-fsrs:${NIHON_GO_VERSION:-latest}
+    command: /english-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7004:7003"
+    environment:
+      UI_LISTEN: ":7003"
+      DB_PATH: /data/english.db
+      ALLOWED_USER_IDS: "1"
+      ADMIN_USER_ID: "1"
+      TRUST_FORWARDED_FOR: "true"
+      TZ: Asia/Taipei
+    volumes:
+      - ./english-data:/data
+```
+
+1. Keep `/data` in a folder of its own. The two apps must never open the same
+   database.
+2. Give it a host name of its own, such as `english.example.com`, behind a reverse
+   proxy with HTTPS, as [Self-hosting](self-hosting.md#start-it-and-sign-in)
+   describes for the Japanese app.
+3. Run `docker compose exec english /english-web sign-in-code`, open
+   `https://english.example.com/ui/` and enter the code.
+
+`ALLOWED_USER_IDS` left empty lets anyone in as a guest. The admin starts with the
+sample course when they have no course yet, and can delete it once they have
+imported their own.
+
+[Sign in with Google](self-hosting.md#sign-in-with-google) needs a redirect URI for
+this host name too. [Backups](self-hosting.md#backups) and
+[upgrades](self-hosting.md#upgrading) work as for the Japanese app.
 
 ## What it has
 
@@ -50,9 +92,11 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 - Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
   answer and role-play with an English-speaking partner, hints and
   corrections in Mandarin. A scene that keeps to a course gives the partner
-  its lesson's words. Both features are open to the one-tap local account and,
-  in dev mode, the dev account. The model's answers use the same fields as the
+  its lesson's words. Both features are open to the one-tap local account, the
+  dev account in dev mode, and signed-in accounts on `ALLOWED_USER_IDS`. The model's answers use the same fields as the
   Japanese app's, none of them named after a language.
+- Sign-in with one-time codes and Google, signed-in devices, and the admin page, all
+  from the same settings as the Japanese app.
 - Tests that run the English flow on the shared storage contract: an answer
   sent again after a lost response is recorded once, and a saved correction
   comes back through the review queue when it falls due.
@@ -66,7 +110,7 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
   school.
 - English reading and an English word list. The Japanese app brings its own pages
   for both, so this one has neither, and its daily plan has no shadowing step.
-- Sign-in through Telegram, the bot, data packs, audio and assistant access.
+- Reminders, Telegram, data packs, audio and assistant access.
 
 ## Flags
 
@@ -74,6 +118,16 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 |---|---|---|---|
 | `--metrics-listen` | `METRICS_LISTEN` | | Separate address for [Prometheus metrics](configuration.md#prometheus-metrics). Empty disables the listener. |
 | `--ui-listen` | `UI_LISTEN` | `127.0.0.1:7004` | Address the web server binds to. |
+| `--db-path` | `DB_PATH` | `./tmp/english.db` | Path to the SQLite progress database (`:memory:` for a disposable run). Never the Japanese app's. |
+| `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | Comma-separated account IDs that may sign in and use the AI features. Empty allows only the local and dev accounts when `LOCAL_USER_ID` is set, and otherwise anyone, including guests. |
+| `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | Account given the admin page and AI access. |
+| `--public-url` | `PUBLIC_URL` | | Address learners reach the app at, such as `https://english.example.com`. Google sign-in needs it. |
+| `--oidc-client-id` | `OIDC_CLIENT_ID` | | Client ID from Google or another OpenID Connect provider. Empty turns that sign-in off. |
+| `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | Client secret that goes with it. |
+| `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | The provider the client belongs to. |
+| `--oidc-name` | `OIDC_NAME` | | Provider name on the button. |
+| `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | Take the client's address from the last `X-Forwarded-For` entry. Only behind exactly one reverse proxy that sets it. |
+| `--trusted-proxies` | `TRUSTED_PROXIES` | | Comma-separated addresses and networks of your [reverse proxies](self-hosting.md#behind-a-reverse-proxy). |
 | `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the sample course. |
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
 | `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Use a loopback IP address or `localhost`. |
@@ -82,5 +136,4 @@ The database defaults to `./tmp/english.db`, apart from the Japanese app's.
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | Role-play partner replies per learner per day. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |
-| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | A positive ID overrides the default owner. Otherwise, the local account takes priority over the dev account, including dev account 0. |
-| `--db-path` | `DB_PATH` | `./tmp/english.db` | Path to the SQLite progress database (`:memory:` for a disposable run). |
+| `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | A positive ID overrides the default owner. Otherwise, the local account comes before the dev account, including dev account 0, and the dev account before the admin. |
