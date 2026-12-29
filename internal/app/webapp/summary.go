@@ -112,5 +112,6 @@ func (h *Handler) summaryAgainHref(r *http.Request) string {
 	if !ok {
 		d = h.defaultDrill()
 	}
+	r.PostForm.Del("plan")
 	return d.AgainHref(r)
 }

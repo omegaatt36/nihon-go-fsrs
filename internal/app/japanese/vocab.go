@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -47,12 +48,6 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 
 	now := time.Now()
 	focus := r.URL.Query().Get("focus")
-	pickFor := func(direction domain.WordDirection) practice.PickFunc[domain.Word] {
-		if focus != "" {
-			return practice.Focus[domain.Word](focus)
-		}
-		return d.Scheduler().WordPicker(r.Context(), userID, direction, now)
-	}
 	filter := d.Scheduler().VocabFilter(r.Context(), userID)
 	scope, scoped := webpart.ParseCourseScope(r.URL.Query())
 	if scoped {
@@ -76,13 +71,29 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	if len(learnNext) > 0 {
 		poolSet, filter = domain.SetAllWords, addNextWords(set, filter, learnNext)
 	}
+	sources := []*practice.Scheduler{d.Scheduler()}
+	if scope.Plan {
+		sources = []*practice.Scheduler{d.Scheduler().From(study.BucketNew), d.Scheduler().From(study.BucketDue)}
+	}
+	quiz := d.learnerQuiz(r, userID)
 	var wq practice.WordQuestion
 	var ok bool
 	var err error
-	if mode.ByShape() {
-		wq, ok, err = d.learnerQuiz(r, userID).GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
-	} else {
-		wq, ok, err = d.learnerQuiz(r, userID).GeneratePlanned(mode, poolSet, filter, pickFor(mode))
+	for _, source := range sources {
+		pickFor := func(direction domain.WordDirection) practice.PickFunc[domain.Word] {
+			if focus != "" {
+				return practice.Focus[domain.Word](focus)
+			}
+			return source.WordPicker(r.Context(), userID, direction, now)
+		}
+		if mode.ByShape() {
+			wq, ok, err = quiz.GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
+		} else {
+			wq, ok, err = quiz.GeneratePlanned(mode, poolSet, filter, pickFor(mode))
+		}
+		if ok || err != nil {
+			break
+		}
 	}
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)

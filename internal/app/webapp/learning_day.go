@@ -22,11 +22,15 @@ type learningDay struct {
 	Mission string
 	Spoke   bool
 
+	now           time.Time
+	newLeft       int
+	newWords      map[string]struct{}
+	answeredWords map[string]float64
 	answered      map[study.ItemKind]map[string]bool
 	rolePlayLines int
 }
 
-func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *learningDay {
+func (h *Handler) learningDay(r *http.Request, userID int64, plan study.DailyPlan, now time.Time) *learningDay {
 	ctx := r.Context()
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	answers, err := h.scheduler.AnswersSince(ctx, userID, start)
@@ -34,7 +38,17 @@ func (h *Handler) learningDay(r *http.Request, userID int64, now time.Time) *lea
 		slog.WarnContext(ctx, "failed to load today's answers", "error", err)
 		return nil
 	}
-	day := &learningDay{SecondsPerDrill: drillPace(answers), answered: map[study.ItemKind]map[string]bool{}}
+	newWords, err := h.scheduler.IntroducedToday(ctx, userID, h.words.Kind, now)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load today's new words", "error", err)
+		return nil
+	}
+	answeredWords, err := h.scheduler.RetrievabilityFor(ctx, userID, h.words.Kind, now)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load answered words", "error", err)
+		return nil
+	}
+	day := &learningDay{now: now, newLeft: max(plan.LimitToday()-plan.Introduced, 0), newWords: newWords, answeredWords: answeredWords, SecondsPerDrill: drillPace(answers), answered: map[study.ItemKind]map[string]bool{}}
 	done := map[string]bool{}
 	for _, answer := range answers {
 		if day.answered[answer.ItemKind] == nil {

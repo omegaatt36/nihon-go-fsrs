@@ -150,6 +150,38 @@ func TestDailyPlanReservations(t *testing.T) {
 	}
 }
 
+func TestIntroducedToday(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 5, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	midnight := time.Date(2026, 1, 1, 16, 0, 0, 0, time.UTC)
+	for _, item := range []struct {
+		user int64
+		kind study.ItemKind
+		key  string
+		at   time.Time
+	}{
+		{1, domain.ItemVocab, "yesterday", midnight.Add(-time.Minute)},
+		{1, domain.ItemVocab, "today", midnight},
+		{1, domain.ItemKana, "あ", midnight},
+		{2, domain.ItemVocab, "theirs", midnight},
+	} {
+		if ok, err := s.IntroduceItem(ctx, item.user, item.kind, item.key, item.at); err != nil || !ok {
+			t.Fatalf("introduce %s: allowed=%v, err=%v", item.key, ok, err)
+		}
+	}
+	keys, err := s.IntroducedToday(ctx, 1, domain.ItemVocab, midnight.Add(time.Hour))
+	if _, ok := keys["today"]; err != nil || !ok || len(keys) != 1 {
+		t.Errorf("IntroducedToday = %v, %v, want {today}", keys, err)
+	}
+}
+
 func TestGuestPurgeDailyPlan(t *testing.T) {
 	ctx := context.Background()
 	s, err := Open(ctx, ":memory:")

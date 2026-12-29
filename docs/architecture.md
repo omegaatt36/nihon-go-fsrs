@@ -108,8 +108,11 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 - The next question is drawn from the due bucket 60% of the time, new 25% and
   already-seen 15%. An empty bucket falls through to the others, and new items
   are capped per day across drills. Once the cap is reached the learner can add
-  five more for that day (`daily_plan_extras`). An item already met in another direction
-  starts in a new direction for free, except in a direction that rolls out
+  five more for that day (`daily_plan_extras`). A lesson step of the daily plan
+  (`plan=1` on the quiz link) names its buckets instead: new, then due, and never
+  already-seen. Its sentences and grammar start from `BucketExtra`, a few a day
+  outside the cap (`Policy.ExtraDailyStarts`), so the words do not crowd them
+  out. An item already met in another direction starts in a new direction for free, except in a direction that rolls out
   gradually (listening to a word, a course's word or a textbook sentence), where only ten such
   items start each learner-local day, counted from the answer history.
 - A textbook sentence starts in listening once its translation card is in
@@ -194,8 +197,8 @@ the answer history, the daily plan, the storage interfaces and
 language changes the scheduler only through `study.Policy`: which kinds take
 word marks, how much a weak mark weighs and which mark puts a new item first,
 which kinds introduce new items in pool order, which directions start a few a
-day, which kinds rate themselves and when a card the learner keeps missing
-rests. `practice.Scheduler` wraps it with the Japanese policy (marks on
+day, which kinds the daily plan starts beside the cap, which kinds rate
+themselves and when a card the learner keeps missing rests. `practice.Scheduler` wraps it with the Japanese policy (marks on
 vocabulary, kana in table order, listening to words and sentences rolling out
 ten a day, shadowing self-rated) and keeps the drill pickers and progress reads.
 Each app names its own drill kinds: `domain` declares the Japanese ones in
@@ -212,7 +215,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | Likely upstream (language-independent) | Stays downstream (Japanese) |
 |---|---|
 | FSRS cards, `ItemKind`, answer history, streaks, forecasts (`core/study`) | Kana tables, romaji, okurigana, furigana and ruby |
-| `study.Scheduler` and its due, new and seen buckets (`core/study`) | Verb, adjective and counter rules |
+| `study.Scheduler` and its due, new, extra and seen buckets (`core/study`) | Verb, adjective and counter rules |
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course files (JSON, CSV, TSV), lessons, series and lesson progress (`core/course`), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |

@@ -125,7 +125,19 @@ func (s *Store) IntroduceItem(ctx context.Context, userID int64, kind study.Item
 }
 
 func (s *Store) IntroducedKeys(ctx context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_key FROM progress WHERE user_id=? AND item_kind=? UNION SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=?`, userID, string(kind), userID, string(kind))
+	return s.itemKeys(ctx, `SELECT item_key FROM progress WHERE user_id=? AND item_kind=? UNION SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=?`, userID, string(kind), userID, string(kind))
+}
+
+func (s *Store) IntroducedToday(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]struct{}, error) {
+	_, day, err := dailyPlanOn(ctx, s.db, userID, now)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: load daily plan: %w", err)
+	}
+	return s.itemKeys(ctx, `SELECT item_key FROM daily_plan_introductions WHERE user_id=? AND item_kind=? AND day=?`, userID, string(kind), day)
+}
+
+func (s *Store) itemKeys(ctx context.Context, query string, args ...any) (map[string]struct{}, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

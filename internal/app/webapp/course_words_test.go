@@ -41,6 +41,9 @@ func newEnglishLessons(t *testing.T) (h *Handler, record func(key string, state 
 	record = func(key string, state fsrs.State) {
 		t.Helper()
 		now := time.Now()
+		if ok, err := store.IntroduceItem(t.Context(), 0, domain.ItemLessonWord, key, now); err != nil || !ok {
+			t.Fatalf("introduce %q: allowed=%v, err=%v", key, ok, err)
+		}
 		next := study.Progress{ItemKind: domain.ItemLessonWord, ItemKey: key, Direction: domain.LessonWordRecall, State: state, LastSeen: now, DueAt: now.Add(24 * time.Hour), Correct: 1}
 		if err := store.RecordAnswerOnce(t.Context(), study.Progress{}, next, true, study.InputChoice, true, "", ""); err != nil {
 			t.Fatal(err)
@@ -172,6 +175,9 @@ func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 
 func TestEnglishWordsStepCatchesUp(t *testing.T) {
 	h, record, imported := newEnglishLessons(t)
+	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 7, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.courses.SetCurrentLesson(t.Context(), 0, imported.ID, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -180,8 +186,8 @@ func TestEnglishWordsStepCatchesUp(t *testing.T) {
 	}
 	step := courseTrackOf(t, h).Today[0]
 	want := catchUpView{Course: imported.ID, Lesson: 1, Unmet: 3}
-	if step.Kind != "words" || step.CatchUp == nil || *step.CatchUp != want || step.Count != 1 || step.Goal != 4 {
-		t.Errorf("words step = %+v with catch-up %+v, want %+v and 1 of 4 answered", step, step.CatchUp, want)
+	if step.Kind != "words" || step.CatchUp == nil || *step.CatchUp != want || step.Count != 1 || step.Goal != 3 {
+		t.Errorf("words step = %+v with catch-up %+v, want %+v and 1 of 3, the room left today", step, step.CatchUp, want)
 	}
 }
 

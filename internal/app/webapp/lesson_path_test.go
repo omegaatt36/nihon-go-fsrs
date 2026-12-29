@@ -3,13 +3,17 @@ package webapp
 import (
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 func pathKinds(steps []lessonStepView) []string {
@@ -34,48 +38,82 @@ func TestLessonPath(t *testing.T) {
 	oneLesson := func(entries []course.Entry, ex []course.Example) course.Course {
 		return course.Course{ID: 1, Title: "Sample", CurrentLesson: 1, Lessons: []course.Lesson{{Number: 1, Entries: entries, Examples: ex}}}
 	}
-	answered := &learningDay{
-		answered: map[study.ItemKind]map[string]bool{
-			domain.ItemVocab:    {"ねこ\tねこ": true, "いぬ\tいぬ": true, "ほか\tほか": true},
-			domain.ItemSentence: {"ねこです。": true},
-		},
-		rolePlayLines: 2,
+	set := func(keys ...string) map[string]struct{} {
+		out := map[string]struct{}{}
+		for _, key := range keys {
+			out[key] = struct{}{}
+		}
+		return out
 	}
+	const cat, dog, bird, fish, cow = "ねこ\tねこ", "いぬ\tいぬ", "とり\tとり", "さかな\tさかな", "うし\tうし"
 	tests := []struct {
 		name     string
 		course   course.Course
-		day      *learningDay
+		progress progress.Words
+		day      learningDay
 		rolePlay bool
 		want     []lessonStepView
 	}{
 		{
-			name:     "counts the lesson's items answered today",
+			name:     "counts today's new words and answered sentences, and makes role-play optional",
 			course:   oneLesson(words(5), examples),
-			day:      answered,
+			progress: progress.Words{Introduced: set(cat, dog, bird)},
+			day: learningDay{
+				newLeft:       3,
+				newWords:      set(cat),
+				answeredWords: map[string]float64{cat: 1, dog: 1, bird: 1},
+				answered: map[study.ItemKind]map[string]bool{
+					domain.ItemVocab:    {cat: true, dog: true},
+					domain.ItemSentence: {"ねこです。": true},
+				},
+				rolePlayLines: 2,
+			},
 			rolePlay: true,
-			want:     []lessonStepView{{Kind: "words", Count: 2, Goal: 5}, {Kind: "sentences", Count: 1, Goal: 3}, {Kind: "rolePlay", Count: 2, Goal: 3}},
+			want: []lessonStepView{
+				{Kind: "words", Count: 1, Goal: 3},
+				{Kind: "sentences", Count: 1, Goal: 2},
+				{Kind: "rolePlay", Count: 2, Goal: 3, Optional: true},
+			},
+		},
+		{
+			name:     "stops new words at the room today has",
+			course:   oneLesson(words(5), nil),
+			progress: progress.Words{Introduced: set(cat)},
+			day:      learningDay{newLeft: 2, newWords: set(cat), answeredWords: map[string]float64{cat: 1}, answered: map[study.ItemKind]map[string]bool{domain.ItemVocab: {cat: true}}},
+			want:     []lessonStepView{{Kind: "words", Count: 1, Goal: 3}},
+		},
+		{
+			name:     "keeps a word that was shown but not answered",
+			course:   oneLesson(words(5), nil),
+			progress: progress.Words{Introduced: set(cat, dog, bird, fish, cow)},
+			day:      learningDay{answeredWords: map[string]float64{cat: 1, dog: 1, bird: 1, fish: 1}},
+			want:     []lessonStepView{{Kind: "words", Count: 0, Goal: 1}},
+		},
+		{
+			name:     "asks for no word when every one is met or known",
+			course:   oneLesson(words(5), nil),
+			progress: progress.Words{Introduced: set(cat, dog, bird, fish), Marks: map[string]string{cow: domain.MarkKnown}},
+			day:      learningDay{newLeft: 5, answeredWords: map[string]float64{cat: 1, dog: 1, bird: 1, fish: 1}},
+			want:     []lessonStepView{},
 		},
 		{
 			name:   "leaves out drills the lesson has too little for",
 			course: oneLesson(words(3), examples[:3]),
-			day:    &learningDay{},
+			day:    learningDay{newLeft: 5},
 			want:   nil,
 		},
 		{
 			name:   "asks for every word of a short lesson",
 			course: oneLesson(words(4), nil),
-			day:    &learningDay{},
+			day:    learningDay{newLeft: 5},
 			want:   []lessonStepView{{Kind: "words", Count: 0, Goal: 4}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var got []lessonStepView
-			for _, s := range h.lessonPath(tt.course, 1, tt.day, tt.rolePlay) {
-				if s.Kind != "grammar" && s.Kind != "order" {
-					got = append(got, s)
-				}
-			}
+			tt.day.now = time.Now()
+			got := h.lessonPath(t.Context(), 0, tt.course, 1, tt.progress, &tt.day, tt.rolePlay)
+			got = slices.DeleteFunc(got, func(s lessonStepView) bool { return s.Kind == "grammar" || s.Kind == "order" })
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("lessonPath = %+v, want %+v", got, tt.want)
 			}
@@ -83,8 +121,109 @@ func TestLessonPath(t *testing.T) {
 	}
 }
 
+func todaysStep(t *testing.T, h *Handler, kind string) lessonStepView {
+	t.Helper()
+	for _, step := range getHome(t, h).Tracks[0].Course.Today {
+		if step.Kind == kind {
+			return step
+		}
+	}
+	return lessonStepView{}
+}
+
+func TestPlanStepAsksNewWordsUpToTheLimit(t *testing.T) {
+	h, store := newTestHandlerWithStore(t)
+	course := importTestCourse(t, h)
+	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 3, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(course.Lessons[0].Entries))
+	for _, e := range course.Lessons[0].Entries {
+		keys = append(keys, e.Key)
+	}
+	seedDueProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), keys[0])
+	seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), keys[1])
+
+	href := "/ui/quiz?kind=vocab&direction=kanji_to_reading&set=all&course=" + strconv.FormatInt(course.ID, 10) + "&lesson=1&scope=only&plan=1"
+	ask := func() envelope[japanese.VocabQuizView] {
+		return decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, href, nil))
+	}
+	answer := func(q japanese.VocabQuizView) {
+		t.Helper()
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(q.Direction), q.Word.ItemKey(), true, study.InputChoice, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 3 {
+		if step := todaysStep(t, h, "words"); step.Count != i || step.Goal != 3 {
+			t.Fatalf("words step = %+v, want %d of 3", step, i)
+		}
+		q := ask().Data
+		if !q.First || !strings.Contains(q.NextHref, "&plan=1") {
+			t.Fatalf("question %d = %q (first %v, next %q), want a new word and the plan kept", i+1, q.Word.Kanji, q.First, q.NextHref)
+		}
+		answer(q)
+	}
+	if step := todaysStep(t, h, "words"); step.Count != 3 || step.Goal != 3 {
+		t.Fatalf("words step = %+v, want it done", step)
+	}
+
+	due := ask().Data
+	if due.Word.ItemKey() != keys[0] {
+		t.Fatalf("after the new words = %q, want the due word %q", due.Word.ItemKey(), keys[0])
+	}
+	answer(due)
+	if got := ask(); got.View != "plan_unavailable" {
+		t.Errorf("view = %q with nothing new or due, want plan_unavailable", got.View)
+	}
+	free := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, strings.TrimSuffix(href, "&plan=1"), nil))
+	if free.View != "vocab_quiz" {
+		t.Errorf("free practice view = %q, want it to go on with words that are not due", free.View)
+	}
+}
+
+func TestPlanStepStartsSentencesBesideTheWordLimit(t *testing.T) {
+	h, _, course := newEnglishLessons(t)
+	if err := h.scheduler.SaveDailyPlan(t.Context(), 0, study.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
+		t.Fatal(err)
+	}
+	scope := "&direction=mixed&course=" + strconv.FormatInt(course.ID, 10) + "&lesson=1&scope=only&plan=1"
+	drill := func(kind study.ItemKind) (key string) {
+		t.Helper()
+		got := decodeEnvelope[struct{ ItemKey, Direction string }](t, serve(t, h.handleQuiz, "/ui/quiz?kind="+string(kind)+scope, nil))
+		if got.Data.ItemKey == "" {
+			return ""
+		}
+		if err := h.scheduler.RecordAnswer(t.Context(), 0, kind, got.Data.Direction, got.Data.ItemKey, true, study.InputChoice, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		return got.Data.ItemKey
+	}
+	for _, step := range []struct {
+		name string
+		kind study.ItemKind
+	}{{"words", domain.ItemLessonWord}, {"sentences", domain.ItemSentence}} {
+		asked := map[string]bool{}
+		for range 2 {
+			asked[drill(step.kind)] = true
+		}
+		if len(asked) != 2 || asked[""] {
+			t.Errorf("%s asked = %v, want two new ones", step.name, asked)
+		}
+		if again := drill(step.kind); again != "" {
+			t.Errorf("%s step went on with %q, want nothing more today", step.name, again)
+		}
+		if got := todaysStep(t, h, step.name); got.Count != 2 || got.Goal != 2 {
+			t.Errorf("%s step = %+v, want 2 of 2", step.name, got)
+		}
+	}
+	if plan := getHome(t, h).Plan; plan.Introduced != 2 {
+		t.Errorf("new items today = %d, want the two words only", plan.Introduced)
+	}
+}
+
 func TestHomeCourseTrackCarriesTodaysLesson(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
+	h, store := newTestHandlerWithStore(t)
 	course := importTestCourse(t, h)
 	var keys []string
 	for _, e := range course.Lessons[0].Entries {
@@ -93,13 +232,16 @@ func TestHomeCourseTrackCarriesTodaysLesson(t *testing.T) {
 		}
 	}
 	for _, key := range keys[:2] {
+		if ok, err := store.IntroduceItem(t.Context(), 0, domain.ItemVocab, key, time.Now()); err != nil || !ok {
+			t.Fatalf("introduce %q: allowed=%v, err=%v", key, ok, err)
+		}
 		if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemVocab, string(domain.WordKanjiReading), key, true, study.InputChoice, time.Now(), study.AnswerAttempt{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	home := getHome(t, h)
 	c := home.Tracks[0].Course
-	if c == nil || len(c.Today) == 0 || c.Today[0] != (lessonStepView{Kind: "words", Count: 2, Goal: min(lessonWordGoal, len(keys))}) {
+	if c == nil || len(c.Today) == 0 || c.Today[0] != (lessonStepView{Kind: "words", Count: 2, Goal: len(keys)}) {
 		t.Fatalf("course track = %+v, want today's word step with 2 answered", c)
 	}
 	if kinds := pathKinds(c.Today); kinds[len(kinds)-1] == "rolePlay" {
@@ -154,14 +296,14 @@ func TestLessonPathCatchesUpOnEarlierLessons(t *testing.T) {
 	}
 	step := getHome(t, h).Tracks[0].Course.Today[0]
 	want := catchUpView{Course: course.ID, Lesson: 1, Unmet: len(first)}
-	if step.Kind != "words" || step.CatchUp == nil || *step.CatchUp != want || step.Goal != min(lessonWordGoal, len(first)) {
+	if step.Kind != "words" || step.CatchUp == nil || *step.CatchUp != want || step.Goal != len(first) {
 		t.Fatalf("words step = %+v, want it back on lesson 1 with %d words to meet", step, len(first))
 	}
 
 	for _, key := range first {
 		seedLearnedProgress(t, store, domain.ItemVocab, string(domain.WordKanjiReading), key)
 	}
-	if step := getHome(t, h).Tracks[0].Course.Today[0]; step.CatchUp != nil {
-		t.Errorf("words step = %+v, want lesson 2 again once every word is met", step)
+	if steps := getHome(t, h).Tracks[0].Course.Today; steps == nil || slices.Contains(pathKinds(steps), "words") {
+		t.Errorf("steps = %+v, want a plan without a words step once every word is met", steps)
 	}
 }

@@ -807,7 +807,7 @@ try {
     await until(() => evaluate('!!document.querySelector(".track-picker")'), 'home track missing');
     if (i < 2) assert.equal(await selectedTrack(), previousTrack);
   }
-  const lessonSession = () => evaluate('document.querySelector(".day .primary")?.textContent.includes("開始短練習") && document.querySelector(".day .step[aria-current] strong")?.textContent === "本課單字"');
+  const lessonSession = () => evaluate('document.querySelector(".day .primary")?.textContent.includes("開始短練習") && document.querySelector(".day .step[aria-current] strong")?.textContent === "本課新單字"');
   await until(lessonSession, 'the lesson plan should start a short session with its words');
   await reload();
   await until(lessonSession, 'the lesson plan should start a short session with its words after a reload');

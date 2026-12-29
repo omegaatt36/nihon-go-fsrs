@@ -71,6 +71,7 @@ type CourseScope struct {
 	Course int64
 	Lesson int
 	Only   bool
+	Plan   bool
 }
 
 func ParseCourseScope(v url.Values) (CourseScope, bool) {
@@ -82,7 +83,7 @@ func ParseCourseScope(v url.Values) (CourseScope, bool) {
 	if err != nil || lesson < 1 {
 		lesson = 1
 	}
-	return CourseScope{Course: id, Lesson: lesson, Only: v.Get("scope") == "only"}, true
+	return CourseScope{Course: id, Lesson: lesson, Only: v.Get("scope") == "only", Plan: v.Get("plan") == "1"}, true
 }
 
 func (s CourseScope) Query() string {
@@ -92,6 +93,9 @@ func (s CourseScope) Query() string {
 	q := "&course=" + strconv.FormatInt(s.Course, 10) + "&lesson=" + strconv.Itoa(s.Lesson)
 	if s.Only {
 		q += "&scope=only"
+	}
+	if s.Plan {
+		q += "&plan=1"
 	}
 	return q
 }

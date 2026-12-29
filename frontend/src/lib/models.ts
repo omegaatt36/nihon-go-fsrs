@@ -234,6 +234,7 @@ export interface LessonStep {
   Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
   Count: number;
   Goal: number;
+  Optional?: boolean;
   CatchUp?: CatchUp;
 }
 

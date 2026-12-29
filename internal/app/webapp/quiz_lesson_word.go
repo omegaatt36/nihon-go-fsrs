@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -126,9 +127,17 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		pool = words.reached()
 	}
 	direction, now := query.Get("direction"), time.Now()
+	scheduler := h.scheduler
+	if scope.Plan {
+		scheduler = scheduler.From(study.BucketDue)
+	}
 	asks := roundAsks(direction,
-		drillAsk[course.Word]{domain.LessonWordRecall, h.scheduler.LessonWordPicker(r.Context(), userID, now)},
-		drillAsk[course.Word]{domain.LessonWordListening, h.scheduler.LessonWordListeningPicker(r.Context(), userID, now)})
+		drillAsk[course.Word]{domain.LessonWordRecall, scheduler.LessonWordPicker(r.Context(), userID, now)},
+		drillAsk[course.Word]{domain.LessonWordListening, scheduler.LessonWordListeningPicker(r.Context(), userID, now)})
+	if scope.Plan {
+		fresh := h.scheduler.From(study.BucketNew).LessonWordPicker(r.Context(), userID, now)
+		asks = append([]drillAsk[course.Word]{{domain.LessonWordRecall, fresh}}, asks...)
+	}
 	if focus := query.Get("focus"); focus != "" {
 		asks = focusLessonWord(focus, direction)
 		if !scoped {

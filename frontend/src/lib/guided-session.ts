@@ -26,17 +26,14 @@ export interface Guide {
 export const SESSION_QUESTIONS = 20;
 export const REVIEW_BACKLOG = 30;
 
-export function reviewRoom(due: number, limit: number): number {
-  return Math.min(due, Math.ceil(limit * (due >= REVIEW_BACKLOG ? 3 / 4 : 1 / 2)));
-}
-
 export function planSession(candidates: readonly StepCandidate[], limit = SESSION_QUESTIONS): GuideStep[] {
   const steps: GuideStep[] = [];
-  const ordered = [...candidates.filter(c => c.review), ...candidates.filter(c => !c.review)];
-  const newWaits = ordered.some(c => !c.review && c.left > 0);
+  const reviews = candidates.filter(c => c.review);
+  const fresh = reviews.some(c => c.left >= REVIEW_BACKLOG) ? [] : candidates.filter(c => !c.review);
+  const reviewRoom = Math.max(Math.ceil(limit / 2), limit - fresh.reduce((sum, c) => sum + c.left, 0));
   let room = limit;
-  for (const candidate of ordered) {
-    const count = Math.min(candidate.left, room, candidate.review && newWaits ? reviewRoom(candidate.left, limit) : Infinity);
+  for (const candidate of [...reviews, ...fresh]) {
+    const count = Math.min(candidate.left, room, candidate.review ? reviewRoom : Infinity);
     if (count < 1) continue;
     steps.push({ name: candidate.name, href: candidate.href, count, correct: 0, total: 0, misses: [] });
     room -= count;
