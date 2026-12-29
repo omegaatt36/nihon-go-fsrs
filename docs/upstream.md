@@ -184,7 +184,7 @@ depend on the Japanese app:
 | Package | Why it cannot move as it is |
 |---|---|
 | `internal/service/practice` | Knows no Japanese quiz, but its study log and Live missions read words as `internal/domain` models them, with a kanji spelling and a kana reading. |
-| `internal/app/webapp`, `internal/app/webpart` | The shared pages count words by JLPT level, role-play and Live read words by their Japanese keys, and a drill's host lends it the Japanese catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
+| `internal/app/webapp`, `internal/app/webpart` | Live reviews and course pages read words from the Japanese catalog, and a drill's host lends it that catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 | `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |
