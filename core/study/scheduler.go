@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 )
@@ -38,6 +39,9 @@ type Policy struct {
 	// flood the reviews after it.
 	RolloutDirections  map[ItemKind]map[string]bool
 	RolloutDailyStarts int
+	// ExtraDailyStarts is how many new items of a kind BucketExtra starts in a day. They
+	// take no slot of the learner's daily limit.
+	ExtraDailyStarts map[ItemKind]int
 	// SelfRatedKinds take AnswerAttempt.Picked as an "again", "hard" or "good" rating
 	// instead of right or wrong.
 	SelfRatedKinds map[ItemKind]bool
@@ -106,10 +110,45 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 	return marks
 }
 
+// Bucket is a source of questions.
+type Bucket int
+
+const (
+	// BucketDue holds the cards to review now.
+	BucketDue Bucket = iota
+	// BucketNew holds items not asked in this direction, within the daily limit.
+	BucketNew
+	// BucketExtra is BucketNew under Policy.ExtraDailyStarts instead of the daily limit.
+	BucketExtra
+	// BucketSeen holds every item asked before in this direction, due or not.
+	BucketSeen
+)
+
 // NextKey picks from allKeys, and returns "" when nothing is due or seen and today has
 // no room for a new item. An error means progress could not be read, so "" then does
 // not say the pool is spent.
 func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
+	return s.nextKey(ctx, userID, kind, direction, allKeys, now, s.rollBuckets)
+}
+
+// NextKeyFrom tries only the given buckets, in that order. Leave out BucketSeen and it
+// returns "" rather than repeat a card that is not due.
+func (s *Scheduler) NextKeyFrom(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time, buckets ...Bucket) (string, error) {
+	return s.nextKey(ctx, userID, kind, direction, allKeys, now, func() []Bucket { return buckets })
+}
+
+func (s *Scheduler) rollBuckets() []Bucket {
+	switch roll := s.randFloat64(); {
+	case roll < dueWeight:
+		return []Bucket{BucketDue, BucketNew, BucketSeen}
+	case roll < dueWeight+newWeight:
+		return []Bucket{BucketNew, BucketSeen, BucketDue}
+	default:
+		return []Bucket{BucketSeen, BucketDue, BucketNew}
+	}
+}
+
+func (s *Scheduler) nextKey(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time, buckets func() []Bucket) (string, error) {
 	if len(allKeys) == 0 {
 		return "", nil
 	}
@@ -154,21 +193,23 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 		return "", fmt.Errorf("load seen items: %w", err)
 	}
 
-	due := func() (string, error) { return s.pickDue(ctx, userID, kind, direction, allowed, weak, now) }
-	fresh := func() (string, error) { return s.pickNew(ctx, userID, kind, direction, allKeys, seen, next, now) }
-	again := func() (string, error) { return s.pickSeen(allKeys, seen), nil }
-	var order [3]func() (string, error)
-	switch roll := s.randFloat64(); {
-	case roll < dueWeight:
-		order = [3]func() (string, error){due, fresh, again}
-	case roll < dueWeight+newWeight:
-		order = [3]func() (string, error){fresh, again, due}
-	default:
-		order = [3]func() (string, error){again, due, fresh}
+	pick := func(bucket Bucket) (string, error) {
+		switch bucket {
+		case BucketDue:
+			return s.pickDue(ctx, userID, kind, direction, allowed, weak, now)
+		case BucketNew:
+			return s.pickNew(ctx, userID, kind, direction, allKeys, seen, next, now)
+		case BucketExtra:
+			return s.pickUnseen(ctx, userID, kind, direction, allKeys, seen, next, now, s.startExtra)
+		case BucketSeen:
+			return s.pickSeen(allKeys, seen), nil
+		default:
+			return "", fmt.Errorf("unknown bucket %d", bucket)
+		}
 	}
 	var failed error
-	for _, pick := range order {
-		key, err := pick()
+	for _, bucket := range buckets() {
+		key, err := pick(bucket)
 		if err != nil {
 			failed = errors.Join(failed, err)
 			continue
@@ -181,6 +222,37 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind ItemKind, di
 		}
 	}
 	return "", failed
+}
+
+// PlannedLeft counts the items that BucketExtra and BucketDue can still ask today, each
+// once.
+func (s *Scheduler) PlannedLeft(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, now time.Time) (int, error) {
+	if !s.ready() || len(allKeys) == 0 {
+		return 0, nil
+	}
+	seen, err := s.store.SeenKeys(ctx, userID, kind, direction)
+	if err != nil {
+		return 0, fmt.Errorf("load seen items: %w", err)
+	}
+	met, unmet, err := s.unseen(ctx, userID, kind, allKeys, seen)
+	if err != nil {
+		return 0, err
+	}
+	room, err := s.extraLeft(ctx, userID, kind, now)
+	if err != nil {
+		return 0, err
+	}
+	due, err := s.store.Due(ctx, userID, kind, direction, now, DueScanLimit)
+	if err != nil {
+		return 0, fmt.Errorf("load due items: %w", err)
+	}
+	left := len(met) + min(room, len(unmet))
+	for _, p := range due {
+		if slices.Contains(allKeys, p.ItemKey) {
+			left++
+		}
+	}
+	return left, nil
 }
 
 func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, direction string, allowed, weak map[string]struct{}, now time.Time) (string, error) {
@@ -225,24 +297,19 @@ func (s *Scheduler) pickDue(ctx context.Context, userID int64, kind ItemKind, di
 	return candidates[len(candidates)-1], nil
 }
 
+type startFunc func(ctx context.Context, userID int64, kind ItemKind, keys []string, now time.Time) (string, error)
+
 func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen, next map[string]struct{}, now time.Time) (string, error) {
-	introduced, err := s.store.IntroducedKeys(ctx, userID, kind)
+	return s.pickUnseen(ctx, userID, kind, direction, allKeys, seen, next, now, s.introduceOne)
+}
+
+func (s *Scheduler) pickUnseen(ctx context.Context, userID int64, kind ItemKind, direction string, allKeys []string, seen, next map[string]struct{}, now time.Time, start startFunc) (string, error) {
+	met, unmet, err := s.unseen(ctx, userID, kind, allKeys, seen)
 	if err != nil {
-		return "", fmt.Errorf("load introduced items: %w", err)
-	}
-	var met, unmet []string
-	for _, k := range allKeys {
-		if _, ok := seen[k]; ok {
-			continue
-		}
-		if _, ok := introduced[k]; ok {
-			met = append(met, k)
-		} else {
-			unmet = append(unmet, k)
-		}
+		return "", err
 	}
 	if asked := keysIn(unmet, next); len(asked) > 0 {
-		key, err := s.introduceOne(ctx, userID, kind, asked, now)
+		key, err := start(ctx, userID, kind, asked, now)
 		if err != nil || key != "" {
 			return key, err
 		}
@@ -262,7 +329,25 @@ func (s *Scheduler) pickNew(ctx context.Context, userID int64, kind ItemKind, di
 	if len(unmet) == 0 {
 		return "", nil
 	}
-	return s.introduceOne(ctx, userID, kind, unmet, now)
+	return start(ctx, userID, kind, unmet, now)
+}
+
+func (s *Scheduler) unseen(ctx context.Context, userID int64, kind ItemKind, allKeys []string, seen map[string]struct{}) (met, unmet []string, err error) {
+	introduced, err := s.store.IntroducedKeys(ctx, userID, kind)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load introduced items: %w", err)
+	}
+	for _, k := range allKeys {
+		if _, ok := seen[k]; ok {
+			continue
+		}
+		if _, ok := introduced[k]; ok {
+			met = append(met, k)
+		} else {
+			unmet = append(unmet, k)
+		}
+	}
+	return met, unmet, nil
 }
 
 func (s *Scheduler) introduceOne(ctx context.Context, userID int64, kind ItemKind, keys []string, now time.Time) (string, error) {
@@ -275,6 +360,28 @@ func (s *Scheduler) introduceOne(ctx context.Context, userID int64, kind ItemKin
 		return "", nil
 	}
 	return key, nil
+}
+
+func (s *Scheduler) startExtra(ctx context.Context, userID int64, kind ItemKind, keys []string, now time.Time) (string, error) {
+	left, err := s.extraLeft(ctx, userID, kind, now)
+	if err != nil || left == 0 {
+		return "", err
+	}
+	return s.pickIntro(kind, keys), nil
+}
+
+func (s *Scheduler) extraLeft(ctx context.Context, userID int64, kind ItemKind, now time.Time) (int, error) {
+	plan, err := s.store.DailyPlan(ctx, userID, now)
+	if err != nil {
+		return 0, fmt.Errorf("load daily plan: %w", err)
+	}
+	if plan.LimitToday() == 0 {
+		return 0, nil
+	}
+	started, err := s.startedToday(ctx, userID, now, func(a AnswerRecord) bool {
+		return a.ItemKind == kind && !s.policy.RolloutDirections[kind][a.Direction]
+	})
+	return max(s.policy.ExtraDailyStarts[kind]-started, 0), err
 }
 
 func keysIn(keys []string, set map[string]struct{}) []string {
@@ -291,21 +398,31 @@ func (s *Scheduler) rolloutLeft(ctx context.Context, userID int64, kind ItemKind
 	if !s.policy.RolloutDirections[kind][direction] {
 		return true, nil
 	}
-	local, err := s.learnerTime(ctx, userID, now)
+	started, err := s.startedToday(ctx, userID, now, func(a AnswerRecord) bool {
+		return a.ItemKind == kind && a.Direction == direction
+	})
 	if err != nil {
 		return false, err
 	}
+	return started < s.policy.RolloutDailyStarts, nil
+}
+
+func (s *Scheduler) startedToday(ctx context.Context, userID int64, now time.Time, counts func(AnswerRecord) bool) (int, error) {
+	local, err := s.learnerTime(ctx, userID, now)
+	if err != nil {
+		return 0, err
+	}
 	answers, err := s.AnswersSince(ctx, userID, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location()))
 	if err != nil {
-		return false, fmt.Errorf("load today's answers: %w", err)
+		return 0, fmt.Errorf("load today's answers: %w", err)
 	}
 	started := make(map[string]bool)
 	for _, a := range answers {
-		if a.IsNew && a.ItemKind == kind && a.Direction == direction {
+		if a.IsNew && counts(a) {
 			started[a.ItemKey] = true
 		}
 	}
-	return len(started) < s.policy.RolloutDailyStarts, nil
+	return len(started), nil
 }
 
 func (s *Scheduler) pickIntro(kind ItemKind, keys []string) string {
