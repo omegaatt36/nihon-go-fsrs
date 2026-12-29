@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/urfave/cli/v3"
@@ -29,7 +28,6 @@ import (
 var (
 	config          server.Config
 	webAppURL       string
-	adminUserID     string
 	verbose         bool
 	botLocale       string
 	reminderEnabled bool
@@ -51,10 +49,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return fmt.Errorf("WEB_APP_URL is required when BOT_TOKEN is set")
 	}
 	loginCodes := otp.NewStore(store)
-	adminID, adminEnabled := webapp.ParseAdminUserID(adminUserID)
-	if !adminEnabled && strings.TrimSpace(adminUserID) != "" {
-		slog.Warn("ignoring invalid ADMIN_USER_ID — admin endpoints stay disabled", "raw", adminUserID)
-	}
+	adminID, adminEnabled := config.Admin()
 	accounts, err := access.New(access.Options{Allowlist: params.Allowlist, Store: store, AdminID: adminID, Requests: joinRequests})
 	if err != nil {
 		return err
@@ -152,13 +147,7 @@ func flags() []cli.Flag {
 			Destination: &webAppURL,
 			Usage:       "public HTTPS URL of the Mini App (the UI_LISTEN server behind TLS); required with BOT_TOKEN",
 		},
-		&cli.StringFlag{
-			Name:        "admin-user-id",
-			Aliases:     []string{"admin-telegram-id"},
-			Sources:     cli.EnvVars("ADMIN_USER_ID", "ADMIN_TELEGRAM_ID"),
-			Destination: &adminUserID,
-			Usage:       "account given access to the admin endpoints (empty = admin feature disabled)",
-		},
+		config.AdminFlag(),
 		&cli.BoolFlag{
 			Name:        "verbose",
 			Sources:     cli.EnvVars("VERBOSE"),
@@ -203,7 +192,7 @@ func main() {
 	application := bootstrap.App{
 		Main:     Main,
 		Flags:    flags(),
-		Commands: []*cli.Command{signInCodeCommand()},
+		Commands: []*cli.Command{config.SignInCodeCommand()},
 	}
 
 	application.Run()
