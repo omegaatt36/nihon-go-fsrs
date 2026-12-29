@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -17,7 +18,7 @@ func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
 	if err := s.InitializeDailyPlan(ctx, 7, "UTC"); err != nil {
 		t.Fatalf("InitializeDailyPlan failed: %v", err)
 	}
-	sched := practice.NewScheduler(s)
+	sched := practice.NewScheduler(s, jpquiz.Policy())
 	morning := time.Date(2026, 8, 29, 8, 0, 0, 0, time.UTC)
 	evening := morning.Add(11 * time.Hour)
 

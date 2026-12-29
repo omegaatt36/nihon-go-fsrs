@@ -10,6 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -54,9 +55,9 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	}
 	t.Cleanup(func() { emptyStore.Close() })
 	cat := domain.DefaultCatalog()
-	quizzes := practice.BuildQuizzes(cat)
-	emptyH, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
-		Scheduler: practice.NewScheduler(emptyStore),
+	quizzes := jpquiz.BuildQuizzes(cat)
+	emptyH, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
+		Scheduler: practice.NewScheduler(emptyStore, jpquiz.Policy()),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

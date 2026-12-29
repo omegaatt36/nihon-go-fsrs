@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -36,7 +37,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 	t.Cleanup(func() { store.Close() })
 
 	cat := testutil.Catalog()
-	scheduler := practice.NewScheduler(store)
+	scheduler := practice.NewScheduler(store, jpquiz.Policy())
 	params := Params{
 		Scheduler:       scheduler,
 		Courses:         store,
@@ -52,7 +53,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	}
 	if language == nil {
-		params = japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: store}, params)
+		params = japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: store}, params)
 	}
 	h, err := newHandler(params)
 	if err != nil {

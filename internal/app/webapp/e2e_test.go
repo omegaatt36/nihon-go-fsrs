@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -47,8 +48,8 @@ func TestServerEndToEndTelegramLoginToDueAnswer(t *testing.T) {
 
 	sessions := NewSessionStore(newMemorySessionRepo())
 	t.Cleanup(sessions.Close)
-	handler, err := newHandler(japaneseParams(japanese.Options{Quizzes: practice.Quizzes{Kana: practice.NewQuiz(domain.All)}}, Params{
-		Scheduler: practice.NewScheduler(store),
+	handler, err := newHandler(japaneseParams(japanese.Options{Quizzes: jpquiz.Quizzes{Kana: jpquiz.NewQuiz(domain.All)}}, Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Allowlist: NewAllowlist(""),
 		BotToken:  botToken,
 		Sessions:  sessions,

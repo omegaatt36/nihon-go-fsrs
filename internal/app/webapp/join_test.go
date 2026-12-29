@@ -23,6 +23,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -84,9 +85,9 @@ func newJoinSite(t *testing.T) *joinSite {
 	}
 	sessions := NewSessionStore(store)
 	t.Cleanup(sessions.Close)
-	quizzes := practice.BuildQuizzes(testutil.Catalog())
+	quizzes := jpquiz.BuildQuizzes(testutil.Catalog())
 	h, err := newJapaneseHandler(quizzes, Params{
-		Scheduler: practice.NewScheduler(store), Catalog: testutil.Catalog(),
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()), Catalog: testutil.Catalog(),
 		Allowlist: allowlist, Access: accounts, AdminUserID: testAdminID,
 		External: external, Identities: store, OTP: otp.NewStore(store), Sessions: sessions,
 		Courses: store, Corrections: store, CardSuggestions: store, LessonChecks: store, Milestones: store,
@@ -647,7 +648,7 @@ func TestJoinRequestSettings(t *testing.T) {
 			params := Params{Allowlist: allowlist, Access: accounts, AdminUserID: 1, External: external, Sessions: NewSessionStore(newMemorySessionRepo())}
 			t.Cleanup(params.Sessions.Close)
 			tt.edit(&params)
-			if _, err := newJapaneseHandler(practice.Quizzes{}, params); (err != nil) != tt.wantErr {
+			if _, err := newJapaneseHandler(jpquiz.Quizzes{}, params); (err != nil) != tt.wantErr {
 				t.Errorf("newHandler error = %v, want error %v", err, tt.wantErr)
 			}
 		})

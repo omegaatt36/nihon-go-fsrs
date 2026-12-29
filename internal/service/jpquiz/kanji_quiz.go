@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type KanjiQuestion struct {
@@ -26,7 +27,7 @@ type KanjiQuiz struct {
 	byKey map[string]domain.Kanji
 }
 
-const minKanjiPool = optionCount
+const minKanjiPool = practice.OptionCount
 
 func NewKanjiQuiz(kanji []domain.Kanji) *KanjiQuiz {
 	q := &KanjiQuiz{byKey: make(map[string]domain.Kanji, len(kanji))}
@@ -70,11 +71,11 @@ func (q *KanjiQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-func (s *Scheduler) KanjiPicker(ctx context.Context, userID int64, direction domain.KanjiDirection, now time.Time) PickFunc[domain.Kanji] {
-	return poolPicker[domain.Kanji](ctx, s, userID, domain.ItemKanji, string(direction), now)
+func KanjiPicker(ctx context.Context, s *practice.Scheduler, userID int64, direction domain.KanjiDirection, now time.Time) practice.PickFunc[domain.Kanji] {
+	return practice.PoolPicker[domain.Kanji](ctx, s, userID, domain.ItemKanji, string(direction), now)
 }
 
-func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick PickFunc[domain.Kanji]) (KanjiQuestion, bool, error) {
+func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet, pick practice.PickFunc[domain.Kanji]) (KanjiQuestion, bool, error) {
 	direction = direction.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -99,14 +100,14 @@ func (q *KanjiQuiz) Generate(direction domain.KanjiDirection, set domain.WordSet
 		out.Answer = primary[rand.IntN(len(primary))]
 		out.Accepted = item.Readings()
 		out.Options = append(q.readingDistractors(item, out.Answer), out.Answer)
-		shuffleStrings(out.Options)
+		practice.ShuffleOptions(out.Options)
 	default:
 		out.Prompt = strings.Join(item.PrimaryReadings(), "・")
 		out.Answer = item.Char
 		out.Accepted = []string{item.Char}
 		if direction == domain.KanjiPick {
 			out.Options = append(q.charDistractors(item), item.Char)
-			shuffleStrings(out.Options)
+			practice.ShuffleOptions(out.Options)
 		}
 	}
 	return out, true, nil
@@ -134,11 +135,11 @@ func (q *KanjiQuiz) readingDistractors(item domain.Kanji, answer string) []strin
 			sortReading(r, !wantOn, wantLen, &near, &sameKind, &rest)
 		}
 	}
-	out := make([]string, 0, distractorCount)
+	out := make([]string, 0, practice.DistractorCount)
 	for _, group := range [][]string{near, sameKind, rest} {
 		rand.Shuffle(len(group), func(i, j int) { group[i], group[j] = group[j], group[i] })
 		for _, r := range group {
-			if len(out) == distractorCount {
+			if len(out) == practice.DistractorCount {
 				return out
 			}
 			stem, sound := domain.KanjiReadingStem(r), domain.KanjiReadingSound(r)
@@ -176,11 +177,11 @@ func (q *KanjiQuiz) charDistractors(item domain.Kanji) []string {
 			rest = append(rest, k.Char)
 		}
 	}
-	out := make([]string, 0, distractorCount)
+	out := make([]string, 0, practice.DistractorCount)
 	for _, group := range [][]string{near, rest} {
 		rand.Shuffle(len(group), func(i, j int) { group[i], group[j] = group[j], group[i] })
 		for _, c := range group {
-			if len(out) == distractorCount {
+			if len(out) == practice.DistractorCount {
 				return out
 			}
 			out = append(out, c)

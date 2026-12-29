@@ -7,7 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func TestParamsNamesTheDrill(t *testing.T) {
@@ -45,7 +45,7 @@ func TestVocabDirectionLabelsIncludeListening(t *testing.T) {
 }
 
 func TestParamsUnconfiguredDrillsAreNotImplemented(t *testing.T) {
-	h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{Allowlist: NewAllowlist(""), DevMode: true, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

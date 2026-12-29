@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -51,7 +52,7 @@ func counterNextHref(group domain.CounterGroup) string {
 	return "/ui/quiz?kind=counter&group=" + url.QueryEscape(string(group))
 }
 
-func counterQuestionView(q practice.CounterQuestion, group domain.CounterGroup, nextHref string, fromDueQueue bool) CounterQuizView {
+func counterQuestionView(q jpquiz.CounterQuestion, group domain.CounterGroup, nextHref string, fromDueQueue bool) CounterQuizView {
 	return CounterQuizView{
 		Group:        group,
 		Prompt:       q.Prompt,
@@ -68,12 +69,12 @@ func counterQuestionView(q practice.CounterQuestion, group domain.CounterGroup, 
 
 func (d counterDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	group := counterGroupOf(r.URL.Query().Get("group"))
-	pick := d.Scheduler().CounterPicker(r.Context(), userID, time.Now())
+	pick := jpquiz.CounterPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		group = domain.CounterAllGroups
 		pick = practice.Focus[domain.CounterItem](focus)
 	}
-	q, ok, err := practice.GenerateCounter(group, pick)
+	q, ok, err := jpquiz.GenerateCounter(group, pick)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -141,7 +142,7 @@ func newCounterDrill(h webpart.Host) webpart.Drill {
 		Enabled:   func(http.ResponseWriter, *http.Request) bool { return true },
 		Available: func() bool { return true },
 		Coverage: func(ctx context.Context, userID int64) (webpart.Progress, bool) {
-			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemCounter, practice.CounterPoolKeys(domain.CounterAllGroups)), true
+			return webpart.PoolProgress(ctx, d.Scheduler(), userID, domain.ItemCounter, jpquiz.CounterPoolKeys(domain.CounterAllGroups)), true
 		},
 		Quiz:   d.serve,
 		Answer: d.answer,
@@ -162,7 +163,7 @@ func newCounterDrill(h webpart.Host) webpart.Drill {
 }
 
 func (d counterDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	cq, ok, err := practice.GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem](due.ItemKey))
+	cq, ok, err := jpquiz.GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (counter)", "item_key", due.ItemKey, "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")

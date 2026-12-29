@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -64,7 +65,7 @@ func wantUnavailable(t *testing.T, h *Handler, url string) {
 func TestEveryDrillReportsAFailedProgressRead(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, nil, domain.ItemKinds...)
 	importSampleCourse(t, h)
-	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, seenErr: errStubRead})
+	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, seenErr: errStubRead}, jpquiz.Policy())
 	urls := []string{"/ui/quiz?kind=vocab&direction=by_shape"}
 	for _, kind := range domain.ItemKinds {
 		urls = append(urls, "/ui/quiz?kind="+string(kind))
@@ -81,7 +82,7 @@ func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, planErr: errStubRead})
+	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, planErr: errStubRead}, jpquiz.Policy())
 	wantUnavailable(t, h, "/ui/quiz?kind=vocab")
 }
 
@@ -98,6 +99,6 @@ func TestDueQuizReportsAFailedCourseRead(t *testing.T) {
 
 func TestMistakesRoundReportsAFailedRead(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, missedErr: errStubRead})
+	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, missedErr: errStubRead}, jpquiz.Policy())
 	wantUnavailable(t, h, "/ui/quiz?kind=mistakes")
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -31,7 +32,7 @@ func (d particleDrill) serve(w http.ResponseWriter, r *http.Request, userID int6
 	}
 	set := domain.WordSet(r.URL.Query().Get("set"))
 
-	pick := d.Scheduler().ParticlePicker(r.Context(), userID, time.Now())
+	pick := jpquiz.ParticlePicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.ParticleSentence](focus)
 	}
@@ -120,10 +121,10 @@ func (d particleDrill) answer(w http.ResponseWriter, r *http.Request, userID int
 
 type particleDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.ParticleQuiz]
+	webpart.QuizContent[jpquiz.ParticleQuiz]
 }
 
-func newParticleDrill(h webpart.Host, quiz *practice.ParticleQuiz) webpart.Drill {
+func newParticleDrill(h webpart.Host, quiz *jpquiz.ParticleQuiz) webpart.Drill {
 	d := particleDrill{h, webpart.NewQuizContent("particle", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemParticle,

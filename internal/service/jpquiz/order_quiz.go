@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
@@ -14,8 +15,8 @@ type OrderQuestion struct {
 	Chunks   []string
 }
 
-func (s *Scheduler) OrderPicker(ctx context.Context, userID int64, now time.Time) PickFunc[jpcourse.CourseOrder] {
-	return poolPicker[jpcourse.CourseOrder](ctx, s, userID, domain.ItemOrder, domain.OrderArrange, now)
+func OrderPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) practice.PickFunc[jpcourse.CourseOrder] {
+	return practice.PoolPicker[jpcourse.CourseOrder](ctx, s, userID, domain.ItemOrder, domain.OrderArrange, now)
 }
 
 func GenerateOrder(o jpcourse.CourseOrder) (OrderQuestion, bool) {
@@ -24,7 +25,7 @@ func GenerateOrder(o jpcourse.CourseOrder) (OrderQuestion, bool) {
 		return OrderQuestion{}, false
 	}
 	for range 20 {
-		shuffleStrings(chunks)
+		practice.ShuffleOptions(chunks)
 		if !slices.Equal(chunks, o.Chunks) {
 			return OrderQuestion{Sentence: o, Chunks: chunks}, true
 		}

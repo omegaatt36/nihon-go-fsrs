@@ -16,6 +16,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -253,9 +254,9 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newJapaneseHandler(practice.Quizzes{Word: practice.NewWordQuiz(testutil.Words())}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Word: jpquiz.NewWordQuiz(testutil.Words())}, Params{
 		Catalog:   testutil.Catalog(),
-		Scheduler: practice.NewScheduler(failingApplyRepo{store}),
+		Scheduler: practice.NewScheduler(failingApplyRepo{store}, jpquiz.Policy()),
 		Allowlist: NewAllowlist(""), DevMode: true,
 		Sessions: NewSessionStore(newMemorySessionRepo()),
 	})
@@ -350,7 +351,7 @@ func TestUnmarkReturnsWordToSelection(t *testing.T) {
 	seedVocabProgress(t, store, key, domain.WordKanjiReading)
 
 	inPool := func() bool {
-		for _, p := range h.scheduler.VocabFilter(context.Background(), 0)(testutil.Words()) {
+		for _, p := range jpquiz.VocabFilter(context.Background(), h.scheduler, 0)(testutil.Words()) {
 			if p.ItemKey() == key {
 				return true
 			}

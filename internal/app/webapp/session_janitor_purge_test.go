@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -18,7 +19,7 @@ func TestBuildGuestPurgeCallbackGating(t *testing.T) {
 	}
 	t.Cleanup(func() { store.Close() })
 
-	scheduler := practice.NewScheduler(store)
+	scheduler := practice.NewScheduler(store, jpquiz.Policy())
 
 	if cb := buildGuestPurgeCallback(scheduler, true); cb == nil {
 		t.Fatalf("buildGuestPurgeCallback(non-nil, true) = nil, want non-nil")
@@ -39,7 +40,7 @@ func TestSessionJanitorPurgesExpiredGuestProgressRows(t *testing.T) {
 	}
 	t.Cleanup(func() { store.Close() })
 
-	scheduler := practice.NewScheduler(store)
+	scheduler := practice.NewScheduler(store, jpquiz.Policy())
 
 	now := time.Now().UTC()
 	rows := []study.Progress{

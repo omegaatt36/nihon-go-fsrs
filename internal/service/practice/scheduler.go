@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -16,27 +15,16 @@ const (
 	PlanGrammar   = 1
 )
 
-var japanesePolicy = study.Policy{
-	MarkedKinds:  map[study.ItemKind]bool{domain.ItemVocab: true},
-	KnownMark:    domain.MarkKnown,
-	WeakMark:     domain.MarkWeak,
-	WeakWeight:   domain.WeakWeightFactor,
-	NextMark:     domain.MarkNext,
-	OrderedKinds: map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemOnyomi: true},
-	RolloutDirections: map[study.ItemKind]map[string]bool{
-		domain.ItemVocab:      {string(domain.WordListeningWord): true},
-		domain.ItemSentence:   {domain.SentenceListening: true},
-		domain.ItemLessonWord: {domain.LessonWordListening: true},
-	},
-	RolloutDailyStarts: 10,
-	ExtraDailyStarts:   map[study.ItemKind]int{domain.ItemSentence: PlanSentences, domain.ItemGrammar: PlanGrammar},
-	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},
-	Rest: study.RestRule{
-		MissedDays: 5,
-		Window:     30 * 24 * time.Hour,
-		For:        14 * 24 * time.Hour,
-		Never:      map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemShadow: true},
-	},
+func CoursePolicy() study.Policy {
+	return study.Policy{
+		RolloutDirections: map[study.ItemKind]map[string]bool{
+			domain.ItemSentence:   {domain.SentenceListening: true},
+			domain.ItemLessonWord: {domain.LessonWordListening: true},
+		},
+		RolloutDailyStarts: 10,
+		ExtraDailyStarts:   map[study.ItemKind]int{domain.ItemSentence: PlanSentences, domain.ItemGrammar: PlanGrammar},
+		Rest:               study.RestRule{MissedDays: 5, Window: 30 * 24 * time.Hour, For: 14 * 24 * time.Hour},
+	}
 }
 
 type Scheduler struct {
@@ -45,12 +33,8 @@ type Scheduler struct {
 	buckets []study.Bucket
 }
 
-func NewScheduler(repo ProgressRepository) *Scheduler {
-	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy)}
-}
-
-func newSchedulerWithRand(repo ProgressRepository, rng *rand.Rand) *Scheduler {
-	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, japanesePolicy, study.WithRand(rng))}
+func NewScheduler(repo ProgressRepository, policy study.Policy, opts ...study.SchedulerOption) *Scheduler {
+	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, policy, opts...)}
 }
 
 func (s *Scheduler) core() *study.Scheduler {
@@ -264,51 +248,6 @@ func (s *Scheduler) PurgeGuestProgress(ctx context.Context, before time.Time) er
 		return nil
 	}
 	return s.repo.DeleteGuestProgressBefore(ctx, before)
-}
-
-func (s *Scheduler) KanaPicker(ctx context.Context, userID int64, direction domain.Direction, now time.Time, modes ...domain.Mode) PickFunc[domain.Kana] {
-	mode := domain.ModeHiragana
-	if len(modes) > 0 {
-		mode = modes[0]
-	}
-	return poolPicker[domain.Kana](ctx, s, userID, domain.ItemKana, domain.KanaProgressDirection(mode, direction), now)
-}
-
-func (s *Scheduler) WordPicker(ctx context.Context, userID int64, direction domain.WordDirection, now time.Time) PickFunc[domain.Word] {
-	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVocab, string(direction), now)
-}
-
-func (s *Scheduler) VerbPicker(ctx context.Context, userID int64, form domain.VerbForm, now time.Time) PickFunc[domain.Word] {
-	return poolPicker[domain.Word](ctx, s, userID, domain.ItemVerb, string(form), now)
-}
-
-func (s *Scheduler) AdjectivePicker(ctx context.Context, userID int64, form domain.AdjForm, now time.Time) PickFunc[domain.Word] {
-	return poolPicker[domain.Word](ctx, s, userID, domain.ItemAdjective, string(form), now)
-}
-
-func (s *Scheduler) ParticlePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.ParticleSentence] {
-	return poolPicker[domain.ParticleSentence](ctx, s, userID, domain.ItemParticle, domain.ParticleFill, now)
-}
-
-func (s *Scheduler) ClozePicker(ctx context.Context, userID int64, now time.Time) PickFunc[domain.ClozeSentence] {
-	return poolPicker[domain.ClozeSentence](ctx, s, userID, domain.ItemCloze, domain.ClozeFill, now)
-}
-
-func (s *Scheduler) VocabFilter(ctx context.Context, userID int64) WordFilter {
-	if s == nil || s.repo == nil {
-		return nil
-	}
-	marks := s.marks(ctx, userID)
-	return func(pool []domain.Word) []domain.Word {
-		kept := make([]domain.Word, 0, len(pool))
-		for _, w := range pool {
-			if marks[w.ItemKey()] == domain.MarkKnown {
-				continue
-			}
-			kept = append(kept, w)
-		}
-		return kept
-	}
 }
 
 func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) ([]study.Progress, error) {

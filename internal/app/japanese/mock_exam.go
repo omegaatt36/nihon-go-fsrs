@@ -9,7 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 const mockTicketTTL = 12 * time.Hour
@@ -80,12 +80,12 @@ type mockTicketItem struct {
 
 type mockExams struct {
 	webpart.Host
-	builder *practice.MockExamBuilder
+	builder *jpquiz.MockExamBuilder
 	tickets *webpart.Sealer
 	drills  map[study.ItemKind]webpart.Drill
 }
 
-func newMockExams(h webpart.Host, builder *practice.MockExamBuilder, drills []webpart.Drill) mockExams {
+func newMockExams(h webpart.Host, builder *jpquiz.MockExamBuilder, drills []webpart.Drill) mockExams {
 	m := mockExams{Host: h, builder: builder, tickets: webpart.NewSealer("mock-exam"), drills: make(map[study.ItemKind]webpart.Drill, len(drills))}
 	for _, d := range drills {
 		m.drills[d.Kind] = d
@@ -132,10 +132,10 @@ func (m mockExams) serve(w http.ResponseWriter, r *http.Request, _ int64) {
 	}
 }
 
-func mockExamViews(exam practice.MockExam, english bool) (mockExamView, mockTicket) {
+func mockExamViews(exam jpquiz.MockExam, english bool) (mockExamView, mockTicket) {
 	view := mockExamView{Set: string(exam.Set)}
 	ticket := mockTicket{Set: string(exam.Set)}
-	present := map[practice.MockSection]bool{}
+	present := map[jpquiz.MockSection]bool{}
 	for _, q := range exam.Questions {
 		section := string(q.Section)
 		if n := len(view.Sections); n == 0 || view.Sections[n-1].Section != section {
@@ -150,7 +150,7 @@ func mockExamViews(exam practice.MockExam, english bool) (mockExamView, mockTick
 			Spelling: q.Word.Kanji, Reading: q.Word.Kana, Gloss: q.Word.Gloss(english),
 		})
 	}
-	for _, plan := range practice.MockPlan {
+	for _, plan := range jpquiz.MockPlan {
 		if !present[plan.Section] {
 			view.Missing = append(view.Missing, string(plan.Section))
 		}

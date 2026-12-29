@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -31,7 +32,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		return nil, fmt.Errorf("load data pack: %w", err)
 	}
 	datapack.LogAudioAudit(datapack.AuditAudio(loaded.Catalog, c.AudioDir))
-	quizzes := practice.BuildQuizzes(loaded.Catalog)
+	quizzes := jpquiz.BuildQuizzes(loaded.Catalog)
 
 	store, err := c.OpenStore(ctx)
 	if err != nil {
@@ -52,7 +53,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	return &Setup{Store: store, Params: webapp.Params{
 		LanguageParts:        japanese.Parts(japaneseOptions(loaded, quizzes, store)),
 		Drills:               domain.JapaneseDrills,
-		Scheduler:            practice.NewScheduler(store),
+		Scheduler:            practice.NewScheduler(store, jpquiz.Policy()),
 		SessionRepo:          store,
 		Proxies:              signIn.Proxies,
 		BotToken:             c.BotToken,
@@ -85,7 +86,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	}}, nil
 }
 
-func japaneseOptions(loaded *datapack.Loaded, quizzes practice.Quizzes, store *sqlite.Store) japanese.Options {
+func japaneseOptions(loaded *datapack.Loaded, quizzes jpquiz.Quizzes, store *sqlite.Store) japanese.Options {
 	return japanese.Options{
 		Quizzes:        quizzes,
 		Mnemonics:      store,

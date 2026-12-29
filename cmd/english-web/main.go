@@ -86,7 +86,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	coord := coordinator.New()
 	params := webapp.Params{
 		Metrics:            observability.Register(coord, host.MetricsListen),
-		Scheduler:          practice.NewScheduler(store),
+		Scheduler:          practice.NewScheduler(store, practice.CoursePolicy()),
 		SessionRepo:        store,
 		SessionCookieName:  "english_session",
 		Allowlist:          signIn.Allowlist,

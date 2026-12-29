@@ -92,10 +92,10 @@ func TestChoiceOptions(t *testing.T) {
 	item := capitalsDrill().Items[0]
 	for range 20 {
 		options := ChoiceOptions(item)
-		if len(options) != optionCount || !slices.Contains(options, item.Answer) {
+		if len(options) != OptionCount || !slices.Contains(options, item.Answer) {
 			t.Fatalf("options = %v, want four with the answer", options)
 		}
-		if distinct := slices.Compact(slices.Sorted(slices.Values(options))); len(distinct) != optionCount {
+		if distinct := slices.Compact(slices.Sorted(slices.Values(options))); len(distinct) != OptionCount {
 			t.Fatalf("options = %v, want no repeats", options)
 		}
 	}

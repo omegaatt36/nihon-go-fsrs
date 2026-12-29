@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -48,7 +49,7 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 
 	now := time.Now()
 	focus := r.URL.Query().Get("focus")
-	filter := d.Scheduler().VocabFilter(r.Context(), userID)
+	filter := jpquiz.VocabFilter(r.Context(), d.Scheduler(), userID)
 	scope, scoped := webpart.ParseCourseScope(r.URL.Query())
 	if scoped {
 		courseFilter, found, err := d.CourseFilter(r.Context(), userID, scope, filter)
@@ -76,7 +77,7 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 		sources = []*practice.Scheduler{d.Scheduler().From(study.BucketNew), d.Scheduler().From(study.BucketDue)}
 	}
 	quiz := d.learnerQuiz(r, userID)
-	var wq practice.WordQuestion
+	var wq jpquiz.WordQuestion
 	var ok bool
 	var err error
 	for _, source := range sources {
@@ -84,7 +85,7 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 			if focus != "" {
 				return practice.Focus[domain.Word](focus)
 			}
-			return source.WordPicker(r.Context(), userID, direction, now)
+			return jpquiz.WordPicker(r.Context(), source, userID, direction, now)
 		}
 		if mode.ByShape() {
 			wq, ok, err = quiz.GenerateByShape(mode, poolSet, filter, learnNext, pickFor)
@@ -169,7 +170,7 @@ func nextWords(ctx context.Context, scheduler *practice.Scheduler, userID int64,
 	return next
 }
 
-func addNextWords(set domain.WordSet, filter practice.WordFilter, next map[string]bool) practice.WordFilter {
+func addNextWords(set domain.WordSet, filter domain.WordFilter, next map[string]bool) domain.WordFilter {
 	return func(pool []domain.Word) []domain.Word {
 		kept := make([]domain.Word, 0, len(pool))
 		var asked []domain.Word
@@ -255,7 +256,7 @@ func (d vocabDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-func (d vocabDrill) learnerQuiz(r *http.Request, userID int64) *practice.WordQuiz {
+func (d vocabDrill) learnerQuiz(r *http.Request, userID int64) *jpquiz.WordQuiz {
 	own, err := d.OwnWords(r.Context(), userID)
 	if err != nil {
 		slog.WarnContext(r.Context(), "failed to load a learner's own words; asking without them", "error", err)
@@ -279,10 +280,10 @@ func scoreAccepted(picked string, accepted []string) bool {
 
 type vocabDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.WordQuiz]
+	webpart.QuizContent[jpquiz.WordQuiz]
 }
 
-func newVocabDrill(h webpart.Host, quiz *practice.WordQuiz) webpart.Drill {
+func newVocabDrill(h webpart.Host, quiz *jpquiz.WordQuiz) webpart.Drill {
 	d := vocabDrill{h, webpart.NewQuizContent("vocabulary", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemVocab,
@@ -344,7 +345,7 @@ func (d vocabDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, du
 		return
 	}
 	direction := domain.WordDirection(due.Direction).Default()
-	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, d.Scheduler().VocabFilter(r.Context(), userID), practice.Focus[domain.Word](due.ItemKey))
+	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, jpquiz.VocabFilter(r.Context(), d.Scheduler(), userID), practice.Focus[domain.Word](due.ItemKey))
 	if !ok {
 		d.RenderDueUnavailable(w, r)
 		return

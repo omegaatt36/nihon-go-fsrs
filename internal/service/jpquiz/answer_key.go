@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import "github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 

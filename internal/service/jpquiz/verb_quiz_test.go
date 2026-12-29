@@ -1,10 +1,11 @@
-package practice
+package jpquiz
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -266,7 +267,7 @@ func TestVerbQuizNeverOffersRaNukiAsWrong(t *testing.T) {
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			for range 50 {
-				got := q.Generate(domain.FormPotential, domain.SetAllWords, Focus[domain.Word](tc.key))
+				got := q.Generate(domain.FormPotential, domain.SetAllWords, practice.Focus[domain.Word](tc.key))
 				if got.Word.ItemKey() != tc.key {
 					t.Fatalf("focused %q, got %q", tc.key, got.Word.ItemKey())
 				}
@@ -289,7 +290,7 @@ func TestVerbQuizSkipsVerbsWithoutTheForm(t *testing.T) {
 	if _, ok := q.Answer("ある\tある", domain.FormPotential); ok {
 		t.Fatal("Answer accepted ある for 可能形")
 	}
-	if _, ok, err := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, Focus[domain.Word]("ある\tある")); ok || err != nil {
+	if _, ok, err := q.GeneratePlanned(domain.FormPotential, domain.SetAllWords, practice.Focus[domain.Word]("ある\tある")); ok || err != nil {
 		t.Fatal("GeneratePlanned served ある for 可能形")
 	}
 	if got, ok := q.Answer("ある\tある", domain.FormMasu); !ok || got.Answer != "あります" {

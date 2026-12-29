@@ -12,7 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 const sampleJMdictXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -312,7 +312,7 @@ func TestTatoebaMatchingAndRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("datapack.Load: %v", err)
 	}
-	quizzes := practice.BuildQuizzes(loaded.Catalog)
+	quizzes := jpquiz.BuildQuizzes(loaded.Catalog)
 	if quizzes.Word == nil || quizzes.Verb == nil || quizzes.Adjective == nil {
 		t.Fatalf("expected non-nil Word/Verb/Adjective quizzes, got %+v", quizzes)
 	}

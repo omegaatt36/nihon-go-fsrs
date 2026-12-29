@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -96,7 +97,7 @@ func kanjiNextHref(direction domain.KanjiDirection, set domain.WordSet) string {
 	return "/ui/quiz?kind=kanji&direction=" + url.QueryEscape(string(direction)) + "&set=" + url.QueryEscape(string(set))
 }
 
-func kanjiQuestionView(q practice.KanjiQuestion, nextHref string, fromDueQueue bool) KanjiQuizView {
+func kanjiQuestionView(q jpquiz.KanjiQuestion, nextHref string, fromDueQueue bool) KanjiQuizView {
 	options := q.Options
 	if options == nil {
 		options = []string{}
@@ -122,7 +123,7 @@ func (d kanjiDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	direction := domain.KanjiDirection(r.URL.Query().Get("direction")).Default()
 	set := kanjiSetOf(r.URL.Query().Get("set"))
 	now := time.Now()
-	pick := d.Scheduler().KanjiPicker(r.Context(), userID, direction, now)
+	pick := jpquiz.KanjiPicker(r.Context(), d.Scheduler(), userID, direction, now)
 	poolSet := set
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
@@ -221,10 +222,10 @@ func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 
 type kanjiDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.KanjiQuiz]
+	webpart.QuizContent[jpquiz.KanjiQuiz]
 }
 
-func newKanjiDrill(h webpart.Host, quiz *practice.KanjiQuiz) webpart.Drill {
+func newKanjiDrill(h webpart.Host, quiz *jpquiz.KanjiQuiz) webpart.Drill {
 	d := kanjiDrill{h, webpart.NewQuizContent("kanji", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemKanji,

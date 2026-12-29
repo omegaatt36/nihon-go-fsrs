@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -148,7 +149,7 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	if scope.Plan {
 		scheduler = scheduler.From(study.BucketExtra, study.BucketDue)
 	}
-	pick := scheduler.GrammarPicker(r.Context(), userID, time.Now())
+	pick := jpquiz.GrammarPicker(r.Context(), scheduler, userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
 		pick = practice.Focus[course.CourseGrammar](focus)
 		if !scoped {
@@ -169,9 +170,9 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 	ok := i >= 0 && i < len(pool)
-	var q practice.GrammarQuestion
+	var q jpquiz.GrammarQuestion
 	if ok {
-		q, ok = practice.GenerateGrammar(pool[i])
+		q, ok = jpquiz.GenerateGrammar(pool[i])
 	}
 	if !ok {
 		if at.Queue {

@@ -9,6 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func testCourseSentences() []course.Sentence {
@@ -37,7 +38,7 @@ func TestGenerateSentenceOptions(t *testing.T) {
 		if q.Prompt != answer.Meaning || q.Answer != answer.Target {
 			t.Fatalf("prompt %q answer %q, want the translation and the sentence", q.Prompt, q.Answer)
 		}
-		if len(q.Options) != optionCount || !slices.Contains(q.Options, answer.Target) {
+		if len(q.Options) != OptionCount || !slices.Contains(q.Options, answer.Target) {
 			t.Fatalf("options %v, want four including the answer", q.Options)
 		}
 		for _, o := range q.Options {
@@ -58,7 +59,7 @@ func TestGenerateSentenceWidensToLaterLessons(t *testing.T) {
 		t.Fatalf("question %v from two other sentences, want none", q)
 	}
 	q, ok = GenerateSentence(book[6], book[:9])
-	if !ok || len(q.Options) != optionCount {
+	if !ok || len(q.Options) != OptionCount {
 		t.Fatalf("question %v ok=%v, want one from the earlier lesson", q, ok)
 	}
 	q, ok = GenerateSentence(book[0], append([]course.Sentence{book[0]}, book[6:9]...))
@@ -99,7 +100,7 @@ func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
 			if ok != tt.ok {
 				t.Fatalf("question %v ok=%v, want ok=%v", q, ok, tt.ok)
 			}
-			if ok && (!slices.Contains(q.Options, tt.answer.Wrong) || !slices.Contains(q.Options, tt.answer.Target) || len(q.Options) != optionCount) {
+			if ok && (!slices.Contains(q.Options, tt.answer.Wrong) || !slices.Contains(q.Options, tt.answer.Target) || len(q.Options) != OptionCount) {
 				t.Errorf("options %v, want the answer and the learner's mistake", q.Options)
 			}
 		})
@@ -117,7 +118,7 @@ func TestGenerateListeningOptions(t *testing.T) {
 		if q.Prompt != answer.Target || q.Answer != answer.Meaning {
 			t.Fatalf("prompt %q answer %q, want the sentence and its translation", q.Prompt, q.Answer)
 		}
-		if len(q.Options) != optionCount || !slices.Contains(q.Options, answer.Meaning) {
+		if len(q.Options) != OptionCount || !slices.Contains(q.Options, answer.Meaning) {
 			t.Fatalf("options %v, want four including the answer", q.Options)
 		}
 		seen := map[string]bool{}
@@ -151,21 +152,21 @@ func TestListeningPickerKeepsToLearnedSentences(t *testing.T) {
 	key := pool[3].ItemKey()
 	tests := []struct {
 		name    string
-		repo    *stubProgressRepository
+		repo    *testutil.StubProgressRepository
 		want    int
 		wantErr error
 	}{
-		{"nothing learned yet", &stubProgressRepository{}, -1, nil},
-		{"one learned sentence", &stubProgressRepository{
-			learnedIn:  map[string]struct{}{key: {}},
-			introduced: map[string]struct{}{key: {}},
-			plan:       study.DailyPlan{Timezone: "UTC"},
+		{"nothing learned yet", &testutil.StubProgressRepository{}, -1, nil},
+		{"one learned sentence", &testutil.StubProgressRepository{
+			LearnedIn:  map[string]struct{}{key: {}},
+			Introduced: map[string]struct{}{key: {}},
+			Plan:       study.DailyPlan{Timezone: "UTC"},
 		}, 3, nil},
-		{"failed read", &stubProgressRepository{learnedInErr: readErr}, -1, readErr},
+		{"failed read", &testutil.StubProgressRepository{LearnedInErr: readErr}, -1, readErr},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := NewScheduler(tt.repo).ListeningPicker(t.Context(), 1, time.Now())(pool)
+			got, err := NewScheduler(tt.repo, CoursePolicy()).ListeningPicker(t.Context(), 1, time.Now())(pool)
 			if got != tt.want || !errors.Is(err, tt.wantErr) {
 				t.Errorf("picked %d, %v; want %d, %v", got, err, tt.want, tt.wantErr)
 			}

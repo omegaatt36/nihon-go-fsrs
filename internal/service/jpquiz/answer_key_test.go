@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"slices"

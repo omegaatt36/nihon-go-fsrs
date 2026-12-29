@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -107,8 +108,8 @@ func TestHomeListsThePassagesReadableNow(t *testing.T) {
 	}
 	t.Cleanup(func() { store.Close() })
 	cat := domain.NewCatalog(words, nil, nil, nil, nil)
-	h, err := newJapaneseHandler(practice.BuildQuizzes(cat), Params{
-		Scheduler: practice.NewScheduler(store),
+	h, err := newJapaneseHandler(jpquiz.BuildQuizzes(cat), Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

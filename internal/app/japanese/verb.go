@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -51,11 +52,11 @@ func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 			renderConjugationUnavailable(d.Host, w, r)
 			return
 		}
-		form = practice.KeepForm(form, scope.VerbForms)
+		form = jpquiz.KeepForm(form, scope.VerbForms)
 		poolSet = domain.SetAllWords
 		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }
 	}
-	pick := d.Scheduler().VerbPicker(r.Context(), userID, form, time.Now())
+	pick := jpquiz.VerbPicker(r.Context(), d.Scheduler(), userID, form, time.Now())
 	if focus != "" {
 		pick = practice.Focus[domain.Word](focus)
 	} else if keep != nil {
@@ -167,10 +168,10 @@ func (d verbDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, 
 
 type verbDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.VerbQuiz]
+	webpart.QuizContent[jpquiz.VerbQuiz]
 }
 
-func newVerbDrill(h webpart.Host, quiz *practice.VerbQuiz) webpart.Drill {
+func newVerbDrill(h webpart.Host, quiz *jpquiz.VerbQuiz) webpart.Drill {
 	d := verbDrill{h, webpart.NewQuizContent("verb", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemVerb,

@@ -20,6 +20,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -31,13 +32,13 @@ func newGuestTestHandlerWithDB(t *testing.T, guestEnabled bool) (*Handler, *sqli
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	quiz := practice.NewQuiz(domain.All)
-	scheduler := practice.NewScheduler(store)
+	quiz := jpquiz.NewQuiz(domain.All)
+	scheduler := practice.NewScheduler(store, jpquiz.Policy())
 	allowlist := NewAllowlist("")
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
@@ -57,9 +58,9 @@ func newTelegramTestHandlerWithDB(t *testing.T, botToken string, allowlist *Allo
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	quiz := practice.NewQuiz(domain.All)
-	scheduler := practice.NewScheduler(store)
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	quiz := jpquiz.NewQuiz(domain.All)
+	scheduler := practice.NewScheduler(store, jpquiz.Policy())
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quiz}, Params{Scheduler: scheduler, BotToken: botToken, Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

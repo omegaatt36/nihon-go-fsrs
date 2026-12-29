@@ -21,7 +21,7 @@ type SentenceQuestion struct {
 }
 
 func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
-	return poolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
+	return PoolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
 }
 
 func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
@@ -72,15 +72,15 @@ func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(c
 		}
 	}
 	for _, candidates := range [][]scoredSentence{earlier, later} {
-		if missing := distractorCount - len(distractors); missing > 0 {
+		if missing := DistractorCount - len(distractors); missing > 0 {
 			distractors = append(distractors, pickSimilar(candidates, missing)...)
 		}
 	}
-	if len(distractors) < distractorCount {
+	if len(distractors) < DistractorCount {
 		return nil, false
 	}
-	options := append(distractors[:distractorCount:distractorCount], text(answer))
-	shuffleStrings(options)
+	options := append(distractors[:DistractorCount:DistractorCount], text(answer))
+	ShuffleOptions(options)
 	return options, true
 }
 

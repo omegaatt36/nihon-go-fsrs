@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"maps"
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type Question struct {
@@ -49,16 +50,16 @@ func (q *Quiz) kanaAudioFile(hiragana string) string {
 	return "kana/" + name
 }
 
-func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...PickFunc[domain.Kana]) Question {
+func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...practice.PickFunc[domain.Kana]) Question {
 	question, _, _ := q.generate(mode, direction, set, false, pick...)
 	return question
 }
 
-func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick PickFunc[domain.Kana]) (Question, bool, error) {
+func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick practice.PickFunc[domain.Kana]) (Question, bool, error) {
 	return q.generate(mode, direction, set, true, pick)
 }
 
-func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...PickFunc[domain.Kana]) (Question, bool, error) {
+func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...practice.PickFunc[domain.Kana]) (Question, bool, error) {
 	if !mode.Valid() {
 		mode = domain.ModeHiragana
 	}
@@ -101,7 +102,7 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 			options = append(options, k.Char(mode))
 		}
 	}
-	shuffleStrings(options)
+	practice.ShuffleOptions(options)
 	if direction == domain.DirectionWriting {
 		options = options[:0]
 	}
@@ -319,8 +320,4 @@ func pickN(n, k, forced int) []int {
 	out = append(out, forced)
 	out = append(out, rest[:k-1]...)
 	return out
-}
-
-func shuffleStrings(s []string) {
-	rand.Shuffle(len(s), func(i, j int) { s[i], s[j] = s[j], s[i] })
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -28,7 +29,7 @@ const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうも
 func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
 	t.Helper()
 	usage := newFakeAIUsage()
-	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
 		Catalog:   testutil.Catalog(),
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
@@ -354,7 +355,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	h.digester = practice.NewDigester(practice.NewScheduler(store), testutil.Catalog().Words, domain.All)
+	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), testutil.Catalog().Words, domain.All)
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))

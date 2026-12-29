@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"maps"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type MockSection string
@@ -93,7 +94,7 @@ func (b *MockExamBuilder) Build(set domain.WordSet) MockExam {
 	return exam
 }
 
-func unusedWordPicker(used map[string]bool) PickFunc[domain.Word] {
+func unusedWordPicker(used map[string]bool) practice.PickFunc[domain.Word] {
 	return func(pool []domain.Word) (int, error) {
 		free := make([]int, 0, len(pool))
 		for i, w := range pool {
@@ -166,12 +167,12 @@ func (b *MockExamBuilder) orthography(set domain.WordSet, n int, used map[string
 			continue
 		}
 		fakes := b.fakeSpellings(w, chars, spellings[w.Kana])
-		if len(fakes) < distractorCount {
+		if len(fakes) < practice.DistractorCount {
 			continue
 		}
 		used[w.ItemKey()] = true
-		options := append(fakes[:distractorCount:distractorCount], w.Kanji)
-		shuffleStrings(options)
+		options := append(fakes[:practice.DistractorCount:practice.DistractorCount], w.Kanji)
+		practice.ShuffleOptions(options)
 		out = append(out, MockQuestion{
 			Section: MockOrthography, Prompt: w.Kana, Answer: w.Kanji, Options: options,
 			Kind: domain.ItemVocab, Key: w.ItemKey(), Direction: string(domain.WordMeaningReading), Word: w,
@@ -212,9 +213,9 @@ func (b *MockExamBuilder) fakeSpellings(w domain.Word, chars, real []string) []s
 	rand.Shuffle(len(near), func(i, j int) { near[i], near[j] = near[j], near[i] })
 	rand.Shuffle(len(far), func(i, j int) { far[i], far[j] = far[j], far[i] })
 
-	out := make([]string, 0, distractorCount)
+	out := make([]string, 0, practice.DistractorCount)
 	for _, s := range append(near, far...) {
-		if len(out) >= distractorCount {
+		if len(out) >= practice.DistractorCount {
 			break
 		}
 		spelled := slices.Clone(runes)
@@ -233,7 +234,7 @@ func (b *MockExamBuilder) context(set domain.WordSet, n int) []MockQuestion {
 		return nil
 	}
 	pool := b.cloze.filterBySet(set)
-	if len(pool) < optionCount {
+	if len(pool) < practice.OptionCount {
 		return nil
 	}
 	used := map[string]bool{}
@@ -268,7 +269,7 @@ func (b *MockExamBuilder) grammar(set domain.WordSet, n int) []MockQuestion {
 		return nil
 	}
 	pool := b.particles.filterBySet(set)
-	if len(pool) < optionCount {
+	if len(pool) < practice.OptionCount {
 		return nil
 	}
 	used := map[string]bool{}

@@ -1,4 +1,4 @@
-package practice
+package jpquiz
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type GrammarQuestion struct {
@@ -16,8 +17,8 @@ type GrammarQuestion struct {
 	Options []string
 }
 
-func (s *Scheduler) GrammarPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.CourseGrammar] {
-	return poolPicker[course.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
+func GrammarPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) practice.PickFunc[course.CourseGrammar] {
+	return practice.PoolPicker[course.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 
 func GenerateGrammar(g course.CourseGrammar) (GrammarQuestion, bool) {
@@ -32,11 +33,11 @@ func GenerateGrammar(g course.CourseGrammar) (GrammarQuestion, bool) {
 	}
 	e := asked[rand.IntN(len(asked))]
 	distractors := g.Point.Distractors(e.Blank)
-	if len(distractors) < distractorCount {
+	if len(distractors) < practice.DistractorCount {
 		return GrammarQuestion{}, false
 	}
 	rand.Shuffle(len(distractors), func(i, j int) { distractors[i], distractors[j] = distractors[j], distractors[i] })
-	options := append(distractors[:distractorCount:distractorCount], e.Blank)
-	shuffleStrings(options)
+	options := append(distractors[:practice.DistractorCount:practice.DistractorCount], e.Blank)
+	practice.ShuffleOptions(options)
 	return GrammarQuestion{Point: g.Point, Example: e, Answer: e.Blank, Options: options}, true
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -21,7 +22,7 @@ func TestKanjiQuizRoundTrip(t *testing.T) {
 	if q.View != "kanji_quiz" || q.Data.Direction != domain.KanjiRead || len(q.Data.Options) != 4 {
 		t.Fatalf("question = %q %+v, want a four-choice kanji_quiz", q.View, q.Data)
 	}
-	item, ok := practice.BuildQuizzes(testutil.Catalog()).Kanji.Find(q.Data.ItemKey)
+	item, ok := jpquiz.BuildQuizzes(testutil.Catalog()).Kanji.Find(q.Data.ItemKey)
 	if !ok || q.Data.Prompt != item.Char || q.Data.Kanji.Char != item.Char || q.Data.Kanji.Speech == "" {
 		t.Fatalf("asked %+v, want the kanji shown with its details", q.Data)
 	}
@@ -104,7 +105,7 @@ func TestKanjiDueQueueAndHomeCard(t *testing.T) {
 
 func TestKanjiDisabledWithoutQuiz(t *testing.T) {
 	h := newTestHandler(t)
-	h.drills[domain.ItemKanji] = japaneseDrill(t, h, practice.Quizzes{}, domain.ItemKanji)
+	h.drills[domain.ItemKanji] = japaneseDrill(t, h, jpquiz.Quizzes{}, domain.ItemKanji)
 	if rec := serveStatus(h.handleQuiz, "/ui/quiz?kind=kanji", nil); rec.Code != 501 {
 		t.Errorf("quiz status %d, want 501", rec.Code)
 	}
@@ -118,9 +119,9 @@ func TestKanjiEmptyLevelRendersKanjiUnavailable(t *testing.T) {
 	t.Cleanup(func() { store.Close() })
 
 	cat := domain.DefaultCatalog()
-	quizzes := practice.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji}, Params{
-		Scheduler: practice.NewScheduler(store),
+	quizzes := jpquiz.BuildQuizzes(cat)
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji}, Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

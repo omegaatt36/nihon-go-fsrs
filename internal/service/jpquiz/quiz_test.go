@@ -1,10 +1,11 @@
-package practice
+package jpquiz
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -220,7 +221,7 @@ func TestGenerateLoanwordSoundsUseKatakana(t *testing.T) {
 	for _, tt := range tests {
 		for _, direction := range directions {
 			t.Run(tt.name+" "+string(direction), func(t *testing.T) {
-				q, ok, err := quiz.GeneratePlanned(tt.mode, direction, tt.set, Focus[domain.Kana](loanword))
+				q, ok, err := quiz.GeneratePlanned(tt.mode, direction, tt.set, practice.Focus[domain.Kana](loanword))
 				if err != nil || ok != tt.wantOK {
 					t.Fatalf("ok = %v, err = %v, want ok %v", ok, err, tt.wantOK)
 				}
@@ -377,7 +378,7 @@ func TestGenerateWithPickerOutOfRangeFallsBackToRandom(t *testing.T) {
 
 func TestGenerateNilPickerVariadicUnaffected(t *testing.T) {
 	quiz := NewQuiz(domain.All)
-	var nilPick PickFunc[domain.Kana]
+	var nilPick practice.PickFunc[domain.Kana]
 	q := quiz.Generate(domain.ModeHiragana, domain.DirectionForward, seionPool, nilPick)
 	if !slices.Contains(q.Options, q.Answer) {
 		t.Fatalf("correct answer %q missing from options %v", q.Answer, q.Options)

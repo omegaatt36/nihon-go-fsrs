@@ -19,7 +19,7 @@ func Focus[T keyed](key string) PickFunc[T] {
 	}
 }
 
-func poolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
+func PoolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		keys := make([]string, len(pool))
 		for i, item := range pool {
@@ -43,7 +43,7 @@ func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kin
 			_, ok := learned[item.ItemKey()]
 			return ok
 		}
-		return onlyPick(keep, poolPicker[T](ctx, s, userID, kind, direction, now))(pool)
+		return onlyPick(keep, PoolPicker[T](ctx, s, userID, kind, direction, now))(pool)
 	}
 }
 

@@ -6,17 +6,17 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func newGuestTestHandler(t *testing.T, guestEnabled bool) *Handler {
 	t.Helper()
-	quiz := practice.NewQuiz(domain.All)
+	quiz := jpquiz.NewQuiz(domain.All)
 	allowlist := NewAllowlist("")
 	if !guestEnabled {
 		allowlist = NewAllowlist("111")
 	}
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quiz}, Params{Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quiz}, Params{Allowlist: allowlist, Sessions: NewSessionStore(newMemorySessionRepo())})
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

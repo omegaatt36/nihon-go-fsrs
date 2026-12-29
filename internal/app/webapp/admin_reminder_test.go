@@ -13,7 +13,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
@@ -51,7 +51,7 @@ func (s *triggerStub) SendUser(_ context.Context, userID int64) (reminder.SendOu
 
 func newAdminReminderHandler(t *testing.T, adminID int64, devMode bool, src AdminReminderStatusSource, trig AdminReminderTrigger) *Handler {
 	t.Helper()
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: jpquiz.NewQuiz(domain.All)}, Params{
 		Allowlist:            NewAllowlist(""),
 		AdminUserID:          adminID,
 		DevMode:              devMode,

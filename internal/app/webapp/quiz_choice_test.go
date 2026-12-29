@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -38,8 +39,8 @@ func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
-		Scheduler:    practice.NewScheduler(store),
+	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
+		Scheduler:    practice.NewScheduler(store, jpquiz.Policy()),
 		Language:     &englishForMandarin,
 		Drills:       []study.ItemKind{},
 		ChoiceDrills: []practice.ChoiceDrill{d},

@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -82,7 +83,7 @@ func onyomiRuleOf(r *http.Request, rule domain.OnyomiRule) onyomiRuleView {
 const onyomiNextHref = "/ui/quiz?kind=onyomi"
 
 func (d onyomiParts) drill() webpart.Drill {
-	keys := practice.OnyomiRuleKeys()
+	keys := jpquiz.OnyomiRuleKeys()
 	return webpart.Drill{
 		Kind:      domain.ItemOnyomi,
 		Title:     "音讀推導",
@@ -118,7 +119,7 @@ func onyomiSoundsZH(r domain.OnyomiRule) (from, to string) { return r.From, r.To
 func onyomiSoundsEN(r domain.OnyomiRule) (from, to string) { return r.FromEN, r.ToEN }
 
 func (d onyomiParts) serveQuestion(w http.ResponseWriter, r *http.Request, userID int64) {
-	pick := d.Scheduler().OnyomiPicker(r.Context(), userID, time.Now())
+	pick := jpquiz.OnyomiPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.OnyomiRule](focus)
 	}
@@ -126,7 +127,7 @@ func (d onyomiParts) serveQuestion(w http.ResponseWriter, r *http.Request, userI
 }
 
 func (d onyomiParts) ask(w http.ResponseWriter, r *http.Request, userID int64, pick practice.PickFunc[domain.OnyomiRule], nextHref string, queue bool) {
-	q, ok, err := practice.GenerateOnyomi(pick, d.met(r.Context(), userID))
+	q, ok, err := jpquiz.GenerateOnyomi(pick, d.met(r.Context(), userID))
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -164,7 +165,7 @@ func (d onyomiParts) untaught(ctx context.Context, userID int64, rule domain.Ony
 }
 
 func (d onyomiParts) met(ctx context.Context, userID int64) map[string]bool {
-	studied, err := d.Scheduler().StudiedKanji(ctx, userID)
+	studied, err := jpquiz.StudiedKanji(ctx, d.Scheduler(), userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load studied kanji", "error", err)
 		studied = make(map[string]bool)
@@ -240,7 +241,7 @@ func (d onyomiParts) keepGuess(r *http.Request, userID int64, g domain.OnyomiGue
 	if d.guesses == nil {
 		return
 	}
-	studied, err := d.Scheduler().StudiedKanji(r.Context(), userID)
+	studied, err := jpquiz.StudiedKanji(r.Context(), d.Scheduler(), userID)
 	if err == nil && !studied[g.Char] {
 		err = d.guesses.SaveOnyomiGuess(r.Context(), userID, g)
 	}

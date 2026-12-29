@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -19,7 +20,7 @@ func newTestScheduler(t *testing.T) (*practice.Scheduler, *sqlite.Store) {
 		t.Fatalf("sqlite.Open(:memory:): %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	return practice.NewScheduler(store), store
+	return practice.NewScheduler(store, jpquiz.Policy()), store
 }
 
 func firstWord(t *testing.T, level domain.JLPTLevel) domain.Word {
