@@ -26,6 +26,7 @@ type Config struct {
 	OIDCIssuer        string
 	OIDCName          string
 	PublicURL         string
+	ReminderEnabled   bool
 	DBPath            string
 }
 

@@ -4,9 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
-	"time"
 
 	"github.com/urfave/cli/v3"
 
@@ -14,24 +12,21 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
-	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/push"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 var (
-	config          server.Config
-	webAppURL       string
-	verbose         bool
-	botLocale       string
-	reminderEnabled bool
-	joinRequests    bool
+	config       server.Config
+	webAppURL    string
+	verbose      bool
+	botLocale    string
+	joinRequests bool
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -62,7 +57,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		courseOwner = adminID
 	}
 	courseimport.AtStartup(ctx, store, params.Catalog, courseOwner, config.CoursesDir)
-	settings := sqlite.ReminderSettingsStore{Store: store}
 	bot := telegrambot.NewServer(telegrambot.Config{
 		BotToken:      config.BotToken,
 		WebAppURL:     webAppURL,
@@ -71,43 +65,22 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Verbose:       verbose,
 		DefaultLocale: botLocale,
 	})
-	var reminders *reminder.Deps
-	var notifications *push.Service
-	if reminderEnabled {
-		if notifications, err = push.New(ctx, store, pushContact(), publicnet.NewClient(10*time.Second)); err != nil {
-			return fmt.Errorf("set up browser notifications: %w", err)
-		}
-		reminders = &reminder.Deps{
-			Users:         reminder.NewAllowedUsers(store, accounts),
-			Streak:        params.Scheduler,
-			Dedup:         store,
-			Settings:      settings,
-			Browser:       notifications,
-			Preferences:   store,
-			DefaultLocale: botLocale,
-			Now:           time.Now,
-		}
-		if config.BotToken != "" {
-			reminders.Telegram = bot
-		}
-	}
 	params.Metrics = observability.Register(coord, config.MetricsListen)
 	params.OTP = loginCodes
 	params.BotSignIn = config.BotToken != ""
 	params.Access = accounts
-	if config.BotToken != "" || reminderEnabled {
-		params.ReminderSettings = settings
-	}
-	if notifications != nil {
-		params.Push = notifications
+	if config.BotToken != "" {
+		params.ReminderSettings = sqlite.ReminderSettingsStore{Store: store}
 	}
 	if adminEnabled {
 		params.AdminUserID = adminID
-		if reminders != nil {
-			adminReminders := reminder.NewAdmin(reminders)
-			params.AdminReminderStatus = adminReminders
-			params.AdminReminderTrigger = adminReminders
-		}
+	}
+	reminders, err := config.Reminders(ctx, store, &params, botLocale)
+	if err != nil {
+		return err
+	}
+	if reminders != nil && config.BotToken != "" {
+		reminders.Telegram = bot
 	}
 	web, err := webapp.NewServer(config.UIListen, params)
 	if err != nil {
@@ -124,13 +97,6 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		coord.Register(reminder.NewServer(reminders))
 	}
 	return coord.Run(ctx)
-}
-
-func pushContact() string {
-	if u, err := url.Parse(config.PublicURL); err == nil && u.Scheme == "https" {
-		return config.PublicURL
-	}
-	return "https://github.com/omegaatt36/nihon-go-fsrs"
 }
 
 func flags() []cli.Flag {
@@ -167,12 +133,7 @@ func flags() []cli.Flag {
 			Value:       "en",
 			Usage:       "bot language (en or zh-TW) for users whose Telegram language is neither, and for reminders to learners whose Mini App language is automatic",
 		},
-		&cli.BoolFlag{
-			Name:        "reminder-enabled",
-			Sources:     cli.EnvVars("REMINDER_ENABLED"),
-			Destination: &reminderEnabled,
-			Usage:       "enable daily reminders, as browser notifications and over the bot; per-user opt-in settings govern who receives reminders (off by default)",
-		},
+		config.ReminderFlag(),
 		&cli.Int64Flag{
 			Name:        "courses-user-id",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_USER_ID"),
