@@ -177,8 +177,8 @@ func TestPlanStepAsksNewWordsUpToTheLimit(t *testing.T) {
 		t.Errorf("view = %q with nothing new or due, want plan_unavailable", got.View)
 	}
 	free := decodeEnvelope[japanese.VocabQuizView](t, serve(t, h.handleQuiz, strings.TrimSuffix(href, "&plan=1"), nil))
-	if free.View != "vocab_quiz" {
-		t.Errorf("free practice view = %q, want it to go on with words that are not due", free.View)
+	if !slices.Contains(keys, free.Data.Word.ItemKey()) {
+		t.Errorf("free practice = %s %q, want it to go on with a lesson word that is not due", free.View, free.Data.Word.ItemKey())
 	}
 }
 
