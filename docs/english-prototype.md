@@ -42,6 +42,8 @@ services:
       DB_PATH: /data/english.db
       ALLOWED_USER_IDS: "1"
       ADMIN_USER_ID: "1"
+      PUBLIC_URL: https://english.example.com
+      REMINDER_ENABLED: "true"
       TRUST_FORWARDED_FOR: "true"
       TZ: Asia/Taipei
     volumes:
@@ -60,8 +62,19 @@ services:
 [Work English](#work-english) course.
 
 [Sign in with Google](self-hosting.md#sign-in-with-google) needs a redirect URI for
-this host name too. [Backups](self-hosting.md#backups) and
+this host name too. `REMINDER_ENABLED` turns on the [daily reminder](#reminders).
+[Backups](self-hosting.md#backups) and
 [upgrades](self-hosting.md#upgrading) work as for the Japanese app.
+
+## Reminders
+
+With `--reminder-enabled`, learners can ask for one reminder a day on the days a drill
+has something due, as in the Japanese app: open **Reminders** from Home, turn on the
+notifications of this device, then choose a time. They arrive as browser notifications,
+in Traditional Chinese unless the learner picked English. Browsers allow them only over
+HTTPS or on localhost, and an iPhone or iPad only from the app on its home screen
+([if none arrives](troubleshooting.md#reminders-and-notifications)). There is no Telegram
+bot.
 
 ## Work English
 
@@ -113,8 +126,8 @@ and a short conversation. At five new words a day it lasts about 80 days.
   its lesson's words. Both features are open to the one-tap local account, the
   dev account in dev mode, and signed-in accounts on `ALLOWED_USER_IDS`. The model's answers use the same fields as the
   Japanese app's, none of them named after a language.
-- Sign-in with one-time codes and Google, signed-in devices, and the admin page, all
-  from the same settings as the Japanese app.
+- Sign-in with one-time codes and Google, signed-in devices, the admin page and daily
+  reminders, all from the same settings as the Japanese app.
 - Its own name, `english-fsrs`, on the pages, in the browser tab and under its icon on a
   phone. Pages shared with the Japanese app say which language they teach.
 - Tests that run the English flow on the shared storage contract: an answer
@@ -129,7 +142,7 @@ and a short conversation. At five new words a day it lasts about 80 days.
   scenes of the Japanese app and none at work.
 - English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither, and its daily plan has no shadowing step.
-- Reminders, Telegram, data packs, audio and assistant access.
+- Telegram, data packs, audio and assistant access.
 
 ## Flags
 
@@ -140,7 +153,8 @@ and a short conversation. At five new words a day it lasts about 80 days.
 | `--db-path` | `DB_PATH` | `./tmp/english.db` | Path to the SQLite progress database (`:memory:` for a disposable run). Never the Japanese app's. |
 | `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | Comma-separated account IDs that may sign in and use the AI features. Empty allows only the local and dev accounts when `LOCAL_USER_ID` is set, and otherwise anyone, including guests. |
 | `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | Account given the admin page and AI access. |
-| `--public-url` | `PUBLIC_URL` | | Address learners reach the app at, such as `https://english.example.com`. Google sign-in needs it. |
+| `--reminder-enabled` | `REMINDER_ENABLED` | `false` | Runs the [daily reminder](#reminders). Learners still opt in from Home. |
+| `--public-url` | `PUBLIC_URL` | | Address learners reach the app at, such as `https://english.example.com`. Google sign-in needs it, and push services get it as the sender's contact. |
 | `--oidc-client-id` | `OIDC_CLIENT_ID` | | Client ID from Google or another OpenID Connect provider. Empty turns that sign-in off. |
 | `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | Client secret that goes with it. |
 | `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | The provider the client belongs to. |
