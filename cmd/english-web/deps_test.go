@@ -13,7 +13,7 @@ func TestLinksNoJapaneseParts(t *testing.T) {
 	}
 	for pkg := range strings.Lines(string(out)) {
 		pkg = strings.TrimSpace(pkg)
-		for _, japanese := range []string{"/internal/app/japanese", "/internal/service/reading", "/kagome/v2/tokenizer"} {
+		for _, japanese := range []string{"/internal/app/japanese", "/internal/service/jpquiz", "/internal/service/reading", "/kagome/v2/tokenizer"} {
 			if strings.HasSuffix(pkg, japanese) {
 				t.Errorf("the English app links %s", pkg)
 			}

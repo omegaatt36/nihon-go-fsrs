@@ -40,6 +40,17 @@ linters:
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese
               desc: the web app reaches a language only through webpart
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz
+              desc: Japanese questions stay with the Japanese drills
+        practice:
+          files:
+            - "**/internal/service/practice/**"
+            - "**/internal/service/progress/**"
+            - "**/internal/service/reminder/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz
+              desc: what every study app uses knows no Japanese quiz
         japanese:
           files:
             - "**/internal/app/japanese/**"
