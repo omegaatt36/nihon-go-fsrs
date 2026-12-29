@@ -79,7 +79,7 @@ docker run --rm -v nihon-go-data:/from:ro -v "$PWD/data:/to" alpine cp -a /from/
 
 | 設定 | 誰可以登入 |
 |---|---|
-| `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。 |
+| `LOCAL_USER_ID=<id>` | 所有連得到伺服器的人，都使用這一個帳號。適合只在 localhost 或放在你自己的登入機制後面的個人伺服器。沒有其他帳號時，登入頁不會要求登入碼。 |
 | 不用設定 | 拿到[一次性登入碼](#一次性登入碼)的人，登入產生那組登入碼的帳號。 |
 | 有設定 `OIDC_CLIENT_ID` | 另外加上已經連結 [Google 帳號](#用-google-登入)（或其他登入服務的帳號）的學習者。 |
 | `BOT_TOKEN` 和 `WEB_APP_URL` | 另外加上 Telegram 使用者，可以在 Mini App 裡登入。bot 的 `/otp` 指令也會給登入碼。 |

@@ -83,23 +83,38 @@ func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
 	}
 }
 
-func TestBootstrapReportsSignInOptions(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	h.localUserID = 7
-	h.otp = otp.New()
-	rec := httptest.NewRecorder()
-	h.handleBootstrap(rec, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
-	var env struct {
-		Data struct {
-			CodeSignIn  bool
-			LocalSignIn bool
-		}
+func TestCodesAreOfferedOnlyWhereSomeoneNeedsThem(t *testing.T) {
+	tests := []struct {
+		name   string
+		params Params
+		want   bool
+	}{
+		{"hosted", Params{Allowlist: NewAllowlist("7")}, true},
+		{"open to guests", Params{Allowlist: NewAllowlist("")}, true},
+		{"one local account", Params{Allowlist: NewAllowlist(""), LocalUserID: 7}, false},
+		{"one local account on the allowlist", Params{Allowlist: NewAllowlist("7"), LocalUserID: 7}, false},
+		{"local account beside another", Params{Allowlist: NewAllowlist("7,8"), LocalUserID: 7}, true},
+		{"dev mode", Params{Allowlist: NewAllowlist(""), LocalUserID: 7, DevMode: true}, true},
+		{"local account beside the bot", Params{Allowlist: NewAllowlist(""), LocalUserID: 7, BotSignIn: true}, true},
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
-		t.Fatalf("decode bootstrap: %v, body: %s", err, rec.Body.String())
-	}
-	if !env.Data.CodeSignIn || !env.Data.LocalSignIn {
-		t.Errorf("bootstrap = %+v, want both sign-in options on", env.Data)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.params.Sessions, tt.params.OTP = NewSessionStore(newMemorySessionRepo()), otp.New()
+			t.Cleanup(tt.params.Sessions.Close)
+			h, err := newJapaneseHandler(practice.Quizzes{}, tt.params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			h.handleBootstrap(rec, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
+			got := decodeEnvelope[struct{ CodeSignIn, LocalSignIn bool }](t, rec).Data
+			if got.CodeSignIn != tt.want || got.LocalSignIn != (tt.params.LocalUserID > 0) {
+				t.Errorf("bootstrap = %+v, want codes %v and one-tap sign-in %v", got, tt.want, tt.params.LocalUserID > 0)
+			}
+			if _, view := devicesRequest(t, h, startSession(t, h.sessions, 7), nil); view.CanAdd != tt.want {
+				t.Errorf("a code for another device is offered = %v, want %v", view.CanAdd, tt.want)
+			}
+		})
 	}
 }
 
