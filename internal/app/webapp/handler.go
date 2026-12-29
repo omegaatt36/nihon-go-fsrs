@@ -37,6 +37,7 @@ type Handler struct {
 	external             *ExternalSignIn
 	identities           IdentityRepository
 	localUserID          int64
+	listedAccounts       int
 	audio                *audioHandler
 	adminStatus          AdminReminderStatusSource
 	adminTrigger         AdminReminderTrigger
@@ -187,6 +188,7 @@ func newHandler(p Params) (*Handler, error) {
 		external:             p.External,
 		identities:           p.Identities,
 		localUserID:          p.LocalUserID,
+		listedAccounts:       p.Allowlist.Size(),
 		audio:                newPrivateAudioHandler(p.AudioDir, !p.Access.Unrestricted()),
 		adminStatus:          p.AdminReminderStatus,
 		adminTrigger:         p.AdminReminderTrigger,

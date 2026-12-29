@@ -93,7 +93,7 @@ Put the settings in `.env`, add folders under `volumes`, and run
 
 | Setting | Who can sign in |
 |---|---|
-| `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. |
+| `LOCAL_USER_ID=<id>` | Everyone who reaches the server, as that one account. For a personal server on localhost or behind your own sign-in. If nobody else has an account, the sign-in page asks for no code. |
 | None needed | Anyone with a [one-time code](#one-time-codes), as the account the code was made for. |
 | `OIDC_CLIENT_ID` set | Also learners who linked their [Google account](#sign-in-with-google), or one at another provider. |
 | `BOT_TOKEN` and `WEB_APP_URL` | Also Telegram users, inside the Mini App. The bot's `/otp` command gives codes too. |

@@ -141,7 +141,12 @@ func (h *Handler) renderDevices(w http.ResponseWriter, r *http.Request, userID i
 }
 
 func (h *Handler) canAddDevice(userID int64) bool {
-	return h.otp != nil && userID >= 0
+	return h.usesCodes() && userID >= 0
+}
+
+func (h *Handler) usesCodes() bool {
+	localOnly := h.localUserID > 0 && h.listedAccounts <= 1 && !h.devMode && !h.botSignIn
+	return h.otp != nil && !localOnly
 }
 
 func (h *Handler) currentSessionID(r *http.Request) string {
