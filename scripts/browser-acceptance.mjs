@@ -1251,7 +1251,7 @@ try {
   console.log('PASS a drill the English app brings itself, from home to an answer');
 
   await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
-  await waitText('可練習的 5 個字裡已熟練 0 個');
+  await waitText('可練習的 20 個字裡已熟練 0 個');
   await waitText('做這一課的小測');
   await evaluate(`void Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
     getVoices: () => [], cancel() {},

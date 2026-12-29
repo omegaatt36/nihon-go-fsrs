@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -15,6 +16,12 @@ var englishForMandarin = domain.StudyLanguage{
 }
 
 var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}
+
+func englishParts(webpart.Host) webpart.Parts {
+	return webpart.Parts{Credits: []webpart.Credit{
+		{Name: "CMU Pronouncing Dictionary (Work English IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
+	}}
+}
 
 var englishTutorZH = domain.TutorInstructions{
 	Explain: "你是英文老師，以正體中文和臺灣用語回答初學者。使用者會提供 JSON：練習種類 Drill 和伺服器批改後的結果 Result，裡面有題目資料、正確答案和學習者的答案 Picked。" +

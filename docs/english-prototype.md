@@ -14,8 +14,8 @@ task run-english
 This builds the frontend and runs `go run ./cmd/english-web --local-user-id=1`.
 
 Open <http://localhost:7004/ui/> and tap the sign-in button. With
-`--local-user-id` or `--dev-mode`, the app gives that account an original
-two-lesson sample course at every start, replacing the earlier copy.
+`--local-user-id` or `--dev-mode`, that account gets the
+[Work English](#work-english) course.
 
 One-tap sign-in requires a loopback address. Do not forward this port to a
 public network. To study on a phone, [host it](#host-it) instead.
@@ -57,13 +57,32 @@ services:
 3. Run `docker compose exec english /english-web sign-in-code`, open
    `https://english.example.com/ui/` and enter the code.
 
-`ALLOWED_USER_IDS` left empty lets anyone in as a guest. The admin starts with the
-sample course when they have no course yet, and can delete it once they have
-imported their own.
+`ALLOWED_USER_IDS` left empty lets anyone in as a guest. The admin gets the
+[Work English](#work-english) course.
 
 [Sign in with Google](self-hosting.md#sign-in-with-google) needs a redirect URI for
 this host name too. [Backups](self-hosting.md#backups) and
 [upgrades](self-hosting.md#upgrading) work as for the Japanese app.
+
+## Work English
+
+`cmd/english-web/courses/work-english.json` is a course for Mandarin speakers in
+Taiwan who use English at work: 20 lessons, from daily updates and scheduling to
+incidents, customers and interviews. Each has 20 words and phrases, 12 sentences
+and a short conversation. At five new words a day it lasts about 80 days.
+
+- It was written for this project, without a textbook or word list as its source, and
+  has the licence of the rest of the code. It is the one course file the repository
+  may hold; [others stay out](courses.md).
+- The IPA is American and comes from the
+  [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), with a few entries
+  corrected by hand.
+- Two words never share a Chinese meaning, because a question that shows the meaning
+  would have two right answers. A test checks that, and that nothing repeats.
+- The account that owns the course gets a corrected copy at the next start and keeps its
+  place and progress. Progress belongs to the English word, so changing a word's
+  spelling starts it afresh. Someone who deletes the course and has another one does not
+  get it back.
 
 ## What it has
 
@@ -82,7 +101,7 @@ this host name too. [Backups](self-hosting.md#backups) and
   tense of 24 common irregular verbs, with the forms beginners mix them up with
   as the wrong options. It also plays the learned forms and takes typed ones.
   The shared packages know nothing about it.
-- Course import with no Japanese course checks, from the sample, the courses
+- Course import with no Japanese course checks, from the built-in one, the courses
   page or `--courses-dir`.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
   lesson pages, listing only these three drills. A lesson's path starts with
@@ -108,7 +127,7 @@ this host name too. [Backups](self-hosting.md#backups) and
   and Live grades Japanese words, so these stay off. Role-play scenes are
   shared with the Japanese app, and one of them is set at a Japanese language
   school.
-- English reading and an English word list. The Japanese app brings its own pages
+- English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither, and its daily plan has no shadowing step.
 - Reminders, Telegram, data packs, audio and assistant access.
 
@@ -128,9 +147,9 @@ this host name too. [Backups](self-hosting.md#backups) and
 | `--oidc-name` | `OIDC_NAME` | | Provider name on the button. |
 | `--trust-forwarded-for` | `TRUST_FORWARDED_FOR` | `false` | Take the client's address from the last `X-Forwarded-For` entry. Only behind exactly one reverse proxy that sets it. |
 | `--trusted-proxies` | `TRUSTED_PROXIES` | | Comma-separated addresses and networks of your [reverse proxies](self-hosting.md#behind-a-reverse-proxy). |
-| `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the sample course. |
+| `--dev-mode` | `DEV_MODE` | `false` | Prints a sign-in code in the terminal and gives the dev account the Work English course. |
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
-| `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the sample course. Use a loopback IP address or `localhost`. |
+| `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the Work English course. Use a loopback IP address or `localhost`. |
 | `--gemini-api-key` | `GEMINI_API_KEY` | | Gemini API key. Empty turns the AI features off. |
 | `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations and role-play. |
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
