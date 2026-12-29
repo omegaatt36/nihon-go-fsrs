@@ -3,5 +3,6 @@ FROM gcr.io/distroless/static-debian13
 ARG TARGETARCH
 
 COPY nihon-go-fsrs-${TARGETARCH} /nihon-go-fsrs
+COPY english-web-${TARGETARCH} /english-web
 
 CMD ["/nihon-go-fsrs"]

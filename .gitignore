@@ -14,5 +14,6 @@ frontend/.svelte-kit/
 .DS_Store
 
 /english-web
+/english-web-*
 /nihon-go-fsrs-*
 /tools/course-editor/course-editor
