@@ -22,7 +22,7 @@ type Milestone struct {
 	ID        string
 	Kind      MilestoneKind
 	Count     int
-	Set       WordSet
+	Level     string
 	Course    int64
 	Lesson    int
 	ReachedAt time.Time
@@ -32,8 +32,8 @@ func WordsMilestone(n int) Milestone {
 	return Milestone{ID: string(MilestoneWords) + ":" + strconv.Itoa(n), Kind: MilestoneWords, Count: n}
 }
 
-func LevelMilestone(set WordSet) Milestone {
-	return Milestone{ID: string(MilestoneLevel) + ":" + string(set), Kind: MilestoneLevel, Set: set}
+func LevelMilestone(level string) Milestone {
+	return Milestone{ID: string(MilestoneLevel) + ":" + level, Kind: MilestoneLevel, Level: level}
 }
 
 func LessonMilestone(course int64, lesson int) Milestone {
@@ -54,7 +54,7 @@ func ParseMilestone(id string) (Milestone, error) {
 		}
 	case MilestoneLevel:
 		if len(parts) == 2 && parts[1] != "" {
-			return LevelMilestone(WordSet(parts[1])), nil
+			return LevelMilestone(parts[1]), nil
 		}
 	case MilestoneLesson:
 		if len(parts) == 3 {

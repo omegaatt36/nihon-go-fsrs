@@ -31,7 +31,7 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 		t.Fatalf("plan = %+v, want every N5 word remaining for a learner with no reviews", base)
 	}
 
-	if err := store.Mark(context.Background(), 0, h.wordLevels[domain.SetN5][0], domain.MarkKnown); err != nil {
+	if err := store.Mark(context.Background(), 0, levelKeys(h, domain.SetN5)[0], domain.MarkKnown); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
 	afterKnown := decodeEnvelope[japanese.ExamPlanView](t, serve(t, pageHandler(t, h, "GET exam-plan"), "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data

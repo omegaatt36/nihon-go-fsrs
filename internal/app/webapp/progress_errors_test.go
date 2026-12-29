@@ -77,7 +77,7 @@ func TestEveryDrillReportsAFailedProgressRead(t *testing.T) {
 
 func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	for _, key := range h.wordLevels[domain.SetAllWords] {
+	for _, key := range levelKeys(h) {
 		if err := store.Mark(t.Context(), 0, key, domain.MarkKnown); err != nil {
 			t.Fatal(err)
 		}

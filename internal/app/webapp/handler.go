@@ -76,7 +76,7 @@ type Handler struct {
 	joinLimit  *ratelimit.Limiter
 	proxies    Proxies
 
-	wordLevels   map[domain.WordSet][]string
+	wordLevels   []webpart.WordLevel
 	pages        []webpart.Page
 	pronounce    func(w http.ResponseWriter, r *http.Request, userID int64)
 	choiceLabels map[string]any

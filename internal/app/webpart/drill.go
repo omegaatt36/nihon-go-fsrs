@@ -15,7 +15,7 @@ import (
 type Parts struct {
 	Drills     []Drill
 	Pages      []Page
-	WordLevels map[domain.WordSet][]string
+	WordLevels []WordLevel
 	Dictionary Dictionary
 	Credits    []Credit
 	Feeds      []Credit
@@ -26,6 +26,13 @@ type Parts struct {
 	Kana       []map[string]string
 	Describe   practice.Describe
 	Missions   map[string]practice.MissionTopic
+}
+
+type WordLevel struct {
+	ID      string
+	Label   string
+	Tracked bool
+	Keys    []string
 }
 
 type Dictionary interface {

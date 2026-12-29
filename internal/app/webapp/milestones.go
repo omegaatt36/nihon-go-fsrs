@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -44,10 +45,9 @@ func (h *Handler) reachedNow(ctx context.Context, userID int64) (ids []string, c
 	if !ok {
 		return ids, nil, words, true
 	}
-	for _, set := range trackLevels {
-		keys := h.wordLevels[set]
-		if learned, _, _ := p.Count(keys); len(keys) > 0 && learned == len(keys) {
-			ids = append(ids, domain.LevelMilestone(set).ID)
+	for _, level := range h.wordLevels {
+		if learned, _, _ := p.Count(level.Keys); level.Tracked && len(level.Keys) > 0 && learned == len(level.Keys) {
+			ids = append(ids, domain.LevelMilestone(level.ID).ID)
 		}
 	}
 
@@ -92,7 +92,7 @@ func (h *Handler) reachMilestones(ctx context.Context, userID int64, now time.Ti
 	}
 	views := make([]milestoneView, 0, len(fresh))
 	for _, id := range fresh {
-		if v, ok := describeMilestone(id, now, courses); ok {
+		if v, ok := h.describeMilestone(id, now, courses); ok {
 			views = append(views, v)
 		}
 	}
@@ -123,7 +123,7 @@ func (h *Handler) milestoneList(ctx context.Context, userID int64, now time.Time
 		}
 	}
 	for id, at := range stored {
-		if m, ok := describeMilestone(id, at, courses); ok {
+		if m, ok := h.describeMilestone(id, at, courses); ok {
 			v.Reached = append(v.Reached, m)
 		}
 	}
@@ -160,7 +160,7 @@ func reachedUnix(v milestoneView) int64 {
 	return v.ReachedAt.Unix()
 }
 
-func describeMilestone(id string, at time.Time, courses map[int64]course.Course) (milestoneView, bool) {
+func (h *Handler) describeMilestone(id string, at time.Time, courses map[int64]course.Course) (milestoneView, bool) {
 	m, err := domain.ParseMilestone(id)
 	if err != nil {
 		return milestoneView{}, false
@@ -171,7 +171,11 @@ func describeMilestone(id string, at time.Time, courses map[int64]course.Course)
 	}
 	switch m.Kind {
 	case domain.MilestoneLevel:
-		v.Level = m.Set.Label()
+		i := slices.IndexFunc(h.wordLevels, func(l webpart.WordLevel) bool { return l.ID == m.Level })
+		if i < 0 {
+			return milestoneView{}, false
+		}
+		v.Level = h.wordLevels[i].Label
 	case domain.MilestoneLesson:
 		c, ok := courses[m.Course]
 		if !ok {
