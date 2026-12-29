@@ -18,7 +18,7 @@ and retention bands.
 converts drill answers and shadowing ratings to FSRS ratings.
 `study.Scheduler` selects the next item, applies daily limits and records
 answers. Each study language gives it a `study.Policy`; the Japanese one
-lives in `internal/service/practice`.
+lives in `internal/service/jpquiz`.
 
 The shared core grows under `core/` in this repository, as GPUI grew inside
 the Zed repository. Its packages are public and may import only the standard
@@ -183,7 +183,7 @@ depend on the Japanese app:
 
 | Package | Why it cannot move as it is |
 |---|---|
-| `internal/service/practice` | The question engines and drill pickers build Japanese questions. The scheduler itself is in `core/study`. |
+| `internal/service/practice` | Drives `core/study` for any course, but its digest and Live missions still read the Japanese word list and kana. The Japanese question engines are already apart, in `internal/service/jpquiz`. |
 | `internal/app/webapp`, `internal/app/webpart` | The shared pages count words by JLPT level and sit beside the JLPT exam plan, pronunciation scoring and Live, which are Japanese, and a drill's host lends it the Japanese catalog. The Japanese drills, the mock test, the grammar list, the word pages, reading and shadowing are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
