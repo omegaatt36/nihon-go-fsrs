@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -25,7 +26,7 @@ type AdjectiveQuizView struct {
 	FromDueQueue bool
 }
 
-func adjectiveQuestionView(q practice.AdjectiveQuestion, nextHref string, fromDueQueue bool) AdjectiveQuizView {
+func adjectiveQuestionView(q jpquiz.AdjectiveQuestion, nextHref string, fromDueQueue bool) AdjectiveQuizView {
 	return AdjectiveQuizView{
 		Form:         q.Form,
 		Set:          q.Set,
@@ -57,11 +58,11 @@ func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int
 			renderConjugationUnavailable(d.Host, w, r)
 			return
 		}
-		form = practice.KeepForm(form, scope.AdjForms)
+		form = jpquiz.KeepForm(form, scope.AdjForms)
 		poolSet = domain.SetAllWords
 		keep = func(w domain.Word) bool { return scope.Words[w.ItemKey()] }
 	}
-	pick := d.Scheduler().AdjectivePicker(r.Context(), userID, form, time.Now())
+	pick := jpquiz.AdjectivePicker(r.Context(), d.Scheduler(), userID, form, time.Now())
 	if focus != "" {
 		pick = practice.Focus[domain.Word](focus)
 	} else if keep != nil {
@@ -164,10 +165,10 @@ func (d adjectiveDrill) answer(w http.ResponseWriter, r *http.Request, userID in
 
 type adjectiveDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.AdjectiveQuiz]
+	webpart.QuizContent[jpquiz.AdjectiveQuiz]
 }
 
-func newAdjectiveDrill(h webpart.Host, quiz *practice.AdjectiveQuiz) webpart.Drill {
+func newAdjectiveDrill(h webpart.Host, quiz *jpquiz.AdjectiveQuiz) webpart.Drill {
 	d := adjectiveDrill{h, webpart.NewQuizContent("adjective", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemAdjective,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -26,12 +27,12 @@ func TestAnswerPersistenceFailureDoesNotReturnResult(t *testing.T) {
 			h, store := newTestHandlerWithStore(t)
 			q := decodeEnvelope[question](t, serve(t, h.handleQuiz, "/ui/quiz?kind="+kind, nil))
 			form := answerForm(q.View, q.Data, q.Data.Answer)
-			h.scheduler = practice.NewScheduler(failingAnswerRepository{store})
+			h.scheduler = practice.NewScheduler(failingAnswerRepository{store}, jpquiz.Policy())
 			rec := serveStatus(h.handleAnswer, "/ui/answer", form)
 			if rec.Code != http.StatusServiceUnavailable || decodeEnvelopeError(t, rec) != "failed to save answer" {
 				t.Fatalf("save failure = %d %s", rec.Code, rec.Body.String())
 			}
-			h.scheduler = practice.NewScheduler(store)
+			h.scheduler = practice.NewScheduler(store, jpquiz.Policy())
 			serve(t, h.handleAnswer, "/ui/answer", form)
 		})
 	}

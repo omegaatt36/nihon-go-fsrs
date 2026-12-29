@@ -9,6 +9,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -112,7 +113,7 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	mode = set.PracticeMode(mode)
 	input := webpart.InputMode(r.URL.Query().Get("input"))
 
-	pick := d.Scheduler().KanaPicker(r.Context(), userID, direction, time.Now(), mode)
+	pick := jpquiz.KanaPicker(r.Context(), d.Scheduler(), userID, mode, direction, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.Kana](focus)
 	}
@@ -155,10 +156,10 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 
 type kanaDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.Quiz]
+	webpart.QuizContent[jpquiz.Quiz]
 }
 
-func newKanaDrill(h webpart.Host, quiz *practice.Quiz) webpart.Drill {
+func newKanaDrill(h webpart.Host, quiz *jpquiz.Quiz) webpart.Drill {
 	d := kanaDrill{h, webpart.NewQuizContent("kana", quiz, func() []string { return quiz.PoolKeys(domain.SetAll) })}
 	return webpart.Drill{
 		Kind:      domain.ItemKana,

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -42,7 +43,7 @@ func newFakeGemini(t *testing.T, status int, reply string) *fakeGemini {
 
 func newLiveTestHandler(t *testing.T, devMode bool, allowed string, gemini *fakeGemini) *Handler {
 	t.Helper()
-	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
 		Allowlist: NewAllowlist(allowed),
 		DevMode:   devMode,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),

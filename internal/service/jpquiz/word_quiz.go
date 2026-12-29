@@ -1,10 +1,11 @@
-package practice
+package jpquiz
 
 import (
 	"math/rand/v2"
 	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type WordQuestion struct {
@@ -23,8 +24,6 @@ type WordQuiz struct {
 	words   []domain.Word
 	english bool
 }
-
-type WordFilter func(pool []domain.Word) []domain.Word
 
 func NewWordQuiz(words []domain.Word) *WordQuiz {
 	if len(words) < 4 {
@@ -47,7 +46,7 @@ func (q *WordQuiz) InEnglish(english bool) *WordQuiz {
 	return &WordQuiz{words: q.words, english: true}
 }
 
-func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, pick ...PickFunc[domain.Word]) WordQuestion {
+func (q *WordQuiz) Generate(direction domain.WordDirection, set domain.WordSet, pick ...practice.PickFunc[domain.Word]) WordQuestion {
 	if !direction.Valid() {
 		direction = domain.WordKanjiReading
 	}
@@ -74,12 +73,12 @@ func (q *WordQuiz) directionPool(pool []domain.Word, direction domain.WordDirect
 	return pool
 }
 
-func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick ...PickFunc[domain.Word]) (WordQuestion, bool) {
+func (q *WordQuiz) GenerateFiltered(direction domain.WordDirection, set domain.WordSet, filter domain.WordFilter, pick ...practice.PickFunc[domain.Word]) (WordQuestion, bool) {
 	question, ok, _ := q.generateFiltered(direction, set, filter, false, pick...)
 	return question, ok
 }
 
-func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet, filter WordFilter, next map[string]bool, pickFor func(domain.WordDirection) PickFunc[domain.Word]) (WordQuestion, bool, error) {
+func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet, filter domain.WordFilter, next map[string]bool, pickFor func(domain.WordDirection) practice.PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -122,7 +121,7 @@ func (q *WordQuiz) GenerateByShape(mode domain.WordDirection, set domain.WordSet
 			continue
 		}
 		questionPool := widenPool(sh.words, sh.distractors...)
-		if len(questionPool) < optionCount {
+		if len(questionPool) < practice.OptionCount {
 			continue
 		}
 		return q.question(questionPool, set, sh.direction, i), true, nil
@@ -137,7 +136,7 @@ func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
 		seen[w.ItemKey()] = true
 	}
 	for _, source := range more {
-		if len(out) >= optionCount*4 {
+		if len(out) >= practice.OptionCount*4 {
 			break
 		}
 		for _, w := range source {
@@ -150,11 +149,11 @@ func widenPool(words []domain.Word, more ...[]domain.Word) []domain.Word {
 	return out
 }
 
-func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter WordFilter, pick PickFunc[domain.Word]) (WordQuestion, bool, error) {
+func (q *WordQuiz) GeneratePlanned(direction domain.WordDirection, set domain.WordSet, filter domain.WordFilter, pick practice.PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	return q.generateFiltered(direction, set, filter, true, pick)
 }
 
-func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.WordSet, filter WordFilter, requirePick bool, pick ...PickFunc[domain.Word]) (WordQuestion, bool, error) {
+func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.WordSet, filter domain.WordFilter, requirePick bool, pick ...practice.PickFunc[domain.Word]) (WordQuestion, bool, error) {
 	if !direction.Valid() {
 		direction = domain.WordKanjiReading
 	}
@@ -180,7 +179,7 @@ func (q *WordQuiz) generateFiltered(direction domain.WordDirection, set domain.W
 	return q.question(pool, set, direction, forced), true, nil
 }
 
-func resolveForced(pool []domain.Word, pick []PickFunc[domain.Word]) (int, error) {
+func resolveForced(pool []domain.Word, pick []practice.PickFunc[domain.Word]) (int, error) {
 	if len(pick) > 0 && pick[0] != nil {
 		return pick[0](pool)
 	}
@@ -204,7 +203,7 @@ func (q *WordQuiz) question(pool []domain.Word, set domain.WordSet, direction do
 	for _, idx := range picked {
 		options = append(options, q.optionText(pool[idx], direction))
 	}
-	shuffleStrings(options)
+	practice.ShuffleOptions(options)
 
 	prompt, answer := q.promptAnswer(correct, direction)
 	accepted := wordAccepted(correct, direction, answer)
@@ -226,7 +225,7 @@ func (q *WordQuiz) withoutHomophones(pool []domain.Word, forced int) ([]domain.W
 		return slices.DeleteFunc(slices.Clone(words), func(w domain.Word) bool { return w.Kana == correct.Kana })
 	}
 	out := widenPool([]domain.Word{correct}, soundsDifferent(pool))
-	if len(out) < optionCount {
+	if len(out) < practice.OptionCount {
 		out = widenPool(out, soundsDifferent(filterHasKanji(q.words)))
 	}
 	return out, 0
@@ -245,11 +244,6 @@ func (q *WordQuiz) PoolKeys(set domain.WordSet) []string {
 	return keys
 }
 
-const (
-	optionCount     = 4
-	distractorCount = optionCount - 1
-)
-
 func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, forced int) (WordQuestion, bool) {
 	correct := pool[resolveCorrect(len(pool), forced)]
 	affixes, ok := domain.SplitAffixes(correct.Kanji, correct.Kana)
@@ -258,12 +252,12 @@ func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, 
 	}
 
 	options := alignedReadings(pool, correct, affixes)
-	if len(options) < distractorCount {
+	if len(options) < practice.DistractorCount {
 		options = alignedReadings(q.words, correct, affixes)
 	}
-	if len(options) >= distractorCount {
-		options = append(options[:distractorCount:distractorCount], correct.Kana)
-		shuffleStrings(options)
+	if len(options) >= practice.DistractorCount {
+		options = append(options[:practice.DistractorCount:practice.DistractorCount], correct.Kana)
+		practice.ShuffleOptions(options)
 		return WordQuestion{
 			Direction: domain.WordKanjiReading,
 			Set:       set,
@@ -280,11 +274,11 @@ func (q *WordQuiz) generateKanjiReading(pool []domain.Word, set domain.WordSet, 
 		return WordQuestion{}, false
 	}
 	options = q.stemReadings(affixes.Reading)
-	if len(options) < distractorCount {
+	if len(options) < practice.DistractorCount {
 		return WordQuestion{}, false
 	}
-	options = append(options[:distractorCount:distractorCount], affixes.Reading)
-	shuffleStrings(options)
+	options = append(options[:practice.DistractorCount:practice.DistractorCount], affixes.Reading)
+	practice.ShuffleOptions(options)
 	return WordQuestion{
 		Direction: domain.WordKanjiReading,
 		Set:       set,

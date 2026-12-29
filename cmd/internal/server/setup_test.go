@@ -7,7 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func TestSetupWiresEveryFeature(t *testing.T) {
@@ -37,7 +37,7 @@ func TestSetupWiresEveryFeature(t *testing.T) {
 	defer setup.Store.Close()
 
 	checkWired(t, setup.Params, unset)
-	checkWired(t, japaneseOptions(&datapack.Loaded{}, practice.BuildQuizzes(domain.DefaultCatalog()), setup.Store), map[string]string{"ReadingSources": byPack})
+	checkWired(t, japaneseOptions(&datapack.Loaded{}, jpquiz.BuildQuizzes(domain.DefaultCatalog()), setup.Store), map[string]string{"ReadingSources": byPack})
 }
 
 func checkWired(t *testing.T, params any, unset map[string]string) {

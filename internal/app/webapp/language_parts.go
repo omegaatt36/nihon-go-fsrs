@@ -78,7 +78,7 @@ func (d languageHost) FocusedSeries(ctx context.Context, userID int64) (course.S
 	return d.h.focusedSeries(ctx, userID)
 }
 
-func (d languageHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
+func (d languageHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base domain.WordFilter) (domain.WordFilter, bool, error) {
 	return d.h.courseFilter(ctx, userID, scope, base)
 }
 

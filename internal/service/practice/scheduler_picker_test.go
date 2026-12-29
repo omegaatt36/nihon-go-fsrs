@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -17,41 +16,6 @@ func pickIndex[T any](t *testing.T, pick func([]T) (int, error), pool []T) int {
 		t.Fatal(err)
 	}
 	return i
-}
-
-func TestWordPickerReturnsOriginalPoolIndex(t *testing.T) {
-	known := domain.Word{Kanji: "known", Kana: "shared"}
-	target := domain.Word{Kanji: "target", Kana: "shared"}
-	repo := &stubProgressRepository{marks: map[string]string{known.ItemKey(): domain.MarkKnown}}
-	pick := NewScheduler(repo).WordPicker(t.Context(), 1, domain.WordReadingMeaning, time.Now())
-	for _, tc := range []struct {
-		name string
-		pool []domain.Word
-		want int
-	}{
-		{"first matching key after filtering", []domain.Word{known, target, target}, 1},
-		{"reordered pool", []domain.Word{target, known}, 0},
-		{"all known", []domain.Word{known}, -1},
-		{"empty", nil, -1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := pickIndex(t, pick, tc.pool); got != tc.want {
-				t.Fatalf("pick = %d, want %d", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestKanaPickerPreservesTeachingOrder(t *testing.T) {
-	repo := &stubProgressRepository{}
-	pick := NewScheduler(repo).KanaPicker(t.Context(), 1, domain.DirectionForward, time.Now())
-	pool := []domain.Kana{{Hiragana: "zulu"}, {Hiragana: "alpha"}}
-	if got := pickIndex(t, pick, pool); got != 0 || !slices.Equal(repo.introducedCalls, []string{"zulu"}) {
-		t.Fatalf("pick = %d, introduced = %v, want 0 and [zulu]", got, repo.introducedCalls)
-	}
-	if got := pickIndex(t, pick, []domain.Kana{{}}); got != -1 {
-		t.Fatalf("empty key returned index %d, want -1", got)
-	}
 }
 
 type spellingItem string
@@ -68,18 +32,18 @@ func TestFocusFindsTheKey(t *testing.T) {
 }
 
 func TestPoolPickerWithSpellingItems(t *testing.T) {
-	repo := &stubProgressRepository{}
-	pick := poolPicker[spellingItem](t.Context(), NewScheduler(repo), 1, "spelling", "dictation", time.Now())
-	if got := pickIndex(t, pick, []spellingItem{"harbor"}); got != 0 || !slices.Equal(repo.introducedCalls, []string{"harbor"}) {
-		t.Fatalf("pick = %d, introduced = %v, want 0 and [harbor]", got, repo.introducedCalls)
+	repo := &testutil.StubProgressRepository{}
+	pick := PoolPicker[spellingItem](t.Context(), NewScheduler(repo, CoursePolicy()), 1, "spelling", "dictation", time.Now())
+	if got := pickIndex(t, pick, []spellingItem{"harbor"}); got != 0 || !slices.Equal(repo.IntroducedCalls, []string{"harbor"}) {
+		t.Fatalf("pick = %d, introduced = %v, want 0 and [harbor]", got, repo.IntroducedCalls)
 	}
 }
 
 func TestPickersReturnReadErrors(t *testing.T) {
 	want := errors.New("boom")
-	s := NewScheduler(&stubProgressRepository{seenErr: want})
+	s := NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, CoursePolicy())
 	pool := []spellingItem{"harbor", "island"}
-	pick := poolPicker[spellingItem](t.Context(), s, 1, "spelling", "dictation", time.Now())
+	pick := PoolPicker[spellingItem](t.Context(), s, 1, "spelling", "dictation", time.Now())
 	if i, err := pick(pool); i != -1 || !errors.Is(err, want) {
 		t.Errorf("pick = (%d, %v), want -1 and the store's error", i, err)
 	}
@@ -89,62 +53,16 @@ func TestPickersReturnReadErrors(t *testing.T) {
 	}
 }
 
-func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
-	want := errors.New("boom")
-	s := NewScheduler(&stubProgressRepository{seenErr: want})
-	ctx, now := t.Context(), time.Now()
-	words := NewWordQuiz(testutil.Words())
-	byShape := func(d domain.WordDirection) PickFunc[domain.Word] { return s.WordPicker(ctx, 1, d, now) }
-	tests := []struct {
-		name     string
-		generate func() (bool, error)
-	}{
-		{"kana", func() (bool, error) {
-			_, ok, err := NewQuiz(domain.All).GeneratePlanned(domain.ModeHiragana, domain.DirectionForward, domain.SetAll, s.KanaPicker(ctx, 1, domain.DirectionForward, now))
-			return ok, err
-		}},
-		{"word", func() (bool, error) {
-			_, ok, err := words.GeneratePlanned(domain.WordReadingMeaning, domain.SetAllWords, nil, byShape(domain.WordReadingMeaning))
-			return ok, err
-		}},
-		{"word by shape", func() (bool, error) {
-			_, ok, err := words.GenerateByShape(domain.WordByShape, domain.SetAllWords, nil, nil, byShape)
-			return ok, err
-		}},
-		{"verb", func() (bool, error) {
-			_, ok, err := NewVerbQuiz(testutil.Words()).GeneratePlanned(domain.FormTe, domain.SetAllWords, s.VerbPicker(ctx, 1, domain.FormTe, now))
-			return ok, err
-		}},
-		{"adjective", func() (bool, error) {
-			_, ok, err := NewAdjectiveQuiz(testutil.Words()).GeneratePlanned(domain.AdjTe, domain.SetAllWords, s.AdjectivePicker(ctx, 1, domain.AdjTe, now))
-			return ok, err
-		}},
-		{"particle", func() (bool, error) {
-			_, ok, err := NewParticleQuiz(testutil.Particles(), testutil.Words()).GeneratePlanned(domain.SetAllWords, s.ParticlePicker(ctx, 1, now))
-			return ok, err
-		}},
-		{"cloze", func() (bool, error) {
-			_, ok, err := NewClozeQuiz(testutil.Cloze(), testutil.Words()).GeneratePlanned(domain.SetAllWords, s.ClozePicker(ctx, 1, now))
-			return ok, err
-		}},
-		{"counter", func() (bool, error) {
-			_, ok, err := GenerateCounter(domain.CounterAllGroups, s.CounterPicker(ctx, 1, now))
-			return ok, err
-		}},
-		{"onyomi", func() (bool, error) {
-			_, ok, err := GenerateOnyomi(s.OnyomiPicker(ctx, 1, now), nil)
-			return ok, err
-		}},
-		{"kanji", func() (bool, error) {
-			_, ok, err := NewKanjiQuiz(kanjiFixture()).Generate(domain.KanjiRead, domain.SetAllWords, s.KanjiPicker(ctx, 1, domain.KanjiRead, now))
-			return ok, err
-		}},
+func TestScopedPickMapsBackToThePool(t *testing.T) {
+	pool := []string{"a", "b", "c", "d"}
+	first := func(p []string) (int, error) { return 0, nil }
+	if got := pickIndex(t, ScopedPick(func(s string) bool { return s == "c" || s == "d" }, first), pool); got != 2 {
+		t.Errorf("scoped pick = %d, want 2, the first kept item's index in the pool", got)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if ok, err := tt.generate(); ok || !errors.Is(err, want) {
-				t.Errorf("generate = (%v, %v), want no question and the store's error", ok, err)
-			}
-		})
+	if got := pickIndex(t, ScopedPick(func(string) bool { return false }, first), pool); got != 0 {
+		t.Errorf("scoped pick = %d, want the whole pool when nothing is kept", got)
+	}
+	if got := pickIndex(t, ScopedPick(func(string) bool { return true }, func([]string) (int, error) { return -1, nil }), pool); got != -1 {
+		t.Errorf("scoped pick = %d, want -1 when the picker finds nothing", got)
 	}
 }

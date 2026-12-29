@@ -10,7 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -19,7 +19,7 @@ const explainReply = `{"candidates":[{"content":{"parts":[{"text":"て形是「�
 func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
 	t.Helper()
 	cat := testutil.Catalog()
-	quizzes := practice.BuildQuizzes(cat)
+	quizzes := jpquiz.BuildQuizzes(cat)
 	usage := newFakeAIUsage()
 	h, err := newJapaneseHandler(quizzes, Params{
 		Catalog:   cat,

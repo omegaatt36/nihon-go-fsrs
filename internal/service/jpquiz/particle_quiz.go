@@ -1,9 +1,10 @@
-package practice
+package jpquiz
 
 import (
 	"math/rand/v2"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type ParticleQuestion struct {
@@ -35,16 +36,16 @@ func NewParticleQuiz(sentences []domain.ParticleSentence, words []domain.Word) *
 	}
 }
 
-func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...PickFunc[domain.ParticleSentence]) ParticleQuestion {
+func (q *ParticleQuiz) Generate(set domain.WordSet, pick ...practice.PickFunc[domain.ParticleSentence]) ParticleQuestion {
 	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
-func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
+func (q *ParticleQuiz) GeneratePlanned(set domain.WordSet, pick practice.PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
+func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...practice.PickFunc[domain.ParticleSentence]) (ParticleQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -66,7 +67,7 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pi
 
 	correct := pool[resolveCorrect(len(pool), forced)]
 
-	options := make([]string, 0, optionCount)
+	options := make([]string, 0, practice.OptionCount)
 	answer := correct.Answer
 	for _, p := range domain.ParticleOptions {
 		if p == answer {
@@ -75,8 +76,8 @@ func (q *ParticleQuiz) generate(set domain.WordSet, requirePick bool, pick ...Pi
 		options = append(options, p)
 	}
 	rand.Shuffle(len(options), func(i, j int) { options[i], options[j] = options[j], options[i] })
-	options = append(options[:distractorCount:distractorCount], answer)
-	shuffleStrings(options)
+	options = append(options[:practice.DistractorCount:practice.DistractorCount], answer)
+	practice.ShuffleOptions(options)
 
 	return ParticleQuestion{
 		Set:      set,

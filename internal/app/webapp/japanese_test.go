@@ -9,7 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func japaneseParams(o japanese.Options, p Params) Params {
@@ -20,11 +20,11 @@ func japaneseParams(o japanese.Options, p Params) Params {
 	return p
 }
 
-func newJapaneseHandler(quizzes practice.Quizzes, p Params) (*Handler, error) {
+func newJapaneseHandler(quizzes jpquiz.Quizzes, p Params) (*Handler, error) {
 	return newHandler(japaneseParams(japanese.Options{Quizzes: quizzes}, p))
 }
 
-func japaneseDrill(t *testing.T, h *Handler, quizzes practice.Quizzes, kind study.ItemKind) webpart.Drill {
+func japaneseDrill(t *testing.T, h *Handler, quizzes jpquiz.Quizzes, kind study.ItemKind) webpart.Drill {
 	t.Helper()
 	for _, d := range japanese.Parts(japanese.Options{Quizzes: quizzes})(languageHost{h}).Drills {
 		if d.Kind == kind {

@@ -1,10 +1,11 @@
-package practice
+package jpquiz
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func testParticleSentences() []domain.ParticleSentence {
@@ -59,8 +60,8 @@ func TestParticleQuizGenerateBasics(t *testing.T) {
 		if question.Sentence.Full() == "" {
 			t.Fatal("empty full sentence")
 		}
-		if len(question.Options) != optionCount {
-			t.Fatalf("got %d options, want %d", len(question.Options), optionCount)
+		if len(question.Options) != practice.OptionCount {
+			t.Fatalf("got %d options, want %d", len(question.Options), practice.OptionCount)
 		}
 		seen := map[string]struct{}{}
 		hasAnswer := false
@@ -96,7 +97,7 @@ func TestParticleQuizPromptNeverContainsAnswer(t *testing.T) {
 func TestParticleQuizSetFilterWidening(t *testing.T) {
 	q := NewParticleQuiz(testParticleSentences(), testParticleWords())
 	question := q.Generate(domain.SetN1)
-	if len(question.Options) != optionCount {
+	if len(question.Options) != practice.OptionCount {
 		t.Fatalf("widened generate returned %d options", len(question.Options))
 	}
 }
@@ -105,12 +106,12 @@ func TestParticleQuizFocusPicker(t *testing.T) {
 	q := NewParticleQuiz(testParticleSentences(), testParticleWords())
 	want := testParticleSentences()[6].ItemKey()
 	for range 50 {
-		question := q.Generate(domain.SetAllWords, Focus[domain.ParticleSentence](want))
+		question := q.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence](want))
 		if question.Sentence.ItemKey() != want {
 			t.Fatalf("focus pick ignored: got key %q, want %q", question.Sentence.ItemKey(), want)
 		}
 	}
-	question := q.Generate(domain.SetAllWords, Focus[domain.ParticleSentence]("no\tsuch"))
+	question := q.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence]("no\tsuch"))
 	if question.Sentence.ItemKey() == "" {
 		t.Fatal("fallback focus pick produced empty key")
 	}

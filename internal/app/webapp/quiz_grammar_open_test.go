@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -32,9 +33,9 @@ func newOpenGrammarHandler(t *testing.T) *Handler {
 		t.Fatal(err)
 	}
 	cat := testutil.Catalog().WithOpenGrammar(og)
-	quizzes := practice.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
-		Scheduler: practice.NewScheduler(store),
+	quizzes := jpquiz.BuildQuizzes(cat)
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,

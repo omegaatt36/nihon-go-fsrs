@@ -64,14 +64,14 @@ func (d ChoiceDrill) Validate() error {
 		}
 		keys[item.Key] = true
 		options := slices.Sorted(slices.Values(append([]string{item.Answer}, item.Wrong...)))
-		if len(options) < optionCount || options[0] == "" || len(slices.Compact(options)) != len(item.Wrong)+1 {
-			return fmt.Errorf("choice drill %q: item %q needs %d wrong options or more, all different", d.Kind, item.Key, distractorCount)
+		if len(options) < OptionCount || options[0] == "" || len(slices.Compact(options)) != len(item.Wrong)+1 {
+			return fmt.Errorf("choice drill %q: item %q needs %d wrong options or more, all different", d.Kind, item.Key, DistractorCount)
 		}
 	}
 	if d.Listens() {
 		for _, item := range d.Items {
-			if len(d.otherPrompts(item)) < distractorCount {
-				return fmt.Errorf("choice drill %q: item %q needs %d items with another prompt and answer to be asked by ear", d.Kind, item.Key, distractorCount)
+			if len(d.otherPrompts(item)) < DistractorCount {
+				return fmt.Errorf("choice drill %q: item %q needs %d items with another prompt and answer to be asked by ear", d.Kind, item.Key, DistractorCount)
 			}
 		}
 	}
@@ -96,7 +96,7 @@ func (d ChoiceDrill) otherPrompts(item ChoiceItem) []string {
 }
 
 func (s *Scheduler) ChoicePicker(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
-	return poolPicker[ChoiceItem](ctx, s, userID, kind, ChoicePick, now)
+	return PoolPicker[ChoiceItem](ctx, s, userID, kind, ChoicePick, now)
 }
 
 func (s *Scheduler) ChoiceListeningPicker(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
@@ -112,11 +112,11 @@ func (d ChoiceDrill) ListeningOptions(item ChoiceItem) []string {
 }
 
 func choiceAmong(answer string, wrong []string) []string {
-	options := make([]string, 0, optionCount)
-	for _, i := range rand.Perm(len(wrong))[:distractorCount] {
+	options := make([]string, 0, OptionCount)
+	for _, i := range rand.Perm(len(wrong))[:DistractorCount] {
 		options = append(options, wrong[i])
 	}
 	options = append(options, answer)
-	shuffleStrings(options)
+	ShuffleOptions(options)
 	return options
 }

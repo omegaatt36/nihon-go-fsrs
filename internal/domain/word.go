@@ -181,6 +181,8 @@ func (w Word) HasAudio() bool {
 	return w.Audio != ""
 }
 
+type WordFilter func(pool []Word) []Word
+
 func (w Word) ItemKey() string {
 	return w.Kanji + "\t" + w.Kana
 }

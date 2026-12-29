@@ -1,14 +1,10 @@
 package practice
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
-	"log/slog"
 	"math/rand/v2"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,215 +12,23 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-type stubProgressRepository struct {
-	due     []study.Progress
-	dueErr  error
-	seen    map[string]struct{}
-	seenErr error
-
-	getResult study.Progress
-	getOK     bool
-	getErr    error
-	upsertErr error
-	upserted  []study.Progress
-
-	dueAcross       []study.Progress
-	dueAcrossErr    error
-	dueAcrossLimits []int
-
-	learnedIn    map[string]struct{}
-	learnedInErr error
-
-	touched      []study.Progress
-	touchedErr   error
-	touchedSince []time.Time
-
-	answers    []study.AnswerRecord
-	answersErr error
-
-	activityDays []activityDayCall
-	activityErr  error
-
-	marks      map[string]string
-	marksErr   error
-	marksCalls int
-
-	introduced      map[string]struct{}
-	plan            study.DailyPlan
-	noSlots         bool
-	introducedCalls []string
-}
-
-type activityDayCall struct {
-	userID int64
-	day    time.Time
-}
-
-func (s *stubProgressRepository) Get(context.Context, int64, study.ItemKind, string, string) (study.Progress, bool, error) {
-	return s.getResult, s.getOK, s.getErr
-}
-
-func (s *stubProgressRepository) Upsert(_ context.Context, p study.Progress) error {
-	s.upserted = append(s.upserted, p)
-	return s.upsertErr
-}
-
-func (s *stubProgressRepository) Due(context.Context, int64, study.ItemKind, string, time.Time, int) ([]study.Progress, error) {
-	return s.due, s.dueErr
-}
-
-func (s *stubProgressRepository) SeenKeys(context.Context, int64, study.ItemKind, string) (map[string]struct{}, error) {
-	return s.seen, s.seenErr
-}
-
-func (s *stubProgressRepository) Stats(context.Context, int64, study.ItemKind, time.Time) (study.ProgressStats, error) {
-	return study.ProgressStats{}, nil
-}
-
-func (s *stubProgressRepository) MostMissed(context.Context, int64, study.ItemKind, int) ([]study.Progress, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) LearnedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) LearnedKeysIn(context.Context, int64, study.ItemKind, string) (map[string]struct{}, error) {
-	return s.learnedIn, s.learnedInErr
-}
-
-func (s *stubProgressRepository) MissesSince(context.Context, int64, study.ItemKind, string, string, time.Time) ([]time.Time, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) RestingCards(context.Context, int64, time.Time) ([]study.Progress, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) EndRest(context.Context, int64, study.ItemKind, string, string, time.Time) (bool, error) {
-	return false, nil
-}
-
-func (s *stubProgressRepository) TouchedSince(_ context.Context, _ int64, since time.Time) ([]study.Progress, error) {
-	s.touchedSince = append(s.touchedSince, since)
-	return s.touched, s.touchedErr
-}
-
-func (s *stubProgressRepository) AnswersSince(context.Context, int64, time.Time) ([]study.AnswerRecord, error) {
-	return s.answers, s.answersErr
-}
-
-func (s *stubProgressRepository) DueAcrossKinds(_ context.Context, _ int64, _ time.Time, limit int) ([]study.Progress, error) {
-	s.dueAcrossLimits = append(s.dueAcrossLimits, limit)
-	return s.dueAcross, s.dueAcrossErr
-}
-
-func (s *stubProgressRepository) RecordActivityDay(_ context.Context, userID int64, day time.Time) error {
-	s.activityDays = append(s.activityDays, activityDayCall{userID: userID, day: day})
-	return s.activityErr
-}
-
-func (s *stubProgressRepository) Streak(context.Context, int64, time.Time) (int, error) {
-	return 0, nil
-}
-
-func (s *stubProgressRepository) Forecast(context.Context, int64, time.Time, int) ([]study.ForecastDay, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) RecallReport(context.Context, int64, time.Time) (study.RecallReport, error) {
-	return study.RecallReport{}, nil
-}
-
-func (s *stubProgressRepository) LearnedAt(context.Context, int64, study.ItemKind) (map[string]time.Time, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) ActivityDays(context.Context, int64) ([]string, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) ResetKind(context.Context, int64, study.ItemKind) error {
-	return nil
-}
-
-func (s *stubProgressRepository) DeleteGuestProgressBefore(context.Context, time.Time) error {
-	return nil
-}
-
-func (s *stubProgressRepository) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan, error) {
-	return s.plan, nil
-}
-
-func (s *stubProgressRepository) SaveDailyPlan(context.Context, int64, study.DailyPlan) error {
-	return nil
-}
-
-func (s *stubProgressRepository) AllowMoreToday(context.Context, int64, int, time.Time) error {
-	return nil
-}
-
-func (s *stubProgressRepository) InitializeDailyPlan(context.Context, int64, string) error {
-	return nil
-}
-
-func (s *stubProgressRepository) IntroduceItem(_ context.Context, _ int64, _ study.ItemKind, key string, _ time.Time) (bool, error) {
-	if s.noSlots {
-		return false, nil
-	}
-	s.introducedCalls = append(s.introducedCalls, key)
-	return true, nil
-}
-
-func (s *stubProgressRepository) IntroducedKeys(context.Context, int64, study.ItemKind) (map[string]struct{}, error) {
-	return s.introduced, nil
-}
-
-func (s *stubProgressRepository) IntroducedToday(context.Context, int64, study.ItemKind, time.Time) (map[string]struct{}, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) Mark(context.Context, int64, string, string) error {
-	return errors.New("stubProgressRepository: Mark not implemented")
-}
-
-func (s *stubProgressRepository) Unmark(context.Context, int64, string) error {
-	return errors.New("stubProgressRepository: Unmark not implemented")
-}
-
-func (s *stubProgressRepository) MarksFor(context.Context, int64) (map[string]string, error) {
-	s.marksCalls++
-	return s.marks, s.marksErr
-}
-
-func (s *stubProgressRepository) ApplyMarkWithResets(context.Context, int64, string, string, []study.Progress) error {
-	return errors.New("stubProgressRepository: ApplyMarkWithResets not implemented")
-}
-
-func (s *stubProgressRepository) RetrievabilityFor(context.Context, int64, study.ItemKind, time.Time) (map[string]float64, error) {
-	return nil, nil
-}
-
-func (s *stubProgressRepository) ItemProgress(context.Context, int64, study.ItemKind, string) ([]study.Progress, error) {
-	return nil, nil
-}
-
-var _ ProgressRepository = (*stubProgressRepository)(nil)
+var _ ProgressRepository = (*testutil.StubProgressRepository)(nil)
 
 func TestRecordAnswerNewItemStartsLearning(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false}
-	s := NewScheduler(repo)
+	repo := &testutil.StubProgressRepository{GetOK: false}
+	s := NewScheduler(repo, CoursePolicy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
 		t.Fatalf("RecordAnswer failed: %v", err)
 	}
-	if len(repo.upserted) != 1 {
-		t.Fatalf("Upsert called %d times, want 1", len(repo.upserted))
+	if len(repo.Upserted) != 1 {
+		t.Fatalf("Upsert called %d times, want 1", len(repo.Upserted))
 	}
-	got := repo.upserted[0]
+	got := repo.Upserted[0]
 	if got.UserID != 7 || got.ItemKind != domain.ItemKana || got.ItemKey != "あ" || got.State != fsrs.Learning || got.Correct != 1 {
 		t.Errorf("upserted = %+v, want UserID=7 ItemKind=kana ItemKey=あ State=Learning Correct=1", got)
 	}
@@ -232,19 +36,19 @@ func TestRecordAnswerNewItemStartsLearning(t *testing.T) {
 
 func TestRecordAnswerExistingItemAdvances(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		getOK: true,
-		getResult: study.Progress{
+	repo := &testutil.StubProgressRepository{
+		GetOK: true,
+		GetResult: study.Progress{
 			UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ",
 			State: fsrs.Review, Stability: 5, Difficulty: 5, LastSeen: now.AddDate(0, 0, -5), Correct: 1,
 		},
 	}
-	s := NewScheduler(repo)
+	s := NewScheduler(repo, CoursePolicy())
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", false, study.InputType, now); err != nil {
 		t.Fatalf("RecordAnswer failed: %v", err)
 	}
-	got := repo.upserted[0]
+	got := repo.Upserted[0]
 	if got.State != fsrs.Relearning || got.Wrong != 1 || got.Correct != 1 {
 		t.Errorf("upserted = %+v, want State=Relearning (wrong answer lapses) Wrong=1 Correct=1 (unchanged)", got)
 	}
@@ -267,21 +71,21 @@ func TestRecordAnswerEarlyCorrectDoesNotAdvanceLearning(t *testing.T) {
 		t.Run(state.String(), func(t *testing.T) {
 			prev := first
 			prev.State = state
-			repo := &stubProgressRepository{getOK: true, getResult: prev}
-			s := NewScheduler(repo)
+			repo := &testutil.StubProgressRepository{GetOK: true, GetResult: prev}
+			s := NewScheduler(repo, CoursePolicy())
 			if err := s.RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", true, study.InputChoice, now.Add(20*time.Second)); err != nil {
 				t.Fatal(err)
 			}
-			if len(repo.upserted) != 0 {
+			if len(repo.Upserted) != 0 {
 				t.Fatal("early correct answer changed scheduled progress")
 			}
-			if len(repo.activityDays) != 1 {
+			if len(repo.ActivityDayCalls) != 1 {
 				t.Fatal("extra practice did not record activity")
 			}
 			if err := s.RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", true, study.InputChoice, prev.DueAt); err != nil {
 				t.Fatal(err)
 			}
-			if len(repo.upserted) != 1 {
+			if len(repo.Upserted) != 1 {
 				t.Fatal("due answer was not recorded")
 			}
 		})
@@ -290,102 +94,66 @@ func TestRecordAnswerEarlyCorrectDoesNotAdvanceLearning(t *testing.T) {
 
 func TestRecordAnswerEarlyMissStillSchedulesRelearning(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{getOK: true, getResult: study.Progress{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", State: fsrs.Review, DueAt: now.Add(time.Hour), LastSeen: now.Add(-time.Hour), Stability: 5, Difficulty: 5}}
-	if err := NewScheduler(repo).RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", false, study.InputChoice, now); err != nil {
+	repo := &testutil.StubProgressRepository{GetOK: true, GetResult: study.Progress{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", State: fsrs.Review, DueAt: now.Add(time.Hour), LastSeen: now.Add(-time.Hour), Stability: 5, Difficulty: 5}}
+	if err := NewScheduler(repo, CoursePolicy()).RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", false, study.InputChoice, now); err != nil {
 		t.Fatal(err)
 	}
-	if len(repo.upserted) != 1 || repo.upserted[0].State != fsrs.Relearning {
+	if len(repo.Upserted) != 1 || repo.Upserted[0].State != fsrs.Relearning {
 		t.Fatal("early miss did not trigger relearning")
 	}
 }
 
 func TestRecordAnswerGetError(t *testing.T) {
-	repo := &stubProgressRepository{getErr: errors.New("boom")}
-	s := NewScheduler(repo)
+	repo := &testutil.StubProgressRepository{GetErr: errors.New("boom")}
+	s := NewScheduler(repo, CoursePolicy())
 	if err := s.RecordAnswer(context.Background(), 1, domain.ItemKana, "forward", "あ", true, study.InputType, time.Now()); err == nil {
 		t.Error("RecordAnswer: want error propagated from repo.Get")
 	}
 }
 
 func TestRecordAnswerUpsertError(t *testing.T) {
-	repo := &stubProgressRepository{upsertErr: errors.New("boom")}
-	s := NewScheduler(repo)
+	repo := &testutil.StubProgressRepository{UpsertErr: errors.New("boom")}
+	s := NewScheduler(repo, CoursePolicy())
 	if err := s.RecordAnswer(context.Background(), 1, domain.ItemKana, "forward", "あ", true, study.InputType, time.Now()); err == nil {
 		t.Error("RecordAnswer: want error propagated from repo.Upsert")
 	}
 }
 
-func TestRecordAnswerVocabListeningUsesOwnDirection(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false}
-	s := NewScheduler(repo)
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-
-	if err := s.RecordAnswer(context.Background(), 7, domain.ItemVocab, "listening", "水\tみず", true, study.InputChoice, now); err != nil {
-		t.Fatalf("RecordAnswer failed: %v", err)
-	}
-	if len(repo.upserted) != 1 {
-		t.Fatalf("Upsert called %d times, want 1", len(repo.upserted))
-	}
-	got := repo.upserted[0]
-	if got.ItemKind != domain.ItemVocab {
-		t.Errorf("upserted ItemKind = %q, want vocab", got.ItemKind)
-	}
-	if got.Direction != "listening" {
-		t.Errorf("upserted Direction = %q, want %q (listening's own row, separate from the other three vocab directions)", got.Direction, "listening")
-	}
-	if got.ItemKey != "水\tみず" {
-		t.Errorf("upserted ItemKey = %q, want %q", got.ItemKey, "水\tみず")
-	}
-}
-
-func TestRecordAnswerVocabListeningAdvances(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false}
-	s := NewScheduler(repo)
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-
-	if err := s.RecordAnswer(context.Background(), 7, domain.ItemVocab, "listening", "水\tみず", true, study.InputChoice, now); err != nil {
-		t.Fatalf("RecordAnswer failed: %v", err)
-	}
-	if got := repo.upserted[0]; got.State != fsrs.Learning || got.Correct != 1 {
-		t.Errorf("upserted = %+v, want State=Learning Correct=1 (new item, advanced once)", got)
-	}
-}
-
 func TestRecordAnswerRecordsActivityDay(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false}
-	s := NewScheduler(repo)
+	repo := &testutil.StubProgressRepository{GetOK: false}
+	s := NewScheduler(repo, CoursePolicy())
 	now := time.Date(2026, 1, 1, 13, 45, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
 		t.Fatalf("RecordAnswer failed: %v", err)
 	}
-	if len(repo.activityDays) != 1 {
-		t.Fatalf("RecordActivityDay called %d times, want 1", len(repo.activityDays))
+	if len(repo.ActivityDayCalls) != 1 {
+		t.Fatalf("RecordActivityDay called %d times, want 1", len(repo.ActivityDayCalls))
 	}
-	got := repo.activityDays[0]
-	if got.userID != 7 {
-		t.Errorf("RecordActivityDay userID = %d, want 7", got.userID)
+	got := repo.ActivityDayCalls[0]
+	if got.UserID != 7 {
+		t.Errorf("RecordActivityDay userID = %d, want 7", got.UserID)
 	}
-	if !got.day.Equal(now) {
-		t.Errorf("RecordActivityDay day = %v, want %v (the answer time, formatted learner-locally by the repo)", got.day, now)
+	if !got.Day.Equal(now) {
+		t.Errorf("RecordActivityDay day = %v, want %v (the answer time, formatted learner-locally by the repo)", got.Day, now)
 	}
 }
 
 func TestRecordAnswerActivityDayErrorDoesNotFailAnswer(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false, activityErr: errors.New("boom")}
-	s := NewScheduler(repo)
+	repo := &testutil.StubProgressRepository{GetOK: false, ActivityErr: errors.New("boom")}
+	s := NewScheduler(repo, CoursePolicy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
 		t.Fatalf("RecordAnswer = %v, want nil despite activity-day error (best-effort)", err)
 	}
-	if len(repo.upserted) != 1 {
-		t.Errorf("Upsert called %d times, want 1 (scoring must still happen)", len(repo.upserted))
+	if len(repo.Upserted) != 1 {
+		t.Errorf("Upsert called %d times, want 1 (scoring must still happen)", len(repo.Upserted))
 	}
 }
 
 func TestNextKeyEmptyPoolReturnsEmptyWithoutPanic(t *testing.T) {
-	s := NewScheduler(&stubProgressRepository{})
+	s := NewScheduler(&testutil.StubProgressRepository{}, CoursePolicy())
 	if got := nextKey(t, s, domain.ItemKana, "forward", nil, time.Now()); got != "" {
 		t.Errorf("NextKey(empty pool) = %q, want empty string", got)
 	}
@@ -401,77 +169,11 @@ func TestNextKeyNilSchedulerFallsBackToRandom(t *testing.T) {
 }
 
 func TestNextKeyNilRepoFallsBackToRandom(t *testing.T) {
-	s := NewScheduler(nil)
+	s := NewScheduler(nil, CoursePolicy())
 	keys := []string{"a", "b", "c"}
 	got := nextKey(t, s, domain.ItemKana, "forward", keys, time.Now())
 	if !slices.Contains(keys, got) {
 		t.Errorf("NextKey(nil repo) = %q, want one of %v", got, keys)
-	}
-}
-
-func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
-	taipei, err := time.LoadLocation("Asia/Taipei")
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 1, 2, 9, 0, 0, 0, taipei)
-	listening := string(domain.WordListeningWord)
-	started := func(n int, dir string) []study.AnswerRecord {
-		out := make([]study.AnswerRecord, n)
-		for i := range out {
-			out[i] = study.AnswerRecord{ItemKind: domain.ItemVocab, ItemKey: fmt.Sprintf("w%d", i), Direction: dir, AnsweredAt: now, IsNew: true}
-		}
-		return out
-	}
-	tests := []struct {
-		name      string
-		answers   []study.AnswerRecord
-		direction string
-		want      string
-	}{
-		{"a met word starts while today's starts last", started(9, listening), listening, "met"},
-		{"spent starts leave only a slotted new word", started(10, listening), listening, ""},
-		{"other directions do not spend the starts", started(10, string(domain.WordKanjiReading)), listening, "met"},
-		{"kanji to reading never rolls out", started(10, string(domain.WordKanjiReading)), string(domain.WordKanjiReading), "met"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"met": {}}, answers: tt.answers, plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
-			if got := nextKey(t, NewScheduler(repo), domain.ItemVocab, tt.direction, []string{"met", "unmet"}, now); got != tt.want {
-				t.Errorf("NextKey = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	pool := NewQuiz(domain.All).PoolKeys(domain.SetAll)
-	repo := &stubProgressRepository{}
-	s := NewScheduler(repo)
-	got := make([]string, 0, len(pool))
-	for range pool {
-		key := nextKey(t, s, domain.ItemKana, "forward", pool, now)
-		if key == "" {
-			t.Fatalf("NextKey stopped after %d kana", len(got))
-		}
-		got = append(got, key)
-		pool = slices.DeleteFunc(pool, func(k string) bool { return k == key })
-	}
-	var want []string
-	for _, k := range domain.All {
-		want = append(want, k.ItemKey())
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("introduction order = %v, want the kana table order", got[:min(len(got), 10)])
-	}
-	if got[0] != "あ" || got[len(domain.Gojuon)] != domain.Dakuon[0].ItemKey() || got[len(got)-1] != domain.Gaikoku[len(domain.Gaikoku)-1].ItemKey() {
-		t.Errorf("first, first dakuon and last = %s, %s, %s", got[0], got[len(domain.Gojuon)], got[len(got)-1])
-	}
-
-	met := &stubProgressRepository{noSlots: true, introduced: map[string]struct{}{"う": {}, "い": {}}}
-	if got := nextKey(t, NewScheduler(met), domain.ItemKana, "forward", []string{"あ", "い", "う"}, now); got != "い" {
-		t.Errorf("kana met elsewhere = %q, want い, the first of them in table order", got)
 	}
 }
 
@@ -487,8 +189,8 @@ func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &stubProgressRepository{seen: tt.seen, noSlots: true}
-			s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(5, 6)))
+			repo := &testutil.StubProgressRepository{Seen: tt.seen, NoSlots: true}
+			s := NewScheduler(repo, CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(5, 6))))
 			for range 200 {
 				if got := nextKey(t, s, domain.ItemCloze, "fill", []string{"a", "b", "c"}, now); !tt.want[got] {
 					t.Fatalf("NextKey = %q, want one of %v", got, tt.want)
@@ -509,18 +211,18 @@ func nextKey(t *testing.T, s *Scheduler, kind study.ItemKind, direction string, 
 
 func TestNextKeyReturnsReadErrors(t *testing.T) {
 	want := errors.New("boom")
-	s := NewScheduler(&stubProgressRepository{seenErr: want})
+	s := NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, CoursePolicy())
 	if got, err := s.NextKey(t.Context(), 1, domain.ItemKana, "forward", []string{"a", "b"}, time.Now()); got != "" || !errors.Is(err, want) {
 		t.Errorf("NextKey = (%q, %v), want no key and the store's error", got, err)
 	}
 }
 
 func TestNextKeyAllBranchesReachable(t *testing.T) {
-	repo := &stubProgressRepository{
-		due:  []study.Progress{{ItemKey: "due1"}},
-		seen: map[string]struct{}{"due1": {}, "other1": {}, "other2": {}},
+	repo := &testutil.StubProgressRepository{
+		DueRows: []study.Progress{{ItemKey: "due1"}},
+		Seen:    map[string]struct{}{"due1": {}, "other1": {}, "other2": {}},
 	}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(1, 2)))
+	s := NewScheduler(repo, CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(1, 2))))
 	allKeys := []string{"due1", "new1", "new2", "other1", "other2"}
 
 	sawDue, sawNew, sawSeen := false, false, false
@@ -549,13 +251,13 @@ func TestNextKeyAllBranchesReachable(t *testing.T) {
 
 func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
+	repo := &testutil.StubProgressRepository{
+		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemVerb, Direction: "te", ItemKey: "話す\tはなす", DueAt: now},
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
 		},
 	}
-	s := NewScheduler(repo)
+	s := NewScheduler(repo, CoursePolicy())
 
 	got, ok, err := s.NextDue(context.Background(), 1, now)
 	if err != nil {
@@ -571,28 +273,28 @@ func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 }
 
 func TestNextDueRequestsABoundedScan(t *testing.T) {
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}},
+	repo := &testutil.StubProgressRepository{
+		DueAcross: []study.Progress{{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}},
 	}
-	s := NewScheduler(repo)
+	s := NewScheduler(repo, CoursePolicy())
 
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || !ok {
 		t.Fatalf("NextDue = (ok=%v, err=%v), want (true, nil)", ok, err)
 	}
-	if len(repo.dueAcrossLimits) != 1 || repo.dueAcrossLimits[0] < 2 {
-		t.Errorf("DueAcrossKinds called with limits %v, want a single call with limit >= 2", repo.dueAcrossLimits)
+	if len(repo.DueAcrossLimits) != 1 || repo.DueAcrossLimits[0] < 2 {
+		t.Errorf("DueAcrossKinds called with limits %v, want a single call with limit >= 2", repo.DueAcrossLimits)
 	}
 }
 
 func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
+	repo := &testutil.StubProgressRepository{
+		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "ghost-key", DueAt: now},
 			{ItemKind: domain.ItemVerb, Direction: "te", ItemKey: "話す\tはなす", DueAt: now.Add(time.Hour)},
 		},
 	}
-	s := NewScheduler(repo)
+	s := NewScheduler(repo, CoursePolicy())
 	resolves := func(d DueItem) (bool, error) { return d.ItemKey != "ghost-key", nil }
 
 	got, ok, err := s.NextDueWhere(context.Background(), 1, now, resolves)
@@ -610,13 +312,13 @@ func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 
 func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
+	repo := &testutil.StubProgressRepository{
+		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "ghost-1", DueAt: now},
 			{ItemKind: domain.ItemVocab, Direction: "kanji_to_reading", ItemKey: "ghost-2", DueAt: now},
 		},
 	}
-	s := NewScheduler(repo)
+	s := NewScheduler(repo, CoursePolicy())
 
 	if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) (bool, error) { return false, nil }); err != nil || ok {
 		t.Errorf("NextDueWhere = (ok=%v, err=%v), want (false, nil)", ok, err)
@@ -624,7 +326,7 @@ func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 }
 
 func TestNextDueEmptyListReportsNothingDue(t *testing.T) {
-	s := NewScheduler(&stubProgressRepository{dueAcross: nil})
+	s := NewScheduler(&testutil.StubProgressRepository{DueAcross: nil}, CoursePolicy())
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
@@ -632,7 +334,7 @@ func TestNextDueEmptyListReportsNothingDue(t *testing.T) {
 
 func TestNextDuePropagatesQueueReadFailure(t *testing.T) {
 	want := errors.New("queue read failed")
-	s := NewScheduler(&stubProgressRepository{dueAcrossErr: want})
+	s := NewScheduler(&testutil.StubProgressRepository{DueAcrossErr: want}, CoursePolicy())
 	if _, ok, err := s.NextDue(t.Context(), 1, time.Now()); ok || !errors.Is(err, want) {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, %v)", ok, err, want)
 	}
@@ -646,7 +348,7 @@ func TestNextDueNilSchedulerReportsNothingDue(t *testing.T) {
 }
 
 func TestNextDueNilRepoReportsNothingDue(t *testing.T) {
-	s := NewScheduler(nil)
+	s := NewScheduler(nil, CoursePolicy())
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
@@ -661,7 +363,7 @@ func TestDueCountsNilSchedulerReturnsNilNoError(t *testing.T) {
 }
 
 func TestDueCountsNilRepoReturnsNilNoError(t *testing.T) {
-	s := NewScheduler(nil)
+	s := NewScheduler(nil, CoursePolicy())
 	got, err := s.DueCounts(context.Background(), 1, time.Now(), nil)
 	if err != nil || got != nil {
 		t.Errorf("DueCounts(nil repo) = (%v, %v), want (nil, nil)", got, err)
@@ -677,299 +379,9 @@ func TestForecastNilSchedulerReturnsNilNoError(t *testing.T) {
 }
 
 func TestForecastNilRepoReturnsNilNoError(t *testing.T) {
-	s := NewScheduler(nil)
+	s := NewScheduler(nil, CoursePolicy())
 	got, err := s.Forecast(context.Background(), 1, time.Now(), 7, nil)
 	if err != nil || got != nil {
 		t.Errorf("Forecast(nil repo) = (%v, %v), want (nil, nil)", got, err)
-	}
-}
-
-func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		due:   []study.Progress{{ItemKey: "known-key"}},
-		seen:  map[string]struct{}{"known-key": {}},
-		marks: map[string]string{"known-key": domain.MarkKnown},
-	}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
-	pool := []string{"known-key", "other"}
-
-	for range 500 {
-		if got := nextKey(t, s, domain.ItemVocab, "recognition", pool, now); got == "known-key" {
-			t.Fatal("NextKey returned known-marked vocab key from some bucket")
-		}
-	}
-}
-
-func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{marks: map[string]string{"a": domain.MarkKnown, "b": domain.MarkKnown}}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
-
-	if got := nextKey(t, s, domain.ItemVocab, "recognition", []string{"a", "b"}, now); got != "" {
-		t.Errorf("NextKey(all known) = %q, want empty string", got)
-	}
-}
-
-func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{marks: map[string]string{"あ": domain.MarkKnown}}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
-
-	if got := nextKey(t, s, domain.ItemKana, "forward", []string{"あ"}, now); got != "あ" {
-		t.Errorf("NextKey(kana, known-marked key) = %q, want あ (marks only exclude vocab)", got)
-	}
-}
-
-func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
-	repo := &stubProgressRepository{
-		due: []study.Progress{
-			{ItemKey: "plain"},
-			{ItemKey: "hard"},
-		},
-		marks:   map[string]string{"hard": domain.MarkWeak},
-		noSlots: true,
-	}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(5, 6)))
-
-	plain, hard := 0, 0
-	for range 1000 {
-		switch nextKey(t, s, domain.ItemVocab, "recognition", []string{"plain", "hard"}, time.Now()) {
-		case "plain":
-			plain++
-		case "hard":
-			hard++
-		default:
-			t.Fatal("NextKey picked nothing, want a due word")
-		}
-	}
-	if hard <= plain {
-		t.Errorf("weak item picked %d times vs plain %d, want weak prioritized", hard, plain)
-	}
-}
-
-func TestNextDueExcludesKnownVocabRow(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "known-key", DueAt: now},
-			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
-		},
-		marks: map[string]string{"known-key": domain.MarkKnown},
-	}
-	s := NewScheduler(repo)
-
-	got, ok, err := s.NextDue(context.Background(), 1, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ok {
-		t.Fatal("NextDue ok = false, want true")
-	}
-	want := DueItem{Kind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}
-	if got != want {
-		t.Errorf("NextDue = %+v, want %+v (known vocab row skipped)", got, want)
-	}
-}
-
-func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "hard-key", DueAt: now},
-			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
-		},
-		marks: map[string]string{"hard-key": domain.MarkWeak},
-	}
-	s := NewScheduler(repo)
-
-	got, ok, err := s.NextDue(context.Background(), 1, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ok {
-		t.Fatal("NextDue ok = false, want true")
-	}
-	want := DueItem{Kind: domain.ItemVocab, Direction: "recognition", ItemKey: "hard-key"}
-	if got != want {
-		t.Errorf("NextDue = %+v, want %+v (weak row keeps head position)", got, want)
-	}
-}
-
-func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		dueAcross: []study.Progress{
-			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now},
-		},
-		marks: map[string]string{"あ": domain.MarkKnown},
-	}
-	s := NewScheduler(repo)
-
-	got, ok, err := s.NextDue(context.Background(), 1, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ok || got.ItemKey != "あ" {
-		t.Errorf("NextDue = (%+v, %v), want the kana row (marks only exclude vocab)", got, ok)
-	}
-}
-
-func TestRecordAnswerMarkedVocabStillRecords(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{getOK: false, marks: map[string]string{"水\tみず": domain.MarkKnown}}
-	s := NewScheduler(repo)
-
-	if err := s.RecordAnswer(context.Background(), 7, domain.ItemVocab, "recognition", "水\tみず", true, study.InputChoice, now); err != nil {
-		t.Fatalf("RecordAnswer failed: %v", err)
-	}
-	if len(repo.upserted) != 1 {
-		t.Fatalf("Upsert called %d times, want 1", len(repo.upserted))
-	}
-	if got := repo.upserted[0]; got.State != fsrs.Learning || got.ItemKey != "水\tみず" {
-		t.Errorf("upserted = %+v, want normal advance (State=Learning) despite known mark", got)
-	}
-}
-
-func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &stubProgressRepository{
-		due:      []study.Progress{{ItemKey: "a"}},
-		seen:     map[string]struct{}{"a": {}},
-		marksErr: errors.New("boom"),
-	}
-	s := newSchedulerWithRand(repo, rand.New(rand.NewPCG(3, 4)))
-	pool := []string{"a", "b"}
-
-	sawB := false
-	for range 500 {
-		got := nextKey(t, s, domain.ItemVocab, "recognition", pool, now)
-		if got != "a" && got != "b" {
-			t.Fatalf("NextKey returned unexpected key %q", got)
-		}
-		if got == "b" {
-			sawB = true
-		}
-	}
-	if !sawB {
-		t.Error("new bucket never reached with marks lookup failing")
-	}
-}
-
-func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for name, repo := range map[string]*stubProgressRepository{
-		"nil marks": {dueAcross: []study.Progress{
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "a", DueAt: now},
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "b", DueAt: now},
-			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now},
-		}},
-		"marks error": {dueAcross: []study.Progress{
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "a", DueAt: now},
-			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "b", DueAt: now},
-		}, marksErr: errors.New("boom")},
-	} {
-		t.Run(name, func(t *testing.T) {
-			s := NewScheduler(repo)
-			if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) (bool, error) { return true, nil }); err != nil || !ok {
-				t.Fatalf("NextDueWhere = (ok=%v, err=%v), want (true, nil)", ok, err)
-			}
-			if repo.marksCalls != 1 {
-				t.Errorf("MarksFor called %d times, want exactly 1 per NextDueWhere call", repo.marksCalls)
-			}
-		})
-	}
-}
-
-func TestVocabFilterDropsKnownKeepsWeakAndUnmarked(t *testing.T) {
-	repo := &stubProgressRepository{marks: map[string]string{
-		"水\tみず": domain.MarkKnown,
-		"火\tひ":  domain.MarkWeak,
-	}}
-	s := NewScheduler(repo)
-
-	filter := s.VocabFilter(context.Background(), 1)
-	if filter == nil {
-		t.Fatal("VocabFilter = nil, want a filter")
-	}
-	got := filter(wordPool)
-	if len(got) != len(wordPool)-1 {
-		t.Fatalf("filter kept %d of %d words, want %d", len(got), len(wordPool), len(wordPool)-1)
-	}
-	for _, w := range got {
-		if w.ItemKey() == "水\tみず" {
-			t.Errorf("filter kept known-marked word %+v", w)
-		}
-	}
-}
-
-func TestVocabFilterNilSchedulerAndNilRepoReturnNil(t *testing.T) {
-	var s *Scheduler
-	if got := s.VocabFilter(context.Background(), 1); got != nil {
-		t.Errorf("VocabFilter(nil scheduler) = non-nil, want nil")
-	}
-	if got := NewScheduler(nil).VocabFilter(context.Background(), 1); got != nil {
-		t.Errorf("VocabFilter(nil repo) = non-nil, want nil")
-	}
-}
-
-func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
-	repo := &stubProgressRepository{marksErr: errors.New("boom")}
-	s := NewScheduler(repo)
-	logs := &bytes.Buffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-
-	got := s.VocabFilter(context.Background(), 1)(wordPool)
-	if len(got) != len(wordPool) {
-		t.Errorf("filter kept %d of %d words on marks error, want all", len(got), len(wordPool))
-	}
-	if !strings.Contains(logs.String(), "failed to load word marks") || !strings.Contains(logs.String(), "boom") {
-		t.Errorf("logs = %q, want the marks error", logs.String())
-	}
-}
-
-func TestVocabFilterFetchesMarksOnce(t *testing.T) {
-	repo := &stubProgressRepository{}
-	s := NewScheduler(repo)
-
-	s.VocabFilter(context.Background(), 1)(wordPool)
-	if repo.marksCalls != 1 {
-		t.Errorf("MarksFor called %d times, want exactly 1 per VocabFilter call", repo.marksCalls)
-	}
-}
-
-func TestRecordAnswerShadowUsesSelfRating(t *testing.T) {
-	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
-	due := map[string]time.Time{}
-	for _, rating := range []string{"hard", "good"} {
-		repo := &stubProgressRepository{getOK: false}
-		attempt := study.AnswerAttempt{Picked: rating}
-		if err := NewScheduler(repo).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, study.InputSpoken, now, attempt); err != nil {
-			t.Fatalf("RecordAnswer(%q): %v", rating, err)
-		}
-		if len(repo.upserted) != 1 {
-			t.Fatalf("%q upserts = %d, want 1", rating, len(repo.upserted))
-		}
-		want, err := study.AdvanceShadow(study.Progress{UserID: 7, ItemKind: domain.ItemShadow, ItemKey: "n5:a:0", Direction: "repeat"}, rating, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := repo.upserted[0]; got != want {
-			t.Errorf("%q upserted %+v, want %+v", rating, got, want)
-		}
-		due[rating] = repo.upserted[0].DueAt
-	}
-	if !due["hard"].Before(due["good"]) {
-		t.Errorf("hard due %v, good due %v, want hard sooner", due["hard"], due["good"])
-	}
-}
-
-func TestRecordAnswerShadowRejectsMissingRating(t *testing.T) {
-	repo := &stubProgressRepository{getOK: false}
-	err := NewScheduler(repo).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, study.InputSpoken, time.Now())
-	if err == nil || len(repo.upserted) != 0 {
-		t.Errorf("RecordAnswer without a rating = %v with %d upserts, want an error and no write", err, len(repo.upserted))
 	}
 }

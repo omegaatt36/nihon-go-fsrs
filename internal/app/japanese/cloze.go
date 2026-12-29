@@ -9,6 +9,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -32,7 +33,7 @@ func (d clozeDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	set := domain.WordSet(r.URL.Query().Get("set"))
 	input := webpart.InputMode(r.URL.Query().Get("input"))
 
-	pick := d.Scheduler().ClozePicker(r.Context(), userID, time.Now())
+	pick := jpquiz.ClozePicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		pick = practice.Focus[domain.ClozeSentence](focus)
 	}
@@ -126,10 +127,10 @@ func (d clozeDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 
 type clozeDrill struct {
 	webpart.Host
-	webpart.QuizContent[practice.ClozeQuiz]
+	webpart.QuizContent[jpquiz.ClozeQuiz]
 }
 
-func newClozeDrill(h webpart.Host, quiz *practice.ClozeQuiz) webpart.Drill {
+func newClozeDrill(h webpart.Host, quiz *jpquiz.ClozeQuiz) webpart.Drill {
 	d := clozeDrill{h, webpart.NewQuizContent("cloze", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemCloze,

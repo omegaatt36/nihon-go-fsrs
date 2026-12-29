@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -33,8 +34,8 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 	}
 	t.Cleanup(func() { store.Close() })
 	cat := testutil.Catalog()
-	h, err := newJapaneseHandler(practice.Quizzes{}, Params{
-		Scheduler:    practice.NewScheduler(store),
+	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
+		Scheduler:    practice.NewScheduler(store, jpquiz.Policy()),
 		Catalog:      cat,
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,

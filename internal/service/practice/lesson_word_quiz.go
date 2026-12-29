@@ -18,7 +18,7 @@ type LessonWordQuestion struct {
 }
 
 func (s *Scheduler) LessonWordPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Word] {
-	return poolPicker[course.Word](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, now)
+	return PoolPicker[course.Word](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, now)
 }
 
 func (s *Scheduler) LessonWordListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Word] {
@@ -53,10 +53,10 @@ func lessonWordOptions(answer course.Word, book []course.Word, text func(course.
 	rand.Shuffle(len(earlier), func(i, j int) { earlier[i], earlier[j] = earlier[j], earlier[i] })
 	rand.Shuffle(len(later), func(i, j int) { later[i], later[j] = later[j], later[i] })
 	distractors := append(earlier, later...)
-	if len(distractors) < distractorCount {
+	if len(distractors) < DistractorCount {
 		return nil, false
 	}
-	options := append(distractors[:distractorCount:distractorCount], text(answer))
-	shuffleStrings(options)
+	options := append(distractors[:DistractorCount:DistractorCount], text(answer))
+	ShuffleOptions(options)
 	return options, true
 }

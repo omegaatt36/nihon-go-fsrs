@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
@@ -122,7 +123,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 		pool = orders.reached()
 	}
 
-	pick := d.Scheduler().OrderPicker(r.Context(), userID, time.Now())
+	pick := jpquiz.OrderPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
 		pick = practice.Focus[jpcourse.CourseOrder](focus)
 		if !scoped {
@@ -143,9 +144,9 @@ func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userI
 		return
 	}
 	ok := i >= 0 && i < len(pool)
-	var q practice.OrderQuestion
+	var q jpquiz.OrderQuestion
 	if ok {
-		q, ok = practice.GenerateOrder(pool[i])
+		q, ok = jpquiz.GenerateOrder(pool[i])
 	}
 	if !ok {
 		if at.Queue {

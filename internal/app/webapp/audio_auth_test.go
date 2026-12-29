@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func newAudioAuthHandler(t *testing.T, allowed string) *Handler {
@@ -17,7 +17,7 @@ func newAudioAuthHandler(t *testing.T, allowed string) *Handler {
 	if err := os.WriteFile(filepath.Join(dir, "abc.mp3"), []byte("clip"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: jpquiz.NewQuiz(domain.All)}, Params{
 		Allowlist: NewAllowlist(allowed),
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
 		AudioDir:  dir,

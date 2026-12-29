@@ -1,9 +1,10 @@
-package practice
+package jpquiz
 
 import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type VerbQuestion struct {
@@ -42,16 +43,16 @@ func (q *VerbQuiz) classify(w domain.Word) domain.VerbClass {
 	return q.classes[w.ItemKey()]
 }
 
-func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...PickFunc[domain.Word]) VerbQuestion {
+func (q *VerbQuiz) Generate(form domain.VerbForm, set domain.WordSet, pick ...practice.PickFunc[domain.Word]) VerbQuestion {
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
-func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick PickFunc[domain.Word]) (VerbQuestion, bool, error) {
+func (q *VerbQuiz) GeneratePlanned(form domain.VerbForm, set domain.WordSet, pick practice.PickFunc[domain.Word]) (VerbQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...PickFunc[domain.Word]) (VerbQuestion, bool, error) {
+func (q *VerbQuiz) generate(form domain.VerbForm, set domain.WordSet, requirePick bool, pick ...practice.PickFunc[domain.Word]) (VerbQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -158,9 +159,9 @@ func verbOptions(w domain.Word, class domain.VerbClass, form domain.VerbForm, an
 			seen[candidate] = true
 		}
 	}
-	shuffleStrings(wrong)
+	practice.ShuffleOptions(wrong)
 	options := append([]string{answer}, wrong[:3]...)
-	shuffleStrings(options)
+	practice.ShuffleOptions(options)
 	return options
 }
 

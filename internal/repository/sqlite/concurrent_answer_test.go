@@ -8,6 +8,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -61,7 +62,7 @@ func TestConcurrentAnswers(t *testing.T) {
 				}
 			}
 			store := &pausedCardRead{Store: db, read: make(chan struct{}), resume: make(chan struct{})}
-			scheduler := practice.NewScheduler(store)
+			scheduler := practice.NewScheduler(store, jpquiz.Policy())
 			answer := func(id string, correct bool, at time.Time) error {
 				return scheduler.RecordAnswer(ctx, 1, domain.ItemKana, "forward", "あ", correct, study.InputChoice, at, study.AnswerAttempt{ID: id})
 			}

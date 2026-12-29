@@ -7,12 +7,13 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestPersonalMissions(t *testing.T) {
 	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "水", Kana: "みず"}, {Kanji: "弁当", Kana: "べんとう"}}
-	repo := &stubProgressRepository{marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[1].ItemKey(): domain.MarkKnown}, due: []study.Progress{{ItemKey: words[2].ItemKey()}}}
-	d := NewDigester(NewScheduler(repo), words, nil)
+	repo := &testutil.StubProgressRepository{Marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[1].ItemKey(): domain.MarkKnown}, DueRows: []study.Progress{{ItemKey: words[2].ItemKey()}}}
+	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil)
 	plans := d.Missions(t.Context(), 1, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	top := plans[0]
 	if top.ID != "convenience_store" || len(top.Targets) != 2 || !top.Targets[0].Weak || !top.Targets[1].Due {
@@ -42,8 +43,8 @@ func TestColdMissionRotation(t *testing.T) {
 
 func TestMissionsPreferTextbookWords(t *testing.T) {
 	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "駅", Kana: "えき"}, {Kanji: "右", Kana: "みぎ"}}
-	repo := &stubProgressRepository{marks: map[string]string{words[0].ItemKey(): domain.MarkWeak}}
-	d := NewDigester(NewScheduler(repo), words, nil)
+	repo := &testutil.StubProgressRepository{Marks: map[string]string{words[0].ItemKey(): domain.MarkWeak}}
+	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil)
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if plans := d.Missions(t.Context(), 1, day); plans[0].ID != "convenience_store" {
 		t.Fatalf("without a book, top = %s, want the weak word's scene", plans[0].ID)
@@ -57,16 +58,16 @@ func TestMissionsPreferTextbookWords(t *testing.T) {
 
 func TestWeakWordsTakesWeakAndMissedWordsOfAnyTopic(t *testing.T) {
 	words := []domain.Word{{Kanji: "傘", Kana: "かさ"}, {Kanji: "猫", Kana: "ねこ"}, {Kanji: "犬", Kana: "いぬ"}, {Kanji: "本", Kana: "ほん"}, {Kanji: "鳥", Kana: "とり"}}
-	repo := &stubProgressRepository{
-		marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[3].ItemKey(): domain.MarkKnown},
-		touched: []study.Progress{
+	repo := &testutil.StubProgressRepository{
+		Marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[3].ItemKey(): domain.MarkKnown},
+		Touched: []study.Progress{
 			{ItemKind: domain.ItemVocab, ItemKey: words[1].ItemKey(), Wrong: 1},
 			{ItemKind: domain.ItemVocab, ItemKey: words[3].ItemKey(), Wrong: 3},
 			{ItemKind: domain.ItemVocab, ItemKey: words[4].ItemKey(), Wrong: 1},
 		},
-		due: []study.Progress{{ItemKey: words[2].ItemKey()}},
+		DueRows: []study.Progress{{ItemKey: words[2].ItemKey()}},
 	}
-	d := NewDigester(NewScheduler(repo), words, nil)
+	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil)
 	day := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	got := d.WeakWords(t.Context(), 1, day, map[string]bool{words[4].ItemKey(): true}, 5)

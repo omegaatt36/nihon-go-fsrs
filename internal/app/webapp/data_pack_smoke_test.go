@@ -15,6 +15,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -75,9 +76,9 @@ func TestOpenDataPackSmoke(t *testing.T) {
 	sessions := NewSessionStore(store)
 	t.Cleanup(sessions.Close)
 
-	quizzes := practice.BuildQuizzes(cat)
+	quizzes := jpquiz.BuildQuizzes(cat)
 	handler, err := newHandler(japaneseParams(japanese.Options{Quizzes: quizzes, ReadingSources: loaded.ReadingSources}, Params{
-		Scheduler:           practice.NewScheduler(store),
+		Scheduler:           practice.NewScheduler(store, jpquiz.Policy()),
 		SessionRepo:         store,
 		Sessions:            sessions,
 		Allowlist:           NewAllowlist(""),

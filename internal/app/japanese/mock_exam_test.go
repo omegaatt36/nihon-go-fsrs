@@ -12,7 +12,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -34,7 +34,7 @@ func (h *stubHost) Render(_ http.ResponseWriter, _ *http.Request, view string, d
 	return nil
 }
 
-func newTestMockExams(t *testing.T, cat *domain.Catalog, quizzes practice.Quizzes) (mockExams, *stubHost) {
+func newTestMockExams(t *testing.T, cat *domain.Catalog, quizzes jpquiz.Quizzes) (mockExams, *stubHost) {
 	t.Helper()
 	h := &stubHost{}
 	return newMockExams(h, quizzes.MockExams(cat.Kanji), Parts(Options{Quizzes: quizzes})(catalogHost{h, cat}).Drills), h
@@ -59,7 +59,7 @@ func gradeMock(m mockExams, form url.Values) *httptest.ResponseRecorder {
 }
 
 func TestMockExamRoundTrip(t *testing.T) {
-	m, h := newTestMockExams(t, testutil.Catalog(), practice.BuildQuizzes(testutil.Catalog()))
+	m, h := newTestMockExams(t, testutil.Catalog(), jpquiz.BuildQuizzes(testutil.Catalog()))
 	exam := takeMock(t, m, h, "?set=n5")
 	if exam.Set != "n5" || exam.Token == "" || exam.Minutes < 1 {
 		t.Fatalf("exam = %+v", exam)
@@ -126,25 +126,25 @@ func TestMockExamRoundTrip(t *testing.T) {
 }
 
 func TestMockExamSectionsFollowData(t *testing.T) {
-	m, h := newTestMockExams(t, testutil.Catalog(), practice.BuildQuizzes(testutil.Catalog()))
+	m, h := newTestMockExams(t, testutil.Catalog(), jpquiz.BuildQuizzes(testutil.Catalog()))
 	exam := takeMock(t, m, h, "")
 	got := make([]string, 0, len(exam.Sections))
 	for _, s := range exam.Sections {
 		got = append(got, s.Section)
 	}
-	want := []string{string(practice.MockKanjiReading), string(practice.MockOrthography), string(practice.MockContext), string(practice.MockGrammar)}
+	want := []string{string(jpquiz.MockKanjiReading), string(jpquiz.MockOrthography), string(jpquiz.MockContext), string(jpquiz.MockGrammar)}
 	if !slices.Equal(got, want) || len(exam.Missing) != 0 {
 		t.Fatalf("sections %v missing %v, want %v with nothing missing", got, exam.Missing, want)
 	}
 
-	words, _ := mockExamViews(practice.MockExam{Questions: []practice.MockQuestion{{Section: practice.MockKanjiReading}}}, false)
-	if !slices.Equal(words.Missing, []string{string(practice.MockOrthography), string(practice.MockContext), string(practice.MockGrammar)}) {
+	words, _ := mockExamViews(jpquiz.MockExam{Questions: []jpquiz.MockQuestion{{Section: jpquiz.MockKanjiReading}}}, false)
+	if !slices.Equal(words.Missing, []string{string(jpquiz.MockOrthography), string(jpquiz.MockContext), string(jpquiz.MockGrammar)}) {
 		t.Errorf("missing = %v", words.Missing)
 	}
 }
 
 func TestMockGradeRejectsBadTokens(t *testing.T) {
-	m, _ := newTestMockExams(t, testutil.Catalog(), practice.BuildQuizzes(testutil.Catalog()))
+	m, _ := newTestMockExams(t, testutil.Catalog(), jpquiz.BuildQuizzes(testutil.Catalog()))
 	token, err := m.tickets.Seal(mockTicket{Set: "n5", Issued: time.Now().Add(-mockTicketTTL - time.Minute).Unix()})
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, otherHost := newTestMockExams(t, testutil.Catalog(), practice.BuildQuizzes(testutil.Catalog()))
+	other, otherHost := newTestMockExams(t, testutil.Catalog(), jpquiz.BuildQuizzes(testutil.Catalog()))
 	fresh := takeMock(t, other, otherHost, "").Token
 	tests := []struct {
 		name  string
@@ -177,8 +177,8 @@ func TestMockGradeRejectsBadTokens(t *testing.T) {
 
 func TestMockExamEmptyLevelOmitsToken(t *testing.T) {
 	cat := domain.DefaultCatalog()
-	quizzes := practice.BuildQuizzes(cat)
-	m, h := newTestMockExams(t, cat, practice.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word})
+	quizzes := jpquiz.BuildQuizzes(cat)
+	m, h := newTestMockExams(t, cat, jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word})
 	exam := takeMock(t, m, h, "?set=n2")
 	if exam.Token != "" || len(exam.Sections) != 0 {
 		t.Fatalf("empty N2 exam = %+v, want empty Sections and empty Token", exam)

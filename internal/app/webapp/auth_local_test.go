@@ -10,7 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
@@ -72,7 +72,7 @@ func TestNewHandlerRejectsUnusableLocalUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo())})
+			h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{Allowlist: NewAllowlist(tt.allowlist), LocalUserID: tt.localID, Sessions: NewSessionStore(newMemorySessionRepo())})
 			if h != nil {
 				t.Cleanup(h.sessions.Close)
 			}
@@ -101,7 +101,7 @@ func TestCodesAreOfferedOnlyWhereSomeoneNeedsThem(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.params.Sessions, tt.params.OTP = NewSessionStore(newMemorySessionRepo()), otp.New()
 			t.Cleanup(tt.params.Sessions.Close)
-			h, err := newJapaneseHandler(practice.Quizzes{}, tt.params)
+			h, err := newJapaneseHandler(jpquiz.Quizzes{}, tt.params)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -164,7 +164,7 @@ func TestSessionsAreIndependentAcrossApps(t *testing.T) {
 	for i, name := range []string{"", "english_session"} {
 		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
-		h, err := newJapaneseHandler(practice.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
+		h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, SessionCookieName: name})
 		if err != nil {
 			t.Fatal(err)
 		}

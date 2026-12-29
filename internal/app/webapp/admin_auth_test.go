@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
 func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devMode bool) *Handler {
@@ -16,7 +16,7 @@ func newAdminTestHandler(t *testing.T, adminID int64, allowlist *Allowlist, devM
 	if allowlist == nil {
 		allowlist = NewAllowlist("777")
 	}
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: jpquiz.NewQuiz(domain.All)}, Params{
 		Allowlist:   allowlist,
 		AdminUserID: adminID,
 		DevMode:     devMode,
@@ -165,7 +165,7 @@ func TestParseAdminUserID(t *testing.T) {
 }
 
 func TestNewHandlerDevModePlusAdminStoresConfig(t *testing.T) {
-	h, err := newJapaneseHandler(practice.Quizzes{Kana: practice.NewQuiz(domain.All)}, Params{
+	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: jpquiz.NewQuiz(domain.All)}, Params{
 		Allowlist:   NewAllowlist(""),
 		AdminUserID: 42,
 		DevMode:     true,

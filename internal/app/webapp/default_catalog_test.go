@@ -8,6 +8,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
@@ -41,7 +42,7 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 
 	emptyCat := domain.NewCatalog(nil, nil, nil, nil, nil)
-	emptyHandler, err := newJapaneseHandler(practice.Quizzes{}, Params{
+	emptyHandler, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
 		Catalog:   emptyCat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
@@ -60,7 +61,7 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 }
 
-func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
+func newDefaultCatalogHandler(t *testing.T) (*Handler, jpquiz.Quizzes) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -69,9 +70,9 @@ func newDefaultCatalogHandler(t *testing.T) (*Handler, practice.Quizzes) {
 	t.Cleanup(func() { store.Close() })
 
 	cat := domain.DefaultCatalog()
-	quizzes := practice.BuildQuizzes(cat)
+	quizzes := jpquiz.BuildQuizzes(cat)
 	h, err := newJapaneseHandler(quizzes, Params{
-		Scheduler: practice.NewScheduler(store),
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Courses:   store,
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),

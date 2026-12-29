@@ -16,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
@@ -423,7 +422,7 @@ func (h *Handler) handleCourseDelete(w http.ResponseWriter, r *http.Request) {
 	h.renderCourses(w, r, userID, coursesView{})
 }
 
-func (h *Handler) courseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error) {
+func (h *Handler) courseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base domain.WordFilter) (domain.WordFilter, bool, error) {
 	if h.courses == nil {
 		return nil, false, nil
 	}

@@ -50,7 +50,7 @@ type Learner interface {
 	FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool)
 	WordProgress(ctx context.Context, userID int64) (progress.Words, bool)
 	LocalTime(ctx context.Context, userID int64, now time.Time) time.Time
-	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base practice.WordFilter) (practice.WordFilter, bool, error)
+	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base domain.WordFilter) (domain.WordFilter, bool, error)
 	HasCourses() bool
 	CoursesEnabled(w http.ResponseWriter, r *http.Request) bool
 	Courses(ctx context.Context, userID int64) ([]course.Course, error)

@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -46,8 +47,8 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	t.Cleanup(func() { store.Close() })
 	cat := testutil.Catalog()
 	usage := newFakeAIUsage()
-	h, err := newHandler(japaneseParams(japanese.Options{Quizzes: practice.BuildQuizzes(cat), Mnemonics: store}, Params{
-		Scheduler: practice.NewScheduler(store),
+	h, err := newHandler(japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), Mnemonics: store}, Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
