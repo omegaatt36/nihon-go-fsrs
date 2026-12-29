@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -37,7 +38,7 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveFrontendAssets(mux router) {
-	for _, pattern := range []string{"GET /ui/_app/", "GET /ui/icons/", "GET /ui/manifest.webmanifest", "GET /ui/service-worker.js"} {
+	for _, pattern := range []string{"GET /ui/_app/", "GET /ui/icons/", "GET /ui/service-worker.js"} {
 		mux.HandleFunc(pattern, serveFrontendAsset)
 	}
 }
@@ -65,8 +66,31 @@ func serveFrontendAsset(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-	if strings.HasSuffix(name, ".webmanifest") {
-		w.Header().Set("Content-Type", "application/manifest+json")
-	}
 	http.ServeContent(w, r, info.Name(), info.ModTime(), strings.NewReader(string(data)))
+}
+
+const defaultAppName = "nihon-go-fsrs"
+
+func (h *Handler) serveManifest(w http.ResponseWriter, r *http.Request) {
+	data, err := content.ReadFile("frontend/manifest.webmanifest")
+	if err == nil && h.appName != defaultAppName {
+		data, err = renamedManifest(data, h.appName)
+	}
+	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to read the web app manifest", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "frontend assets not built")
+		return
+	}
+	w.Header().Set("Content-Type", "application/manifest+json")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(data)
+}
+
+func renamedManifest(data []byte, name string) ([]byte, error) {
+	var manifest map[string]any
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, err
+	}
+	manifest["name"], manifest["short_name"] = name, name
+	return json.Marshal(manifest)
 }

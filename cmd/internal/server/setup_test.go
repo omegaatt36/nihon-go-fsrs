@@ -24,7 +24,7 @@ func TestSetupWiresEveryFeature(t *testing.T) {
 		"AudioDir": byConfig, "BotToken": byConfig, "LocalUserID": byConfig, "Proxies": byConfig,
 		"AudioPackAttribution": byPack, "AudioPackClips": byPack, "AudioPackFiles": byPack,
 		"DataPackAttribution": byPack, "DataPackFiles": byPack,
-		"ChoiceDrills": other, "Language": other, "SessionCookieName": other,
+		"AppName": other, "ChoiceDrills": other, "Language": other, "SessionCookieName": other,
 	}
 	c := &Config{
 		DBPath: filepath.Join(t.TempDir(), "progress.db"), GeminiAPIKey: "key", MCPEnabled: true,

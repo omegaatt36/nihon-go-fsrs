@@ -303,10 +303,13 @@ the language writes and reads it, so the methods that count words take a
 
 `domain.StudyLanguage` describes what a deployment teaches: the target
 language and its English name, the learner languages, the reading aid
-(furigana or IPA) and the speech voice. `webapp.Params.Language` takes it at
+(furigana or IPA), the speech voice and the words of the sample course on the
+courses page. `webapp.Params.Language` takes it at
 startup and defaults to `domain.Japanese`. The bootstrap response carries it
 to the web app, which uses the voice for browser speech and for transcribing
-Live speech.
+Live speech. A message in `frontend/src/lib/locales` that names the language
+writes `{language}`, and `app.t` fills it in from the target. `webapp.Params.AppName`
+is the name on the pages, in the browser tab and in the web app manifest.
 
 `StudyLanguage.Tutor` holds the AI features' instructions for each learner
 language: wrong-answer explanations, memory aids, the reading tutor, the Live

@@ -40,7 +40,7 @@
 
   $effect(() => {
     document.documentElement.lang = htmlLang(app.locale);
-    document.title = app.t('app.title');
+    if (app.config) document.title = app.t('app.title');
   });
 
   $effect(() => {

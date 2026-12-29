@@ -17,6 +17,18 @@ const (
 	ReadingIPA      ReadingAid = "ipa"
 )
 
+type SampleWord struct {
+	Text    string
+	Reading string
+}
+
+type CourseSample struct {
+	I, Student, Book, Water SampleWord
+	IAmAStudent             string
+	AreYouAStudent          string
+	YesIAm                  string
+}
+
 type StudyLanguage struct {
 	Target           string
 	Name             string
@@ -24,6 +36,7 @@ type StudyLanguage struct {
 	Reading          ReadingAid
 	SpeechVoice      string
 	CourseRules      course.LessonRules
+	CourseSample     CourseSample
 	Tutor            map[string]TutorInstructions
 }
 
@@ -34,7 +47,11 @@ var Japanese = StudyLanguage{
 	Reading:          ReadingFurigana,
 	SpeechVoice:      "ja-JP",
 	CourseRules:      jpcourse.LessonRules,
-	Tutor:            japaneseTutor,
+	CourseSample: CourseSample{
+		I: SampleWord{"私", "わたし"}, Student: SampleWord{"学生", "がくせい"}, Book: SampleWord{"本", "ほん"}, Water: SampleWord{"水", "みず"},
+		IAmAStudent: "私は学生です。", AreYouAStudent: "学生ですか。", YesIAm: "はい、学生です。",
+	},
+	Tutor: japaneseTutor,
 }
 
 func (l StudyLanguage) Validate() error {
@@ -59,6 +76,16 @@ func (l StudyLanguage) Validate() error {
 	if l.Reading != ReadingFurigana && l.Reading != ReadingIPA {
 		errs = append(errs, fmt.Errorf("study language has unknown reading aid %q", l.Reading))
 	}
+	if !l.CourseSample.complete() {
+		errs = append(errs, errors.New("study language needs every word and sentence of the course sample"))
+	}
 	errs = append(errs, l.validateTutor())
 	return errors.Join(errs...)
+}
+
+func (s CourseSample) complete() bool {
+	return !slices.Contains([]string{
+		s.I.Text, s.I.Reading, s.Student.Text, s.Student.Reading, s.Book.Text, s.Book.Reading, s.Water.Text, s.Water.Reading,
+		s.IAmAStudent, s.AreYouAStudent, s.YesIAm,
+	}, "")
 }

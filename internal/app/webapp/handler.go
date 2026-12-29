@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -58,6 +59,7 @@ type Handler struct {
 	oauth                *oauthServer
 	catalog              *domain.Catalog
 	language             domain.StudyLanguage
+	appName              string
 	drills               map[study.ItemKind]webpart.Drill
 	drillKinds           []study.ItemKind
 	drillViews           []offeredDrillView
@@ -129,6 +131,7 @@ type Params struct {
 	OAuth                *oauth.Service
 	PublicURL            string
 	OAuthClientHosts     []string
+	AppName              string
 }
 
 func newHandler(p Params) (*Handler, error) {
@@ -187,6 +190,7 @@ func newHandler(p Params) (*Handler, error) {
 		audio:                newPrivateAudioHandler(p.AudioDir, !p.Access.Unrestricted()),
 		adminStatus:          p.AdminReminderStatus,
 		adminTrigger:         p.AdminReminderTrigger,
+		appName:              cmp.Or(p.AppName, defaultAppName),
 		reminderSettings:     p.ReminderSettings,
 		push:                 p.Push,
 		preferences:          p.LearnerPreferences,
@@ -264,6 +268,7 @@ func (h *Handler) registerRoutes(mux router) {
 	mux.HandleFunc("GET /ui/health", h.handleHealth)
 	mux.HandleFunc("GET /ui/static/audio/", h.serveAudio)
 	serveFrontendAssets(mux)
+	mux.HandleFunc("GET /ui/manifest.webmanifest", h.serveManifest)
 }
 
 func (h *Handler) serveAudio(w http.ResponseWriter, r *http.Request) {

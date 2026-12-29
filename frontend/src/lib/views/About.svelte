@@ -11,6 +11,7 @@
 
 <h2>{app.t('about.title')}</h2>
 
+{#if data.Words || data.PackFiles.length || data.Audio}
 <section class="card">
   <h3>{app.t('about.content.title')}</h3>
   <p>{app.t('about.content.counts', { words: data.Words, kanji: data.Kanji })}</p>
@@ -28,6 +29,7 @@
     <ul>{#each data.AudioPackFiles as file}<li><code>{file}</code></li>{/each}</ul>
   {/if}
 </section>
+{/if}
 
 {#if data.PackAttribution}
   <section class="card">

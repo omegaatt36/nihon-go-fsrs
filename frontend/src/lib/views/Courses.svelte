@@ -13,20 +13,21 @@
     if (data.Error) errorNotice?.scrollIntoView({ block: 'center' });
   });
 
+  const of = $derived(app.config?.Language?.CourseSample);
   const sample = $derived({
     book: app.t('courses.example.book'),
     lesson: 1,
     title: app.t('courses.example.lessonTitle'),
     words: [
-      { ja: '私', kana: 'わたし', zh: app.t('courses.example.meaning1'), pos: app.t('courses.example.pos1') },
-      { ja: '学生', kana: 'がくせい', zh: app.t('courses.example.meaning2'), pos: app.t('courses.example.pos2') },
-      { ja: '本', kana: 'ほん', zh: app.t('courses.example.meaning3'), pos: app.t('courses.example.pos2') },
-      { ja: '水', kana: 'みず', zh: app.t('courses.example.meaning4'), pos: app.t('courses.example.pos2') },
+      { ja: of?.I.Text, kana: of?.I.Reading, zh: app.t('courses.example.meaning1'), pos: app.t('courses.example.pos1') },
+      { ja: of?.Student.Text, kana: of?.Student.Reading, zh: app.t('courses.example.meaning2'), pos: app.t('courses.example.pos2') },
+      { ja: of?.Book.Text, kana: of?.Book.Reading, zh: app.t('courses.example.meaning3'), pos: app.t('courses.example.pos2') },
+      { ja: of?.Water.Text, kana: of?.Water.Reading, zh: app.t('courses.example.meaning4'), pos: app.t('courses.example.pos2') },
     ],
-    examples: [{ ja: '私は学生です。', zh: app.t('courses.example.exMeaning') }],
+    examples: [{ ja: of?.IAmAStudent, zh: app.t('courses.example.exMeaning') }],
     dialogue: [
-      { speaker: 'A', ja: '学生ですか。', zh: app.t('courses.example.dialogue1') },
-      { speaker: 'B', ja: 'はい、学生です。', zh: app.t('courses.example.dialogue2') },
+      { speaker: 'A', ja: of?.AreYouAStudent, zh: app.t('courses.example.dialogue1') },
+      { speaker: 'B', ja: of?.YesIAm, zh: app.t('courses.example.dialogue2') },
     ],
   });
 
@@ -37,7 +38,7 @@
       ...words.map(w => [book, lesson, title, 'word', w.ja, w.kana, w.zh, w.pos, '']),
       ...examples.map(e => [book, lesson, title, 'example', e.ja, '', e.zh, '', '']),
       ...dialogue.map(d => [book, lesson, title, 'dialogue', d.ja, '', d.zh, '', d.speaker]),
-    ].map(row => row.join(separator)).join('\n');
+    ].map(row => row.map(cell => String(cell).includes(separator) ? `"${cell}"` : cell).join(separator)).join('\n');
   }
 
   async function pick(event: Event): Promise<void> {
@@ -91,7 +92,7 @@
 
 <details class="card">
   <summary>{app.t('courses.formatSummary')}</summary>
-  <p class="hint">{app.t('courses.formatBody')}</p>
+  <p class="hint">{app.t('courses.formatBody')}{#if app.courseWordKind === 'vocab'} {app.t('courses.formatCatalog')}{/if}</p>
   <h3>JSON</h3>
   <pre class="code">{JSON.stringify(sample, null, 2)}</pre>
   <p class="hint">{app.t('courses.formatFooterBefore')}<code>{'{ "book": "…", "lessons": [ ... ] }'}</code>{app.t('courses.formatFooterAfter')}</p>
