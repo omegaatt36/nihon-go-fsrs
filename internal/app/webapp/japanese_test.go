@@ -60,7 +60,7 @@ func pageHandler(t *testing.T, h *Handler, request string) http.HandlerFunc {
 func TestLanguagePagesFollowTheLanguage(t *testing.T) {
 	japaneseApp := newTestHandlerWithDB(t)
 	other, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemLessonWord)
-	for _, name := range []string{"mock", "grammar", "browse", "browse/item", "reading"} {
+	for _, name := range []string{"mock", "grammar", "browse", "browse/item", "reading", "exam-plan"} {
 		for _, tt := range []struct {
 			app        string
 			h          *Handler

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -29,8 +30,8 @@ func TestRequestLocaleAndErrorMessages(t *testing.T) {
 	examReq.Header.Set("X-Nihongo-Locale", "en")
 	signIn(h, examReq, 0)
 	examRec := httptest.NewRecorder()
-	h.handleExamPlan(examRec, examReq)
-	examView := decodeEnvelope[examPlanView](t, examRec).Data
+	pageHandler(t, h, "GET exam-plan")(examRec, examReq)
+	examView := decodeEnvelope[japanese.ExamPlanView](t, examRec).Data
 	if !strings.Contains(examView.Error, "Choose N5–N1") {
 		t.Fatalf("exam plan EN error = %q", examView.Error)
 	}

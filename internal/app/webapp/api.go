@@ -65,7 +65,6 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/params", h.handleParams)
 	mux.HandleFunc("GET /ui/api/preferences", h.handlePreferences)
 	mux.HandleFunc("POST /ui/api/preferences", h.handleLearnerPreferencesSave)
-	mux.HandleFunc("GET /ui/api/exam-plan", h.handleExamPlan)
 	for _, request := range h.pageRequests() {
 		mux.HandleFunc(request.Method+" /ui/api/"+request.Path, h.signedIn(request.Serve))
 	}

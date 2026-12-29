@@ -8,26 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-func TestExamPlanEstimatesRemainingAndCapacity(t *testing.T) {
-	p := examPlan(100, 20, 10, 10)
-	if p.Remaining != 80 || p.StudyDays != 8 || p.NeededPerDay != 10 || p.Capacity != 40 || p.Fits {
-		t.Fatalf("unexpected plan: %+v", p)
-	}
-	p = examPlan(10, 20, 1, 10)
-	if p.Remaining != 0 || p.StudyDays != 1 || !p.Fits {
-		t.Fatalf("unexpected finished plan: %+v", p)
-	}
-}
-
 func TestExamPlanHandlerValidatesInput(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	got := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=0&date=2099-01-01", nil)).Data
+	got := decodeEnvelope[japanese.ExamPlanView](t, serve(t, pageHandler(t, h, "GET exam-plan"), "/ui/exam-plan?set=n5&minutes=0&date=2099-01-01", nil)).Data
 	if got.Calculated || got.Error == "" {
 		t.Errorf("invalid minutes: %+v, want an error and no estimate", got)
 	}
@@ -36,7 +26,7 @@ func TestExamPlanHandlerValidatesInput(t *testing.T) {
 func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	date := time.Now().AddDate(0, 0, 30).Format(time.DateOnly)
-	base := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
+	base := decodeEnvelope[japanese.ExamPlanView](t, serve(t, pageHandler(t, h, "GET exam-plan"), "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
 	if !base.Calculated || base.Error != "" || base.Total == 0 || base.Learned != 0 || base.Remaining != base.Total {
 		t.Fatalf("plan = %+v, want every N5 word remaining for a learner with no reviews", base)
 	}
@@ -44,7 +34,7 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, h.wordLevels[domain.SetN5][0], domain.MarkKnown); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	afterKnown := decodeEnvelope[examPlanView](t, serve(t, h.handleExamPlan, "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
+	afterKnown := decodeEnvelope[japanese.ExamPlanView](t, serve(t, pageHandler(t, h, "GET exam-plan"), "/ui/exam-plan?set=n5&minutes=15&date="+date, nil)).Data
 	if afterKnown.Learned != 1 || afterKnown.Remaining != base.Total-1 {
 		t.Errorf("after MarkKnown: %+v, want Learned=1 Remaining=%d", afterKnown, base.Total-1)
 	}
@@ -73,8 +63,8 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	req.Header.Set("X-Nihongo-Locale", "en")
 	signIn(emptyH, req, 0)
 	rec := httptest.NewRecorder()
-	emptyH.handleExamPlan(rec, req)
-	emptyView := decodeEnvelope[examPlanView](t, rec).Data
+	pageHandler(t, emptyH, "GET exam-plan")(rec, req)
+	emptyView := decodeEnvelope[japanese.ExamPlanView](t, rec).Data
 	if emptyView.Calculated || !strings.Contains(emptyView.Error, "No vocabulary") {
 		t.Errorf("empty N2 plan = %+v, want Calculated=false and error", emptyView)
 	}

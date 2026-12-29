@@ -36,12 +36,13 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 		drills = append(drills, sounds.drill())
 		reader := reading.New(o.ReadingSources...)
 		texts := newReadingPages(h, reader, o.OwnTexts)
-		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page())
+		levels := quizzes.WordLevels()
+		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page(), examPlans{h, levels}.page())
 		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}
 		return webpart.Parts{
-			Drills: drills, Pages: pages, WordLevels: quizzes.WordLevels(),
+			Drills: drills, Pages: pages, WordLevels: levels,
 			Dictionary: reader, Shadowing: texts.shadowRound, Readable: texts.readable,
 			Credits: []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
 		}
