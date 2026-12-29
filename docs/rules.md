@@ -25,6 +25,7 @@ toward the next one. Kana and shadowed sentences never rest. See
 | **Learn 5 more today** | 5 for that day each time you press it, and the limit stays as it is |
 | Words you know that join Listening → Kanji | 10 a day, not counted as new |
 | Textbook sentences that join listening | 10 a day, not counted as new |
+| New sentences and grammar points in the daily plan's lesson steps | 2 sentences and 1 point a day, not counted as new. None when the limit is 0 |
 
 A word you meet in a second direction is not new again. Words you practise while
 catching up on earlier lessons are.
@@ -34,9 +35,15 @@ catching up on earlier lessons are.
 | What | How many |
 |---|---|
 | Questions in a session | At most 20, without retries |
-| Reviews while new steps wait | Up to half of the session |
-| The same with 30 or more cards due | Up to three quarters |
+| Reviews while new steps wait | Up to half of the session, and the room the new steps leave |
+| The same with 30 or more cards due | All of it |
 | Reviews when no new step is left | All of it |
+
+In the plan's lesson steps, new items come first and due ones after them. Drills you
+start yourself draw a due card 60% of the time, a new item 25% and any item you have
+seen 15%.
+
+The new words step counts the lesson's words you met for the first time today.
 
 A choice of 3, 8 or 15 minutes sets the number of questions from your pace today,
 or from 30 seconds a question until the app knows it. The choice of extra

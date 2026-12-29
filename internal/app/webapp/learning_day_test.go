@@ -31,13 +31,13 @@ func TestLearningDay(t *testing.T) {
 	record(2, now.Add(-time.Hour))
 	record(1, now.Add(-time.Minute))
 	record(1, now)
-	day := h.learningDay(req, 0, now)
+	day := h.learningDay(req, 0, study.DailyPlan{}, now)
 	if day.Shadowed != 1 || day.Drills != 0 || day.Mission != "" || day.Article != a.ID || len(day.Sentences) != 2 || day.Sentences[0] != 2 || day.Sentences[1] == 1 {
 		t.Fatalf("day: %+v", day)
 	}
 	record(0, now)
 	record(2, now)
-	if day := h.learningDay(req, 0, now); day.Shadowed != 3 || day.Article != "" {
+	if day := h.learningDay(req, 0, study.DailyPlan{}, now); day.Shadowed != 3 || day.Article != "" {
 		t.Fatalf("finished: %+v", day)
 	}
 }
@@ -91,17 +91,17 @@ func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if day := h.learningDay(req, 0, now); day.Drills != 1 || day.Mission == "" || day.Spoke {
+	if day := h.learningDay(req, 0, study.DailyPlan{}, now); day.Drills != 1 || day.Mission == "" || day.Spoke {
 		t.Fatalf("before exchange: %+v", day)
 	}
 	turns := []domain.LiveTurn{{Role: "user", Text: "こんにちは"}, {Role: "model", Text: "こんにちは"}}
 	if _, err := store.SaveLiveTranscript(ctx, 0, id, turns); err != nil {
 		t.Fatal(err)
 	}
-	if day := h.learningDay(req, 0, now); !day.Spoke {
+	if day := h.learningDay(req, 0, study.DailyPlan{}, now); !day.Spoke {
 		t.Fatalf("missing exchange: %+v", day)
 	}
-	if day := h.learningDay(req, 0, now.AddDate(0, 0, 1)); day.Spoke || day.Drills != 0 {
+	if day := h.learningDay(req, 0, study.DailyPlan{}, now.AddDate(0, 0, 1)); day.Spoke || day.Drills != 0 {
 		t.Fatalf("stale goals: %+v", day)
 	}
 }
@@ -113,7 +113,7 @@ func TestLearningDayLogsUnreadableHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := authenticatedTestRequest(http.MethodGet, "/ui/api/home", nil)
-	if day := h.learningDay(req, 0, time.Now()); day != nil {
+	if day := h.learningDay(req, 0, study.DailyPlan{}, time.Now()); day != nil {
 		t.Fatalf("day = %+v, want nil without answer history", day)
 	}
 	if !strings.Contains(logs.String(), "failed to load today's answers") {

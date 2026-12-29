@@ -19,13 +19,20 @@ the next session.
 
 - **Pick a time.** Choose 3, 8 or 15 minutes, and the app works out how many
   questions fit at your pace. It is a size, not a timer. Tap it again to go back.
-- **Behind on reviews?** They get a larger share of the session until fewer are
-  waiting ([the numbers](rules.md#a-short-session)).
+- **Behind on reviews?** With 30 or more cards due, a session is only reviews.
+  With a textbook, the plan also puts its new steps away until fewer are waiting
+  ([the numbers](rules.md#a-short-session)).
 - **One step only.** Tap a step in the plan to do just that one.
 
 The session ends in one summary: how each step went, what you missed, and what
 you gained. Tap a missed item to try it again. Shadowing and conversation have
 pages of their own, so they stay in the plan under the summary.
+
+## If you want more
+
+Under the goals, **If you want more** offers practice that does not count toward the
+day: putting the lesson's sentences in order, a role-play and a speaking mission,
+each when your app has it. A day is complete without any of it.
 
 ## If you stop halfway
 
@@ -47,10 +54,13 @@ To learn more every day, raise **New items per day** under **More tools**, in
 ## With a textbook
 
 Choose a [textbook you imported](courses.md) under **Training Focus**, and the
-plan follows your lesson: due reviews first, then its new words, grammar,
-sentences and word order, and with *Gemini* a role-play that keeps to words you
-have reached. A step with too little to ask is left out.
+plan follows your lesson. A day is your due reviews, the lesson's new words up to
+your [daily limit](rules.md#new-items), one grammar point, two sentences, and
+shadowing if your device can record.
 
+- **No filler.** A step asks what is new, then what is due. It never repeats a card
+  early to reach a number, so a step with nothing to ask is left out. To go over
+  the lesson again, open a [drill](drills.md) or your textbook's page.
 - **Finishing a lesson.** A lesson is finished when you have learned its words and
   sentences, or sooner if you pass the short
   [end-of-lesson check](courses.md#end-of-lesson-check). Home then offers the next
@@ -68,10 +78,9 @@ Importing a second book does not change your focus until you choose it.
 
 ## Without a textbook
 
-Each day the plan suggests five answers, three sentences to shadow if your device
-can record, and one spoken exchange if voice chat is available. Then it still
-shows how many reviews are due, and you can do 5, 10 or 20 more, or as many as fit
-in 5, 10 or 20 minutes. Extra rounds do not change the daily goal.
+Each day the plan suggests five answers, and three sentences to shadow if your
+device can record. Then it still shows how many reviews are due, and you can do 5,
+10 or 20 more, or as many as fit in 5, 10 or 20 minutes. Extra rounds do not change the daily goal.
 
 The N5 and N4 word lists under **Training Focus** say about how many days it takes
 to meet every word.

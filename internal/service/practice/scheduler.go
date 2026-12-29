@@ -11,6 +11,11 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
+const (
+	PlanSentences = 2
+	PlanGrammar   = 1
+)
+
 var japanesePolicy = study.Policy{
 	MarkedKinds:  map[study.ItemKind]bool{domain.ItemVocab: true},
 	KnownMark:    domain.MarkKnown,
@@ -24,6 +29,7 @@ var japanesePolicy = study.Policy{
 		domain.ItemLessonWord: {domain.LessonWordListening: true},
 	},
 	RolloutDailyStarts: 10,
+	ExtraDailyStarts:   map[study.ItemKind]int{domain.ItemSentence: PlanSentences, domain.ItemGrammar: PlanGrammar},
 	SelfRatedKinds:     map[study.ItemKind]bool{domain.ItemShadow: true},
 	Rest: study.RestRule{
 		MissedDays: 5,
@@ -34,8 +40,9 @@ var japanesePolicy = study.Policy{
 }
 
 type Scheduler struct {
-	repo   ProgressRepository
-	engine *study.Scheduler
+	repo    ProgressRepository
+	engine  *study.Scheduler
+	buckets []study.Bucket
 }
 
 func NewScheduler(repo ProgressRepository) *Scheduler {
@@ -63,7 +70,23 @@ func (s *Scheduler) marks(ctx context.Context, userID int64) map[string]string {
 }
 
 func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) (string, error) {
+	if s != nil && len(s.buckets) > 0 {
+		return s.core().NextKeyFrom(ctx, userID, kind, direction, allKeys, now, s.buckets...)
+	}
 	return s.core().NextKey(ctx, userID, kind, direction, allKeys, now)
+}
+
+func (s *Scheduler) From(buckets ...study.Bucket) *Scheduler {
+	if s == nil {
+		return nil
+	}
+	only := *s
+	only.buckets = buckets
+	return &only
+}
+
+func (s *Scheduler) PlannedLeft(ctx context.Context, userID int64, kind study.ItemKind, direction string, keys []string, now time.Time) (int, error) {
+	return s.core().PlannedLeft(ctx, userID, kind, direction, keys, now)
 }
 
 type DueItem = study.DueItem
@@ -125,6 +148,13 @@ func (s *Scheduler) IntroducedKeys(ctx context.Context, userID int64, kind study
 		return nil, nil
 	}
 	return s.repo.IntroducedKeys(ctx, userID, kind)
+}
+
+func (s *Scheduler) IntroducedToday(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]struct{}, error) {
+	if s == nil || s.repo == nil {
+		return nil, nil
+	}
+	return s.repo.IntroducedToday(ctx, userID, kind, now)
 }
 
 func (s *Scheduler) RetrievabilityFor(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]float64, error) {

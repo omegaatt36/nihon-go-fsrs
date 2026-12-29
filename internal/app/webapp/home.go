@@ -122,7 +122,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	newLimit := wordPathLimit(plan, planAvailable)
 	var day *learningDay
 	if hasDueRepo && planAvailable && learningState != "unavailable" {
-		day = h.learningDay(r, userID, now)
+		day = h.learningDay(r, userID, plan, now)
 		if day != nil {
 			day.ShadowDue = dueCounts[domain.ItemShadow]
 		}

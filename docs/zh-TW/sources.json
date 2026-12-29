@@ -61,11 +61,12 @@
   "daily-plan": {
     "daily-plan": "1d991e557638",
     "the-week": "d1758c46545d",
-    "a-short-session": "abc6e38f5c6e",
+    "a-short-session": "b0aa13ea465e",
+    "if-you-want-more": "bad706ecb9c5",
     "if-you-stop-halfway": "b83693274176",
     "when-you-want-to-learn-more": "270d45f846af",
-    "with-a-textbook": "56b93d2963be",
-    "without-a-textbook": "4c1fb5e7fce7",
+    "with-a-textbook": "c549ab8c4590",
+    "without-a-textbook": "2d7041f0c8e3",
     "drills-to-try-later": "f8e349ae4c1b"
   },
   "drills": {
@@ -123,8 +124,8 @@
   "rules": {
     "how-practice-is-counted": "eeb9d4613d07",
     "when-an-item-comes-back": "609e52e9c831",
-    "new-items": "748a1f080862",
-    "a-short-session": "5acf1fbcd6c5",
+    "new-items": "20edae9cf0e4",
+    "a-short-session": "147a099e38d3",
     "typed-readings": "7f84113e88cb",
     "words-that-count-as-mastered": "3c27e6c8ab93",
     "figures-in-stats": "2439a1f0fde6",

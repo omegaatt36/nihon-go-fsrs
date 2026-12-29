@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 var englishForMandarin = domain.StudyLanguage{
@@ -257,7 +258,7 @@ func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 		lesson.Examples = append(lesson.Examples, course.Example{Target: e, Meaning: "意思"})
 	}
 	course := course.Course{Title: "練習帳", CurrentLesson: 1, Lessons: []course.Lesson{lesson}}
-	day := &learningDay{answered: map[study.ItemKind]map[string]bool{}}
+	day := &learningDay{now: time.Now(), newLeft: 5}
 	for _, tt := range []struct {
 		name   string
 		drills []study.ItemKind
@@ -269,7 +270,7 @@ func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := newTestHandlerTeaching(t, nil, tt.drills...)
 			var kinds []string
-			for _, step := range h.lessonPath(course, 1, day, false) {
+			for _, step := range h.lessonPath(t.Context(), 0, course, 1, progress.Words{}, day, false) {
 				kinds = append(kinds, step.Kind)
 			}
 			if !slices.Contains(kinds, "sentences") || slices.Contains(kinds, "words") != tt.words {

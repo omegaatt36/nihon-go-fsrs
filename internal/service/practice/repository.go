@@ -19,6 +19,8 @@ type ProgressRepository interface {
 
 	LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error)
 
+	IntroducedToday(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) (map[string]struct{}, error)
+
 	LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error)
 
 	ActivityDays(ctx context.Context, userID int64) ([]string, error)

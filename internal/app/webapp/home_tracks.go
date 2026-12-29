@@ -36,7 +36,7 @@ type courseTrackView struct {
 	Learned        int
 	CanDo          course.LessonCanDo
 	Check          *lessonCheckView `json:",omitempty"`
-	Today          []lessonStepView `json:",omitempty"`
+	Today          []lessonStepView `json:",omitzero"`
 }
 
 type nextLessonView struct {
@@ -119,7 +119,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
 		}
 		if day != nil {
-			v.Today = h.catchUpWords(h.lessonPath(c, v.CurrentLesson, day, rolePlay), s, p, day)
+			v.Today = h.catchUpWords(h.lessonPath(ctx, userID, c, v.CurrentLesson, p, day, rolePlay), s, p, day)
 		}
 		t := trackView{ID: progress.CourseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
 		if len(s.Volumes) > 1 {

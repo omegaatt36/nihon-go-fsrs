@@ -18,9 +18,14 @@ test('a short session reviews first, then keeps plan order for the new steps', (
   assert.equal(steps.reduce((sum, s) => sum + s.count, 0), SESSION_QUESTIONS);
 });
 
-test('due reviews take half a session, or three quarters of a backlog', () => {
+test('due reviews take half a session, or all of it in a backlog', () => {
   assert.deepEqual(planSession(withReviews(REVIEW_BACKLOG - 1)).map((s) => [s.name, s.count]), [['Review', 10], ['Words', 5], ['Grammar', 3], ['Sentences', 2]]);
-  assert.deepEqual(planSession(withReviews(REVIEW_BACKLOG)).map((s) => [s.name, s.count]), [['Review', 15], ['Words', 5]]);
+  assert.deepEqual(planSession(withReviews(REVIEW_BACKLOG)).map((s) => [s.name, s.count]), [['Review', SESSION_QUESTIONS]]);
+});
+
+test('reviews also take the room that the new steps leave', () => {
+  const steps = planSession([{ name: 'Words', href: '/ui/quiz?kind=vocab', left: 3 }, { name: 'Review', href: '/ui/quiz?kind=due', left: 25, review: true }]);
+  assert.deepEqual(steps.map((s) => [s.name, s.count]), [['Review', 17], ['Words', 3]]);
 });
 
 test('with no new step left the reviews take the whole session', () => {
@@ -71,12 +76,13 @@ test('time choices use today’s pace or the 30-second estimate and keep the ses
 });
 
 test('a timed lesson respects the remaining work and review share, including after resume', () => {
-  const steps = planTimedSession(lessonDay, 8, 40);
-  assert.deepEqual(steps.map(s => [s.name, s.count]), [['Review', 9], ['Words', 3]]);
+  const day = withReviews(20);
+  const steps = planTimedSession(day, 8, 40);
+  assert.deepEqual(steps.map(s => [s.name, s.count]), [['Review', 6], ['Words', 5], ['Grammar', 1]]);
   const resumed = JSON.parse(JSON.stringify({ steps, index: 1 }));
   assert.ok(isGuide(resumed));
   assert.deepEqual(resumed.steps, steps);
-  assert.deepEqual(planTimedSession(lessonDay, 15, 5), planSession(lessonDay));
+  assert.deepEqual(planTimedSession(day, 15, 5), planSession(day));
 });
 
 test('extra practice follows a short review step without duplicating reviews', () => {

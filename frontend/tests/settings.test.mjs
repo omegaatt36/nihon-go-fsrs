@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, canType, isListening, courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, withoutListening, wordPathHref } from '../src/lib/settings.ts';
+import { KINDS, canType, isListening, planHref, courseGrammarHref, courseHref, courseLessonWordHref, courseOrderHref, courseSentenceHref, defaultSettings, isFixedRoundHref, lessonCheckHref, mistakesHref, loadPrefs, loadSettings, normalizeSettings, optionsOf, quizHref, reviewHref, withoutListening, wordPathHref } from '../src/lib/settings.ts';
 
 function withStorage(entries, run) {
   const original = globalThis.localStorage;
@@ -98,6 +98,11 @@ test('courseGrammarHref drills a textbook scope\'s grammar points', () => {
   assert.equal(courseGrammarHref(3, 2), '/ui/quiz?kind=grammar&course=3&lesson=2');
   assert.equal(courseGrammarHref(3, 2, true), '/ui/quiz?kind=grammar&course=3&lesson=2&scope=only');
   assert.equal(quizHref(normalizeSettings({}), 'grammar'), '/ui/quiz?kind=grammar');
+});
+
+test('planHref asks the plan\'s questions only', () => {
+  assert.equal(planHref(courseGrammarHref(3, 2, true)), '/ui/quiz?kind=grammar&course=3&lesson=2&scope=only&plan=1');
+  assert.equal(withoutListening(planHref(courseSentenceHref(defaultSettings, 3, 2, true))), '/ui/quiz?kind=sentence&course=3&lesson=2&scope=only&plan=1');
 });
 
 test('courseOrderHref drills a textbook scope\'s word-order sentences', () => {

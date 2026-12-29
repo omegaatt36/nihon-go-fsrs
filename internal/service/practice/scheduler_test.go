@@ -182,6 +182,10 @@ func (s *stubProgressRepository) IntroducedKeys(context.Context, int64, study.It
 	return s.introduced, nil
 }
 
+func (s *stubProgressRepository) IntroducedToday(context.Context, int64, study.ItemKind, time.Time) (map[string]struct{}, error) {
+	return nil, nil
+}
+
 func (s *stubProgressRepository) Mark(context.Context, int64, string, string) error {
 	return errors.New("stubProgressRepository: Mark not implemented")
 }

@@ -185,6 +185,7 @@ func TestSummaryAgainHrefCourseDrills(t *testing.T) {
 		{"sentence with listening", []string{"kind=sentence", "direction=mixed"}, "/ui/quiz?kind=sentence&direction=mixed"},
 		{"sentence scoped", []string{"kind=sentence", "course=3", "lesson=2", "scope=only"}, "/ui/quiz?kind=sentence&course=3&lesson=2&scope=only"},
 		{"grammar scoped", []string{"kind=grammar", "course=3", "lesson=2", "scope=only"}, "/ui/quiz?kind=grammar&course=3&lesson=2&scope=only"},
+		{"a plan step is free practice the second time", []string{"kind=grammar", "course=3", "lesson=2", "scope=only", "plan=1"}, "/ui/quiz?kind=grammar&course=3&lesson=2&scope=only"},
 		{"order scoped", []string{"kind=order", "course=3", "lesson=2"}, "/ui/quiz?kind=order&course=3&lesson=2"},
 	}
 	for _, tc := range cases {

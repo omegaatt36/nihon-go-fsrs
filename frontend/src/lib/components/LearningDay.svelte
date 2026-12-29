@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
-  import { courseGrammarHref, courseOrderHref, courseSentenceHref, defaultSettings, quizHref, wordPathHref } from '../settings';
+  import { courseGrammarHref, courseOrderHref, courseSentenceHref, defaultSettings, planHref, quizHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
   import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
@@ -32,9 +32,9 @@
     return day.ShadowDue ? `${lines} · ${app.t('home.day.shadowDue', { count: day.ShadowDue })}` : lines;
   }
 
-  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; countText?: string; run: () => unknown; drill?: Omit<StepCandidate, 'name'> };
+  type Step = { name: string; detail: string; count: number; goal: number; more?: boolean; optional?: boolean; countText?: string; run: () => unknown; drill?: Omit<StepCandidate, 'name'> };
 
-  const course = $derived(track?.Course?.Today?.length ? track.Course : undefined);
+  const course = $derived(track?.Course?.Today ? track.Course : undefined);
 
   function lessonStep(c: CourseTrack, step: LessonStep): Step {
     const left = Math.max(step.Goal - step.Count, 1);
@@ -45,14 +45,15 @@
       sentences: courseSentenceHref(app.settings, c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),
     };
-    const href = step.Kind === 'rolePlay' ? '' : hrefs[step.Kind];
+    const drill = step.Kind === 'rolePlay' ? '' : hrefs[step.Kind];
+    const href = drill && !step.Optional ? planHref(drill) : drill;
     const detail = back
       ? catchUpDetail(c, back)
       : step.Kind === 'words'
         ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
         : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);
     return {
-      name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal,
+      name: app.t(`home.day.lesson.${step.Kind}` as MessageKey), detail, count: step.Count, goal: step.Goal, optional: step.Optional, more: step.Optional,
       run: href ? () => app.start(href, 'push', left) : () => app.go(`/ui/role-play?course=${c.ID}`).then(() => {}),
       drill: href ? { href, left } : undefined,
     };
@@ -67,7 +68,7 @@
   function reviewStep(): Step {
     const detail = !due ? 'home.day.reviewClear' : due >= REVIEW_BACKLOG ? 'home.day.reviewBacklog' : 'home.day.reviewLeft';
     return {
-      name: app.t('home.day.review'), detail: app.t(detail, { count: due }),
+      name: app.t('home.day.review'), detail: app.t(detail, { count: due, limit: REVIEW_BACKLOG }),
       count: due ? 0 : 1, goal: 1, countText: due ? String(due) : '✓',
       run: () => app.start(app.reviewHref),
       drill: { href: app.reviewHref, left: due, review: true },
@@ -75,9 +76,11 @@
   }
 
   const recording = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  const lessonSteps = $derived(course ? (course.Today ?? []).map((step) => lessonStep(course, step)) : []);
+  const backlog = $derived(!!course && due >= REVIEW_BACKLOG);
   const steps = $derived.by(() => {
     const list: Step[] = course
-      ? [reviewStep(), ...(course.Today ?? []).map((step) => lessonStep(course, step))]
+      ? [reviewStep(), ...lessonSteps.filter((step) => !step.optional && (!backlog || step.count >= step.goal))]
       : [{
         name: app.t(due && day.Drills < goal ? 'home.day.review' : 'home.day.practice'),
         detail: due ? app.t('home.day.reviewLeft', { count: due }) : beginner ? app.t('home.kanaStart.button') : app.t('home.day.answers'),
@@ -89,10 +92,14 @@
       count: day.Shadowed, goal: 3, more: day.ShadowDue > 0,
       run: () => app.go(`/ui/reading?source=${day.ShadowSource || 'n5'}${day.Shadowed >= 3 ? '' : '&shadow=daily'}`).then(() => {}),
     });
+    return list;
+  });
+  const extras = $derived.by(() => {
+    const list = lessonSteps.filter((step) => step.optional);
     if (day.Mission) list.push({
       name: app.t('home.day.mission'),
       detail: day.Spoke ? app.t('home.day.exchange') : app.t(`rolePlay.scenario.${day.Mission}.title` as MessageKey),
-      count: Number(day.Spoke), goal: 1, run: () => app.go('/ui/live?mission=' + day.Mission).then(() => {}),
+      count: Number(day.Spoke), goal: 1, optional: true, more: true, run: () => app.go('/ui/live?mission=' + day.Mission).then(() => {}),
     });
     return list;
   });
@@ -115,16 +122,17 @@
     <h2 id="learning-day">{course ? app.t('home.day.lessonTitle', { lesson: course.CurrentLesson }) : app.t('home.day.title')}</h2>
     <small>{app.t('home.day.count', { done, total: steps.length })}</small>
   </div>
-  {#each steps as step, index}
+  {#snippet row(step: Step, marker: string)}
     <button class="step" aria-current={step === next ? "step" : undefined} disabled={app.pending || (step.count >= step.goal && !step.more)} onclick={step.run}>
-      <span class="marker" class:complete={step.count >= step.goal} aria-hidden="true">{step.count >= step.goal ? '✓' : index + 1}</span>
+      <span class="marker" class:complete={step.count >= step.goal} aria-hidden="true">{step.count >= step.goal ? '✓' : marker}</span>
       <span class="label"><strong>{step.name}</strong><small>{step.detail}</small></span>
       <span class="count">{step.countText ?? `${Math.min(step.count, step.goal)} / ${step.goal}`}</span>
       {#if step.goal > 1}
         <span class="bar thin" aria-hidden="true"><span style:width={Math.min(step.count / step.goal, 1) * 100 + '%'}></span></span>
       {/if}
     </button>
-  {/each}
+  {/snippet}
+  {#each steps as step, index}{@render row(step, String(index + 1))}{/each}
   {#if session.length}
     {#if !quiet && app.screen.view === 'home'}
       <div class="duration" role="group" aria-label={app.t('home.day.duration')}>
@@ -165,10 +173,17 @@
       {/if}
     </div>
   {/if}
+  {#if extras.length}
+    <div class="optional" role="group" aria-labelledby="learning-day-optional">
+      <small id="learning-day-optional">{app.t('home.day.optional')}</small>
+      {#each extras as step}{@render row(step, '+')}{/each}
+    </div>
+  {/if}
 </section>
 
 <style>
   .day { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); container-type: inline-size; }
+  .optional { display: grid; gap: var(--space-2); margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
   .extra { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .extra .heading { flex-basis: 100%; flex-wrap: wrap; }
   .extra .btn { flex: 1 1 auto; width: auto; max-width: 100%; white-space: normal; }

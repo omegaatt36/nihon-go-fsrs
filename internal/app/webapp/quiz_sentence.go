@@ -131,10 +131,10 @@ func sentenceNextHref(direction string, scope webpart.CourseScope) string {
 	return "/ui/quiz?kind=sentence" + mixedQuery(direction) + scope.Query()
 }
 
-func (h *Handler) sentenceAsks(ctx context.Context, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
+func sentenceAsks(ctx context.Context, scheduler *practice.Scheduler, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
 	return roundAsks(direction,
-		drillAsk[course.Sentence]{domain.SentenceCompose, h.scheduler.SentencePicker(ctx, userID, now)},
-		drillAsk[course.Sentence]{domain.SentenceListening, h.scheduler.ListeningPicker(ctx, userID, now)})
+		drillAsk[course.Sentence]{domain.SentenceCompose, scheduler.SentencePicker(ctx, userID, now)},
+		drillAsk[course.Sentence]{domain.SentenceListening, scheduler.ListeningPicker(ctx, userID, now)})
 }
 
 func focusSentence(key, direction string) []drillAsk[course.Sentence] {
@@ -172,15 +172,20 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 		pool = sentences.reached()
 	}
 
-	direction := query.Get("direction")
+	direction, now := query.Get("direction"), time.Now()
 	var asks []drillAsk[course.Sentence]
 	if focus := query.Get("focus"); focus != "" {
 		asks = focusSentence(focus, direction)
 		if !scoped {
 			pool = sentences.all()
 		}
+	} else if scope.Plan {
+		asks = append(
+			sentenceAsks(r.Context(), h.scheduler.From(study.BucketExtra), userID, direction, now),
+			sentenceAsks(r.Context(), h.scheduler.From(study.BucketDue), userID, direction, now)...,
+		)
 	} else {
-		asks = h.sentenceAsks(r.Context(), userID, direction, time.Now())
+		asks = sentenceAsks(r.Context(), h.scheduler, userID, direction, now)
 	}
 	if len(pool) == 0 {
 		renderError(w, r, http.StatusNotFound, "no sentences to practise")

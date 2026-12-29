@@ -144,7 +144,11 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 		pool = grammar.reached()
 	}
 
-	pick := d.Scheduler().GrammarPicker(r.Context(), userID, time.Now())
+	scheduler := d.Scheduler()
+	if scope.Plan {
+		scheduler = scheduler.From(study.BucketExtra, study.BucketDue)
+	}
+	pick := scheduler.GrammarPicker(r.Context(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
 		pick = practice.Focus[course.CourseGrammar](focus)
 		if !scoped {

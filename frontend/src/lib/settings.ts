@@ -225,6 +225,10 @@ export function courseOrderHref(course: number, lesson: number, only = false): s
   return `/ui/quiz?${params}`;
 }
 
+export function planHref(href: string): string {
+  return `${href}&plan=1`;
+}
+
 export function reviewHref(offered: readonly Kind[], off: readonly Kind[]): string {
   const params = new URLSearchParams({ kind: 'due' });
   const kinds = offered.filter((kind) => !off.includes(kind));
