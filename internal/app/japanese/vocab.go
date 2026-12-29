@@ -292,6 +292,7 @@ func newVocabDrill(h webpart.Host, quiz *jpquiz.WordQuiz) webpart.Drill {
 		Typable:    func(direction string) bool { return vocabTypeSupported(domain.WordDirection(direction)) },
 		Label:      wordKeyLabel,
 		DetailHref: wordDetail(h),
+		CheckAs:    d.checkAs,
 		CourseKey:  domain.CourseEntryKey,
 		Enabled:    d.Enabled,
 		Available:  d.Available,
@@ -317,6 +318,13 @@ func newVocabDrill(h webpart.Host, quiz *jpquiz.WordQuiz) webpart.Drill {
 			return vocabNextHref(mode, set, input) + scope.Query()
 		},
 	}
+}
+
+func (d vocabDrill) checkAs(ctx context.Context, userID int64, key string) string {
+	if w, ok := d.FindWord(ctx, userID, key); ok && w.HasKanji() && !w.IsFalseFriend() {
+		return string(domain.WordKanjiReading)
+	}
+	return string(domain.WordReadingMeaning)
 }
 
 func (d vocabDrill) askable(ctx context.Context, userID int64) webpart.AskableFunc {
