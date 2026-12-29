@@ -78,6 +78,7 @@ type Handler struct {
 
 	wordLevels map[domain.WordSet][]string
 	pages      []webpart.Page
+	pronounce  func(w http.ResponseWriter, r *http.Request, userID int64)
 	dictionary webpart.Dictionary
 	credits    []webpart.Credit
 	feeds      []webpart.Credit
@@ -224,7 +225,7 @@ func newHandler(p Params) (*Handler, error) {
 		parts = p.LanguageParts(languageHost{h})
 	}
 	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
-	h.shadowing, h.readable = parts.Shadowing, parts.Readable
+	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {

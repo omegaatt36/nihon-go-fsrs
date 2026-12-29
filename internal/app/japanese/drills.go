@@ -44,7 +44,8 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 		return webpart.Parts{
 			Drills: drills, Pages: pages, WordLevels: levels,
 			Dictionary: reader, Shadowing: texts.shadowRound, Readable: texts.readable,
-			Credits: []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
+			Pronounce: speechScorer{h, reader}.score,
+			Credits:   []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
 		}
 	}
 }

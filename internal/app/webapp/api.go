@@ -76,7 +76,9 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/stats", h.handleStats)
 	mux.HandleFunc("GET /ui/api/review", h.handleReview)
 	mux.HandleFunc("POST /ui/api/review/rest/end", h.handleRestEnd)
-	mux.HandleFunc("POST /ui/api/pronounce", h.handlePronounce)
+	if h.pronounce != nil {
+		mux.HandleFunc("POST /ui/api/pronounce", h.signedIn(h.pronounce))
+	}
 	mux.HandleFunc("POST /ui/api/explain", h.handleExplain)
 	mux.HandleFunc("POST /ui/api/summary", h.handleSummary)
 	mux.HandleFunc("GET /ui/api/courses", h.handleCourses)
@@ -156,7 +158,7 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Preferences    *learnerPreferencesView
 		Language       studyLanguageView
 		Drills         []offeredDrillView
-	}{AppName: h.appName, DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.usesCodes(), BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: h.labels(), Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language), Drills: h.drillViews}
+	}{AppName: h.appName, DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.usesCodes(), BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.pronounce != nil && h.aiAvailable(r.Context(), userID, domain.AIPronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: h.labels(), Kana: json.RawMessage(kanaJSONOnce), Preferences: preferences, Language: newStudyLanguageView(h.language), Drills: h.drillViews}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the bootstrap data", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")

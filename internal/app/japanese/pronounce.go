@@ -1,4 +1,4 @@
-package webapp
+package japanese
 
 import (
 	"encoding/binary"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
@@ -30,7 +31,7 @@ var pronounceSchema = map[string]any{
 	"properties": map[string]any{"heard": map[string]string{"type": "STRING"}},
 }
 
-type pronounceView struct {
+type PronounceView struct {
 	Text     string
 	Heard    string
 	Expected string
@@ -39,40 +40,40 @@ type pronounceView struct {
 	Marks    []domain.PronounceMark
 }
 
-func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireAuth(w, r)
-	if !ok {
-		return
-	}
-	if !h.aiAvailable(r.Context(), userID, domain.AIPronounce) {
-		renderUserError(w, r, http.StatusForbidden, localeText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
+type speechScorer struct {
+	webpart.Host
+	dictionary webpart.Dictionary
+}
+
+func (h speechScorer) score(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !h.AIAvailable(r.Context(), userID, domain.AIPronounce) {
+		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
 	text := strings.TrimSpace(r.URL.Query().Get("text"))
 	kana := strings.TrimSpace(r.URL.Query().Get("kana"))
 	if text == "" || utf8.RuneCountInString(text) > maxPronounceRunes || utf8.RuneCountInString(kana) > maxPronounceRunes {
-		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Select Japanese text of up to 60 characters.", "請選一句 60 字以內的日文。"))
+		webpart.RenderUserError(w, r, http.StatusBadRequest, webpart.LocaleText(r, "Select Japanese text of up to 60 characters.", "請選一句 60 字以內的日文。"))
 		return
 	}
 	audio, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPronounceBytes))
 	if err != nil || !validPronounceWAV(audio) {
-		renderUserError(w, r, http.StatusBadRequest, localeText(r, "Recording format is invalid or exceeds 10 seconds. Please record again.", "錄音格式不正確或超過 10 秒，請重錄一次。"))
+		webpart.RenderUserError(w, r, http.StatusBadRequest, webpart.LocaleText(r, "Recording format is invalid or exceeds 10 seconds. Please record again.", "錄音格式不正確或超過 10 秒，請重錄一次。"))
 		return
 	}
-	view := pronounceView{Text: text}
+	view := PronounceView{Text: text}
 	if reading, known := domain.NormalizeKana(kana); kana != "" && known && reading != "" {
 		view.Expected, view.Scored = reading, true
-	} else if h.dictionary != nil {
-		if reading, known, err := h.dictionary.Reading(text); err == nil && known {
-			view.Expected, view.Scored = reading, true
-		}
+	} else if reading, known, err := h.dictionary.Reading(text); err == nil && known {
+		view.Expected, view.Scored = reading, true
 	}
 	var parsed struct {
 		Heard string `json:"heard"`
 	}
-	if !h.ask(w, r, userID, domain.AIPronounce, ai.Prompt{Instruction: pronounceInstruction, WAV: audio, Schema: pronounceSchema}, func(answer string) error {
+	if err := h.AskAI(r.Context(), userID, domain.AIPronounce, ai.Prompt{Instruction: pronounceInstruction, WAV: audio, Schema: pronounceSchema}, func(answer string) error {
 		return json.Unmarshal([]byte(answer), &parsed)
-	}) {
+	}); err != nil {
+		h.RenderAIError(w, r, domain.AIPronounce, err)
 		return
 	}
 	heard, _ := domain.NormalizeKana(parsed.Heard)
@@ -81,7 +82,7 @@ func (h *Handler) handlePronounce(w http.ResponseWriter, r *http.Request) {
 		score := domain.ScorePronunciation(view.Expected, heard)
 		view.Expected, view.Score, view.Marks = score.Expected, score.Score, score.Marks
 	}
-	if err := h.render(w, r, "pronounce_result", view); err != nil {
+	if err := h.Render(w, r, "pronounce_result", view); err != nil {
 		slog.WarnContext(r.Context(), "failed to render pronunciation result", "error", err)
 	}
 }
