@@ -2,6 +2,7 @@
   import Icon from '../components/Icon.svelte';
   import LearningDay from '../components/LearningDay.svelte';
   import WeeklyRecap from '../components/WeeklyRecap.svelte';
+  import Brand from '../components/Brand.svelte';
   import { app } from '../controller.svelte';
   import { deviceTimezone } from '../auth';
   import { soFar } from '../guided-session';
@@ -54,7 +55,7 @@
 </script>
 
 <header class="home-head">
-  <h1 class="brand">nihon<span>-go-fsrs</span></h1>
+  <Brand />
   {#if data.Streak.Show && (data.Streak.DaysThisWeek > 0 || data.Streak.Weeks > 0)}
     <span class="streaks">
       <span class="chip streak" title={app.t('home.streakTitle', { goal: data.Streak.WeekGoal })}><Icon name="streak" />{app.t('home.streak', { days: data.Streak.DaysThisWeek })}</span>

@@ -47,6 +47,10 @@ export function htmlLang(locale: Locale): string {
   return locale === 'zh-TW' ? 'zh-Hant' : 'en';
 }
 
+export function languageName(tag: string, locale: Locale): string {
+  return new Intl.DisplayNames([locale], { type: 'language' }).of(tag) ?? tag;
+}
+
 export function formatMessage(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
   const template = CATALOGS[locale]?.[key] ?? en[key] ?? String(key);
   if (!params) return template;

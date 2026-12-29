@@ -7,6 +7,7 @@ import {
   formatMessage,
   falseFriendNote,
   htmlLang,
+  languageName,
   localizedAdjClass,
   localizedCounterMeaning,
   localizedKanjiMeaning,
@@ -73,6 +74,13 @@ test('formatMessage interpolates placeholders and leaves unknown placeholders in
   assert.equal(formatMessage('zh-TW', 'home.streak', { days: 3 }), '本週 3 / 7 天');
   assert.equal(formatMessage('en', 'home.streak', { count: 3 }), '{days} / 7 days this week');
   assert.equal(formatMessage('en', 'browse.summary', { total: 100, page: 2, totalPages: 5 }), '100 words · Page 2 / 5');
+});
+
+test('wording names the study language and the app', () => {
+  assert.equal(languageName('ja', 'zh-TW'), '日文');
+  assert.equal(languageName('en', 'zh-TW'), '英文');
+  assert.equal(languageName('ja', 'en'), 'Japanese');
+  assert.equal(formatMessage('zh-TW', 'app.title', { app: 'english-fsrs', language: '英文' }), 'english-fsrs 英文練習');
 });
 
 test('localizedLabels preserves teaching order with optionsOf in both locales', () => {

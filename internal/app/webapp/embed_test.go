@@ -63,8 +63,10 @@ func TestEmbeddedFrontendAssetsAreServed(t *testing.T) {
 }
 
 func TestInstallableAppFilesAreServed(t *testing.T) {
+	h, _ := newTestHandlerWithStore(t)
 	mux := http.NewServeMux()
 	serveFrontendAssets(mux)
+	mux.HandleFunc("GET /ui/manifest.webmanifest", h.serveManifest)
 	get := func(t *testing.T, path, contentType string) *httptest.ResponseRecorder {
 		t.Helper()
 		rec := httptest.NewRecorder()
@@ -84,6 +86,8 @@ func TestInstallableAppFilesAreServed(t *testing.T) {
 	get(t, "/ui/service-worker.js", "text/javascript")
 	get(t, "/ui/icons/apple-touch-icon.png", "image/png")
 	var manifest struct {
+		Name     string `json:"name"`
+		Short    string `json:"short_name"`
 		StartURL string `json:"start_url"`
 		Scope    string `json:"scope"`
 		Display  string `json:"display"`
@@ -98,6 +102,9 @@ func TestInstallableAppFilesAreServed(t *testing.T) {
 	}
 	if manifest.StartURL != "/ui/" || manifest.Scope != "/ui/" || manifest.Display != "standalone" {
 		t.Errorf("manifest = %+v, want a standalone app under /ui/", manifest)
+	}
+	if manifest.Name != "nihon-go-fsrs" || manifest.Short != "nihon-go" {
+		t.Errorf("manifest names = %q and %q, want the Japanese app's", manifest.Name, manifest.Short)
 	}
 	if len(manifest.Icons) == 0 {
 		t.Error("manifest names no icons")

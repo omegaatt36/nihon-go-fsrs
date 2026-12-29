@@ -23,7 +23,12 @@ var englishForMandarin = domain.StudyLanguage{
 	LearnerLanguages: []string{"zh-TW"},
 	Reading:          domain.ReadingIPA,
 	SpeechVoice:      "en-US",
-	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
+	CourseSample: domain.CourseSample{
+		I: domain.SampleWord{Text: "I", Reading: "aɪ"}, Student: domain.SampleWord{Text: "student", Reading: "ˈstuːdənt"},
+		Book: domain.SampleWord{Text: "book", Reading: "bʊk"}, Water: domain.SampleWord{Text: "water", Reading: "ˈwɔːtɚ"},
+		IAmAStudent: "I'm a student.", AreYouAStudent: "Are you a student?", YesIAm: "Yes, I'm a student.",
+	},
+	Tutor: map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
 }
 
 var englishTutorZH = domain.TutorInstructions{
@@ -102,6 +107,32 @@ func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
 	review := url.Values{"kind": {"sentence"}, "key": {due.Data.ItemKey}, "picked": {due.Data.Answer}, "due": {"1"}}
 	if got := decodeEnvelope[sentenceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", review)).Data; !got.Correct || got.Prompt != "我有一個問題。" {
 		t.Errorf("review answer = %+v, want the correction answered from the queue", got)
+	}
+}
+
+func TestAppBringsItsOwnName(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, domain.ItemSentence)
+	h.appName = "english-fsrs"
+
+	boot := httptest.NewRecorder()
+	h.handleBootstrap(boot, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
+	if got := decodeEnvelope[struct{ AppName string }](t, boot).Data.AppName; got != "english-fsrs" {
+		t.Errorf("bootstrap app name = %q, want english-fsrs", got)
+	}
+
+	rec := httptest.NewRecorder()
+	h.serveManifest(rec, httptest.NewRequest(http.MethodGet, "/ui/manifest.webmanifest", nil))
+	var manifest struct {
+		Name     string            `json:"name"`
+		Short    string            `json:"short_name"`
+		StartURL string            `json:"start_url"`
+		Icons    []json.RawMessage `json:"icons"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Name != "english-fsrs" || manifest.Short != "english-fsrs" || manifest.StartURL != "/ui/" || len(manifest.Icons) == 0 {
+		t.Errorf("manifest = %+v, want the app's name and the rest unchanged", manifest)
 	}
 }
 

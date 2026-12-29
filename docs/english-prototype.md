@@ -2,8 +2,7 @@
 
 `cmd/english-web` is a second study app built from the same packages: English
 for Mandarin speakers in Taiwan. It tests the [upstream plan](upstream.md) by
-running it. It is not a finished product, and nothing in it is Japanese except
-what the shared web interface still shows.
+running it. It is not a finished product.
 
 ## Run it
 
@@ -116,6 +115,8 @@ and a short conversation. At five new words a day it lasts about 80 days.
   Japanese app's, none of them named after a language.
 - Sign-in with one-time codes and Google, signed-in devices, and the admin page, all
   from the same settings as the Japanese app.
+- Its own name, `english-fsrs`, on the pages, in the browser tab and under its icon on a
+  phone. Pages shared with the Japanese app say which language they teach.
 - Tests that run the English flow on the shared storage contract: an answer
   sent again after a lost response is recorded once, and a saved correction
   comes back through the review queue when it falls due.
@@ -124,9 +125,8 @@ and a short conversation. At five new words a day it lasts about 80 days.
 
 - The other AI features. Memory aids work on Japanese word cards, the reading
   tutor on the Japanese passages, pronunciation scoring on Japanese speech,
-  and Live grades Japanese words, so these stay off. Role-play scenes are
-  shared with the Japanese app, and one of them is set at a Japanese language
-  school.
+  and Live grades Japanese words, so these stay off. Role-play has the everyday
+  scenes of the Japanese app and none at work.
 - English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither, and its daily plan has no shadowing step.
 - Reminders, Telegram, data packs, audio and assistant access.

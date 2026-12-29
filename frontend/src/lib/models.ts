@@ -114,6 +114,7 @@ export interface KanaEntry {
 export type Labels = Record<string, Record<string, string>>;
 
 export interface Bootstrap {
+  AppName: string;
   DevMode: boolean;
   AllowGuest: boolean;
   CodeSignIn: boolean;
@@ -152,6 +153,22 @@ export interface StudyLanguage {
   LearnerLanguages: string[];
   Reading: 'furigana' | 'ipa';
   SpeechVoice: string;
+  CourseSample: CourseSample;
+}
+
+export interface SampleWord {
+  Text: string;
+  Reading: string;
+}
+
+export interface CourseSample {
+  I: SampleWord;
+  Student: SampleWord;
+  Book: SampleWord;
+  Water: SampleWord;
+  IAmAStudent: string;
+  AreYouAStudent: string;
+  YesIAm: string;
 }
 
 export interface Counter {

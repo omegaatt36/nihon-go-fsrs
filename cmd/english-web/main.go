@@ -105,6 +105,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		LessonChecks:       store,
 		Milestones:         store,
 		AI:                 assistant,
+		AppName:            "english-fsrs",
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
 		LanguageParts:      englishParts,

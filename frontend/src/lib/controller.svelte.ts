@@ -10,6 +10,7 @@ import {
   type MessageKey,
   detectLocale,
   formatMessage,
+  languageName,
   localizedLabels,
   normalizeLocalePref,
 } from './i18n.ts';
@@ -122,8 +123,10 @@ class App {
     return detectLocale(this.prefs.locale, this.telegramLang);
   }
 
+  private wording = $derived({ app: this.appName, language: languageName(this.targetLang, this.locale) });
+
   t = (key: MessageKey, params?: Record<string, string | number>): string => {
-    return formatMessage(this.locale, key, params);
+    return formatMessage(this.locale, key, { ...this.wording, ...params });
   };
 
   kindTitle = (kind: Kind): string => {
@@ -161,6 +164,10 @@ class App {
 
   get reviewHref(): string {
     return reviewHref(this.drillKinds, this.prefs.reviewOff);
+  }
+
+  get appName(): string {
+    return this.config?.AppName || 'nihon-go-fsrs';
   }
 
   get targetLang(): string {

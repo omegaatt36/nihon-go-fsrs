@@ -12,7 +12,12 @@ var englishForMandarin = domain.StudyLanguage{
 	LearnerLanguages: []string{"zh-TW"},
 	Reading:          domain.ReadingIPA,
 	SpeechVoice:      "en-US",
-	Tutor:            map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
+	CourseSample: domain.CourseSample{
+		I: domain.SampleWord{Text: "I", Reading: "aɪ"}, Student: domain.SampleWord{Text: "student", Reading: "ˈstuːdənt"},
+		Book: domain.SampleWord{Text: "book", Reading: "bʊk"}, Water: domain.SampleWord{Text: "water", Reading: "ˈwɔːtɚ"},
+		IAmAStudent: "I'm a student.", AreYouAStudent: "Are you a student?", YesIAm: "Yes, I'm a student.",
+	},
+	Tutor: map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
 }
 
 var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}

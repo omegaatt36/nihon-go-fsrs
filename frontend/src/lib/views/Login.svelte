@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Brand from '../components/Brand.svelte';
   import { app } from '../controller.svelte';
   import { LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n';
 
@@ -17,7 +18,7 @@
 </script>
 
 <section class="login">
-  <h1 class="brand">nihon<span>-go-fsrs</span></h1>
+  <Brand />
   <div class="login-lang" role="group" aria-label={app.t('login.languageAria')}>
     {#each SUPPORTED_LOCALES as loc}
       <button type="button" class="chip" aria-pressed={app.locale === loc} onclick={() => app.setPrefs({ locale: loc })}>{LOCALE_NAMES[loc]}</button>

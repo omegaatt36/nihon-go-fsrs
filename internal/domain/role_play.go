@@ -39,13 +39,13 @@ var rolePlayScenarios = []RolePlayScenario{
 	},
 	{
 		ID:      "self_intro",
-		Partner: "a new classmate at a Japanese language school",
+		Partner: "a new classmate at a language school",
 		Setting: "The first day of class. The two sit next to each other before the lesson starts.",
 		Goal:    "say their name, where they are from and one thing they like, and ask the classmate the same",
 	},
 	{
 		ID:      "weekend_plans",
-		Partner: "a Japanese friend",
+		Partner: "a friend from class",
 		Setting: "Chatting after class on a Thursday afternoon.",
 		Goal:    "invite the friend to do something together on the weekend and agree on a day and time",
 	},
