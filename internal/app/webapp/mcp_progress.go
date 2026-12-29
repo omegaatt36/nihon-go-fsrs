@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
@@ -92,7 +91,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	if h.oauth != nil {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
-	tools := progressTools(h, practice.NewDigester(h.scheduler, h.catalog.Words, domain.All))
+	tools := progressTools(h, h.digester)
 	instructions := fmt.Sprintf(mcpInstructions, h.language.Name)
 	if h.cardSuggestions != nil {
 		tools = append(tools, suggestCardTool(h))
