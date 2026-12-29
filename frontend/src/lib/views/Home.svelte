@@ -290,7 +290,7 @@
   {/if}
 
   <nav class="links">
-    <button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>
+    {#if data.Cards.some((card) => card.Kind === 'vocab')}<button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>{/if}
     {#if data.Cards.some((card) => card.Kind === 'grammar')}<button onclick={() => app.go('/ui/grammar')}>{app.t('home.links.grammar')}</button>{/if}
     {#if data.Cards.some((card) => card.Kind === 'onyomi')}<button onclick={() => app.go('/ui/onyomi')}>{app.t('onyomi.title')}</button>{/if}
     {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
