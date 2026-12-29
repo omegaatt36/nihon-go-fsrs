@@ -29,6 +29,7 @@ var testPolicy = Policy{
 	OrderedKinds:       map[ItemKind]bool{orderedKind: true},
 	RolloutDirections:  map[ItemKind]map[string]bool{plainKind: {"rollout": true}},
 	RolloutDailyStarts: 3,
+	ExtraDailyStarts:   map[ItemKind]int{plainKind: 2},
 	SelfRatedKinds:     map[ItemKind]bool{ratedKind: true},
 }
 
@@ -215,6 +216,87 @@ func TestNextKeyAsksFromTheSourcesItCanRead(t *testing.T) {
 		if key, err := s.NextKey(t.Context(), 1, plainKind, "forward", []string{"a", "b"}, testNow); key != "a" || err != nil {
 			t.Fatalf("NextKey = (%q, %v), want the seen item a", key, err)
 		}
+	}
+}
+
+func TestNextKeyFromKeepsToItsBuckets(t *testing.T) {
+	seen := map[string]struct{}{"due": {}, "later": {}}
+	due := []Progress{{ItemKey: "due"}}
+	tests := []struct {
+		name    string
+		store   *stubSchedulerStore
+		buckets []Bucket
+		pool    []string
+		want    string
+	}{
+		{"new leads when it is named first", &stubSchedulerStore{seen: seen, due: due}, []Bucket{BucketNew, BucketDue}, []string{"later", "due", "new"}, "new"},
+		{"due follows once the day has no slot left", &stubSchedulerStore{seen: seen, due: due, noSlots: true}, []Bucket{BucketNew, BucketDue}, []string{"later", "due", "new"}, "due"},
+		{"a card that is not due is never repeated", &stubSchedulerStore{seen: seen, noSlots: true}, []Bucket{BucketNew, BucketDue}, []string{"later", "due", "new"}, ""},
+		{"seen repeats only when it is named", &stubSchedulerStore{seen: seen, noSlots: true}, []Bucket{BucketNew, BucketSeen}, []string{"later"}, "later"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for range 20 {
+				key, err := seededScheduler(tt.store).NextKeyFrom(t.Context(), 1, plainKind, "forward", tt.pool, testNow, tt.buckets...)
+				if err != nil || key != tt.want {
+					t.Fatalf("NextKeyFrom = (%q, %v), want %q", key, err, tt.want)
+				}
+			}
+		})
+	}
+}
+
+func TestExtraStartsTakeNoSlot(t *testing.T) {
+	started := func(kind ItemKind, direction string, keys ...string) []AnswerRecord {
+		var out []AnswerRecord
+		for _, key := range keys {
+			out = append(out, AnswerRecord{ItemKind: kind, Direction: direction, ItemKey: key, IsNew: true})
+		}
+		return out
+	}
+	open := DailyPlan{NewLimit: 5, Introduced: 5, Timezone: "UTC"}
+	tests := []struct {
+		name    string
+		kind    ItemKind
+		plan    DailyPlan
+		answers []AnswerRecord
+		want    string
+		left    int
+	}{
+		{"starts though the limit is spent", plainKind, open, nil, "new", 1},
+		{"stops at the policy's number", plainKind, open, started(plainKind, "forward", "a", "b"), "", 0},
+		{"other kinds and rollout directions do not count", plainKind, open, append(started(orderedKind, "forward", "a", "b"), started(plainKind, "rollout", "c", "d")...), "new", 1},
+		{"a paused plan starts nothing", plainKind, DailyPlan{Timezone: "UTC"}, nil, "", 0},
+		{"a kind without extra starts gets none", orderedKind, open, nil, "", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := historyStore{stubSchedulerStore: &stubSchedulerStore{plan: tt.plan}, answers: tt.answers}
+			s := seededScheduler(store)
+			key, err := s.NextKeyFrom(t.Context(), 1, tt.kind, "forward", []string{"new"}, testNow, BucketExtra)
+			if err != nil || key != tt.want {
+				t.Errorf("NextKeyFrom = (%q, %v), want %q", key, err, tt.want)
+			}
+			if len(store.introducedCalls) != 0 {
+				t.Errorf("IntroduceItem calls = %v, want none", store.introducedCalls)
+			}
+			if left, err := s.PlannedLeft(t.Context(), 1, tt.kind, "forward", []string{"new"}, testNow); err != nil || left != tt.left {
+				t.Errorf("PlannedLeft = (%d, %v), want %d", left, err, tt.left)
+			}
+		})
+	}
+}
+
+func TestPlannedLeftCountsEachItemOnce(t *testing.T) {
+	store := &stubSchedulerStore{
+		plan:       DailyPlan{NewLimit: 5, Timezone: "UTC"},
+		seen:       map[string]struct{}{"due": {}, "later": {}},
+		introduced: map[string]struct{}{"due": {}, "later": {}, "met": {}},
+		due:        []Progress{{ItemKey: "due"}, {ItemKey: "another lesson"}},
+	}
+	left, err := seededScheduler(store).PlannedLeft(t.Context(), 1, plainKind, "forward", []string{"due", "later", "met", "a", "b", "c"}, testNow)
+	if want := 4; err != nil || left != want {
+		t.Errorf("PlannedLeft = (%d, %v), want %d: one due, one met and two extra starts", left, err, want)
 	}
 }
 
