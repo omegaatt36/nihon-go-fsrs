@@ -1,4 +1,4 @@
-package main
+package hosting
 
 import (
 	"context"
@@ -10,13 +10,12 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
 const firstUserID = 1
 
-func signInCodeCommand() *cli.Command {
+func (c *Config) SignInCodeCommand() *cli.Command {
 	var userID int64
 	return &cli.Command{
 		Name:  "sign-in-code",
@@ -29,23 +28,23 @@ func signInCodeCommand() *cli.Command {
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			store, err := sqlite.Open(ctx, config.DBPath)
+			store, err := c.OpenStore(ctx)
 			if err != nil {
-				return fmt.Errorf("open progress database %s: %w", config.DBPath, err)
+				return err
 			}
 			defer store.Close()
 			learners, err := store.KnownUsers(ctx)
 			if err != nil {
 				return fmt.Errorf("list learners: %w", err)
 			}
-			adminID, _ := webapp.ParseAdminUserID(adminUserID)
-			allowlist := webapp.NewAllowlist(config.AllowedUserIDs)
+			adminID, _ := webapp.ParseAdminUserID(c.AdminUserID)
+			allowlist := webapp.NewAllowlist(c.AllowedUserIDs)
 			accounts, err := access.New(access.Options{Allowlist: allowlist, Store: store, AdminID: adminID})
 			if err != nil {
 				return err
 			}
 			allowed := func(id int64) bool { return accounts.Allowed(ctx, id) }
-			account, err := signInAccount(userID, []int64{adminID, config.LocalUserID}, allowlist, allowed, learners)
+			account, err := signInAccount(userID, []int64{adminID, c.LocalUserID}, allowlist, allowed, learners)
 			if err != nil {
 				return err
 			}

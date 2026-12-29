@@ -22,19 +22,9 @@ type Setup struct {
 }
 
 func (c *Config) Setup(ctx context.Context) (*Setup, error) {
-	allowlist := webapp.NewAllowlist(c.AllowedUserIDs)
-	if err := allowlist.ValidateLocalUserID(c.LocalUserID); err != nil {
+	signIn, err := c.SignIn()
+	if err != nil {
 		return nil, err
-	}
-	trusted, err := webapp.ParseTrustedProxies(c.TrustedProxies)
-	if err != nil {
-		return nil, fmt.Errorf("check TRUSTED_PROXIES: %w", err)
-	}
-	external, err := webapp.NewExternalSignIn(webapp.OIDCConfig{
-		Issuer: c.OIDCIssuer, ClientID: c.OIDCClientID, ClientSecret: c.OIDCClientSecret, Name: c.OIDCName, PublicURL: c.PublicURL,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("set up OIDC sign-in: %w", err)
 	}
 	loaded, err := datapack.LoadWithAudio(c.DataDir, c.AudioDir)
 	if err != nil {
@@ -43,9 +33,9 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	datapack.LogAudioAudit(datapack.AuditAudio(loaded.Catalog, c.AudioDir))
 	quizzes := practice.BuildQuizzes(loaded.Catalog)
 
-	store, err := sqlite.Open(ctx, c.DBPath)
+	store, err := c.OpenStore(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("open progress database %s: %w", c.DBPath, err)
+		return nil, err
 	}
 	assistant, err := ai.New(ai.Options{
 		APIKey: c.GeminiAPIKey, TextModel: c.GeminiTextModel, LiveModel: c.GeminiLiveModel, Usage: store, DailyLimits: c.aiLimits(),
@@ -64,10 +54,10 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		Drills:               domain.JapaneseDrills,
 		Scheduler:            practice.NewScheduler(store),
 		SessionRepo:          store,
-		Proxies:              webapp.Proxies{Trusted: trusted, TrustLast: c.TrustForwardedFor},
+		Proxies:              signIn.Proxies,
 		BotToken:             c.BotToken,
-		Allowlist:            allowlist,
-		External:             external,
+		Allowlist:            signIn.Allowlist,
+		External:             signIn.External,
 		Identities:           store,
 		LocalUserID:          c.LocalUserID,
 		AudioDir:             c.AudioDir,

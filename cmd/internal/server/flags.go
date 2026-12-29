@@ -5,32 +5,22 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
+	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type Config struct {
-	MetricsListen     string
-	UIListen          string
-	AllowedUserIDs    string
-	DataDir           string
-	AudioDir          string
-	GeminiLiveModel   string
-	GeminiTextModel   string
-	TrustForwardedFor bool
-	TrustedProxies    string
-	CoursesDir        string
-	LocalUserID       int64
-	MCPEnabled        bool
-	OIDCClientID      string
-	OIDCClientSecret  string
-	OIDCIssuer        string
-	OIDCName          string
-	PublicURL         string
-	OAuthClientHosts  string
-	DBPath            string
+	hosting.Config
+
+	DataDir          string
+	AudioDir         string
+	GeminiLiveModel  string
+	GeminiTextModel  string
+	CoursesDir       string
+	MCPEnabled       bool
+	OAuthClientHosts string
 
 	BotToken      string
 	GeminiAPIKey  string
@@ -46,22 +36,7 @@ type Config struct {
 }
 
 func (c *Config) Flags() []cli.Flag {
-	return []cli.Flag{
-		bootstrap.MetricsFlag(&c.MetricsListen),
-		&cli.StringFlag{
-			Name:        "ui-listen",
-			Sources:     cli.EnvVars("UI_LISTEN"),
-			Destination: &c.UIListen,
-			Value:       ":7003",
-			Usage:       "local address the Mini App HTTP server binds to",
-		},
-		&cli.StringFlag{
-			Name:        "allowed-user-ids",
-			Aliases:     []string{"allowed-telegram-ids"},
-			Sources:     cli.EnvVars("ALLOWED_USER_IDS", "ALLOWED_TELEGRAM_IDS"),
-			Destination: &c.AllowedUserIDs,
-			Usage:       "comma-separated account IDs allowed to sign in, a Telegram ID for a Telegram account; when set, audio clips also need a signed-in session (empty = unrestricted, no limit)",
-		},
+	return append(c.Config.Flags(":7003", "./tmp/nihon-go.db"),
 		&cli.StringFlag{
 			Name:        "data-dir",
 			Sources:     cli.EnvVars("NIHONGO_DATA_DIR"),
@@ -89,29 +64,11 @@ func (c *Config) Flags() []cli.Flag {
 			Value:       "gemini-helium",
 			Usage:       "Gemini text model id used for reading questions, pronunciation scoring, answer explanations, word memory aids and short texts",
 		},
-		&cli.BoolFlag{
-			Name:        "trust-forwarded-for",
-			Sources:     cli.EnvVars("TRUST_FORWARDED_FOR"),
-			Destination: &c.TrustForwardedFor,
-			Usage:       "take the client address from the last X-Forwarded-For entry; enable only behind exactly one reverse proxy that sets it, else use --trusted-proxies",
-		},
-		&cli.StringFlag{
-			Name:        "trusted-proxies",
-			Sources:     cli.EnvVars("TRUSTED_PROXIES"),
-			Destination: &c.TrustedProxies,
-			Usage:       "comma-separated addresses and networks of the reverse proxies in front of the server; the client is the last X-Forwarded-For entry that is not one of them",
-		},
 		&cli.StringFlag{
 			Name:        "courses-dir",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
 			Destination: &c.CoursesDir,
 			Usage:       "directory of textbook course JSON files to import at startup (off when empty)",
-		},
-		&cli.Int64Flag{
-			Name:        "local-user-id",
-			Sources:     cli.EnvVars("LOCAL_USER_ID"),
-			Destination: &c.LocalUserID,
-			Usage:       "sign every visitor into this account with one tap, no Telegram needed (0 = off); anyone who can reach the server gets in, so bind to localhost or put your own sign-in in front",
 		},
 		&cli.BoolFlag{
 			Name:        "mcp-enabled",
@@ -120,49 +77,11 @@ func (c *Config) Flags() []cli.Flag {
 			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
 		},
 		&cli.StringFlag{
-			Name:        "oidc-client-id",
-			Sources:     cli.EnvVars("OIDC_CLIENT_ID"),
-			Destination: &c.OIDCClientID,
-			Usage:       "client ID from Google or another OpenID Connect provider; lets learners link that account and sign in with it (empty = off)",
-		},
-		&cli.StringFlag{
-			Name:        "oidc-client-secret",
-			Sources:     cli.EnvVars("OIDC_CLIENT_SECRET"),
-			Destination: &c.OIDCClientSecret,
-			Usage:       "client secret that goes with --oidc-client-id",
-		},
-		&cli.StringFlag{
-			Name:        "oidc-issuer",
-			Sources:     cli.EnvVars("OIDC_ISSUER"),
-			Destination: &c.OIDCIssuer,
-			Value:       "https://accounts.google.com",
-			Usage:       "OpenID Connect provider the client belongs to",
-		},
-		&cli.StringFlag{
-			Name:        "oidc-name",
-			Sources:     cli.EnvVars("OIDC_NAME"),
-			Destination: &c.OIDCName,
-			Usage:       "provider name on the sign-in button (default: Google, or the issuer's host)",
-		},
-		&cli.StringFlag{
-			Name:        "public-url",
-			Sources:     cli.EnvVars("PUBLIC_URL"),
-			Destination: &c.PublicURL,
-			Usage:       "address learners reach the server at, such as https://nihongo.example.com; with --mcp-enabled it lets AI apps such as Claude and ChatGPT sign in with OAuth, and --oidc-client-id needs it",
-		},
-		&cli.StringFlag{
 			Name:        "mcp-oauth-client-hosts",
 			Sources:     cli.EnvVars("MCP_OAUTH_CLIENT_HOSTS"),
 			Destination: &c.OAuthClientHosts,
 			Value:       strings.Join(webapp.DefaultOAuthClientHosts, ","),
 			Usage:       "comma-separated hosts whose AI apps may sign in with OAuth, matched against the host of the app's client ID URL; * allows any",
-		},
-		&cli.StringFlag{
-			Name:        "db-path",
-			Sources:     cli.EnvVars("DB_PATH"),
-			Destination: &c.DBPath,
-			Value:       "./tmp/nihon-go.db",
-			Usage:       "path to the SQLite progress database (\":memory:\" for a disposable run)",
 		},
 		sharedflags.DailyLimitFlag(domain.AIReading, &c.dailyReading),
 		sharedflags.DailyLimitFlag(domain.AIPronounce, &c.dailyPronounce),
@@ -171,5 +90,5 @@ func (c *Config) Flags() []cli.Flag {
 		sharedflags.DailyLimitFlag(domain.AIMnemonic, &c.dailyMnemonic),
 		sharedflags.DailyLimitFlag(domain.AIRolePlay, &c.dailyRolePlay),
 		sharedflags.DailyLimitFlag(domain.AIStory, &c.dailyStory),
-	}
+	)
 }
