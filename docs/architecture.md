@@ -244,7 +244,8 @@ item's progress direction, the review page's retry link, the round summary's
 "again" link, whether this server can serve it and how much of it the learner
 has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
-a typed answer, and which page is about an item, such as a word's.
+a typed answer, which page is about an item, such as a word's, and which
+direction a lesson check asks an item in.
 
 A drill that asks the words of a course also says which progress key it asks an
 entry under (`webpart.Drill.CourseKey`). The first one a server offers is where
@@ -271,7 +272,8 @@ the grammar list, the word list, a word's own page, the reading pages and the
 JLPT exam plan. The home page links to each only where it exists.
 
 The rest of the parts is what shared pages need from the language: the word
-list's keys by JLPT level, which several of them count progress in; the
+list's levels in order, each with its name, its words and whether the home page
+always shows it, which several of them count progress in (JLPT for Japanese); the
 dictionary behind furigana; the day's shadowing sentences and the passages
 readable now, for the home page; pronunciation scoring, which the web app
 offers only when the language brings it; the names of the drills' settings and
