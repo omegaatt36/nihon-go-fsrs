@@ -25,10 +25,10 @@ func (s *Store) SaveMistake(ctx context.Context, userID int64, requestID string,
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO answer_mistakes(user_id, request_id, item_kind, item_key, direction, expected, picked, answered_at) VALUES(?,?,?,?,?,?,?,?)
 		 ON CONFLICT DO NOTHING`,
-		userID, requestID, string(m.Kind), m.Key, m.Direction, m.Expected, m.Picked, formatTime(m.At)); err != nil {
+		userID, requestID, string(m.Kind), m.Key, m.Direction, m.Expected, m.Picked, FormatTime(m.At)); err != nil {
 		return fmt.Errorf("sqlite: save mistake: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM answer_mistakes WHERE user_id=? AND answered_at<?`, userID, formatTime(m.At.Add(-mistakeRetention))); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM answer_mistakes WHERE user_id=? AND answered_at<?`, userID, FormatTime(m.At.Add(-mistakeRetention))); err != nil {
 		return fmt.Errorf("sqlite: prune mistakes: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -41,7 +41,7 @@ func (s *Store) MistakesSince(ctx context.Context, userID int64, since time.Time
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT item_kind, item_key, direction, expected, picked, answered_at FROM answer_mistakes
 		 WHERE user_id=? AND answered_at>=? ORDER BY answered_at DESC LIMIT ?`,
-		userID, formatTime(since), maxMistakesRead)
+		userID, FormatTime(since), maxMistakesRead)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list mistakes: %w", err)
 	}
@@ -54,7 +54,7 @@ func (s *Store) MistakesSince(ctx context.Context, userID int64, since time.Time
 			return nil, fmt.Errorf("sqlite: scan mistake: %w", err)
 		}
 		m.Kind = study.ItemKind(kind)
-		if m.At, err = parseTime(at); err != nil {
+		if m.At, err = ParseTime(at); err != nil {
 			return nil, fmt.Errorf("sqlite: mistake time: %w", err)
 		}
 		out = append(out, m)

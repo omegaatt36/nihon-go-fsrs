@@ -14,7 +14,7 @@ var _ live.SessionStore = (*Store)(nil)
 func (s *Store) StartLiveSession(ctx context.Context, userID int64, startedAt time.Time, model, systemInstruction string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO live_sessions(user_id, started_at, model, system_instruction) VALUES(?,?,?,?)`,
-		userID, formatTime(startedAt), model, systemInstruction)
+		userID, FormatTime(startedAt), model, systemInstruction)
 	if err != nil {
 		return 0, fmt.Errorf("sqlite: start live session: %w", err)
 	}
@@ -62,7 +62,7 @@ func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]live.Sessi
 		if err := rows.Scan(&ls.ID, &ls.UserID, &started, &ls.Model, &ls.SystemInstruction, &transcript); err != nil {
 			return nil, fmt.Errorf("sqlite: scan live session: %w", err)
 		}
-		if ls.StartedAt, err = parseTime(started); err != nil {
+		if ls.StartedAt, err = ParseTime(started); err != nil {
 			return nil, fmt.Errorf("sqlite: live session %d started_at: %w", ls.ID, err)
 		}
 		if err := json.Unmarshal([]byte(transcript), &ls.Turns); err != nil {
@@ -83,7 +83,7 @@ func (s *Store) PracticedMission(ctx context.Context, userID int64, since time.T
  WHERE user_id=? AND started_at>=? AND system_instruction LIKE ?
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='user' AND trim(value->>'text')!='')
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='model' AND trim(value->>'text')!='')
- )`, userID, formatTime(since), live.MissionPrefix+"%").Scan(&found)
+ )`, userID, FormatTime(since), live.MissionPrefix+"%").Scan(&found)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: practiced mission: %w", err)
 	}

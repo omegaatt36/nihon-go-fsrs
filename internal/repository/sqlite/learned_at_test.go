@@ -42,7 +42,7 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 	answer("見る", "kanji_to_reading", fsrs.Relearning, start.Add(24*time.Hour))
 	answer("見る", "kanji_to_reading", fsrs.Review, start.Add(25*time.Hour))
 
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,correct,input_mode,is_new) VALUES(1,'vocab','行く','kanji_to_reading',?,1,0,1)`, formatTime(start)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,correct,input_mode,is_new) VALUES(1,'vocab','行く','kanji_to_reading',?,1,0,1)`, FormatTime(start)); err != nil {
 		t.Fatal(err)
 	}
 	cards["行く/kanji_to_reading"] = study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "行く", Direction: "kanji_to_reading", State: fsrs.Learning, LastSeen: start, DueAt: start}

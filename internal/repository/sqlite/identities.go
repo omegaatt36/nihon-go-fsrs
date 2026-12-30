@@ -14,7 +14,7 @@ func (s *Store) LinkIdentity(ctx context.Context, id access.LinkedIdentity) (lin
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO identities(user_id, issuer, subject, label, linked_at) VALUES(?,?,?,?,?)
 		ON CONFLICT(issuer, subject) DO UPDATE SET label=excluded.label WHERE user_id=excluded.user_id`,
-		id.UserID, id.Issuer, id.Subject, id.Label, formatTime(id.LinkedAt))
+		id.UserID, id.Issuer, id.Subject, id.Label, FormatTime(id.LinkedAt))
 	if err != nil {
 		return false, fmt.Errorf("sqlite: link identity: %w", err)
 	}

@@ -26,7 +26,7 @@ func (s *Store) ReachMilestones(ctx context.Context, userID int64, ids []string,
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: read milestone backfill: %w", err)
 	}
-	reachedAt := sql.NullString{String: formatTime(at), Valid: backfilled == 0}
+	reachedAt := sql.NullString{String: FormatTime(at), Valid: backfilled == 0}
 	var reached []string
 	for _, id := range ids {
 		n, err := q.InsertMilestone(ctx, sqlitedb.InsertMilestoneParams{UserID: userID, Milestone: id, ReachedAt: reachedAt})
@@ -52,7 +52,7 @@ func (s *Store) Milestones(ctx context.Context, userID int64) (map[string]time.T
 	for _, row := range rows {
 		var at time.Time
 		if row.ReachedAt.Valid {
-			if at, err = parseTime(row.ReachedAt.String); err != nil {
+			if at, err = ParseTime(row.ReachedAt.String); err != nil {
 				return nil, fmt.Errorf("sqlite: milestone time %q: %w", row.ReachedAt.String, err)
 			}
 		}

@@ -1,4 +1,4 @@
-package sqlite
+package onyomi
 
 import (
 	"slices"
@@ -6,11 +6,17 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
 func TestOnyomiGuessesKeepTheFirstOne(t *testing.T) {
 	ctx := t.Context()
-	s := openTestStore(t)
+	store, err := sqlite.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	s := NewGuesses(store)
 	at := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	first := domain.OnyomiGuess{Char: "国", Rule: "k", Correct: true, At: at}
 	other := domain.OnyomiGuess{Char: "東", Rule: "ng", Taught: true, At: at.Add(time.Minute)}
@@ -27,13 +33,13 @@ func TestOnyomiGuessesKeepTheFirstOne(t *testing.T) {
 		t.Errorf("learner 8 sees %+v, %v", got, err)
 	}
 
-	if err := s.ResetKind(ctx, 7, domain.ItemKanji); err != nil {
+	if err := store.ResetKind(ctx, 7, domain.ItemKanji); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.OnyomiGuesses(ctx, 7); len(got) != 2 {
 		t.Errorf("resetting the kanji drill left %d guesses, want 2", len(got))
 	}
-	if err := s.ResetKind(ctx, 7, domain.ItemOnyomi); err != nil {
+	if err := store.ResetKind(ctx, 7, domain.ItemOnyomi); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.OnyomiGuesses(ctx, 7); len(got) != 0 {

@@ -15,7 +15,7 @@ const oauthGrantColumns = `id, user_id, client_id, client_name, scope, resource,
 func (s *Store) PutOAuthGrant(ctx context.Context, g oauth.Grant, refreshHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO oauth_grants(id, refresh_hash, user_id, client_id, client_name, scope, resource, created_at, expires_at, last_used_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		g.ID, refreshHash, g.UserID, g.ClientID, g.ClientName, g.Scope, g.Resource, formatTime(g.CreatedAt), formatTime(g.ExpiresAt), formatTime(g.LastUsedAt))
+		g.ID, refreshHash, g.UserID, g.ClientID, g.ClientName, g.Scope, g.Resource, FormatTime(g.CreatedAt), FormatTime(g.ExpiresAt), FormatTime(g.LastUsedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: put oauth grant: %w", err)
 	}
@@ -37,7 +37,7 @@ func (s *Store) OAuthGrantByRefresh(ctx context.Context, refreshHash string) (oa
 func (s *Store) RotateOAuthGrant(ctx context.Context, id, oldHash, newHash string, expiresAt, usedAt time.Time) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE oauth_grants SET refresh_hash=?, expires_at=?, last_used_at=? WHERE id=? AND refresh_hash=?`,
-		newHash, formatTime(expiresAt), formatTime(usedAt), id, oldHash)
+		newHash, FormatTime(expiresAt), FormatTime(usedAt), id, oldHash)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: rotate oauth grant: %w", err)
 	}
@@ -88,7 +88,7 @@ func (s *Store) DeleteClientOAuthGrants(ctx context.Context, userID int64, clien
 }
 
 func (s *Store) PurgeOAuthGrants(ctx context.Context, now time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM oauth_grants WHERE expires_at<=?`, formatTime(now)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM oauth_grants WHERE expires_at<=?`, FormatTime(now)); err != nil {
 		return fmt.Errorf("sqlite: purge oauth grants: %w", err)
 	}
 	return nil
@@ -103,13 +103,13 @@ func scanOAuthGrant(row rowScanner) (oauth.Grant, error) {
 		return oauth.Grant{}, err
 	}
 	var err error
-	if g.CreatedAt, err = parseTime(created); err != nil {
+	if g.CreatedAt, err = ParseTime(created); err != nil {
 		return oauth.Grant{}, fmt.Errorf("parse created_at: %w", err)
 	}
-	if g.ExpiresAt, err = parseTime(expires); err != nil {
+	if g.ExpiresAt, err = ParseTime(expires); err != nil {
 		return oauth.Grant{}, fmt.Errorf("parse expires_at: %w", err)
 	}
-	if g.LastUsedAt, err = parseTime(lastUse); err != nil {
+	if g.LastUsedAt, err = ParseTime(lastUse); err != nil {
 		return oauth.Grant{}, fmt.Errorf("parse last_used_at: %w", err)
 	}
 	return g, nil

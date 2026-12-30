@@ -30,11 +30,11 @@ func (s *Store) SuggestCard(ctx context.Context, userID int64, c learner.CardSug
 		`INSERT INTO card_suggestions(user_id, source, said, ja, zh, note, created_at) VALUES(?,?,?,?,?,?,?)
 		 ON CONFLICT(user_id, ja) DO UPDATE SET source=excluded.source, said=excluded.said, zh=excluded.zh, note=excluded.note
 		 RETURNING id, created_at`,
-		userID, c.Source, c.Said, c.Target, c.Meaning, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
+		userID, c.Source, c.Said, c.Target, c.Meaning, c.Note, FormatTime(c.Created)).Scan(&c.ID, &created)
 	if err != nil {
 		return learner.CardSuggestion{}, false, fmt.Errorf("sqlite: save card suggestion: %w", err)
 	}
-	if c.Created, err = parseTime(created); err != nil {
+	if c.Created, err = ParseTime(created); err != nil {
 		return learner.CardSuggestion{}, false, fmt.Errorf("sqlite: card suggestion time: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -87,7 +87,7 @@ func scanCardSuggestion(row interface{ Scan(dest ...any) error }) (learner.CardS
 		return c, fmt.Errorf("sqlite: scan card suggestion: %w", err)
 	}
 	var err error
-	if c.Created, err = parseTime(created); err != nil {
+	if c.Created, err = ParseTime(created); err != nil {
 		return c, fmt.Errorf("sqlite: card suggestion time: %w", err)
 	}
 	return c, nil

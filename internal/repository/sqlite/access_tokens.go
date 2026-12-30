@@ -15,7 +15,7 @@ const accessTokenColumns = `id, user_id, name, scope, client_id, created_at, exp
 func (s *Store) PutAccessToken(ctx context.Context, t accesstoken.Token, tokenHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO access_tokens(id, token_hash, user_id, name, scope, client_id, created_at, expires_at, last_used_at) VALUES(?,?,?,?,?,?,?,?,?)`,
-		t.ID, tokenHash, t.UserID, t.Name, t.Scope, t.ClientID, formatTime(t.CreatedAt), nullTime(t.ExpiresAt), nullTime(t.LastUsedAt))
+		t.ID, tokenHash, t.UserID, t.Name, t.Scope, t.ClientID, FormatTime(t.CreatedAt), nullTime(t.ExpiresAt), nullTime(t.LastUsedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: put access token: %w", err)
 	}
@@ -88,7 +88,7 @@ func (s *Store) DeleteClientAccessTokens(ctx context.Context, userID int64, clie
 func (s *Store) TouchAccessToken(ctx context.Context, id string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE access_tokens SET last_used_at=? WHERE id=? AND (last_used_at IS NULL OR last_used_at<=?)`,
-		formatTime(at), id, formatTime(at.Add(-time.Minute)))
+		FormatTime(at), id, FormatTime(at.Add(-time.Minute)))
 	if err != nil {
 		return fmt.Errorf("sqlite: touch access token: %w", err)
 	}
@@ -96,7 +96,7 @@ func (s *Store) TouchAccessToken(ctx context.Context, id string, at time.Time) e
 }
 
 func (s *Store) PurgeAccessTokens(ctx context.Context, now time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM access_tokens WHERE expires_at IS NOT NULL AND expires_at<=?`, formatTime(now)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM access_tokens WHERE expires_at IS NOT NULL AND expires_at<=?`, FormatTime(now)); err != nil {
 		return fmt.Errorf("sqlite: purge access tokens: %w", err)
 	}
 	return nil
@@ -116,7 +116,7 @@ func scanAccessToken(row rowScanner) (accesstoken.Token, error) {
 		return accesstoken.Token{}, err
 	}
 	var err error
-	if t.CreatedAt, err = parseTime(created); err != nil {
+	if t.CreatedAt, err = ParseTime(created); err != nil {
 		return accesstoken.Token{}, fmt.Errorf("parse created_at: %w", err)
 	}
 	if t.ExpiresAt, err = parseNullTime(expires); err != nil {
@@ -132,12 +132,12 @@ func nullTime(t time.Time) sql.NullString {
 	if t.IsZero() {
 		return sql.NullString{}
 	}
-	return sql.NullString{String: formatTime(t), Valid: true}
+	return sql.NullString{String: FormatTime(t), Valid: true}
 }
 
 func parseNullTime(s sql.NullString) (time.Time, error) {
 	if !s.Valid {
 		return time.Time{}, nil
 	}
-	return parseTime(s.String)
+	return ParseTime(s.String)
 }

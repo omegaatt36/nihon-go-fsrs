@@ -64,7 +64,7 @@ func (s *Store) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind
 		case next != fsrs.Review:
 			e.entered = time.Time{}
 		case e.known && e.state != fsrs.Review:
-			at, err := parseTime(answered)
+			at, err := ParseTime(answered)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: parse answer time %q: %w", answered, err)
 			}

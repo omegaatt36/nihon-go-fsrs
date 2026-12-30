@@ -17,7 +17,7 @@ func (s *Store) MissesSince(ctx context.Context, userID int64, kind study.ItemKi
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT answered_at FROM answer_history
 		 WHERE user_id=? AND item_kind=? AND item_key=? AND direction=? AND correct=0 AND answered_at>?`,
-		userID, string(kind), itemKey, direction, formatTime(since))
+		userID, string(kind), itemKey, direction, FormatTime(since))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query misses: %w", err)
 	}
@@ -28,7 +28,7 @@ func (s *Store) MissesSince(ctx context.Context, userID int64, kind study.ItemKi
 		if err := rows.Scan(&answered); err != nil {
 			return nil, fmt.Errorf("sqlite: scan miss: %w", err)
 		}
-		at, err := parseTime(answered)
+		at, err := ParseTime(answered)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: parse answer time %q: %w", answered, err)
 		}
@@ -48,7 +48,7 @@ func (s *Store) RestingCards(ctx context.Context, userID int64, now time.Time) (
 		 JOIN progress p USING (user_id, item_kind, item_key, direction)
 		 WHERE r.user_id=? AND r.rested_until>?
 		 ORDER BY r.rested_until, p.item_kind, p.item_key, p.direction`,
-		userID, formatTime(now))
+		userID, FormatTime(now))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query resting cards: %w", err)
 	}
@@ -65,7 +65,7 @@ func (s *Store) RestingCards(ctx context.Context, userID int64, now time.Time) (
 		if err != nil {
 			return nil, err
 		}
-		if p.RestedUntil, err = parseTime(until); err != nil {
+		if p.RestedUntil, err = ParseTime(until); err != nil {
 			return nil, fmt.Errorf("sqlite: parse rested_until %q: %w", until, err)
 		}
 		out = append(out, p)
@@ -82,7 +82,7 @@ func (s *Store) EndRest(ctx context.Context, userID int64, kind study.ItemKind, 
 		return false, fmt.Errorf("sqlite: begin end of rest: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	at := formatTime(now)
+	at := FormatTime(now)
 	result, err := tx.ExecContext(ctx,
 		`UPDATE card_rests SET rested_until=? WHERE user_id=? AND item_kind=? AND item_key=? AND direction=? AND rested_until>?`,
 		at, userID, string(kind), itemKey, direction, at)
@@ -118,7 +118,7 @@ func loadRest(ctx context.Context, db *sql.DB, p study.Progress) (time.Time, err
 	if err != nil {
 		return time.Time{}, fmt.Errorf("sqlite: read rest: %w", err)
 	}
-	at, err := parseTime(until)
+	at, err := ParseTime(until)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("sqlite: parse rested_until %q: %w", until, err)
 	}
@@ -132,7 +132,7 @@ func saveRest(ctx context.Context, tx *sql.Tx, p study.Progress) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO card_rests(user_id, item_kind, item_key, direction, rested_until) VALUES(?,?,?,?,?)
 		 ON CONFLICT (user_id, item_kind, item_key, direction) DO UPDATE SET rested_until=excluded.rested_until`,
-		p.UserID, string(p.ItemKind), p.ItemKey, p.Direction, formatTime(p.RestedUntil)); err != nil {
+		p.UserID, string(p.ItemKind), p.ItemKey, p.Direction, FormatTime(p.RestedUntil)); err != nil {
 		return fmt.Errorf("sqlite: save rest: %w", err)
 	}
 	return nil

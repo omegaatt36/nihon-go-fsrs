@@ -36,7 +36,7 @@ func (s *Store) WordMnemonic(ctx context.Context, userID int64, itemKey, locale 
 	if err := json.Unmarshal([]byte(row.Body), &b); err != nil {
 		return learner.Mnemonic{}, false, fmt.Errorf("sqlite: decode word mnemonic: %w", err)
 	}
-	at, err := parseTime(row.CreatedAt)
+	at, err := ParseTime(row.CreatedAt)
 	if err != nil {
 		return learner.Mnemonic{}, false, fmt.Errorf("sqlite: word mnemonic time: %w", err)
 	}
@@ -57,7 +57,7 @@ func (s *Store) SaveWordMnemonic(ctx context.Context, userID int64, itemKey, loc
 		return fmt.Errorf("sqlite: encode word mnemonic: %w", err)
 	}
 	if err := s.queries.SaveWordMnemonic(ctx, sqlitedb.SaveWordMnemonicParams{
-		UserID: userID, ItemKey: itemKey, Locale: locale, Body: string(body), CreatedAt: formatTime(m.Created),
+		UserID: userID, ItemKey: itemKey, Locale: locale, Body: string(body), CreatedAt: FormatTime(m.Created),
 	}); err != nil {
 		return fmt.Errorf("sqlite: save word mnemonic: %w", err)
 	}

@@ -15,11 +15,11 @@ func (s *Store) SaveCorrection(ctx context.Context, userID int64, c learner.Corr
 		`INSERT INTO corrections(user_id, said, ja, zh, note, created_at) VALUES(?,?,?,?,?,?)
 		 ON CONFLICT(user_id, ja) DO UPDATE SET said=excluded.said, zh=excluded.zh, note=excluded.note
 		 RETURNING id, created_at`,
-		userID, c.Said, c.Target, c.Meaning, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
+		userID, c.Said, c.Target, c.Meaning, c.Note, FormatTime(c.Created)).Scan(&c.ID, &created)
 	if err != nil {
 		return learner.Correction{}, fmt.Errorf("sqlite: save correction: %w", err)
 	}
-	if c.Created, err = parseTime(created); err != nil {
+	if c.Created, err = ParseTime(created); err != nil {
 		return learner.Correction{}, fmt.Errorf("sqlite: correction time: %w", err)
 	}
 	return c, nil
@@ -39,7 +39,7 @@ func (s *Store) Corrections(ctx context.Context, userID int64) ([]learner.Correc
 		if err := rows.Scan(&c.ID, &c.Said, &c.Target, &c.Meaning, &c.Note, &created); err != nil {
 			return nil, fmt.Errorf("sqlite: scan correction: %w", err)
 		}
-		if c.Created, err = parseTime(created); err != nil {
+		if c.Created, err = ParseTime(created); err != nil {
 			return nil, fmt.Errorf("sqlite: correction time: %w", err)
 		}
 		out = append(out, c)

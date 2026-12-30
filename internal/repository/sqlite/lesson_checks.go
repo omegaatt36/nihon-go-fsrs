@@ -14,7 +14,7 @@ var _ learner.LessonCheckStore = (*Store)(nil)
 func (s *Store) SaveLessonCheck(ctx context.Context, userID int64, c learner.LessonCheck, now time.Time) (learner.LessonCheck, error) {
 	var passed any
 	if learner.LessonCheckPasses(c.Correct, c.Total) {
-		passed = formatTime(now)
+		passed = FormatTime(now)
 	}
 	var passedAt sql.NullString
 	err := s.db.QueryRowContext(ctx,
@@ -25,13 +25,13 @@ func (s *Store) SaveLessonCheck(ctx context.Context, userID int64, c learner.Les
 		   passed_at  = COALESCE(lesson_checks.passed_at, excluded.passed_at),
 		   updated_at = excluded.updated_at
 		 RETURNING correct, total, passed_at`,
-		userID, c.CourseID, c.Lesson, c.Correct, c.Total, passed, formatTime(now)).Scan(&c.Correct, &c.Total, &passedAt)
+		userID, c.CourseID, c.Lesson, c.Correct, c.Total, passed, FormatTime(now)).Scan(&c.Correct, &c.Total, &passedAt)
 	if err != nil {
 		return learner.LessonCheck{}, fmt.Errorf("sqlite: save lesson check: %w", err)
 	}
 	c.PassedAt = time.Time{}
 	if passedAt.Valid {
-		if c.PassedAt, err = parseTime(passedAt.String); err != nil {
+		if c.PassedAt, err = ParseTime(passedAt.String); err != nil {
 			return learner.LessonCheck{}, fmt.Errorf("sqlite: lesson check pass time: %w", err)
 		}
 	}
@@ -53,7 +53,7 @@ func (s *Store) LessonChecks(ctx context.Context, userID, courseID int64) (map[i
 			return nil, fmt.Errorf("sqlite: scan lesson check: %w", err)
 		}
 		if passedAt.Valid {
-			if c.PassedAt, err = parseTime(passedAt.String); err != nil {
+			if c.PassedAt, err = ParseTime(passedAt.String); err != nil {
 				return nil, fmt.Errorf("sqlite: lesson check pass time: %w", err)
 			}
 		}

@@ -10,18 +10,17 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 // why: RFC3339 in UTC makes lexicographic string order equal time order in SQL, with no SQLite datetime() conversion
 const timeLayout = time.RFC3339
 
-func formatTime(t time.Time) string {
+func FormatTime(t time.Time) string {
 	return t.UTC().Format(timeLayout)
 }
 
-func parseTime(s string) (time.Time, error) {
+func ParseTime(s string) (time.Time, error) {
 	return time.Parse(timeLayout, s)
 }
 
@@ -35,11 +34,11 @@ var (
 )
 
 func rowToProgress(row sqlitedb.Progress) (study.Progress, error) {
-	dueAt, err := parseTime(row.DueAt)
+	dueAt, err := ParseTime(row.DueAt)
 	if err != nil {
 		return study.Progress{}, fmt.Errorf("sqlite: parse due_at %q: %w", row.DueAt, err)
 	}
-	lastSeen, err := parseTime(row.LastSeen)
+	lastSeen, err := ParseTime(row.LastSeen)
 	if err != nil {
 		return study.Progress{}, fmt.Errorf("sqlite: parse last_seen %q: %w", row.LastSeen, err)
 	}
@@ -69,10 +68,10 @@ func upsertParams(p study.Progress) sqlitedb.UpsertProgressParams {
 		Stability:      p.Stability,
 		Difficulty:     p.Difficulty,
 		RemainingSteps: int64(p.RemainingSteps),
-		DueAt:          formatTime(p.DueAt),
+		DueAt:          FormatTime(p.DueAt),
 		Correct:        int64(p.Correct),
 		Wrong:          int64(p.Wrong),
-		LastSeen:       formatTime(p.LastSeen),
+		LastSeen:       FormatTime(p.LastSeen),
 	}
 }
 
@@ -130,7 +129,7 @@ func (s *Store) Due(ctx context.Context, userID int64, kind study.ItemKind, dire
 		UserID:    userID,
 		ItemKind:  string(kind),
 		Direction: direction,
-		DueAt:     formatTime(now),
+		DueAt:     FormatTime(now),
 		Limit:     int64(limit),
 	})
 	if err != nil {
@@ -268,7 +267,7 @@ func (s *Store) Stats(ctx context.Context, userID int64, kind study.ItemKind, no
 	recent, err := s.queries.RecentlySeenCount(ctx, sqlitedb.RecentlySeenCountParams{
 		UserID:   userID,
 		ItemKind: string(kind),
-		LastSeen: formatTime(now.Add(-recentWindow)),
+		LastSeen: FormatTime(now.Add(-recentWindow)),
 	})
 	if err != nil {
 		return stats, fmt.Errorf("sqlite: recently seen count: %w", err)
@@ -304,11 +303,11 @@ func toStr(v any) string {
 }
 
 func rowToMostMissedProgress(userID int64, kind study.ItemKind, row sqlitedb.MostMissedRow) (study.Progress, error) {
-	dueAt, err := parseTime(toStr(row.DueAt))
+	dueAt, err := ParseTime(toStr(row.DueAt))
 	if err != nil {
 		return study.Progress{}, fmt.Errorf("sqlite: parse due_at %v: %w", row.DueAt, err)
 	}
-	lastSeen, err := parseTime(toStr(row.LastSeen))
+	lastSeen, err := ParseTime(toStr(row.LastSeen))
 	if err != nil {
 		return study.Progress{}, fmt.Errorf("sqlite: parse last_seen %v: %w", row.LastSeen, err)
 	}
@@ -355,7 +354,7 @@ func (s *Store) KnownUsers(ctx context.Context) ([]int64, error) {
 func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time, limit int) ([]study.Progress, error) {
 	rows, err := s.queries.DueItemsAcrossKinds(ctx, sqlitedb.DueItemsAcrossKindsParams{
 		UserID: userID,
-		DueAt:  formatTime(now),
+		DueAt:  FormatTime(now),
 		Limit:  int64(limit),
 	})
 	if err != nil {
@@ -375,7 +374,7 @@ func (s *Store) DueAcrossKinds(ctx context.Context, userID int64, now time.Time,
 func (s *Store) TouchedSince(ctx context.Context, userID int64, since time.Time) ([]study.Progress, error) {
 	rows, err := s.queries.ProgressTouchedSince(ctx, sqlitedb.ProgressTouchedSinceParams{
 		UserID:   userID,
-		LastSeen: formatTime(since),
+		LastSeen: FormatTime(since),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: progress touched since: %w", err)
@@ -420,7 +419,7 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.queries.WithTx(tx).DeleteGuestProgressBefore(ctx, formatTime(before)); err != nil {
+	if err := s.queries.WithTx(tx).DeleteGuestProgressBefore(ctx, FormatTime(before)); err != nil {
 		return fmt.Errorf("sqlite: delete guest progress before: %w", err)
 	}
 	for _, table := range guestTables {
@@ -434,6 +433,13 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	return nil
 }
 
+func (s *Store) ClearOnReset(kind study.ItemKind, table string) {
+	if s.clearedWith == nil {
+		s.clearedWith = map[study.ItemKind][]string{}
+	}
+	s.clearedWith[kind] = append(s.clearedWith[kind], table)
+}
+
 func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -445,9 +451,9 @@ func (s *Store) ResetKind(ctx context.Context, userID int64, kind study.ItemKind
 			return fmt.Errorf("sqlite: reset %s in %s: %w", kind, table, err)
 		}
 	}
-	if kind == domain.ItemOnyomi {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM onyomi_guesses WHERE user_id=?`, userID); err != nil {
-			return fmt.Errorf("sqlite: reset on'yomi guesses: %w", err)
+	for _, table := range s.clearedWith[kind] {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id=?`, userID); err != nil {
+			return fmt.Errorf("sqlite: reset %s in %s: %w", kind, table, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {

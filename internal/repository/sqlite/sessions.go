@@ -15,8 +15,8 @@ const sessionColumns = `id, user_id, name, created_at, last_used_at, expires_at,
 func (s *Store) PutSession(ctx context.Context, session access.Session, tokenHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO sessions(token_hash, `+sessionColumns+`) VALUES(?,?,?,?,?,?,?,?)`,
-		tokenHash, session.ID, session.UserID, session.Name, formatTime(session.CreatedAt), formatTime(session.LastUsedAt),
-		formatTime(session.ExpiresAt), int64(session.IdleLimit/time.Second))
+		tokenHash, session.ID, session.UserID, session.Name, FormatTime(session.CreatedAt), FormatTime(session.LastUsedAt),
+		FormatTime(session.ExpiresAt), int64(session.IdleLimit/time.Second))
 	if err != nil {
 		return fmt.Errorf("sqlite: put session: %w", err)
 	}
@@ -24,7 +24,7 @@ func (s *Store) PutSession(ctx context.Context, session access.Session, tokenHas
 }
 
 func (s *Store) Session(ctx context.Context, tokenHash string, now time.Time) (access.Session, bool, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE token_hash=? AND expires_at>?`, tokenHash, formatTime(now))
+	row := s.db.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE token_hash=? AND expires_at>?`, tokenHash, FormatTime(now))
 	session, err := scanSession(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return access.Session{}, false, nil
@@ -36,7 +36,7 @@ func (s *Store) Session(ctx context.Context, tokenHash string, now time.Time) (a
 }
 
 func (s *Store) UserSessions(ctx context.Context, userID int64, now time.Time) ([]access.Session, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_used_at DESC, id`, userID, formatTime(now))
+	rows, err := s.db.QueryContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_used_at DESC, id`, userID, FormatTime(now))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list sessions: %w", err)
 	}
@@ -56,7 +56,7 @@ func (s *Store) UserSessions(ctx context.Context, userID int64, now time.Time) (
 }
 
 func (s *Store) TouchSession(ctx context.Context, id string, at, expiresAt time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET last_used_at=?, expires_at=? WHERE id=?`, formatTime(at), formatTime(expiresAt), id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET last_used_at=?, expires_at=? WHERE id=?`, FormatTime(at), FormatTime(expiresAt), id); err != nil {
 		return fmt.Errorf("sqlite: touch session: %w", err)
 	}
 	return nil
@@ -82,7 +82,7 @@ func (s *Store) DeleteOtherSessions(ctx context.Context, userID int64, keepID st
 }
 
 func (s *Store) PurgeSessions(ctx context.Context, now time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at<=?`, formatTime(now)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at<=?`, FormatTime(now)); err != nil {
 		return fmt.Errorf("sqlite: purge sessions: %w", err)
 	}
 	return nil
@@ -98,13 +98,13 @@ func scanSession(row rowScanner) (access.Session, error) {
 		return access.Session{}, err
 	}
 	var err error
-	if session.CreatedAt, err = parseTime(created); err != nil {
+	if session.CreatedAt, err = ParseTime(created); err != nil {
 		return access.Session{}, fmt.Errorf("parse created_at: %w", err)
 	}
-	if session.LastUsedAt, err = parseTime(lastUsed); err != nil {
+	if session.LastUsedAt, err = ParseTime(lastUsed); err != nil {
 		return access.Session{}, fmt.Errorf("parse last_used_at: %w", err)
 	}
-	if session.ExpiresAt, err = parseTime(expires); err != nil {
+	if session.ExpiresAt, err = ParseTime(expires); err != nil {
 		return access.Session{}, fmt.Errorf("parse expires_at: %w", err)
 	}
 	session.IdleLimit = time.Duration(idleSeconds) * time.Second

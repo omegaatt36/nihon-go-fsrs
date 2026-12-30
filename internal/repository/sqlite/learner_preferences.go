@@ -30,7 +30,7 @@ ON CONFLICT(user_id) DO UPDATE SET
     settings=excluded.settings,
     prefs=excluded.prefs,
     updated_at=excluded.updated_at`,
-		userID, string(preferences.Settings), string(preferences.Prefs), formatTime(time.Now()))
+		userID, string(preferences.Settings), string(preferences.Prefs), FormatTime(time.Now()))
 	if err != nil {
 		return fmt.Errorf("sqlite: save learner preferences: %w", err)
 	}
