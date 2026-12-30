@@ -43,6 +43,7 @@ run every command the change touches; for Go that is at least the first three:
 | `task frontend-verify` | Checks, tests and rebuilds the frontend, then compares the output with the git index, so stage the rebuilt files first |
 | `task api-types` | Compares the server's JSON with `frontend/src/lib/models.ts`, which is written by hand |
 | `task comments` | Checks that source code holds only directives, budgeted why-comments and public API docs |
+| `task example` | Builds and tests `examples/spanish`, the sample app that `docs/own-app.md` quotes |
 | `task site` | Builds the website from `docs/` and lists Chinese sections that are behind |
 | `task integration` | What CI leaves out: race detector, known vulnerabilities, browser checks and the container image. Needs Chrome and Docker; without them, run the parts that work and say which did not |
 

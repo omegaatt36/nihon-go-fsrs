@@ -40,6 +40,13 @@ jobs:
           go vet -tags purego ./...
           go test -race -tags purego -count=1 ./...
 
+      # -mod=mod because an update of this module's dependencies leaves the sample's go.mod behind.
+      - name: Test the sample app outside this module
+        working-directory: examples/spanish
+        run: |
+          go vet -mod=mod ./...
+          go test -mod=mod -count=1 ./...
+
       - name: Verify generated SQLite queries
         run: |
           version=$(sed -n 's|^//   sqlc ||p' core/sqlite/sqlitedb/queries.sql.go)
