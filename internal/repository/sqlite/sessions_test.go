@@ -128,7 +128,7 @@ func TestSessionDevicesMigrationKeepsLiveSessions(t *testing.T) {
 	path := t.TempDir() + "/legacy.db"
 	expires := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 	seedLegacyDB(t, path, 32, func(db *sql.DB) {
-		mustExec(t, db, `INSERT INTO sessions(token_hash, user_id, expires_at) VALUES('a', 42, ?), ('b', 42, ?)`, formatTime(expires), formatTime(expires))
+		mustExec(t, db, `INSERT INTO sessions(token_hash, user_id, expires_at) VALUES('a', 42, ?), ('b', 42, ?)`, FormatTime(expires), FormatTime(expires))
 	})
 	s, err := Open(t.Context(), path)
 	if err != nil {

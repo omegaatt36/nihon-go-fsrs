@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/onyomi"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -53,7 +54,7 @@ func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	}
 	if language == nil {
-		params = japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: store}, params)
+		params = japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: onyomi.NewGuesses(store)}, params)
 	}
 	h, err := newHandler(params)
 	if err != nil {

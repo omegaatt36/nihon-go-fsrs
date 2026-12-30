@@ -74,7 +74,7 @@ func (s *Store) AccessEvents(ctx context.Context, limit int) ([]access.Event, er
 			return access.Event{}, err
 		}
 		var err error
-		e.At, err = parseTime(at)
+		e.At, err = ParseTime(at)
 		return e, err
 	}, `SELECT at, admin_id, action, user_id, label FROM access_events ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
@@ -88,7 +88,7 @@ func (s *Store) PutJoinRequest(ctx context.Context, req access.JoinRequest, maxP
 		`INSERT INTO join_requests(issuer, subject, email, email_verified, requested_at)
 		SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM join_requests WHERE declined_at IS NULL) < ?
 		ON CONFLICT(issuer, subject) DO NOTHING`,
-		req.Issuer, req.Subject, req.Email, req.EmailVerified, formatTime(req.RequestedAt), maxPending)
+		req.Issuer, req.Subject, req.Email, req.EmailVerified, FormatTime(req.RequestedAt), maxPending)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: put join request: %w", err)
 	}
@@ -129,14 +129,14 @@ func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event access.E
 		}
 		result, err := tx.ExecContext(ctx,
 			`INSERT INTO identities(user_id, issuer, subject, label, linked_at) VALUES(?,?,?,?,?) ON CONFLICT(issuer, subject) DO NOTHING`,
-			event.UserID, req.Issuer, req.Subject, req.Email, formatTime(event.At))
+			event.UserID, req.Issuer, req.Subject, req.Email, FormatTime(event.At))
 		if err != nil {
 			return err
 		}
 		if linked, err := result.RowsAffected(); err != nil || linked == 0 {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(user_id, approved_at, ai, audio) VALUES(?,?,0,0)`, event.UserID, formatTime(event.At)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(user_id, approved_at, ai, audio) VALUES(?,?,0,0)`, event.UserID, FormatTime(event.At)); err != nil {
 			return err
 		}
 		event.Label = req.Email
@@ -148,7 +148,7 @@ func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event access.E
 
 func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event access.Event) (declined bool, err error) {
 	err = s.inTx(ctx, "decline join request", func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `UPDATE join_requests SET declined_at=? WHERE id=? AND declined_at IS NULL RETURNING email`, formatTime(event.At), id).Scan(&event.Label)
+		err := tx.QueryRowContext(ctx, `UPDATE join_requests SET declined_at=? WHERE id=? AND declined_at IS NULL RETURNING email`, FormatTime(event.At), id).Scan(&event.Label)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -163,16 +163,16 @@ func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event access.E
 
 func (s *Store) PurgeAccess(ctx context.Context, pendingBefore, declinedBefore, eventsBefore time.Time) error {
 	return s.inTx(ctx, "purge access", func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM join_requests WHERE declined_at IS NULL AND requested_at<? OR declined_at<?`, formatTime(pendingBefore), formatTime(declinedBefore)); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM join_requests WHERE declined_at IS NULL AND requested_at<? OR declined_at<?`, FormatTime(pendingBefore), FormatTime(declinedBefore)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM access_events WHERE at<?`, formatTime(eventsBefore))
+		_, err := tx.ExecContext(ctx, `DELETE FROM access_events WHERE at<?`, FormatTime(eventsBefore))
 		return err
 	})
 }
 
 func putAccessEvent(ctx context.Context, tx *sql.Tx, e access.Event) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO access_events(at, admin_id, action, user_id, label) VALUES(?,?,?,?,?)`, formatTime(e.At), e.AdminID, e.Action, e.UserID, e.Label)
+	_, err := tx.ExecContext(ctx, `INSERT INTO access_events(at, admin_id, action, user_id, label) VALUES(?,?,?,?,?)`, FormatTime(e.At), e.AdminID, e.Action, e.UserID, e.Label)
 	return err
 }
 
@@ -204,7 +204,7 @@ func scanJoinRequest(row rowScanner) (access.JoinRequest, error) {
 		return access.JoinRequest{}, err
 	}
 	var err error
-	if req.RequestedAt, err = parseTime(requested); err != nil {
+	if req.RequestedAt, err = ParseTime(requested); err != nil {
 		return access.JoinRequest{}, fmt.Errorf("parse requested_at: %w", err)
 	}
 	if req.DeclinedAt, err = parseNullTime(declined); err != nil {

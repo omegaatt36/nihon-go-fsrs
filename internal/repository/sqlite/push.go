@@ -41,7 +41,7 @@ func (s *Store) PutPushSubscription(ctx context.Context, sub push.Subscription) 
 func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]push.Subscription, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.session_id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN sessions s ON s.id=p.session_id
-		WHERE p.user_id=? AND s.expires_at>? ORDER BY p.session_id`, userID, formatTime(now))
+		WHERE p.user_id=? AND s.expires_at>? ORDER BY p.session_id`, userID, FormatTime(now))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list push subscriptions: %w", err)
 	}

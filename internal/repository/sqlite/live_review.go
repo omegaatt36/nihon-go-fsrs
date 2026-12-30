@@ -72,7 +72,7 @@ func (s *Store) LiveReviewSession(ctx context.Context, userID, id int64) (live.R
 		return live.ReviewSession{}, false, fmt.Errorf("sqlite: load live review session: %w", err)
 	}
 	out := live.ReviewSession{Applied: applied.Valid}
-	if out.StartedAt, err = parseTime(started); err != nil {
+	if out.StartedAt, err = ParseTime(started); err != nil {
 		return live.ReviewSession{}, false, fmt.Errorf("sqlite: live session %d started_at: %w", id, err)
 	}
 	if err := json.Unmarshal([]byte(items), &out.Items); err != nil {
@@ -113,7 +113,7 @@ func (s *Store) ApplyLiveReview(ctx context.Context, userID, id int64, review li
 	}
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE live_sessions SET review=?, applied_at=? WHERE id=? AND user_id=? AND review IS NOT NULL AND applied_at IS NULL`,
-		string(raw), formatTime(at), id, userID)
+		string(raw), FormatTime(at), id, userID)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: apply live review: %w", err)
 	}

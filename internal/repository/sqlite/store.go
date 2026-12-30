@@ -13,6 +13,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
@@ -44,8 +45,9 @@ func loadMigrations() []string {
 }
 
 type Store struct {
-	db      *sql.DB
-	queries *sqlitedb.Queries
+	db          *sql.DB
+	queries     *sqlitedb.Queries
+	clearedWith map[study.ItemKind][]string
 }
 
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -88,6 +90,8 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 	return &Store{db: db, queries: sqlitedb.New(db)}, nil
 }
+
+func (s *Store) DB() *sql.DB { return s.db }
 
 func (s *Store) Close() error {
 	return s.db.Close()

@@ -79,7 +79,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 	}
 	var previous any
 	if scheduled && !isNew && !prev.LastSeen.IsZero() {
-		previous = formatTime(prev.LastSeen)
+		previous = FormatTime(prev.LastSeen)
 		var exposure string
 		err := tx.QueryRowContext(ctx, `SELECT answered_at FROM answer_history WHERE user_id=? AND item_kind=? AND item_key=? AND direction=? ORDER BY id DESC LIMIT 1`, next.UserID, string(next.ItemKind), next.ItemKey, next.Direction).Scan(&exposure)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -89,7 +89,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 			previous = exposure
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new,state_after) VALUES(?,?,?,?,?,?,?,?,?,?)`, next.UserID, string(next.ItemKind), next.ItemKey, next.Direction, formatTime(next.LastSeen), previous, correct, int(mode), isNew, int(next.State))
+	_, err = tx.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new,state_after) VALUES(?,?,?,?,?,?,?,?,?,?)`, next.UserID, string(next.ItemKind), next.ItemKey, next.Direction, FormatTime(next.LastSeen), previous, correct, int(mode), isNew, int(next.State))
 	if err != nil {
 		return fmt.Errorf("sqlite: save answer history: %w", err)
 	}
@@ -100,7 +100,7 @@ func (s *Store) recordAnswer(ctx context.Context, prev, next study.Progress, cor
 }
 
 func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, formatTime(since))
+	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode,is_new FROM answer_history WHERE user_id=? AND answered_at>=? ORDER BY answered_at,id`, userID, FormatTime(since))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query answer history: %w", err)
 	}
@@ -114,13 +114,13 @@ func (s *Store) AnswersSince(ctx context.Context, userID int64, since time.Time)
 		if err := rows.Scan(&kind, &key, &direction, &answered, &previous, &correct, &inputMode, &isNew); err != nil {
 			return nil, fmt.Errorf("sqlite: scan answer history: %w", err)
 		}
-		at, err := parseTime(answered)
+		at, err := ParseTime(answered)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: parse answer time %q: %w", answered, err)
 		}
 		var previousAt time.Time
 		if previous.Valid {
-			if previousAt, err = parseTime(previous.String); err != nil {
+			if previousAt, err = ParseTime(previous.String); err != nil {
 				return nil, fmt.Errorf("sqlite: parse previous answer time %q: %w", previous.String, err)
 			}
 		}
@@ -147,7 +147,7 @@ const (
 )
 
 func (s *Store) RecallReport(ctx context.Context, userID int64, now time.Time) (study.RecallReport, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, formatTime(now.Add(-retentionWindow)), formatTime(now))
+	rows, err := s.db.QueryContext(ctx, `SELECT item_kind,item_key,direction,answered_at,previous_at,correct,input_mode FROM answer_history WHERE user_id=? AND answered_at>=? AND answered_at<=? AND previous_at IS NOT NULL ORDER BY answered_at,id`, userID, FormatTime(now.Add(-retentionWindow)), FormatTime(now))
 	if err != nil {
 		return study.RecallReport{}, fmt.Errorf("sqlite: query recall report: %w", err)
 	}

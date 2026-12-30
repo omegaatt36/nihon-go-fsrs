@@ -18,7 +18,7 @@ func (s *Store) SaveOwnText(ctx context.Context, userID int64, t learner.OwnText
 		`INSERT INTO own_texts(user_id, title, sentences, meanings, by_ai, known_pct, created_at)
 		 SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM own_texts WHERE user_id=?) < ?
 		 RETURNING id`,
-		userID, t.Title, strings.Join(t.Sentences, "\n"), strings.Join(t.Meanings, "\n"), t.ByAI, t.KnownPct, formatTime(t.Created),
+		userID, t.Title, strings.Join(t.Sentences, "\n"), strings.Join(t.Meanings, "\n"), t.ByAI, t.KnownPct, FormatTime(t.Created),
 		userID, learner.OwnTextLimit).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
@@ -47,7 +47,7 @@ func (s *Store) OwnTexts(ctx context.Context, userID int64) ([]learner.OwnText, 
 		if meanings != "" {
 			t.Meanings = strings.Split(meanings, "\n")
 		}
-		if t.Created, err = parseTime(created); err != nil {
+		if t.Created, err = ParseTime(created); err != nil {
 			return nil, fmt.Errorf("sqlite: own text time: %w", err)
 		}
 		out = append(out, t)
