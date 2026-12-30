@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -61,7 +62,7 @@ type digestKey struct {
 
 func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due map[study.ItemKind]int) (Digest, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	digest := Digest{Day: midnight.Format(time.DateOnly), Due: domain.DrillDue(due), ShadowDue: due[domain.ItemShadow]}
+	digest := Digest{Day: midnight.Format(time.DateOnly), Due: drill.Due(due), ShadowDue: due[domain.ItemShadow]}
 
 	streak, err := d.scheduler.Streak(ctx, userID, now)
 	if err != nil {

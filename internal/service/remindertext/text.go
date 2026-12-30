@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -83,7 +84,7 @@ func (w Writer) WriteReminder(ctx context.Context, userID int64, due map[study.I
 		}
 		total += n
 	}
-	drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]
+	drills, shadow := drill.Due(counts), counts[domain.ItemShadow]
 	if drills == 0 && shadow == 0 {
 		return reminder.Message{}, false
 	}
