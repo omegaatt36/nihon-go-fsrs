@@ -42,7 +42,8 @@ internal/service/push         ── browser notifications to the devices that a
 core/access                   ── who may use the server and what for, requests to join, the admin's decisions
 core/accesstoken              ── tokens AI assistants read progress with
 core/oauth                    ── OAuth sign-in that hands AI apps those tokens
-internal/service/ai           ── calls to Gemini, within the busy check, hourly limits and daily quotas
+core/ai                       ── calls to Gemini, within the busy check, hourly limits and daily quotas
+core/live                     ── transcripts and reviews of voice conversations
 core/ratelimit                ── fixed-window request counter
       │
       ▼
@@ -87,9 +88,10 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
 | `core/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
 | `core/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. The app says which scopes exist. Trusting a client's metadata document is the webapp's job |
-| `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
+| `core/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers. An app adds a feature by giving it a daily limit |
+| `core/live` | What is kept of a Live conversation, and the checks of a model's review against the transcript. The app says how to compare spoken text in its language and which words count as an answer |
 | `core/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
-| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, study languages, Live conversations and AI features |
+| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, study languages, and how Japanese speech in a Live review is compared |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `core/learner` | Records about a learner besides cards, with a store interface for each: corrections and suggestions, mistakes, lesson checks, milestones, own texts, memory aids, preferences and reminder times |
@@ -229,7 +231,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course files (JSON, CSV, TSV), lessons, series and lesson progress (`core/course`), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
-| AI quotas, usage counting, the Gemini client (`internal/service/ai`) and the choice of instructions by learner language | Role-play scenes, Live missions and the text of every instruction |
+| AI quotas, usage counting, the Gemini client (`core/ai`) and the choice of instructions by learner language | Role-play scenes, Live missions and the text of every instruction |
 | Sign-in, sessions, guests, allowlist, the Telegram bot and reminders | Pronunciation scoring against kana readings |
 | Access tokens, OAuth sign-in, the MCP server and the read-only progress tools | Tool wording that names Japanese drills |
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
