@@ -194,12 +194,11 @@ These checks pass today:
   falls due (step 7). It offers no Japanese reading.
 
 A second app in another repository could not yet reuse everything the
-English prototype does, because these packages are still internal and
-depend on the Japanese app:
+English prototype does, because these packages are still internal:
 
-| Package | Why it cannot move as it is |
+| Package | What is left to do |
 |---|---|
-| `internal/app/webapp`, `internal/app/webpart` | The web app still starts with Japanese and its word list when an app names no language, and keeps its drill kinds reserved. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
+| `internal/app/webapp`, `internal/app/webpart` | Neither imports Japanese code any more; the Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are in `internal/app/japanese`. Both still have to move to `core/`, with `internal/app/observability`, which the web app uses. The interface keeps the names of the Japanese drill kinds for itself. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts and a SQLite store for them, the scheduler with its daily limits and

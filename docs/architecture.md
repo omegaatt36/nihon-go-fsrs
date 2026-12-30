@@ -222,7 +222,9 @@ cap, shadowing self-rated, and kana never rests. Each app names its own drill
 kinds: `domain` declares the Japanese ones in `domain.JapaneseDrills`, and
 `domain.ItemKinds` adds the lesson word drill, which asks a course's own words
 in any study language. Totals of due cards count every kind except shadowing,
-so they include drills an app brings.
+so they include drills an app brings. The interface has its own pages and
+names for the Japanese kinds, so `webapp` reserves them and refuses an app's
+own drill under one of these names.
 
 Course examples, dialogue lines, corrections, card suggestions and drill
 sentences use `Target` for the text being learned and `Meaning` for its
@@ -332,8 +334,8 @@ the language writes and reads it, so the methods that count words take a
 `language.Language` describes what a deployment teaches: the target
 language and its English name, the learner languages, the reading aid
 (furigana or IPA), the speech voice and the words of the sample course on the
-courses page. `webapp.Params.Language` takes it at
-startup and defaults to `domain.Japanese`. The bootstrap response carries it
+courses page. Each app passes one in `webapp.Params.Language`, and the web app
+does not start without it. The Japanese app passes `domain.Japanese`. The bootstrap response carries it
 to the web app, which uses the voice for browser speech and for transcribing
 Live speech. A message in `frontend/src/lib/locales` that names the language
 writes `{language}`, and `app.t` fills it in from the target. `webapp.Params.AppName`
