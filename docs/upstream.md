@@ -26,12 +26,13 @@ library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
 moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
 history, the daily plan, the scheduler and the progress store interface),
-`core/drill` (choice, sentence and lesson word drills, and scheduling rules for
-courses), `core/course` (course files, lessons, series, lesson progress and the
-course store interface), `core/mcp` (the MCP server), `core/otp` (sign-in codes),
-`core/oidc` (sign-in with an OpenID Connect provider), `core/webpush` (browser
-notifications), `core/publicnet` (requests to public addresses only) and
-`core/coordinator` (server lifecycle).
+`core/drill` (choice, sentence and lesson word drills, and scheduling rules
+for courses), `core/progress` (where a learner stands), `core/course` (course
+files, lessons, series, lesson progress and the course store interface),
+`core/mcp` (the MCP server), `core/otp` (sign-in codes), `core/oidc` (sign-in
+with an OpenID Connect provider), `core/webpush` (browser notifications),
+`core/publicnet` (requests to public addresses only) and `core/coordinator`
+(server lifecycle).
 
 ## Storage contracts
 
@@ -173,7 +174,8 @@ These checks pass today:
   back soon, a longer gap after a right answer and a due-order queue. It also
   lets `study.Scheduler` pick its questions, with new cards held to its daily
   plan and a missed card back in the review queue, asks a choice drill it
-  brings, and imports a course file with its own progress keys.
+  brings, reports the day and the most-missed items, and imports a course file
+  with its own progress keys.
 - The English prototype runs on the same scheduler, storage and web
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
@@ -191,9 +193,10 @@ depend on the Japanese app:
 | `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
-contracts, the scheduler with its daily limits and answer receipts, course files
-and the drills over them. Each app would still write its own web interface and SQLite store.
-Splitting the module stays a separate decision.
+contracts, the scheduler with its daily limits and answer receipts, course
+files, the drills over them and progress reports. Each app would still write
+its own web interface and SQLite store. Splitting the module stays a separate
+decision.
 
 ## Constraints
 
