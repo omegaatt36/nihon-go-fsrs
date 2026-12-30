@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -14,7 +15,7 @@ import (
 
 func TestShadowingFollowsTheTextbook(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	prefs := &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{}}
+	prefs := &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	h.preferences = prefs
 	payload := `{"book":"Primer","lessons":[{"lesson":1,"title":"Hello","words":[
 		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}],"examples":[
@@ -61,7 +62,7 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 		t.Errorf("shadowed = %d, want 1", day.Shadowed)
 	}
 
-	prefs.rows[0] = domain.LearnerPreferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
+	prefs.rows[0] = learner.Preferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
 	if day := getHome(t, h).Day; day.ShadowSource != "n5" {
 		t.Errorf("shadow source = %q with an N5 focus, want n5", day.ShadowSource)
 	}
@@ -69,7 +70,7 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 
 func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{}}
+	h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	payload := `{"book":"Primer","lessons":[{"lesson":1,"title":"Hello","words":[
 		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}],"examples":[
 		{"ja":"私は学生です。","zh":"我是學生。"}]}]}`

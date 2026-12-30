@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -32,7 +33,7 @@ func (rd readingPages) keepsOwnTexts(userID int64) bool {
 	return rd.ownTexts != nil && userID >= 0
 }
 
-func ownArticle(t domain.OwnText) reading.Article {
+func ownArticle(t learner.OwnText) reading.Article {
 	a := reading.Article{
 		ID: ownArticlePrefix + strconv.FormatInt(t.ID, 10), Title: t.Title, Published: t.Created, Authors: []string{},
 		Translations: t.Meanings, ByAI: t.ByAI, SavedPct: t.KnownPct,
@@ -64,8 +65,8 @@ func (rd readingPages) saveOwn(w http.ResponseWriter, r *http.Request, userID in
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "Guest mode cannot keep texts. Please sign in first.", "訪客模式不能保存文章，請先登入。"))
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 10*(domain.OwnTextMaxRunes+domain.OwnTextTitleMaxRunes))
-	text := domain.OwnText{Created: time.Now()}
+	r.Body = http.MaxBytesReader(w, r.Body, 10*(learner.OwnTextMaxRunes+learner.OwnTextTitleMaxRunes))
+	text := learner.OwnText{Created: time.Now()}
 	problem := ownTextTooLong(r)
 	if err := r.ParseForm(); err == nil {
 		text, problem = pastedText(r, r.PostFormValue("title"), r.PostFormValue("text"))
@@ -77,24 +78,24 @@ func (rd readingPages) saveOwn(w http.ResponseWriter, r *http.Request, userID in
 	rd.saveOwnText(w, r, userID, text)
 }
 
-func pastedText(r *http.Request, title, text string) (domain.OwnText, string) {
+func pastedText(r *http.Request, title, text string) (learner.OwnText, string) {
 	title, text = strings.Join(strings.Fields(title), " "), strings.TrimSpace(text)
 	switch {
-	case utf8.RuneCountInString(text) > domain.OwnTextMaxRunes:
-		return domain.OwnText{}, ownTextTooLong(r)
-	case utf8.RuneCountInString(title) > domain.OwnTextTitleMaxRunes:
-		return domain.OwnText{}, webpart.LocaleText(r, "The title is too long. Use up to 80 characters.", "標題太長了，最多 80 個字。")
+	case utf8.RuneCountInString(text) > learner.OwnTextMaxRunes:
+		return learner.OwnText{}, ownTextTooLong(r)
+	case utf8.RuneCountInString(title) > learner.OwnTextTitleMaxRunes:
+		return learner.OwnText{}, webpart.LocaleText(r, "The title is too long. Use up to 80 characters.", "標題太長了，最多 80 個字。")
 	case !domain.HasKana(text):
-		return domain.OwnText{}, webpart.LocaleText(r, "Paste a text in Japanese. This one has no kana.", "請貼上日文文章，這段文字裡沒有假名。")
+		return learner.OwnText{}, webpart.LocaleText(r, "Paste a text in Japanese. This one has no kana.", "請貼上日文文章，這段文字裡沒有假名。")
 	}
 	sentences := reading.SplitText(text)
-	if i := slices.IndexFunc(sentences, func(s string) bool { return utf8.RuneCountInString(s) > domain.OwnTextLineMaxRunes }); i >= 0 {
-		return domain.OwnText{}, fmt.Sprintf(webpart.LocaleText(r, "Sentence %d is longer than 400 characters. Break it into lines.", "第 %d 句超過 400 個字，請在中間換行。"), i+1)
+	if i := slices.IndexFunc(sentences, func(s string) bool { return utf8.RuneCountInString(s) > learner.OwnTextLineMaxRunes }); i >= 0 {
+		return learner.OwnText{}, fmt.Sprintf(webpart.LocaleText(r, "Sentence %d is longer than 400 characters. Break it into lines.", "第 %d 句超過 400 個字，請在中間換行。"), i+1)
 	}
 	if title == "" {
 		title = titleFromText(sentences[0])
 	}
-	return domain.OwnText{Title: title, Sentences: sentences, Created: time.Now()}, ""
+	return learner.OwnText{Title: title, Sentences: sentences, Created: time.Now()}, ""
 }
 
 func ownTextTooLong(r *http.Request) string {
@@ -108,7 +109,7 @@ func titleFromText(first string) string {
 	return first
 }
 
-func (rd readingPages) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text domain.OwnText) {
+func (rd readingPages) saveOwnText(w http.ResponseWriter, r *http.Request, userID int64, text learner.OwnText) {
 	article := ownArticle(text)
 	if known, ok := rd.knownWords(r.Context(), userID, []reading.Article{article})[article.ID]; ok {
 		text.KnownPct = &known.Pct
@@ -128,7 +129,7 @@ func (rd readingPages) saveOwnText(w http.ResponseWriter, r *http.Request, userI
 }
 
 func renderOwnTextsFull(w http.ResponseWriter, r *http.Request) {
-	webpart.RenderUserError(w, r, http.StatusConflict, fmt.Sprintf(webpart.LocaleText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), domain.OwnTextLimit))
+	webpart.RenderUserError(w, r, http.StatusConflict, fmt.Sprintf(webpart.LocaleText(r, "You already keep %d texts. Delete one you have finished first.", "你已經存了 %d 篇，請先刪掉一篇讀完的。"), learner.OwnTextLimit))
 }
 
 func (rd readingPages) deleteOwn(w http.ResponseWriter, r *http.Request, userID int64) {

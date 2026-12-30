@@ -7,12 +7,11 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func learnerNow(t *testing.T) time.Time {
 	t.Helper()
-	zone, err := domain.ParseTimezone(domain.DefaultTimezone())
+	zone, err := study.ParseTimezone(study.DefaultTimezone())
 	if err != nil {
 		t.Fatal(err)
 	}

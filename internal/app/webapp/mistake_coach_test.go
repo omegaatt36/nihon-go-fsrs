@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -43,15 +44,15 @@ func TestRecurringMistakesGroupRepeatedSlips(t *testing.T) {
 func TestMistakePattern(t *testing.T) {
 	tests := []struct {
 		name            string
-		m               domain.MistakeRecord
+		m               learner.Mistake
 		pattern, detail string
 		ok              bool
 	}{
-		{"reading slip", domain.MistakeRecord{Kind: domain.ItemVocab, Expected: "きって", Picked: "きて"}, "small_tsu", "", true},
-		{"particle pair in either order", domain.MistakeRecord{Kind: domain.ItemParticle, Expected: "が", Picked: "は"}, "particle", "が・は", true},
-		{"verb form", domain.MistakeRecord{Kind: domain.ItemVerb, Direction: "te", Expected: "かいて", Picked: "かって"}, "form", "te", true},
-		{"unrelated vocab miss", domain.MistakeRecord{Kind: domain.ItemVocab, Expected: "みず", Picked: "やま"}, "", "", false},
-		{"particle left blank", domain.MistakeRecord{Kind: domain.ItemParticle, Expected: "を"}, "", "", false},
+		{"reading slip", learner.Mistake{Kind: domain.ItemVocab, Expected: "きって", Picked: "きて"}, "small_tsu", "", true},
+		{"particle pair in either order", learner.Mistake{Kind: domain.ItemParticle, Expected: "が", Picked: "は"}, "particle", "が・は", true},
+		{"verb form", learner.Mistake{Kind: domain.ItemVerb, Direction: "te", Expected: "かいて", Picked: "かって"}, "form", "te", true},
+		{"unrelated vocab miss", learner.Mistake{Kind: domain.ItemVocab, Expected: "みず", Picked: "やま"}, "", "", false},
+		{"particle left blank", learner.Mistake{Kind: domain.ItemParticle, Expected: "を"}, "", "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

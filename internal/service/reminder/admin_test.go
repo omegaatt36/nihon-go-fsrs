@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -114,7 +115,7 @@ func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	sender := &senderStub{}
 	dedup := newDedupFake()
 	deps := testDeps([]int64{1, 2}, counter, sender, dedup, now)
-	deps.Settings.(*settingsFake).byUser[2] = domain.ReminderSettings{Enabled: false}
+	deps.Settings.(*settingsFake).byUser[2] = learner.ReminderSettings{Enabled: false}
 	admin := NewAdmin(&deps)
 
 	res, err := admin.RunOnce(context.Background())
@@ -136,7 +137,7 @@ func TestReminderAdminSendUserDisabled(t *testing.T) {
 	}}
 	sender := &senderStub{}
 	deps := testDeps([]int64{1}, counter, sender, newDedupFake(), now)
-	deps.Settings.(*settingsFake).byUser[1] = domain.ReminderSettings{Enabled: false}
+	deps.Settings.(*settingsFake).byUser[1] = learner.ReminderSettings{Enabled: false}
 	admin := NewAdmin(&deps)
 
 	out, err := admin.SendUser(context.Background(), 1)
@@ -199,7 +200,7 @@ func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 	dedup.days[1] = userLocalDay(now, "UTC")
 	dedup.days[2] = userLocalDay(now, "UTC")
 	deps := testDeps([]int64{1, 2}, counter, &senderStub{}, dedup, now)
-	deps.Settings.(*settingsFake).byUser[2] = domain.ReminderSettings{Enabled: false}
+	deps.Settings.(*settingsFake).byUser[2] = learner.ReminderSettings{Enabled: false}
 	admin := NewAdmin(&deps)
 
 	statuses, err := admin.UserStatuses(context.Background())

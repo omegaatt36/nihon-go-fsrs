@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 const LiveReviewWindow = 6 * time.Hour
@@ -59,8 +61,8 @@ type LiveCorrection struct {
 	Note    string `json:"note"`
 }
 
-func (c LiveCorrection) Correction() Correction {
-	return Correction{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note}
+func (c LiveCorrection) Correction() learner.Correction {
+	return learner.Correction{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note}
 }
 
 func CheckLiveCorrections(cs []LiveCorrection, turns []LiveTurn) []LiveCorrection {
@@ -71,10 +73,10 @@ func CheckLiveCorrections(cs []LiveCorrection, turns []LiveTurn) []LiveCorrectio
 			break
 		}
 		said := normalizeSpoken(c.Said)
-		if said == "" || !learnerSaid(turns, said) || !c.Correction().Valid() || seen[sentenceText(c.Target)] {
+		if said == "" || !learnerSaid(turns, said) || !c.Correction().Valid() || seen[learner.SentenceText(c.Target)] {
 			continue
 		}
-		seen[sentenceText(c.Target)] = true
+		seen[learner.SentenceText(c.Target)] = true
 		out = append(out, c)
 	}
 	return out

@@ -14,7 +14,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oidc"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 const (
@@ -132,7 +132,7 @@ func (h *Handler) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		started.mode = attemptJoin
 	}
 	if zone := strings.TrimSpace(r.Header.Get(timezoneHeader)); zone != "" {
-		if _, err := domain.ParseTimezone(zone); err == nil {
+		if _, err := study.ParseTimezone(zone); err == nil {
 			started.zone = zone
 		}
 	}

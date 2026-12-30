@@ -10,28 +10,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 type fakeSettingsStore struct {
 	mu   sync.Mutex
-	rows map[int64]domain.ReminderSettings
+	rows map[int64]learner.ReminderSettings
 }
 
 func newFakeSettingsStore() *fakeSettingsStore {
-	return &fakeSettingsStore{rows: make(map[int64]domain.ReminderSettings)}
+	return &fakeSettingsStore{rows: make(map[int64]learner.ReminderSettings)}
 }
 
-func (s *fakeSettingsStore) Get(_ context.Context, userID int64) (domain.ReminderSettings, error) {
+func (s *fakeSettingsStore) Get(_ context.Context, userID int64) (learner.ReminderSettings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if row, ok := s.rows[userID]; ok {
 		return row, nil
 	}
-	return domain.DefaultReminderSettings(), nil
+	return learner.DefaultReminderSettings(), nil
 }
 
-func (s *fakeSettingsStore) Save(_ context.Context, userID int64, settings domain.ReminderSettings) error {
+func (s *fakeSettingsStore) Save(_ context.Context, userID int64, settings learner.ReminderSettings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := settings.Validate(); err != nil {
@@ -101,7 +101,7 @@ func TestReminderSettingsUnavailableWithoutStore(t *testing.T) {
 
 func TestReminderSettingsGetRendersSavedValues(t *testing.T) {
 	h, store := newReminderTestHandler(t)
-	if err := store.Save(t.Context(), 0, domain.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns"}); err != nil {
+	if err := store.Save(t.Context(), 0, learner.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns"}); err != nil {
 		t.Fatalf("seed settings: %v", err)
 	}
 	got := reminderView(t, getReminderSettings(t, h), http.StatusOK)
@@ -120,7 +120,7 @@ func TestReminderSettingsPostValidPersistsAndConfirms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("store.Get: %v", err)
 	}
-	if want := (domain.ReminderSettings{Enabled: true, MinuteOfDay: 7*60 + 15, Timezone: "America/Bogota", Telegram: true}); persisted != want {
+	if want := (learner.ReminderSettings{Enabled: true, MinuteOfDay: 7*60 + 15, Timezone: "America/Bogota", Telegram: true}); persisted != want {
 		t.Fatalf("persisted settings = %+v, want %+v", persisted, want)
 	}
 }
@@ -140,7 +140,7 @@ func TestReminderSettingsPostInvalidKeepsPriorSettings(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, store := newReminderTestHandler(t)
-			prior := domain.ReminderSettings{Enabled: true, MinuteOfDay: 600, Timezone: "Asia/Taipei"}
+			prior := learner.ReminderSettings{Enabled: true, MinuteOfDay: 600, Timezone: "Asia/Taipei"}
 			if err := store.Save(t.Context(), 0, prior); err != nil {
 				t.Fatalf("seed settings: %v", err)
 			}

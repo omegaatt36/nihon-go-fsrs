@@ -9,7 +9,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
 
@@ -127,8 +126,8 @@ func TestSignInAdoptsDeviceTimezone(t *testing.T) {
 	}{
 		{"new learner takes the device zone", nil, "America/Chicago", study.DailyPlan{NewLimit: 5, Timezone: "America/Chicago", Saved: true}},
 		{"saved plan stays", &study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo"}, "America/Chicago", study.DailyPlan{NewLimit: 9, Timezone: "Asia/Tokyo", Saved: true}},
-		{"unknown zone is ignored", nil, "Mars/Olympus", study.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
-		{"no zone is ignored", nil, "", study.DailyPlan{NewLimit: 5, Timezone: domain.DefaultTimezone()}},
+		{"unknown zone is ignored", nil, "Mars/Olympus", study.DailyPlan{NewLimit: 5, Timezone: study.DefaultTimezone()}},
+		{"no zone is ignored", nil, "", study.DailyPlan{NewLimit: 5, Timezone: study.DefaultTimezone()}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

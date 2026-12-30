@@ -321,7 +321,7 @@ func TestAllowMoreTodayAgain(t *testing.T) {
 	if plan, err := s.DailyPlan(ctx, 1, now); err != nil || plan.Saved {
 		t.Errorf("DailyPlan = %+v, %v; asking for more must not save the default settings", plan, err)
 	}
-	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 1, Timezone: domain.DefaultTimezone()}); err != nil {
+	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 1, Timezone: study.DefaultTimezone()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AllowMoreToday(ctx, 1, 5, now); err != nil {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -39,11 +40,21 @@ var mnemonicSchema = map[string]any{
 
 type MnemonicView struct {
 	Tip      string
-	Examples []domain.MnemonicExample
+	Examples []MnemonicExampleView
 }
 
-func newMnemonicView(m domain.WordMnemonic) *MnemonicView {
-	return &MnemonicView{Tip: m.Tip, Examples: m.Examples}
+type MnemonicExampleView struct {
+	Japanese string
+	Reading  string
+	Meaning  string
+}
+
+func newMnemonicView(m learner.Mnemonic) *MnemonicView {
+	v := &MnemonicView{Tip: m.Tip, Examples: make([]MnemonicExampleView, 0, len(m.Examples))}
+	for _, e := range m.Examples {
+		v.Examples = append(v.Examples, MnemonicExampleView{Japanese: e.Target, Reading: e.Reading, Meaning: e.Meaning})
+	}
+	return v
 }
 
 func (p wordPages) wordProgress(ctx context.Context, userID int64, key string) []study.Progress {
@@ -60,7 +71,7 @@ func (p wordPages) wordProgress(ctx context.Context, userID int64, key string) [
 }
 
 func (p wordPages) mnemonicAllowed(ctx context.Context, userID int64, key, mark string) bool {
-	return p.AIAvailable(ctx, userID, domain.AIMnemonic) && domain.WeakWord(mark, p.wordProgress(ctx, userID, key))
+	return p.AIAvailable(ctx, userID, domain.AIMnemonic) && learner.WeakWord(mark, p.wordProgress(ctx, userID, key))
 }
 
 func (p wordPages) savedMnemonic(r *http.Request, userID int64, key string) *MnemonicView {
@@ -90,7 +101,7 @@ func mnemonicPrompt(w domain.Word) string {
 	return string(prompt)
 }
 
-func parseMnemonic(answer string, now time.Time) (domain.WordMnemonic, error) {
+func parseMnemonic(answer string, now time.Time) (learner.Mnemonic, error) {
 	var raw struct {
 		Tip      string `json:"tip"`
 		Examples []struct {
@@ -100,15 +111,15 @@ func parseMnemonic(answer string, now time.Time) (domain.WordMnemonic, error) {
 		} `json:"examples"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
-		return domain.WordMnemonic{}, fmt.Errorf("decode mnemonic: %w", err)
+		return learner.Mnemonic{}, fmt.Errorf("decode mnemonic: %w", err)
 	}
-	m := domain.WordMnemonic{Tip: strings.TrimSpace(raw.Tip), Examples: []domain.MnemonicExample{}, Created: now}
+	m := learner.Mnemonic{Tip: strings.TrimSpace(raw.Tip), Examples: []learner.MnemonicExample{}, Created: now}
 	if m.Tip == "" {
-		return domain.WordMnemonic{}, fmt.Errorf("mnemonic has no tip")
+		return learner.Mnemonic{}, fmt.Errorf("mnemonic has no tip")
 	}
 	for _, e := range raw.Examples {
-		ex := domain.MnemonicExample{Japanese: strings.TrimSpace(e.Text), Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning)}
-		if ex.Japanese == "" {
+		ex := learner.MnemonicExample{Target: strings.TrimSpace(e.Text), Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning)}
+		if ex.Target == "" {
 			continue
 		}
 		m.Examples = append(m.Examples, ex)
@@ -135,13 +146,13 @@ func (p wordPages) writeMnemonic(w http.ResponseWriter, r *http.Request, userID 
 		webpart.RenderUserError(w, r, http.StatusNotFound, webpart.LocaleText(r, "This word is not in the loaded word list.", "目前載入的單字表裡沒有這個單字。"))
 		return
 	}
-	if !domain.WeakWord(p.Scheduler().MarksFor(r.Context(), userID)[key], p.wordProgress(r.Context(), userID, key)) {
+	if !learner.WeakWord(p.Scheduler().MarksFor(r.Context(), userID)[key], p.wordProgress(r.Context(), userID, key)) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r,
-			fmt.Sprintf("Memory aids are for weak cards: words you marked weak or missed at least %d times.", domain.WeakWordMisses),
-			fmt.Sprintf("記憶法只提供給弱點卡：你標成不熟，或至少答錯 %d 次的單字。", domain.WeakWordMisses)))
+			fmt.Sprintf("Memory aids are for weak cards: words you marked weak or missed at least %d times.", learner.WeakWordMisses),
+			fmt.Sprintf("記憶法只提供給弱點卡：你標成不熟，或至少答錯 %d 次的單字。", learner.WeakWordMisses)))
 		return
 	}
-	var m domain.WordMnemonic
+	var m learner.Mnemonic
 	prompt := ai.Prompt{Instruction: p.Tutor(r).Mnemonic, Text: mnemonicPrompt(word), Schema: mnemonicSchema}
 	if err := p.AskAI(r.Context(), userID, domain.AIMnemonic, prompt, func(answer string) (err error) {
 		m, err = parseMnemonic(answer, time.Now())

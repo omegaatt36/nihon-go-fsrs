@@ -34,7 +34,7 @@ func (h *Handler) learnerLocalTime(ctx context.Context, userID int64, now time.T
 }
 
 func inPlanZone(plan study.DailyPlan, now time.Time) time.Time {
-	zone, err := domain.ParseTimezone(plan.Timezone)
+	zone, err := study.ParseTimezone(plan.Timezone)
 	if err != nil {
 		return now
 	}

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 type suggestionView struct {
@@ -87,7 +87,7 @@ type reviewSuggestionView struct {
 	Note   string
 }
 
-func suggestionViews(suggestions []domain.CardSuggestion) []reviewSuggestionView {
+func suggestionViews(suggestions []learner.CardSuggestion) []reviewSuggestionView {
 	out := make([]reviewSuggestionView, 0, len(suggestions))
 	for _, s := range suggestions {
 		out = append(out, reviewSuggestionView{ID: s.ID, Source: s.Source, Said: s.Said, JA: s.Target, ZH: s.Meaning, Note: s.Note})

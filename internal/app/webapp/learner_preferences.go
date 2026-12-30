@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type learnerPreferencesView struct {
@@ -89,7 +89,7 @@ func (h *Handler) handleLearnerPreferencesSave(w http.ResponseWriter, r *http.Re
 		renderError(w, r, http.StatusBadRequest, "invalid preferences")
 		return
 	}
-	if err := h.preferences.SaveLearnerPreferences(r.Context(), userID, domain.LearnerPreferences{
+	if err := h.preferences.SaveLearnerPreferences(r.Context(), userID, learner.Preferences{
 		Settings: body.Settings,
 		Prefs:    body.Prefs,
 	}); err != nil {

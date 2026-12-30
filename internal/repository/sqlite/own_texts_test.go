@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func TestOwnTextsBelongToOneLearner(t *testing.T) {
@@ -13,8 +13,8 @@ func TestOwnTextsBelongToOneLearner(t *testing.T) {
 	s := openTestStore(t)
 	at := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
 	knownPct := 0
-	pasted := domain.OwnText{Title: "朝", Sentences: []string{"起きます。", "食べます。"}, KnownPct: &knownPct, Created: at}
-	written := domain.OwnText{Title: "夜", Sentences: []string{"寝ます。"}, Meanings: []string{"睡覺。"}, ByAI: true, Created: at}
+	pasted := learner.OwnText{Title: "朝", Sentences: []string{"起きます。", "食べます。"}, KnownPct: &knownPct, Created: at}
+	written := learner.OwnText{Title: "夜", Sentences: []string{"寝ます。"}, Meanings: []string{"睡覺。"}, ByAI: true, Created: at}
 	first, _, err := s.SaveOwnText(ctx, 7, pasted)
 	if err != nil {
 		t.Fatal(err)
@@ -51,8 +51,8 @@ func TestOwnTextsBelongToOneLearner(t *testing.T) {
 
 func TestOwnTextsStopAtTheLimit(t *testing.T) {
 	s := openTestStore(t)
-	text := domain.OwnText{Title: "朝", Sentences: []string{"起きます。"}}
-	for i := range domain.OwnTextLimit {
+	text := learner.OwnText{Title: "朝", Sentences: []string{"起きます。"}}
+	for i := range learner.OwnTextLimit {
 		if _, saved, err := s.SaveOwnText(t.Context(), 7, text); err != nil || !saved {
 			t.Fatalf("save %d = %v, %v", i, saved, err)
 		}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func TestCardSuggestionsKeepOnePerSentence(t *testing.T) {
@@ -14,18 +14,18 @@ func TestCardSuggestionsKeepOnePerSentence(t *testing.T) {
 	s := openTestStore(t)
 	at := time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC)
 
-	first, added, err := s.SuggestCard(ctx, 7, domain.CardSuggestion{Source: "Claude", Target: "駅はどこですか。", Meaning: "車站在哪裡？", Created: at})
+	first, added, err := s.SuggestCard(ctx, 7, learner.CardSuggestion{Source: "Claude", Target: "駅はどこですか。", Meaning: "車站在哪裡？", Created: at})
 	if err != nil || !added {
 		t.Fatalf("SuggestCard = %v, %v", added, err)
 	}
-	again, added, err := s.SuggestCard(ctx, 7, domain.CardSuggestion{Source: "ChatGPT", Target: "駅はどこですか。", Meaning: "請問車站在哪？", Note: "は", Created: at.Add(time.Hour)})
+	again, added, err := s.SuggestCard(ctx, 7, learner.CardSuggestion{Source: "ChatGPT", Target: "駅はどこですか。", Meaning: "請問車站在哪？", Note: "は", Created: at.Add(time.Hour)})
 	if err != nil || !added {
 		t.Fatalf("SuggestCard again = %v, %v", added, err)
 	}
 	if again.ID != first.ID || !again.Created.Equal(at) {
 		t.Errorf("suggested again = %+v, want id %d and the first time", again, first.ID)
 	}
-	if _, _, err := s.SuggestCard(ctx, 8, domain.CardSuggestion{Source: "x", Target: "駅はどこですか。", Meaning: "y", Created: at}); err != nil {
+	if _, _, err := s.SuggestCard(ctx, 8, learner.CardSuggestion{Source: "x", Target: "駅はどこですか。", Meaning: "y", Created: at}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,15 +71,15 @@ func TestCardSuggestionsStopAtTheCap(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 	at := time.Date(2026, 12, 18, 8, 0, 0, 0, time.UTC)
-	for i := range domain.MaxCardSuggestions {
-		if _, added, err := s.SuggestCard(ctx, 7, domain.CardSuggestion{Source: "Claude", Target: fmt.Sprintf("文%d。", i), Meaning: "句", Created: at}); err != nil || !added {
+	for i := range learner.MaxCardSuggestions {
+		if _, added, err := s.SuggestCard(ctx, 7, learner.CardSuggestion{Source: "Claude", Target: fmt.Sprintf("文%d。", i), Meaning: "句", Created: at}); err != nil || !added {
 			t.Fatalf("suggestion %d: added %v, %v", i, added, err)
 		}
 	}
-	if _, added, err := s.SuggestCard(ctx, 7, domain.CardSuggestion{Source: "Claude", Target: "もう一つ。", Meaning: "再一句", Created: at}); err != nil || added {
+	if _, added, err := s.SuggestCard(ctx, 7, learner.CardSuggestion{Source: "Claude", Target: "もう一つ。", Meaning: "再一句", Created: at}); err != nil || added {
 		t.Fatalf("a suggestion past the cap: added %v, %v, want refused", added, err)
 	}
-	if _, added, err := s.SuggestCard(ctx, 7, domain.CardSuggestion{Source: "Claude", Target: "文0。", Meaning: "改過的句", Created: at}); err != nil || !added {
+	if _, added, err := s.SuggestCard(ctx, 7, learner.CardSuggestion{Source: "Claude", Target: "文0。", Meaning: "改過的句", Created: at}); err != nil || !added {
 		t.Fatalf("replacing a waiting suggestion at the cap: added %v, %v, want stored", added, err)
 	}
 }

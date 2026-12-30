@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -21,17 +22,17 @@ func TestReminderMessage(t *testing.T) {
 		name   string
 		drills int
 		shadow int
-		week   domain.WeekStreak
+		week   study.WeekStreak
 		now    time.Time
 		want   string
 	}{
-		{"no practice this week says nothing about the week", 3, 0, domain.WeekStreak{}, wednesday, line},
-		{"days so far", 3, 0, domain.WeekStreak{DaysThisWeek: 2}, wednesday, line + "\n" + fmt.Sprintf(en.WeekSoFar, 2)},
-		{"one day short", 3, 0, domain.WeekStreak{DaysThisWeek: 4}, wednesday, line + "\n" + en.WeekOneMore},
-		{"one day short on Sunday", 3, 0, domain.WeekStreak{DaysThisWeek: 4}, sunday, fmt.Sprintf(en.Reminder[sunday.YearDay()%len(en.Reminder)], 3) + "\n" + fmt.Sprintf(en.WeekSoFar, 4)},
-		{"goal reached", 3, 0, domain.WeekStreak{DaysThisWeek: 5, Weeks: 1}, wednesday, line + "\n" + fmt.Sprintf(en.WeekReached, 5)},
-		{"weeks in a row", 3, 0, domain.WeekStreak{DaysThisWeek: 6, Weeks: 3}, wednesday, line + "\n" + fmt.Sprintf(en.WeekRun, 6, 3)},
-		{"shadowing only", 0, 4, domain.WeekStreak{}, wednesday, fmt.Sprintf(en.ShadowReminder[wednesday.YearDay()%len(en.ShadowReminder)], 4)},
+		{"no practice this week says nothing about the week", 3, 0, study.WeekStreak{}, wednesday, line},
+		{"days so far", 3, 0, study.WeekStreak{DaysThisWeek: 2}, wednesday, line + "\n" + fmt.Sprintf(en.WeekSoFar, 2)},
+		{"one day short", 3, 0, study.WeekStreak{DaysThisWeek: 4}, wednesday, line + "\n" + en.WeekOneMore},
+		{"one day short on Sunday", 3, 0, study.WeekStreak{DaysThisWeek: 4}, sunday, fmt.Sprintf(en.Reminder[sunday.YearDay()%len(en.Reminder)], 3) + "\n" + fmt.Sprintf(en.WeekSoFar, 4)},
+		{"goal reached", 3, 0, study.WeekStreak{DaysThisWeek: 5, Weeks: 1}, wednesday, line + "\n" + fmt.Sprintf(en.WeekReached, 5)},
+		{"weeks in a row", 3, 0, study.WeekStreak{DaysThisWeek: 6, Weeks: 3}, wednesday, line + "\n" + fmt.Sprintf(en.WeekRun, 6, 3)},
+		{"shadowing only", 0, 4, study.WeekStreak{}, wednesday, fmt.Sprintf(en.ShadowReminder[wednesday.YearDay()%len(en.ShadowReminder)], 4)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,7 +48,7 @@ func TestReminderMessageChangesByDay(t *testing.T) {
 	day := time.Date(2026, 8, 26, 0, 0, 0, 0, time.UTC)
 	seen := map[string]bool{}
 	for i := range len(en.Reminder) {
-		seen[reminderMessage(en, 1, 0, day.AddDate(0, 0, i), domain.WeekStreak{}, day)] = true
+		seen[reminderMessage(en, 1, 0, day.AddDate(0, 0, i), study.WeekStreak{}, day)] = true
 	}
 	if len(seen) != len(en.Reminder) {
 		t.Errorf("%d days gave %d different messages, want %d", len(en.Reminder), len(seen), len(en.Reminder))
@@ -56,15 +57,15 @@ func TestReminderMessageChangesByDay(t *testing.T) {
 
 type rawPrefsStub map[int64]string
 
-func (p rawPrefsStub) LearnerPreferences(_ context.Context, userID int64) (domain.LearnerPreferences, bool, error) {
+func (p rawPrefsStub) LearnerPreferences(_ context.Context, userID int64) (learner.Preferences, bool, error) {
 	raw, ok := p[userID]
 	if !ok {
-		return domain.LearnerPreferences{}, false, nil
+		return learner.Preferences{}, false, nil
 	}
-	return domain.LearnerPreferences{Prefs: []byte(raw)}, true, nil
+	return learner.Preferences{Prefs: []byte(raw)}, true, nil
 }
 
-func (rawPrefsStub) SaveLearnerPreferences(context.Context, int64, domain.LearnerPreferences) error {
+func (rawPrefsStub) SaveLearnerPreferences(context.Context, int64, learner.Preferences) error {
 	return nil
 }
 
@@ -77,15 +78,15 @@ func TestRunOnceCountsOnlyTheDrillsHomeReviews(t *testing.T) {
 		counts map[study.ItemKind]int
 		want   string
 	}{
-		{"drills left out", `{"reviewOff":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, domain.WeekStreak{}, now)},
+		{"drills left out", `{"reviewOff":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, study.WeekStreak{}, now)},
 		{"nothing due but drills left out", `{"reviewOff":["kana","kanji"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemKanji: 1}, ""},
-		{"shadowing counts with drills left out", `{"reviewOff":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, domain.WeekStreak{}, now)},
-		{"nothing left out wins over an older list", `{"reviewOff":[],"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemVocab: 5}, reminderMessage(en, 5, 0, now, domain.WeekStreak{}, now)},
-		{"chosen drills only", `{"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, domain.WeekStreak{}, now)},
+		{"shadowing counts with drills left out", `{"reviewOff":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, study.WeekStreak{}, now)},
+		{"nothing left out wins over an older list", `{"reviewOff":[],"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemVocab: 5}, reminderMessage(en, 5, 0, now, study.WeekStreak{}, now)},
+		{"chosen drills only", `{"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, now, study.WeekStreak{}, now)},
 		{"nothing due in chosen drills", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3}, ""},
-		{"shadowing still counts", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, domain.WeekStreak{}, now)},
-		{"every original drill means every drill", `{"reviewKinds":["kana","vocab","verb","particle","cloze"]}`, map[study.ItemKind]int{domain.ItemKanji: 4}, reminderMessage(en, 4, 0, now, domain.WeekStreak{}, now)},
-		{"none saved means every drill", `{"locale":"en"}`, map[study.ItemKind]int{domain.ItemKanji: 1}, reminderMessage(en, 1, 0, now, domain.WeekStreak{}, now)},
+		{"shadowing still counts", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, now, study.WeekStreak{}, now)},
+		{"every original drill means every drill", `{"reviewKinds":["kana","vocab","verb","particle","cloze"]}`, map[study.ItemKind]int{domain.ItemKanji: 4}, reminderMessage(en, 4, 0, now, study.WeekStreak{}, now)},
+		{"none saved means every drill", `{"locale":"en"}`, map[study.ItemKind]int{domain.ItemKanji: 1}, reminderMessage(en, 1, 0, now, study.WeekStreak{}, now)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -104,11 +105,11 @@ func TestRunOnceCountsOnlyTheDrillsHomeReviews(t *testing.T) {
 }
 
 type streakStub struct {
-	week domain.WeekStreak
+	week study.WeekStreak
 	err  error
 }
 
-func (s streakStub) WeekStreak(context.Context, int64, time.Time) (domain.WeekStreak, error) {
+func (s streakStub) WeekStreak(context.Context, int64, time.Time) (study.WeekStreak, error) {
 	return s.week, s.err
 }
 
@@ -120,7 +121,7 @@ func TestRunOnceAddsTheWeek(t *testing.T) {
 		streak streakStub
 		want   string
 	}{
-		{"week reached", streakStub{week: domain.WeekStreak{DaysThisWeek: 5, Weeks: 1}}, fmt.Sprintf(en.WeekReached, 5)},
+		{"week reached", streakStub{week: study.WeekStreak{DaysThisWeek: 5, Weeks: 1}}, fmt.Sprintf(en.WeekReached, 5)},
 		{"read failure sends without the week", streakStub{err: errors.New("db down")}, ""},
 	}
 	for _, tt := range tests {
@@ -148,9 +149,9 @@ func TestRunOnceAddsTheWeek(t *testing.T) {
 
 type streakSpy struct{ now time.Time }
 
-func (s *streakSpy) WeekStreak(_ context.Context, _ int64, now time.Time) (domain.WeekStreak, error) {
+func (s *streakSpy) WeekStreak(_ context.Context, _ int64, now time.Time) (study.WeekStreak, error) {
 	s.now = now
-	return domain.WeekStreak{}, nil
+	return study.WeekStreak{}, nil
 }
 
 func TestRunOnceCountsTheLearnersWeek(t *testing.T) {
@@ -158,7 +159,7 @@ func TestRunOnceCountsTheLearnersWeek(t *testing.T) {
 	streak := &streakSpy{}
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 2}}}
 	deps := testDeps([]int64{1}, counter, &senderStub{}, newDedupFake(), now)
-	deps.Settings = &settingsFake{byUser: map[int64]domain.ReminderSettings{1: enabledSettings(8*60, "Asia/Tokyo")}}
+	deps.Settings = &settingsFake{byUser: map[int64]learner.ReminderSettings{1: enabledSettings(8*60, "Asia/Tokyo")}}
 	deps.Streak = streak
 	if err := runOnce(t.Context(), deps, now); err != nil {
 		t.Fatal(err)

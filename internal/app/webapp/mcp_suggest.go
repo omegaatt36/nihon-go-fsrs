@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func suggestCardTool(h *Handler) mcp.Tool {
-	limit := strconv.Itoa(domain.CorrectionMaxRunes)
+	limit := strconv.Itoa(learner.CorrectionMaxRunes)
 	return mcp.Tool{
 		Name:  "suggest_sentence_card",
 		Title: "Suggest a sentence card",
@@ -42,7 +43,7 @@ func suggestCardTool(h *Handler) mcp.Tool {
 			if err := mcp.DecodeArgs(args, &in); err != nil {
 				return nil, err
 			}
-			s := domain.CardSuggestion{
+			s := learner.CardSuggestion{
 				Source: mcpSource(ctx), Said: strings.TrimSpace(in.Said), Target: strings.TrimSpace(in.JA),
 				Meaning: strings.TrimSpace(in.Meaning), Note: strings.TrimSpace(in.Note), Created: time.Now(),
 			}
@@ -54,7 +55,7 @@ func suggestCardTool(h *Handler) mcp.Tool {
 				return nil, err
 			}
 			if !added {
-				return nil, &mcp.ToolError{Message: "The learner already has " + strconv.Itoa(domain.MaxCardSuggestions) +
+				return nil, &mcp.ToolError{Message: "The learner already has " + strconv.Itoa(learner.MaxCardSuggestions) +
 					" suggestions waiting. Ask them to add or dismiss some in the app's mistakes notebook first."}
 			}
 			return map[string]any{

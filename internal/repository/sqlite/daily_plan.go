@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const defaultDailyNewLimit = 5
@@ -35,7 +34,7 @@ func dailyPlanOn(ctx context.Context, q queryer, userID int64, now time.Time) (s
 	case !errors.Is(err, sql.ErrNoRows):
 		return p, "", err
 	}
-	loc, err := domain.ParseTimezone(p.Timezone)
+	loc, err := study.ParseTimezone(p.Timezone)
 	if err != nil {
 		return p, "", err
 	}
@@ -50,14 +49,14 @@ func dailyPlanOn(ctx context.Context, q queryer, userID int64, now time.Time) (s
 }
 
 func defaultDailyPlan() study.DailyPlan {
-	return study.DailyPlan{NewLimit: defaultDailyNewLimit, Timezone: domain.DefaultTimezone()}
+	return study.DailyPlan{NewLimit: defaultDailyNewLimit, Timezone: study.DefaultTimezone()}
 }
 
 func (s *Store) SaveDailyPlan(ctx context.Context, userID int64, p study.DailyPlan) error {
 	if p.NewLimit < 0 || p.NewLimit > 100 {
 		return fmt.Errorf("invalid daily plan")
 	}
-	if _, err := domain.ParseTimezone(p.Timezone); err != nil {
+	if _, err := study.ParseTimezone(p.Timezone); err != nil {
 		return fmt.Errorf("invalid daily plan: %w", err)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET new_limit=excluded.new_limit,timezone=excluded.timezone`, userID, p.NewLimit, p.Timezone)
@@ -91,7 +90,7 @@ func (s *Store) AllowMoreToday(ctx context.Context, userID int64, count int, now
 }
 
 func (s *Store) InitializeDailyPlan(ctx context.Context, userID int64, timezone string) error {
-	if _, err := domain.ParseTimezone(timezone); err != nil {
+	if _, err := study.ParseTimezone(timezone); err != nil {
 		return fmt.Errorf("invalid daily plan: %w", err)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO daily_plan_settings(user_id,new_limit,timezone) VALUES(?,?,?) ON CONFLICT(user_id) DO NOTHING`, userID, defaultDailyNewLimit, timezone)

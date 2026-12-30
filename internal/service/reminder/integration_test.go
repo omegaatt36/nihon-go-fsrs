@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -31,7 +32,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		}
 	}
 	settings := sqlite.ReminderSettingsStore{Store: store1}
-	if err := settings.Save(ctx, 1, domain.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC", Telegram: true}); err != nil {
+	if err := settings.Save(ctx, 1, learner.ReminderSettings{Enabled: true, MinuteOfDay: 0, Timezone: "UTC", Telegram: true}); err != nil {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 

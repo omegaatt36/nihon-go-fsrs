@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -75,7 +76,7 @@ func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs dr
 	return out[:min(maxCoachGroups, len(out))]
 }
 
-func mistakePattern(m domain.MistakeRecord) (pattern, detail string, ok bool) {
+func mistakePattern(m learner.Mistake) (pattern, detail string, ok bool) {
 	if slip, ok := domain.ReadingSlipOf(m.Expected, m.Picked); ok {
 		return string(slip), "", true
 	}

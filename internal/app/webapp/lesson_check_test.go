@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -50,7 +51,7 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 	}
 
 	href := "/ui/api/quiz?kind=checkpoint&course=" + id + "&lesson=1"
-	asked := map[domain.LessonCheckItem]bool{}
+	asked := map[learner.LessonCheckItem]bool{}
 	total := ""
 	for i := 0; ; i++ {
 		rec := serve(t, h.handleQuiz, href, nil)
@@ -62,14 +63,14 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 			total = rec.Header().Get(roundTotalHeader)
 		}
 		kind, ok := kindOfCheckView[got.View]
-		if !ok || i > domain.LessonCheckSize {
-			t.Fatalf("question %d is view %q, want a lesson question and at most %d of them", i, got.View, domain.LessonCheckSize)
+		if !ok || i > learner.LessonCheckSize {
+			t.Fatalf("question %d is view %q, want a lesson question and at most %d of them", i, got.View, learner.LessonCheckSize)
 		}
 		key := got.Data.ItemKey
 		if kind == domain.ItemVocab {
 			key = got.Data.Word.ItemKey()
 		}
-		item := domain.LessonCheckItem{Kind: kind, ItemKey: key}
+		item := learner.LessonCheckItem{Kind: kind, ItemKey: key}
 		if asked[item] {
 			t.Fatalf("%v asked twice", item)
 		}
@@ -129,7 +130,7 @@ func TestLessonCheckNeverShowsAnItemFirst(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	href := "/ui/api/quiz?kind=checkpoint&course=" + importSampleCourse(t, h) + "&lesson=1"
 	asked := map[study.ItemKind]bool{}
-	for range domain.LessonCheckSize + 1 {
+	for range learner.LessonCheckSize + 1 {
 		got := decodeEnvelope[checkQuestion](t, serve(t, h.handleQuiz, href, nil))
 		if got.View == "due_unavailable" {
 			break

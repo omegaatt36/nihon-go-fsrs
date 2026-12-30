@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func testCourse(title string, words ...string) course.Course {
@@ -133,7 +133,7 @@ func TestDeleteCourse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SaveLessonCheck(ctx, 7, domain.LessonCheck{CourseID: id, Lesson: 1, Correct: 9, Total: 10}, time.Now()); err != nil {
+	if _, err := s.SaveLessonCheck(ctx, 7, learner.LessonCheck{CourseID: id, Lesson: 1, Correct: 9, Total: 10}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.DeleteCourse(ctx, 7, id); err != nil || !ok {

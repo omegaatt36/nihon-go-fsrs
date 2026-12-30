@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -37,19 +38,19 @@ func TestTextsAreComplete(t *testing.T) {
 
 type prefsStub map[int64]string
 
-func (p prefsStub) LearnerPreferences(_ context.Context, userID int64) (domain.LearnerPreferences, bool, error) {
+func (p prefsStub) LearnerPreferences(_ context.Context, userID int64) (learner.Preferences, bool, error) {
 	locale, ok := p[userID]
 	if !ok {
-		return domain.LearnerPreferences{}, false, nil
+		return learner.Preferences{}, false, nil
 	}
 	raw, err := json.Marshal(map[string]string{"locale": locale})
 	if err != nil {
-		return domain.LearnerPreferences{}, false, err
+		return learner.Preferences{}, false, err
 	}
-	return domain.LearnerPreferences{Prefs: raw}, true, nil
+	return learner.Preferences{Prefs: raw}, true, nil
 }
 
-func (prefsStub) SaveLearnerPreferences(context.Context, int64, domain.LearnerPreferences) error {
+func (prefsStub) SaveLearnerPreferences(context.Context, int64, learner.Preferences) error {
 	return nil
 }
 
@@ -75,7 +76,7 @@ func TestReminderUsesLearnerLanguage(t *testing.T) {
 			if err := runOnce(context.Background(), deps, now); err != nil {
 				t.Fatalf("runOnce: %v", err)
 			}
-			want := reminderMessage(texts[tt.want], 3, 0, now, domain.WeekStreak{}, now)
+			want := reminderMessage(texts[tt.want], 3, 0, now, study.WeekStreak{}, now)
 			if sender.sent[1] != want {
 				t.Errorf("reminder = %q, want %q", sender.sent[1], want)
 			}

@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // why: an in-round retry (retry=1) is graded but never written; writing it would end the relearning step early and graduate the item straight back to review
@@ -37,7 +37,7 @@ func (h *Handler) noteMistake(r *http.Request, userID int64, kind study.ItemKind
 	if h.mistakes == nil || requestID == "" || r.PostFormValue("retry") == "1" || expected == "" {
 		return
 	}
-	m := domain.MistakeRecord{Kind: kind, Key: key, Direction: direction, Expected: expected, Picked: r.PostFormValue("picked"), At: time.Now()}
+	m := learner.Mistake{Kind: kind, Key: key, Direction: direction, Expected: expected, Picked: r.PostFormValue("picked"), At: time.Now()}
 	if err := h.mistakes.SaveMistake(r.Context(), userID, requestID, m); err != nil {
 		slog.WarnContext(r.Context(), "failed to keep a mistake", "error", err, "kind", kind)
 	}

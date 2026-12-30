@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -66,10 +67,10 @@ func TestOwnTextSaysWhatToChange(t *testing.T) {
 	for _, tc := range []struct{ name, title, text, want string }{
 		{"no Japanese", "", "今天天氣很好。", "沒有假名"},
 		{"empty", "", " \n", "沒有假名"},
-		{"too long", "", strings.Repeat("あ。", domain.OwnTextMaxRunes/2+1), "文章太長"},
-		{"far too long", "", strings.Repeat("あ", 20*domain.OwnTextMaxRunes), "文章太長"},
-		{"long title", strings.Repeat("あ", domain.OwnTextTitleMaxRunes+1), "朝です。", "標題太長"},
-		{"long sentence", "", "朝です。" + strings.Repeat("あ", domain.OwnTextLineMaxRunes+1), "第 2 句"},
+		{"too long", "", strings.Repeat("あ。", learner.OwnTextMaxRunes/2+1), "文章太長"},
+		{"far too long", "", strings.Repeat("あ", 20*learner.OwnTextMaxRunes), "文章太長"},
+		{"long title", strings.Repeat("あ", learner.OwnTextTitleMaxRunes+1), "朝です。", "標題太長"},
+		{"long sentence", "", "朝です。" + strings.Repeat("あ", learner.OwnTextLineMaxRunes+1), "第 2 句"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := serveStatus(pageHandler(t, h, "POST reading/own"), ownTextPath, url.Values{"title": {tc.title}, "text": {tc.text}})
@@ -78,7 +79,7 @@ func TestOwnTextSaysWhatToChange(t *testing.T) {
 			}
 		})
 	}
-	for range domain.OwnTextLimit {
+	for range learner.OwnTextLimit {
 		saveOwn(t, h, "朝", "朝です。")
 	}
 	if rec := serveStatus(pageHandler(t, h, "POST reading/own"), ownTextPath, url.Values{"text": {"朝です。"}}); rec.Code != http.StatusConflict {

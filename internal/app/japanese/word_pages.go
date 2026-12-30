@@ -4,13 +4,13 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type wordPages struct {
 	webpart.Host
-	mnemonics domain.WordMnemonicStore
+	mnemonics learner.MnemonicStore
 }
 
 func (p wordPages) pages() []webpart.Page {

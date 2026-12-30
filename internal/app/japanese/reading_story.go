@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -100,7 +101,7 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	if len(kept) >= domain.OwnTextLimit {
+	if len(kept) >= learner.OwnTextLimit {
 		renderOwnTextsFull(w, r)
 		return
 	}
@@ -121,29 +122,29 @@ func storyWords(keys []string) []string {
 	return words
 }
 
-func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Words, words []string) (domain.OwnText, error) {
+func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Words, words []string) (learner.OwnText, error) {
 	ctx, cancel := context.WithTimeout(r.Context(), storyTimeout)
 	defer cancel()
 	instruction := rd.Tutor(r).Story
 	index := rd.learnerIndex(ctx, userID)
-	draft := func(avoid []string) (domain.OwnText, articleWords, error) {
+	draft := func(avoid []string) (learner.OwnText, articleWords, error) {
 		prompt, err := json.Marshal(struct {
 			Words []string
 			Avoid []string `json:",omitempty"`
 		}{words, avoid})
 		if err != nil {
-			return domain.OwnText{}, articleWords{}, fmt.Errorf("encode story words: %w", err)
+			return learner.OwnText{}, articleWords{}, fmt.Errorf("encode story words: %w", err)
 		}
-		var story domain.OwnText
+		var story learner.OwnText
 		if err := rd.AskAI(ctx, userID, domain.AIStory, ai.Prompt{Instruction: instruction, Text: string(prompt), Schema: storySchema}, func(answer string) (err error) {
 			story, err = parseStory(answer, time.Now())
 			return err
 		}); err != nil {
-			return domain.OwnText{}, articleWords{}, err
+			return learner.OwnText{}, articleWords{}, err
 		}
 		known, err := rd.articleKnownWords(ownArticle(story), index, p)
 		if err != nil {
-			return domain.OwnText{}, articleWords{}, fmt.Errorf("measure a story: %w", err)
+			return learner.OwnText{}, articleWords{}, fmt.Errorf("measure a story: %w", err)
 		}
 		return story, known, nil
 	}
@@ -162,7 +163,7 @@ func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Word
 	return story, nil
 }
 
-func parseStory(answer string, now time.Time) (domain.OwnText, error) {
+func parseStory(answer string, now time.Time) (learner.OwnText, error) {
 	var raw struct {
 		Title     string `json:"title"`
 		Sentences []struct {
@@ -171,31 +172,31 @@ func parseStory(answer string, now time.Time) (domain.OwnText, error) {
 		} `json:"sentences"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
-		return domain.OwnText{}, fmt.Errorf("decode story: %w", err)
+		return learner.OwnText{}, fmt.Errorf("decode story: %w", err)
 	}
 	oneLine := func(s string) string { return strings.Join(strings.Fields(s), " ") }
-	story := domain.OwnText{Title: oneLine(raw.Title), ByAI: true, Created: now}
+	story := learner.OwnText{Title: oneLine(raw.Title), ByAI: true, Created: now}
 	for _, s := range raw.Sentences {
 		text, meaning := oneLine(s.Text), oneLine(s.Meaning)
 		if text == "" {
 			continue
 		}
 		if meaning == "" {
-			return domain.OwnText{}, errors.New("a story sentence has no translation")
+			return learner.OwnText{}, errors.New("a story sentence has no translation")
 		}
-		if utf8.RuneCountInString(text) > domain.OwnTextLineMaxRunes {
-			return domain.OwnText{}, errors.New("a story sentence is too long")
+		if utf8.RuneCountInString(text) > learner.OwnTextLineMaxRunes {
+			return learner.OwnText{}, errors.New("a story sentence is too long")
 		}
 		story.Sentences = append(story.Sentences, text)
 		story.Meanings = append(story.Meanings, meaning)
 	}
 	if n := len(story.Sentences); n < storyMinSentences || n > storyMaxSentences {
-		return domain.OwnText{}, fmt.Errorf("story has %d sentences", n)
+		return learner.OwnText{}, fmt.Errorf("story has %d sentences", n)
 	}
 	if !domain.HasKana(strings.Join(story.Sentences, "")) {
-		return domain.OwnText{}, errors.New("story is not in Japanese")
+		return learner.OwnText{}, errors.New("story is not in Japanese")
 	}
-	if story.Title == "" || utf8.RuneCountInString(story.Title) > domain.OwnTextTitleMaxRunes {
+	if story.Title == "" || utf8.RuneCountInString(story.Title) > learner.OwnTextTitleMaxRunes {
 		story.Title = titleFromText(story.Sentences[0])
 	}
 	return story, nil
