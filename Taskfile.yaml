@@ -18,6 +18,13 @@ tasks:
     cmds:
       - go test ./...
 
+  example:
+    desc: Build and test the sample app of docs/own-app.md, a Go module of its own
+    dir: examples/spanish
+    cmds:
+      - go vet -mod=mod ./...
+      - go test -mod=mod -count=1 ./...
+
   integration:
     desc: Run the checks CI leaves out, before a release or after a change they cover (needs Chrome or CHROME_BIN, Docker, and ffmpeg for the audio tests)
     cmds:
