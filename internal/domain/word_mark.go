@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	MarkKnown = "known"
-	MarkWeak  = "weak"
-	MarkNext  = "next"
+	MarkKnown = study.MarkKnown
+	MarkWeak  = study.MarkWeak
+	MarkNext  = study.MarkNext
 )
 
 func ValidMark(mark string) bool {

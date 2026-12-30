@@ -24,14 +24,23 @@ const dueAcrossKindsLimit = 10
 
 const maxAnswerAttempts = 5
 
+const (
+	// MarkKnown takes an item out of practice and counts it as learned.
+	MarkKnown = "known"
+	// MarkWeak makes an item come up more often.
+	MarkWeak = "weak"
+	// MarkNext puts an item first among the new ones.
+	MarkNext = "next"
+)
+
 // Policy is what an app adds to the shared scheduler. The zero value treats every kind
 // alike: no marks, new items in random order and no limit on starting a new direction.
 type Policy struct {
+	// MarkedKinds are the kinds whose items the learner can mark. The scheduler ignores
+	// a mark on any other kind.
 	MarkedKinds map[ItemKind]bool
-	KnownMark   string
-	WeakMark    string
-	WeakWeight  float64
-	NextMark    string
+	// WeakWeight is how many times likelier an item marked weak comes up.
+	WeakWeight float64
 	// OrderedKinds introduce new items in the pool's order instead of at random.
 	OrderedKinds map[ItemKind]bool
 	// RolloutDirections are directions added to items the learner may already know by
@@ -163,14 +172,14 @@ func (s *Scheduler) nextKey(ctx context.Context, userID int64, kind ItemKind, di
 		for _, k := range allKeys {
 			switch marks[k] {
 			case "":
-			case s.policy.KnownMark:
+			case MarkKnown:
 				continue
-			case s.policy.WeakMark:
+			case MarkWeak:
 				if weak == nil {
 					weak = make(map[string]struct{})
 				}
 				weak[k] = struct{}{}
-			case s.policy.NextMark:
+			case MarkNext:
 				if next == nil {
 					next = make(map[string]struct{})
 				}
@@ -498,14 +507,14 @@ func (s *Scheduler) knownItems(ctx context.Context, userID int64) func(DueItem) 
 	var marks map[string]string
 	fetched := false
 	return func(item DueItem) bool {
-		if s.policy.KnownMark == "" || !s.policy.MarkedKinds[item.Kind] {
+		if !s.policy.MarkedKinds[item.Kind] {
 			return false
 		}
 		if !fetched {
 			marks = s.marks(ctx, userID)
 			fetched = true
 		}
-		return marks[item.ItemKey] == s.policy.KnownMark
+		return marks[item.ItemKey] == MarkKnown
 	}
 }
 

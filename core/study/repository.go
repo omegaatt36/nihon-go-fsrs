@@ -58,8 +58,8 @@ type ProgressReports interface {
 	Streak(ctx context.Context, userID int64, now time.Time) (int, error)
 }
 
-// MarkReader is optional: a Scheduler whose store implements it applies the policy's
-// known, weak and next marks.
+// MarkReader is optional: a Scheduler whose store implements it applies the known,
+// weak and next marks to the policy's MarkedKinds.
 type MarkReader interface {
 	MarksFor(ctx context.Context, userID int64) (map[string]string, error)
 }
@@ -68,7 +68,7 @@ type MarkStore interface {
 	MarkReader
 
 	// Mark replaces the item's mark and never changes its card. The caller checks that
-	// mark is one of the app's.
+	// mark is one the scheduler knows.
 	Mark(ctx context.Context, userID int64, itemKey, mark string) error
 
 	// Unmark is not an error for an item without a mark.
