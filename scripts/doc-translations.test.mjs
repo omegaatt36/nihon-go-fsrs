@@ -68,7 +68,7 @@ test('the troubleshooting page quotes the messages people see', () => {
     }
   }
 
-  const go = ['cmd', 'internal'].flatMap(folder => readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })
+  const go = ['cmd', 'core', 'internal'].flatMap(folder => readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })
     .filter(file => file.endsWith('.go') && !file.endsWith('_test.go')).map(file => read(`${folder}/${file}`))).join('\n');
   const logged = english.filter(block => block.type === 'table').flatMap(table => table.rows.map(row => row[0].replaceAll('`', '')));
   assert.ok(logged.length);
