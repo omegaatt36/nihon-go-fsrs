@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -64,9 +65,9 @@ func (d adjectiveDrill) serve(w http.ResponseWriter, r *http.Request, userID int
 	}
 	pick := jpquiz.AdjectivePicker(r.Context(), d.Scheduler(), userID, form, time.Now())
 	if focus != "" {
-		pick = practice.Focus[domain.Word](focus)
+		pick = drill.Focus[domain.Word](focus)
 	} else if keep != nil {
-		pick = practice.ScopedPick(keep, pick)
+		pick = drill.ScopedPick(keep, pick)
 	}
 	aq, ok, err := d.Quiz.GeneratePlanned(form, poolSet, pick)
 	if err != nil {
@@ -201,7 +202,7 @@ func (d adjectiveDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due
 		return
 	}
 	form := domain.AdjForm(due.Direction).Default()
-	aq := d.Quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
+	aq := d.Quiz.Generate(form, domain.SetAllWords, drill.Focus[domain.Word](due.ItemKey))
 	if err := d.Render(w, r, "adjective_quiz", adjectiveQuestionView(aq, nextHref, queue)); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render due quiz (adjective)", "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")

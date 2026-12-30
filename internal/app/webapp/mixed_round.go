@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 )
 
 const mixedRound = "mixed"
@@ -13,7 +13,7 @@ const listeningShare = 3
 
 type drillAsk[T any] struct {
 	direction string
-	pick      practice.PickFunc[T]
+	pick      drill.PickFunc[T]
 }
 
 func roundAsks[T any](direction string, recall, listen drillAsk[T]) []drillAsk[T] {

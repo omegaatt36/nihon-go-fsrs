@@ -3,8 +3,8 @@ package jpquiz
 import (
 	"math/rand/v2"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type ClozeQuestion struct {
@@ -53,16 +53,16 @@ func NewClozeQuiz(sentences []domain.ClozeSentence, words []domain.Word) *ClozeQ
 	return &ClozeQuiz{sentences: sentences, words: wordByKey, forms: forms}
 }
 
-func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...practice.PickFunc[domain.ClozeSentence]) ClozeQuestion {
+func (q *ClozeQuiz) Generate(set domain.WordSet, pick ...drill.PickFunc[domain.ClozeSentence]) ClozeQuestion {
 	question, _, _ := q.generate(set, false, pick...)
 	return question
 }
 
-func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick practice.PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
+func (q *ClozeQuiz) GeneratePlanned(set domain.WordSet, pick drill.PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
 	return q.generate(set, true, pick)
 }
 
-func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...practice.PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
+func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...drill.PickFunc[domain.ClozeSentence]) (ClozeQuestion, bool, error) {
 	if !set.Valid() {
 		set = domain.SetAllWords
 	}
@@ -86,11 +86,11 @@ func (q *ClozeQuiz) generate(set domain.WordSet, requirePick bool, pick ...pract
 	answer := correct.Answer
 
 	options := q.distractors(correct)
-	if len(options) < practice.DistractorCount {
+	if len(options) < drill.DistractorCount {
 		return ClozeQuestion{}, false, nil
 	}
-	options = append(options[:practice.DistractorCount:practice.DistractorCount], answer)
-	practice.ShuffleOptions(options)
+	options = append(options[:drill.DistractorCount:drill.DistractorCount], answer)
+	drill.ShuffleOptions(options)
 
 	return ClozeQuestion{
 		Set:      set,
@@ -123,7 +123,7 @@ func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 		answerMorae = len(domain.Morae(w.Kana))
 	}
 
-	out := make([]string, 0, practice.DistractorCount)
+	out := make([]string, 0, drill.DistractorCount)
 	seen := map[string]struct{}{s.Answer: {}}
 	add := func(f clozeForm) bool {
 		if _, dup := seen[f.text]; dup {
@@ -131,7 +131,7 @@ func (q *ClozeQuiz) distractors(s domain.ClozeSentence) []string {
 		}
 		seen[f.text] = struct{}{}
 		out = append(out, f.text)
-		return len(out) >= practice.DistractorCount
+		return len(out) >= drill.DistractorCount
 	}
 
 	similar, plain := splitSimilar(candidates, answerMorae)

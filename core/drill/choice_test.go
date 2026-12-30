@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"slices"

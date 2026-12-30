@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func testMockWords() []domain.Word {
@@ -94,12 +94,12 @@ func TestMockExamBuild(t *testing.T) {
 				if i > 0 && order[q.Section] < order[exam.Questions[i-1].Section] {
 					t.Fatalf("question %d (%s) comes after a later section", i, q.Section)
 				}
-				if len(q.Options) != practice.OptionCount || !slices.Contains(q.Options, q.Answer) {
+				if len(q.Options) != drill.OptionCount || !slices.Contains(q.Options, q.Answer) {
 					t.Fatalf("question %d options %v must be four and contain %q", i, q.Options, q.Answer)
 				}
 				distinct := slices.Clone(q.Options)
 				slices.Sort(distinct)
-				if len(slices.Compact(distinct)) != practice.OptionCount {
+				if len(slices.Compact(distinct)) != drill.OptionCount {
 					t.Fatalf("question %d has repeated options %v", i, q.Options)
 				}
 				if q.Key == "" || q.Kind == "" || q.Direction == "" {
@@ -164,8 +164,8 @@ func TestMockFakeSpellings(t *testing.T) {
 
 	for range 20 {
 		fakes := b.fakeSpellings(words[0], chars, []string{"学校", "学交"})
-		if len(fakes) != practice.DistractorCount {
-			t.Fatalf("fakes = %v, want %d", fakes, practice.DistractorCount)
+		if len(fakes) != drill.DistractorCount {
+			t.Fatalf("fakes = %v, want %d", fakes, drill.DistractorCount)
 		}
 		if slices.Contains(fakes, "学校") || slices.Contains(fakes, "学交") {
 			t.Fatalf("fakes %v contain a real spelling of がっこう", fakes)

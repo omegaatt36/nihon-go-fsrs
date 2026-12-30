@@ -10,23 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-const (
-	PlanSentences = 2
-	PlanGrammar   = 1
-)
-
-func CoursePolicy() study.Policy {
-	return study.Policy{
-		RolloutDirections: map[study.ItemKind]map[string]bool{
-			domain.ItemSentence:   {domain.SentenceListening: true},
-			domain.ItemLessonWord: {domain.LessonWordListening: true},
-		},
-		RolloutDailyStarts: 10,
-		ExtraDailyStarts:   map[study.ItemKind]int{domain.ItemSentence: PlanSentences, domain.ItemGrammar: PlanGrammar},
-		Rest:               study.RestRule{MissedDays: 5, Window: 30 * 24 * time.Hour, For: 14 * 24 * time.Hour},
-	}
-}
-
 type Scheduler struct {
 	repo    ProgressRepository
 	engine  *study.Scheduler

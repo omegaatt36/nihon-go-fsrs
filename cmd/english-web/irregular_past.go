@@ -1,8 +1,8 @@
 package main
 
-import "github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+import "github.com/omegaatt36/nihon-go-fsrs/core/drill"
 
-var irregularPast = practice.ChoiceDrill{
+var irregularPast = drill.ChoiceDrill{
 	Kind:    "irregular_past",
 	Title:   "不規則動詞過去式",
 	TitleEN: "Irregular Past Tense",
@@ -14,7 +14,7 @@ var irregularPast = practice.ChoiceDrill{
 	ListenHintEN: "Listen to the past tense and choose its verb.",
 	Typed:        true,
 
-	Items: []practice.ChoiceItem{
+	Items: []drill.ChoiceItem{
 		pastOf("go", "去", "went", "went", "goed", "gone", "going"),
 		pastOf("come", "來", "came", "keɪm", "comed", "comes", "coming"),
 		pastOf("see", "看見", "saw", "sɔː", "seed", "seen", "sees"),
@@ -42,6 +42,6 @@ var irregularPast = practice.ChoiceDrill{
 	},
 }
 
-func pastOf(verb, meaning, past, ipa string, wrong ...string) practice.ChoiceItem {
-	return practice.ChoiceItem{Key: verb, Prompt: verb + "（" + meaning + "）", Answer: past, Reading: ipa, Wrong: wrong}
+func pastOf(verb, meaning, past, ipa string, wrong ...string) drill.ChoiceItem {
+	return drill.ChoiceItem{Key: verb, Prompt: verb + "（" + meaning + "）", Answer: past, Reading: ipa, Wrong: wrong}
 }

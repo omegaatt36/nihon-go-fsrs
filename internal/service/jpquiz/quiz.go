@@ -5,8 +5,8 @@ import (
 	"math/rand/v2"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type Question struct {
@@ -50,16 +50,16 @@ func (q *Quiz) kanaAudioFile(hiragana string) string {
 	return "kana/" + name
 }
 
-func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...practice.PickFunc[domain.Kana]) Question {
+func (q *Quiz) Generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick ...drill.PickFunc[domain.Kana]) Question {
 	question, _, _ := q.generate(mode, direction, set, false, pick...)
 	return question
 }
 
-func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick practice.PickFunc[domain.Kana]) (Question, bool, error) {
+func (q *Quiz) GeneratePlanned(mode domain.Mode, direction domain.Direction, set domain.KanaSet, pick drill.PickFunc[domain.Kana]) (Question, bool, error) {
 	return q.generate(mode, direction, set, true, pick)
 }
 
-func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...practice.PickFunc[domain.Kana]) (Question, bool, error) {
+func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain.KanaSet, requirePick bool, pick ...drill.PickFunc[domain.Kana]) (Question, bool, error) {
 	if !mode.Valid() {
 		mode = domain.ModeHiragana
 	}
@@ -102,7 +102,7 @@ func (q *Quiz) generate(mode domain.Mode, direction domain.Direction, set domain
 			options = append(options, k.Char(mode))
 		}
 	}
-	practice.ShuffleOptions(options)
+	drill.ShuffleOptions(options)
 	if direction == domain.DirectionWriting {
 		options = options[:0]
 	}

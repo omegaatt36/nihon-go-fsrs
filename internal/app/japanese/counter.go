@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -72,7 +73,7 @@ func (d counterDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 	pick := jpquiz.CounterPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		group = domain.CounterAllGroups
-		pick = practice.Focus[domain.CounterItem](focus)
+		pick = drill.Focus[domain.CounterItem](focus)
 	}
 	q, ok, err := jpquiz.GenerateCounter(group, pick)
 	if err != nil {
@@ -163,7 +164,7 @@ func newCounterDrill(h webpart.Host) webpart.Drill {
 }
 
 func (d counterDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due practice.DueItem, nextHref string, queue bool) {
-	cq, ok, err := jpquiz.GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem](due.ItemKey))
+	cq, ok, err := jpquiz.GenerateCounter(domain.CounterAllGroups, drill.Focus[domain.CounterItem](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (counter)", "item_key", due.ItemKey, "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")

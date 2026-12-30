@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
@@ -86,7 +87,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	coord := coordinator.New()
 	params := webapp.Params{
 		Metrics:            observability.Register(coord, host.MetricsListen),
-		Scheduler:          practice.NewScheduler(store, practice.CoursePolicy()),
+		Scheduler:          practice.NewScheduler(store, drill.CoursePolicy()),
 		SessionRepo:        store,
 		SessionCookieName:  "english_session",
 		Allowlist:          signIn.Allowlist,
@@ -110,7 +111,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Language:           &englishForMandarin,
 		Drills:             englishDrills,
 		LanguageParts:      englishParts,
-		ChoiceDrills:       []practice.ChoiceDrill{irregularPast},
+		ChoiceDrills:       []drill.ChoiceDrill{irregularPast},
 		Catalog:            catalog,
 	}
 	reminders, err := host.Reminders(ctx, store, &params, englishForMandarin.LearnerLanguages[0])

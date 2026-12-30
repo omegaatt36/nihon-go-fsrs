@@ -6,10 +6,10 @@ import (
 	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
@@ -54,7 +54,7 @@ type drillOffer struct {
 	words  progress.CourseWords
 }
 
-func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, brought []practice.ChoiceDrill) (drillOffer, error) {
+func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, brought []drill.ChoiceDrill) (drillOffer, error) {
 	o := drillOffer{drills: make(map[study.ItemKind]webpart.Drill, len(own)+len(brought))}
 	for _, d := range own {
 		if _, taken := o.drills[d.Kind]; taken {

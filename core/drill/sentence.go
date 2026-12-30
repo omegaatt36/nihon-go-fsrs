@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"cmp"
@@ -10,9 +10,21 @@ import (
 	"unicode"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// KindSentence is the drill over a course's example sentences.
+const KindSentence study.ItemKind = "sentence"
+
+const (
+	// SentenceCompose is the direction that shows a meaning and asks for the sentence.
+	// Its value is stored with progress in every language.
+	SentenceCompose = "zh_ja"
+	// SentenceListening is the direction that plays a sentence and asks for its meaning.
+	SentenceListening = "listening"
+)
+
+// SentenceQuestion asks for Answer among Options, given Prompt.
 type SentenceQuestion struct {
 	Sentence course.Sentence
 	Prompt   string
@@ -20,16 +32,21 @@ type SentenceQuestion struct {
 	Options  []string
 }
 
-func (s *Scheduler) SentencePicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
-	return PoolPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, now)
+// SentencePicker picks a sentence to compose.
+func SentencePicker(ctx context.Context, s Scheduler, userID int64, now time.Time) PickFunc[course.Sentence] {
+	return PoolPicker[course.Sentence](ctx, s, userID, KindSentence, SentenceCompose, now)
 }
 
-func (s *Scheduler) ListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Sentence] {
-	return learnedPicker[course.Sentence](ctx, s, userID, domain.ItemSentence, domain.SentenceCompose, domain.SentenceListening, now)
+// SentenceListeningPicker picks a sentence to hear, once the learner can compose it.
+func SentenceListeningPicker(ctx context.Context, s Progress, userID int64, now time.Time) PickFunc[course.Sentence] {
+	return LearnedPicker[course.Sentence](ctx, s, userID, KindSentence, SentenceCompose, SentenceListening, now)
 }
 
 const sentenceShortlist = 6
 
+// GenerateSentence asks for the sentence with answer's meaning. The wrong options come
+// from book, the most similar first and from lessons already reached where possible. It
+// reports false when book has too few.
 func GenerateSentence(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
 	target := func(c course.Sentence) string { return c.Target }
 	var wrong []string
@@ -40,7 +57,8 @@ func GenerateSentence(answer course.Sentence, book []course.Sentence) (SentenceQ
 	return SentenceQuestion{Sentence: answer, Prompt: answer.Meaning, Answer: answer.Target, Options: options}, ok
 }
 
-func GenerateListening(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
+// GenerateSentenceListening asks what answer means when it is heard.
+func GenerateSentenceListening(answer course.Sentence, book []course.Sentence) (SentenceQuestion, bool) {
 	meaning := func(c course.Sentence) string { return c.Meaning }
 	options, ok := sentenceOptions(answer, book, meaning)
 	return SentenceQuestion{Sentence: answer, Prompt: answer.Target, Answer: answer.Meaning, Options: options}, ok

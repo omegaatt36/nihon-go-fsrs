@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"context"
@@ -7,9 +7,20 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// KindLessonWord is the drill over the words of a course's lessons.
+const KindLessonWord study.ItemKind = "lesson_word"
+
+const (
+	// LessonWordRecall is the direction that shows a meaning and asks for the word.
+	LessonWordRecall = "meaning_to_word"
+	// LessonWordListening is the direction that plays a word and asks for its meaning.
+	LessonWordListening = "listening"
+)
+
+// LessonWordQuestion asks for Answer among Options, given Prompt.
 type LessonWordQuestion struct {
 	Word    course.Word
 	Prompt  string
@@ -17,19 +28,25 @@ type LessonWordQuestion struct {
 	Options []string
 }
 
-func (s *Scheduler) LessonWordPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Word] {
-	return PoolPicker[course.Word](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, now)
+// LessonWordPicker picks a word to recall.
+func LessonWordPicker(ctx context.Context, s Scheduler, userID int64, now time.Time) PickFunc[course.Word] {
+	return PoolPicker[course.Word](ctx, s, userID, KindLessonWord, LessonWordRecall, now)
 }
 
-func (s *Scheduler) LessonWordListeningPicker(ctx context.Context, userID int64, now time.Time) PickFunc[course.Word] {
-	return learnedPicker[course.Word](ctx, s, userID, domain.ItemLessonWord, domain.LessonWordRecall, domain.LessonWordListening, now)
+// LessonWordListeningPicker picks a word to hear, once the learner can recall it.
+func LessonWordListeningPicker(ctx context.Context, s Progress, userID int64, now time.Time) PickFunc[course.Word] {
+	return LearnedPicker[course.Word](ctx, s, userID, KindLessonWord, LessonWordRecall, LessonWordListening, now)
 }
 
+// GenerateLessonWord asks for the word with answer's meaning. The wrong options come from
+// the same course, from lessons already reached where possible. It reports false when
+// book has too few.
 func GenerateLessonWord(answer course.Word, book []course.Word) (LessonWordQuestion, bool) {
 	options, ok := lessonWordOptions(answer, book, func(w course.Word) string { return w.Text })
 	return LessonWordQuestion{Word: answer, Prompt: answer.Meaning, Answer: answer.Text, Options: options}, ok
 }
 
+// GenerateLessonWordListening asks what answer means when it is heard.
 func GenerateLessonWordListening(answer course.Word, book []course.Word) (LessonWordQuestion, bool) {
 	options, ok := lessonWordOptions(answer, book, func(w course.Word) string { return w.Meaning })
 	return LessonWordQuestion{Word: answer, Prompt: answer.Text, Answer: answer.Meaning, Options: options}, ok

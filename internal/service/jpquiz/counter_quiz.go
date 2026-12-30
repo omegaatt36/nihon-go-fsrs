@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -17,8 +18,8 @@ type CounterQuestion struct {
 	Options []string
 }
 
-func CounterPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) practice.PickFunc[domain.CounterItem] {
-	return practice.PoolPicker[domain.CounterItem](ctx, s, userID, domain.ItemCounter, domain.CounterRead, now)
+func CounterPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) drill.PickFunc[domain.CounterItem] {
+	return drill.PoolPicker[domain.CounterItem](ctx, s, userID, domain.ItemCounter, domain.CounterRead, now)
 }
 
 func CounterPool(group domain.CounterGroup) []domain.CounterItem {
@@ -40,7 +41,7 @@ func CounterPoolKeys(group domain.CounterGroup) []string {
 	return keys
 }
 
-func GenerateCounter(group domain.CounterGroup, pick practice.PickFunc[domain.CounterItem]) (CounterQuestion, bool, error) {
+func GenerateCounter(group domain.CounterGroup, pick drill.PickFunc[domain.CounterItem]) (CounterQuestion, bool, error) {
 	pool := CounterPool(group)
 	if pick == nil {
 		return CounterQuestion{}, false, nil
@@ -54,7 +55,7 @@ func GenerateCounter(group domain.CounterGroup, pick practice.PickFunc[domain.Co
 	}
 	item := pool[i]
 	options := append(counterDistractors(item), item.Readings[0])
-	practice.ShuffleOptions(options)
+	drill.ShuffleOptions(options)
 	return CounterQuestion{
 		Item:    item,
 		Prompt:  item.Written,
@@ -88,15 +89,15 @@ var counterSwaps = [][]string{
 }
 
 func counterDistractors(item domain.CounterItem) []string {
-	used := make(map[string]bool, len(item.Readings)+practice.DistractorCount)
+	used := make(map[string]bool, len(item.Readings)+drill.DistractorCount)
 	for _, r := range item.Readings {
 		used[r] = true
 	}
-	out := make([]string, 0, practice.DistractorCount)
+	out := make([]string, 0, drill.DistractorCount)
 	take := func(candidates []string) bool {
 		rand.Shuffle(len(candidates), func(i, j int) { candidates[i], candidates[j] = candidates[j], candidates[i] })
 		for _, c := range candidates {
-			if len(out) >= practice.DistractorCount {
+			if len(out) >= drill.DistractorCount {
 				break
 			}
 			if c == "" || used[c] {
@@ -105,7 +106,7 @@ func counterDistractors(item domain.CounterItem) []string {
 			used[c] = true
 			out = append(out, c)
 		}
-		return len(out) >= practice.DistractorCount
+		return len(out) >= drill.DistractorCount
 	}
 
 	if take(append([]string(nil), item.Wrong...)) {

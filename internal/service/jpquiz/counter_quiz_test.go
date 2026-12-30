@@ -4,21 +4,21 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestGenerateCounterOptions(t *testing.T) {
 	for _, item := range domain.CounterItems {
-		q, ok, err := GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem](item.ItemKey()))
+		q, ok, err := GenerateCounter(domain.CounterAllGroups, drill.Focus[domain.CounterItem](item.ItemKey()))
 		if err != nil || !ok {
 			t.Fatalf("GenerateCounter(%q) found nothing", item.Written)
 		}
 		if q.Prompt != item.Written || q.Answer != item.Readings[0] {
 			t.Errorf("%q: prompt %q answer %q", item.Written, q.Prompt, q.Answer)
 		}
-		if len(q.Options) != practice.OptionCount || !slices.Contains(q.Options, q.Answer) {
-			t.Fatalf("%q: options %v, want %d including %q", item.Written, q.Options, practice.OptionCount, q.Answer)
+		if len(q.Options) != drill.OptionCount || !slices.Contains(q.Options, q.Answer) {
+			t.Fatalf("%q: options %v, want %d including %q", item.Written, q.Options, drill.OptionCount, q.Answer)
 		}
 		seen := map[string]bool{}
 		for _, o := range q.Options {
@@ -34,13 +34,13 @@ func TestGenerateCounterOptions(t *testing.T) {
 }
 
 func TestGenerateCounterPick(t *testing.T) {
-	if _, ok, err := GenerateCounter(domain.CounterAllGroups, practice.Focus[domain.CounterItem]("no such item")); ok || err != nil {
+	if _, ok, err := GenerateCounter(domain.CounterAllGroups, drill.Focus[domain.CounterItem]("no such item")); ok || err != nil {
 		t.Error("an unknown focus key should find nothing")
 	}
 	if _, ok, err := GenerateCounter(domain.CounterAllGroups, nil); ok || err != nil {
 		t.Error("a nil picker should find nothing")
 	}
-	if _, ok, err := GenerateCounter(domain.CounterNumbers, practice.Focus[domain.CounterItem]("3本")); ok || err != nil {
+	if _, ok, err := GenerateCounter(domain.CounterNumbers, drill.Focus[domain.CounterItem]("3本")); ok || err != nil {
 		t.Error("the numbers group should not hold 3本")
 	}
 	for _, c := range CounterPool(domain.CounterTime) {

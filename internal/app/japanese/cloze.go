@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
@@ -35,7 +36,7 @@ func (d clozeDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 
 	pick := jpquiz.ClozePicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.Focus[domain.ClozeSentence](focus)
+		pick = drill.Focus[domain.ClozeSentence](focus)
 	}
 	q, ok, err := d.Quiz.GeneratePlanned(set, pick)
 	if err != nil {
@@ -150,7 +151,7 @@ func newClozeDrill(h webpart.Host, quiz *jpquiz.ClozeQuiz) webpart.Drill {
 			if !d.Enabled(w, r) {
 				return
 			}
-			cq := d.Quiz.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](due.ItemKey))
+			cq := d.Quiz.Generate(domain.SetAllWords, drill.Focus[domain.ClozeSentence](due.ItemKey))
 			input := webpart.InputChoice
 			if d.AnswersTyped(r, userID, domain.ItemCloze, due.Direction) {
 				input = webpart.InputType

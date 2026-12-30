@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -14,7 +14,7 @@ func TestAdjectiveQuizEveryItemHasOneAnswer(t *testing.T) {
 	q := NewAdjectiveQuiz(testutil.Words())
 	for _, form := range domain.AdjForms {
 		for _, w := range q.adjectives {
-			question := q.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](w.ItemKey()))
+			question := q.Generate(form, domain.SetAllWords, drill.Focus[domain.Word](w.ItemKey()))
 			if question.Word.ItemKey() != w.ItemKey() {
 				t.Fatalf("%s/%s: focus picked %s", w.Kana, form, question.Word.ItemKey())
 			}
@@ -55,7 +55,7 @@ func TestAdjectiveQuizOffersTheClassicMistake(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.key+"/"+string(tc.form), func(t *testing.T) {
 			for range 20 {
-				question := q.Generate(tc.form, domain.SetAllWords, practice.Focus[domain.Word](tc.key))
+				question := q.Generate(tc.form, domain.SetAllWords, drill.Focus[domain.Word](tc.key))
 				if !slices.Contains(question.Options, tc.trap) {
 					t.Fatalf("options = %v, want the classic mistake %q", question.Options, tc.trap)
 				}

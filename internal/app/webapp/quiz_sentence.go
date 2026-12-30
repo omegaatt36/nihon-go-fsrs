@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -133,15 +134,15 @@ func sentenceNextHref(direction string, scope webpart.CourseScope) string {
 
 func sentenceAsks(ctx context.Context, scheduler *practice.Scheduler, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
 	return roundAsks(direction,
-		drillAsk[course.Sentence]{domain.SentenceCompose, scheduler.SentencePicker(ctx, userID, now)},
-		drillAsk[course.Sentence]{domain.SentenceListening, scheduler.ListeningPicker(ctx, userID, now)})
+		drillAsk[course.Sentence]{domain.SentenceCompose, drill.SentencePicker(ctx, scheduler, userID, now)},
+		drillAsk[course.Sentence]{domain.SentenceListening, drill.SentenceListeningPicker(ctx, scheduler, userID, now)})
 }
 
 func focusSentence(key, direction string) []drillAsk[course.Sentence] {
 	if direction != domain.SentenceListening {
 		direction = domain.SentenceCompose
 	}
-	return []drillAsk[course.Sentence]{{direction, practice.Focus[course.Sentence](key)}}
+	return []drillAsk[course.Sentence]{{direction, drill.Focus[course.Sentence](key)}}
 }
 
 func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -195,11 +196,11 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 }
 
 func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, at webpart.Asking) {
-	q, direction, ok, err := nextQuestion(pool, asks, func(s course.Sentence, direction string) (practice.SentenceQuestion, bool) {
+	q, direction, ok, err := nextQuestion(pool, asks, func(s course.Sentence, direction string) (drill.SentenceQuestion, bool) {
 		if direction == domain.SentenceListening {
-			return practice.GenerateListening(s, sentences.course(s.Course))
+			return drill.GenerateSentenceListening(s, sentences.course(s.Course))
 		}
-		return practice.GenerateSentence(s, sentences.course(s.Course))
+		return drill.GenerateSentence(s, sentences.course(s.Course))
 	})
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)

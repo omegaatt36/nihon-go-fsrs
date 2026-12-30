@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -33,7 +33,7 @@ func TestGenerateGrammar(t *testing.T) {
 		if !ok {
 			t.Fatal("GenerateGrammar failed")
 		}
-		if len(q.Options) != practice.OptionCount || !slices.Contains(q.Options, q.Answer) || q.Answer != q.Example.Blank {
+		if len(q.Options) != drill.OptionCount || !slices.Contains(q.Options, q.Answer) || q.Answer != q.Example.Blank {
 			t.Fatalf("question = %+v", q)
 		}
 		seen := map[string]bool{}

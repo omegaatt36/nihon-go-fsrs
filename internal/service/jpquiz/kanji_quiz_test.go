@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func kanjiFixture() []domain.Kanji {
@@ -46,7 +46,7 @@ func TestNewKanjiQuizFiltersAndNeedsFour(t *testing.T) {
 func TestKanjiQuizGenerate(t *testing.T) {
 	q := NewKanjiQuiz(kanjiFixture())
 	for range 50 {
-		read, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, practice.Focus[domain.Kanji]("日"))
+		read, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, drill.Focus[domain.Kanji]("日"))
 		if err != nil || !ok || read.Prompt != "日" || len(read.Options) != 4 {
 			t.Fatalf("read question = %+v, %v", read, ok)
 		}
@@ -63,19 +63,19 @@ func TestKanjiQuizGenerate(t *testing.T) {
 		}
 	}
 
-	pick, ok, err := q.Generate(domain.KanjiPick, domain.SetN5, practice.Focus[domain.Kanji]("食"))
+	pick, ok, err := q.Generate(domain.KanjiPick, domain.SetN5, drill.Focus[domain.Kanji]("食"))
 	if err != nil || !ok || pick.Answer != "食" || pick.Prompt != "ショク・た（べる）" || len(pick.Options) != 4 || !slices.Contains(pick.Options, "食") {
 		t.Errorf("pick question = %+v", pick)
 	}
-	write, ok, err := q.Generate(domain.KanjiWrite, domain.SetN5, practice.Focus[domain.Kanji]("山"))
+	write, ok, err := q.Generate(domain.KanjiWrite, domain.SetN5, drill.Focus[domain.Kanji]("山"))
 	if err != nil || !ok || write.Answer != "山" || len(write.Options) != 0 || !slices.Equal(write.Accepted, []string{"山"}) {
 		t.Errorf("write question = %+v", write)
 	}
 
-	if _, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, practice.Focus[domain.Kanji]("海")); ok || err != nil {
+	if _, ok, err := q.Generate(domain.KanjiRead, domain.SetN5, drill.Focus[domain.Kanji]("海")); ok || err != nil {
 		t.Error("an N4 kanji should not be asked from the N5 pool")
 	}
-	if got, ok, err := q.Generate("bogus", "bogus", practice.Focus[domain.Kanji]("海")); err != nil || !ok || got.Direction != domain.KanjiRead || got.Set != domain.SetAllWords {
+	if got, ok, err := q.Generate("bogus", "bogus", drill.Focus[domain.Kanji]("海")); err != nil || !ok || got.Direction != domain.KanjiRead || got.Set != domain.SetAllWords {
 		t.Errorf("invalid direction and set = %+v, want read over every level", got)
 	}
 }

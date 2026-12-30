@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
@@ -115,7 +116,7 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 
 	pick := jpquiz.KanaPicker(r.Context(), d.Scheduler(), userID, mode, direction, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.Focus[domain.Kana](focus)
+		pick = drill.Focus[domain.Kana](focus)
 	}
 	q, ok, err := d.Quiz.GeneratePlanned(mode, direction, set, pick)
 	if err != nil {
@@ -223,7 +224,7 @@ func kanaAskable(d practice.DueItem) (bool, error) {
 
 func (d kanaDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
 	mode, direction := domain.ParseKanaProgressDirection(due.Direction)
-	q := d.Quiz.Generate(mode, direction, domain.SetAll, practice.Focus[domain.Kana](due.ItemKey))
+	q := d.Quiz.Generate(mode, direction, domain.SetAll, drill.Focus[domain.Kana](due.ItemKey))
 	tmpl := "quiz"
 	if d.AnswersTyped(r, userID, domain.ItemKana, due.Direction) && q.Direction != domain.DirectionWriting {
 		tmpl = "type_kana"

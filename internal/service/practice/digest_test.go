@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -50,7 +51,7 @@ func TestDigestTodayCutoffIsLocalMidnight(t *testing.T) {
 	taipei := time.FixedZone("UTC+8", 8*60*60)
 	now := time.Date(2026, 11, 2, 23, 30, 0, 0, taipei)
 	repo := &testutil.StubProgressRepository{}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), digestWords, describeDigestKana, nil)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), digestWords, describeDigestKana, nil)
 
 	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
@@ -153,7 +154,7 @@ func TestDigestTodayItems(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &testutil.StubProgressRepository{Touched: tt.rows, Marks: tt.marks}
-			d := NewDigester(NewScheduler(repo, CoursePolicy()), digestWords, describeDigestKana, nil)
+			d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), digestWords, describeDigestKana, nil)
 			got, err := d.Today(context.Background(), 1, now, nil)
 			if err != nil {
 				t.Fatalf("Today failed: %v", err)
@@ -174,7 +175,7 @@ func TestDigestUsesTodaysAnswerHistoryCounts(t *testing.T) {
 			{ItemKind: domain.ItemVocab, ItemKey: eat, Direction: "kanji_to_reading", AnsweredAt: now, Correct: true},
 		},
 	}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), digestWords, describeDigestKana, nil)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), digestWords, describeDigestKana, nil)
 
 	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
@@ -197,7 +198,7 @@ func TestDigestTodayCapsItems(t *testing.T) {
 		words[i] = domain.Word{Kanji: fmt.Sprintf("語%d", i), Kana: fmt.Sprintf("ご%d", i)}
 		rows[i] = row(domain.ItemVocab, words[i].ItemKey(), "kanji_to_reading", fsrs.Review, now, 1, 0)
 	}
-	d := NewDigester(NewScheduler(&testutil.StubProgressRepository{Touched: rows}, CoursePolicy()), words, nil, nil)
+	d := NewDigester(NewScheduler(&testutil.StubProgressRepository{Touched: rows}, drill.CoursePolicy()), words, nil, nil)
 
 	got, err := d.Today(context.Background(), 1, now, nil)
 	if err != nil {
@@ -209,7 +210,7 @@ func TestDigestTodayCapsItems(t *testing.T) {
 }
 
 func TestDigestTodayTotalsDue(t *testing.T) {
-	d := NewDigester(NewScheduler(&testutil.StubProgressRepository{}, CoursePolicy()), digestWords, describeDigestKana, nil)
+	d := NewDigester(NewScheduler(&testutil.StubProgressRepository{}, drill.CoursePolicy()), digestWords, describeDigestKana, nil)
 
 	due := map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5, domain.ItemShadow: 3}
 	got, err := d.Today(context.Background(), 1, time.Now(), due)
@@ -223,7 +224,7 @@ func TestDigestTodayTotalsDue(t *testing.T) {
 
 func TestDigestTodayRepoErrorPropagates(t *testing.T) {
 	repo := &testutil.StubProgressRepository{TouchedErr: errors.New("boom")}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), digestWords, describeDigestKana, nil)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), digestWords, describeDigestKana, nil)
 	if _, err := d.Today(context.Background(), 1, time.Now(), nil); err == nil {
 		t.Error("Today: want error propagated from repo.TouchedSince")
 	}

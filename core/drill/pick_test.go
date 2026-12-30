@@ -1,12 +1,12 @@
-package practice
+package drill
 
 import (
+	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 func pickIndex[T any](t *testing.T, pick func([]T) (int, error), pool []T) int {
@@ -31,17 +31,36 @@ func TestFocusFindsTheKey(t *testing.T) {
 	}
 }
 
-func TestPoolPickerWithSpellingItems(t *testing.T) {
-	repo := &testutil.StubProgressRepository{}
-	pick := PoolPicker[spellingItem](t.Context(), NewScheduler(repo, CoursePolicy()), 1, "spelling", "dictation", time.Now())
-	if got := pickIndex(t, pick, []spellingItem{"harbor"}); got != 0 || !slices.Equal(repo.IntroducedCalls, []string{"harbor"}) {
-		t.Fatalf("pick = %d, introduced = %v, want 0 and [harbor]", got, repo.IntroducedCalls)
+type stubProgress struct {
+	nextErr    error
+	learned    map[string]struct{}
+	learnedErr error
+}
+
+func (s *stubProgress) NextKey(_ context.Context, _ int64, _ study.ItemKind, _ string, keys []string, _ time.Time) (string, error) {
+	if s.nextErr != nil || len(keys) == 0 {
+		return "", s.nextErr
+	}
+	return keys[len(keys)-1], nil
+}
+
+func (s *stubProgress) LearnedKeysIn(context.Context, int64, study.ItemKind, string) (map[string]struct{}, error) {
+	return s.learned, s.learnedErr
+}
+
+func TestPoolPickerFindsTheScheduledKey(t *testing.T) {
+	pick := PoolPicker[spellingItem](t.Context(), &stubProgress{}, 1, "spelling", "dictation", time.Now())
+	if got := pickIndex(t, pick, []spellingItem{"harbor", "island"}); got != 1 {
+		t.Errorf("pick = %d, want 1, the key the scheduler chose", got)
+	}
+	if got := pickIndex(t, pick, nil); got != -1 {
+		t.Errorf("pick from an empty pool = %d, want -1", got)
 	}
 }
 
 func TestPickersReturnReadErrors(t *testing.T) {
 	want := errors.New("boom")
-	s := NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, CoursePolicy())
+	s := &stubProgress{nextErr: want}
 	pool := []spellingItem{"harbor", "island"}
 	pick := PoolPicker[spellingItem](t.Context(), s, 1, "spelling", "dictation", time.Now())
 	if i, err := pick(pool); i != -1 || !errors.Is(err, want) {
