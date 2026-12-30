@@ -8,16 +8,25 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 )
 
+// Speech is how spoken lines are compared and shown in Live conversations and role-play.
 type Speech struct {
-	ToWord           string
-	ToMeaning        string
-	Label            func(key string) string
-	Says             func(line, key string) bool
-	Ruby             func(text, reading string) []language.RubySegment
-	CheckAttempt     func(it live.ReviewItem, turns []live.Turn) live.ReviewItem
+	// ToWord is the direction of a card that asks for the word, and ToMeaning of one that asks for
+	// its meaning.
+	ToWord    string
+	ToMeaning string
+	// Label writes a word as a prompt and the pages show it.
+	Label func(key string) string
+	// Says reports whether a line uses the word.
+	Says func(line, key string) bool
+	// Ruby puts a reading over a reply of the model.
+	Ruby func(text, reading string) []language.RubySegment
+	// CheckAttempt checks the model's review of a word against the transcript.
+	CheckAttempt func(it live.ReviewItem, turns []live.Turn) live.ReviewItem
+	// CheckCorrections keeps the corrections of lines the learner really said.
 	CheckCorrections func(cs []learner.Correction, turns []live.Turn) []learner.Correction
 }
 
+// WithDefaults compares plain text where the language brings no rule.
 func (s Speech) WithDefaults() Speech {
 	if s.Label == nil {
 		s.Label = func(key string) string { return key }
@@ -41,8 +50,10 @@ func (s Speech) WithDefaults() Speech {
 	return s
 }
 
+// MistakePattern is a slip that can come back.
 type MistakePattern struct {
-	Name    string
-	Detail  string
+	Name   string
+	Detail string
+	// PerKind counts it apart for each drill and Detail.
 	PerKind bool
 }

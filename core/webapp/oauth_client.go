@@ -29,6 +29,7 @@ var (
 	errClientInvalid    = errors.New("invalid oauth client")
 )
 
+// DefaultOAuthClientHosts are the hosts whose AI apps may connect unless the app names others.
 var DefaultOAuthClientHosts = []string{"claude.ai", "chatgpt.com", "openai.com"}
 
 type oauthClient struct {

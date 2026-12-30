@@ -84,6 +84,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, plan study.DailyPla
 	return day
 }
 
+// MissionHistory tells whether the learner has spoken in a Live mission.
 type MissionHistory interface {
 	PracticedMission(ctx context.Context, userID int64, since time.Time) (bool, error)
 }

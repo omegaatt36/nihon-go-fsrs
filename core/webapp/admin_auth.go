@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// ParseAdminUserID reads the account that may open the admin page, and whether there is one.
 func ParseAdminUserID(raw string) (int64, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

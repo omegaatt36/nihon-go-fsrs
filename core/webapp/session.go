@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
+// SessionRepository stores sign-ins. It gets a hash of the cookie, never the cookie.
 type SessionRepository interface {
 	PutSession(ctx context.Context, session access.Session, tokenHash string) error
 	Session(ctx context.Context, tokenHash string, now time.Time) (session access.Session, ok bool, err error)
@@ -21,6 +22,7 @@ type SessionRepository interface {
 	PurgeSessions(ctx context.Context, now time.Time) error
 }
 
+// SessionStore issues sign-ins, renews them and drops the expired ones until it is closed.
 type SessionStore struct {
 	repo   SessionRepository
 	stop   chan struct{}
@@ -32,6 +34,7 @@ const (
 	janitorTimeout  = 30 * time.Second
 )
 
+// NewSessionStore starts a store that cleans up in the background.
 func NewSessionStore(repo SessionRepository) *SessionStore {
 	return newSessionStoreWithJanitor(repo, janitorInterval, nil)
 }

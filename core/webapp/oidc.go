@@ -49,6 +49,7 @@ const (
 	joinWindow     = time.Hour
 )
 
+// IdentityRepository keeps which outside accounts belong to a learner.
 type IdentityRepository interface {
 	LinkIdentity(ctx context.Context, id access.LinkedIdentity) (linked bool, err error)
 	IdentityUser(ctx context.Context, issuer, subject string) (userID int64, ok bool, err error)
@@ -56,19 +57,23 @@ type IdentityRepository interface {
 	UnlinkIdentity(ctx context.Context, userID, id int64) (removed bool, err error)
 }
 
+// OIDCConfig describes an outside account to sign in with, such as Google.
 type OIDCConfig struct {
 	Issuer       string
 	ClientID     string
 	ClientSecret string
-	Name         string
-	PublicURL    string
+	// Name is what the sign-in button says. Google and other issuers get a name without it.
+	Name      string
+	PublicURL string
 }
 
+// ExternalSignIn signs learners in with an outside account.
 type ExternalSignIn struct {
 	provider *oidc.Provider
 	name     string
 }
 
+// NewExternalSignIn returns nil when no client is configured.
 func NewExternalSignIn(cfg OIDCConfig) (*ExternalSignIn, error) {
 	if cfg.ClientID == "" && cfg.ClientSecret == "" {
 		return nil, nil

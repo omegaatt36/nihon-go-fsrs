@@ -9,17 +9,21 @@ import (
 	"fmt"
 )
 
+// Sealer encrypts what the browser holds for the server between two requests, such as a round of
+// questions. Its key is lost when the server stops.
 type Sealer struct {
 	key     [32]byte
 	purpose []byte
 }
 
+// NewSealer makes a key of its own. Tokens for one purpose do not open for another.
 func NewSealer(purpose string) *Sealer {
 	s := &Sealer{purpose: []byte(purpose)}
 	_, _ = rand.Read(s.key[:])
 	return s
 }
 
+// Seal encrypts v as JSON.
 func (s *Sealer) Seal(v any) (string, error) {
 	payload, err := json.Marshal(v)
 	if err != nil {
@@ -36,6 +40,7 @@ func (s *Sealer) Seal(v any) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(aead.Seal(nonce, nonce, payload, s.purpose)), nil
 }
 
+// Open decrypts a token into v, and reports whether it was one of its own.
 func (s *Sealer) Open(token string, v any) bool {
 	sealed, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {

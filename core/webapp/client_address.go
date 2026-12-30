@@ -7,11 +7,14 @@ import (
 	"strings"
 )
 
+// Proxies says which reverse proxies may name a visitor's address.
 type Proxies struct {
-	Trusted   []netip.Prefix
+	Trusted []netip.Prefix
+	// TrustLast believes the last X-Forwarded-For entry when Trusted is empty.
 	TrustLast bool
 }
 
+// ParseTrustedProxies reads addresses and networks separated by commas.
 func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
 	var trusted []netip.Prefix
 	for part := range strings.SplitSeq(raw, ",") {

@@ -10,11 +10,13 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 )
 
+// AdminReminderStatusSource tells the admin page who gets a reminder and how the last run went.
 type AdminReminderStatusSource interface {
 	UserStatuses(ctx context.Context) ([]reminder.UserStatus, error)
 	LastCycle() (reminder.CycleResult, bool)
 }
 
+// AdminReminderTrigger sends reminders when the admin asks.
 type AdminReminderTrigger interface {
 	RunOnce(ctx context.Context) (reminder.CycleResult, error)
 	SendUser(ctx context.Context, userID int64) (reminder.SendOutcome, error)

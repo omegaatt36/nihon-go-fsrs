@@ -34,6 +34,7 @@ const (
 	oauthFormLimit         = 16 << 10
 )
 
+// MCPResource is the address of the MCP server for AI assistants, under the public URL.
 func MCPResource(publicURL string) (string, error) {
 	origin, err := publicOrigin(publicURL)
 	if err != nil {
@@ -148,6 +149,7 @@ const (
 	scopeCardsSuggest = "cards:suggest"
 )
 
+// AgentScopes is what an AI assistant may ask for.
 var AgentScopes = oauth.Scopes{Always: []string{scopeProgressRead}, OnRequest: []string{scopeCardsSuggest}}
 
 func narrowScope(scope string, allowSuggest bool) string {

@@ -11,6 +11,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// RenderError sends an error the browser does not show word for word.
 func RenderError(w http.ResponseWriter, _ *http.Request, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -18,6 +19,7 @@ func RenderError(w http.ResponseWriter, _ *http.Request, status int, msg string)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
+// RenderUserError sends an error whose message the browser shows.
 func RenderUserError(w http.ResponseWriter, _ *http.Request, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -25,6 +27,8 @@ func RenderUserError(w http.ResponseWriter, _ *http.Request, status int, msg str
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": msg, "user_facing": true})
 }
 
+// RenderAnswerConflict answers when err says that another answer was already saved for this
+// attempt, and reports whether it did.
 func RenderAnswerConflict(w http.ResponseWriter, r *http.Request, err error) bool {
 	if !errors.Is(err, study.ErrAnswerConflict) {
 		return false
@@ -33,6 +37,7 @@ func RenderAnswerConflict(w http.ResponseWriter, r *http.Request, err error) boo
 	return true
 }
 
+// RequestLocale is the interface language of a request, en or zh-TW.
 func RequestLocale(r *http.Request) string {
 	if r != nil && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Nihongo-Locale")), "en") {
 		return "en"
@@ -40,6 +45,7 @@ func RequestLocale(r *http.Request) string {
 	return "zh-TW"
 }
 
+// LocaleText picks the text for the request's interface language.
 func LocaleText(r *http.Request, en, zh string) string {
 	if RequestLocale(r) == "en" {
 		return en
@@ -47,6 +53,7 @@ func LocaleText(r *http.Request, en, zh string) string {
 	return zh
 }
 
+// InputMode is how an answer was given.
 type InputMode string
 
 const (
@@ -54,6 +61,7 @@ const (
 	InputType   InputMode = "type"
 )
 
+// History is the mode as the answer history keeps it.
 func (m InputMode) History() study.InputMode {
 	if m == InputType {
 		return study.InputType
@@ -61,19 +69,25 @@ func (m InputMode) History() study.InputMode {
 	return study.InputChoice
 }
 
+// SameAnswer compares two answers without case or outer spaces.
 func SameAnswer(a, b string) bool { return NormalizeAnswer(a) == NormalizeAnswer(b) }
 
+// NormalizeAnswer drops case and outer spaces.
 func NormalizeAnswer(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
 }
 
+// CourseScope narrows a drill to a course, up to a lesson.
 type CourseScope struct {
 	Course int64
 	Lesson int
-	Only   bool
-	Plan   bool
+	// Only leaves out the earlier lessons.
+	Only bool
+	// Plan asks what a step of the day's lesson still needs.
+	Plan bool
 }
 
+// ParseCourseScope reads the scope of a quiz link, and whether it has one.
 func ParseCourseScope(v url.Values) (CourseScope, bool) {
 	id, err := strconv.ParseInt(v.Get("course"), 10, 64)
 	if err != nil || id <= 0 {
@@ -86,6 +100,7 @@ func ParseCourseScope(v url.Values) (CourseScope, bool) {
 	return CourseScope{Course: id, Lesson: lesson, Only: v.Get("scope") == "only", Plan: v.Get("plan") == "1"}, true
 }
 
+// Query is the scope as the end of a quiz link.
 func (s CourseScope) Query() string {
 	if s.Course == 0 {
 		return ""
@@ -100,6 +115,7 @@ func (s CourseScope) Query() string {
 	return q
 }
 
+// DueNextHref links to the review round, over some kinds or all.
 func DueNextHref(only ...study.ItemKind) string {
 	params := url.Values{"kind": {"due"}}
 	for _, kind := range only {

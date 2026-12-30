@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// Server serves the web app. It fits coordinator.Coordinator.
 type Server struct {
 	listen      string
 	params      Params
@@ -20,6 +21,7 @@ type Server struct {
 	srv         *http.Server
 }
 
+// NewServer checks the parameters and makes a server that listens on an address such as :7003.
 func NewServer(listen string, params Params) (*Server, error) {
 	s := &Server{listen: listen}
 	if params.Sessions == nil && params.SessionRepo != nil {
@@ -42,6 +44,7 @@ func NewServer(listen string, params Params) (*Server, error) {
 	return s, nil
 }
 
+// DueCounts is how many cards of each drill wait for the learner, for the daily reminder.
 func (s *Server) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
 	return s.handler.dueCounts(ctx, userID, now)
 }

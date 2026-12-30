@@ -2,13 +2,18 @@ package webpart
 
 import "github.com/omegaatt36/nihon-go-fsrs/core/course"
 
+// Textbook is what the course pages need from the language.
 type Textbook struct {
-	Build     func(course.Import) course.Course
-	Notes     func(c course.Course, lesson int) []GrammarNote
+	// Build makes a course of an imported file.
+	Build func(course.Import) course.Course
+	// Notes are a lesson's grammar notes.
+	Notes func(c course.Course, lesson int) []GrammarNote
+	// WordAudio is the recording of an entry, and LineAudio that of a sentence.
 	WordAudio func(course.Entry) WordAudio
 	LineAudio func(text string) string
 }
 
+// WithDefaults fills in what a language without grammar notes and recordings needs.
 func (t Textbook) WithDefaults() Textbook {
 	if t.Build == nil {
 		t.Build = func(in course.Import) course.Course {
@@ -27,6 +32,7 @@ func (t Textbook) WithDefaults() Textbook {
 	return t
 }
 
+// GrammarNote explains one grammar point of a lesson.
 type GrammarNote struct {
 	Key      string
 	Title    string
@@ -35,29 +41,39 @@ type GrammarNote struct {
 	Examples []NoteExample
 }
 
+// NoteExample is a sentence under a grammar note.
 type NoteExample struct {
 	Target  string
 	Meaning string
 	Audio   string
 }
 
+// WordAudio is a word's recording, and one of the word in a phrase that shows its pitch.
 type WordAudio struct {
 	Audio          string
 	PitchDemoAudio string
 	PitchDemoText  string
 }
 
+// LessonPart is what a drill practises in a lesson.
 type LessonPart struct {
-	Step      string
+	// Step names the step on the lesson path.
+	Step string
+	// Keys are the items of the lesson.
 	Keys      func(c course.Course, lesson int) []string
 	Direction string
-	Goal      int
-	Optional  bool
+	// Goal is how many of them the step asks for in a day.
+	Goal int
+	// Optional puts the step after the others, and the day is done without it.
+	Optional bool
+	// Questions is the most a lesson check asks of this drill.
 	Questions int
 }
 
+// StepOrder is the name of the word-order step.
 const StepOrder = "order"
 
+// Contents counts what the app ships, for the about page.
 type Contents struct {
 	Words   int
 	Kanji   int
