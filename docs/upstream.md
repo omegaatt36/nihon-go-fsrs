@@ -199,7 +199,7 @@ depend on the Japanese app:
 
 | Package | Why it cannot move as it is |
 |---|---|
-| `internal/app/webapp`, `internal/app/webpart` | The web app itself still reads the Japanese catalog, for course pages, Live reviews and role-play. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
+| `internal/app/webapp`, `internal/app/webpart` | The web app itself still uses the Japanese catalog and word rules, for Live reviews, role-play and hints on mistakes. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts and a SQLite store for them, the scheduler with its daily limits and

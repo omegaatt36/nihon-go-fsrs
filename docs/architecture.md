@@ -291,8 +291,12 @@ dictionary behind furigana; the day's shadowing sentences and the passages
 readable now, for the home page; pronunciation scoring, which the web app
 offers only when the language brings it; the names of the drills' settings and
 the kana table for the browser; the words and pattern of each Live mission and
-how a kana card reads in a study log; and the credits for the about page. The
-English app brings only credits, so its day has no shadowing step, and its
+how a kana card reads in a study log; what a course page needs (the match against
+the word list, grammar notes and recordings); and the counts and credits for the
+about page. A drill with something to practise in each lesson says so in
+`webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
+lesson check: grammar and word order do this for Japanese. The English app
+brings only credits, so its day has no shadowing step, and its
 binary carries no Japanese dictionary.
 
 The browser saves each drill's answer mode under its kind, and the labels it
