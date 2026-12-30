@@ -30,22 +30,24 @@ No Data Pack, audio or textbook content is ever part of a release.
 `main` can hold work that is not ready for learners. To fix a released version
 without it:
 
-1. Make a branch at the tag, for example `git switch -c release/v0.2 v0.2.0`, and
-   push it.
+1. Make a branch at its tag, `git switch -c release/vX.Y vX.Y.Z`, and push it.
 2. Open the fix as a pull request against that branch. The **Test** workflow runs on
    it as on any other. Bring the fix to `main` too.
-3. Publish a GitHub Release with the next patch tag, `v0.2.1`, with that branch as
+3. Publish a GitHub Release with the next patch version as its tag and that branch as
    its target.
+
+The image holds what the branch holds. One built from v0.2.0 or earlier has no
+`/english-web`, so a server that runs the English app cannot move to it.
 
 Never add a migration on a release branch. Migrations are numbered by their order,
 so `main` would have another one under the same number.
 
 ## Pre-releases
 
-A GitHub Release marked as a pre-release, with a tag such as `v0.3.0-english.1`,
-builds an image for that tag and leaves `latest` where it was. A server that
-follows stable versions stays on its own, so an unfinished English app can be
-tried next to a Japanese one that does not change.
+A GitHub Release marked as a pre-release builds an image for its tag and leaves
+`latest` where it was. Name the tag after the version it comes before, such as
+`vX.Y.Z-english.1`. A server that follows stable versions stays on its own, so an
+unfinished English app can be tried next to a Japanese one that does not change.
 
 ## Checklist
 
