@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -84,21 +85,21 @@ type rolePlayTurnView struct {
 }
 
 type rolePlayRequest struct {
-	Scenario string                `json:"scenario"`
-	Lines    []domain.RolePlayLine `json:"lines"`
-	Message  string                `json:"message"`
-	Course   int64                 `json:"course"`
-	Targets  []string              `json:"targets"`
+	Scenario string          `json:"scenario"`
+	Lines    []roleplay.Line `json:"lines"`
+	Message  string          `json:"message"`
+	Course   int64           `json:"course"`
+	Targets  []string        `json:"targets"`
 }
 
-func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *rolePlayVocabulary, targets []string) (string, error) {
+func rolePlayPrompt(s roleplay.Scenario, req rolePlayRequest, vocabulary *rolePlayVocabulary, targets []string) (string, error) {
 	lines := req.Lines
 	if lines == nil {
-		lines = []domain.RolePlayLine{}
+		lines = []roleplay.Line{}
 	}
 	prompt, err := json.Marshal(struct {
 		Scene       map[string]string
-		Lines       []domain.RolePlayLine
+		Lines       []roleplay.Line
 		LearnerSays string
 		LastTurn    bool
 		Vocabulary  *rolePlayVocabulary `json:",omitempty"`
@@ -119,7 +120,7 @@ func rolePlayPrompt(s domain.RolePlayScenario, req rolePlayRequest, vocabulary *
 
 func rolePlayTurnsLeft(req rolePlayRequest) int {
 	said := (len(req.Lines) + 1) / 2
-	return domain.RolePlayMaxLearnerTurns - said
+	return roleplay.MaxLearnerTurns - said
 }
 
 func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, error) {
@@ -169,7 +170,7 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 	}
 	for _, hint := range got.Hints {
 		text := strings.TrimSpace(hint.Text)
-		if text == "" || !domain.ValidRolePlayLine(text) {
+		if text == "" || !roleplay.ValidLine(text) {
 			continue
 		}
 		reading := strings.TrimSpace(hint.Reading)
@@ -190,16 +191,16 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
-	view := rolePlayPageView{MaxTurns: domain.RolePlayMaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID), SaveCorrections: h.corrections != nil}
+	view := rolePlayPageView{MaxTurns: roleplay.MaxLearnerTurns, Courses: h.rolePlayCourses(r.Context(), userID), SaveCorrections: h.corrections != nil}
 	view.WeakWords = h.rolePlayWeakWords(r, userID)
 	switch scene := r.URL.Query().Get("scene"); {
-	case scene == domain.LessonDialogueScene, scene == domain.WeakWordsScene && len(view.WeakWords) > 0:
+	case scene == roleplay.DialogueScene, scene == roleplay.WeakWordsScene && len(view.WeakWords) > 0:
 		view.Start = scene
 	}
 	if id, err := strconv.ParseInt(r.URL.Query().Get("course"), 10, 64); err == nil {
 		view.Courses = courseFirst(view.Courses, id)
 	}
-	for _, s := range domain.RolePlayScenarios() {
+	for _, s := range roleplay.Scenarios() {
 		view.Scenarios = append(view.Scenarios, s.ID)
 	}
 	if err := h.render(w, r, "role_play", view); err != nil {
@@ -224,16 +225,16 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Message = strings.TrimSpace(req.Message)
-	scenario, found := domain.FindRolePlayScenario(req.Scenario)
-	dialogue := req.Scenario == domain.LessonDialogueScene && req.Course != 0
+	scenario, found := roleplay.FindScenario(req.Scenario)
+	dialogue := req.Scenario == roleplay.DialogueScene && req.Course != 0
 	targets, targeted := h.rolePlayTargetWords(req)
-	if req.Scenario == domain.WeakWordsScene && targeted {
-		scenario, found = domain.WeakWordsScenario(), true
+	if req.Scenario == roleplay.WeakWordsScene && targeted {
+		scenario, found = roleplay.WeakWordsScenario(), true
 	} else {
 		req.Targets = nil
 	}
 	opening := len(req.Lines) == 0 && req.Message == ""
-	if (!found && !dialogue) || (!opening && (!domain.ValidRolePlayHistory(req.Lines) || !domain.ValidRolePlayLine(req.Message))) {
+	if (!found && !dialogue) || (!opening && (!roleplay.ValidHistory(req.Lines) || !roleplay.ValidLine(req.Message))) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "This scene can't continue. Start it again.", "這段對話無法繼續，請重新開始。"))
 		return
 	}
@@ -250,7 +251,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if dialogue {
-			if scenario, found = domain.DialogueScenario(lines); !found {
+			if scenario, found = roleplay.DialogueScenario(lines); !found {
 				renderUserError(w, r, http.StatusNotFound, localeText(r, "This lesson has no dialogue to replay. Pick another scene.", "這一課沒有可以練習的會話，請選擇其他情境。"))
 				return
 			}

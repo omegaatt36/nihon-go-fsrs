@@ -10,6 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -39,7 +40,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 	}
 	plans := h.liveMissions(r.Context(), userID, h.learnerNow(r, userID, time.Now()))
 	selected := r.URL.Query().Get("mission")
-	if _, ok := domain.FindRolePlayScenario(selected); !ok {
+	if _, ok := roleplay.FindScenario(selected); !ok {
 		selected = ""
 	}
 	if err := h.render(w, r, "live", struct {
@@ -62,7 +63,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mission := r.URL.Query().Get("mission")
-	scene, found := domain.FindRolePlayScenario(mission)
+	scene, found := roleplay.FindScenario(mission)
 	if mission != "" && !found {
 		renderError(w, r, http.StatusBadRequest, "unknown speaking mission")
 		return
@@ -208,7 +209,7 @@ func digestOptions(words []domain.Word, parts webpart.Parts) practice.DigestOpti
 	for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
 		o.WordDirections = append(o.WordDirections, string(dir))
 	}
-	for _, scene := range domain.RolePlayScenarios() {
+	for _, scene := range roleplay.Scenarios() {
 		o.Scenes = append(o.Scenes, scene.ID)
 	}
 	for _, w := range words {

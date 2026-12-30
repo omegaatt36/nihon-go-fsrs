@@ -1,4 +1,6 @@
-package domain
+// Package roleplay holds the scenes a learner can act out with an AI partner, and the limits on
+// what they send. The scenes are written in English and fit any language.
+package roleplay
 
 import (
 	"unicode/utf8"
@@ -7,18 +9,19 @@ import (
 )
 
 const (
-	RolePlayMaxLearnerTurns = 12
-	RolePlayMaxLineRunes    = 200
+	MaxLearnerTurns = 12
+	MaxLineRunes    = 200
 )
 
-type RolePlayScenario struct {
+// Scenario tells the AI who it plays, where, and what the learner has to do.
+type Scenario struct {
 	ID      string
 	Partner string
 	Setting string
 	Goal    string
 }
 
-var rolePlayScenarios = []RolePlayScenario{
+var rolePlayScenarios = []Scenario{
 	{
 		ID:      "cafe",
 		Partner: "a friendly café clerk",
@@ -63,37 +66,42 @@ var rolePlayScenarios = []RolePlayScenario{
 	},
 }
 
-func RolePlayScenarios() []RolePlayScenario {
-	return append([]RolePlayScenario(nil), rolePlayScenarios...)
+// Scenarios lists the built-in scenes.
+func Scenarios() []Scenario {
+	return append([]Scenario(nil), rolePlayScenarios...)
 }
 
-func FindRolePlayScenario(id string) (RolePlayScenario, bool) {
+// FindScenario finds a built-in scene.
+func FindScenario(id string) (Scenario, bool) {
 	for _, s := range rolePlayScenarios {
 		if s.ID == id {
 			return s, true
 		}
 	}
-	return RolePlayScenario{}, false
+	return Scenario{}, false
 }
 
-const LessonDialogueScene = "lesson_dialogue"
+// DialogueScene is the scene that replays the dialogue of a lesson.
+const DialogueScene = "lesson_dialogue"
 
-func DialogueScenario(lines []course.Line) (RolePlayScenario, bool) {
+// DialogueScenario needs a dialogue of at least two lines.
+func DialogueScenario(lines []course.Line) (Scenario, bool) {
 	if len(lines) < 2 {
-		return RolePlayScenario{}, false
+		return Scenario{}, false
 	}
-	return RolePlayScenario{
-		ID:      LessonDialogueScene,
+	return Scenario{
+		ID:      DialogueScene,
 		Partner: "the speaker of the first line of the textbook dialogue in Vocabulary.LessonDialogue",
 		Setting: "The situation of the textbook dialogue in Vocabulary.LessonDialogue. Open with its first line or one close to it.",
 		Goal:    "go through the textbook dialogue, saying the other speaker's lines in their own words",
 	}, true
 }
 
+// WeakWordsScene is the scene built around words the learner keeps missing.
 const WeakWordsScene = "weak_words"
 
-func WeakWordsScenario() RolePlayScenario {
-	return RolePlayScenario{
+func WeakWordsScenario() Scenario {
+	return Scenario{
 		ID:      WeakWordsScene,
 		Partner: "someone who fits the everyday situation you choose, such as a shop clerk, a classmate or a neighbour",
 		Setting: "An everyday situation you choose so that the words in TargetWords come up naturally. Make the situation clear in your first line.",
@@ -101,34 +109,37 @@ func WeakWordsScenario() RolePlayScenario {
 	}
 }
 
-type RolePlayRole string
+// Role is who said a line.
+type Role string
 
 const (
-	RolePlayPartner RolePlayRole = "partner"
-	RolePlayLearner RolePlayRole = "learner"
+	Partner Role = "partner"
+	Learner Role = "learner"
 )
 
-type RolePlayLine struct {
-	Role RolePlayRole `json:"role"`
-	Text string       `json:"text"`
+type Line struct {
+	Role Role   `json:"role"`
+	Text string `json:"text"`
 }
 
-func ValidRolePlayHistory(lines []RolePlayLine) bool {
-	if len(lines)%2 == 0 || len(lines) > 2*RolePlayMaxLearnerTurns-1 {
+// ValidHistory reports whether the partner opens, the two take turns, and the learner has a turn
+// left.
+func ValidHistory(lines []Line) bool {
+	if len(lines)%2 == 0 || len(lines) > 2*MaxLearnerTurns-1 {
 		return false
 	}
 	for i, line := range lines {
-		want := RolePlayPartner
+		want := Partner
 		if i%2 == 1 {
-			want = RolePlayLearner
+			want = Learner
 		}
-		if line.Role != want || !ValidRolePlayLine(line.Text) {
+		if line.Role != want || !ValidLine(line.Text) {
 			return false
 		}
 	}
 	return true
 }
 
-func ValidRolePlayLine(text string) bool {
-	return text != "" && utf8.ValidString(text) && utf8.RuneCountInString(text) <= RolePlayMaxLineRunes
+func ValidLine(text string) bool {
+	return text != "" && utf8.ValidString(text) && utf8.RuneCountInString(text) <= MaxLineRunes
 }

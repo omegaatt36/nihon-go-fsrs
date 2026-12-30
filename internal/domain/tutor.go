@@ -3,6 +3,8 @@ package domain
 import (
 	"errors"
 	"fmt"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 )
 
 type TutorInstructions struct {
@@ -10,7 +12,7 @@ type TutorInstructions struct {
 	Mnemonic     string
 	ReadingTutor string
 	LiveCoach    string
-	LiveMission  func(RolePlayScenario) string
+	LiveMission  func(roleplay.Scenario) string
 	LiveReview   string
 	RolePlay     string
 	Story        string

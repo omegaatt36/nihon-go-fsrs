@@ -11,6 +11,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -28,7 +29,7 @@ func TestEnglishStudyLanguageIsComplete(t *testing.T) {
 		for name, text := range map[string]string{
 			"explain": tutor.Explain, "mnemonic": tutor.Mnemonic, "reading tutor": tutor.ReadingTutor,
 			"live coach": tutor.LiveCoach, "live review": tutor.LiveReview, "role-play": tutor.RolePlay,
-			"live mission": tutor.LiveMission(domain.RolePlayScenarios()[0]),
+			"live mission": tutor.LiveMission(roleplay.Scenarios()[0]),
 		} {
 			if strings.Contains(text, "Japanese") || strings.Contains(text, "日文") || strings.Contains(text, "日語") {
 				t.Errorf("%s instruction for %s names Japanese: %q", name, tag, text)

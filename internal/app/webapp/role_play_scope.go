@@ -6,6 +6,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -40,7 +41,7 @@ func (h *Handler) rolePlayCourses(ctx context.Context, userID int64) []rolePlayC
 			continue
 		}
 		l := c.Reached()
-		_, dialogue := domain.DialogueScenario(l.Dialogue)
+		_, dialogue := roleplay.DialogueScenario(l.Dialogue)
 		out = append(out, rolePlayCourseView{ID: c.ID, Title: c.Title, Lesson: l.Number, LessonTitle: l.Title, Dialogue: dialogue})
 	}
 	return out
