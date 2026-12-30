@@ -3,10 +3,11 @@ package domain
 import (
 	"fmt"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 )
 
-var japaneseTutor = map[string]TutorInstructions{
+var japaneseTutor = map[string]language.Tutor{
 	"en": {
 		Explain:      japaneseExplainEN,
 		Mnemonic:     japaneseMnemonicEN,

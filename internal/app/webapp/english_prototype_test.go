@@ -12,27 +12,28 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-var englishForMandarin = domain.StudyLanguage{
+var englishForMandarin = language.Language{
 	Target:           "en",
 	Name:             "English",
 	LearnerLanguages: []string{"zh-TW"},
-	Reading:          domain.ReadingIPA,
+	Reading:          language.ReadingIPA,
 	SpeechVoice:      "en-US",
-	CourseSample: domain.CourseSample{
-		I: domain.SampleWord{Text: "I", Reading: "aɪ"}, Student: domain.SampleWord{Text: "student", Reading: "ˈstuːdənt"},
-		Book: domain.SampleWord{Text: "book", Reading: "bʊk"}, Water: domain.SampleWord{Text: "water", Reading: "ˈwɔːtɚ"},
+	CourseSample: language.CourseSample{
+		I: language.SampleWord{Text: "I", Reading: "aɪ"}, Student: language.SampleWord{Text: "student", Reading: "ˈstuːdənt"},
+		Book: language.SampleWord{Text: "book", Reading: "bʊk"}, Water: language.SampleWord{Text: "water", Reading: "ˈwɔːtɚ"},
 		IAmAStudent: "I'm a student.", AreYouAStudent: "Are you a student?", YesIAm: "Yes, I'm a student.",
 	},
-	Tutor: map[string]domain.TutorInstructions{"zh-TW": englishTutorZH},
+	Tutor: map[string]language.Tutor{"zh-TW": englishTutorZH},
 }
 
-var englishTutorZH = domain.TutorInstructions{
+var englishTutorZH = language.Tutor{
 	Explain:      "你是英文老師，用正體中文說明學習者答錯的英文題目。",
 	Mnemonic:     "你是英文老師，用正體中文幫學習者記住一個英文單字。",
 	ReadingTutor: "你是英文閱讀老師，用正體中文回答關於選句的問題。",
@@ -65,7 +66,7 @@ func TestEnglishCourseRunsOnTheSharedCore(t *testing.T) {
 
 	boot := httptest.NewRecorder()
 	h.handleBootstrap(boot, httptest.NewRequest(http.MethodGet, "/ui/api/bootstrap", nil))
-	if lang := decodeEnvelope[struct{ Language studyLanguageView }](t, boot).Data.Language; lang.Target != "en" || lang.SpeechVoice != "en-US" || lang.Reading != domain.ReadingIPA {
+	if lang := decodeEnvelope[struct{ Language studyLanguageView }](t, boot).Data.Language; lang.Target != "en" || lang.SpeechVoice != "en-US" || lang.Reading != language.ReadingIPA {
 		t.Fatalf("bootstrap language = %+v, want English with IPA", lang)
 	}
 

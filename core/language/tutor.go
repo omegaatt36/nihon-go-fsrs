@@ -1,4 +1,4 @@
-package domain
+package language
 
 import (
 	"errors"
@@ -7,7 +7,9 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 )
 
-type TutorInstructions struct {
+// Tutor holds the system instructions of each AI feature, in one learner language. Story may be
+// empty; the rest are required.
+type Tutor struct {
 	Explain      string
 	Mnemonic     string
 	ReadingTutor string
@@ -18,7 +20,7 @@ type TutorInstructions struct {
 	Story        string
 }
 
-func (t TutorInstructions) validate() error {
+func (t Tutor) validate() error {
 	var missing []string
 	for _, f := range []struct {
 		name string
@@ -42,17 +44,18 @@ func (t TutorInstructions) validate() error {
 	return nil
 }
 
-func (l StudyLanguage) TutorFor(learner string) TutorInstructions {
+// TutorFor falls back to the default learner language.
+func (l Language) TutorFor(learner string) Tutor {
 	if t, ok := l.Tutor[learner]; ok {
 		return t
 	}
 	if len(l.LearnerLanguages) == 0 {
-		return TutorInstructions{}
+		return Tutor{}
 	}
 	return l.Tutor[l.LearnerLanguages[0]]
 }
 
-func (l StudyLanguage) validateTutor() error {
+func (l Language) validateTutor() error {
 	var errs []error
 	for _, tag := range l.LearnerLanguages {
 		t, ok := l.Tutor[tag]

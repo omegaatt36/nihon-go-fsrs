@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 )
 
 type apiView struct {
@@ -169,11 +169,11 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 type studyLanguageView struct {
 	Target           string
 	LearnerLanguages []string
-	Reading          domain.ReadingAid
+	Reading          language.ReadingAid
 	SpeechVoice      string
-	CourseSample     domain.CourseSample
+	CourseSample     language.CourseSample
 }
 
-func newStudyLanguageView(l domain.StudyLanguage) studyLanguageView {
+func newStudyLanguageView(l language.Language) studyLanguageView {
 	return studyLanguageView{Target: l.Target, LearnerLanguages: l.LearnerLanguages, Reading: l.Reading, SpeechVoice: l.SpeechVoice, CourseSample: l.CourseSample}
 }

@@ -3,11 +3,11 @@ package webapp
 import (
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func (h *Handler) tutor(r *http.Request) domain.TutorInstructions {
+func (h *Handler) tutor(r *http.Request) language.Tutor {
 	return h.language.TutorFor(webpart.RequestLocale(r))
 }
 

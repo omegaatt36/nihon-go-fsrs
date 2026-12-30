@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -239,7 +240,7 @@ func TestAPIBootstrapCarriesStudyLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := body.Data.Language
-	if got.Target != "ja" || got.SpeechVoice != "ja-JP" || got.Reading != domain.ReadingFurigana || strings.Join(got.LearnerLanguages, ",") != "en,zh-TW" {
+	if got.Target != "ja" || got.SpeechVoice != "ja-JP" || got.Reading != language.ReadingFurigana || strings.Join(got.LearnerLanguages, ",") != "en,zh-TW" {
 		t.Errorf("bootstrap language = %+v, want Japanese", got)
 	}
 }
@@ -267,14 +268,14 @@ func TestNewHandlerRejectsUnservableDrills(t *testing.T) {
 func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 	tests := []struct {
 		name string
-		lang domain.StudyLanguage
+		lang language.Language
 	}{
-		{"no target", domain.StudyLanguage{LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
-		{"no speech voice", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA}},
-		{"blank learner language", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{""}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
-		{"no tutor instructions", domain.StudyLanguage{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: domain.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no target", language.Language{LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no speech voice", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA}},
+		{"blank learner language", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{""}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
+		{"no tutor instructions", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
 	}
-	start := func(t *testing.T, lang *domain.StudyLanguage) error {
+	start := func(t *testing.T, lang *language.Language) error {
 		t.Helper()
 		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
