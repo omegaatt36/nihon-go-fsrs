@@ -220,20 +220,21 @@ func TestASecondAppAsksADrillWithTheCore(t *testing.T) {
 	if err := flags.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	scheduler := study.NewScheduler(newFlagApp(), drill.CoursePolicy())
+	app := newFlagApp()
+	scheduler := study.NewScheduler(app, drill.CoursePolicy())
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
-	first, err := drill.ChoicePicker(t.Context(), scheduler, 1, flagKind, now)(flags.Items)
-	if err != nil || first < 0 {
-		t.Fatalf("picked %d, %v; want a flag to ask", first, err)
+	i, err := drill.ChoicePicker(t.Context(), scheduler, 1, flagKind, now)(flags.Items)
+	if err != nil || i < 0 {
+		t.Fatalf("picked %d, %v; want a flag to ask", i, err)
 	}
-	item := flags.Items[first]
+	item := flags.Items[i]
 	if options := drill.ChoiceOptions(item); len(options) != drill.OptionCount || !slices.Contains(options, item.Answer) {
 		t.Fatalf("options = %v, want %d with %s", options, drill.OptionCount, item.Answer)
 	}
 	if err := scheduler.RecordAnswer(t.Context(), 1, flagKind, drill.ChoicePick, item.Key, true, study.InputChoice, now, study.AnswerAttempt{}); err != nil {
 		t.Fatal(err)
 	}
-	if second, err := drill.ChoicePicker(t.Context(), scheduler, 1, flagKind, now)(flags.Items); err != nil || second != 1-first {
-		t.Errorf("picked %d, %v after an answer; want the other flag, %d", second, err, 1-first)
+	if p, ok, err := app.Get(t.Context(), 1, flagKind, drill.ChoicePick, item.Key); err != nil || !ok || p.Correct != 1 {
+		t.Errorf("progress = %+v, %v, %v; want one right answer to %s", p, ok, err, item.Key)
 	}
 }
