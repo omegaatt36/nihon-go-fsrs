@@ -1,11 +1,16 @@
-package reminder
+package remindertext
 
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
+	"maps"
 	"slices"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -55,6 +60,69 @@ var texts = map[string]messages{
 		WeekReached: "本週已經練了 %d 天，週目標達成 🎉",
 		WeekRun:     "本週已經練了 %d 天，連續 %d 週達標 🔥",
 	},
+}
+
+type WeekStreaker interface {
+	WeekStreak(ctx context.Context, userID int64, now time.Time) (study.WeekStreak, error)
+}
+
+type Writer struct {
+	Streak        WeekStreaker
+	Preferences   learner.PreferencesStore
+	DefaultLocale string
+}
+
+func (w Writer) WriteReminder(ctx context.Context, userID int64, due map[study.ItemKind]int, now time.Time) (reminder.Message, bool) {
+	prefs := readPrefs(ctx, w.Preferences, userID)
+	counts := maps.Clone(due)
+	total := 0
+	for kind, n := range due {
+		if kind != domain.ItemShadow && !prefs.reviews(kind) {
+			delete(counts, kind)
+			continue
+		}
+		total += n
+	}
+	drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]
+	if drills == 0 && shadow == 0 {
+		return reminder.Message{}, false
+	}
+	var week study.WeekStreak
+	if w.Streak != nil {
+		var err error
+		if week, err = w.Streak.WeekStreak(ctx, userID, now); err != nil {
+			slog.Warn("reminder week streak read failed; sending without it", "user_id", userID, "error", err)
+			week = study.WeekStreak{}
+		}
+	}
+	text := textFor(prefs.Locale, w.DefaultLocale)
+	return reminder.Message{Text: reminderMessage(text, drills, shadow, week, now), Button: text.OpenButton, Due: total}, true
+}
+
+func reminderMessage(text messages, drills, shadow int, week study.WeekStreak, now time.Time) string {
+	pick := now.YearDay()
+	var line string
+	if drills > 0 {
+		line = fmt.Sprintf(text.Reminder[pick%len(text.Reminder)], drills)
+	} else {
+		line = fmt.Sprintf(text.ShadowReminder[pick%len(text.ShadowReminder)], shadow)
+	}
+	var weekLine string
+	switch days := week.DaysThisWeek; {
+	case days == 0:
+	case days >= study.ActiveDaysPerWeek && week.Weeks >= 2:
+		weekLine = fmt.Sprintf(text.WeekRun, days, week.Weeks)
+	case days >= study.ActiveDaysPerWeek:
+		weekLine = fmt.Sprintf(text.WeekReached, days)
+	case days == study.ActiveDaysPerWeek-1 && study.DaysIntoWeek(now) < 6:
+		weekLine = text.WeekOneMore
+	default:
+		weekLine = fmt.Sprintf(text.WeekSoFar, days)
+	}
+	if weekLine == "" {
+		return line
+	}
+	return line + "\n" + weekLine
 }
 
 func textFor(tag, fallback string) messages {

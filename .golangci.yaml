@@ -45,7 +45,7 @@ linters:
         practice:
           files:
             - "**/internal/service/practice/**"
-            - "**/internal/service/reminder/**"
+            - "**/internal/service/remindertext/**"
             - "!$test"
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz

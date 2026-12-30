@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 )
 
 type AdminReminderStatusSource interface {

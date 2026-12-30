@@ -13,12 +13,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 var (
