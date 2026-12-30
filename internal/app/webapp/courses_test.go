@@ -242,14 +242,7 @@ func TestCourseShowsWhatEachLessonCanDo(t *testing.T) {
 	}
 }
 
-func attachTestAudioManifest(h *Handler, items map[string]domain.AudioManifestItem) {
-	m := &domain.AudioManifest{Items: items}
-	m.Index()
-	h.catalog.AudioManifest = m
-}
-
 func TestCourseViewAudioResolution(t *testing.T) {
-	h, store := newTestHandlerWithStore(t)
 	coursePayload := `{"book":"音檔課本","lessons":[{"lesson":1,"title":"第一課","words":[
 		{"ja":"私","kana":"わたし","zh":"我","pos":"代名詞"},
 		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"},
@@ -261,7 +254,7 @@ func TestCourseViewAudioResolution(t *testing.T) {
 		{"ja":"これは本です。","zh":"這是書。"}
 	]}]}`
 
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, store := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioWordDemoID("学生", "がくせい", nil): {
 			Kind: "word", Text: "学生が", Reading: "がくせいが",
 			File: "words/gakusei-demo.mp3", Rev: "d111",

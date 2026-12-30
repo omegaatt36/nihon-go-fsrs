@@ -58,7 +58,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if courseOwner == 0 {
 		courseOwner = adminID
 	}
-	config.ImportCourses(ctx, store, params.Catalog, courseOwner)
+	config.ImportCourses(ctx, store, setup.Catalog, courseOwner)
 	bot := telegrambot.NewServer(telegrambot.Config{
 		BotToken:      config.BotToken,
 		WebAppURL:     webAppURL,

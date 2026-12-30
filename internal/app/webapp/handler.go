@@ -24,7 +24,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type Handler struct {
@@ -62,7 +61,6 @@ type Handler struct {
 	accessTokens         *accesstoken.Service
 	mcp                  http.Handler
 	oauth                *oauthServer
-	catalog              *domain.Catalog
 	textbook             webpart.Textbook
 	contents             webpart.Contents
 	speech               webpart.Speech
@@ -132,11 +130,10 @@ type Params struct {
 	LessonChecks         learner.LessonCheckStore
 	Mistakes             learner.MistakeStore
 	Milestones           learner.MilestoneStore
-	Language             *language.Language
+	Language             language.Language
 	LanguageParts        func(webpart.Host) webpart.Parts
 	Drills               []study.ItemKind
 	ChoiceDrills         []drill.ChoiceDrill
-	Catalog              *domain.Catalog
 	DataPackFiles        []string
 	DataPackAttribution  string
 	AudioPackFiles       []string
@@ -177,16 +174,8 @@ func newHandler(p Params) (*Handler, error) {
 			return nil, fmt.Errorf("join requests cannot be combined with LOCAL_USER_ID, which signs every visitor in")
 		}
 	}
-	language := domain.Japanese
-	if p.Language != nil {
-		language = *p.Language
-	}
-	if err := language.Validate(); err != nil {
+	if err := p.Language.Validate(); err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
-	}
-	cat := p.Catalog
-	if cat == nil {
-		cat = domain.DefaultCatalog()
 	}
 
 	h := &Handler{
@@ -221,8 +210,7 @@ func newHandler(p Params) (*Handler, error) {
 		mistakes:             p.Mistakes,
 		milestones:           p.Milestones,
 		accessTokens:         p.AccessTokens,
-		catalog:              cat,
-		language:             language,
+		language:             p.Language,
 		packFiles:            p.DataPackFiles,
 		packAttribution:      p.DataPackAttribution,
 		audioPackFiles:       p.AudioPackFiles,

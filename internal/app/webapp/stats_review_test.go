@@ -30,7 +30,20 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 	return newTestHandlerTeaching(t, nil)
 }
 
-func newTestHandlerTeaching(t *testing.T, language *language.Language, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
+func newTestHandlerTeaching(t *testing.T, taught *language.Language, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
+	t.Helper()
+	return newTestHandlerOver(t, testutil.Catalog(), taught, drills...)
+}
+
+func newTestHandlerWithAudio(t *testing.T, items map[string]domain.AudioManifestItem) (*Handler, *sqlite.Store) {
+	t.Helper()
+	cat := testutil.Catalog()
+	cat.AudioManifest = &domain.AudioManifest{Items: items}
+	cat.AudioManifest.Index()
+	return newTestHandlerOver(t, cat, nil)
+}
+
+func newTestHandlerOver(t *testing.T, cat *domain.Catalog, taught *language.Language, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {
@@ -38,7 +51,6 @@ func newTestHandlerTeaching(t *testing.T, language *language.Language, drills ..
 	}
 	t.Cleanup(func() { store.Close() })
 
-	cat := testutil.Catalog()
 	scheduler := practice.NewScheduler(store, jpquiz.Policy())
 	params := Params{
 		Scheduler:       scheduler,
@@ -47,15 +59,15 @@ func newTestHandlerTeaching(t *testing.T, language *language.Language, drills ..
 		CardSuggestions: store,
 		LessonChecks:    store,
 		Milestones:      store,
-		Language:        language,
 		Drills:          drills,
-		Catalog:         cat,
 		Allowlist:       NewAllowlist(""),
 		DevMode:         true,
 		Sessions:        NewSessionStore(newMemorySessionRepo()),
 	}
-	if language == nil {
-		params = japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: onyomi.NewGuesses(store)}, params)
+	if taught != nil {
+		params.Language = *taught
+	} else {
+		params = japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.BuildQuizzes(cat), OwnTexts: store, OnyomiGuesses: onyomi.NewGuesses(store)}, params)
 	}
 	h, err := newHandler(params)
 	if err != nil {

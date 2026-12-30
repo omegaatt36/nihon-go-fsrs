@@ -16,6 +16,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -31,12 +32,11 @@ const rolePlayModelReply = `{"reply":"いらっしゃいませ。ごちゅうも
 func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (*Handler, *fakeGemini, *fakeAIUsage) {
 	t.Helper()
 	usage := newFakeAIUsage()
-	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
-		Catalog:   testutil.Catalog(),
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: testutil.Catalog(), Quizzes: jpquiz.Quizzes{}}, Params{
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

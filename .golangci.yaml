@@ -38,6 +38,8 @@ linters:
             - "**/internal/app/webapp/**"
             - "!$test"
           deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/domain
+              desc: what every language shares with the web app knows no Japanese
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese
               desc: the web app reaches a language only through webpart
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz

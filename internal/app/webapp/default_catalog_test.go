@@ -9,6 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
@@ -42,12 +43,11 @@ func TestDefaultCatalogDegradesGracefully(t *testing.T) {
 	}
 
 	emptyCat := domain.NewCatalog(nil, nil, nil, nil, nil)
-	emptyHandler, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
-		Catalog:   emptyCat,
+	emptyHandler, err := newHandler(japaneseParams(japanese.Options{Catalog: emptyCat, Quizzes: jpquiz.Quizzes{}}, Params{
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("empty newHandler: %v", err)
 	}
@@ -71,14 +71,13 @@ func newDefaultCatalogHandler(t *testing.T) (*Handler, jpquiz.Quizzes) {
 
 	cat := domain.DefaultCatalog()
 	quizzes := jpquiz.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(quizzes, Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: quizzes}, Params{
 		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Courses:   store,
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

@@ -46,13 +46,12 @@ func TestExamPlanCountsKnownMarksAndRejectsEmptyLevel(t *testing.T) {
 	t.Cleanup(func() { emptyStore.Close() })
 	cat := domain.DefaultCatalog()
 	quizzes := jpquiz.BuildQuizzes(cat)
-	emptyH, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
+	emptyH, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}}, Params{
 		Scheduler: practice.NewScheduler(emptyStore, jpquiz.Policy()),
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

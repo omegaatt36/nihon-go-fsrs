@@ -52,8 +52,7 @@ func TestClozeAnswerAudioAndExplainStripsAudioFields(t *testing.T) {
 	}
 	withClip, withoutClip := cs[0], cs[1]
 
-	h := newTestHandler(t)
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID(withClip.Full()): {
 			Kind: "example", Text: withClip.Full(),
 			File: "examples/cloze.mp3", Rev: "z001",

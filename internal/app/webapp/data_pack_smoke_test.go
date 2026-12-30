@@ -77,7 +77,7 @@ func TestOpenDataPackSmoke(t *testing.T) {
 	t.Cleanup(sessions.Close)
 
 	quizzes := jpquiz.BuildQuizzes(cat)
-	handler, err := newHandler(japaneseParams(japanese.Options{Quizzes: quizzes, ReadingSources: loaded.ReadingSources}, Params{
+	handler, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: quizzes, ReadingSources: loaded.ReadingSources}, Params{
 		Scheduler:           practice.NewScheduler(store, jpquiz.Policy()),
 		SessionRepo:         store,
 		Sessions:            sessions,
@@ -85,7 +85,6 @@ func TestOpenDataPackSmoke(t *testing.T) {
 		LocalUserID:         1,
 		LearnerPreferences:  store,
 		Courses:             store,
-		Catalog:             cat,
 		DataPackFiles:       loaded.Files,
 		DataPackAttribution: loaded.Attribution,
 	}))

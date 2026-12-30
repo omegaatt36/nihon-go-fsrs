@@ -82,8 +82,7 @@ func TestCounterDueQueueAndHomeCard(t *testing.T) {
 }
 
 func TestCounterAnswerAudio(t *testing.T) {
-	h := newTestHandler(t)
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioCounterID("6本"): {
 			Kind: "counter", Text: "6本", Reading: "ろっぽん",
 			File: "counters/6hon.mp3", Rev: "c666",

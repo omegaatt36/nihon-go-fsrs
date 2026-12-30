@@ -90,17 +90,16 @@ func TestOrderDueQueueAndHomeCard(t *testing.T) {
 }
 
 func TestOrderAnswerAudio(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	importSampleCourse(t, h)
 	const withClip = "私は昨日たまごとお肉を食べませんでした。"
 	const withoutClip = "私は友達に写真をもらいました。"
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID(withClip): {
 			Kind: "example", Text: withClip,
 			File: "examples/order1.mp3", Rev: "o001",
 			TextSHA256: domain.SHA256Hex(withClip),
 		},
 	})
+	importSampleCourse(t, h)
 
 	tests := []struct {
 		name      string

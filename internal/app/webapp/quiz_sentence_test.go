@@ -125,15 +125,14 @@ func TestSentenceHomeCardNeedsFourSentences(t *testing.T) {
 }
 
 func TestSentenceAnswerAudio(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	importSentenceCourse(t, h)
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID("私は学生です。"): {
 			Kind: "example", Text: "私は学生です。",
 			File: "examples/sent1.mp3", Rev: "s001",
 			TextSHA256: domain.SHA256Hex("私は学生です。"),
 		},
 	})
+	importSentenceCourse(t, h)
 
 	tests := []struct {
 		name      string

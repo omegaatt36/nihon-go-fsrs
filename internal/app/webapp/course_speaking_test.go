@@ -14,20 +14,19 @@ import (
 )
 
 func TestShadowingFollowsTheTextbook(t *testing.T) {
-	h, store := newTestHandlerWithStore(t)
-	prefs := &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
-	h.preferences = prefs
 	payload := `{"book":"Primer","lessons":[{"lesson":1,"title":"Hello","words":[
 		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}],"examples":[
 		{"ja":"私は学生です。","zh":"我是學生。"},
 		{"ja":"これは本です。","zh":"這是書。"}]}]}`
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, store := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID("私は学生です。"): {
 			Kind: "example", Text: "私は学生です。", Reading: "わたしはがくせいです。",
 			File: "examples/watashi.mp3", Rev: "e111",
 			TextSHA256: domain.SHA256Hex("私は学生です。"),
 		},
 	})
+	prefs := &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
+	h.preferences = prefs
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
 
 	day := getHome(t, h).Day
@@ -69,18 +68,17 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 }
 
 func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	payload := `{"book":"Primer","lessons":[{"lesson":1,"title":"Hello","words":[
 		{"ja":"学生","kana":"がくせい","zh":"學生","pos":"名詞"}],"examples":[
 		{"ja":"私は学生です。","zh":"我是學生。"}]}]}`
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID("私は学生です。"): {
 			Kind: "example", Text: "私は学生です。", Reading: "わたしはがくせいです。",
 			File: "examples/watashi.mp3", Rev: "e111",
 			TextSHA256: domain.SHA256Hex("私は学生です。"),
 		},
 	})
+	h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
 	ctx := t.Context()
 	n5, err := reading.New().Load(ctx, "n5")

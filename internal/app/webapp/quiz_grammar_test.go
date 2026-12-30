@@ -149,8 +149,7 @@ func TestGrammarHomeCardNeedsAKnownTextbook(t *testing.T) {
 }
 
 func TestGrammarAudioOnCourseNotesAndQuizResults(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID("私は学生です。"): {
 			Kind: "example", Text: "私は学生です。",
 			File: "examples/watashi.mp3", Rev: "ex01",
