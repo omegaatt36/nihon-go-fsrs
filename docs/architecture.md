@@ -46,8 +46,9 @@ internal/service/ai           ── calls to Gemini, within the busy check, hou
 core/ratelimit                ── fixed-window request counter
       │
       ▼
-internal/domain ── drill rules, catalogs, progress, repository interfaces
+internal/domain ── drill rules, catalogs and study languages
            ├──► core/learning ── FSRS card transitions and recall probability
+           ├──► core/learner  ── corrections, lesson checks, milestones and other records, with their store interfaces
            └──► core/course   ── course files, lessons, series and the course store interface
       ▲
       │ implements
@@ -88,9 +89,10 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `core/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. The app says which scopes exist. Trusting a client's metadata document is the webapp's job |
 | `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
 | `core/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
-| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, corrections, FSRS cards and the store interfaces |
+| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, study languages, Live conversations and AI features |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
+| `core/learner` | Records about a learner besides cards, with a store interface for each: corrections and suggestions, mistakes, lesson checks, milestones, own texts, memory aids, preferences and reminder times |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |
 | `core/course` | Reads and checks course files (JSON, CSV, TSV), textbook grammar rule files (`GrammarBookFile`, `GrammarCatalog`), and models lessons, book series, the lesson reached and what a learner can do with a lesson. Knows no language: the app passes the language's checks, word matching and progress keys. Standard library only |
 | `jpcourse` | Japanese-specific course validation rules (verb/adjective form names, pure-kana check), vocabulary matching and word-order chunking (`OrderChunks`, `InspectOrderChunks`) with the word list the app cuts by (`OrderVocabulary`), usable by external course tools without importing `internal/` |
