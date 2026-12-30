@@ -68,7 +68,7 @@ The pages for contributors are only here, in English.
 Tests hold parts of these pages to the code, in both languages. `go test ./cmd/...`
 checks that [Configuration](configuration.md) lists every flag with its
 environment variables, aliases and default, and that the setup examples set only
-what the server reads. `go test ./internal/service/courseimport` imports every
+what the server reads. `go test ./jpcourse` imports every
 JSON and CSV example in [Textbook courses](courses.md). `task site` checks that
 the headings of [Troubleshooting](troubleshooting.md) still quote the interface
 and the log, and that [Your first day](first-day.md) names buttons the app has. When you change behaviour that a page describes,
