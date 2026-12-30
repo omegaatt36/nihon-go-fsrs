@@ -196,7 +196,9 @@ These checks pass today:
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
 
-Nothing a second app needs is left in `internal/`. Publishing `core/` now would
+Nothing a second app needs is left in `internal/`. [Make your own app](own-app.md)
+shows how, and `examples/spanish` is such an app in a module of its own, which CI
+builds and tests. Publishing `core/` now would
 give it FSRS cards, the storage contracts and a SQLite store for them, the
 scheduler with its daily limits and answer receipts, the study log for AI
 tutors, course files and their import, the drills over them, study languages,
@@ -204,8 +206,6 @@ role-play scenes, progress reports, learner records, AI requests with their
 limits, daily reminders, access for learners and AI assistants, and the web app
 with its interface. What is left before that:
 
-- A guide to making your own app, with a sample app outside this module that
-  is built in CI.
 - The flags and wiring of a server are still in `cmd/internal/hosting`, so a
   second app writes its own.
 - The interface has its own pages and names for the Japanese drill kinds, so an

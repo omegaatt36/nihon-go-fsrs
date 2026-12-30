@@ -1,0 +1,18 @@
+{
+  "book": "First words",
+  "lesson": 1,
+  "title": "At the table",
+  "words": [
+    { "ja": "la mesa", "kana": "la ˈmesa", "zh": "table", "pos": "noun" },
+    { "ja": "la silla", "kana": "la ˈsiʝa", "zh": "chair", "pos": "noun" },
+    { "ja": "el pan", "kana": "el ˈpan", "zh": "bread", "pos": "noun" },
+    { "ja": "el agua", "kana": "el ˈaɣwa", "zh": "water", "pos": "noun" },
+    { "ja": "la cuchara", "kana": "la kuˈtʃaɾa", "zh": "spoon", "pos": "noun" }
+  ],
+  "examples": [
+    { "ja": "El pan está en la mesa.", "zh": "The bread is on the table." },
+    { "ja": "Quiero agua, por favor.", "zh": "I would like water, please." },
+    { "ja": "La silla es nueva.", "zh": "The chair is new." },
+    { "ja": "No tengo cuchara.", "zh": "I do not have a spoon." }
+  ]
+}

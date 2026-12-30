@@ -11,7 +11,7 @@ export const groups = {
   start: ['getting-started', 'first-day', 'troubleshooting'],
   learn: ['features', 'daily-plan', 'drills', 'reading', 'progress', 'ai', 'agents', 'rules'],
   server: ['self-hosting', 'configuration', 'security', 'privacy'],
-  content: ['courses', 'data-pack'],
+  content: ['courses', 'data-pack', 'own-app'],
 };
 export const pages = Object.values(groups).flat();
 

@@ -1,0 +1,186 @@
+# Make your own app
+
+You can use the web app, the scheduler and the storage of this project for
+another language. This page builds a small Spanish app for English speakers.
+The finished app is in [`examples/spanish`](../examples/spanish): two Go files
+and one lesson. A test signs in to it and answers a question in each drill, and
+checks that the code on this page is the code of the app.
+
+What your app gets:
+
+- The pages: home, daily plan, courses, review, mistakes notebook, statistics
+  and settings, on a phone or a computer.
+- The FSRS schedule, kept in a SQLite file.
+- Two drills that work for any language, over the words and the sentences of a
+  course file, and drills you write as a list.
+
+Before you start:
+
+- You need the Go version in this project's [`go.mod`](../go.mod) or a newer one.
+- The packages under `core/` have no version promise yet, so an update can ask
+  you to change your code. `go.mod` keeps the version you started with until you
+  update it yourself.
+- The interface itself is in English and Traditional Chinese.
+- The code is under the [MIT licence](../LICENSE). Keep its notice when you pass your
+  app on.
+
+## Start a module
+
+```sh
+mkdir spanish && cd spanish
+go mod init example.com/spanish
+go get github.com/omegaatt36/nihon-go-fsrs@main
+```
+
+The code below goes into two files. `spanish.go` says what the app teaches, and
+`main.go` starts the server. Copy both from
+[`examples/spanish`](../examples/spanish) and change them as you read. Run
+`go mod tidy` when they are in place.
+
+## Describe the language
+
+```go
+var spanish = language.Language{
+	Target:           "es",
+	Name:             "Spanish",
+	LearnerLanguages: []string{"en"},
+	Reading:          language.ReadingIPA,
+	SpeechVoice:      "es-ES",
+	CourseSample: language.CourseSample{
+		I:              language.SampleWord{Text: "yo", Reading: "ʝo"},
+		Student:        language.SampleWord{Text: "estudiante", Reading: "estuˈðjante"},
+		Book:           language.SampleWord{Text: "libro", Reading: "ˈliβɾo"},
+		Water:          language.SampleWord{Text: "agua", Reading: "ˈaɣwa"},
+		IAmAStudent:    "Soy estudiante.",
+		AreYouAStudent: "¿Eres estudiante?",
+		YesIAm:         "Sí, soy estudiante.",
+	},
+	Tutor: map[string]language.Tutor{"en": tutor},
+}
+```
+
+- `Target`, `LearnerLanguages` and `SpeechVoice` are language tags such as `es`
+  or `es-ES`. Words without a recording are read by the browser's voice for
+  `SpeechVoice`, if the device has one.
+- `Reading` is how a word's pronunciation is written: `ReadingIPA`, or
+  `ReadingFurigana` for Japanese.
+- `CourseSample` fills in the example on the page where a learner imports a
+  course.
+- `Tutor` holds the instructions for the AI features, for each learner language.
+  They are required, even while your app has no AI: the server does not start when
+  one is missing, and says which. A sentence each is enough to begin with.
+
+## Write a drill as a list
+
+```go
+var questionWords = drill.ChoiceDrill{
+	Kind:    "question_word",
+	Title:   "Question words",
+	TitleEN: "Question words",
+	Hint:    "Choose the Spanish question word.",
+	HintEN:  "Choose the Spanish question word.",
+	Badge:   "?",
+```
+
+`Title` and `Hint` are shown in the Chinese interface, `TitleEN` and `HintEN` in
+the English one. `Badge` is the character on the drill's tile. Then come the
+questions:
+
+```go
+		{Key: "who", Prompt: "who", Answer: "quién", Reading: "ˈkjen", Wrong: []string{"qué", "cuándo", "dónde"}},
+```
+
+Each needs three wrong answers or more. The first time, the learner sees the
+answer before the question. [Bring a drill](upstream.md#bring-a-drill) has the
+other settings, such as listening and typing.
+
+These names are taken by the drills of this project: `kana`, `vocab`, `verb`,
+`adjective`, `particle`, `cloze`, `grammar`, `order`, `counter`, `kanji`,
+`onyomi`, `sentence`, `lesson_word`, `shadow`, `due`, `checkpoint` and
+`mistakes`.
+
+## Start the server
+
+```go
+	web, err := webapp.NewServer(listen, webapp.Params{
+		AppName:     "Spanish",
+		Language:    spanish,
+		Scheduler:   practice.NewScheduler(store, drill.CoursePolicy()),
+		SessionRepo: store,
+		Allowlist:   webapp.NewAllowlist(fmt.Sprint(learnerID)),
+		LocalUserID: learnerID,
+
+		Drills:       []study.ItemKind{drill.KindLessonWord, drill.KindSentence},
+		ChoiceDrills: []drill.ChoiceDrill{questionWords},
+```
+
+- `store` is the SQLite file that `sqlite.Open` returns. The rest of the fields
+  in `main.go` give the same store to one feature each, such as courses or
+  corrections. Leave a field out and its feature is off.
+- `LocalUserID` signs in every visitor as you, without a password. Use it only
+  while the app listens on `127.0.0.1`, as this one does.
+
+Run it and open <http://127.0.0.1:7010/ui/>:
+
+```sh
+go run .
+```
+
+## Add a lesson
+
+A lesson is a JSON file like this one. Import it on the page **My Textbooks**, or
+put it in a folder and start the app with `go run . -courses <folder>`.
+
+```json
+{
+  "book": "First words",
+  "lesson": 1,
+  "title": "At the table",
+  "words": [
+    { "ja": "la mesa", "kana": "la ˈmesa", "zh": "table", "pos": "noun" },
+    { "ja": "la silla", "kana": "la ˈsiʝa", "zh": "chair", "pos": "noun" },
+    { "ja": "el pan", "kana": "el ˈpan", "zh": "bread", "pos": "noun" },
+    { "ja": "el agua", "kana": "el ˈaɣwa", "zh": "water", "pos": "noun" },
+    { "ja": "la cuchara", "kana": "la kuˈtʃaɾa", "zh": "spoon", "pos": "noun" }
+  ],
+  "examples": [
+    { "ja": "El pan está en la mesa.", "zh": "The bread is on the table." },
+    { "ja": "Quiero agua, por favor.", "zh": "I would like water, please." },
+    { "ja": "La silla es nueva.", "zh": "The chair is new." },
+    { "ja": "No tengo cuchara.", "zh": "I do not have a spoon." }
+  ]
+}
+```
+
+The names of the fields come from the Japanese app, and stay the same for every
+language: `ja` is the text to learn, `kana` its pronunciation and `zh` its
+meaning. [Textbook courses](courses.md) describes the whole format, and CSV too.
+A drill needs at least four words to ask. The rules about readings on that page
+are for Japanese only.
+
+Use only words and sentences you wrote or may share, above all if your app or
+its repository is public.
+
+## What to keep the same
+
+A learner's progress is stored under a drill's `Kind` and each question's `Key`, and
+for a course under the word or the sentence itself. Once someone has answered,
+changing one of these starts that card again. You can change titles, hints,
+readings and wrong answers at any time.
+
+Back up the database file before you update. A newer version upgrades it, and an
+older one may not open it afterwards.
+
+## Going further
+
+- **AI features.** Create a client with `ai.New` and pass it as `Params.AI`. Each
+  learner has daily limits, which you set there.
+- **Drills and pages of your own.** `Params.LanguageParts` returns drills with
+  their own questions, more pages, a dictionary, recordings and rules for spoken
+  answers. The package `core/webpart` describes each part, and
+  `internal/app/japanese` is the largest example. A new kind of view also needs a
+  change to the interface in `frontend/`.
+- **More learners, on a server.** Replace `LocalUserID` with sign-in codes
+  (`core/otp`) or an outside account such as Google (`webapp.NewExternalSignIn`),
+  and put the app behind HTTPS. [`cmd/english-web`](../cmd/english-web) does this,
+  with flags you can copy. [Security](security.md) says what is left to you.

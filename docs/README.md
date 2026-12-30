@@ -46,6 +46,8 @@ The pages for contributors are only here, in English.
   [JSON Schema](schema/course.schema.json).
 - [Data Packs](data-pack.md): pack files, building a pack from open data or
   your own decks, and audio.
+- [Make your own app](own-app.md): build an app for another language on the same
+  scheduler, storage and pages, with a small Spanish one as the example.
 
 ## Contributing
 
@@ -69,7 +71,8 @@ Tests hold parts of these pages to the code, in both languages. `go test ./cmd/.
 checks that [Configuration](configuration.md) lists every flag with its
 environment variables, aliases and default, and that the setup examples set only
 what the server reads. `go test ./jpcourse` imports every
-JSON and CSV example in [Textbook courses](courses.md). `task site` checks that
+JSON and CSV example in [Textbook courses](courses.md). `task example` checks that
+[Make your own app](own-app.md) quotes the code of `examples/spanish`. `task site` checks that
 the headings of [Troubleshooting](troubleshooting.md) still quote the interface
 and the log, and that [Your first day](first-day.md) names buttons the app has. When you change behaviour that a page describes,
 update the page in the same pull request, and its Chinese version as
