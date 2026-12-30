@@ -11,7 +11,7 @@ Traditional Chinese (`zh-TW`).
 | Telegram bot messages | `internal/app/bot/text.go` |
 | User documentation | `docs/*.md`, `docs/zh-TW/*.md` |
 | Website | `site/locales/en.json`, `zh-TW.json` |
-| Server error messages | Go handlers in `internal/app/webapp` |
+| Server error messages | Go handlers in `core/webapp` |
 | Built-in word meanings (`Simple` in Chinese, `SimpleEN` in English) | `internal/domain/starter_words.go`, `passage_words.go` |
 
 All of them are translated in pull requests.

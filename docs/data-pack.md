@@ -172,7 +172,7 @@ pack you built (the path must be absolute):
 
 ```sh
 NIHONGO_SMOKE_DATA_DIR="$PWD/tmp/open-pack" \
-  go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+  go test ./core/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
 ```
 
 `NIHONGO_SMOKE_MIN_WORDS`, `_KANJI`, `_PARTICLES`, `_CLOZE` and `_GRAMMAR`
