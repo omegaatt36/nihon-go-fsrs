@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
 const LiveReview domain.AIFeature = "live_review"

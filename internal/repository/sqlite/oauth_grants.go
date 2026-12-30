@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 )
 
 const oauthGrantColumns = `id, user_id, client_id, client_name, scope, resource, created_at, expires_at, last_used_at`
 
-func (s *Store) PutOAuthGrant(ctx context.Context, g domain.OAuthGrant, refreshHash string) error {
+func (s *Store) PutOAuthGrant(ctx context.Context, g oauth.Grant, refreshHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO oauth_grants(id, refresh_hash, user_id, client_id, client_name, scope, resource, created_at, expires_at, last_used_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
 		g.ID, refreshHash, g.UserID, g.ClientID, g.ClientName, g.Scope, g.Resource, formatTime(g.CreatedAt), formatTime(g.ExpiresAt), formatTime(g.LastUsedAt))
@@ -22,14 +22,14 @@ func (s *Store) PutOAuthGrant(ctx context.Context, g domain.OAuthGrant, refreshH
 	return nil
 }
 
-func (s *Store) OAuthGrantByRefresh(ctx context.Context, refreshHash string) (domain.OAuthGrant, bool, error) {
+func (s *Store) OAuthGrantByRefresh(ctx context.Context, refreshHash string) (oauth.Grant, bool, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT `+oauthGrantColumns+` FROM oauth_grants WHERE refresh_hash=?`, refreshHash)
 	g, err := scanOAuthGrant(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.OAuthGrant{}, false, nil
+		return oauth.Grant{}, false, nil
 	}
 	if err != nil {
-		return domain.OAuthGrant{}, false, fmt.Errorf("sqlite: oauth grant by refresh: %w", err)
+		return oauth.Grant{}, false, fmt.Errorf("sqlite: oauth grant by refresh: %w", err)
 	}
 	return g, true, nil
 }
@@ -48,13 +48,13 @@ func (s *Store) RotateOAuthGrant(ctx context.Context, id, oldHash, newHash strin
 	return n > 0, nil
 }
 
-func (s *Store) OAuthGrants(ctx context.Context, userID int64) ([]domain.OAuthGrant, error) {
+func (s *Store) OAuthGrants(ctx context.Context, userID int64) ([]oauth.Grant, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+oauthGrantColumns+` FROM oauth_grants WHERE user_id=? ORDER BY created_at DESC, id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list oauth grants: %w", err)
 	}
 	defer rows.Close()
-	var grants []domain.OAuthGrant
+	var grants []oauth.Grant
 	for rows.Next() {
 		g, err := scanOAuthGrant(rows)
 		if err != nil {
@@ -94,23 +94,23 @@ func (s *Store) PurgeOAuthGrants(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-func scanOAuthGrant(row rowScanner) (domain.OAuthGrant, error) {
+func scanOAuthGrant(row rowScanner) (oauth.Grant, error) {
 	var (
-		g                         domain.OAuthGrant
+		g                         oauth.Grant
 		created, expires, lastUse string
 	)
 	if err := row.Scan(&g.ID, &g.UserID, &g.ClientID, &g.ClientName, &g.Scope, &g.Resource, &created, &expires, &lastUse); err != nil {
-		return domain.OAuthGrant{}, err
+		return oauth.Grant{}, err
 	}
 	var err error
 	if g.CreatedAt, err = parseTime(created); err != nil {
-		return domain.OAuthGrant{}, fmt.Errorf("parse created_at: %w", err)
+		return oauth.Grant{}, fmt.Errorf("parse created_at: %w", err)
 	}
 	if g.ExpiresAt, err = parseTime(expires); err != nil {
-		return domain.OAuthGrant{}, fmt.Errorf("parse expires_at: %w", err)
+		return oauth.Grant{}, fmt.Errorf("parse expires_at: %w", err)
 	}
 	if g.LastUsedAt, err = parseTime(lastUse); err != nil {
-		return domain.OAuthGrant{}, fmt.Errorf("parse last_used_at: %w", err)
+		return oauth.Grant{}, fmt.Errorf("parse last_used_at: %w", err)
 	}
 	return g, nil
 }

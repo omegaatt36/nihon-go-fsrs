@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
@@ -94,10 +96,10 @@ func TestSuspensionDeletesCredentials(t *testing.T) {
 		if err := s.PutCode(t.Context(), id, userID, now.Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.PutAccessToken(t.Context(), domain.AccessToken{ID: id, UserID: userID, CreatedAt: now}, id); err != nil {
+		if err := s.PutAccessToken(t.Context(), accesstoken.Token{ID: id, UserID: userID, CreatedAt: now}, id); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.PutOAuthGrant(t.Context(), domain.OAuthGrant{ID: id, UserID: userID, CreatedAt: now, ExpiresAt: now, LastUsedAt: now}, id); err != nil {
+		if err := s.PutOAuthGrant(t.Context(), oauth.Grant{ID: id, UserID: userID, CreatedAt: now, ExpiresAt: now, LastUsedAt: now}, id); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
 func newAgentsTestHandler(t *testing.T) (*Handler, *accesstoken.Service) {

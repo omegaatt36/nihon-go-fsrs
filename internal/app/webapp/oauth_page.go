@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
 // why: consent pages are plain server-rendered HTML that must work pre-sign-in in an AI app's window and must never be framed, unlike the Mini App

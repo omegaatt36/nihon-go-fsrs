@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -123,7 +123,7 @@ func (c *Config) agentAccess(store *sqlite.Store) (*accesstoken.Service, *oauth.
 	if err != nil {
 		return nil, nil, fmt.Errorf("check PUBLIC_URL: %w", err)
 	}
-	grants, err := oauth.New(store, tokens, resource)
+	grants, err := oauth.New(store, tokens, resource, webapp.AgentScopes)
 	if err != nil {
 		return nil, nil, fmt.Errorf("set up oauth: %w", err)
 	}

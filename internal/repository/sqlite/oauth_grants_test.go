@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -19,7 +21,7 @@ func TestOAuthGrantLifecycle(t *testing.T) {
 
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	client := "https://client.example/meta.json"
-	grant := domain.OAuthGrant{
+	grant := oauth.Grant{
 		ID: "g1", UserID: 42, ClientID: client, ClientName: "Example", Scope: domain.ScopeProgressRead,
 		Resource: "https://app.example/mcp", CreatedAt: now, ExpiresAt: now.Add(time.Hour), LastUsedAt: now,
 	}
@@ -46,7 +48,7 @@ func TestOAuthGrantLifecycle(t *testing.T) {
 		t.Errorf("OAuthGrantByRefresh(new) = %+v, %v, %v; want extended grant", got, ok, err)
 	}
 
-	if err := s.PutOAuthGrant(ctx, domain.OAuthGrant{ID: "g2", UserID: 42, ClientID: client, ClientName: "Example", Scope: "x", Resource: "r", CreatedAt: now, ExpiresAt: now, LastUsedAt: now}, "s1"); err != nil {
+	if err := s.PutOAuthGrant(ctx, oauth.Grant{ID: "g2", UserID: 42, ClientID: client, ClientName: "Example", Scope: "x", Resource: "r", CreatedAt: now, ExpiresAt: now, LastUsedAt: now}, "s1"); err != nil {
 		t.Fatalf("PutOAuthGrant: %v", err)
 	}
 	if err := s.PurgeOAuthGrants(ctx, now); err != nil {
@@ -74,10 +76,10 @@ func TestDeleteAccessTokensForClient(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	personal := domain.AccessToken{ID: "p", UserID: 42, Name: "laptop", Scope: domain.ScopeProgressRead, CreatedAt: now}
-	app := domain.AccessToken{ID: "c", UserID: 42, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
-	other := domain.AccessToken{ID: "o", UserID: 7, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
-	for hash, tok := range map[string]domain.AccessToken{"hp": personal, "hc": app, "ho": other} {
+	personal := accesstoken.Token{ID: "p", UserID: 42, Name: "laptop", Scope: domain.ScopeProgressRead, CreatedAt: now}
+	app := accesstoken.Token{ID: "c", UserID: 42, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
+	other := accesstoken.Token{ID: "o", UserID: 7, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
+	for hash, tok := range map[string]accesstoken.Token{"hp": personal, "hc": app, "ho": other} {
 		if err := s.PutAccessToken(ctx, tok, hash); err != nil {
 			t.Fatalf("PutAccessToken: %v", err)
 		}

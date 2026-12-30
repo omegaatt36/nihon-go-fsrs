@@ -1,3 +1,4 @@
+// Package ratelimit counts requests per key in fixed windows, in memory.
 package ratelimit
 
 import (
@@ -5,6 +6,7 @@ import (
 	"time"
 )
 
+// Limiter is safe for concurrent use.
 type Limiter struct {
 	mu         sync.Mutex
 	limit      int
@@ -19,10 +21,13 @@ type windowCount struct {
 	n     int
 }
 
+// New allows limit requests per key in each window. With maxKeys live keys it refuses new
+// ones, so strangers cannot fill the memory.
 func New(limit int, window time.Duration, maxKeys int) *Limiter {
 	return &Limiter{limit: limit, window: window, maxKeys: maxKeys, hits: make(map[string]windowCount)}
 }
 
+// Allow counts the request, and reports false once the key is over its limit.
 func (l *Limiter) Allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

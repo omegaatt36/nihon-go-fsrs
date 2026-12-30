@@ -13,12 +13,13 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
+	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
 const (
@@ -138,9 +139,18 @@ func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Req
 
 func (o *oauthServer) scopes() []string {
 	if o.suggest {
-		return oauth.Scopes
+		return o.service.Scopes().All()
 	}
-	return []string{domain.ScopeProgressRead}
+	return o.service.Scopes().Always
+}
+
+var AgentScopes = oauth.Scopes{Always: []string{domain.ScopeProgressRead}, OnRequest: []string{domain.ScopeCardsSuggest}}
+
+func narrowScope(scope string, allowSuggest bool) string {
+	if allowSuggest {
+		return scope
+	}
+	return strings.Join(slices.DeleteFunc(strings.Fields(scope), func(f string) bool { return f == domain.ScopeCardsSuggest }), " ")
 }
 
 func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Request) {
@@ -207,10 +217,10 @@ func (o *oauthServer) parseAuthorize(ctx context.Context, q url.Values, now time
 	case req.challenge == "" || q.Get("code_challenge_method") != "S256":
 		return req, &authorizeError{redirect: true, code: "invalid_request", description: "PKCE with S256 is required"}
 	}
-	if req.scope, err = oauth.CheckScope(q.Get("scope")); err != nil {
+	if req.scope, err = o.service.Scopes().Grant(q.Get("scope")); err != nil {
 		return req, &authorizeError{redirect: true, code: "invalid_scope", description: "only " + strings.Join(o.scopes(), " and ") + " are offered"}
 	}
-	req.scope = oauth.NarrowScope(req.scope, o.suggest)
+	req.scope = narrowScope(req.scope, o.suggest)
 	if err := o.service.CheckResource(req.resource); err != nil {
 		return req, &authorizeError{redirect: true, code: "invalid_target", description: "unknown resource"}
 	}
@@ -291,7 +301,7 @@ func (h *Handler) handleOAuthDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	code, err := o.service.Authorize(oauth.AuthorizeRequest{
 		UserID: userID, ClientID: req.client.ID, ClientName: req.client.Name, RedirectURI: req.redirectURI,
-		CodeChallenge: req.challenge, Scope: oauth.NarrowScope(req.scope, r.PostForm.Get("suggest_cards") == "1"), Resource: req.resource,
+		CodeChallenge: req.challenge, Scope: narrowScope(req.scope, r.PostForm.Get("suggest_cards") == "1"), Resource: req.resource,
 	}, time.Now())
 	switch {
 	case err == nil:
