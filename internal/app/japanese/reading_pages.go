@@ -9,14 +9,14 @@ import (
 )
 
 type readingPages struct {
-	webpart.Host
+	host
 	reader   *reading.Reader
 	index    *readingCatalogIndex
 	ownTexts learner.OwnTextStore
 }
 
-func newReadingPages(h webpart.Host, reader *reading.Reader, ownTexts learner.OwnTextStore) readingPages {
-	return readingPages{Host: h, reader: reader, index: newReadingCatalogIndex(h.Catalog().Words), ownTexts: ownTexts}
+func newReadingPages(h host, reader *reading.Reader, ownTexts learner.OwnTextStore) readingPages {
+	return readingPages{host: h, reader: reader, index: newReadingCatalogIndex(h.catalog.Words), ownTexts: ownTexts}
 }
 
 func (rd readingPages) page() webpart.Page {

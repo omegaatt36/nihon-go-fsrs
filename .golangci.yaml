@@ -57,6 +57,13 @@ linters:
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp
               desc: a language reaches the web app only through webpart
+        webpart:
+          files:
+            - "**/internal/app/webpart/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/domain
+              desc: what every language shares with the web app knows no Japanese
   exclusions:
     generated: lax
     presets:

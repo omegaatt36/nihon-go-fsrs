@@ -211,7 +211,7 @@ func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 		Answer:    answer,
 		Accepted:  accepted,
 		Kanji:     info,
-		Examples:  d.Catalog().KanjiExamples(item.Char),
+		Examples:  d.catalog.KanjiExamples(item.Char),
 		Speech:    speech,
 		Mandarin:  mandarinAfterMiss(item, isCorrect),
 		NextHref:  nextHref,
@@ -222,11 +222,11 @@ func (d kanjiDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 }
 
 type kanjiDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.KanjiQuiz]
 }
 
-func newKanjiDrill(h webpart.Host, quiz *jpquiz.KanjiQuiz) webpart.Drill {
+func newKanjiDrill(h host, quiz *jpquiz.KanjiQuiz) webpart.Drill {
 	d := kanjiDrill{h, webpart.NewQuizContent("kanji", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemKanji,

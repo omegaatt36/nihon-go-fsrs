@@ -36,11 +36,11 @@ type grammarListExample struct {
 	Tatoeba int
 }
 
-func newGrammarListPage(h webpart.Host) webpart.Page {
+func newGrammarListPage(h host) webpart.Page {
 	return webpart.Page{Name: "grammar", Get: grammarList{h}.serve}
 }
 
-type grammarList struct{ webpart.Host }
+type grammarList struct{ host }
 
 func (g grammarList) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	learned, err := g.Scheduler().LearnedKeys(r.Context(), userID, domain.ItemGrammar)
@@ -53,7 +53,7 @@ func (g grammarList) serve(w http.ResponseWriter, r *http.Request, userID int64)
 	}
 	en := webpart.RequestLocale(r) == "en"
 	var v GrammarListView
-	for _, op := range g.Catalog().OpenGrammar.Points() {
+	for _, op := range g.catalog.OpenGrammar.Points() {
 		text := op.Def.ZH
 		if en {
 			text = op.Def.EN
@@ -69,7 +69,7 @@ func (g grammarList) serve(w http.ResponseWriter, r *http.Request, userID int64)
 			if en || meaning == "" {
 				meaning = e.EN
 			}
-			ex := grammarListExample{JA: e.JA, Meaning: meaning, Audio: g.Catalog().ExampleAudio(e.JA)}
+			ex := grammarListExample{JA: e.JA, Meaning: meaning, Audio: g.catalog.ExampleAudio(e.JA)}
 			if strings.EqualFold(e.Source, "tatoeba") {
 				ex.Tatoeba = e.ID
 			}

@@ -121,7 +121,7 @@ func (d counterDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 		Accepted: item.Readings,
 		Counter:  item.Counter,
 		Meaning:  item.Meaning,
-		Audio:    d.Catalog().CounterAudio(item.Written),
+		Audio:    d.catalog.CounterAudio(item.Written),
 		NextHref: nextHref,
 	}); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render counter result", "error", err)
@@ -130,10 +130,10 @@ func (d counterDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 }
 
 type counterDrill struct {
-	webpart.Host
+	host
 }
 
-func newCounterDrill(h webpart.Host) webpart.Drill {
+func newCounterDrill(h host) webpart.Drill {
 	d := counterDrill{h}
 	return webpart.Drill{
 		Kind:      domain.ItemCounter,

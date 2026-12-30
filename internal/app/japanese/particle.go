@@ -111,7 +111,7 @@ func (d particleDrill) answer(w http.ResponseWriter, r *http.Request, userID int
 		Answer:   q.Answer,
 		Sentence: q.Sentence,
 		Word:     q.Word,
-		Audio:    d.Catalog().ExampleAudio(full),
+		Audio:    d.catalog.ExampleAudio(full),
 		Speech:   full,
 		NextHref: nextHref,
 	}); err != nil {
@@ -121,11 +121,11 @@ func (d particleDrill) answer(w http.ResponseWriter, r *http.Request, userID int
 }
 
 type particleDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.ParticleQuiz]
 }
 
-func newParticleDrill(h webpart.Host, quiz *jpquiz.ParticleQuiz) webpart.Drill {
+func newParticleDrill(h host, quiz *jpquiz.ParticleQuiz) webpart.Drill {
 	d := particleDrill{h, webpart.NewQuizContent("particle", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemParticle,

@@ -245,7 +245,7 @@ func TestCourseShowsWhatEachLessonCanDo(t *testing.T) {
 func attachTestAudioManifest(h *Handler, items map[string]domain.AudioManifestItem) {
 	m := &domain.AudioManifest{Items: items}
 	m.Index()
-	h.catalog = h.catalog.WithAudioManifest(m)
+	h.catalog.AudioManifest = m
 }
 
 func TestCourseViewAudioResolution(t *testing.T) {

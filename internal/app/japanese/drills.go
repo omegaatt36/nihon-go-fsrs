@@ -11,6 +11,7 @@ import (
 )
 
 type Options struct {
+	Catalog        *domain.Catalog
 	Quizzes        jpquiz.Quizzes
 	Mnemonics      learner.MnemonicStore
 	OwnTexts       learner.OwnTextStore
@@ -19,7 +20,11 @@ type Options struct {
 }
 
 func Parts(o Options) func(webpart.Host) webpart.Parts {
-	return func(h webpart.Host) webpart.Parts {
+	if o.Catalog == nil {
+		o.Catalog = domain.DefaultCatalog()
+	}
+	return func(app webpart.Host) webpart.Parts {
+		h := host{app, o.Catalog}
 		quizzes := o.Quizzes
 		drills := []webpart.Drill{
 			newKanaDrill(h, quizzes.Kana),
@@ -38,8 +43,8 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 		reader := reading.New(o.ReadingSources...)
 		texts := newReadingPages(h, reader, o.OwnTexts)
 		levels := quizzes.WordLevels()
-		pages := append(wordPages{Host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page(), examPlans{h, levels}.page())
-		if builder := quizzes.MockExams(h.Catalog().Kanji); builder != nil {
+		pages := append(wordPages{host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page(), examPlans{h, levels}.page())
+		if builder := quizzes.MockExams(h.catalog.Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}
 		return webpart.Parts{

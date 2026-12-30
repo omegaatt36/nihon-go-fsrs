@@ -280,11 +280,11 @@ func scoreAccepted(picked string, accepted []string) bool {
 }
 
 type vocabDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.WordQuiz]
 }
 
-func newVocabDrill(h webpart.Host, quiz *jpquiz.WordQuiz) webpart.Drill {
+func newVocabDrill(h host, quiz *jpquiz.WordQuiz) webpart.Drill {
 	d := vocabDrill{h, webpart.NewQuizContent("vocabulary", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemVocab,

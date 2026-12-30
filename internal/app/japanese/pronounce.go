@@ -41,7 +41,7 @@ type PronounceView struct {
 }
 
 type speechScorer struct {
-	webpart.Host
+	host
 	dictionary webpart.Dictionary
 }
 

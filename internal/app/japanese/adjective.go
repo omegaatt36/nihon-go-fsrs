@@ -165,11 +165,11 @@ func (d adjectiveDrill) answer(w http.ResponseWriter, r *http.Request, userID in
 }
 
 type adjectiveDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.AdjectiveQuiz]
 }
 
-func newAdjectiveDrill(h webpart.Host, quiz *jpquiz.AdjectiveQuiz) webpart.Drill {
+func newAdjectiveDrill(h host, quiz *jpquiz.AdjectiveQuiz) webpart.Drill {
 	d := adjectiveDrill{h, webpart.NewQuizContent("adjective", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemAdjective,

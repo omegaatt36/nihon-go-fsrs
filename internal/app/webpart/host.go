@@ -11,7 +11,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type Host interface {
@@ -19,7 +18,6 @@ type Host interface {
 	Recorder
 	Learner
 	Assistant
-	Catalog() *domain.Catalog
 	Scheduler() *practice.Scheduler
 }
 
@@ -47,15 +45,12 @@ type Recorder interface {
 
 type Learner interface {
 	AnswersTyped(r *http.Request, userID int64, kind study.ItemKind, direction string) bool
-	OwnWords(ctx context.Context, userID int64) ([]domain.Word, error)
-	FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool)
 	WordProgress(ctx context.Context, userID int64) (progress.Words, bool)
 	LocalTime(ctx context.Context, userID int64, now time.Time) time.Time
-	CourseFilter(ctx context.Context, userID int64, scope CourseScope, base domain.WordFilter) (domain.WordFilter, bool, error)
 	HasCourses() bool
 	CoursesEnabled(w http.ResponseWriter, r *http.Request) bool
 	Courses(ctx context.Context, userID int64) ([]course.Course, error)
-	TextbookScope(ctx context.Context, userID int64) (domain.TextbookScope, bool)
+	Course(ctx context.Context, userID, id int64) (course.Course, bool, error)
 	FocusedSeries(ctx context.Context, userID int64) (course.Series, bool)
 }
 
