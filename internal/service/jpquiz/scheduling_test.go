@@ -15,9 +15,10 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice/practicetest"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -31,7 +32,7 @@ func nextKey(t *testing.T, s *practice.Scheduler, kind study.ItemKind, direction
 }
 
 func TestRecordAnswerVocabListeningUsesOwnDirection(t *testing.T) {
-	repo := &testutil.StubProgressRepository{GetOK: false}
+	repo := &practicetest.StubProgressRepository{GetOK: false}
 	s := practice.NewScheduler(repo, Policy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -54,7 +55,7 @@ func TestRecordAnswerVocabListeningUsesOwnDirection(t *testing.T) {
 }
 
 func TestRecordAnswerVocabListeningAdvances(t *testing.T) {
-	repo := &testutil.StubProgressRepository{GetOK: false}
+	repo := &practicetest.StubProgressRepository{GetOK: false}
 	s := practice.NewScheduler(repo, Policy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -93,7 +94,7 @@ func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &testutil.StubProgressRepository{NoSlots: true, Introduced: map[string]struct{}{"met": {}}, Answers: tt.answers, Plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
+			repo := &practicetest.StubProgressRepository{NoSlots: true, Introduced: map[string]struct{}{"met": {}}, Answers: tt.answers, Plan: study.DailyPlan{Timezone: "Asia/Taipei"}}
 			if got := nextKey(t, practice.NewScheduler(repo, Policy()), domain.ItemVocab, tt.direction, []string{"met", "unmet"}, now); got != tt.want {
 				t.Errorf("NextKey = %q, want %q", got, tt.want)
 			}
@@ -104,7 +105,7 @@ func TestNextKeyRollsOutListeningToWordAFewADay(t *testing.T) {
 func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	pool := NewQuiz(domain.All).PoolKeys(domain.SetAll)
-	repo := &testutil.StubProgressRepository{}
+	repo := &practicetest.StubProgressRepository{}
 	s := practice.NewScheduler(repo, Policy())
 	got := make([]string, 0, len(pool))
 	for range pool {
@@ -126,7 +127,7 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 		t.Errorf("first, first dakuon and last = %s, %s, %s", got[0], got[len(domain.Gojuon)], got[len(got)-1])
 	}
 
-	met := &testutil.StubProgressRepository{NoSlots: true, Introduced: map[string]struct{}{"う": {}, "い": {}}}
+	met := &practicetest.StubProgressRepository{NoSlots: true, Introduced: map[string]struct{}{"う": {}, "い": {}}}
 	if got := nextKey(t, practice.NewScheduler(met, Policy()), domain.ItemKana, "forward", []string{"あ", "い", "う"}, now); got != "い" {
 		t.Errorf("kana met elsewhere = %q, want い, the first of them in table order", got)
 	}
@@ -134,7 +135,7 @@ func TestNextKeyIntroducesRealKanaInTableOrder(t *testing.T) {
 
 func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueRows: []study.Progress{{ItemKey: "known-key"}},
 		Seen:    map[string]struct{}{"known-key": {}},
 		Marks:   map[string]string{"known-key": domain.MarkKnown},
@@ -151,7 +152,7 @@ func TestNextKeyVocabExcludesKnownMark(t *testing.T) {
 
 func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{Marks: map[string]string{"a": domain.MarkKnown, "b": domain.MarkKnown}}
+	repo := &practicetest.StubProgressRepository{Marks: map[string]string{"a": domain.MarkKnown, "b": domain.MarkKnown}}
 	s := practice.NewScheduler(repo, Policy(), study.WithRand(rand.New(rand.NewPCG(3, 4))))
 
 	if got := nextKey(t, s, domain.ItemVocab, "recognition", []string{"a", "b"}, now); got != "" {
@@ -161,7 +162,7 @@ func TestNextKeyVocabAllKnownReturnsEmpty(t *testing.T) {
 
 func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{Marks: map[string]string{"あ": domain.MarkKnown}}
+	repo := &practicetest.StubProgressRepository{Marks: map[string]string{"あ": domain.MarkKnown}}
 	s := practice.NewScheduler(repo, Policy(), study.WithRand(rand.New(rand.NewPCG(3, 4))))
 
 	if got := nextKey(t, s, domain.ItemKana, "forward", []string{"あ"}, now); got != "あ" {
@@ -170,7 +171,7 @@ func TestNextKeyKanaNotExcludedByKnownMark(t *testing.T) {
 }
 
 func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueRows: []study.Progress{
 			{ItemKey: "plain"},
 			{ItemKey: "hard"},
@@ -198,7 +199,7 @@ func TestNextKeyWeakPrioritizedOverDuePeers(t *testing.T) {
 
 func TestNextDueExcludesKnownVocabRow(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "known-key", DueAt: now},
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
@@ -222,7 +223,7 @@ func TestNextDueExcludesKnownVocabRow(t *testing.T) {
 
 func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "hard-key", DueAt: now},
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
@@ -246,7 +247,7 @@ func TestNextDueWeakVocabKeepsNormalOrdering(t *testing.T) {
 
 func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueAcross: []study.Progress{
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now},
 		},
@@ -265,7 +266,7 @@ func TestNextDueKnownMarkDoesNotAffectKanaRow(t *testing.T) {
 
 func TestRecordAnswerMarkedVocabStillRecords(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{GetOK: false, Marks: map[string]string{"水\tみず": domain.MarkKnown}}
+	repo := &practicetest.StubProgressRepository{GetOK: false, Marks: map[string]string{"水\tみず": domain.MarkKnown}}
 	s := practice.NewScheduler(repo, Policy())
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemVocab, "recognition", "水\tみず", true, study.InputChoice, now); err != nil {
@@ -281,7 +282,7 @@ func TestRecordAnswerMarkedVocabStillRecords(t *testing.T) {
 
 func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		DueRows:  []study.Progress{{ItemKey: "a"}},
 		Seen:     map[string]struct{}{"a": {}},
 		MarksErr: errors.New("boom"),
@@ -306,7 +307,7 @@ func TestNextKeyVocabMarksErrorDegradesToUnfiltered(t *testing.T) {
 
 func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for name, repo := range map[string]*testutil.StubProgressRepository{
+	for name, repo := range map[string]*practicetest.StubProgressRepository{
 		"nil marks": {DueAcross: []study.Progress{
 			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "a", DueAt: now},
 			{ItemKind: domain.ItemVocab, Direction: "recognition", ItemKey: "b", DueAt: now},
@@ -330,7 +331,7 @@ func TestNextDueWhereFetchesMarksOnce(t *testing.T) {
 }
 
 func TestVocabFilterDropsKnownKeepsWeakAndUnmarked(t *testing.T) {
-	repo := &testutil.StubProgressRepository{Marks: map[string]string{
+	repo := &practicetest.StubProgressRepository{Marks: map[string]string{
 		"水\tみず": domain.MarkKnown,
 		"火\tひ":  domain.MarkWeak,
 	}}
@@ -361,7 +362,7 @@ func TestVocabFilterWithoutAStoreKeepsEveryWord(t *testing.T) {
 }
 
 func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
-	repo := &testutil.StubProgressRepository{MarksErr: errors.New("boom")}
+	repo := &practicetest.StubProgressRepository{MarksErr: errors.New("boom")}
 	s := practice.NewScheduler(repo, Policy())
 	logs := &bytes.Buffer{}
 	prev := slog.Default()
@@ -378,7 +379,7 @@ func TestVocabFilterMarksErrorDegradesToUnfiltered(t *testing.T) {
 }
 
 func TestVocabFilterFetchesMarksOnce(t *testing.T) {
-	repo := &testutil.StubProgressRepository{}
+	repo := &practicetest.StubProgressRepository{}
 	s := practice.NewScheduler(repo, Policy())
 
 	VocabFilter(context.Background(), s, 1)(wordPool)
@@ -391,7 +392,7 @@ func TestRecordAnswerShadowUsesSelfRating(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	due := map[string]time.Time{}
 	for _, rating := range []string{"hard", "good"} {
-		repo := &testutil.StubProgressRepository{GetOK: false}
+		repo := &practicetest.StubProgressRepository{GetOK: false}
 		attempt := study.AnswerAttempt{Picked: rating}
 		if err := practice.NewScheduler(repo, Policy()).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, study.InputSpoken, now, attempt); err != nil {
 			t.Fatalf("RecordAnswer(%q): %v", rating, err)
@@ -414,7 +415,7 @@ func TestRecordAnswerShadowUsesSelfRating(t *testing.T) {
 }
 
 func TestRecordAnswerShadowRejectsMissingRating(t *testing.T) {
-	repo := &testutil.StubProgressRepository{GetOK: false}
+	repo := &practicetest.StubProgressRepository{GetOK: false}
 	err := practice.NewScheduler(repo, Policy()).RecordAnswer(t.Context(), 7, domain.ItemShadow, "repeat", "n5:a:0", true, study.InputSpoken, time.Now())
 	if err == nil || len(repo.Upserted) != 0 {
 		t.Errorf("RecordAnswer without a rating = %v with %d upserts, want an error and no write", err, len(repo.Upserted))
@@ -433,7 +434,7 @@ func pickIndex[T any](t *testing.T, pick func([]T) (int, error), pool []T) int {
 func TestWordPickerReturnsOriginalPoolIndex(t *testing.T) {
 	known := domain.Word{Kanji: "known", Kana: "shared"}
 	target := domain.Word{Kanji: "target", Kana: "shared"}
-	repo := &testutil.StubProgressRepository{Marks: map[string]string{known.ItemKey(): domain.MarkKnown}}
+	repo := &practicetest.StubProgressRepository{Marks: map[string]string{known.ItemKey(): domain.MarkKnown}}
 	pick := WordPicker(t.Context(), practice.NewScheduler(repo, Policy()), 1, domain.WordReadingMeaning, time.Now())
 	for _, tc := range []struct {
 		name string
@@ -454,7 +455,7 @@ func TestWordPickerReturnsOriginalPoolIndex(t *testing.T) {
 }
 
 func TestKanaPickerPreservesTeachingOrder(t *testing.T) {
-	repo := &testutil.StubProgressRepository{}
+	repo := &practicetest.StubProgressRepository{}
 	pick := KanaPicker(t.Context(), practice.NewScheduler(repo, Policy()), 1, domain.ModeHiragana, domain.DirectionForward, time.Now())
 	pool := []domain.Kana{{Hiragana: "zulu"}, {Hiragana: "alpha"}}
 	if got := pickIndex(t, pick, pool); got != 0 || !slices.Equal(repo.IntroducedCalls, []string{"zulu"}) {
@@ -467,7 +468,7 @@ func TestKanaPickerPreservesTeachingOrder(t *testing.T) {
 
 func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 	want := errors.New("boom")
-	s := practice.NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, Policy())
+	s := practice.NewScheduler(&practicetest.StubProgressRepository{SeenErr: want}, Policy())
 	ctx, now := t.Context(), time.Now()
 	words := NewWordQuiz(testutil.Words())
 	byShape := func(d domain.WordDirection) drill.PickFunc[domain.Word] { return WordPicker(ctx, s, 1, d, now) }

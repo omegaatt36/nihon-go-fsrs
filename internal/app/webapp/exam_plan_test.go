@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestExamPlanHandlerValidatesInput(t *testing.T) {

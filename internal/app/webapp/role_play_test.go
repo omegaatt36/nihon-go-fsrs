@@ -12,11 +12,12 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -356,7 +357,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), testutil.Catalog().Words, nil, nil)
+	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), digestOptions(testutil.Catalog().Words, webpart.Parts{}))
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))

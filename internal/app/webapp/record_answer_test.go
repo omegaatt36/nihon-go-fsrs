@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
-type failingAnswerRepository struct{ practice.ProgressRepository }
+type failingAnswerRepository struct{ practice.Store }
 
 func (failingAnswerRepository) Get(context.Context, int64, study.ItemKind, string, string) (study.Progress, bool, error) {
 	return study.Progress{}, false, errors.New("storage unavailable")

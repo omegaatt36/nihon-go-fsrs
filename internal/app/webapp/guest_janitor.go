@@ -8,7 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 )
 
 func buildGuestPurgeCallback(scheduler *practice.Scheduler, allowGuest bool) func(now time.Time) {

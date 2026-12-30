@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice/practicetest"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestGenerateOnyomiAsksUnstudiedKanji(t *testing.T) {
@@ -38,7 +38,7 @@ func TestGenerateOnyomiAsksUnstudiedKanji(t *testing.T) {
 }
 
 func TestStudiedKanji(t *testing.T) {
-	repo := &testutil.StubProgressRepository{
+	repo := &practicetest.StubProgressRepository{
 		Introduced: map[string]struct{}{"山": {}, "食べ物\tたべもの": {}},
 		Marks:      map[string]string{"国\tくに": domain.MarkKnown, "東\tひがし": domain.MarkNext},
 	}
