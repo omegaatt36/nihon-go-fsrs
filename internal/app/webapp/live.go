@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -105,7 +106,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 	var instruction string
 	if found {
-		instruction = domain.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest)
+		instruction = live.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest)
 		if pattern != "" {
 			instruction += "\nInvite the learner to use this pattern naturally: " + pattern
 		}
@@ -155,8 +156,8 @@ func (h *Handler) handleLiveTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		SessionID int64             `json:"session_id"`
-		Turns     []domain.LiveTurn `json:"turns"`
+		SessionID int64       `json:"session_id"`
+		Turns     []live.Turn `json:"turns"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxLiveTranscriptBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SessionID <= 0 || len(body.Turns) > maxLiveTurns {

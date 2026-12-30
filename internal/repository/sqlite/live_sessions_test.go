@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 )
 
 func TestLiveSessionTranscript(t *testing.T) {
@@ -22,14 +22,14 @@ func TestLiveSessionTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	short := []domain.LiveTurn{{Role: "model", Text: "「食べる」は？"}}
-	long := append(short, domain.LiveTurn{Role: "user", Text: "たべる"})
+	short := []live.Turn{{Role: "model", Text: "「食べる」は？"}}
+	long := append(short, live.Turn{Role: "user", Text: "たべる"})
 
 	tests := []struct {
 		name   string
 		userID int64
 		id     int64
-		turns  []domain.LiveTurn
+		turns  []live.Turn
 		wantOK bool
 		want   int
 	}{
@@ -74,8 +74,8 @@ func TestPracticedMission(t *testing.T) {
 			t.Fatalf("got %t, %v, want %t", got, err, want)
 		}
 	}
-	turns := []domain.LiveTurn{{Role: "model", Text: "こんにちは"}, {Role: "user", Text: "はい"}}
-	for _, prompt := range []string{"free", domain.MissionPrefix + "cafe"} {
+	turns := []live.Turn{{Role: "model", Text: "こんにちは"}, {Role: "user", Text: "はい"}}
+	for _, prompt := range []string{"free", live.MissionPrefix + "cafe"} {
 		id, err := s.StartLiveSession(ctx, 7, start, "test", prompt)
 		if err != nil {
 			t.Fatal(err)

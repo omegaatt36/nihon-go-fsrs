@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -285,8 +286,8 @@ func TestLiveSystemInstruction(t *testing.T) {
 }
 
 type fakeLiveSessions struct {
-	started    []domain.LiveSession
-	saved      []domain.LiveTurn
+	started    []live.Session
+	saved      []live.Turn
 	savedID    int64
 	savedUser  int64
 	saveFound  bool
@@ -297,16 +298,16 @@ func (f *fakeLiveSessions) StartLiveSession(_ context.Context, userID int64, _ t
 	if f.startError != nil {
 		return 0, f.startError
 	}
-	f.started = append(f.started, domain.LiveSession{UserID: userID, Model: model, SystemInstruction: instruction})
+	f.started = append(f.started, live.Session{UserID: userID, Model: model, SystemInstruction: instruction})
 	return int64(len(f.started)), nil
 }
 
-func (f *fakeLiveSessions) SaveLiveTranscript(_ context.Context, userID, id int64, turns []domain.LiveTurn) (bool, error) {
+func (f *fakeLiveSessions) SaveLiveTranscript(_ context.Context, userID, id int64, turns []live.Turn) (bool, error) {
 	f.savedUser, f.savedID, f.saved = userID, id, turns
 	return f.saveFound, nil
 }
 
-func (f *fakeLiveSessions) RecentLiveSessions(context.Context, int) ([]domain.LiveSession, error) {
+func (f *fakeLiveSessions) RecentLiveSessions(context.Context, int) ([]live.Session, error) {
 	return f.started, nil
 }
 
@@ -402,7 +403,7 @@ func TestAdminLiveSessions(t *testing.T) {
 	get := func(userID int64) *httptest.ResponseRecorder {
 		h := newLiveTestHandler(t, false, "", newFakeGemini(t, http.StatusOK, `{}`))
 		h.adminID = 42
-		h.liveSessions = &fakeLiveSessions{started: []domain.LiveSession{{ID: 1, UserID: 42, Turns: []domain.LiveTurn{{Role: "user", Text: "こんにちは"}}}}}
+		h.liveSessions = &fakeLiveSessions{started: []live.Session{{ID: 1, UserID: 42, Turns: []live.Turn{{Role: "user", Text: "こんにちは"}}}}}
 		req := httptest.NewRequest(http.MethodGet, "/ui/api/admin/live-sessions", nil)
 		signIn(h, req, userID)
 		rec := httptest.NewRecorder()
