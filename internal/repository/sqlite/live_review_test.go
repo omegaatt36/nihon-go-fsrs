@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -20,14 +22,14 @@ func TestLiveReviewIsJudgedAndAppliedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := []domain.LiveItem{{Key: "水\tみず", Text: "水（みず）", Meaning: "water"}}
+	items := []live.Item{{Key: "水\tみず", Text: "水（みず）", Meaning: "water"}}
 	if err := s.SaveLiveItems(ctx, 7, id, items); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SaveLiveItems(ctx, 8, id, nil); err != nil {
 		t.Fatal(err)
 	}
-	turns := []domain.LiveTurn{{Role: "user", Text: "みず"}}
+	turns := []live.Turn{{Role: "user", Text: "みず"}}
 	if _, err := s.SaveLiveTranscript(ctx, 7, id, turns); err != nil {
 		t.Fatal(err)
 	}
@@ -43,8 +45,8 @@ func TestLiveReviewIsJudgedAndAppliedOnce(t *testing.T) {
 		t.Error("another learner can read the session")
 	}
 
-	first := domain.LiveReview{Items: []domain.LiveReviewItem{{Item: items[0], Outcome: domain.LiveCorrect, Direction: domain.WordMeaningReading, LearnerSaid: "みず"}}}
-	second := domain.LiveReview{Items: []domain.LiveReviewItem{{Item: items[0], Outcome: domain.LiveWrong}}}
+	first := live.Review{Items: []live.ReviewItem{{Item: items[0], Outcome: live.Correct, Direction: string(domain.WordMeaningReading), LearnerSaid: "みず"}}}
+	second := live.Review{Items: []live.ReviewItem{{Item: items[0], Outcome: live.Wrong}}}
 	if saved, err := s.SaveLiveReview(ctx, 7, id, first); err != nil || !saved {
 		t.Fatalf("first review: saved %v, err %v", saved, err)
 	}
@@ -67,6 +69,42 @@ func TestLiveReviewIsJudgedAndAppliedOnce(t *testing.T) {
 	got, _, _ = s.LiveReviewSession(ctx, 7, id)
 	if !got.Applied || got.Review == nil || !reflect.DeepEqual(*got.Review, applied) {
 		t.Errorf("after apply = %+v", got)
+	}
+}
+
+func TestLiveReviewReadsRowsSavedByEarlierVersions(t *testing.T) {
+	const stored = `{"items":[{"item":{"key":"水\tみず","text":"水（みず）","meaning":"water"},"outcome":"correct","direction":"meaning_to_reading","learner_said":"みず","applied":true}],` +
+		`"corrections":[{"said":"I walks.","ja":"I walk.","zh":"我走路。","note":"verb"}]}`
+	ctx := t.Context()
+	s := openTestStore(t)
+	id, err := s.StartLiveSession(ctx, 7, time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC), "live-model", "prompt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s.db, `UPDATE live_sessions SET review=? WHERE id=?`, stored, id)
+	got, _, err := s.LiveReviewSession(ctx, 7, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := live.Review{
+		Items: []live.ReviewItem{{
+			Item:    live.Item{Key: "水\tみず", Text: "水（みず）", Meaning: "water"},
+			Outcome: live.Correct, Direction: string(domain.WordMeaningReading), LearnerSaid: "みず", Applied: true,
+		}},
+		Corrections: []learner.Correction{{Said: "I walks.", Target: "I walk.", Meaning: "我走路。", Note: "verb"}},
+	}
+	if !reflect.DeepEqual(*got.Review, want) {
+		t.Fatalf("review = %+v, want %+v", *got.Review, want)
+	}
+	if ok, err := s.ApplyLiveReview(ctx, 7, id, want, got.StartedAt); err != nil || !ok {
+		t.Fatalf("apply: ok %v, err %v", ok, err)
+	}
+	var again string
+	if err := s.db.QueryRowContext(ctx, `SELECT review FROM live_sessions WHERE id=?`, id).Scan(&again); err != nil {
+		t.Fatal(err)
+	}
+	if again != stored {
+		t.Errorf("saved review = %s, want %s", again, stored)
 	}
 }
 

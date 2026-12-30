@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 )
 
-var _ domain.LiveSessionStore = (*Store)(nil)
+var _ live.SessionStore = (*Store)(nil)
 
 func (s *Store) StartLiveSession(ctx context.Context, userID int64, startedAt time.Time, model, systemInstruction string) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
@@ -25,7 +25,7 @@ func (s *Store) StartLiveSession(ctx context.Context, userID int64, startedAt ti
 	return id, nil
 }
 
-func (s *Store) SaveLiveTranscript(ctx context.Context, userID, id int64, turns []domain.LiveTurn) (bool, error) {
+func (s *Store) SaveLiveTranscript(ctx context.Context, userID, id int64, turns []live.Turn) (bool, error) {
 	raw, err := json.Marshal(turns)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: encode live transcript: %w", err)
@@ -45,17 +45,17 @@ func (s *Store) SaveLiveTranscript(ctx context.Context, userID, id int64, turns 
 	return true, nil
 }
 
-func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]domain.LiveSession, error) {
+func (s *Store) RecentLiveSessions(ctx context.Context, limit int) ([]live.Session, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, user_id, started_at, model, system_instruction, transcript FROM live_sessions ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: recent live sessions: %w", err)
 	}
 	defer rows.Close()
-	var out []domain.LiveSession
+	var out []live.Session
 	for rows.Next() {
 		var (
-			ls         domain.LiveSession
+			ls         live.Session
 			started    string
 			transcript string
 		)
@@ -83,7 +83,7 @@ func (s *Store) PracticedMission(ctx context.Context, userID int64, since time.T
  WHERE user_id=? AND started_at>=? AND system_instruction LIKE ?
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='user' AND trim(value->>'text')!='')
  AND EXISTS(SELECT 1 FROM json_each(transcript) WHERE value->>'role'='model' AND trim(value->>'text')!='')
- )`, userID, formatTime(since), domain.MissionPrefix+"%").Scan(&found)
+ )`, userID, formatTime(since), live.MissionPrefix+"%").Scan(&found)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: practiced mission: %w", err)
 	}

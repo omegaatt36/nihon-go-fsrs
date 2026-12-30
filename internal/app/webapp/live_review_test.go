@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -57,9 +58,9 @@ func newLiveReviewFixture(t *testing.T, status int, judgement func([]domain.Word
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := make([]domain.LiveItem, len(words))
+	items := make([]live.Item, len(words))
 	for i, w := range words {
-		items[i] = domain.LiveItem{Key: w.ItemKey(), Text: w.Kanji + "（" + w.Kana + "）", Meaning: w.English}
+		items[i] = live.Item{Key: w.ItemKey(), Text: w.Kanji + "（" + w.Kana + "）", Meaning: w.English}
 	}
 	if err := store.SaveLiveItems(context.Background(), 0, id, items); err != nil {
 		t.Fatal(err)
@@ -81,8 +82,8 @@ func liveReviewWords(t *testing.T) []domain.Word {
 	return words
 }
 
-func (f liveReviewFixture) turns() []domain.LiveTurn {
-	return []domain.LiveTurn{
+func (f liveReviewFixture) turns() []live.Turn {
+	return []live.Turn{
 		{Role: "model", Text: "「" + f.words[0].English + "」は？"},
 		{Role: "user", Text: f.words[0].Kana + "です"},
 		{Role: "model", Text: "「" + f.words[1].English + "」は？"},
@@ -109,7 +110,7 @@ func postLiveJSON(handler http.HandlerFunc, target string, body any) *httptest.R
 	return rec
 }
 
-func (f liveReviewFixture) review(t *testing.T, turns []domain.LiveTurn) *httptest.ResponseRecorder {
+func (f liveReviewFixture) review(t *testing.T, turns []live.Turn) *httptest.ResponseRecorder {
 	t.Helper()
 	return postLiveJSON(f.h.handleLiveReview, "/ui/api/live-review", map[string]any{"session_id": f.id, "turns": turns})
 }
@@ -143,12 +144,12 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 	}
 	got := decodeEnvelope[liveReviewView](t, rec).Data
 	want := map[int]struct {
-		outcome         domain.LiveOutcome
+		outcome         live.Outcome
 		writes, correct bool
 	}{
-		0: {domain.LiveCorrect, true, true},
-		1: {domain.LiveRevealed, true, false},
-		2: {domain.LiveUnclear, false, false},
+		0: {live.Correct, true, true},
+		1: {live.Revealed, true, false},
+		2: {live.Unclear, false, false},
 	}
 	if len(got.Items) != len(want) {
 		t.Fatalf("items = %+v, want %d judged items", got.Items, len(want))
@@ -165,7 +166,7 @@ func TestLiveReviewJudgesOnlyWhatTheTranscriptBacks(t *testing.T) {
 
 	f.h.ai = testAI(t, newFakeGemini(t, http.StatusInternalServerError, ""), newFakeAIUsage(), nil)
 	again := f.review(t, nil)
-	if again.Code != http.StatusOK || decodeEnvelope[liveReviewView](t, again).Data.Items[0].Outcome != domain.LiveCorrect {
+	if again.Code != http.StatusOK || decodeEnvelope[liveReviewView](t, again).Data.Items[0].Outcome != live.Correct {
 		t.Errorf("second review: status %d, body %s", again.Code, again.Body.String())
 	}
 }
@@ -180,7 +181,7 @@ func TestLiveReviewOffersCorrectionsTheTranscriptBacks(t *testing.T) {
 		]}`
 	}
 	f := newLiveReviewFixture(t, http.StatusOK, judge, time.Now())
-	turns := append(f.turns(), domain.LiveTurn{Role: "user", Text: "私は学生ます"})
+	turns := append(f.turns(), live.Turn{Role: "user", Text: "私は学生ます"})
 	rec := f.review(t, turns)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
@@ -259,7 +260,7 @@ func TestLiveReviewApplyRecordsARightAnswer(t *testing.T) {
 }
 
 func TestLiveReviewAfterTheWindow(t *testing.T) {
-	f := newLiveReviewFixture(t, http.StatusOK, judgeTurns, time.Now().Add(-domain.LiveReviewWindow-time.Minute))
+	f := newLiveReviewFixture(t, http.StatusOK, judgeTurns, time.Now().Add(-live.ReviewWindow-time.Minute))
 	rec := f.review(t, f.turns())
 	got := decodeEnvelope[liveReviewView](t, rec).Data
 	if rec.Code != http.StatusOK || !got.Expired || len(got.Items) != 0 || f.gemini.gotBody != nil {

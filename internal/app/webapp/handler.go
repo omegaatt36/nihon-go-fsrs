@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
@@ -48,8 +49,8 @@ type Handler struct {
 	preferences          learner.PreferencesStore
 	ai                   *ai.Service
 	digester             *practice.Digester
-	liveSessions         domain.LiveSessionStore
-	liveReviews          domain.LiveReviewStore
+	liveSessions         live.SessionStore
+	liveReviews          live.ReviewStore
 	missions             MissionHistory
 	courses              course.Store
 	corrections          learner.CorrectionStore
@@ -113,9 +114,9 @@ type Params struct {
 	ReminderSettings     learner.ReminderSettingsStore
 	Push                 PushNotifier
 	LearnerPreferences   learner.PreferencesStore
-	LiveSessions         domain.LiveSessionStore
+	LiveSessions         live.SessionStore
 	MissionHistory       MissionHistory
-	LiveReviews          domain.LiveReviewStore
+	LiveReviews          live.ReviewStore
 	Courses              course.Store
 	Corrections          learner.CorrectionStore
 	CardSuggestions      learner.CardSuggestionStore

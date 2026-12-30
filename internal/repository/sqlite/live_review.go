@@ -8,12 +8,45 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 )
 
-var _ domain.LiveReviewStore = (*Store)(nil)
+var _ live.ReviewStore = (*Store)(nil)
 
-func (s *Store) SaveLiveItems(ctx context.Context, userID, id int64, items []domain.LiveItem) error {
+type storedLiveReview struct {
+	Items       []live.ReviewItem      `json:"items"`
+	Corrections []storedLiveCorrection `json:"corrections,omitempty"`
+}
+
+type storedLiveCorrection struct {
+	Said    string `json:"said"`
+	Target  string `json:"ja"`
+	Meaning string `json:"zh"`
+	Note    string `json:"note"`
+}
+
+func encodeLiveReview(review live.Review) ([]byte, error) {
+	stored := storedLiveReview{Items: review.Items}
+	for _, c := range review.Corrections {
+		stored.Corrections = append(stored.Corrections, storedLiveCorrection{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note})
+	}
+	return json.Marshal(stored)
+}
+
+func decodeLiveReview(raw string) (*live.Review, error) {
+	var stored storedLiveReview
+	if err := json.Unmarshal([]byte(raw), &stored); err != nil {
+		return nil, err
+	}
+	review := &live.Review{Items: stored.Items}
+	for _, c := range stored.Corrections {
+		review.Corrections = append(review.Corrections, learner.Correction{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note})
+	}
+	return review, nil
+}
+
+func (s *Store) SaveLiveItems(ctx context.Context, userID, id int64, items []live.Item) error {
 	raw, err := json.Marshal(items)
 	if err != nil {
 		return fmt.Errorf("sqlite: encode live items: %w", err)
@@ -24,7 +57,7 @@ func (s *Store) SaveLiveItems(ctx context.Context, userID, id int64, items []dom
 	return nil
 }
 
-func (s *Store) LiveReviewSession(ctx context.Context, userID, id int64) (domain.LiveReviewSession, bool, error) {
+func (s *Store) LiveReviewSession(ctx context.Context, userID, id int64) (live.ReviewSession, bool, error) {
 	var (
 		started, items, transcript string
 		review, applied            sql.NullString
@@ -33,33 +66,31 @@ func (s *Store) LiveReviewSession(ctx context.Context, userID, id int64) (domain
 		`SELECT started_at, items, transcript, review, applied_at FROM live_sessions WHERE id=? AND user_id=?`,
 		id, userID).Scan(&started, &items, &transcript, &review, &applied)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.LiveReviewSession{}, false, nil
+		return live.ReviewSession{}, false, nil
 	}
 	if err != nil {
-		return domain.LiveReviewSession{}, false, fmt.Errorf("sqlite: load live review session: %w", err)
+		return live.ReviewSession{}, false, fmt.Errorf("sqlite: load live review session: %w", err)
 	}
-	out := domain.LiveReviewSession{Applied: applied.Valid}
+	out := live.ReviewSession{Applied: applied.Valid}
 	if out.StartedAt, err = parseTime(started); err != nil {
-		return domain.LiveReviewSession{}, false, fmt.Errorf("sqlite: live session %d started_at: %w", id, err)
+		return live.ReviewSession{}, false, fmt.Errorf("sqlite: live session %d started_at: %w", id, err)
 	}
 	if err := json.Unmarshal([]byte(items), &out.Items); err != nil {
-		return domain.LiveReviewSession{}, false, fmt.Errorf("sqlite: live session %d items: %w", id, err)
+		return live.ReviewSession{}, false, fmt.Errorf("sqlite: live session %d items: %w", id, err)
 	}
 	if err := json.Unmarshal([]byte(transcript), &out.Turns); err != nil {
-		return domain.LiveReviewSession{}, false, fmt.Errorf("sqlite: live session %d transcript: %w", id, err)
+		return live.ReviewSession{}, false, fmt.Errorf("sqlite: live session %d transcript: %w", id, err)
 	}
 	if review.Valid {
-		var r domain.LiveReview
-		if err := json.Unmarshal([]byte(review.String), &r); err != nil {
-			return domain.LiveReviewSession{}, false, fmt.Errorf("sqlite: live session %d review: %w", id, err)
+		if out.Review, err = decodeLiveReview(review.String); err != nil {
+			return live.ReviewSession{}, false, fmt.Errorf("sqlite: live session %d review: %w", id, err)
 		}
-		out.Review = &r
 	}
 	return out, true, nil
 }
 
-func (s *Store) SaveLiveReview(ctx context.Context, userID, id int64, review domain.LiveReview) (bool, error) {
-	raw, err := json.Marshal(review)
+func (s *Store) SaveLiveReview(ctx context.Context, userID, id int64, review live.Review) (bool, error) {
+	raw, err := encodeLiveReview(review)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: encode live review: %w", err)
 	}
@@ -75,8 +106,8 @@ func (s *Store) SaveLiveReview(ctx context.Context, userID, id int64, review dom
 	return n == 1, nil
 }
 
-func (s *Store) ApplyLiveReview(ctx context.Context, userID, id int64, review domain.LiveReview, at time.Time) (bool, error) {
-	raw, err := json.Marshal(review)
+func (s *Store) ApplyLiveReview(ctx context.Context, userID, id int64, review live.Review, at time.Time) (bool, error) {
+	raw, err := encodeLiveReview(review)
 	if err != nil {
 		return false, fmt.Errorf("sqlite: encode live review: %w", err)
 	}

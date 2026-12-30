@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -44,8 +46,8 @@ var liveReviewSchema = map[string]any{
 				"properties": map[string]any{
 					"index": map[string]string{"type": "INTEGER"},
 					"outcome": map[string]any{"type": "STRING", "enum": []string{
-						string(domain.LiveNotAsked), string(domain.LiveCorrect), string(domain.LiveHinted),
-						string(domain.LiveWrong), string(domain.LiveRevealed), string(domain.LiveUnclear),
+						string(live.NotAsked), string(live.Correct), string(live.Hinted),
+						string(live.Wrong), string(live.Revealed), string(live.Unclear),
 					}},
 					"direction":    map[string]any{"type": "STRING", "enum": []string{"to_word", "to_meaning"}},
 					"learner_said": map[string]string{"type": "STRING"},
@@ -55,11 +57,11 @@ var liveReviewSchema = map[string]any{
 	},
 }
 
-func liveItems(d practice.Digest) []domain.LiveItem {
-	var items []domain.LiveItem
+func liveItems(d practice.Digest) []live.Item {
+	var items []live.Item
 	for _, it := range d.Items {
 		if it.Kind == domain.ItemVocab && it.Key != "" {
-			items = append(items, domain.LiveItem{Key: it.Key, Text: it.Text, Meaning: it.Meaning})
+			items = append(items, live.Item{Key: it.Key, Text: it.Text, Meaning: it.Meaning})
 		}
 	}
 	return items
@@ -69,7 +71,7 @@ type liveReviewItemView struct {
 	Index       int
 	Text        string
 	Meaning     string
-	Outcome     domain.LiveOutcome
+	Outcome     live.Outcome
 	ToMeaning   bool
 	LearnerSaid string
 	Writes      bool
@@ -93,22 +95,22 @@ type liveReviewView struct {
 	SaveCorrections bool
 }
 
-func (h *Handler) newLiveReviewView(id int64, s domain.LiveReviewSession, review domain.LiveReview, now time.Time) liveReviewView {
+func (h *Handler) newLiveReviewView(id int64, s live.ReviewSession, review live.Review, now time.Time) liveReviewView {
 	view := liveReviewView{
-		SessionID: id, Applied: s.Applied, Expired: now.Sub(s.StartedAt) > domain.LiveReviewWindow,
+		SessionID: id, Applied: s.Applied, Expired: now.Sub(s.StartedAt) > live.ReviewWindow,
 		Items: []liveReviewItemView{}, Corrections: []liveCorrectionView{}, SaveCorrections: h.corrections != nil,
 	}
 	for _, c := range review.Corrections {
 		view.Corrections = append(view.Corrections, liveCorrectionView{Said: c.Said, Target: c.Target, Meaning: c.Meaning, Note: c.Note})
 	}
 	for i, it := range review.Items {
-		if it.Outcome == domain.LiveNotAsked {
+		if it.Outcome == live.NotAsked {
 			continue
 		}
 		correct, writes := it.Outcome.Writes()
 		view.Items = append(view.Items, liveReviewItemView{
 			Index: i, Text: it.Item.Text, Meaning: it.Item.Meaning, Outcome: it.Outcome,
-			ToMeaning: it.Direction == domain.WordReadingMeaning, LearnerSaid: it.LearnerSaid,
+			ToMeaning: it.Direction == string(domain.WordReadingMeaning), LearnerSaid: it.LearnerSaid,
 			Writes: writes, Correct: correct, Applied: it.Applied,
 		})
 	}
@@ -129,8 +131,8 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		SessionID int64             `json:"session_id"`
-		Turns     []domain.LiveTurn `json:"turns"`
+		SessionID int64       `json:"session_id"`
+		Turns     []live.Turn `json:"turns"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxLiveTranscriptBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SessionID <= 0 || len(body.Turns) > maxLiveTurns || !validLiveTurns(body.Turns) {
@@ -158,8 +160,8 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, *session.Review, now))
 		return
 	}
-	if now.Sub(session.StartedAt) > domain.LiveReviewWindow || (len(session.Items) == 0 && h.corrections == nil) || !hasLearnerTurn(session.Turns) {
-		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, domain.LiveReview{}, now))
+	if now.Sub(session.StartedAt) > live.ReviewWindow || (len(session.Items) == 0 && h.corrections == nil) || !hasLearnerTurn(session.Turns) {
+		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, live.Review{}, now))
 		return
 	}
 
@@ -169,7 +171,7 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	var review domain.LiveReview
+	var review live.Review
 	if !h.ask(w, r, userID, ai.LiveReview, ai.Prompt{Instruction: h.tutor(r).LiveReview, Text: prompt, Schema: liveReviewSchema}, func(answer string) (err error) {
 		review, err = h.parseLiveReview(answer, session)
 		return err
@@ -190,7 +192,7 @@ func (h *Handler) handleLiveReview(w http.ResponseWriter, r *http.Request) {
 	h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, review, now))
 }
 
-func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {
+func liveReviewPrompt(s live.ReviewSession) (string, error) {
 	type item struct {
 		Index   int
 		Word    string
@@ -204,7 +206,7 @@ func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {
 	for {
 		prompt, err := json.Marshal(struct {
 			Items      []item
-			Transcript []domain.LiveTurn
+			Transcript []live.Turn
 		}{items, turns})
 		if err != nil {
 			return "", fmt.Errorf("encode live review prompt: %w", err)
@@ -216,7 +218,7 @@ func liveReviewPrompt(s domain.LiveReviewSession) (string, error) {
 	}
 }
 
-func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (domain.LiveReview, error) {
+func (h *Handler) parseLiveReview(answer string, s live.ReviewSession) (live.Review, error) {
 	var raw struct {
 		Items []struct {
 			Index       int    `json:"index"`
@@ -232,12 +234,12 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 		} `json:"corrections"`
 	}
 	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
-		return domain.LiveReview{}, fmt.Errorf("decode live review: %w", err)
+		return live.Review{}, fmt.Errorf("decode live review: %w", err)
 	}
-	review := domain.LiveReview{Items: make([]domain.LiveReviewItem, len(s.Items))}
+	review := live.Review{Items: make([]live.ReviewItem, len(s.Items))}
 	judged := make([]bool, len(s.Items))
 	for i, it := range s.Items {
-		review.Items[i] = domain.LiveReviewItem{Item: it, Outcome: domain.LiveNotAsked, Direction: domain.WordMeaningReading}
+		review.Items[i] = live.ReviewItem{Item: it, Outcome: live.NotAsked, Direction: string(domain.WordMeaningReading)}
 	}
 	for _, v := range raw.Items {
 		if v.Index < 0 || v.Index >= len(s.Items) || judged[v.Index] {
@@ -245,32 +247,32 @@ func (h *Handler) parseLiveReview(answer string, s domain.LiveReviewSession) (do
 		}
 		judged[v.Index] = true
 		it := &review.Items[v.Index]
-		it.Outcome = domain.LiveOutcome(v.Outcome)
+		it.Outcome = live.Outcome(v.Outcome)
 		if _, known := knownLiveOutcomes[it.Outcome]; !known {
-			it.Outcome = domain.LiveUnclear
+			it.Outcome = live.Unclear
 		}
 		if v.Direction == "to_meaning" {
-			it.Direction = domain.WordReadingMeaning
+			it.Direction = string(domain.WordReadingMeaning)
 		}
 		it.LearnerSaid = v.LearnerSaid
 		word, found := h.catalog.FindWord(it.Item.Key)
 		if !found {
-			it.Outcome = domain.LiveUnclear
+			it.Outcome = live.Unclear
 			continue
 		}
 		*it = domain.CheckLiveAttempt(*it, s.Turns, word)
 	}
-	corrections := make([]domain.LiveCorrection, 0, len(raw.Corrections))
+	corrections := make([]learner.Correction, 0, len(raw.Corrections))
 	for _, c := range raw.Corrections {
-		corrections = append(corrections, domain.LiveCorrection{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Corrected), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)})
+		corrections = append(corrections, learner.Correction{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Corrected), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)})
 	}
 	review.Corrections = domain.CheckLiveCorrections(corrections, s.Turns)
 	return review, nil
 }
 
-var knownLiveOutcomes = map[domain.LiveOutcome]struct{}{
-	domain.LiveNotAsked: {}, domain.LiveCorrect: {}, domain.LiveHinted: {},
-	domain.LiveWrong: {}, domain.LiveRevealed: {}, domain.LiveUnclear: {},
+var knownLiveOutcomes = map[live.Outcome]struct{}{
+	live.NotAsked: {}, live.Correct: {}, live.Hinted: {},
+	live.Wrong: {}, live.Revealed: {}, live.Unclear: {},
 }
 
 func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) {
@@ -307,14 +309,14 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		h.renderLiveReview(w, r, h.newLiveReviewView(body.SessionID, session, *session.Review, now))
 		return
 	}
-	if now.Sub(session.StartedAt) > domain.LiveReviewWindow {
+	if now.Sub(session.StartedAt) > live.ReviewWindow {
 		renderUserError(w, r, http.StatusConflict, localeText(r,
-			fmt.Sprintf("Results can only be written within %d hours of the conversation.", int(domain.LiveReviewWindow.Hours())),
-			fmt.Sprintf("對話結果只能在對話後 %d 小時內寫入。", int(domain.LiveReviewWindow.Hours()))))
+			fmt.Sprintf("Results can only be written within %d hours of the conversation.", int(live.ReviewWindow.Hours())),
+			fmt.Sprintf("對話結果只能在對話後 %d 小時內寫入。", int(live.ReviewWindow.Hours()))))
 		return
 	}
 
-	review := domain.LiveReview{Items: append([]domain.LiveReviewItem(nil), session.Review.Items...), Corrections: session.Review.Corrections}
+	review := live.Review{Items: append([]live.ReviewItem(nil), session.Review.Items...), Corrections: session.Review.Corrections}
 	for _, i := range body.Items {
 		if i < 0 || i >= len(review.Items) || review.Items[i].Applied {
 			continue
@@ -328,7 +330,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}
-		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, string(it.Direction), it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, it.Direction, it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
 			if webpart.RenderAnswerConflict(w, r, err) {
 				return
 			}
@@ -351,7 +353,7 @@ func (h *Handler) renderLiveReview(w http.ResponseWriter, r *http.Request, view 
 	}
 }
 
-func validLiveTurns(turns []domain.LiveTurn) bool {
+func validLiveTurns(turns []live.Turn) bool {
 	for _, t := range turns {
 		if t.Role != "user" && t.Role != "model" {
 			return false
@@ -360,7 +362,7 @@ func validLiveTurns(turns []domain.LiveTurn) bool {
 	return true
 }
 
-func hasLearnerTurn(turns []domain.LiveTurn) bool {
+func hasLearnerTurn(turns []live.Turn) bool {
 	for _, t := range turns {
 		if t.Role == "user" && t.Text != "" {
 			return true

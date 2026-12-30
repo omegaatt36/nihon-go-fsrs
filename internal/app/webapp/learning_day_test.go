@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -87,14 +88,14 @@ func TestLearningDaySeparatesDrillsAndMission(t *testing.T) {
 	if err := h.scheduler.RecordAnswer(ctx, 0, domain.ItemVocab, "listening", "test", true, study.InputSpoken, now); err != nil {
 		t.Fatal(err)
 	}
-	id, err := store.StartLiveSession(ctx, 0, now, "test", domain.MissionPrefix+"train")
+	id, err := store.StartLiveSession(ctx, 0, now, "test", live.MissionPrefix+"train")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if day := h.learningDay(req, 0, study.DailyPlan{}, now); day.Drills != 1 || day.Mission == "" || day.Spoke {
 		t.Fatalf("before exchange: %+v", day)
 	}
-	turns := []domain.LiveTurn{{Role: "user", Text: "こんにちは"}, {Role: "model", Text: "こんにちは"}}
+	turns := []live.Turn{{Role: "user", Text: "こんにちは"}, {Role: "model", Text: "こんにちは"}}
 	if _, err := store.SaveLiveTranscript(ctx, 0, id, turns); err != nil {
 		t.Fatal(err)
 	}
