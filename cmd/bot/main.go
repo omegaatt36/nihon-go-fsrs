@@ -10,13 +10,13 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
@@ -46,6 +46,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	loginCodes := otp.NewStore(store)
 	adminID, adminEnabled := config.Admin()
 	accounts, err := access.New(access.Options{Allowlist: params.Allowlist, Store: store, AdminID: adminID, Requests: joinRequests})
+	if err != nil && joinRequests {
+		return fmt.Errorf("JOIN_REQUESTS_ENABLED needs ALLOWED_USER_IDS and an ADMIN_USER_ID on that list: %w", err)
+	}
 	if err != nil {
 		return err
 	}

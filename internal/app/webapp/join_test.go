@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oidc/oidctest"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -212,7 +212,7 @@ func TestJoinRequestIsAnsweredByTheAdmin(t *testing.T) {
 		t.Fatalf("requests = %+v, want the one visitor with an unverified address", view.Requests)
 	}
 	view = s.act(t, admin, "approve", "id", strconv.FormatInt(view.Requests[0].ID, 10))
-	if len(view.Requests) != 0 || len(view.Events) != 1 || view.Events[0].Action != domain.AccessApprove || view.Events[0].Label != "learner@example.com" {
+	if len(view.Requests) != 0 || len(view.Events) != 1 || view.Events[0].Action != access.ActionApprove || view.Events[0].Label != "learner@example.com" {
 		t.Fatalf("after approval requests = %+v, events = %+v", view.Requests, view.Events)
 	}
 	id := view.approvedID(t)
@@ -252,7 +252,7 @@ func TestDeclinedVisitorCannotAskAgain(t *testing.T) {
 	admin, visitor := s.browser(t, testAdminID), s.browser(t, 0)
 	s.ask(t, visitor)
 	view := s.act(t, admin, "decline", "id", "1")
-	if len(view.Requests) != 0 || view.Events[0].Action != domain.AccessDecline || view.Events[0].UserID != "" {
+	if len(view.Requests) != 0 || view.Events[0].Action != access.ActionDecline || view.Events[0].UserID != "" {
 		t.Fatalf("after declining = %+v", view)
 	}
 	for range 2 {
@@ -285,7 +285,7 @@ func TestJoinRequestsAreLimited(t *testing.T) {
 	t.Run("waiting", func(t *testing.T) {
 		s := newJoinSite(t)
 		for i := range access.MaxPending {
-			if state, err := s.h.access.Request(t.Context(), domain.JoinRequest{Issuer: "i", Subject: strconv.Itoa(i)}); err != nil || state != access.RequestSent {
+			if state, err := s.h.access.Request(t.Context(), access.JoinRequest{Issuer: "i", Subject: strconv.Itoa(i)}); err != nil || state != access.RequestSent {
 				t.Fatalf("request %d = %v, %v", i, state, err)
 			}
 		}

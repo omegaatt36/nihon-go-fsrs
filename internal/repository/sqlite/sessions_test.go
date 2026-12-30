@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
-func putTestSession(t *testing.T, s *Store, hash string, userID int64, lastUsed, expires time.Time) domain.Session {
+func putTestSession(t *testing.T, s *Store, hash string, userID int64, lastUsed, expires time.Time) access.Session {
 	t.Helper()
-	session := domain.Session{ID: "id-" + hash, UserID: userID, Name: "Safari · iPhone", CreatedAt: lastUsed, LastUsedAt: lastUsed, ExpiresAt: expires, IdleLimit: 90 * 24 * time.Hour}
+	session := access.Session{ID: "id-" + hash, UserID: userID, Name: "Safari · iPhone", CreatedAt: lastUsed, LastUsedAt: lastUsed, ExpiresAt: expires, IdleLimit: 90 * 24 * time.Hour}
 	if err := s.PutSession(t.Context(), session, hash); err != nil {
 		t.Fatalf("PutSession %s: %v", hash, err)
 	}
@@ -35,13 +35,13 @@ func TestSessionLifecycle(t *testing.T) {
 		name   string
 		hash   string
 		at     time.Time
-		want   domain.Session
+		want   access.Session
 		wantOK bool
 	}{
 		{"live session", "live", now, live, true},
-		{"expired session", "stale", now, domain.Session{}, false},
-		{"unknown session", "missing", now, domain.Session{}, false},
-		{"live session after its expiry", "live", now.Add(time.Hour), domain.Session{}, false},
+		{"expired session", "stale", now, access.Session{}, false},
+		{"unknown session", "missing", now, access.Session{}, false},
+		{"live session after its expiry", "live", now.Add(time.Hour), access.Session{}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

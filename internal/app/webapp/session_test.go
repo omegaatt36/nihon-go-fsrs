@@ -10,19 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 type memorySessionRepo struct {
 	mu   sync.Mutex
-	rows map[string]domain.Session
+	rows map[string]access.Session
 	err  error
 }
 
 func putSession(t *testing.T, s *SessionStore, cookie string, userID int64) {
 	t.Helper()
 	now := time.Now()
-	session := domain.Session{ID: "id-" + cookie, UserID: userID, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(time.Hour)}
+	session := access.Session{ID: "id-" + cookie, UserID: userID, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(time.Hour)}
 	if err := s.repo.PutSession(t.Context(), session, hashSessionID(cookie)); err != nil {
 		t.Fatalf("PutSession: %v", err)
 	}
@@ -38,10 +38,10 @@ func startSession(t *testing.T, s *SessionStore, userID int64) string {
 }
 
 func newMemorySessionRepo() *memorySessionRepo {
-	return &memorySessionRepo{rows: make(map[string]domain.Session)}
+	return &memorySessionRepo{rows: make(map[string]access.Session)}
 }
 
-func (r *memorySessionRepo) PutSession(_ context.Context, session domain.Session, hash string) error {
+func (r *memorySessionRepo) PutSession(_ context.Context, session access.Session, hash string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
@@ -51,29 +51,29 @@ func (r *memorySessionRepo) PutSession(_ context.Context, session domain.Session
 	return nil
 }
 
-func (r *memorySessionRepo) Session(_ context.Context, hash string, now time.Time) (domain.Session, bool, error) {
+func (r *memorySessionRepo) Session(_ context.Context, hash string, now time.Time) (access.Session, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
-		return domain.Session{}, false, r.err
+		return access.Session{}, false, r.err
 	}
 	session, ok := r.rows[hash]
 	if !ok || !now.Before(session.ExpiresAt) {
-		return domain.Session{}, false, nil
+		return access.Session{}, false, nil
 	}
 	return session, true, nil
 }
 
-func (r *memorySessionRepo) UserSessions(_ context.Context, userID int64, now time.Time) ([]domain.Session, error) {
+func (r *memorySessionRepo) UserSessions(_ context.Context, userID int64, now time.Time) ([]access.Session, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []domain.Session
+	var out []access.Session
 	for _, session := range r.rows {
 		if session.UserID == userID && now.Before(session.ExpiresAt) {
 			out = append(out, session)
 		}
 	}
-	slices.SortFunc(out, func(a, b domain.Session) int {
+	slices.SortFunc(out, func(a, b access.Session) int {
 		return cmp.Or(b.LastUsedAt.Compare(a.LastUsedAt), cmp.Compare(a.ID, b.ID))
 	})
 	return out, r.err
@@ -95,21 +95,21 @@ func (r *memorySessionRepo) DeleteSession(_ context.Context, userID int64, id st
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	before := len(r.rows)
-	maps.DeleteFunc(r.rows, func(_ string, session domain.Session) bool { return session.UserID == userID && session.ID == id })
+	maps.DeleteFunc(r.rows, func(_ string, session access.Session) bool { return session.UserID == userID && session.ID == id })
 	return len(r.rows) < before, r.err
 }
 
 func (r *memorySessionRepo) DeleteOtherSessions(_ context.Context, userID int64, keepID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	maps.DeleteFunc(r.rows, func(_ string, session domain.Session) bool { return session.UserID == userID && session.ID != keepID })
+	maps.DeleteFunc(r.rows, func(_ string, session access.Session) bool { return session.UserID == userID && session.ID != keepID })
 	return r.err
 }
 
 func (r *memorySessionRepo) PurgeSessions(_ context.Context, now time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	maps.DeleteFunc(r.rows, func(_ string, session domain.Session) bool { return !now.Before(session.ExpiresAt) })
+	maps.DeleteFunc(r.rows, func(_ string, session access.Session) bool { return !now.Before(session.ExpiresAt) })
 	return nil
 }
 

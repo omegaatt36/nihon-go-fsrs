@@ -8,8 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 const adminEventLimit = 20
@@ -35,7 +34,7 @@ type adminAccountView struct {
 
 type adminEventView struct {
 	At     time.Time
-	Action domain.AccessAction
+	Action access.Action
 	UserID string
 	Label  string
 }
@@ -49,9 +48,9 @@ func (h *Handler) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 		renderError(w, r, http.StatusBadRequest, "invalid form")
 		return
 	}
-	action := domain.AccessAction(r.PostForm.Get("action"))
+	action := access.Action(r.PostForm.Get("action"))
 	field := "user_id"
-	if action == domain.AccessApprove || action == domain.AccessDecline {
+	if action == access.ActionApprove || action == access.ActionDecline {
 		field = "id"
 	}
 	target, err := strconv.ParseInt(r.PostForm.Get(field), 10, 64)
@@ -78,25 +77,25 @@ func (h *Handler) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 	h.renderAdmin(w, r, view)
 }
 
-func (h *Handler) accessChange(action domain.AccessAction) (change func(ctx context.Context, adminID, target int64) error, known bool) {
+func (h *Handler) accessChange(action access.Action) (change func(ctx context.Context, adminID, target int64) error, known bool) {
 	set := func(change func(ctx context.Context, adminID, userID int64, on bool) error, on bool) func(context.Context, int64, int64) error {
 		return func(ctx context.Context, adminID, userID int64) error { return change(ctx, adminID, userID, on) }
 	}
 	switch action {
-	case domain.AccessApprove:
+	case access.ActionApprove:
 		return h.access.Approve, true
-	case domain.AccessDecline:
+	case access.ActionDecline:
 		return h.access.Decline, true
-	case domain.AccessSuspend:
+	case access.ActionSuspend:
 		return h.suspendAccount, true
-	case domain.AccessRestore:
+	case access.ActionRestore:
 		return h.access.Restore, true
-	case domain.AccessSignOut:
+	case access.ActionSignOut:
 		return h.access.SignOut, true
-	case domain.AccessAIOn, domain.AccessAIOff:
-		return set(h.access.SetAI, action == domain.AccessAIOn), true
-	case domain.AccessAudioOn, domain.AccessAudioOff:
-		return set(h.access.SetAudio, action == domain.AccessAudioOn), true
+	case access.ActionAIOn, access.ActionAIOff:
+		return set(h.access.SetAI, action == access.ActionAIOn), true
+	case access.ActionAudioOn, access.ActionAudioOff:
+		return set(h.access.SetAudio, action == access.ActionAudioOn), true
 	default:
 		return nil, false
 	}

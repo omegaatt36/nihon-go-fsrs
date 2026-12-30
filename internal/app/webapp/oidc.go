@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oidc"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
 const (
@@ -50,9 +50,9 @@ const (
 )
 
 type IdentityRepository interface {
-	LinkIdentity(ctx context.Context, id domain.Identity) (linked bool, err error)
+	LinkIdentity(ctx context.Context, id access.LinkedIdentity) (linked bool, err error)
 	IdentityUser(ctx context.Context, issuer, subject string) (userID int64, ok bool, err error)
-	UserIdentities(ctx context.Context, userID int64) ([]domain.Identity, error)
+	UserIdentities(ctx context.Context, userID int64) ([]access.LinkedIdentity, error)
 	UnlinkIdentity(ctx context.Context, userID, id int64) (removed bool, err error)
 }
 
@@ -212,7 +212,7 @@ func (h *Handler) joinRequest(r *http.Request, who oidc.Identity, ask bool) stri
 		if !h.admit(r, h.joinLimit, reasonJoin) {
 			return oidcBusy
 		}
-		state, err = h.access.Request(r.Context(), domain.JoinRequest{Issuer: who.Issuer, Subject: who.Subject, Email: who.Email, EmailVerified: who.EmailVerified})
+		state, err = h.access.Request(r.Context(), access.JoinRequest{Issuer: who.Issuer, Subject: who.Subject, Email: who.Email, EmailVerified: who.EmailVerified})
 	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "join request failed", "error", err)
@@ -240,7 +240,7 @@ func (h *Handler) linkIdentity(r *http.Request, who oidc.Identity) string {
 	if !ok || userID < 0 {
 		return oidcFailed
 	}
-	linked, err := h.identities.LinkIdentity(r.Context(), domain.Identity{
+	linked, err := h.identities.LinkIdentity(r.Context(), access.LinkedIdentity{
 		UserID: userID, Issuer: who.Issuer, Subject: who.Subject,
 		Label: cmp.Or(who.Email, h.external.name), LinkedAt: time.Now(),
 	})

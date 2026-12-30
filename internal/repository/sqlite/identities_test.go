@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 func TestIdentityBelongsToOneLearner(t *testing.T) {
@@ -14,9 +14,9 @@ func TestIdentityBelongsToOneLearner(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { s.Close() })
-	id := domain.Identity{UserID: 1, Issuer: "https://id.example", Subject: "a", Label: "old@example.com", LinkedAt: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
+	id := access.LinkedIdentity{UserID: 1, Issuer: "https://id.example", Subject: "a", Label: "old@example.com", LinkedAt: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
 
-	link := func(id domain.Identity, want bool) {
+	link := func(id access.LinkedIdentity, want bool) {
 		t.Helper()
 		if linked, err := s.LinkIdentity(ctx, id); err != nil || linked != want {
 			t.Fatalf("LinkIdentity(%+v) = %v, %v, want %v", id, linked, err, want)
