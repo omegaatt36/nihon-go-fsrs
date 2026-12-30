@@ -1,9 +1,9 @@
 package japanese
 
 import (
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 var missionTopics = map[string]practice.MissionTopic{

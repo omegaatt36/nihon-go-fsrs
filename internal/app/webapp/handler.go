@@ -17,13 +17,13 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type Handler struct {
@@ -231,7 +231,7 @@ func newHandler(p Params) (*Handler, error) {
 	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
 	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
 	h.choiceLabels, h.kana = parts.Labels, parts.Kana
-	h.digester = practice.NewDigester(p.Scheduler, cat.Words, parts.Describe, parts.Missions)
+	h.digester = practice.NewDigester(p.Scheduler, digestOptions(cat.Words, parts))
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {

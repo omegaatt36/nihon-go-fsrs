@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type choiceQuizView struct {

@@ -9,10 +9,10 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type liveTokenResponse struct {
@@ -198,6 +198,27 @@ func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request
 	if err := enc.Encode(sessions); err != nil {
 		slog.WarnContext(r.Context(), "failed to encode live sessions", "error", err)
 	}
+}
+
+func digestOptions(words []domain.Word, parts webpart.Parts) practice.DigestOptions {
+	o := practice.DigestOptions{
+		Words: make([]practice.Word, 0, len(words)), WordKind: domain.ItemVocab,
+		Describe: parts.Describe, Topics: parts.Missions,
+	}
+	for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
+		o.WordDirections = append(o.WordDirections, string(dir))
+	}
+	for _, scene := range domain.RolePlayScenarios() {
+		o.Scenes = append(o.Scenes, scene.ID)
+	}
+	for _, w := range words {
+		text := w.Kana
+		if w.Kanji != w.Kana {
+			text = w.Kanji + "（" + w.Kana + "）"
+		}
+		o.Words = append(o.Words, practice.Word{Key: w.ItemKey(), Text: text, Spelling: w.Kanji, Meaning: w.English})
+	}
+	return o
 }
 
 func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {

@@ -8,6 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
@@ -15,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/onyomi"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/datapack"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type Setup struct {

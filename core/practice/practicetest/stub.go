@@ -1,4 +1,5 @@
-package testutil
+// Package practicetest has a store for tests that returns what a test puts in it.
+package practicetest
 
 import (
 	"context"

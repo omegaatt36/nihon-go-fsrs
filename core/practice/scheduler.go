@@ -1,3 +1,5 @@
+// Package practice serves the pages of a study app: one scheduler over a full store, the
+// study log an AI tutor reads, and speaking missions with the words that need practice.
 package practice
 
 import (
@@ -6,17 +8,19 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
+// Scheduler adds to study.Scheduler what the pages read and write. A nil Scheduler has nothing
+// to study.
 type Scheduler struct {
-	repo    ProgressRepository
+	repo    Store
 	engine  *study.Scheduler
 	buckets []study.Bucket
 }
 
-func NewScheduler(repo ProgressRepository, policy study.Policy, opts ...study.SchedulerOption) *Scheduler {
+func NewScheduler(repo Store, policy study.Policy, opts ...study.SchedulerOption) *Scheduler {
 	return &Scheduler{repo: repo, engine: study.NewScheduler(repo, policy, opts...)}
 }
 
@@ -43,6 +47,7 @@ func (s *Scheduler) NextKey(ctx context.Context, userID int64, kind study.ItemKi
 	return s.core().NextKey(ctx, userID, kind, direction, allKeys, now)
 }
 
+// From returns a scheduler that picks from these buckets only.
 func (s *Scheduler) From(buckets ...study.Bucket) *Scheduler {
 	if s == nil {
 		return nil
@@ -237,7 +242,7 @@ func (s *Scheduler) ShadowDue(ctx context.Context, userID int64, now time.Time) 
 	if s == nil || s.repo == nil {
 		return nil, fmt.Errorf("shadowing progress unavailable")
 	}
-	return s.repo.Due(ctx, userID, domain.ItemShadow, "repeat", now, study.DueScanLimit)
+	return s.repo.Due(ctx, userID, drill.KindShadow, drill.ShadowRepeat, now, study.DueScanLimit)
 }
 
 func (s *Scheduler) LearnedAt(ctx context.Context, userID int64, kind study.ItemKind) (map[string]time.Time, error) {

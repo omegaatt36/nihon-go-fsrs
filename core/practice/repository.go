@@ -7,7 +7,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
-type ProgressRepository interface {
+// Store is everything the pages of a study app ask of a store. The one in core/sqlite has it all.
+type Store interface {
 	study.SchedulerStore
 	study.DailyPlanStore
 	study.MarkStore

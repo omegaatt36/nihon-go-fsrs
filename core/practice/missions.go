@@ -6,9 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// MissionTopic lists the words that fit a scene, separated by spaces, and a pattern to use.
 type MissionTopic struct {
 	Words   string
 	Pattern string
@@ -20,6 +21,7 @@ type MissionTarget struct {
 	score int
 }
 
+// Mission is a role-play scene with words the learner should practise in it.
 type Mission struct {
 	ID      string
 	Pattern string
@@ -41,20 +43,21 @@ func (d *Digester) Missions(ctx context.Context, userID int64, now time.Time) []
 	return d.MissionsFor(ctx, userID, now, nil)
 }
 
+// MissionsFor ranks the scenes by how much their words need practice. Words in inBook count more.
 func (d *Digester) MissionsFor(ctx context.Context, userID int64, now time.Time, inBook map[string]bool) []Mission {
 	sig := d.wordSignals(ctx, userID, now)
 	byWord := map[string][]string{}
 	for key, w := range d.words {
-		if sig.marks[key] != domain.MarkKnown {
-			byWord[w.Kanji] = append(byWord[w.Kanji], key)
+		if sig.marks[key] != study.MarkKnown {
+			byWord[w.Spelling] = append(byWord[w.Spelling], key)
 		}
 	}
-	scenes := domain.RolePlayScenarios()
+	scenes := d.o.Scenes
 	plans := make([]Mission, 0, len(scenes))
 	for i := range scenes {
 		scene := scenes[(i+now.YearDay()-1)%len(scenes)]
-		topic := d.topics[scene.ID]
-		m := Mission{ID: scene.ID, Pattern: topic.Pattern, Targets: []MissionTarget{}}
+		topic := d.o.Topics[scene]
+		m := Mission{ID: scene, Pattern: topic.Pattern, Targets: []MissionTarget{}}
 		for word := range strings.FieldsSeq(topic.Words) {
 			for _, key := range byWord[word] {
 				m.Targets = append(m.Targets, d.target(sig, key, inBook))
@@ -81,8 +84,8 @@ type wordSignals struct {
 func (d *Digester) wordSignals(ctx context.Context, userID int64, now time.Time) wordSignals {
 	sig := wordSignals{marks: d.scheduler.MarksFor(ctx, userID), due: map[string]bool{}, misses: map[string]int{}, today: map[string]bool{}}
 	if d.scheduler != nil && d.scheduler.repo != nil {
-		for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
-			rows, err := d.scheduler.repo.Due(ctx, userID, domain.ItemVocab, string(dir), now, 200)
+		for _, dir := range d.o.WordDirections {
+			rows, err := d.scheduler.repo.Due(ctx, userID, d.o.WordKind, dir, now, 200)
 			if err != nil {
 				continue
 			}
@@ -91,7 +94,7 @@ func (d *Digester) wordSignals(ctx context.Context, userID int64, now time.Time)
 			}
 		}
 	}
-	if rows, err := d.scheduler.MostMissed(ctx, userID, domain.ItemVocab, 200); err == nil {
+	if rows, err := d.scheduler.MostMissed(ctx, userID, d.o.WordKind, 200); err == nil {
 		for _, row := range rows {
 			sig.misses[row.ItemKey] = max(sig.misses[row.ItemKey], row.Wrong)
 		}
@@ -99,7 +102,7 @@ func (d *Digester) wordSignals(ctx context.Context, userID int64, now time.Time)
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	if rows, err := d.scheduler.TouchedSince(ctx, userID, midnight); err == nil {
 		for _, row := range rows {
-			if row.ItemKind == domain.ItemVocab {
+			if row.ItemKind == d.o.WordKind {
 				sig.today[row.ItemKey] = true
 				sig.misses[row.ItemKey] = max(sig.misses[row.ItemKey], row.Wrong)
 			}
@@ -109,8 +112,8 @@ func (d *Digester) wordSignals(ctx context.Context, userID int64, now time.Time)
 }
 
 func (d *Digester) target(sig wordSignals, key string, inBook map[string]bool) MissionTarget {
-	text, meaning, _ := d.Describe(domain.ItemVocab, key)
-	item := DigestItem{Key: key, Kind: domain.ItemVocab, Text: text, Meaning: meaning, Wrong: sig.misses[key], Weak: sig.marks[key] == domain.MarkWeak}
+	text, meaning, _ := d.Describe(d.o.WordKind, key)
+	item := DigestItem{Key: key, Kind: d.o.WordKind, Text: text, Meaning: meaning, Wrong: sig.misses[key], Weak: sig.marks[key] == study.MarkWeak}
 	score := min(4, item.Wrong)
 	if item.Weak {
 		score += 8
@@ -137,11 +140,12 @@ func rankTargets(targets []MissionTarget) {
 	})
 }
 
+// WeakWords ranks the words marked weak or missed, whatever scene they fit.
 func (d *Digester) WeakWords(ctx context.Context, userID int64, now time.Time, inBook map[string]bool, limit int) []MissionTarget {
 	sig := d.wordSignals(ctx, userID, now)
 	var targets []MissionTarget
 	for key := range d.words {
-		if sig.marks[key] == domain.MarkKnown || (sig.marks[key] != domain.MarkWeak && sig.misses[key] == 0) {
+		if sig.marks[key] == study.MarkKnown || (sig.marks[key] != study.MarkWeak && sig.misses[key] == 0) {
 			continue
 		}
 		targets = append(targets, d.target(sig, key, inBook))

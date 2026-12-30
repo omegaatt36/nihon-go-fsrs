@@ -8,7 +8,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const maxDigestItems = 40
@@ -24,6 +23,7 @@ type DigestItem struct {
 	Weak     bool
 }
 
+// Digest is the study log of one day, for an AI tutor.
 type Digest struct {
 	Day       string
 	Streak    int
@@ -35,22 +35,36 @@ type Digest struct {
 
 type Digester struct {
 	scheduler *Scheduler
-	words     map[string]domain.Word
-	describe  Describe
-	topics    map[string]MissionTopic
+	words     map[string]Word
+	o         DigestOptions
 }
 
+// Describe gives the text an AI tutor reads for an item that is not a word.
 type Describe func(kind study.ItemKind, key string) (text string, ok bool)
 
-func NewDigester(scheduler *Scheduler, words []domain.Word, describe Describe, topics map[string]MissionTopic) *Digester {
-	d := &Digester{
-		scheduler: scheduler,
-		words:     make(map[string]domain.Word, len(words)),
-		describe:  describe,
-		topics:    topics,
-	}
-	for _, w := range words {
-		d.words[w.ItemKey()] = w
+// Word is a word as the digest shows it. Spelling is how a MissionTopic writes it.
+type Word struct {
+	Key      string
+	Text     string
+	Spelling string
+	Meaning  string
+}
+
+// DigestOptions is what the app teaches. Missions pick from the words of WordKind, which are
+// asked in WordDirections.
+type DigestOptions struct {
+	Words          []Word
+	WordKind       study.ItemKind
+	WordDirections []string
+	Describe       Describe
+	Scenes         []string
+	Topics         map[string]MissionTopic
+}
+
+func NewDigester(scheduler *Scheduler, o DigestOptions) *Digester {
+	d := &Digester{scheduler: scheduler, words: make(map[string]Word, len(o.Words)), o: o}
+	for _, w := range o.Words {
+		d.words[w.Key] = w
 	}
 	return d
 }
@@ -60,9 +74,10 @@ type digestKey struct {
 	key  string
 }
 
+// Today sums up the learner's day so far, items still being learned first.
 func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due map[study.ItemKind]int) (Digest, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	digest := Digest{Day: midnight.Format(time.DateOnly), Due: drill.Due(due), ShadowDue: due[domain.ItemShadow]}
+	digest := Digest{Day: midnight.Format(time.DateOnly), Due: drill.Due(due), ShadowDue: due[drill.KindShadow]}
 
 	streak, err := d.scheduler.Streak(ctx, userID, now)
 	if err != nil {
@@ -95,7 +110,7 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 				Key:     p.ItemKey,
 				Text:    text,
 				Meaning: meaning,
-				Weak:    marks[p.ItemKey] == domain.MarkWeak,
+				Weak:    marks[p.ItemKey] == study.MarkWeak,
 			}
 			merged[k] = item
 			order = append(order, k)
@@ -139,8 +154,8 @@ func (d *Digester) Today(ctx context.Context, userID int64, now time.Time, due m
 }
 
 func (d *Digester) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
-	if d.describe != nil {
-		if text, ok := d.describe(kind, key); ok {
+	if d.o.Describe != nil {
+		if text, ok := d.o.Describe(kind, key); ok {
 			return text, "", true
 		}
 	}
@@ -148,8 +163,5 @@ func (d *Digester) Describe(kind study.ItemKind, key string) (text, meaning stri
 	if !found {
 		return "", "", false
 	}
-	if w.Kanji == w.Kana {
-		return w.Kana, w.English, true
-	}
-	return w.Kanji + "（" + w.Kana + "）", w.English, true
+	return w.Text, w.Meaning, true
 }
