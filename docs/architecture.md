@@ -39,7 +39,7 @@ core/oidc                     ── sign-in with Google or another OpenID Conne
 core/progress                 ── where a learner stands: today, course lesson, weak items
 internal/service/reminder     ── the daily reminder: who is due, when, and what it says
 internal/service/push         ── browser notifications to the devices that asked for them
-internal/service/access       ── who may use the server and what for, requests to join, the admin's decisions
+core/access                   ── who may use the server and what for, requests to join, the admin's decisions
 core/accesstoken              ── tokens AI assistants read progress with
 core/oauth                    ── OAuth sign-in that hands AI apps those tokens
 internal/service/ai           ── calls to Gemini, within the busy check, hourly limits and daily quotas
@@ -77,7 +77,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `internal/app/observability` | Operational metrics on a listener of their own |
-| `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
+| `core/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
 | `internal/service/practice` | `study.Scheduler` over this app's store: the daily plan, marks and progress reads. Also the study log for AI tutors and Live mission ranking |
 | `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
