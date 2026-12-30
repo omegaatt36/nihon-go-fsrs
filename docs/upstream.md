@@ -37,6 +37,8 @@ start-up), `core/language` (what an app teaches, and what the AI features are
 told about it), `core/roleplay` (scenes to act out with an AI partner),
 `core/sqlite` (one SQLite store for all of these), `core/mcp` (the MCP server),
 `core/accesstoken` and `core/oauth` (how AI assistants connect to it),
+`core/webapp` (the web app, with its built interface), `core/webpart` (what a
+language and the web app need from each other), `core/observability` (metrics),
 `core/access` (who may use the server, and requests to join), `core/ai` (Gemini
 requests and their limits), `core/live` (transcripts and reviews of voice
 conversations), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
@@ -166,7 +168,7 @@ aloud in the study language's voice.
 The learner turns listening off or typing on in the drill's settings. Such a
 drill has the same questions for every learner. One that needs more than this,
 such as questions built from a word list, is written against
-`internal/app/webpart`: build a `webpart.Drill` over the `webpart.Host` it is
+`core/webpart`: build a `webpart.Drill` over the `webpart.Host` it is
 given and return it from the function in `webapp.Params.LanguageParts`.
 `internal/app/japanese` does this for the Japanese drills. A drill that asks the
 words of a learner's courses sets `CourseKey`, and the course pages then count
@@ -180,7 +182,8 @@ These checks pass today:
 
 - `core/doc_test.go` keeps `core/` free of this app: its packages import only
   the standard library, `go-fsrs` and each other, plus the SQLite driver in
-  `core/sqlite`.
+  `core/sqlite`. Only the tests of `core/webapp` also use the Japanese app, to
+  run the pages with a full set of drills.
 - `core/second_app_test.go` builds a small app that is neither Japanese nor
   this app, using only the public core packages. It keeps its own cards
   behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
@@ -193,20 +196,22 @@ These checks pass today:
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
 
-A second app in another repository could not yet reuse everything the
-English prototype does, because these packages are still internal:
+Nothing a second app needs is left in `internal/`. Publishing `core/` now would
+give it FSRS cards, the storage contracts and a SQLite store for them, the
+scheduler with its daily limits and answer receipts, the study log for AI
+tutors, course files and their import, the drills over them, study languages,
+role-play scenes, progress reports, learner records, AI requests with their
+limits, daily reminders, access for learners and AI assistants, and the web app
+with its interface. What is left before that:
 
-| Package | What is left to do |
-|---|---|
-| `internal/app/webapp`, `internal/app/webpart` | Neither imports Japanese code any more; the Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are in `internal/app/japanese`. Both still have to move to `core/`, with `internal/app/observability`, which the web app uses. The interface keeps the names of the Japanese drill kinds for itself. |
-
-Publishing `core/` now would give a second app FSRS cards, the storage
-contracts and a SQLite store for them, the scheduler with its daily limits and
-answer receipts, the study log for AI tutors, course files and their import,
-the drills over them, study languages, role-play scenes, progress reports,
-learner records, AI requests with their limits, daily reminders, and access for
-learners and AI assistants. Each app would still write its own web interface.
-Splitting the module stays a separate decision.
+- A guide to making your own app, with a sample app outside this module that
+  is built in CI.
+- The flags and wiring of a server are still in `cmd/internal/hosting`, so a
+  second app writes its own.
+- The interface has its own pages and names for the Japanese drill kinds, so an
+  app cannot use one of these names for a drill of its own.
+- How `core/` is versioned is not decided. Splitting the module stays a separate
+  decision.
 
 ## Constraints
 

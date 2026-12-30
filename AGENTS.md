@@ -22,7 +22,7 @@ themselves. Read the page that fits the work before you start:
 - **Never add a Go module or an npm package without authorization.** Keep both
   TypeScript versions in `frontend/package.json`: `svelte-check` runs on 7, and
   Svelte's tools still need the API of 6.
-- **Never edit generated files by hand.** For `internal/app/webapp/frontend/`, edit
+- **Never edit generated files by hand.** For `core/webapp/frontend/`, edit
   `frontend/` and run `task frontend`. For `core/sqlite/sqlitedb/`, edit
   `queries.sql` and run `task sqlc`. CI checks the generated output. If
   `npm` or `sqlc` is missing, stop and report.

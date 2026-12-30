@@ -113,7 +113,7 @@ GitHub Actions 的 **Open data pack** 工作流程每週一會製作中英兩種
 
 ```sh
 NIHONGO_SMOKE_DATA_DIR="$PWD/tmp/open-pack" \
-  go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+  go test ./core/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
 ```
 
 資料包比較小時，可以用 `NIHONGO_SMOKE_MIN_WORDS`、`_KANJI`、`_PARTICLES`、`_CLOZE` 和 `_GRAMMAR` 調低預期的數量。
