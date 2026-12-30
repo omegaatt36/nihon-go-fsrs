@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
@@ -25,17 +24,17 @@ func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	answer(1, domain.ItemVerb, "食べる")
-	answer(1, domain.ItemKana, "あ")
-	answer(2, domain.ItemVerb, "食べる")
+	answer(1, itemVerb, "食べる")
+	answer(1, itemKana, "あ")
+	answer(2, itemVerb, "食べる")
 	if err := s.SaveDailyPlan(ctx, 1, study.DailyPlan{NewLimit: 5, Timezone: "UTC"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVerb, "見る", now); err != nil || !ok {
+	if ok, err := s.IntroduceItem(ctx, 1, itemVerb, "見る", now); err != nil || !ok {
 		t.Fatalf("IntroduceItem = %v, %v, want true", ok, err)
 	}
 
-	if err := s.ResetKind(ctx, 1, domain.ItemVerb); err != nil {
+	if err := s.ResetKind(ctx, 1, itemVerb); err != nil {
 		t.Fatalf("ResetKind: %v", err)
 	}
 
@@ -48,17 +47,38 @@ func TestResetKindErasesOnlyThatDrillForThatLearner(t *testing.T) {
 		return n
 	}
 	for _, table := range []string{"progress", "daily_plan_introductions", "answer_history"} {
-		if n := rows(table, 1, domain.ItemVerb); n != 0 {
+		if n := rows(table, 1, itemVerb); n != 0 {
 			t.Errorf("%s still holds %d verb rows for the reset learner", table, n)
 		}
 	}
-	if n := rows("progress", 1, domain.ItemKana); n != 1 {
+	if n := rows("progress", 1, itemKana); n != 1 {
 		t.Errorf("reset verb touched kana progress: %d rows, want 1", n)
 	}
-	if n := rows("answer_history", 1, domain.ItemKana); n != 1 {
+	if n := rows("answer_history", 1, itemKana); n != 1 {
 		t.Errorf("reset verb touched kana history: %d rows, want 1", n)
 	}
-	if n := rows("progress", 2, domain.ItemVerb); n != 1 {
+	if n := rows("progress", 2, itemVerb); n != 1 {
 		t.Errorf("reset touched another learner's verb progress: %d rows, want 1", n)
+	}
+}
+
+func TestResetKindClearsATableOfTheApp(t *testing.T) {
+	ctx := t.Context()
+	s := openTestStore(t)
+	if _, err := s.DB().ExecContext(ctx, `CREATE TABLE app_notes (user_id INTEGER NOT NULL, note TEXT NOT NULL);
+		INSERT INTO app_notes VALUES (1, 'a'), (1, 'b'), (2, 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	s.ClearOnReset(itemVerb, "app_notes")
+	for _, tt := range []struct {
+		kind study.ItemKind
+		left int
+	}{{itemKana, 3}, {itemVerb, 1}} {
+		if err := s.ResetKind(ctx, 1, tt.kind); err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t, s.DB(), "app_notes"); n != tt.left {
+			t.Errorf("%d notes left after resetting %s, want %d", n, tt.kind, tt.left)
+		}
 	}
 }

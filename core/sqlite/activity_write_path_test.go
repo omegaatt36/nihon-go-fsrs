@@ -5,10 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
@@ -18,12 +16,12 @@ func TestRecordAnswerSameDayTwiceSingleActivityRow(t *testing.T) {
 	if err := s.InitializeDailyPlan(ctx, 7, "UTC"); err != nil {
 		t.Fatalf("InitializeDailyPlan failed: %v", err)
 	}
-	sched := practice.NewScheduler(s, jpquiz.Policy())
+	sched := study.NewScheduler(s, drill.CoursePolicy())
 	morning := time.Date(2026, 8, 29, 8, 0, 0, 0, time.UTC)
 	evening := morning.Add(11 * time.Hour)
 
 	for _, now := range []time.Time{morning, evening} {
-		if err := sched.RecordAnswer(ctx, 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
+		if err := sched.RecordAnswer(ctx, 7, itemKana, "forward", "あ", true, study.InputType, now, study.AnswerAttempt{}); err != nil {
 			t.Fatalf("RecordAnswer failed: %v", err)
 		}
 	}

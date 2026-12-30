@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 )
 
 const dateLayout = "2006-01-02"

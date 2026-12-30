@@ -42,7 +42,7 @@ jobs:
 
       - name: Verify generated SQLite queries
         run: |
-          version=$(sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go)
+          version=$(sed -n 's|^//   sqlc ||p' core/sqlite/sqlitedb/queries.sql.go)
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@"$version" diff
 
       - name: Set up Node.js

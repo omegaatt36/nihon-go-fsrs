@@ -11,7 +11,6 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func reviewMemory(stability float64, lastSeen time.Time) study.Progress {
@@ -37,7 +36,7 @@ func TestOpenMigrationIdempotent(t *testing.T) {
 		t.Fatalf("first Open failed: %v", err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	want := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", State: fsrs.Review, Stability: 4.5, Difficulty: 6.25, DueAt: now, Correct: 5, Wrong: 1, LastSeen: now}
+	want := study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: "あ", State: fsrs.Review, Stability: 4.5, Difficulty: 6.25, DueAt: now, Correct: 5, Wrong: 1, LastSeen: now}
 	if err := s1.Upsert(ctx, want); err != nil {
 		t.Fatalf("upsert before reopen failed: %v", err)
 	}
@@ -51,7 +50,7 @@ func TestOpenMigrationIdempotent(t *testing.T) {
 	}
 	defer s2.Close()
 
-	got, ok, err := s2.Get(ctx, 1, domain.ItemKana, "", "あ")
+	got, ok, err := s2.Get(ctx, 1, itemKana, "", "あ")
 	if err != nil {
 		t.Fatalf("get after reopen failed: %v", err)
 	}
@@ -67,7 +66,7 @@ func TestUpsertAndGetRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 
-	if _, ok, err := s.Get(ctx, 1, domain.ItemVocab, "", "水\tみず"); err != nil {
+	if _, ok, err := s.Get(ctx, 1, itemVocab, "", "水\tみず"); err != nil {
 		t.Fatalf("get on empty store failed: %v", err)
 	} else if ok {
 		t.Fatal("get on empty store: want ok=false")
@@ -75,7 +74,7 @@ func TestUpsertAndGetRoundTrip(t *testing.T) {
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	p := study.Progress{
-		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず",
+		UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず",
 		State: fsrs.Learning, Stability: 2.5, Difficulty: 7.125, RemainingSteps: 1,
 		DueAt: now, Correct: 4, Wrong: 2, LastSeen: now,
 	}
@@ -83,7 +82,7 @@ func TestUpsertAndGetRoundTrip(t *testing.T) {
 		t.Fatalf("upsert failed: %v", err)
 	}
 
-	got, ok, err := s.Get(ctx, 1, domain.ItemVocab, "", "水\tみず")
+	got, ok, err := s.Get(ctx, 1, itemVocab, "", "水\tみず")
 	if err != nil || !ok {
 		t.Fatalf("get after upsert: ok=%v err=%v", ok, err)
 	}
@@ -101,7 +100,7 @@ func TestUpsertAndGetRoundTrip(t *testing.T) {
 	if err := s.Upsert(ctx, updated); err != nil {
 		t.Fatalf("second upsert failed: %v", err)
 	}
-	got, ok, err = s.Get(ctx, 1, domain.ItemVocab, "", "水\tみず")
+	got, ok, err = s.Get(ctx, 1, itemVocab, "", "水\tみず")
 	if err != nil || !ok {
 		t.Fatalf("get after second upsert: ok=%v err=%v", ok, err)
 	}
@@ -116,10 +115,10 @@ func TestDueOrdersMostOverdueFirstAndExcludesFuture(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "overdue-hour", DueAt: now.Add(-time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "overdue-minute", DueAt: now.Add(-time.Minute), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "not-due-yet", DueAt: now.Add(time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "wrong-kind", DueAt: now.Add(-time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "overdue-hour", DueAt: now.Add(-time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "overdue-minute", DueAt: now.Add(-time.Minute), LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "not-due-yet", DueAt: now.Add(time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "wrong-kind", DueAt: now.Add(-time.Hour), LastSeen: now},
 	}
 	for _, it := range items {
 		if err := s.Upsert(ctx, it); err != nil {
@@ -127,7 +126,7 @@ func TestDueOrdersMostOverdueFirstAndExcludesFuture(t *testing.T) {
 		}
 	}
 
-	due, err := s.Due(ctx, 1, domain.ItemKana, "", now, 10)
+	due, err := s.Due(ctx, 1, itemKana, "", now, 10)
 	if err != nil {
 		t.Fatalf("Due failed: %v", err)
 	}
@@ -145,12 +144,12 @@ func TestSeenKeys(t *testing.T) {
 	now := time.Now().UTC()
 
 	for _, key := range []string{"あ", "い"} {
-		if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: key, DueAt: now, LastSeen: now}); err != nil {
+		if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: key, DueAt: now, LastSeen: now}); err != nil {
 			t.Fatalf("upsert %s failed: %v", key, err)
 		}
 	}
 
-	seen, err := s.SeenKeys(ctx, 1, domain.ItemKana, "")
+	seen, err := s.SeenKeys(ctx, 1, itemKana, "")
 	if err != nil {
 		t.Fatalf("SeenKeys failed: %v", err)
 	}
@@ -171,9 +170,9 @@ func TestStatsAggregation(t *testing.T) {
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 
 	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "a", DueAt: now.Add(-time.Hour), Correct: 1, Wrong: 1, LastSeen: now.Add(-time.Hour)},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "b", DueAt: now.Add(time.Hour), Correct: 2, Wrong: 0, LastSeen: now.Add(-30 * 24 * time.Hour)},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "c", State: fsrs.Review, Stability: 100, Difficulty: 5, DueAt: now.Add(-time.Hour), Correct: 3, Wrong: 0, LastSeen: now.Add(-time.Hour)},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "a", DueAt: now.Add(-time.Hour), Correct: 1, Wrong: 1, LastSeen: now.Add(-time.Hour)},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "b", DueAt: now.Add(time.Hour), Correct: 2, Wrong: 0, LastSeen: now.Add(-30 * 24 * time.Hour)},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "c", State: fsrs.Review, Stability: 100, Difficulty: 5, DueAt: now.Add(-time.Hour), Correct: 3, Wrong: 0, LastSeen: now.Add(-time.Hour)},
 	}
 	for _, it := range items {
 		if err := s.Upsert(ctx, it); err != nil {
@@ -181,7 +180,7 @@ func TestStatsAggregation(t *testing.T) {
 		}
 	}
 
-	stats, err := s.Stats(ctx, 1, domain.ItemKana, now)
+	stats, err := s.Stats(ctx, 1, itemKana, now)
 	if err != nil {
 		t.Fatalf("Stats failed: %v", err)
 	}
@@ -208,9 +207,9 @@ func TestMostMissedOrdersByWrongDescendingAndExcludesZero(t *testing.T) {
 	now := time.Now().UTC()
 
 	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "never-missed", Correct: 5, Wrong: 0, DueAt: now, LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "missed-once", Correct: 1, Wrong: 1, DueAt: now, LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "missed-thrice", Correct: 0, Wrong: 3, DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "never-missed", Correct: 5, Wrong: 0, DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "missed-once", Correct: 1, Wrong: 1, DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "missed-thrice", Correct: 0, Wrong: 3, DueAt: now, LastSeen: now},
 	}
 	for _, it := range items {
 		if err := s.Upsert(ctx, it); err != nil {
@@ -218,7 +217,7 @@ func TestMostMissedOrdersByWrongDescendingAndExcludesZero(t *testing.T) {
 		}
 	}
 
-	missed, err := s.MostMissed(ctx, 1, domain.ItemKana, 10)
+	missed, err := s.MostMissed(ctx, 1, itemKana, 10)
 	if err != nil {
 		t.Fatalf("MostMissed failed: %v", err)
 	}
@@ -238,7 +237,7 @@ func TestMostMissedAggregatesAcrossDirectionsWithoutDuplicateItemKey(t *testing.
 	const multiDirectionKey = "会う\tあう"
 	for _, direction := range []string{"kanji_to_reading", "reading_to_meaning", "meaning_to_reading"} {
 		p := study.Progress{
-			UserID: 1, ItemKind: domain.ItemVocab, ItemKey: multiDirectionKey, Direction: direction,
+			UserID: 1, ItemKind: itemVocab, ItemKey: multiDirectionKey, Direction: direction,
 			Correct: 0, Wrong: 1, DueAt: now, LastSeen: now,
 		}
 		if err := s.Upsert(ctx, p); err != nil {
@@ -246,14 +245,14 @@ func TestMostMissedAggregatesAcrossDirectionsWithoutDuplicateItemKey(t *testing.
 		}
 	}
 	other := study.Progress{
-		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_reading",
+		UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "kanji_to_reading",
 		Correct: 0, Wrong: 1, DueAt: now, LastSeen: now,
 	}
 	if err := s.Upsert(ctx, other); err != nil {
 		t.Fatalf("upsert second item failed: %v", err)
 	}
 
-	missed, err := s.MostMissed(ctx, 1, domain.ItemVocab, 10)
+	missed, err := s.MostMissed(ctx, 1, itemVocab, 10)
 	if err != nil {
 		t.Fatalf("MostMissed failed: %v", err)
 	}
@@ -290,11 +289,11 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 	now := time.Now().UTC()
 
 	kanjiToReading := study.Progress{
-		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "誰\tだれ", Direction: "kanji_to_reading",
+		UserID: 1, ItemKind: itemVocab, ItemKey: "誰\tだれ", Direction: "kanji_to_reading",
 		State: fsrs.Review, Stability: 30, Difficulty: 4, Correct: 8, Wrong: 0, DueAt: now, LastSeen: now,
 	}
 	meaningToReading := study.Progress{
-		UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "誰\tだれ", Direction: "meaning_to_reading",
+		UserID: 1, ItemKind: itemVocab, ItemKey: "誰\tだれ", Direction: "meaning_to_reading",
 		Correct: 0, Wrong: 4, DueAt: now, LastSeen: now,
 	}
 	if err := s.Upsert(ctx, kanjiToReading); err != nil {
@@ -304,7 +303,7 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 		t.Fatalf("upsert meaning_to_reading failed: %v", err)
 	}
 
-	gotEasy, ok, err := s.Get(ctx, 1, domain.ItemVocab, "kanji_to_reading", "誰\tだれ")
+	gotEasy, ok, err := s.Get(ctx, 1, itemVocab, "kanji_to_reading", "誰\tだれ")
 	if err != nil || !ok {
 		t.Fatalf("Get(kanji_to_reading) ok=%v err=%v", ok, err)
 	}
@@ -312,7 +311,7 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 		t.Errorf("Get(kanji_to_reading) = %+v, want State=Review Stability=30 Correct=8 Wrong=0 (unaffected by the other direction's row)", gotEasy)
 	}
 
-	gotHard, ok, err := s.Get(ctx, 1, domain.ItemVocab, "meaning_to_reading", "誰\tだれ")
+	gotHard, ok, err := s.Get(ctx, 1, itemVocab, "meaning_to_reading", "誰\tだれ")
 	if err != nil || !ok {
 		t.Fatalf("Get(meaning_to_reading) ok=%v err=%v", ok, err)
 	}
@@ -320,7 +319,7 @@ func TestProgressIsScopedByDirection(t *testing.T) {
 		t.Errorf("Get(meaning_to_reading) = %+v, want State=New Correct=0 Wrong=4 (unaffected by the other direction's row)", gotHard)
 	}
 
-	if _, ok, err := s.Get(ctx, 1, domain.ItemVocab, "reading_to_meaning", "誰\tだれ"); err != nil {
+	if _, ok, err := s.Get(ctx, 1, itemVocab, "reading_to_meaning", "誰\tだれ"); err != nil {
 		t.Fatalf("Get(reading_to_meaning) unexpected error: %v", err)
 	} else if ok {
 		t.Error("Get(reading_to_meaning): want ok=false — this item was never answered in that direction")
@@ -341,13 +340,13 @@ func TestRetentionAggregatesPerItemNotPerRow(t *testing.T) {
 		{"meaning_to_reading", reviewMemory(1, now.AddDate(0, 0, -30))},
 	} {
 		p := d.memory
-		p.UserID, p.ItemKind, p.ItemKey, p.Direction, p.Correct = 1, domain.ItemVocab, "誰\tだれ", d.direction, 1
+		p.UserID, p.ItemKind, p.ItemKey, p.Direction, p.Correct = 1, itemVocab, "誰\tだれ", d.direction, 1
 		if err := s.Upsert(ctx, p); err != nil {
 			t.Fatalf("upsert %s failed: %v", d.direction, err)
 		}
 	}
 
-	stats, err := s.Stats(ctx, 1, domain.ItemVocab, now)
+	stats, err := s.Stats(ctx, 1, itemVocab, now)
 	if err != nil {
 		t.Fatalf("Stats failed: %v", err)
 	}
@@ -371,11 +370,11 @@ func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k-oldest", Direction: "", DueAt: now.Add(-time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "v-middle", Direction: "kanji_to_reading", DueAt: now.Add(-30 * time.Minute), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVerb, ItemKey: "b-newest", Direction: "masu", DueAt: now.Add(-10 * time.Minute), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "k-not-due", Direction: "", DueAt: now.Add(time.Hour), LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "v-not-due", Direction: "kanji_to_reading", DueAt: now.Add(2 * time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "k-oldest", Direction: "", DueAt: now.Add(-time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "v-middle", Direction: "kanji_to_reading", DueAt: now.Add(-30 * time.Minute), LastSeen: now},
+		{UserID: 1, ItemKind: itemVerb, ItemKey: "b-newest", Direction: "masu", DueAt: now.Add(-10 * time.Minute), LastSeen: now},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "k-not-due", Direction: "", DueAt: now.Add(time.Hour), LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "v-not-due", Direction: "kanji_to_reading", DueAt: now.Add(2 * time.Hour), LastSeen: now},
 	}
 	for _, it := range items {
 		if err := s.Upsert(ctx, it); err != nil {
@@ -398,10 +397,10 @@ func TestDueAcrossKindsOrdersMostOverdueFirstAcrossKinds(t *testing.T) {
 		}
 	}
 
-	if due[1].ItemKind != domain.ItemVocab || due[1].Direction != "kanji_to_reading" {
+	if due[1].ItemKind != itemVocab || due[1].Direction != "kanji_to_reading" {
 		t.Errorf("DueAcrossKinds[1] = %+v, want ItemKind=vocab Direction=kanji_to_reading", due[1])
 	}
-	if due[2].ItemKind != domain.ItemVerb || due[2].Direction != "masu" {
+	if due[2].ItemKind != itemVerb || due[2].Direction != "masu" {
 		t.Errorf("DueAcrossKinds[2] = %+v, want ItemKind=verb Direction=masu", due[2])
 	}
 }
@@ -433,11 +432,11 @@ func TestKnownUsers(t *testing.T) {
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	for _, p := range []study.Progress{
-		{UserID: 42, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now},
-		{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: now},
-		{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "い", Direction: "read", DueAt: now, LastSeen: now},
-		{UserID: 42, ItemKind: domain.ItemVocab, ItemKey: "火\tha", Direction: "reverse", DueAt: now, LastSeen: now},
-		{UserID: -5, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now},
+		{UserID: 42, ItemKind: itemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now},
+		{UserID: 7, ItemKind: itemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: now},
+		{UserID: 7, ItemKind: itemKana, ItemKey: "い", Direction: "read", DueAt: now, LastSeen: now},
+		{UserID: 42, ItemKind: itemVocab, ItemKey: "火\tha", Direction: "reverse", DueAt: now, LastSeen: now},
+		{UserID: -5, ItemKind: itemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now},
 	} {
 		if err := s.Upsert(ctx, p); err != nil {
 			t.Fatalf("upsert %+v failed: %v", p, err)
@@ -460,10 +459,10 @@ func TestRetrievabilityForTakesMaxAcrossDirections(t *testing.T) {
 
 	stale, fresh := reviewMemory(10, now.AddDate(0, 0, -20)), reviewMemory(100, now)
 	items := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "word\tあ", Direction: string(domain.WordKanjiReading), State: stale.State, Stability: stale.Stability, Difficulty: stale.Difficulty, DueAt: now, LastSeen: stale.LastSeen},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "word\tあ", Direction: string(domain.WordReadingMeaning), State: fresh.State, Stability: fresh.Stability, Difficulty: fresh.Difficulty, DueAt: now, LastSeen: fresh.LastSeen},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "new\tあ", Direction: string(domain.WordKanjiReading), DueAt: now, LastSeen: now},
-		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "other-user\tあ", Direction: string(domain.WordKanjiReading), State: fresh.State, Stability: fresh.Stability, Difficulty: fresh.Difficulty, DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "word\tあ", Direction: "kanji_to_reading", State: stale.State, Stability: stale.Stability, Difficulty: stale.Difficulty, DueAt: now, LastSeen: stale.LastSeen},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "word\tあ", Direction: "reading_to_meaning", State: fresh.State, Stability: fresh.Stability, Difficulty: fresh.Difficulty, DueAt: now, LastSeen: fresh.LastSeen},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "new\tあ", Direction: "kanji_to_reading", DueAt: now, LastSeen: now},
+		{UserID: 2, ItemKind: itemVocab, ItemKey: "other-user\tあ", Direction: "kanji_to_reading", State: fresh.State, Stability: fresh.Stability, Difficulty: fresh.Difficulty, DueAt: now, LastSeen: now},
 	}
 	for _, it := range items {
 		if err := s.Upsert(ctx, it); err != nil {
@@ -471,7 +470,7 @@ func TestRetrievabilityForTakesMaxAcrossDirections(t *testing.T) {
 		}
 	}
 
-	got, err := s.RetrievabilityFor(ctx, 1, domain.ItemVocab, now)
+	got, err := s.RetrievabilityFor(ctx, 1, itemVocab, now)
 	if err != nil {
 		t.Fatalf("RetrievabilityFor failed: %v", err)
 	}
@@ -493,7 +492,7 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 
 	row := func(key, direction string, state fsrs.State) study.Progress {
 		return study.Progress{
-			UserID: 1, ItemKind: domain.ItemVocab, ItemKey: key, Direction: direction,
+			UserID: 1, ItemKind: itemVocab, ItemKey: key, Direction: direction,
 			State: state, Stability: 5, Difficulty: 5, DueAt: now, LastSeen: now,
 		}
 	}
@@ -510,12 +509,12 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 		}
 	}
 	other := row("other-kind", "a", fsrs.Review)
-	other.ItemKind = domain.ItemVerb
+	other.ItemKind = itemVerb
 	if err := s.Upsert(ctx, other); err != nil {
 		t.Fatalf("upsert other kind failed: %v", err)
 	}
 
-	got, err := s.LearnedKeys(ctx, 1, domain.ItemVocab)
+	got, err := s.LearnedKeys(ctx, 1, itemVocab)
 	if err != nil {
 		t.Fatalf("LearnedKeys failed: %v", err)
 	}
@@ -523,7 +522,7 @@ func TestLearnedKeysRequiresEveryDirectionInReview(t *testing.T) {
 		t.Errorf("LearnedKeys = %v, want only both-review", got)
 	}
 
-	in, err := s.LearnedKeysIn(ctx, 1, domain.ItemVocab, "a")
+	in, err := s.LearnedKeysIn(ctx, 1, itemVocab, "a")
 	if err != nil {
 		t.Fatalf("LearnedKeysIn failed: %v", err)
 	}
@@ -538,11 +537,11 @@ func TestTouchedSince(t *testing.T) {
 	cutoff := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 
 	rows := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "before", DueAt: cutoff, LastSeen: cutoff.Add(-time.Second)},
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "at-cutoff", DueAt: cutoff, LastSeen: cutoff},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "newest", Direction: "kanji_to_reading", DueAt: cutoff, LastSeen: cutoff.Add(5 * time.Hour)},
-		{UserID: 1, ItemKind: domain.ItemVerb, ItemKey: "middle", Direction: "masu", DueAt: cutoff, LastSeen: cutoff.Add(time.Hour)},
-		{UserID: 2, ItemKind: domain.ItemKana, ItemKey: "other-user", DueAt: cutoff, LastSeen: cutoff.Add(time.Hour)},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "before", DueAt: cutoff, LastSeen: cutoff.Add(-time.Second)},
+		{UserID: 1, ItemKind: itemKana, ItemKey: "at-cutoff", DueAt: cutoff, LastSeen: cutoff},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "newest", Direction: "kanji_to_reading", DueAt: cutoff, LastSeen: cutoff.Add(5 * time.Hour)},
+		{UserID: 1, ItemKind: itemVerb, ItemKey: "middle", Direction: "masu", DueAt: cutoff, LastSeen: cutoff.Add(time.Hour)},
+		{UserID: 2, ItemKind: itemKana, ItemKey: "other-user", DueAt: cutoff, LastSeen: cutoff.Add(time.Hour)},
 	}
 	for _, p := range rows {
 		if err := s.Upsert(ctx, p); err != nil {

@@ -8,33 +8,32 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestMarkUpsertOverwriteAndUnmark(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 
-	if err := s.Mark(ctx, 42, "水\tみず", domain.MarkKnown); err != nil {
+	if err := s.Mark(ctx, 42, "水\tみず", study.MarkKnown); err != nil {
 		t.Fatalf("Mark known failed: %v", err)
 	}
 	marks, err := s.MarksFor(ctx, 42)
 	if err != nil {
 		t.Fatalf("MarksFor failed: %v", err)
 	}
-	if got := marks["水\tみず"]; got != domain.MarkKnown {
-		t.Fatalf("MarksFor after Mark = %q, want %q", got, domain.MarkKnown)
+	if got := marks["水\tみず"]; got != study.MarkKnown {
+		t.Fatalf("MarksFor after Mark = %q, want %q", got, study.MarkKnown)
 	}
 
-	if err := s.Mark(ctx, 42, "水\tみず", domain.MarkWeak); err != nil {
+	if err := s.Mark(ctx, 42, "水\tみず", study.MarkWeak); err != nil {
 		t.Fatalf("Mark overwrite failed: %v", err)
 	}
 	marks, err = s.MarksFor(ctx, 42)
 	if err != nil {
 		t.Fatalf("MarksFor after overwrite failed: %v", err)
 	}
-	if got := marks["水\tみず"]; got != domain.MarkWeak {
-		t.Fatalf("MarksFor after overwrite = %q, want %q", got, domain.MarkWeak)
+	if got := marks["水\tみず"]; got != study.MarkWeak {
+		t.Fatalf("MarksFor after overwrite = %q, want %q", got, study.MarkWeak)
 	}
 
 	if err := s.Unmark(ctx, 42, "水\tみず"); err != nil {
@@ -56,10 +55,10 @@ func TestMarksForScopedToUser(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 
-	if err := s.Mark(ctx, 1, "あ", domain.MarkKnown); err != nil {
+	if err := s.Mark(ctx, 1, "あ", study.MarkKnown); err != nil {
 		t.Fatalf("Mark user 1 failed: %v", err)
 	}
-	if err := s.Mark(ctx, 2, "い", domain.MarkWeak); err != nil {
+	if err := s.Mark(ctx, 2, "い", study.MarkWeak); err != nil {
 		t.Fatalf("Mark user 2 failed: %v", err)
 	}
 
@@ -67,8 +66,8 @@ func TestMarksForScopedToUser(t *testing.T) {
 		userID int64
 		want   map[string]string
 	}{
-		{1, map[string]string{"あ": domain.MarkKnown}},
-		{2, map[string]string{"い": domain.MarkWeak}},
+		{1, map[string]string{"あ": study.MarkKnown}},
+		{2, map[string]string{"い": study.MarkWeak}},
 		{3, map[string]string{}},
 	} {
 		got, err := s.MarksFor(ctx, tc.userID)
@@ -94,13 +93,13 @@ func TestGuestPurgeDeletesOrphanedGuestMarks(t *testing.T) {
 	stale := now.Add(-8 * 24 * time.Hour)
 	fresh := now.Add(-6 * 24 * time.Hour)
 
-	if err := s.Upsert(ctx, study.Progress{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: -1, ItemKind: itemKana, ItemKey: "あ", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
 		t.Fatalf("upsert guest -1 failed: %v", err)
 	}
-	if err := s.Upsert(ctx, study.Progress{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "い", Direction: "", DueAt: now, LastSeen: fresh}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: -2, ItemKind: itemKana, ItemKey: "い", Direction: "", DueAt: now, LastSeen: fresh}); err != nil {
 		t.Fatalf("upsert guest -2 failed: %v", err)
 	}
-	if err := s.Upsert(ctx, study.Progress{UserID: 42, ItemKind: domain.ItemKana, ItemKey: "う", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: 42, ItemKind: itemKana, ItemKey: "う", Direction: "", DueAt: now, LastSeen: stale}); err != nil {
 		t.Fatalf("upsert user 42 failed: %v", err)
 	}
 	for _, tc := range []struct {
@@ -109,7 +108,7 @@ func TestGuestPurgeDeletesOrphanedGuestMarks(t *testing.T) {
 	}{
 		{-1, "あ"}, {-2, "い"}, {42, "う"},
 	} {
-		if err := s.Mark(ctx, tc.userID, tc.itemKey, domain.MarkKnown); err != nil {
+		if err := s.Mark(ctx, tc.userID, tc.itemKey, study.MarkKnown); err != nil {
 			t.Fatalf("Mark(%d, %q) failed: %v", tc.userID, tc.itemKey, err)
 		}
 	}
@@ -125,12 +124,12 @@ func TestGuestPurgeDeletesOrphanedGuestMarks(t *testing.T) {
 	}
 	if marks, err := s.MarksFor(ctx, -2); err != nil {
 		t.Fatalf("MarksFor(-2) failed: %v", err)
-	} else if marks["い"] != domain.MarkKnown {
+	} else if marks["い"] != study.MarkKnown {
 		t.Errorf("guest -2 marks = %v, want い kept (fresh progress survived)", marks)
 	}
 	if marks, err := s.MarksFor(ctx, 42); err != nil {
 		t.Fatalf("MarksFor(42) failed: %v", err)
-	} else if marks["う"] != domain.MarkKnown {
+	} else if marks["う"] != study.MarkKnown {
 		t.Errorf("user 42 marks = %v, want う kept (positive user never purged)", marks)
 	}
 }
@@ -141,10 +140,10 @@ func TestApplyMarkWithResetsBothLand(t *testing.T) {
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	resets := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
 	}
-	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", domain.MarkWeak, resets); err != nil {
+	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", study.MarkWeak, resets); err != nil {
 		t.Fatalf("ApplyMarkWithResets failed: %v", err)
 	}
 
@@ -152,8 +151,8 @@ func TestApplyMarkWithResetsBothLand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarksFor failed: %v", err)
 	}
-	if marks["水\tみず"] != domain.MarkWeak {
-		t.Fatalf("mark after apply = %q, want %q", marks["水\tみず"], domain.MarkWeak)
+	if marks["水\tみず"] != study.MarkWeak {
+		t.Fatalf("mark after apply = %q, want %q", marks["水\tみず"], study.MarkWeak)
 	}
 	for _, want := range resets {
 		got, ok, err := s.Get(ctx, want.UserID, want.ItemKind, want.Direction, want.ItemKey)
@@ -172,10 +171,10 @@ func TestApplyMarkWithResetsNormalizesResetUserIDs(t *testing.T) {
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	resets := []study.Progress{
-		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
-		{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
+		{UserID: 2, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "kanji_to_kana", DueAt: now, LastSeen: now},
+		{UserID: 2, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "kana_to_kanji", DueAt: now, LastSeen: now},
 	}
-	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", domain.MarkWeak, resets); err != nil {
+	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", study.MarkWeak, resets); err != nil {
 		t.Fatalf("ApplyMarkWithResets failed: %v", err)
 	}
 
@@ -206,10 +205,10 @@ func TestApplyMarkWithResetsRollsBackOnFailure(t *testing.T) {
 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	resets := []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "fine", DueAt: now, LastSeen: now},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "boom", DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "fine", DueAt: now, LastSeen: now},
+		{UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", Direction: "boom", DueAt: now, LastSeen: now},
 	}
-	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", domain.MarkWeak, resets); err == nil {
+	if err := s.ApplyMarkWithResets(ctx, 1, "水\tみず", study.MarkWeak, resets); err == nil {
 		t.Fatal("ApplyMarkWithResets with failing reset succeeded, want error")
 	}
 

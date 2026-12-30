@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
 func TestWorkEnglishCanBeDrilled(t *testing.T) {

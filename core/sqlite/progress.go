@@ -9,17 +9,19 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 // why: RFC3339 in UTC makes lexicographic string order equal time order in SQL, with no SQLite datetime() conversion
 const timeLayout = time.RFC3339
 
+// FormatTime writes a time the way every table stores it.
 func FormatTime(t time.Time) string {
 	return t.UTC().Format(timeLayout)
 }
 
+// ParseTime reads what FormatTime wrote.
 func ParseTime(s string) (time.Time, error) {
 	return time.Parse(timeLayout, s)
 }
@@ -433,6 +435,8 @@ func (s *Store) DeleteGuestProgressBefore(ctx context.Context, before time.Time)
 	return nil
 }
 
+// ClearOnReset makes ResetKind also delete what the learner has in table, which needs a
+// user_id column. Call it before the store is used.
 func (s *Store) ClearOnReset(kind study.ItemKind, table string) {
 	if s.clearedWith == nil {
 		s.clearedWith = map[study.ItemKind][]string{}

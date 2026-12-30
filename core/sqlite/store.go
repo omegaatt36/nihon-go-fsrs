@@ -1,3 +1,5 @@
+// Package sqlite keeps everything a study app stores in one SQLite file: cards, answers,
+// courses, accounts and the other records in core.
 package sqlite
 
 import (
@@ -13,8 +15,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 //go:embed schema_current.sql
@@ -44,12 +46,15 @@ func loadMigrations() []string {
 	return steps
 }
 
+// Store implements the store interfaces of the other core packages.
 type Store struct {
 	db          *sql.DB
 	queries     *sqlitedb.Queries
 	clearedWith map[study.ItemKind][]string
 }
 
+// Open creates the database, or upgrades an older one after a backup beside it. It refuses a
+// file that is not such a database. The path ":memory:" is for tests.
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path != ":memory:" {
 		if dir := filepath.Dir(path); dir != "" && dir != "." {
@@ -91,6 +96,8 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db: db, queries: sqlitedb.New(db)}, nil
 }
 
+// DB is the connection behind the store, for the tables only one app has. There is just one,
+// so finish reading rows before the next query.
 func (s *Store) DB() *sql.DB { return s.db }
 
 func (s *Store) Close() error {

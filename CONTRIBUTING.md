@@ -42,7 +42,7 @@ start the **Integration** workflow on your branch from the Actions page, which
 also keeps the screenshots.
 
 - The built frontend in `internal/app/webapp/frontend/` and the sqlc code in
-  `internal/repository/sqlite/sqlitedb/` are generated. Edit `frontend/` or the
+  `core/sqlite/sqlitedb/` are generated. Edit `frontend/` or the
   SQL files and regenerate with `task frontend` or `task sqlc`, and commit the
   whole output.
 - Database changes go in a new migration file. Never edit an existing one.

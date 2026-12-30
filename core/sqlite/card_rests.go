@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 var _ study.RestStore = (*Store)(nil)

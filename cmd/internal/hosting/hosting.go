@@ -9,8 +9,8 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
 type Config struct {

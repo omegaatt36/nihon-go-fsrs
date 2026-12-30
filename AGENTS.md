@@ -23,13 +23,12 @@ themselves. Read the page that fits the work before you start:
   TypeScript versions in `frontend/package.json`: `svelte-check` runs on 7, and
   Svelte's tools still need the API of 6.
 - **Never edit generated files by hand.** For `internal/app/webapp/frontend/`, edit
-  `frontend/` and run `task frontend`. For `internal/repository/sqlite/sqlitedb/`,
-  edit `queries.sql` and run `task sqlc`. CI checks the generated output. If
+  `frontend/` and run `task frontend`. For `core/sqlite/sqlitedb/`, edit
+  `queries.sql` and run `task sqlc`. CI checks the generated output. If
   `npm` or `sqlc` is missing, stop and report.
 - **Never edit, reorder or remove an existing migration.** Append the next
-  four-digit numbered SQL file in `internal/repository/sqlite/migrations/`,
-  append its SHA-256 to `testdata/migrations.sha256`, and update
-  `schema_current.sql`. Run `task sqlc` after schema changes.
+  four-digit numbered SQL file in `core/sqlite/migrations/`, append its
+  SHA-256 to `testdata/migrations.sha256`, and update `schema_current.sql`. Run `task sqlc` after schema changes.
 
 ## Before work is done
 

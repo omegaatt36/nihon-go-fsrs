@@ -11,8 +11,8 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
 	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/remindertext"
 )
 

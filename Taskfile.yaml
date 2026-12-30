@@ -172,7 +172,7 @@ tasks:
     cmds:
       - go run ./cmd/gen-cloze {{.CLI_ARGS}}
 
-  # Regenerate internal/repository/sqlite/sqlitedb from queries.sql +
+  # Regenerate core/sqlite/sqlitedb from queries.sql +
   # schema_current.sql. Requires the sqlc CLI.
   sqlc:
     cmds:
@@ -182,7 +182,7 @@ tasks:
     desc: Check that the generated queries match queries.sql, with the sqlc version that made them
     vars:
       VERSION:
-        sh: sed -n 's|^//   sqlc ||p' internal/repository/sqlite/sqlitedb/queries.sql.go
+        sh: sed -n 's|^//   sqlc ||p' core/sqlite/sqlitedb/queries.sql.go
     cmds:
       - go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.VERSION}} diff
 

@@ -6,10 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type pausedCardRead struct {
@@ -50,7 +48,7 @@ func TestConcurrentAnswers(t *testing.T) {
 			defer cancel()
 			db := openTestStore(t)
 			now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
-			card := study.Progress{UserID: 1, ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}
+			card := study.Progress{UserID: 1, ItemKind: itemKana, Direction: "forward", ItemKey: "あ"}
 			if tc.existing {
 				var err error
 				card, err = study.Advance(card, false, now.Add(-time.Hour))
@@ -62,9 +60,9 @@ func TestConcurrentAnswers(t *testing.T) {
 				}
 			}
 			store := &pausedCardRead{Store: db, read: make(chan struct{}), resume: make(chan struct{})}
-			scheduler := practice.NewScheduler(store, jpquiz.Policy())
+			scheduler := study.NewScheduler(store, drill.CoursePolicy())
 			answer := func(id string, correct bool, at time.Time) error {
-				return scheduler.RecordAnswer(ctx, 1, domain.ItemKana, "forward", "あ", correct, study.InputChoice, at, study.AnswerAttempt{ID: id})
+				return scheduler.RecordAnswer(ctx, 1, itemKana, "forward", "あ", correct, study.InputChoice, at, study.AnswerAttempt{ID: id})
 			}
 			done := make(chan error, 1)
 			go func() { done <- answer(tc.secondID, tc.correct, now.Add(-time.Second)) }()
@@ -80,7 +78,7 @@ func TestConcurrentAnswers(t *testing.T) {
 			if err := <-done; err != nil {
 				t.Fatal(err)
 			}
-			got, ok, err := db.Get(ctx, 1, domain.ItemKana, "forward", "あ")
+			got, ok, err := db.Get(ctx, 1, itemKana, "forward", "あ")
 			if err != nil || !ok || got.Wrong != tc.wantWrong || got.Correct != 0 {
 				t.Fatalf("card = %+v, found=%v err=%v, want %d misses and no scheduled hits", got, ok, err, tc.wantWrong)
 			}
