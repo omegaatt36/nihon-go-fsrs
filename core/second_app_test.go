@@ -10,6 +10,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -236,5 +237,69 @@ func TestASecondAppAsksADrillWithTheCore(t *testing.T) {
 	}
 	if p, ok, err := app.Get(t.Context(), 1, flagKind, drill.ChoicePick, item.Key); err != nil || !ok || p.Correct != 1 {
 		t.Errorf("progress = %+v, %v, %v; want one right answer to %s", p, ok, err, item.Key)
+	}
+}
+
+type flagReports struct {
+	*flagApp
+	scheduler *study.Scheduler
+}
+
+func (r flagReports) LearnedKeys(_ context.Context, userID int64, kind study.ItemKind) (map[string]struct{}, error) {
+	learned := map[string]struct{}{}
+	for _, p := range r.cards {
+		if p.UserID == userID && p.ItemKind == kind && p.InReview() {
+			learned[p.ItemKey] = struct{}{}
+		}
+	}
+	return learned, nil
+}
+
+func (r flagReports) MarksFor(context.Context, int64) (map[string]string, error) { return nil, nil }
+
+func (r flagReports) AnswersSince(context.Context, int64, time.Time) ([]study.AnswerRecord, error) {
+	return nil, nil
+}
+
+func (r flagReports) Streak(context.Context, int64, time.Time) (int, error) {
+	return len(r.active), nil
+}
+
+func (r flagReports) MostMissed(_ context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error) {
+	var out []study.Progress
+	for _, p := range r.cards {
+		if p.UserID == userID && p.ItemKind == kind && p.Wrong > 0 {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(x, y study.Progress) int { return y.Wrong - x.Wrong })
+	return out[:min(limit, len(out))], nil
+}
+
+func (r flagReports) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
+	return r.scheduler.DueCounts(ctx, userID, now, func(study.DueItem) (bool, error) { return true, nil })
+}
+
+func (r flagReports) DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error) {
+	return r.scheduler.DailyAnswers(ctx, userID, now, days)
+}
+
+func TestASecondAppReportsProgressWithTheCore(t *testing.T) {
+	app := newFlagApp()
+	start := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	app.answer(t, "blue-white-red", false, start)
+	reporter, err := progress.NewReporter(progress.ReporterParams{
+		Schedule: flagReports{flagApp: app, scheduler: study.NewScheduler(app, study.Policy{})},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	today, err := reporter.Today(t.Context(), 1, start.Add(time.Hour))
+	if err != nil || today.TotalDue != 1 || today.Streak != 1 || today.NewLimit != app.newLimit {
+		t.Errorf("Today = %+v, %v; want the missed flag due on the first day", today, err)
+	}
+	weak, err := reporter.Weak(t.Context(), 1, flagKind, 5)
+	if want := []progress.Item{{Kind: flagKind, Text: "blue-white-red", Wrong: 1}}; err != nil || !slices.Equal(weak, want) {
+		t.Errorf("Weak = %+v, %v; want %+v", weak, err, want)
 	}
 }
