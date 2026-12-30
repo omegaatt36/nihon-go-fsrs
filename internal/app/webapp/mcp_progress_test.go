@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handler, string) {
@@ -28,7 +27,7 @@ func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handl
 	if err != nil {
 		t.Fatal(err)
 	}
-	issued, err := tokens.Issue(context.Background(), accesstoken.IssueRequest{UserID: 0, Name: "test", Scope: domain.ScopeProgressRead}, time.Now())
+	issued, err := tokens.Issue(context.Background(), accesstoken.IssueRequest{UserID: 0, Name: "test", Scope: scopeProgressRead}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

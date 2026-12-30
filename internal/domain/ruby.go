@@ -1,11 +1,12 @@
 package domain
 
-import "strings"
+import (
+	"strings"
 
-type RubySegment struct {
-	Text    string
-	Reading string
-}
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
+)
+
+type RubySegment = language.RubySegment
 
 func ParseRuby(s string) []RubySegment {
 	runes := []rune(s)

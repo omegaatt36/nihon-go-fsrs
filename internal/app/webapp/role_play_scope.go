@@ -7,6 +7,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -104,7 +105,7 @@ func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey) 
 		practised = append(practised, key)
 	}
 	for key, mark := range p.Marks {
-		if mark == domain.MarkKnown {
+		if mark == study.MarkKnown {
 			practised = append(practised, key)
 		}
 	}

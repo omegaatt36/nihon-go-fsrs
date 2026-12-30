@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type statsBandView struct {
@@ -280,7 +280,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 	for _, c := range m.corrections {
 		view.Corrections = append(view.Corrections, reviewCorrectionView{
 			ID: c.ID, Said: c.Said, JA: c.Target, ZH: c.Meaning, Note: c.Note,
-			RetryHref: h.reviewRetryHref(domain.ItemSentence, c.Sentence().ItemKey(), "", false),
+			RetryHref: h.reviewRetryHref(drill.KindSentence, c.Sentence().ItemKey(), "", false),
 		})
 	}
 	if h.cardSuggestions != nil {

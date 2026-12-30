@@ -13,7 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type lessonWordQuizView struct {
@@ -94,8 +93,8 @@ func lessonWordNextHref(direction string, scope webpart.CourseScope) string {
 }
 
 func focusLessonWord(key, direction string) []drillAsk[course.Word] {
-	if direction != domain.LessonWordListening {
-		direction = domain.LessonWordRecall
+	if direction != drill.LessonWordListening {
+		direction = drill.LessonWordRecall
 	}
 	return []drillAsk[course.Word]{{direction, drill.Focus[course.Word](key)}}
 }
@@ -133,11 +132,11 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		scheduler = scheduler.From(study.BucketDue)
 	}
 	asks := roundAsks(direction,
-		drillAsk[course.Word]{domain.LessonWordRecall, drill.LessonWordPicker(r.Context(), scheduler, userID, now)},
-		drillAsk[course.Word]{domain.LessonWordListening, drill.LessonWordListeningPicker(r.Context(), scheduler, userID, now)})
+		drillAsk[course.Word]{drill.LessonWordRecall, drill.LessonWordPicker(r.Context(), scheduler, userID, now)},
+		drillAsk[course.Word]{drill.LessonWordListening, drill.LessonWordListeningPicker(r.Context(), scheduler, userID, now)})
 	if scope.Plan {
 		fresh := drill.LessonWordPicker(r.Context(), h.scheduler.From(study.BucketNew), userID, now)
-		asks = append([]drillAsk[course.Word]{{domain.LessonWordRecall, fresh}}, asks...)
+		asks = append([]drillAsk[course.Word]{{drill.LessonWordRecall, fresh}}, asks...)
 	}
 	if focus := query.Get("focus"); focus != "" {
 		asks = focusLessonWord(focus, direction)
@@ -154,7 +153,7 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 
 func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, at webpart.Asking) {
 	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (drill.LessonWordQuestion, bool) {
-		if direction == domain.LessonWordListening {
+		if direction == drill.LessonWordListening {
 			return drill.GenerateLessonWordListening(word, words.course(word.Course))
 		}
 		return drill.GenerateLessonWord(word, words.course(word.Course))
@@ -181,11 +180,11 @@ func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Reques
 		NextHref:     nextHref,
 		FromDueQueue: at.Queue,
 	}
-	if direction == domain.LessonWordListening {
+	if direction == drill.LessonWordListening {
 		view.PromptAudio, view.Speech = true, q.Word.Text
 	} else {
 		view.Typable = true
-		if at.Teach && h.scheduler.NeverAnswered(r.Context(), userID, domain.ItemLessonWord, q.Word.ItemKey()) {
+		if at.Teach && h.scheduler.NeverAnswered(r.Context(), userID, drill.KindLessonWord, q.Word.ItemKey()) {
 			view.First, view.Reading = true, q.Word.Reading
 		}
 	}
@@ -211,12 +210,12 @@ func (h *Handler) handleLessonWordAnswer(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	picked := r.PostFormValue("picked")
-	direction, prompt, answer, input := domain.LessonWordRecall, word.Meaning, word.Text, webpart.InputMode(r.PostFormValue("input"))
-	if r.PostFormValue("direction") == domain.LessonWordListening {
-		direction, prompt, answer, input = domain.LessonWordListening, word.Text, word.Meaning, webpart.InputChoice
+	direction, prompt, answer, input := drill.LessonWordRecall, word.Meaning, word.Text, webpart.InputMode(r.PostFormValue("input"))
+	if r.PostFormValue("direction") == drill.LessonWordListening {
+		direction, prompt, answer, input = drill.LessonWordListening, word.Text, word.Meaning, webpart.InputChoice
 	}
 	isCorrect := picked == answer || input == webpart.InputType && matchesTyped(picked, answer)
-	if !h.recordAnswer(w, r, userID, domain.ItemLessonWord, direction, word.ItemKey(), isCorrect, input.History()) {
+	if !h.recordAnswer(w, r, userID, drill.KindLessonWord, direction, word.ItemKey(), isCorrect, input.History()) {
 		return
 	}
 	nextHref := lessonWordNextHref("", webpart.CourseScope{})
@@ -260,7 +259,7 @@ func (h *Handler) lessonWordProgress(ctx context.Context, userID int64) (webpart
 	for i, word := range reached {
 		keys[i] = word.ItemKey()
 	}
-	return webpart.PoolProgress(ctx, h.scheduler, userID, domain.ItemLessonWord, keys), true
+	return webpart.PoolProgress(ctx, h.scheduler, userID, drill.KindLessonWord, keys), true
 }
 
 func (h *Handler) lessonWordKeys(ctx context.Context, userID int64) (map[string]struct{}, error) {
@@ -277,7 +276,7 @@ func (h *Handler) lessonWordKeys(ctx context.Context, userID int64) (map[string]
 
 func (h *Handler) lessonWordDrill() webpart.Drill {
 	return webpart.Drill{
-		Kind:      domain.ItemLessonWord,
+		Kind:      drill.KindLessonWord,
 		Title:     "課本單字",
 		TitleEN:   "Lesson Words",
 		CourseKey: course.WordKey,
@@ -300,7 +299,7 @@ func (h *Handler) lessonWordDrill() webpart.Drill {
 		},
 		RetryHref: func(key, direction string, _ bool) string {
 			href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
-			if direction == domain.LessonWordListening {
+			if direction == drill.LessonWordListening {
 				href += "&direction=" + direction
 			}
 			return href

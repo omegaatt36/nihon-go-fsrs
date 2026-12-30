@@ -13,7 +13,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func issueToken(t *testing.T, h *Handler, name, scope string) string {
@@ -57,7 +56,7 @@ func reviewSuggestions(t *testing.T, h *Handler) []reviewSuggestionView {
 
 func TestSuggestedCardsWaitForTheLearner(t *testing.T) {
 	h, server, readSecret := newMCPTestHandler(t, nil)
-	writeSecret := issueToken(t, h, "Claude", domain.ScopeProgressRead+" "+domain.ScopeCardsSuggest)
+	writeSecret := issueToken(t, h, "Claude", scopeProgressRead+" "+scopeCardsSuggest)
 
 	if names := listToolNames(t, server, readSecret); strings.Contains(strings.Join(names, " "), "suggest_sentence_card") {
 		t.Errorf("read-only token lists %v, want no suggest tool", names)
@@ -108,7 +107,7 @@ func TestSuggestedCardsWaitForTheLearner(t *testing.T) {
 
 func TestSuggestionRequestsRefuse(t *testing.T) {
 	h, server, _ := newMCPTestHandler(t, nil)
-	writeSecret := issueToken(t, h, "Claude", domain.ScopeProgressRead+" "+domain.ScopeCardsSuggest)
+	writeSecret := issueToken(t, h, "Claude", scopeProgressRead+" "+scopeCardsSuggest)
 	for name, args := range map[string]string{
 		"no meaning":      `{"ja":"コーヒーをください。"}`,
 		"nothing changed": `{"ja":"はい。","meaning":"是。","said":"はい"}`,

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const maxGainWords = 5
@@ -54,7 +54,7 @@ func (h *Handler) summaryGains(ctx context.Context, userID int64, since time.Tim
 	}
 	met := make(map[item]struct{})
 	for _, a := range answers {
-		if a.IsNew && a.ItemKind != domain.ItemShadow {
+		if a.IsNew && a.ItemKind != drill.KindShadow {
 			met[item{a.ItemKind, a.ItemKey}] = struct{}{}
 		}
 	}

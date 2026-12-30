@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -63,7 +63,7 @@ func summarizeWeeks(mondays []time.Time, days []string, answers []study.AnswerRe
 	}
 	for _, a := range answers {
 		i := weekOf(a.AnsweredAt)
-		if i < 0 || a.ItemKind == domain.ItemShadow {
+		if i < 0 || a.ItemKind == drill.KindShadow {
 			continue
 		}
 		if a.IsNew {

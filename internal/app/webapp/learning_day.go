@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type learningDay struct {
@@ -55,7 +55,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, plan study.DailyPla
 			day.answered[answer.ItemKind] = map[string]bool{}
 		}
 		day.answered[answer.ItemKind][answer.ItemKey] = true
-		if answer.ItemKind == domain.ItemShadow {
+		if answer.ItemKind == drill.KindShadow {
 			done[answer.ItemKey] = true
 		} else if answer.InputMode != study.InputSpoken {
 			day.Drills++
@@ -92,7 +92,7 @@ func drillPace(answers []study.AnswerRecord) int {
 	var gaps []int
 	var previous time.Time
 	for _, answer := range answers {
-		if answer.ItemKind == domain.ItemShadow || answer.InputMode == study.InputSpoken {
+		if answer.ItemKind == drill.KindShadow || answer.InputMode == study.InputSpoken {
 			previous = time.Time{}
 			continue
 		}

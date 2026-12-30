@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
@@ -33,7 +34,7 @@ type sentenceQuizView struct {
 
 func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
 	if !at.Teach || s.Wrong != "" ||
-		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemSentence, s.ItemKey()) ||
+		!h.scheduler.NeverAnswered(ctx, userID, drill.KindSentence, s.ItemKey()) ||
 		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
 		return webpart.SentencePreview{}
 	}
@@ -45,7 +46,7 @@ type sentenceAnswerView struct {
 	Correct    bool
 	Picked     string
 	Answer     string
-	AnswerRuby []domain.RubySegment
+	AnswerRuby []language.RubySegment
 	Prompt     string
 	Audio      string
 	Speech     string
@@ -134,13 +135,13 @@ func sentenceNextHref(direction string, scope webpart.CourseScope) string {
 
 func sentenceAsks(ctx context.Context, scheduler *practice.Scheduler, userID int64, direction string, now time.Time) []drillAsk[course.Sentence] {
 	return roundAsks(direction,
-		drillAsk[course.Sentence]{domain.SentenceCompose, drill.SentencePicker(ctx, scheduler, userID, now)},
-		drillAsk[course.Sentence]{domain.SentenceListening, drill.SentenceListeningPicker(ctx, scheduler, userID, now)})
+		drillAsk[course.Sentence]{drill.SentenceCompose, drill.SentencePicker(ctx, scheduler, userID, now)},
+		drillAsk[course.Sentence]{drill.SentenceListening, drill.SentenceListeningPicker(ctx, scheduler, userID, now)})
 }
 
 func focusSentence(key, direction string) []drillAsk[course.Sentence] {
-	if direction != domain.SentenceListening {
-		direction = domain.SentenceCompose
+	if direction != drill.SentenceListening {
+		direction = drill.SentenceCompose
 	}
 	return []drillAsk[course.Sentence]{{direction, drill.Focus[course.Sentence](key)}}
 }
@@ -197,7 +198,7 @@ func (h *Handler) handleSentenceQuiz(w http.ResponseWriter, r *http.Request, use
 
 func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request, userID int64, sentences learnerSentences, pool []course.Sentence, asks []drillAsk[course.Sentence], nextHref string, at webpart.Asking) {
 	q, direction, ok, err := nextQuestion(pool, asks, func(s course.Sentence, direction string) (drill.SentenceQuestion, bool) {
-		if direction == domain.SentenceListening {
+		if direction == drill.SentenceListening {
 			return drill.GenerateSentenceListening(s, sentences.course(s.Course))
 		}
 		return drill.GenerateSentence(s, sentences.course(s.Course))
@@ -224,7 +225,7 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 		NextHref:     nextHref,
 		FromDueQueue: at.Queue,
 	}
-	if direction == domain.SentenceListening {
+	if direction == drill.SentenceListening {
 		view.PromptAudio = true
 		view.Speech = q.Sentence.Target
 		view.Audio = h.catalog.ExampleAudio(q.Sentence.Target)
@@ -252,14 +253,14 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		renderError(w, r, http.StatusBadRequest, "unknown item")
 		return
 	}
-	direction, prompt, answer := domain.SentenceCompose, s.Meaning, s.Target
-	if r.PostFormValue("direction") == domain.SentenceListening {
-		direction, prompt, answer = domain.SentenceListening, s.Target, s.Meaning
+	direction, prompt, answer := drill.SentenceCompose, s.Meaning, s.Target
+	if r.PostFormValue("direction") == drill.SentenceListening {
+		direction, prompt, answer = drill.SentenceListening, s.Target, s.Meaning
 	}
 	picked := r.PostFormValue("picked")
 	isCorrect := picked == answer
 
-	if !h.recordAnswer(w, r, userID, domain.ItemSentence, direction, s.ItemKey(), isCorrect, study.InputChoice) {
+	if !h.recordAnswer(w, r, userID, drill.KindSentence, direction, s.ItemKey(), isCorrect, study.InputChoice) {
 		return
 	}
 
@@ -285,7 +286,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 
 func (h *Handler) sentenceDrill() webpart.Drill {
 	return webpart.Drill{
-		Kind:      domain.ItemSentence,
+		Kind:      drill.KindSentence,
 		Title:     "課本句子",
 		TitleEN:   "Textbook Sentences",
 		Enabled:   h.coursesEnabled,
@@ -307,7 +308,7 @@ func (h *Handler) sentenceDrill() webpart.Drill {
 		},
 		RetryHref: func(key, direction string, _ bool) string {
 			href := "/ui/quiz?kind=sentence&focus=" + url.QueryEscape(key)
-			if direction == domain.SentenceListening {
+			if direction == drill.SentenceListening {
 				href += "&direction=" + direction
 			}
 			return href

@@ -45,7 +45,7 @@ type offeredDrillView struct {
 	Typed        bool   `json:",omitempty"`
 }
 
-var reservedKinds = []study.ItemKind{domain.ItemShadow, "due", "checkpoint", "mistakes"}
+var reservedKinds = []study.ItemKind{drill.KindShadow, "due", "checkpoint", "mistakes"}
 
 type drillOffer struct {
 	kinds  []study.ItemKind

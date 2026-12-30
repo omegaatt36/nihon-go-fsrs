@@ -10,7 +10,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func suggestCardTool(h *Handler) mcp.Tool {
@@ -28,7 +27,7 @@ func suggestCardTool(h *Handler) mcp.Tool {
 			`"note":{"type":"string","maxLength":` + limit + `,"description":"One short reason for the correction."}` +
 			`},"required":["ja","meaning"],"additionalProperties":false}`),
 		Additive: true,
-		Scope:    domain.ScopeCardsSuggest,
+		Scope:    scopeCardsSuggest,
 		Call: func(ctx context.Context, args json.RawMessage) (any, error) {
 			userID, ok := mcpUserID(ctx)
 			if !ok {
