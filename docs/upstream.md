@@ -20,28 +20,31 @@ converts drill answers and shadowing ratings to FSRS ratings.
 answers. Each study language gives it a `study.Policy`; the Japanese one
 lives in `internal/service/jpquiz`.
 
-The shared core grows under `core/` in this repository, as GPUI grew inside
-the Zed repository. Its packages are public and may import only the standard
-library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
-moves there once nothing in it depends on Japanese or on this app. So far
-these are `core/learning` (FSRS cards), `core/study` (progress, answer
-history, the daily plan, the scheduler and the progress store interface),
-`core/drill` (choice, sentence and lesson word drills, and scheduling rules
-for courses), `core/progress` (where a learner stands), `core/learner`
-(corrections, lesson checks, milestones, reminder times and other records),
-`core/course` (course files, lessons, series, lesson progress and the course
-store interface), `core/mcp` (the MCP server), `core/accesstoken` and
-`core/oauth` (how AI assistants connect to it), `core/access` (who may use the
-server, and requests to join), `core/ai` (Gemini requests and their limits),
-`core/live` (transcripts and reviews of voice conversations), `core/otp`
-(sign-in codes), `core/oidc` (sign-in with an OpenID Connect provider),
-`core/reminder` (the daily reminder), `core/push` and `core/webpush` (browser
-notifications), `core/publicnet` (requests to public addresses only),
-`core/ratelimit` (request limits) and `core/coordinator` (server lifecycle).
+The shared core grows under `core/` in this repository, as GPUI grew inside the
+Zed repository. Its packages are public and may import only the standard
+library, `go-fsrs` and each other, and `core/sqlite` also its driver,
+`modernc.org/sqlite`; `core/doc_test.go` enforces this. A package moves there
+once nothing in it depends on Japanese or on this app. So far these are
+`core/learning` (FSRS cards), `core/study` (progress, answer history, the daily
+plan, the scheduler and the progress store interface), `core/drill` (choice,
+sentence and lesson word drills, and scheduling rules for courses),
+`core/progress` (where a learner stands), `core/learner` (corrections, lesson
+checks, milestones, reminder times and other records), `core/course` (course
+files, lessons, series, lesson progress and the course store interface),
+`core/sqlite` (one SQLite store for all of these), `core/mcp` (the MCP server),
+`core/accesstoken` and `core/oauth` (how AI assistants connect to it),
+`core/access` (who may use the server, and requests to join), `core/ai` (Gemini
+requests and their limits), `core/live` (transcripts and reviews of voice
+conversations), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
+Connect provider), `core/reminder` (the daily reminder), `core/push` and
+`core/webpush` (browser notifications), `core/publicnet` (requests to public
+addresses only), `core/ratelimit` (request limits) and `core/coordinator`
+(server lifecycle).
 
 ## Storage contracts
 
-A second app writes a store with nine methods, `study.SchedulerStore`, and the
+A second app opens the store in `core/sqlite`, which has every contract below,
+or writes its own. With the nine methods of `study.SchedulerStore`, the
 scheduler can choose items and record answers. `core/second_app_test.go` is
 such an app. The rest is optional: the scheduler uses a contract when the store
 implements it, and an app adds one when it needs what it gives.
@@ -172,7 +175,8 @@ Step 8 waits until a second app runs without changes to the shared packages.
 These checks pass today:
 
 - `core/doc_test.go` keeps `core/` free of this app: its packages import only
-  the standard library, `go-fsrs` and each other.
+  the standard library, `go-fsrs` and each other, plus the SQLite driver in
+  `core/sqlite`.
 - `core/second_app_test.go` builds a small app that is neither Japanese nor
   this app, using only the public core packages. It keeps its own cards
   behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
@@ -195,14 +199,13 @@ depend on the Japanese app:
 | `internal/app/webapp`, `internal/app/webpart` | Live reviews and course pages read words from the Japanese catalog, and a drill's host lends it that catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
-| `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
-contracts, the scheduler with its daily limits and answer receipts, course
-files, the drills over them, progress reports, learner records, AI requests with
-their limits, daily reminders, and access for learners and AI assistants. Each
-app would still write its own web interface and SQLite store. Splitting the
-module stays a separate decision.
+contracts and a SQLite store for them, the scheduler with its daily limits and
+answer receipts, course files, the drills over them, progress reports, learner
+records, AI requests with their limits, daily reminders, and access for learners
+and AI assistants. Each app would still write its own web interface. Splitting
+the module stays a separate decision.
 
 ## Constraints
 
