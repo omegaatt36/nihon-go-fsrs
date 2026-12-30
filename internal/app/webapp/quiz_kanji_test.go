@@ -105,7 +105,7 @@ func TestKanjiDueQueueAndHomeCard(t *testing.T) {
 
 func TestKanjiDisabledWithoutQuiz(t *testing.T) {
 	h := newTestHandler(t)
-	h.drills[domain.ItemKanji] = japaneseDrill(t, h, jpquiz.Quizzes{}, domain.ItemKanji)
+	h.drills[domain.ItemKanji] = japaneseDrill(t, h, testutil.Catalog(), jpquiz.Quizzes{}, domain.ItemKanji)
 	if rec := serveStatus(h.handleQuiz, "/ui/quiz?kind=kanji", nil); rec.Code != 501 {
 		t.Errorf("quiz status %d, want 501", rec.Code)
 	}
@@ -120,13 +120,12 @@ func TestKanjiEmptyLevelRendersKanjiUnavailable(t *testing.T) {
 
 	cat := domain.DefaultCatalog()
 	quizzes := jpquiz.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji}, Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word, Kanji: quizzes.Kanji}}, Params{
 		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

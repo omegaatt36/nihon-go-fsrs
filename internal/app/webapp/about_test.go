@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestAboutDescribesTheRunningContent(t *testing.T) {
@@ -52,8 +54,8 @@ func TestAboutDescribesTheRunningContent(t *testing.T) {
 			if !slices.Equal(got.AudioPackFiles, wantAudioFiles) || got.AudioPackAttribution != tt.audioAttribution || got.AudioPackClips != tt.audioClips {
 				t.Errorf("audio pack = (%v, %q, %d), want (%v, %q, %d)", got.AudioPackFiles, got.AudioPackAttribution, got.AudioPackClips, wantAudioFiles, tt.audioAttribution, tt.audioClips)
 			}
-			if got.Words != len(h.catalog.Words) || got.Kanji != len(h.catalog.Kanji) {
-				t.Errorf("counts = %d words %d kanji, want %d %d", got.Words, got.Kanji, len(h.catalog.Words), len(h.catalog.Kanji))
+			if cat := testutil.Catalog(); got.Words != len(cat.Words) || got.Kanji != len(cat.Kanji) {
+				t.Errorf("counts = %d words %d kanji, want %d %d", got.Words, got.Kanji, len(cat.Words), len(cat.Kanji))
 			}
 			if n := len(got.Credits); n != len(builtinCredits)+1 || !slices.Equal(got.Credits[:n-1], builtinCredits) || !strings.HasPrefix(got.Credits[n-1].Name, "Kagome") {
 				t.Errorf("credits = %+v", got.Credits)

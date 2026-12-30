@@ -41,8 +41,7 @@ func TestParticleAnswerAudioAndSpeech(t *testing.T) {
 	}
 	withClip, withoutClip := ps[0], ps[1]
 
-	h := newTestHandler(t)
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioExampleID(withClip.Full()): {
 			Kind: "example", Text: withClip.Full(),
 			File: "examples/particle.mp3", Rev: "p001",

@@ -10,7 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func (h *Handler) courseDrills() []webpart.Drill {
@@ -45,7 +44,10 @@ type offeredDrillView struct {
 	Typed        bool   `json:",omitempty"`
 }
 
-var reservedKinds = []study.ItemKind{drill.KindShadow, "due", "checkpoint", "mistakes"}
+var reservedKinds = []study.ItemKind{
+	"kana", "vocab", "verb", "adjective", "particle", "cloze", "grammar", "order", "counter", "kanji", "onyomi",
+	drill.KindSentence, drill.KindLessonWord, drill.KindShadow, "due", "checkpoint", "mistakes",
+}
 
 type drillOffer struct {
 	kinds  []study.ItemKind
@@ -80,7 +82,7 @@ func (h *Handler) newDrillOffer(own []webpart.Drill, kinds []study.ItemKind, bro
 		if err := d.Validate(); err != nil {
 			return drillOffer{}, err
 		}
-		if _, taken := o.drills[d.Kind]; taken || slices.Contains(domain.ItemKinds, d.Kind) || slices.Contains(reservedKinds, d.Kind) {
+		if _, taken := o.drills[d.Kind]; taken || slices.Contains(reservedKinds, d.Kind) {
 			return drillOffer{}, fmt.Errorf("choice drill kind %q is already taken", d.Kind)
 		}
 		o.drills[d.Kind] = h.choiceDrill(d)

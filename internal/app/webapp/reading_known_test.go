@@ -108,13 +108,12 @@ func TestHomeListsThePassagesReadableNow(t *testing.T) {
 	}
 	t.Cleanup(func() { store.Close() })
 	cat := domain.NewCatalog(words, nil, nil, nil, nil)
-	h, err := newJapaneseHandler(jpquiz.BuildQuizzes(cat), Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.BuildQuizzes(cat)}, Params{
 		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

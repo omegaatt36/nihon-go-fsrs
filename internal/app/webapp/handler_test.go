@@ -16,12 +16,11 @@ func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
 	cat := testutil.Catalog()
 	quizzes := jpquiz.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(quizzes, Params{
-		Catalog:   cat,
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: quizzes}, Params{
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

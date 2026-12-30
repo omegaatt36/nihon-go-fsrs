@@ -108,11 +108,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Milestones:         store,
 		AI:                 assistant,
 		AppName:            "english-fsrs",
-		Language:           &englishForMandarin,
+		Language:           englishForMandarin,
 		Drills:             englishDrills,
 		LanguageParts:      englishParts,
 		ChoiceDrills:       []drill.ChoiceDrill{irregularPast},
-		Catalog:            catalog,
 	}
 	reminders, err := host.Reminders(ctx, store, &params, englishForMandarin.LearnerLanguages[0])
 	if err != nil {

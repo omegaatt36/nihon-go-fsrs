@@ -270,24 +270,25 @@ func TestNewHandlerRejectsAnIncompleteStudyLanguage(t *testing.T) {
 		name string
 		lang language.Language
 	}{
+		{"none", language.Language{}},
 		{"no target", language.Language{LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
 		{"no speech voice", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA}},
 		{"blank learner language", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{""}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
 		{"no tutor instructions", language.Language{Target: "en", Name: "English", LearnerLanguages: []string{"zh-TW"}, Reading: language.ReadingIPA, SpeechVoice: "en-US"}},
 	}
-	start := func(t *testing.T, lang *language.Language) error {
+	start := func(t *testing.T, lang language.Language) error {
 		t.Helper()
 		sessions := NewSessionStore(newMemorySessionRepo())
 		t.Cleanup(sessions.Close)
-		_, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang})
+		_, err := newHandler(Params{Allowlist: NewAllowlist(""), Sessions: sessions, Language: lang, Drills: []study.ItemKind{domain.ItemSentence}})
 		return err
 	}
-	if err := start(t, &englishForMandarin); err != nil {
+	if err := start(t, englishForMandarin); err != nil {
 		t.Fatalf("newHandler rejected a complete study language: %v", err)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := start(t, &tt.lang); err == nil || !strings.Contains(err.Error(), "study language") {
+			if err := start(t, tt.lang); err == nil || !strings.Contains(err.Error(), "study language") {
 				t.Errorf("newHandler error = %v, want the incomplete study language rejected", err)
 			}
 		})

@@ -24,6 +24,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -85,8 +86,8 @@ func newJoinSite(t *testing.T) *joinSite {
 	sessions := NewSessionStore(store)
 	t.Cleanup(sessions.Close)
 	quizzes := jpquiz.BuildQuizzes(testutil.Catalog())
-	h, err := newJapaneseHandler(quizzes, Params{
-		Scheduler: practice.NewScheduler(store, jpquiz.Policy()), Catalog: testutil.Catalog(),
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: testutil.Catalog(), Quizzes: quizzes}, Params{
+		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
 		Allowlist: allowlist, Access: accounts, AdminUserID: testAdminID,
 		External: external, Identities: store, OTP: otp.NewStore(store), Sessions: sessions,
 		Courses: store, Corrections: store, CardSuggestions: store, LessonChecks: store, Milestones: store,
@@ -94,7 +95,7 @@ func newJoinSite(t *testing.T) *joinSite {
 		AudioDir: audio, AI: testAI(t, newFakeGemini(t, http.StatusOK, `{}`), store, nil),
 		AccessTokens: tokens, OAuth: oauthService, PublicURL: server.URL,
 		DataPackFiles: []string{"words.json", "grammar/secret-book-1.json", "grammar/secret-book-2.json"},
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

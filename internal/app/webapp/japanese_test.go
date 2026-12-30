@@ -15,10 +15,9 @@ import (
 )
 
 func japaneseParams(o japanese.Options, p Params) Params {
-	if p.Catalog == nil {
-		p.Catalog = domain.DefaultCatalog()
+	if p.Language.Target == "" {
+		p.Language = domain.Japanese
 	}
-	o.Catalog = p.Catalog
 	p.LanguageParts = japanese.Parts(o)
 	if p.Drills == nil {
 		p.Drills = domain.JapaneseDrills
@@ -34,9 +33,9 @@ func japaneseDigest(catalog *domain.Catalog) practice.DigestOptions {
 	return digestOptions(japanese.Parts(japanese.Options{Catalog: catalog})(languageHost{&Handler{}}).Digest)
 }
 
-func japaneseDrill(t *testing.T, h *Handler, quizzes jpquiz.Quizzes, kind study.ItemKind) webpart.Drill {
+func japaneseDrill(t *testing.T, h *Handler, catalog *domain.Catalog, quizzes jpquiz.Quizzes, kind study.ItemKind) webpart.Drill {
 	t.Helper()
-	for _, d := range japanese.Parts(japanese.Options{Catalog: h.catalog, Quizzes: quizzes})(languageHost{h}).Drills {
+	for _, d := range japanese.Parts(japanese.Options{Catalog: catalog, Quizzes: quizzes})(languageHost{h}).Drills {
 		if d.Kind == kind {
 			return d
 		}

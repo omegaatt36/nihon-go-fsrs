@@ -14,7 +14,7 @@ import (
 
 func TestVocabMeaningsFollowTheInterfaceLanguage(t *testing.T) {
 	h, _ := newDefaultCatalogHandler(t)
-	money, ok := h.catalog.FindWord("お金\tおかね")
+	money, ok := domain.DefaultCatalog().FindWord("お金\tおかね")
 	if !ok || money.SimpleEN == "" {
 		t.Fatalf("built-in お金 = %+v, want an English gloss", money)
 	}

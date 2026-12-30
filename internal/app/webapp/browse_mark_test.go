@@ -254,12 +254,11 @@ func TestForgottenApplyFailureIsErrorNotSuccess(t *testing.T) {
 		t.Fatalf("sqlite.Open(:memory:) failed: %v", err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newJapaneseHandler(jpquiz.Quizzes{Word: jpquiz.NewWordQuiz(testutil.Words())}, Params{
-		Catalog:   testutil.Catalog(),
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: testutil.Catalog(), Quizzes: jpquiz.Quizzes{Word: jpquiz.NewWordQuiz(testutil.Words())}}, Params{
 		Scheduler: practice.NewScheduler(failingApplyRepo{store}, jpquiz.Policy()),
 		Allowlist: NewAllowlist(""), DevMode: true,
 		Sessions: NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

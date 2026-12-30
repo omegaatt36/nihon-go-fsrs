@@ -48,7 +48,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if courseOwner == 0 && devMode {
 		courseOwner = devUserID
 	}
-	config.ImportCourses(ctx, store, params.Catalog, courseOwner)
+	config.ImportCourses(ctx, store, setup.Catalog, courseOwner)
 	accounts, err := access.New(access.Options{Allowlist: params.Allowlist, Store: store})
 	if err != nil {
 		return err

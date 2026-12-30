@@ -48,9 +48,8 @@ func newMnemonicFixture(t *testing.T, status int, answer string) mnemonicFixture
 	t.Cleanup(func() { store.Close() })
 	cat := testutil.Catalog()
 	usage := newFakeAIUsage()
-	h, err := newHandler(japaneseParams(japanese.Options{Quizzes: jpquiz.BuildQuizzes(cat), Mnemonics: store}, Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.BuildQuizzes(cat), Mnemonics: store}, Params{
 		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),

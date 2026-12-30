@@ -19,8 +19,9 @@ import (
 )
 
 type Setup struct {
-	Store  *sqlite.Store
-	Params webapp.Params
+	Store   *sqlite.Store
+	Catalog *domain.Catalog
+	Params  webapp.Params
 }
 
 func (c *Config) Setup(ctx context.Context) (*Setup, error) {
@@ -51,7 +52,8 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		_ = store.Close()
 		return nil, err
 	}
-	return &Setup{Store: store, Params: webapp.Params{
+	return &Setup{Store: store, Catalog: loaded.Catalog, Params: webapp.Params{
+		Language:             domain.Japanese,
 		LanguageParts:        japanese.Parts(japaneseOptions(loaded, quizzes, store)),
 		Drills:               domain.JapaneseDrills,
 		Scheduler:            practice.NewScheduler(store, jpquiz.Policy()),
@@ -74,7 +76,6 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		LessonChecks:         store,
 		Milestones:           store,
 		Mistakes:             store,
-		Catalog:              loaded.Catalog,
 		DataPackFiles:        loaded.Files,
 		DataPackAttribution:  loaded.Attribution,
 		AudioPackFiles:       loaded.AudioFiles,

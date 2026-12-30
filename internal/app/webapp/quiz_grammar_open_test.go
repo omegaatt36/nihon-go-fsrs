@@ -34,13 +34,12 @@ func newOpenGrammarHandler(t *testing.T) *Handler {
 	}
 	cat := testutil.Catalog().WithOpenGrammar(og)
 	quizzes := jpquiz.BuildQuizzes(cat)
-	h, err := newJapaneseHandler(jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}, Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: jpquiz.Quizzes{Kana: quizzes.Kana, Word: quizzes.Word}}, Params{
 		Scheduler: practice.NewScheduler(store, jpquiz.Policy()),
-		Catalog:   cat,
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}

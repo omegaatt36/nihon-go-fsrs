@@ -34,6 +34,9 @@ func TestEveryDrillKindIsRegistered(t *testing.T) {
 		if _, ok := h.drills[kind]; !ok {
 			t.Errorf("drill kind %q is not registered", kind)
 		}
+		if !slices.Contains(reservedKinds, kind) {
+			t.Errorf("drill kind %q is not reserved, so an app could bring another drill under it", kind)
+		}
 	}
 }
 

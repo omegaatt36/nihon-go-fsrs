@@ -231,7 +231,6 @@ func TestReadingDefaultsToGradedPassages(t *testing.T) {
 }
 
 func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
-	h := newTestHandler(t)
 	feed, err := reading.New().Load(t.Context(), "n5")
 	if err != nil {
 		t.Fatal(err)
@@ -243,7 +242,7 @@ func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
 	plain0 := domain.PlainSegments(article.Sentences[0])
 	plain2 := domain.PlainSegments(article.Sentences[2])
 
-	attachTestAudioManifest(h, map[string]domain.AudioManifestItem{
+	h, _ := newTestHandlerWithAudio(t, map[string]domain.AudioManifestItem{
 		domain.AudioReadingID("n5", article.ID, article.Revision, 0): {
 			Kind: "reading", Text: plain0,
 			File: "reading/s0.mp3", Rev: "r001",

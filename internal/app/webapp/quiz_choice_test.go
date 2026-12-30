@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
@@ -40,16 +41,15 @@ func newChoiceTestHandlerWith(t *testing.T, d drill.ChoiceDrill) (*Handler, *sql
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	h, err := newJapaneseHandler(jpquiz.Quizzes{}, Params{
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: &domain.Catalog{}, Quizzes: jpquiz.Quizzes{}}, Params{
 		Scheduler:    practice.NewScheduler(store, jpquiz.Policy()),
-		Language:     &englishForMandarin,
+		Language:     englishForMandarin,
 		Drills:       []study.ItemKind{},
 		ChoiceDrills: []drill.ChoiceDrill{d},
-		Catalog:      &domain.Catalog{},
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,
 		Sessions:     NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}

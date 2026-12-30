@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func missFor(t *testing.T, h *Handler, userID int64, item study.DueItem, days int, now time.Time) {
@@ -22,9 +23,10 @@ func missFor(t *testing.T, h *Handler, userID int64, item study.DueItem, days in
 func TestACardMissedForDaysRestsUntilCalledBack(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	now := time.Now()
-	word := h.catalog.Words[0]
+	words := testutil.Words()
+	word := words[0]
 	stuck := study.DueItem{Kind: domain.ItemVocab, Direction: string(domain.WordReadingMeaning), ItemKey: word.ItemKey()}
-	other := study.DueItem{Kind: domain.ItemVocab, Direction: string(domain.WordReadingMeaning), ItemKey: h.catalog.Words[1].ItemKey()}
+	other := study.DueItem{Kind: domain.ItemVocab, Direction: string(domain.WordReadingMeaning), ItemKey: words[1].ItemKey()}
 	kana := study.DueItem{Kind: domain.ItemKana, Direction: string(domain.DirectionForward), ItemKey: "あ"}
 	const userID = 0
 	missFor(t, h, userID, stuck, 5, now)

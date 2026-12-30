@@ -9,6 +9,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
@@ -17,7 +18,7 @@ func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 	now := time.Now()
 	overdue := now.Add(-time.Hour)
 	kana, verb := findKana(t, domain.KindYoon), findVerb(t, domain.LevelN4)
-	word, known := h.catalog.Words[0], h.catalog.Words[1]
+	word, known := testutil.Words()[0], testutil.Words()[1]
 	seedProgressDue(t, store, domain.ItemKana, string(domain.DirectionReverse), kana.ItemKey(), overdue)
 	seedProgressDue(t, store, domain.ItemVerb, string(domain.FormTa), verb.ItemKey(), overdue)
 	seedProgressDue(t, store, domain.ItemVocab, string(domain.WordReadingMeaning), word.ItemKey(), overdue)

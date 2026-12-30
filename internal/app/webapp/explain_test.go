@@ -21,12 +21,11 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 	cat := testutil.Catalog()
 	quizzes := jpquiz.BuildQuizzes(cat)
 	usage := newFakeAIUsage()
-	h, err := newJapaneseHandler(quizzes, Params{
-		Catalog:   cat,
+	h, err := newHandler(japaneseParams(japanese.Options{Catalog: cat, Quizzes: quizzes}, Params{
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-	})
+	}))
 	if err != nil {
 		t.Fatalf("newHandler: %v", err)
 	}
