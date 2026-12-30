@@ -40,10 +40,10 @@ core/progress                 ── where a learner stands: today, course lesso
 internal/service/reminder     ── the daily reminder: who is due, when, and what it says
 internal/service/push         ── browser notifications to the devices that asked for them
 internal/service/access       ── who may use the server and what for, requests to join, the admin's decisions
-internal/service/accesstoken  ── tokens AI assistants read progress with
-internal/service/oauth        ── OAuth sign-in that hands AI apps those tokens
+core/accesstoken              ── tokens AI assistants read progress with
+core/oauth                    ── OAuth sign-in that hands AI apps those tokens
 internal/service/ai           ── calls to Gemini, within the busy check, hourly limits and daily quotas
-internal/service/ratelimit    ── fixed-window request counter
+core/ratelimit                ── fixed-window request counter
       │
       ▼
 internal/domain ── drill rules, catalogs, progress, repository interfaces
@@ -84,10 +84,10 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
-| `internal/service/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
-| `internal/service/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. Trusting a client's metadata document is the webapp's job |
+| `core/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
+| `core/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. The app says which scopes exist. Trusting a client's metadata document is the webapp's job |
 | `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
-| `internal/service/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
+| `core/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, corrections, FSRS cards and the store interfaces |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
