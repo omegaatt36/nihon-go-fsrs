@@ -8,8 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 )
 
 const (
@@ -25,7 +24,7 @@ type explainTicket struct {
 }
 
 func (h *Handler) renderAnswer(w http.ResponseWriter, r *http.Request, userID int64, name string, correct bool, view any) error {
-	if correct || !h.aiAvailable(r.Context(), userID, domain.AIExplain) {
+	if correct || !h.aiAvailable(r.Context(), userID, ai.Explain) {
 		return h.render(w, r, name, view)
 	}
 	result, err := json.Marshal(view)
@@ -113,7 +112,7 @@ func (h *Handler) handleExplain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(r.Context(), userID, domain.AIExplain) {
+	if !h.aiAvailable(r.Context(), userID, ai.Explain) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "AI explanations require Gemini to be configured and an allowlisted account.", "AI 解釋需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -133,7 +132,7 @@ func (h *Handler) handleExplain(w http.ResponseWriter, r *http.Request) {
 		renderUserError(w, r, http.StatusBadRequest, localeText(r, "This answer can no longer be explained. Try again on your next miss.", "這題已經無法解釋了，下次答錯時再試一次。"))
 		return
 	}
-	answer, ok := h.askText(w, r, userID, domain.AIExplain, ai.Prompt{Instruction: h.tutor(r).Explain, Text: prompt})
+	answer, ok := h.askText(w, r, userID, ai.Explain, ai.Prompt{Instruction: h.tutor(r).Explain, Text: prompt})
 	if !ok {
 		return
 	}

@@ -7,8 +7,8 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type Config struct {
@@ -83,12 +83,12 @@ func (c *Config) Flags() []cli.Flag {
 			Value:       strings.Join(webapp.DefaultOAuthClientHosts, ","),
 			Usage:       "comma-separated hosts whose AI apps may sign in with OAuth, matched against the host of the app's client ID URL; * allows any",
 		},
-		sharedflags.DailyLimitFlag(domain.AIReading, &c.dailyReading),
-		sharedflags.DailyLimitFlag(domain.AIPronounce, &c.dailyPronounce),
-		sharedflags.DailyLimitFlag(domain.AILive, &c.dailyLive),
-		sharedflags.DailyLimitFlag(domain.AIExplain, &c.dailyExplain),
-		sharedflags.DailyLimitFlag(domain.AIMnemonic, &c.dailyMnemonic),
-		sharedflags.DailyLimitFlag(domain.AIRolePlay, &c.dailyRolePlay),
-		sharedflags.DailyLimitFlag(domain.AIStory, &c.dailyStory),
+		sharedflags.DailyLimitFlag(ai.Reading, &c.dailyReading),
+		sharedflags.DailyLimitFlag(ai.Pronounce, &c.dailyPronounce),
+		sharedflags.DailyLimitFlag(ai.Live, &c.dailyLive),
+		sharedflags.DailyLimitFlag(ai.Explain, &c.dailyExplain),
+		sharedflags.DailyLimitFlag(ai.Mnemonic, &c.dailyMnemonic),
+		sharedflags.DailyLimitFlag(ai.RolePlay, &c.dailyRolePlay),
+		sharedflags.DailyLimitFlag(ai.Story, &c.dailyStory),
 	)
 }

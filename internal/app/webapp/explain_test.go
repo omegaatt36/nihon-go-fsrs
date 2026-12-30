@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -33,7 +33,7 @@ func newExplainTestHandler(t *testing.T, status, limit int) (*Handler, *fakeGemi
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
 	gemini := newFakeGemini(t, status, explainReply)
-	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIExplain: limit})
+	h.ai = testAI(t, gemini, usage, map[ai.Feature]int{ai.Explain: limit})
 	return h, gemini, usage
 }
 
@@ -94,8 +94,8 @@ func TestExplainAnswersFromTheGradedResult(t *testing.T) {
 	if strings.Contains(prompt, "NextHref") || strings.Contains(prompt, "Explain") {
 		t.Errorf("prompt carries page-only fields: %s", prompt)
 	}
-	if usage.total(domain.AIExplain) != 1 {
-		t.Errorf("counted %d explanations, want 1", usage.total(domain.AIExplain))
+	if usage.total(ai.Explain) != 1 {
+		t.Errorf("counted %d explanations, want 1", usage.total(ai.Explain))
 	}
 }
 
@@ -141,7 +141,7 @@ func TestExplainRejectsTicketsItDidNotIssue(t *testing.T) {
 			}
 		})
 	}
-	if usage.total(domain.AIExplain) != 0 || len(usage.days) != 0 {
+	if usage.total(ai.Explain) != 0 || len(usage.days) != 0 {
 		t.Errorf("a rejected ticket touched the quota")
 	}
 }
@@ -161,7 +161,7 @@ func TestExplainReturnsQuotaWhenModelFails(t *testing.T) {
 	if rec := postExplain(h, miss.Explain); rec.Code != http.StatusBadGateway {
 		t.Fatalf("status %d, want 502", rec.Code)
 	}
-	if got := usage.total(domain.AIExplain); got != 0 {
+	if got := usage.total(ai.Explain); got != 0 {
 		t.Errorf("a failed model call kept %d of the quota", got)
 	}
 }

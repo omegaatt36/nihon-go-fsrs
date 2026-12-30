@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type trackView struct {
@@ -90,7 +90,7 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 		names[i] = s.Name
 	}
 	shorts := courseShortLabels(names)
-	rolePlay := h.aiAvailable(ctx, userID, domain.AIRolePlay)
+	rolePlay := h.aiAvailable(ctx, userID, ai.RolePlay)
 	knowsSentence := h.learnedSentences(ctx, userID)
 	var askable func(string) bool
 	if h.lessonChecks != nil {

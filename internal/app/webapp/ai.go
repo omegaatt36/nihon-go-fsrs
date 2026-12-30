@@ -9,12 +9,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
-func (h *Handler) aiAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool {
+func (h *Handler) aiAvailable(ctx context.Context, userID int64, feature ai.Feature) bool {
 	return h.ai.Offers(feature) && h.liveAllowed(ctx, userID)
 }
 
@@ -41,7 +40,7 @@ func inPlanZone(plan study.DailyPlan, now time.Time) time.Time {
 	return now.In(zone)
 }
 
-func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, feature domain.AIFeature, prompt ai.Prompt) (answer string, ok bool) {
+func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, feature ai.Feature, prompt ai.Prompt) (answer string, ok bool) {
 	ok = h.ask(w, r, userID, feature, prompt, func(text string) error {
 		answer = text
 		return nil
@@ -49,7 +48,7 @@ func (h *Handler) askText(w http.ResponseWriter, r *http.Request, userID int64, 
 	return answer, ok
 }
 
-func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) bool {
+func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feature ai.Feature, prompt ai.Prompt, read func(answer string) error) bool {
 	if err := h.askAI(r.Context(), userID, feature, prompt, read); err != nil {
 		h.renderAIError(w, r, feature, err)
 		return false
@@ -57,12 +56,12 @@ func (h *Handler) ask(w http.ResponseWriter, r *http.Request, userID int64, feat
 	return true
 }
 
-func (h *Handler) askAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error {
+func (h *Handler) askAI(ctx context.Context, userID int64, feature ai.Feature, prompt ai.Prompt, read func(answer string) error) error {
 	call := ai.Call{UserID: userID, Now: h.learnerLocalTime(ctx, userID, time.Now())}
 	return h.ai.Ask(ctx, call, feature, prompt, read)
 }
 
-func (h *Handler) renderAIError(w http.ResponseWriter, r *http.Request, feature domain.AIFeature, err error) {
+func (h *Handler) renderAIError(w http.ResponseWriter, r *http.Request, feature ai.Feature, err error) {
 	if limit, ok := errors.AsType[*ai.LimitError](err); ok {
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(limit.RetryAfter.Seconds())))))
 		if limit.Reason == ai.LiveBusy {
@@ -81,14 +80,14 @@ func (h *Handler) renderAIError(w http.ResponseWriter, r *http.Request, feature 
 	renderUserError(w, r, http.StatusBadGateway, aiFailureText(r, feature))
 }
 
-func aiLimitText(r *http.Request, feature domain.AIFeature, limit *ai.LimitError) string {
-	scoring := feature == domain.AIPronounce
+func aiLimitText(r *http.Request, feature ai.Feature, limit *ai.LimitError) string {
+	scoring := feature == ai.Pronounce
 	switch {
 	case limit.Reason == ai.Daily:
 		return localeText(r,
 			"Today's limit of "+strconv.Itoa(limit.Limit)+" uses for this AI feature is reached. It resets tomorrow.",
 			"這項 AI 功能今天的 "+strconv.Itoa(limit.Limit)+" 次額度已用完，明天會重新計算。")
-	case limit.Reason == ai.Hourly && feature == domain.AIReading:
+	case limit.Reason == ai.Hourly && feature == ai.Reading:
 		return localeText(r, "Hourly AI reading tutor limit reached. Please try again later.", "AI 陪讀已達每小時用量上限，請稍後再試。")
 	case limit.Reason == ai.Hourly && scoring:
 		return localeText(r, "Hourly pronunciation scoring limit reached. Please try again later.", "發音評分已達每小時用量上限，請稍後再試。")
@@ -101,17 +100,17 @@ func aiLimitText(r *http.Request, feature domain.AIFeature, limit *ai.LimitError
 	}
 }
 
-func aiFailureText(r *http.Request, feature domain.AIFeature) string {
+func aiFailureText(r *http.Request, feature ai.Feature) string {
 	switch feature {
-	case domain.AIExplain:
+	case ai.Explain:
 		return localeText(r, "AI could not explain this right now. Please try again later.", "AI 暫時無法解釋，請稍後重試。")
-	case domain.AIMnemonic:
+	case ai.Mnemonic:
 		return localeText(r, "AI could not write a memory aid right now. Please try again later.", "AI 暫時無法產生記憶法，請稍後重試。")
-	case domain.AIRolePlay:
+	case ai.RolePlay:
 		return localeText(r, "AI could not reply right now. Please try again.", "AI 暫時無法回應，請再試一次。")
-	case domain.AIStory:
+	case ai.Story:
 		return localeText(r, "AI could not write a text right now. Please try again later.", "AI 暫時寫不出短文，請稍後重試。")
-	case domain.AIPronounce:
+	case ai.Pronounce:
 		return localeText(r, "Could not score pronunciation right now. Please try again later.", "暫時無法評分，請稍後重試。")
 	case ai.LiveReview:
 		return localeText(r, "AI could not check this conversation right now. Please try again later.", "AI 暫時無法整理這段對話，請稍後重試。")

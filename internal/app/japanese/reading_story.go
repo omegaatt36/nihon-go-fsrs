@@ -12,11 +12,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const (
@@ -52,7 +52,7 @@ type storyOffer struct {
 }
 
 func (rd readingPages) canWriteStories(r *http.Request, userID int64) bool {
-	return rd.keepsOwnTexts(userID) && rd.Tutor(r).Story != "" && rd.AIAvailable(r.Context(), userID, domain.AIStory)
+	return rd.keepsOwnTexts(userID) && rd.Tutor(r).Story != "" && rd.AIAvailable(r.Context(), userID, ai.Story)
 }
 
 func (rd readingPages) storyOffer(r *http.Request, userID int64) *storyOffer {
@@ -107,7 +107,7 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 	}
 	story, err := rd.writeStory(r, userID, p, storyWords(keys))
 	if err != nil {
-		rd.RenderAIError(w, r, domain.AIStory, err)
+		rd.RenderAIError(w, r, ai.Story, err)
 		return
 	}
 	rd.saveOwnText(w, r, userID, story)
@@ -136,7 +136,7 @@ func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Word
 			return learner.OwnText{}, articleWords{}, fmt.Errorf("encode story words: %w", err)
 		}
 		var story learner.OwnText
-		if err := rd.AskAI(ctx, userID, domain.AIStory, ai.Prompt{Instruction: instruction, Text: string(prompt), Schema: storySchema}, func(answer string) (err error) {
+		if err := rd.AskAI(ctx, userID, ai.Story, ai.Prompt{Instruction: instruction, Text: string(prompt), Schema: storySchema}, func(answer string) (err error) {
 			story, err = parseStory(answer, time.Now())
 			return err
 		}); err != nil {

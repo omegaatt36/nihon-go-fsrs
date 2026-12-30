@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const (
@@ -186,7 +186,7 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(r.Context(), userID, domain.AIRolePlay) {
+	if !h.aiAvailable(r.Context(), userID, ai.RolePlay) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -213,7 +213,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(r.Context(), userID, domain.AIRolePlay) {
+	if !h.aiAvailable(r.Context(), userID, ai.RolePlay) {
 		renderUserError(w, r, http.StatusForbidden, localeText(r, "Role-play requires Gemini to be configured and an allowlisted account.", "情境對話需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -265,7 +265,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var view rolePlayTurnView
-	if !h.ask(w, r, userID, domain.AIRolePlay, ai.Prompt{Instruction: h.tutor(r).RolePlay, Text: prompt, Schema: rolePlaySchema}, func(answer string) (err error) {
+	if !h.ask(w, r, userID, ai.RolePlay, ai.Prompt{Instruction: h.tutor(r).RolePlay, Text: prompt, Schema: rolePlaySchema}, func(answer string) (err error) {
 		view, err = parseRolePlayTurn(answer, req)
 		return err
 	}) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -70,7 +71,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		Allowlist: NewAllowlist(""),
 		DevMode:   true,
 		Sessions:  NewSessionStore(newMemorySessionRepo()),
-		AI:        testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIReading: 100}),
+		AI:        testAI(t, gemini, usage, map[ai.Feature]int{ai.Reading: 100}),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +163,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 			}
 		})
 	}
-	if usage.total(domain.AIReading) != 1 {
+	if usage.total(ai.Reading) != 1 {
 		t.Error("invalid requests consumed quota")
 	}
 	if revision == "" {
@@ -194,7 +195,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		t.Fatalf("unrestricted production user could spend credits: %d", rec.Code)
 	}
 	h.devMode = true
-	for used := usage.total(domain.AIReading); used < 20; used++ {
+	for used := usage.total(ai.Reading); used < 20; used++ {
 		if rec = post(t, body); rec.Code != http.StatusOK {
 			t.Fatalf("question %d this hour: status %d", used+1, rec.Code)
 		}

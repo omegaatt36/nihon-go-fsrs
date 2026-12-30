@@ -6,12 +6,12 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -104,17 +104,17 @@ func (d languageHost) TextbookScope(ctx context.Context, userID int64) (domain.T
 	return d.h.textbookScope(ctx, userID)
 }
 
-func (d languageHost) AIAvailable(ctx context.Context, userID int64, feature domain.AIFeature) bool {
+func (d languageHost) AIAvailable(ctx context.Context, userID int64, feature ai.Feature) bool {
 	return d.h.aiAvailable(ctx, userID, feature)
 }
 
 func (d languageHost) Tutor(r *http.Request) domain.TutorInstructions { return d.h.tutor(r) }
 
-func (d languageHost) AskAI(ctx context.Context, userID int64, feature domain.AIFeature, prompt ai.Prompt, read func(answer string) error) error {
+func (d languageHost) AskAI(ctx context.Context, userID int64, feature ai.Feature, prompt ai.Prompt, read func(answer string) error) error {
 	return d.h.askAI(ctx, userID, feature, prompt, read)
 }
 
-func (d languageHost) RenderAIError(w http.ResponseWriter, r *http.Request, feature domain.AIFeature, err error) {
+func (d languageHost) RenderAIError(w http.ResponseWriter, r *http.Request, feature ai.Feature, err error) {
 	d.h.renderAIError(w, r, feature, err)
 }
 

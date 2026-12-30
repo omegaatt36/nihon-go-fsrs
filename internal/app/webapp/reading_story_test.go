@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -149,8 +150,8 @@ func TestStoriesNeedWordsAndRoom(t *testing.T) {
 	})
 	t.Run("the model is down", func(t *testing.T) {
 		f := newStoryFixture(t, testCatalogWords(t, storyMinWords))
-		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusBadGateway || f.usage.total(domain.AIStory) != 0 {
-			t.Errorf("status %d with %d uses counted, want 502 and none", rec.Code, f.usage.total(domain.AIStory))
+		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusBadGateway || f.usage.total(ai.Story) != 0 {
+			t.Errorf("status %d with %d uses counted, want 502 and none", rec.Code, f.usage.total(ai.Story))
 		}
 	})
 	t.Run("no AI", func(t *testing.T) {

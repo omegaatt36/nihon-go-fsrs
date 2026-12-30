@@ -10,8 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -26,6 +24,7 @@ const (
 	liveTrackedUsers    = 256
 )
 
+// LiveToken lets the learner's browser open one voice conversation without the API key.
 type LiveToken struct {
 	Token     string
 	Model     string
@@ -40,6 +39,8 @@ type LiveReservation struct {
 	minted  bool
 }
 
+// ReserveLive takes a place for one conversation. With free set, no limit applies.
+// Close the reservation when done; without a token it gives the place back.
 func (s *Service) ReserveLive(ctx context.Context, call Call, free bool) (*LiveReservation, error) {
 	r := &LiveReservation{service: s, userID: call.UserID, free: free}
 	if free {
@@ -48,7 +49,7 @@ func (s *Service) ReserveLive(ctx context.Context, call Call, free bool) (*LiveR
 	if retry := s.gate.reserve(call.UserID, call.Now); retry > 0 {
 		return nil, &LimitError{Reason: LiveBusy, RetryAfter: retry}
 	}
-	release, err := s.reserveDaily(ctx, call, domain.AILive)
+	release, err := s.reserveDaily(ctx, call, Live)
 	if err != nil {
 		s.gate.finish(call.UserID, false, time.Now())
 		return nil, err

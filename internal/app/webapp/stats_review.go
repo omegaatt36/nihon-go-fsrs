@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learning"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
@@ -272,7 +273,7 @@ func (h *Handler) handleReview(w http.ResponseWriter, r *http.Request) {
 		Corrections:        make([]reviewCorrectionView, 0, len(m.corrections)),
 		CanSaveCorrections: h.corrections != nil,
 		Sections:           make([]reviewSectionView, 0, len(kinds)),
-		MnemonicAvailable:  h.aiAvailable(ctx, userID, domain.AIMnemonic),
+		MnemonicAvailable:  h.aiAvailable(ctx, userID, ai.Mnemonic),
 		Recurring:          h.recurringMistakes(ctx, userID, inputs, now),
 		Resting:            h.restingCards(r, userID, kinds, h.learnerNow(r, userID, now)),
 	}

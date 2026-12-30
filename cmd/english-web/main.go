@@ -16,6 +16,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
@@ -23,7 +24,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
@@ -141,15 +141,15 @@ func ownAccounts() string {
 	return strings.Join(ids, ",")
 }
 
-func englishAILimits() map[domain.AIFeature]int {
-	return map[domain.AIFeature]int{
-		domain.AIExplain:   dailyExplain,
-		domain.AIRolePlay:  dailyRolePlay,
-		domain.AIReading:   0,
-		domain.AIPronounce: 0,
-		domain.AILive:      0,
-		domain.AIMnemonic:  0,
-		domain.AIStory:     0,
+func englishAILimits() map[ai.Feature]int {
+	return map[ai.Feature]int{
+		ai.Explain:   dailyExplain,
+		ai.RolePlay:  dailyRolePlay,
+		ai.Reading:   0,
+		ai.Pronounce: 0,
+		ai.Live:      0,
+		ai.Mnemonic:  0,
+		ai.Story:     0,
 	}
 }
 
@@ -206,8 +206,8 @@ func flags() []cli.Flag {
 	return append(slices.Concat(host.Flags("127.0.0.1:7004", "./tmp/english.db"), sharedflags.DevFlags(&devMode, &devUserID)),
 		host.AdminFlag(),
 		host.ReminderFlag(),
-		sharedflags.DailyLimitFlag(domain.AIExplain, &dailyExplain),
-		sharedflags.DailyLimitFlag(domain.AIRolePlay, &dailyRolePlay),
+		sharedflags.DailyLimitFlag(ai.Explain, &dailyExplain),
+		sharedflags.DailyLimitFlag(ai.RolePlay, &dailyRolePlay),
 		&cli.StringFlag{
 			Name:        "courses-dir",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
