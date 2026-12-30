@@ -1,3 +1,4 @@
+// Package push sends browser notifications to the devices a learner turned them on for.
 package push
 
 import (
@@ -12,15 +13,25 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpush"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const reminderTTL = 12 * time.Hour
 
+// Subscription is one device, known by the session it signed in with.
+type Subscription struct {
+	SessionID string
+	UserID    int64
+	Endpoint  string
+	P256dh    []byte
+	Auth      []byte
+}
+
+// Store keeps the subscriptions. PushKey saves candidate as the server's key the first time
+// and returns the saved one from then on.
 type Store interface {
 	PushKey(ctx context.Context, candidate []byte) ([]byte, error)
-	PutPushSubscription(ctx context.Context, sub domain.PushSubscription) error
-	PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]domain.PushSubscription, error)
+	PutPushSubscription(ctx context.Context, sub Subscription) error
+	PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]Subscription, error)
 	DeletePushSubscription(ctx context.Context, sessionID, endpoint string) error
 }
 
@@ -48,7 +59,7 @@ func New(ctx context.Context, store Store, contact string, client *http.Client) 
 
 func (s *Service) PublicKey() string { return s.sender.PublicKey() }
 
-func (s *Service) Subscribe(ctx context.Context, sub domain.PushSubscription) error {
+func (s *Service) Subscribe(ctx context.Context, sub Subscription) error {
 	if err := subscription(sub).Validate(); err != nil {
 		return err
 	}
@@ -121,6 +132,6 @@ func (s *Service) notify(ctx context.Context, userID int64, onlySession, title, 
 	}
 }
 
-func subscription(sub domain.PushSubscription) webpush.Subscription {
+func subscription(sub Subscription) webpush.Subscription {
 	return webpush.Subscription{Endpoint: sub.Endpoint, P256dh: sub.P256dh, Auth: sub.Auth}
 }

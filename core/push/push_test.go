@@ -12,12 +12,11 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type storeFake struct {
 	key  []byte
-	subs []domain.PushSubscription
+	subs []Subscription
 }
 
 func (f *storeFake) PushKey(_ context.Context, candidate []byte) ([]byte, error) {
@@ -27,13 +26,13 @@ func (f *storeFake) PushKey(_ context.Context, candidate []byte) ([]byte, error)
 	return f.key, nil
 }
 
-func (f *storeFake) PutPushSubscription(_ context.Context, sub domain.PushSubscription) error {
+func (f *storeFake) PutPushSubscription(_ context.Context, sub Subscription) error {
 	f.subs = append(f.subs, sub)
 	return nil
 }
 
-func (f *storeFake) PushSubscriptions(_ context.Context, userID int64, _ time.Time) ([]domain.PushSubscription, error) {
-	var subs []domain.PushSubscription
+func (f *storeFake) PushSubscriptions(_ context.Context, userID int64, _ time.Time) ([]Subscription, error) {
+	var subs []Subscription
 	for _, sub := range f.subs {
 		if sub.UserID == userID {
 			subs = append(subs, sub)
@@ -43,7 +42,7 @@ func (f *storeFake) PushSubscriptions(_ context.Context, userID int64, _ time.Ti
 }
 
 func (f *storeFake) DeletePushSubscription(_ context.Context, sessionID, _ string) error {
-	f.subs = slices.DeleteFunc(f.subs, func(sub domain.PushSubscription) bool { return sub.SessionID == sessionID })
+	f.subs = slices.DeleteFunc(f.subs, func(sub Subscription) bool { return sub.SessionID == sessionID })
 	return nil
 }
 
@@ -76,7 +75,7 @@ func newService(t *testing.T, store *storeFake, service *pushServiceSpy) *Servic
 		if err != nil {
 			t.Fatal(err)
 		}
-		sub := domain.PushSubscription{SessionID: device, UserID: 1, Endpoint: service.URL + "/" + device, P256dh: key.PublicKey().Bytes(), Auth: make([]byte, 16)}
+		sub := Subscription{SessionID: device, UserID: 1, Endpoint: service.URL + "/" + device, P256dh: key.PublicKey().Bytes(), Auth: make([]byte, 16)}
 		if err := s.Subscribe(t.Context(), sub); err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +139,7 @@ func TestSendTestReachesOnlyTheDeviceThatAsked(t *testing.T) {
 func TestSubscribeRefusesWhatNoBrowserSends(t *testing.T) {
 	store := &storeFake{}
 	s := newService(t, store, newPushServiceSpy(t, nil))
-	if err := s.Subscribe(t.Context(), domain.PushSubscription{SessionID: "phone", UserID: 1, Endpoint: "http://192.168.1.1/"}); err == nil || len(store.subs) != 0 {
+	if err := s.Subscribe(t.Context(), Subscription{SessionID: "phone", UserID: 1, Endpoint: "http://192.168.1.1/"}); err == nil || len(store.subs) != 0 {
 		t.Errorf("Subscribe() = %v with %d stored, want it refused", err, len(store.subs))
 	}
 }

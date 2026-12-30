@@ -9,18 +9,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 )
 
 type pushFake struct {
-	subs   []domain.PushSubscription
+	subs   []push.Subscription
 	tested []string
 	err    error
 }
 
 func (f *pushFake) PublicKey() string { return "server-key" }
 
-func (f *pushFake) Subscribe(_ context.Context, sub domain.PushSubscription) error {
+func (f *pushFake) Subscribe(_ context.Context, sub push.Subscription) error {
 	if f.err == nil {
 		f.subs = append(f.subs, sub)
 	}

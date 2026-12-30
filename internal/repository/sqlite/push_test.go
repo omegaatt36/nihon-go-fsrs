@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 )
 
 func TestPushSubscriptionsEndWithTheirSession(t *testing.T) {
@@ -21,7 +21,7 @@ func TestPushSubscriptionsEndWithTheirSession(t *testing.T) {
 	}
 	subscribe := func(id, endpoint string, userID int64) {
 		t.Helper()
-		if err := s.PutPushSubscription(ctx, domain.PushSubscription{SessionID: id, UserID: userID, Endpoint: endpoint, P256dh: []byte("key"), Auth: []byte("auth")}); err != nil {
+		if err := s.PutPushSubscription(ctx, push.Subscription{SessionID: id, UserID: userID, Endpoint: endpoint, P256dh: []byte("key"), Auth: []byte("auth")}); err != nil {
 			t.Fatal(err)
 		}
 	}
