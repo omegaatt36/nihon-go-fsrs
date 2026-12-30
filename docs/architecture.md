@@ -48,7 +48,9 @@ core/live                     ── transcripts and reviews of voice conversati
 core/ratelimit                ── fixed-window request counter
       │
       ▼
-internal/domain ── drill rules, catalogs and study languages
+internal/domain ── drill rules, catalogs and what the app says of Japanese
+           ├──► core/language ── what an app teaches: reading aid, voice, course rules, AI instructions
+           ├──► core/roleplay ── scenes to act out with an AI partner
            ├──► core/learning ── FSRS card transitions and recall probability
            ├──► core/learner  ── corrections, lesson checks, milestones and other records, with their store interfaces
            └──► core/course   ── course files, lessons, series and the course store interface
@@ -93,8 +95,10 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers. An app adds a feature by giving it a daily limit |
 | `core/live` | What is kept of a Live conversation, and the checks of a model's review against the transcript. The app says how to compare spoken text in its language and which words count as an answer |
 | `core/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
-| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, study languages, and how Japanese speech in a Live review is compared |
+| `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, Japanese as a study language with its AI instructions, and how Japanese speech in a Live review is compared |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
+| `core/language` | `Language`, what an app teaches: tags, reading aid, speech voice, course rules, and the AI instructions for each learner language |
+| `core/roleplay` | The built-in role-play scenes, the scenes made from a lesson's dialogue or from weak words, and the limits on a conversation |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `core/learner` | Records about a learner besides cards, with a store interface for each: corrections and suggestions, mistakes, lesson checks, milestones, own texts, memory aids, preferences and reminder times |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |
@@ -319,7 +323,7 @@ A word the list lacks drills as its own word. Its progress key comes from how
 the language writes and reads it, so the methods that count words take a
 `course.EntryKey`, which comes from the drill that asks them.
 
-`domain.StudyLanguage` describes what a deployment teaches: the target
+`language.Language` describes what a deployment teaches: the target
 language and its English name, the learner languages, the reading aid
 (furigana or IPA), the speech voice and the words of the sample course on the
 courses page. `webapp.Params.Language` takes it at
@@ -329,14 +333,14 @@ Live speech. A message in `frontend/src/lib/locales` that names the language
 writes `{language}`, and `app.t` fills it in from the target. `webapp.Params.AppName`
 is the name on the pages, in the browser tab and in the web app manifest.
 
-`StudyLanguage.Tutor` holds the AI features' instructions for each learner
+`Language.Tutor` holds the AI features' instructions for each learner
 language: wrong-answer explanations, memory aids, the reading tutor, the Live
 coach and its missions, Live review and written role-play. Startup rejects a
 study language that lacks any of them for a learner language it offers. The
 web package picks them by the request's locale and falls back to the first
 learner language. The Japanese instructions are in
 `domain/tutor_japanese.go`. The assistant tools at `/mcp` name the language
-by `StudyLanguage.Name`. Pronunciation scoring still transcribes in hiragana,
+by `Language.Name`. Pronunciation scoring still transcribes in hiragana,
 so it stays Japanese.
 
 The shared views are the home page and daily plan, statistics, the mistakes
@@ -345,7 +349,7 @@ assistant access and settings. They mark text in the language being learned
 with `app.targetLang` rather than `ja`. Drill views, ruby, pitch marks and
 the reading pages stay Japanese.
 
-`StudyLanguage.CourseRules` holds the language's course checks, so course
+`Language.CourseRules` holds the language's course checks, so course
 import uses `jpcourse.LessonRules` only for Japanese. The web package's
 `TestEnglishCourseRunsOnTheSharedCore` runs an original English course for
 Mandarin speakers through course import, the sentence drill, corrections and

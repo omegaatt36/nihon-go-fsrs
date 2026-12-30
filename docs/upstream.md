@@ -32,15 +32,17 @@ sentence and lesson word drills, and scheduling rules for courses),
 log for AI tutors), `core/progress` (where a learner stands), `core/learner`
 (corrections, lesson checks, milestones, reminder times and other records),
 `core/course` (course files, lessons, series, lesson progress and the course
-store interface), `core/sqlite` (one SQLite store for all of these), `core/mcp`
-(the MCP server), `core/accesstoken` and `core/oauth` (how AI assistants
-connect to it), `core/access` (who may use the server, and requests to join),
-`core/ai` (Gemini requests and their limits), `core/live` (transcripts and
-reviews of voice conversations), `core/otp` (sign-in codes), `core/oidc`
-(sign-in with an OpenID Connect provider), `core/reminder` (the daily
-reminder), `core/push` and `core/webpush` (browser notifications),
-`core/publicnet` (requests to public addresses only), `core/ratelimit` (request
-limits) and `core/coordinator` (server lifecycle).
+store interface), `core/language` (what an app teaches, and what the AI
+features are told about it), `core/roleplay` (scenes to act out with an AI
+partner), `core/sqlite` (one SQLite store for all of these), `core/mcp` (the
+MCP server), `core/accesstoken` and `core/oauth` (how AI assistants connect to
+it), `core/access` (who may use the server, and requests to join), `core/ai`
+(Gemini requests and their limits), `core/live` (transcripts and reviews of
+voice conversations), `core/otp` (sign-in codes), `core/oidc` (sign-in with an
+OpenID Connect provider), `core/reminder` (the daily reminder), `core/push` and
+`core/webpush` (browser notifications), `core/publicnet` (requests to public
+addresses only), `core/ratelimit` (request limits) and `core/coordinator`
+(server lifecycle).
 
 ## Storage contracts
 
@@ -197,15 +199,15 @@ depend on the Japanese app:
 | Package | Why it cannot move as it is |
 |---|---|
 | `internal/app/webapp`, `internal/app/webpart` | Live reviews and course pages read words from the Japanese catalog, and a drill's host lends it that catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
-| `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts and a SQLite store for them, the scheduler with its daily limits and
 answer receipts, the study log for AI tutors, course files, the drills over
-them, progress reports, learner records, AI requests with their limits, daily
-reminders, and access for learners and AI assistants. Each app would still
-write its own web interface. Splitting the module stays a separate decision.
+them, study languages, role-play scenes, progress reports, learner records, AI
+requests with their limits, daily reminders, and access for learners and AI
+assistants. Each app would still write its own web interface. Splitting the
+module stays a separate decision.
 
 ## Constraints
 
