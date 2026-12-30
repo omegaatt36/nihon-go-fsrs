@@ -290,8 +290,9 @@ always shows it, which several of them count progress in (JLPT for Japanese); th
 dictionary behind furigana; the day's shadowing sentences and the passages
 readable now, for the home page; pronunciation scoring, which the web app
 offers only when the language brings it; the names of the drills' settings and
-the kana table for the browser; the words and pattern of each Live mission and
-how a kana card reads in a study log; what a course page needs (the match against
+the kana table for the browser; the word list, mission topics and kana cards
+of the study log; how a spoken answer is checked in Live and in role-play, and
+the ruby over a reply; which slip a wrong answer shows; what a course page needs (the match against
 the word list, grammar notes and recordings); and the counts and credits for the
 about page. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
