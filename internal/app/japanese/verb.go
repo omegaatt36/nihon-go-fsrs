@@ -168,11 +168,11 @@ func (d verbDrill) answer(w http.ResponseWriter, r *http.Request, userID int64, 
 }
 
 type verbDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.VerbQuiz]
 }
 
-func newVerbDrill(h webpart.Host, quiz *jpquiz.VerbQuiz) webpart.Drill {
+func newVerbDrill(h host, quiz *jpquiz.VerbQuiz) webpart.Drill {
 	d := verbDrill{h, webpart.NewQuizContent("verb", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:       domain.ItemVerb,

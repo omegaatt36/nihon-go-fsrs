@@ -9,7 +9,7 @@ import (
 )
 
 type wordPages struct {
-	webpart.Host
+	host
 	mnemonics learner.MnemonicStore
 }
 
@@ -27,9 +27,9 @@ func wordHref(key string) string {
 	return "/ui/browse/item?key=" + url.QueryEscape(key)
 }
 
-func wordDetail(h webpart.Host) func(key string) string {
+func wordDetail(h host) func(key string) string {
 	return func(key string) string {
-		if _, ok := h.Catalog().FindWord(key); !ok {
+		if _, ok := h.catalog.FindWord(key); !ok {
 			return ""
 		}
 		return wordHref(key)

@@ -156,11 +156,11 @@ func (d kanaDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 }
 
 type kanaDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.Quiz]
 }
 
-func newKanaDrill(h webpart.Host, quiz *jpquiz.Quiz) webpart.Drill {
+func newKanaDrill(h host, quiz *jpquiz.Quiz) webpart.Drill {
 	d := kanaDrill{h, webpart.NewQuizContent("kana", quiz, func() []string { return quiz.PoolKeys(domain.SetAll) })}
 	return webpart.Drill{
 		Kind:      domain.ItemKana,

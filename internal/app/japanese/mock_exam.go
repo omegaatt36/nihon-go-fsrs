@@ -79,14 +79,14 @@ type mockTicketItem struct {
 }
 
 type mockExams struct {
-	webpart.Host
+	host
 	builder *jpquiz.MockExamBuilder
 	tickets *webpart.Sealer
 	drills  map[study.ItemKind]webpart.Drill
 }
 
-func newMockExams(h webpart.Host, builder *jpquiz.MockExamBuilder, drills []webpart.Drill) mockExams {
-	m := mockExams{Host: h, builder: builder, tickets: webpart.NewSealer("mock-exam"), drills: make(map[study.ItemKind]webpart.Drill, len(drills))}
+func newMockExams(h host, builder *jpquiz.MockExamBuilder, drills []webpart.Drill) mockExams {
+	m := mockExams{host: h, builder: builder, tickets: webpart.NewSealer("mock-exam"), drills: make(map[study.ItemKind]webpart.Drill, len(drills))}
 	for _, d := range drills {
 		m.drills[d.Kind] = d
 	}

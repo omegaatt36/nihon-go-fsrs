@@ -37,7 +37,7 @@ func TestSetupWiresEveryFeature(t *testing.T) {
 	defer setup.Store.Close()
 
 	checkWired(t, setup.Params, unset)
-	checkWired(t, japaneseOptions(&datapack.Loaded{}, jpquiz.BuildQuizzes(domain.DefaultCatalog()), setup.Store), map[string]string{"ReadingSources": byPack})
+	checkWired(t, japaneseOptions(&datapack.Loaded{Catalog: domain.DefaultCatalog()}, jpquiz.BuildQuizzes(domain.DefaultCatalog()), setup.Store), map[string]string{"ReadingSources": byPack})
 }
 
 func checkWired(t *testing.T, params any, unset map[string]string) {

@@ -82,9 +82,9 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 		view.SentenceAudio = make([]string, len(view.Article.Sentences))
 		for i, sent := range view.Article.Sentences {
 			if source == courseShadowSource {
-				view.SentenceAudio[i] = rd.Catalog().ExampleAudio(domain.PlainSegments(sent))
+				view.SentenceAudio[i] = rd.catalog.ExampleAudio(domain.PlainSegments(sent))
 			} else {
-				view.SentenceAudio[i] = rd.Catalog().ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
+				view.SentenceAudio[i] = rd.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
 			}
 		}
 		if source == courseShadowSource || source == ownTextSource {

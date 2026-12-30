@@ -52,7 +52,7 @@ func (d orderDrill) load(ctx context.Context, userID int64) (learnerOrders, erro
 	if err != nil {
 		return learnerOrders{}, err
 	}
-	return learnerOrders{courses: courses, catalog: d.Catalog()}, nil
+	return learnerOrders{courses: courses, catalog: d.catalog}, nil
 }
 
 func (l learnerOrders) reached() []jpcourse.CourseOrder {
@@ -113,7 +113,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 		found := false
 		for _, c := range orders.courses {
 			if c.ID == scope.Course {
-				pool, found = d.Catalog().CourseOrders(c, scope.Lesson, scope.Only), true
+				pool, found = d.catalog.CourseOrders(c, scope.Lesson, scope.Only), true
 			}
 		}
 		if !found {
@@ -207,7 +207,7 @@ func (d orderDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 		AnswerRuby: d.SentenceRuby(r.Context(), o.Target),
 		Prompt:     o.Meaning,
 		Chunks:     o.Chunks,
-		Audio:      d.Catalog().ExampleAudio(o.Target),
+		Audio:      d.catalog.ExampleAudio(o.Target),
 		Speech:     o.Target,
 		NextHref:   nextHref,
 	}); err != nil {
@@ -216,9 +216,9 @@ func (d orderDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 	}
 }
 
-type orderDrill struct{ webpart.Host }
+type orderDrill struct{ host }
 
-func newOrderDrill(h webpart.Host) webpart.Drill {
+func newOrderDrill(h host) webpart.Drill {
 	d := orderDrill{h}
 	return webpart.Drill{
 		Kind:      domain.ItemOrder,

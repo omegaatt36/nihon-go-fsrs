@@ -17,7 +17,7 @@ import (
 )
 
 type onyomiParts struct {
-	webpart.Host
+	host
 	guesses domain.OnyomiGuessStore
 }
 

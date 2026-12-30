@@ -117,7 +117,7 @@ func (d clozeDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 		Sentence:   q.Sentence,
 		Word:       q.Word,
 		AnswerRuby: headwordRuby(q.Answer, q.Word),
-		Audio:      d.Catalog().ExampleAudio(full),
+		Audio:      d.catalog.ExampleAudio(full),
 		Speech:     full,
 		NextHref:   nextHref,
 	}); err != nil {
@@ -127,11 +127,11 @@ func (d clozeDrill) answer(w http.ResponseWriter, r *http.Request, userID int64,
 }
 
 type clozeDrill struct {
-	webpart.Host
+	host
 	webpart.QuizContent[jpquiz.ClozeQuiz]
 }
 
-func newClozeDrill(h webpart.Host, quiz *jpquiz.ClozeQuiz) webpart.Drill {
+func newClozeDrill(h host, quiz *jpquiz.ClozeQuiz) webpart.Drill {
 	d := clozeDrill{h, webpart.NewQuizContent("cloze", quiz, func() []string { return quiz.PoolKeys(domain.SetAllWords) })}
 	return webpart.Drill{
 		Kind:      domain.ItemCloze,

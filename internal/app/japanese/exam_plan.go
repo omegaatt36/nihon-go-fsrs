@@ -39,7 +39,7 @@ func examPlan(total, learned, days, minutes int) ExamPlanView {
 }
 
 type examPlans struct {
-	webpart.Host
+	host
 	levels map[domain.WordSet][]string
 }
 

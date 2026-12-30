@@ -146,25 +146,6 @@ func TestReadingFindsTheLearnersTextbookWords(t *testing.T) {
 	}
 }
 
-func TestAWordTheListGainedIsNoLongerTheLearnersOwn(t *testing.T) {
-	h, _ := newTestHandlerWithStore(t)
-	importTestCourse(t, h)
-	own := func() int {
-		words, err := h.loadOwnWords(t.Context(), 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(words)
-	}
-	if own() != 1 {
-		t.Fatalf("own words = %d, want 田中 alone", own())
-	}
-	h.catalog = domain.NewCatalog([]domain.Word{{Kanji: "田中", Kana: "たなか", Level: domain.LevelN5}}, nil, nil, nil, nil)
-	if own() != 0 {
-		t.Error("田中 is both in the word list and the learner's own")
-	}
-}
-
 func TestALongTextOffersTheWordsItRepeatsMost(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	page := func(id string) japanese.ReadingView {

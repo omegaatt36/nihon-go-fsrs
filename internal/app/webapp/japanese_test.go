@@ -14,6 +14,10 @@ import (
 )
 
 func japaneseParams(o japanese.Options, p Params) Params {
+	if p.Catalog == nil {
+		p.Catalog = domain.DefaultCatalog()
+	}
+	o.Catalog = p.Catalog
 	p.LanguageParts = japanese.Parts(o)
 	if p.Drills == nil {
 		p.Drills = domain.JapaneseDrills
@@ -27,7 +31,7 @@ func newJapaneseHandler(quizzes jpquiz.Quizzes, p Params) (*Handler, error) {
 
 func japaneseDrill(t *testing.T, h *Handler, quizzes jpquiz.Quizzes, kind study.ItemKind) webpart.Drill {
 	t.Helper()
-	for _, d := range japanese.Parts(japanese.Options{Quizzes: quizzes})(languageHost{h}).Drills {
+	for _, d := range japanese.Parts(japanese.Options{Catalog: h.catalog, Quizzes: quizzes})(languageHost{h}).Drills {
 		if d.Kind == kind {
 			return d
 		}

@@ -31,7 +31,7 @@ func (rd readingPages) courseShadowFeed(ctx context.Context, userID int64) (read
 			Minutes: 1,
 		}
 		for _, ex := range r.Lesson.Examples {
-			if rd.Catalog().ExampleAudio(ex.Target) == "" {
+			if rd.catalog.ExampleAudio(ex.Target) == "" {
 				continue
 			}
 			a.Sentences = append(a.Sentences, []domain.RubySegment{{Text: ex.Target}})

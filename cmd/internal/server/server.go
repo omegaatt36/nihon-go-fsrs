@@ -89,6 +89,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 
 func japaneseOptions(loaded *datapack.Loaded, quizzes jpquiz.Quizzes, store *sqlite.Store) japanese.Options {
 	return japanese.Options{
+		Catalog:        loaded.Catalog,
 		Quizzes:        quizzes,
 		Mnemonics:      store,
 		OwnTexts:       store,

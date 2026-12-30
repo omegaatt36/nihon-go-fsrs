@@ -74,7 +74,7 @@ func (d grammarDrill) load(ctx context.Context, userID int64, locale string) (le
 	if err != nil {
 		return learnerGrammar{}, err
 	}
-	return learnerGrammar{courses: courses, catalog: d.Catalog(), locale: locale}, nil
+	return learnerGrammar{courses: courses, catalog: d.catalog, locale: locale}, nil
 }
 
 func (l learnerGrammar) reached() []course.CourseGrammar {
@@ -135,7 +135,7 @@ func (d grammarDrill) serve(w http.ResponseWriter, r *http.Request, userID int64
 		found := false
 		for _, c := range grammar.courses {
 			if c.ID == scope.Course {
-				pool, found = d.Catalog().CourseGrammar(c, scope.Lesson, scope.Only), true
+				pool, found = d.catalog.CourseGrammar(c, scope.Lesson, scope.Only), true
 			}
 		}
 		if !found {
@@ -215,7 +215,7 @@ func (d grammarDrill) renderQuestion(w http.ResponseWriter, r *http.Request, use
 func (d grammarDrill) lessonExample(g course.CourseGrammar, asked course.GrammarBlank) *grammarExampleView {
 	for _, e := range g.Examples {
 		if e.Target != asked.Target {
-			return &grammarExampleView{JA: e.Target, ZH: e.Meaning, Audio: d.Catalog().GrammarAudio(g.Point.Key, e.Target)}
+			return &grammarExampleView{JA: e.Target, ZH: e.Meaning, Audio: d.catalog.GrammarAudio(g.Point.Key, e.Target)}
 		}
 	}
 	return nil
@@ -256,7 +256,7 @@ func (d grammarDrill) answer(w http.ResponseWriter, r *http.Request, userID int6
 		Title:    g.Point.Title,
 		Pattern:  g.Point.Pattern,
 		Note:     g.Point.Note,
-		Audio:    d.Catalog().GrammarAudio(g.Point.Key, example.Target),
+		Audio:    d.catalog.GrammarAudio(g.Point.Key, example.Target),
 		Speech:   example.Target,
 		NextHref: nextHref,
 	}); err != nil {
@@ -288,9 +288,9 @@ func grammarExample(examples []course.GrammarBlank, prefix, suffix, zh, picked s
 	return asked, true, false
 }
 
-type grammarDrill struct{ webpart.Host }
+type grammarDrill struct{ host }
 
-func newGrammarDrill(h webpart.Host) webpart.Drill {
+func newGrammarDrill(h host) webpart.Drill {
 	d := grammarDrill{h}
 	return webpart.Drill{
 		Kind:    domain.ItemGrammar,
@@ -298,9 +298,9 @@ func newGrammarDrill(h webpart.Host) webpart.Drill {
 		TitleEN: "Grammar",
 		Label:   d.label,
 		Enabled: func(w http.ResponseWriter, r *http.Request) bool {
-			return len(d.Catalog().OpenGrammarDrill("")) > 0 || d.CoursesEnabled(w, r)
+			return len(d.catalog.OpenGrammarDrill("")) > 0 || d.CoursesEnabled(w, r)
 		},
-		Available: func() bool { return d.HasCourses() || len(d.Catalog().OpenGrammarDrill("")) > 0 },
+		Available: func() bool { return d.HasCourses() || len(d.catalog.OpenGrammarDrill("")) > 0 },
 		Coverage:  d.progress,
 		Quiz:      d.serve,
 		Answer:    d.answer,
@@ -344,10 +344,10 @@ func (d grammarDrill) progress(ctx context.Context, userID int64) (webpart.Progr
 }
 
 func (d grammarDrill) label(key string) string {
-	if p, ok := d.Catalog().Grammar.PointByKey(key); ok {
+	if p, ok := d.catalog.Grammar.PointByKey(key); ok {
 		return "第 " + strconv.Itoa(p.Lesson) + " 課：" + p.Title
 	}
-	if title, ok := d.Catalog().OpenGrammar.Title(key, ""); ok {
+	if title, ok := d.catalog.OpenGrammar.Title(key, ""); ok {
 		return title
 	}
 	return key

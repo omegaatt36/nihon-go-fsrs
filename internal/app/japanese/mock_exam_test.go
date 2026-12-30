@@ -16,13 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
-type catalogHost struct {
-	webpart.Host
-	catalog *domain.Catalog
-}
-
-func (h catalogHost) Catalog() *domain.Catalog { return h.catalog }
-
 type stubHost struct {
 	webpart.Host
 	view string
@@ -37,7 +30,7 @@ func (h *stubHost) Render(_ http.ResponseWriter, _ *http.Request, view string, d
 func newTestMockExams(t *testing.T, cat *domain.Catalog, quizzes jpquiz.Quizzes) (mockExams, *stubHost) {
 	t.Helper()
 	h := &stubHost{}
-	return newMockExams(h, quizzes.MockExams(cat.Kanji), Parts(Options{Quizzes: quizzes})(catalogHost{h, cat}).Drills), h
+	return newMockExams(host{h, cat}, quizzes.MockExams(cat.Kanji), Parts(Options{Catalog: cat, Quizzes: quizzes})(h).Drills), h
 }
 
 func takeMock(t *testing.T, m mockExams, h *stubHost, query string) mockExamView {

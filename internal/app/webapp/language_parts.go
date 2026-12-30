@@ -13,14 +13,12 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type languageHost struct{ h *Handler }
 
 var _ webpart.Host = languageHost{}
 
-func (d languageHost) Catalog() *domain.Catalog       { return d.h.catalog }
 func (d languageHost) Scheduler() *practice.Scheduler { return d.h.scheduler }
 
 func (d languageHost) Render(w http.ResponseWriter, r *http.Request, view string, data any) error {
@@ -59,14 +57,6 @@ func (d languageHost) AnswersTyped(r *http.Request, userID int64, kind study.Ite
 	return d.h.loadDrillInputs(r, userID).typed(kind, direction)
 }
 
-func (d languageHost) OwnWords(ctx context.Context, userID int64) ([]domain.Word, error) {
-	return d.h.loadOwnWords(ctx, userID)
-}
-
-func (d languageHost) FindWord(ctx context.Context, userID int64, key string) (domain.Word, bool) {
-	return d.h.findWord(ctx, userID, key)
-}
-
 func (d languageHost) WordProgress(ctx context.Context, userID int64) (progress.Words, bool) {
 	return d.h.loadWordProgress(ctx, userID)
 }
@@ -79,10 +69,6 @@ func (d languageHost) FocusedSeries(ctx context.Context, userID int64) (course.S
 	return d.h.focusedSeries(ctx, userID)
 }
 
-func (d languageHost) CourseFilter(ctx context.Context, userID int64, scope webpart.CourseScope, base domain.WordFilter) (domain.WordFilter, bool, error) {
-	return d.h.courseFilter(ctx, userID, scope, base)
-}
-
 func (d languageHost) HasCourses() bool { return d.h.courses != nil }
 
 func (d languageHost) CoursesEnabled(w http.ResponseWriter, r *http.Request) bool {
@@ -93,16 +79,19 @@ func (d languageHost) Courses(ctx context.Context, userID int64) ([]course.Cours
 	return d.h.loadCourses(ctx, userID)
 }
 
+func (d languageHost) Course(ctx context.Context, userID, id int64) (course.Course, bool, error) {
+	if d.h.courses == nil {
+		return course.Course{}, false, nil
+	}
+	return d.h.courses.Course(ctx, userID, id)
+}
+
 func (d languageHost) PreviewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
 	return d.h.previewSentence(ctx, userID, s, at)
 }
 
 func (d languageHost) SentenceRuby(ctx context.Context, text string) []language.RubySegment {
 	return d.h.sentenceRuby(ctx, text)
-}
-
-func (d languageHost) TextbookScope(ctx context.Context, userID int64) (domain.TextbookScope, bool) {
-	return d.h.textbookScope(ctx, userID)
 }
 
 func (d languageHost) AIAvailable(ctx context.Context, userID int64, feature ai.Feature) bool {

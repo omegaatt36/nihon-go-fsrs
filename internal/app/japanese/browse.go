@@ -74,8 +74,8 @@ func (p wordPages) serveList(w http.ResponseWriter, r *http.Request, userID int6
 	}
 	marks := p.Scheduler().MarksFor(r.Context(), userID)
 
-	matched := make([]domain.Word, 0, len(p.Catalog().Words))
-	for _, w := range p.Catalog().Words {
+	matched := make([]domain.Word, 0, len(p.catalog.Words))
+	for _, w := range p.catalog.Words {
 		if browseMatches(w, set, query, band, retention) {
 			matched = append(matched, w)
 		}
