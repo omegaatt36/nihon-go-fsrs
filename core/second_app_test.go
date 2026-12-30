@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -205,5 +206,34 @@ func TestASecondAppImportsACourseWithTheCore(t *testing.T) {
 	got := book.CanDo(1, keyOf, knows, func(string) bool { return false })
 	if want := (course.LessonCanDo{Sentences: 1, Words: 1, Known: 1}); got != want {
 		t.Errorf("CanDo = %+v, want %+v", got, want)
+	}
+}
+
+func TestASecondAppAsksADrillWithTheCore(t *testing.T) {
+	flags := drill.ChoiceDrill{
+		Kind: flagKind, Title: "國旗", TitleEN: "Flags", Hint: "這是哪一國的國旗？", HintEN: "Whose flag is this?", Badge: "旗",
+		Items: []drill.ChoiceItem{
+			{Key: "blue-white-red", Prompt: "blue, white, red", Answer: "France", Wrong: []string{"Austria", "Italy", "Spain"}},
+			{Key: "red-white-red", Prompt: "red, white, red", Answer: "Austria", Wrong: []string{"France", "Italy", "Spain"}},
+		},
+	}
+	if err := flags.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	scheduler := study.NewScheduler(newFlagApp(), drill.CoursePolicy())
+	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	first, err := drill.ChoicePicker(t.Context(), scheduler, 1, flagKind, now)(flags.Items)
+	if err != nil || first < 0 {
+		t.Fatalf("picked %d, %v; want a flag to ask", first, err)
+	}
+	item := flags.Items[first]
+	if options := drill.ChoiceOptions(item); len(options) != drill.OptionCount || !slices.Contains(options, item.Answer) {
+		t.Fatalf("options = %v, want %d with %s", options, drill.OptionCount, item.Answer)
+	}
+	if err := scheduler.RecordAnswer(t.Context(), 1, flagKind, drill.ChoicePick, item.Key, true, study.InputChoice, now, study.AnswerAttempt{}); err != nil {
+		t.Fatal(err)
+	}
+	if second, err := drill.ChoicePicker(t.Context(), scheduler, 1, flagKind, now)(flags.Items); err != nil || second != 1-first {
+		t.Errorf("picked %d, %v after an answer; want the other flag, %d", second, err, 1-first)
 	}
 }
