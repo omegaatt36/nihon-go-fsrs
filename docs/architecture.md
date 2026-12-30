@@ -78,7 +78,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `internal/app/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps |
 | `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
-| `internal/app/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
+| `internal/app/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other, and a lint rule keeps `internal/domain` out |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `internal/app/observability` | Operational metrics on a listener of their own |
@@ -273,8 +273,9 @@ The web package builds only the drills that work for any language's courses,
 sentences and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
 `japanese.Parts`, whose drills own their question engines and item keys and
 reach the web app through `webpart.Host`: rendering a view, recording an answer,
-reading the learner's settings and textbooks, and asking the AI. The English
-app passes none and links none of that code.
+reading the learner's settings and textbooks, and asking the AI. The word list
+is their own, from `japanese.Options`. The English app passes none and links
+none of that code.
 
 The parts also carry pages. A `webpart.Page` has a name, and the web app serves
 the browser app at `/ui/<name>` and the page's data to signed-in learners at
