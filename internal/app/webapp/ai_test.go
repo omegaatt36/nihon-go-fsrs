@@ -10,9 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 type fakeAIUsage struct {
@@ -23,7 +22,7 @@ type fakeAIUsage struct {
 
 type aiUsageKey struct {
 	userID  int64
-	feature domain.AIFeature
+	feature ai.Feature
 	day     string
 }
 
@@ -31,7 +30,7 @@ func newFakeAIUsage() *fakeAIUsage {
 	return &fakeAIUsage{counts: make(map[aiUsageKey]int)}
 }
 
-func (f *fakeAIUsage) ReserveAIUse(_ context.Context, userID int64, feature domain.AIFeature, day string, limit int) (bool, error) {
+func (f *fakeAIUsage) ReserveAIUse(_ context.Context, userID int64, feature ai.Feature, day string, limit int) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.days = append(f.days, day)
@@ -43,7 +42,7 @@ func (f *fakeAIUsage) ReserveAIUse(_ context.Context, userID int64, feature doma
 	return true, nil
 }
 
-func (f *fakeAIUsage) ReleaseAIUse(_ context.Context, userID int64, feature domain.AIFeature, day string) error {
+func (f *fakeAIUsage) ReleaseAIUse(_ context.Context, userID int64, feature ai.Feature, day string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	key := aiUsageKey{userID, feature, day}
@@ -53,13 +52,13 @@ func (f *fakeAIUsage) ReleaseAIUse(_ context.Context, userID int64, feature doma
 	return nil
 }
 
-func (f *fakeAIUsage) AIUses(_ context.Context, userID int64, feature domain.AIFeature, day string) (int, error) {
+func (f *fakeAIUsage) AIUses(_ context.Context, userID int64, feature ai.Feature, day string) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.counts[aiUsageKey{userID, feature, day}], nil
 }
 
-func (f *fakeAIUsage) total(feature domain.AIFeature) int {
+func (f *fakeAIUsage) total(feature ai.Feature) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0
@@ -71,7 +70,7 @@ func (f *fakeAIUsage) total(feature domain.AIFeature) int {
 	return n
 }
 
-func testAI(t *testing.T, gemini *fakeGemini, usage domain.AIUsageStore, limits map[domain.AIFeature]int) *ai.Service {
+func testAI(t *testing.T, gemini *fakeGemini, usage ai.UsageStore, limits map[ai.Feature]int) *ai.Service {
 	t.Helper()
 	service, err := ai.New(ai.Options{
 		APIKey: "secret-key", LiveModel: "live-model", Usage: usage, DailyLimits: limits, Transport: gemini.transport,
@@ -89,7 +88,7 @@ func newPronounceQuotaHandler(t *testing.T, status, limit int) (*Handler, *fakeA
 	gemini := newFakeGemini(t, status, heardReply)
 	h := newLiveTestHandler(t, true, "", gemini)
 	usage := newFakeAIUsage()
-	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIPronounce: limit})
+	h.ai = testAI(t, gemini, usage, map[ai.Feature]int{ai.Pronounce: limit})
 	return h, usage
 }
 
@@ -108,7 +107,7 @@ func TestAIDailyLimitStopsCallsUntilTomorrow(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "2 次額度") {
 		t.Errorf("message does not name the daily limit: %s", rec.Body.String())
 	}
-	if got := usage.total(domain.AIPronounce); got != 2 {
+	if got := usage.total(ai.Pronounce); got != 2 {
 		t.Errorf("counted %d calls, want 2", got)
 	}
 }
@@ -119,17 +118,17 @@ func TestAIDailyLimitReturnsCallWhenModelFails(t *testing.T) {
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status %d, want 502", rec.Code)
 	}
-	if got := usage.total(domain.AIPronounce); got != 0 {
+	if got := usage.total(ai.Pronounce); got != 0 {
 		t.Errorf("a failed model call kept %d of the quota", got)
 	}
 }
 
 func TestAIDailyLimitZeroTurnsFeatureOff(t *testing.T) {
 	h, usage := newPronounceQuotaHandler(t, http.StatusOK, 0)
-	if h.aiAvailable(t.Context(), 0, domain.AIPronounce) {
+	if h.aiAvailable(t.Context(), 0, ai.Pronounce) {
 		t.Error("feature is offered with a daily limit of 0")
 	}
-	if !h.aiAvailable(t.Context(), 0, domain.AIReading) {
+	if !h.aiAvailable(t.Context(), 0, ai.Reading) {
 		t.Error("other features lost their default limit")
 	}
 	rec := postPronounce(h, 0, url.Values{"text": {"何"}}, testWAV(16000))
@@ -147,7 +146,7 @@ func TestLiveDailyLimit(t *testing.T) {
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusOK {
 			t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 		}
-		if got := usage.total(domain.AILive); got != 1 {
+		if got := usage.total(ai.Live); got != 1 {
 			t.Errorf("counted %d sessions, want 1", got)
 		}
 	})
@@ -155,9 +154,9 @@ func TestLiveDailyLimit(t *testing.T) {
 		gemini := newFakeGemini(t, http.StatusOK, `{"name":"t"}`)
 		h := newLiveTestHandler(t, false, "7", gemini)
 		usage := newFakeAIUsage()
-		h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AILive: 1})
+		h.ai = testAI(t, gemini, usage, map[ai.Feature]int{ai.Live: 1})
 		day := time.Now().Format(time.DateOnly)
-		if ok, _ := usage.ReserveAIUse(context.Background(), 7, domain.AILive, day, 1); !ok {
+		if ok, _ := usage.ReserveAIUse(context.Background(), 7, ai.Live, day, 1); !ok {
 			t.Fatal("seed reservation refused")
 		}
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusTooManyRequests {
@@ -172,7 +171,7 @@ func TestLiveDailyLimit(t *testing.T) {
 		if rec := postLiveToken(h, 7); rec.Code != http.StatusBadGateway {
 			t.Fatalf("status %d, want 502", rec.Code)
 		}
-		if got := usage.total(domain.AILive); got != 0 {
+		if got := usage.total(ai.Live); got != 0 {
 			t.Errorf("a failed mint kept %d of the quota", got)
 		}
 	})

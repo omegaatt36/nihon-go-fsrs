@@ -8,20 +8,18 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-var textFeatures = []domain.AIFeature{
-	domain.AIReading, domain.AIPronounce, domain.AIExplain, domain.AIMnemonic, domain.AIRolePlay, domain.AIStory, LiveReview,
+var textFeatures = []Feature{
+	Reading, Pronounce, Explain, Mnemonic, RolePlay, Story, LiveReview,
 }
 
 type fakeUsage struct {
-	uses map[domain.AIFeature]int
+	uses map[Feature]int
 	err  error
 }
 
-func (f *fakeUsage) ReserveAIUse(_ context.Context, _ int64, feature domain.AIFeature, _ string, limit int) (bool, error) {
+func (f *fakeUsage) ReserveAIUse(_ context.Context, _ int64, feature Feature, _ string, limit int) (bool, error) {
 	if f.err != nil || f.uses[feature] >= limit {
 		return false, f.err
 	}
@@ -29,19 +27,19 @@ func (f *fakeUsage) ReserveAIUse(_ context.Context, _ int64, feature domain.AIFe
 	return true, nil
 }
 
-func (f *fakeUsage) ReleaseAIUse(_ context.Context, _ int64, feature domain.AIFeature, _ string) error {
+func (f *fakeUsage) ReleaseAIUse(_ context.Context, _ int64, feature Feature, _ string) error {
 	f.uses[feature]--
 	return nil
 }
 
-func (f *fakeUsage) AIUses(_ context.Context, _ int64, feature domain.AIFeature, _ string) (int, error) {
+func (f *fakeUsage) AIUses(_ context.Context, _ int64, feature Feature, _ string) (int, error) {
 	return f.uses[feature], nil
 }
 
 func newTestService(t *testing.T, status int) (*Service, *fakeUsage) {
 	t.Helper()
-	usage := &fakeUsage{uses: make(map[domain.AIFeature]int)}
-	limits := make(map[domain.AIFeature]int)
+	usage := &fakeUsage{uses: make(map[Feature]int)}
+	limits := make(map[Feature]int)
 	for _, feature := range textFeatures {
 		limits[feature] = 1000
 	}
@@ -70,7 +68,7 @@ func wantLimit(t *testing.T, err error, reason Reason) *LimitError {
 
 func TestNew(t *testing.T) {
 	usage := &fakeUsage{}
-	negative := map[domain.AIFeature]int{domain.AIReading: -1}
+	negative := map[Feature]int{Reading: -1}
 	tests := []struct {
 		name        string
 		options     Options
@@ -86,7 +84,7 @@ func TestNew(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s, err := New(tt.options)
-			if s.Enabled() != tt.wantEnabled || s.Offers(domain.AIReading) != tt.wantEnabled || (err != nil) != tt.wantErr {
+			if s.Enabled() != tt.wantEnabled || s.Offers(Reading) != tt.wantEnabled || (err != nil) != tt.wantErr {
 				t.Errorf("enabled = %v, err = %v; want %v, error %v", s.Enabled(), err, tt.wantEnabled, tt.wantErr)
 			}
 		})
@@ -136,7 +134,7 @@ func TestAskRefusesEveryFeatureWhileBusy(t *testing.T) {
 		t.Run(string(feature), func(t *testing.T) {
 			s, usage := newTestService(t, http.StatusOK)
 			places := s.answers
-			if feature == domain.AIPronounce {
+			if feature == Pronounce {
 				places = s.scorings
 			}
 			for range callsAtOnce {
@@ -172,9 +170,9 @@ func TestAskCountsOnlyAnsweredCalls(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s, usage := newTestService(t, tt.status)
-			err := s.Ask(t.Context(), Call{UserID: 7, Now: time.Now()}, domain.AIExplain, Prompt{}, tt.read)
-			if usage.uses[domain.AIExplain] != tt.want || (err == nil) != (tt.want == 1) {
-				t.Errorf("uses = %d, err = %v; want %d uses", usage.uses[domain.AIExplain], err, tt.want)
+			err := s.Ask(t.Context(), Call{UserID: 7, Now: time.Now()}, Explain, Prompt{}, tt.read)
+			if usage.uses[Explain] != tt.want || (err == nil) != (tt.want == 1) {
+				t.Errorf("uses = %d, err = %v; want %d uses", usage.uses[Explain], err, tt.want)
 			}
 		})
 	}
@@ -182,13 +180,13 @@ func TestAskCountsOnlyAnsweredCalls(t *testing.T) {
 
 func TestAskDailyLimitEndsAtTheLearnersMidnight(t *testing.T) {
 	s, _ := newTestService(t, http.StatusOK)
-	s.limits = map[domain.AIFeature]int{domain.AIExplain: 1}
+	s.limits = map[Feature]int{Explain: 1}
 	now := time.Date(2026, 12, 15, 22, 30, 0, 0, time.FixedZone("UTC+8", 8*60*60))
 	call := Call{UserID: 7, Now: now}
-	if err := s.Ask(t.Context(), call, domain.AIExplain, Prompt{}, ignoreAnswer); err != nil {
+	if err := s.Ask(t.Context(), call, Explain, Prompt{}, ignoreAnswer); err != nil {
 		t.Fatal(err)
 	}
-	limit := wantLimit(t, s.Ask(t.Context(), call, domain.AIExplain, Prompt{}, ignoreAnswer), Daily)
+	limit := wantLimit(t, s.Ask(t.Context(), call, Explain, Prompt{}, ignoreAnswer), Daily)
 	if limit.Limit != 1 || limit.RetryAfter != 90*time.Minute {
 		t.Errorf("limit = %+v, want 1 use and a retry in 90 minutes", limit)
 	}
@@ -197,11 +195,36 @@ func TestAskDailyLimitEndsAtTheLearnersMidnight(t *testing.T) {
 func TestAskStopsWhenUsageCannotBeRead(t *testing.T) {
 	s, usage := newTestService(t, http.StatusOK)
 	usage.err = errors.New("disk full")
-	err := s.Ask(t.Context(), Call{UserID: 7, Now: time.Now()}, domain.AIExplain, Prompt{}, func(string) error {
+	err := s.Ask(t.Context(), Call{UserID: 7, Now: time.Now()}, Explain, Prompt{}, func(string) error {
 		t.Error("the model was asked")
 		return nil
 	})
 	if !errors.Is(err, ErrUsageUnavailable) || !errors.Is(err, usage.err) {
 		t.Errorf("err = %v, want ErrUsageUnavailable with its cause", err)
+	}
+}
+
+func TestAskLimitsAFeatureTheAppAdds(t *testing.T) {
+	const dictation Feature = "dictation"
+	s, usage := newTestService(t, http.StatusOK)
+	call := Call{UserID: 7, Now: time.Now()}
+	if err := s.Ask(t.Context(), call, dictation, Prompt{}, ignoreAnswer); err == nil || s.Offers(dictation) {
+		t.Fatal("a feature without a daily limit was asked")
+	}
+	s, err := New(Options{APIKey: "k", Usage: usage, DailyLimits: map[Feature]int{dictation: 1000}, Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+		w := httptest.NewRecorder()
+		_, _ = w.WriteString(geminiOK)
+		return w.Result(), nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range ownFeatureHourly.learner {
+		if err := s.Ask(t.Context(), call, dictation, Prompt{}, ignoreAnswer); err != nil {
+			t.Fatalf("call %d: %v", i+1, err)
+		}
+	}
+	if limit := wantLimit(t, s.Ask(t.Context(), call, dictation, Prompt{}, ignoreAnswer), Hourly); limit.RetryAfter != time.Hour {
+		t.Errorf("retry after %s, want an hour", limit.RetryAfter)
 	}
 }

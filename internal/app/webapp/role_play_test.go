@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -41,7 +42,7 @@ func newRolePlayTestHandler(t *testing.T, status int, reply string, limit int) (
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
 	gemini := newFakeGemini(t, status, geminiTextReply(t, reply))
-	h.ai = testAI(t, gemini, usage, map[domain.AIFeature]int{domain.AIRolePlay: limit})
+	h.ai = testAI(t, gemini, usage, map[ai.Feature]int{ai.RolePlay: limit})
 	return h, gemini, usage
 }
 
@@ -87,8 +88,8 @@ func TestRolePlayTurnReturnsThePartnersLine(t *testing.T) {
 			t.Errorf("prompt %s lacks %q", prompt, want)
 		}
 	}
-	if usage.total(domain.AIRolePlay) != 1 {
-		t.Errorf("quota used %d times, want 1", usage.total(domain.AIRolePlay))
+	if usage.total(ai.RolePlay) != 1 {
+		t.Errorf("quota used %d times, want 1", usage.total(ai.RolePlay))
 	}
 }
 
@@ -133,7 +134,7 @@ func TestRolePlayRejectsBadScenes(t *testing.T) {
 			if rec := postRolePlay(h, tt.req); rec.Code != http.StatusBadRequest {
 				t.Errorf("status %d, want 400", rec.Code)
 			}
-			if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+			if gemini.gotBody != nil || usage.total(ai.RolePlay) != 0 {
 				t.Error("a rejected scene reached the model or used quota")
 			}
 		})
@@ -156,7 +157,7 @@ func TestRolePlayModelFailureReturnsTheQuota(t *testing.T) {
 			if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe"}); rec.Code != http.StatusBadGateway {
 				t.Errorf("status %d, want 502", rec.Code)
 			}
-			if got := usage.total(domain.AIRolePlay); got != 0 {
+			if got := usage.total(ai.RolePlay); got != 0 {
 				t.Errorf("quota used %d times after a failure", got)
 			}
 		})
@@ -241,7 +242,7 @@ func TestRolePlayUnknownCourse(t *testing.T) {
 	if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Course: 9}); rec.Code != http.StatusNotFound {
 		t.Errorf("status %d, want 404", rec.Code)
 	}
-	if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+	if gemini.gotBody != nil || usage.total(ai.RolePlay) != 0 {
 		t.Error("a missing textbook must not reach Gemini or use the quota")
 	}
 }
@@ -313,8 +314,8 @@ func TestRolePlayLessonDialogueScene(t *testing.T) {
 	if !strings.Contains(prompt, `"LessonDialogue":["A: 学生ですか。","B: はい、学生です。","そうですか。"]`) || !strings.Contains(prompt, "Vocabulary.LessonDialogue") {
 		t.Errorf("prompt lacks the dialogue or the scene that replays it: %s", prompt)
 	}
-	if usage.total(domain.AIRolePlay) != 1 {
-		t.Errorf("counted %d scenes, want 1", usage.total(domain.AIRolePlay))
+	if usage.total(ai.RolePlay) != 1 {
+		t.Errorf("counted %d scenes, want 1", usage.total(ai.RolePlay))
 	}
 }
 
@@ -338,7 +339,7 @@ func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
 			if rec := postRolePlay(h, req); rec.Code != tt.want {
 				t.Errorf("status %d, want %d", rec.Code, tt.want)
 			}
-			if gemini.gotBody != nil || usage.total(domain.AIRolePlay) != 0 {
+			if gemini.gotBody != nil || usage.total(ai.RolePlay) != 0 {
 				t.Error("a scene with no dialogue must not reach Gemini or use the quota")
 			}
 		})

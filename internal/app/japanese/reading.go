@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -49,7 +50,7 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	view := ReadingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && rd.AIAvailable(r.Context(), userID, domain.AIReading)}
+	view := ReadingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && rd.AIAvailable(r.Context(), userID, ai.Reading)}
 	if (source == "n5" || source == courseShadowSource) && rd.Scheduler() != nil {
 		view.ShadowDue, err = rd.shadowDue(r.Context(), userID, feed, time.Now())
 		view.ShadowEnabled = err == nil

@@ -8,14 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
 func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64) {
-	if !rd.AIAvailable(r.Context(), userID, domain.AIReading) {
+	if !rd.AIAvailable(r.Context(), userID, ai.Reading) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI reading tutor requires Gemini to be configured and an allowlisted account.", "AI 陪讀需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -84,11 +83,11 @@ func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64)
 		return
 	}
 	var answer string
-	if err := rd.AskAI(r.Context(), userID, domain.AIReading, ai.Prompt{Instruction: rd.Tutor(r).ReadingTutor, Text: string(prompt)}, func(text string) error {
+	if err := rd.AskAI(r.Context(), userID, ai.Reading, ai.Prompt{Instruction: rd.Tutor(r).ReadingTutor, Text: string(prompt)}, func(text string) error {
 		answer = text
 		return nil
 	}); err != nil {
-		rd.RenderAIError(w, r, domain.AIReading, err)
+		rd.RenderAIError(w, r, ai.Reading, err)
 		return
 	}
 	if err := rd.Render(w, r, "reading_answer", struct {

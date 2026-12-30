@@ -18,6 +18,7 @@ import (
 
 const defaultTextModel = "gemini-helium"
 
+// Prompt is one question. WAV replaces Text, and Schema asks for JSON of that shape.
 type Prompt struct {
 	Instruction string
 	Text        string

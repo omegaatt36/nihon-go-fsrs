@@ -10,6 +10,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -145,10 +146,10 @@ func TestAIOpensToTheLocalAccount(t *testing.T) {
 func TestEnglishAILimits(t *testing.T) {
 	dailyExplain, dailyRolePlay = 5, 7
 	limits := englishAILimits()
-	want := map[domain.AIFeature]int{
-		domain.AIExplain: 5, domain.AIRolePlay: 7,
-		domain.AIReading: 0, domain.AIPronounce: 0, domain.AILive: 0, domain.AIMnemonic: 0,
-		domain.AIStory: 0,
+	want := map[ai.Feature]int{
+		ai.Explain: 5, ai.RolePlay: 7,
+		ai.Reading: 0, ai.Pronounce: 0, ai.Live: 0, ai.Mnemonic: 0,
+		ai.Story: 0,
 	}
 	if !maps.Equal(limits, want) {
 		t.Errorf("limits = %v, want %v", limits, want)

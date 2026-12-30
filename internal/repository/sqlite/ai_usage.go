@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 )
 
-var _ domain.AIUsageStore = (*Store)(nil)
+var _ ai.UsageStore = (*Store)(nil)
 
 // why: the count and the limit check are one statement, so two concurrent requests cannot both take the last slot
-func (s *Store) ReserveAIUse(ctx context.Context, userID int64, feature domain.AIFeature, day string, limit int) (bool, error) {
+func (s *Store) ReserveAIUse(ctx context.Context, userID int64, feature ai.Feature, day string, limit int) (bool, error) {
 	if limit <= 0 {
 		return false, nil
 	}
@@ -30,7 +30,7 @@ func (s *Store) ReserveAIUse(ctx context.Context, userID int64, feature domain.A
 	return n == 1, nil
 }
 
-func (s *Store) ReleaseAIUse(ctx context.Context, userID int64, feature domain.AIFeature, day string) error {
+func (s *Store) ReleaseAIUse(ctx context.Context, userID int64, feature ai.Feature, day string) error {
 	if _, err := s.db.ExecContext(ctx,
 		`UPDATE ai_usage SET count = count - 1 WHERE user_id=? AND feature=? AND day=? AND count > 0`,
 		userID, string(feature), day); err != nil {
@@ -39,7 +39,7 @@ func (s *Store) ReleaseAIUse(ctx context.Context, userID int64, feature domain.A
 	return nil
 }
 
-func (s *Store) AIUses(ctx context.Context, userID int64, feature domain.AIFeature, day string) (int, error) {
+func (s *Store) AIUses(ctx context.Context, userID int64, feature ai.Feature, day string) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx,
 		`SELECT count FROM ai_usage WHERE user_id=? AND feature=? AND day=?`,

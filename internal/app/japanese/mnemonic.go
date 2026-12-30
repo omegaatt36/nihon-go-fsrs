@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const maxMnemonicExamples = 3
@@ -71,7 +71,7 @@ func (p wordPages) wordProgress(ctx context.Context, userID int64, key string) [
 }
 
 func (p wordPages) mnemonicAllowed(ctx context.Context, userID int64, key, mark string) bool {
-	return p.AIAvailable(ctx, userID, domain.AIMnemonic) && learner.WeakWord(mark, p.wordProgress(ctx, userID, key))
+	return p.AIAvailable(ctx, userID, ai.Mnemonic) && learner.WeakWord(mark, p.wordProgress(ctx, userID, key))
 }
 
 func (p wordPages) savedMnemonic(r *http.Request, userID int64, key string) *MnemonicView {
@@ -131,7 +131,7 @@ func parseMnemonic(answer string, now time.Time) (learner.Mnemonic, error) {
 }
 
 func (p wordPages) writeMnemonic(w http.ResponseWriter, r *http.Request, userID int64) {
-	if !p.AIAvailable(r.Context(), userID, domain.AIMnemonic) {
+	if !p.AIAvailable(r.Context(), userID, ai.Mnemonic) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI memory aids require Gemini to be configured and an allowlisted account.", "AI 記憶法需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -154,11 +154,11 @@ func (p wordPages) writeMnemonic(w http.ResponseWriter, r *http.Request, userID 
 	}
 	var m learner.Mnemonic
 	prompt := ai.Prompt{Instruction: p.Tutor(r).Mnemonic, Text: mnemonicPrompt(word), Schema: mnemonicSchema}
-	if err := p.AskAI(r.Context(), userID, domain.AIMnemonic, prompt, func(answer string) (err error) {
+	if err := p.AskAI(r.Context(), userID, ai.Mnemonic, prompt, func(answer string) (err error) {
 		m, err = parseMnemonic(answer, time.Now())
 		return err
 	}); err != nil {
-		p.RenderAIError(w, r, domain.AIMnemonic, err)
+		p.RenderAIError(w, r, ai.Mnemonic, err)
 		return
 	}
 	if p.mnemonics != nil {

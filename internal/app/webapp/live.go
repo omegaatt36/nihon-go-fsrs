@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
@@ -32,7 +32,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
+	if !h.aiAvailable(r.Context(), userID, ai.Live) {
 		renderError(w, r, http.StatusForbidden, "voice chat is not available to this account")
 		return
 	}
@@ -55,7 +55,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.aiAvailable(r.Context(), userID, domain.AILive) {
+	if !h.aiAvailable(r.Context(), userID, ai.Live) {
 		renderError(w, r, http.StatusForbidden, "voice chat is not available to this account")
 		return
 	}
@@ -71,7 +71,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	localNow := h.learnerNow(r, userID, now)
 	reservation, err := h.ai.ReserveLive(r.Context(), ai.Call{UserID: userID, Now: localNow}, h.isAdmin(userID))
 	if err != nil {
-		h.renderAIError(w, r, domain.AILive, err)
+		h.renderAIError(w, r, ai.Live, err)
 		return
 	}
 	defer reservation.Close()

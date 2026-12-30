@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 const (
@@ -46,7 +46,7 @@ type speechScorer struct {
 }
 
 func (h speechScorer) score(w http.ResponseWriter, r *http.Request, userID int64) {
-	if !h.AIAvailable(r.Context(), userID, domain.AIPronounce) {
+	if !h.AIAvailable(r.Context(), userID, ai.Pronounce) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "Pronunciation scoring requires Gemini to be configured and an allowlisted account.", "發音評分需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -70,10 +70,10 @@ func (h speechScorer) score(w http.ResponseWriter, r *http.Request, userID int64
 	var parsed struct {
 		Heard string `json:"heard"`
 	}
-	if err := h.AskAI(r.Context(), userID, domain.AIPronounce, ai.Prompt{Instruction: pronounceInstruction, WAV: audio, Schema: pronounceSchema}, func(answer string) error {
+	if err := h.AskAI(r.Context(), userID, ai.Pronounce, ai.Prompt{Instruction: pronounceInstruction, WAV: audio, Schema: pronounceSchema}, func(answer string) error {
 		return json.Unmarshal([]byte(answer), &parsed)
 	}); err != nil {
-		h.RenderAIError(w, r, domain.AIPronounce, err)
+		h.RenderAIError(w, r, ai.Pronounce, err)
 		return
 	}
 	heard, _ := domain.NormalizeKana(parsed.Heard)

@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 )
 
 type learningDay struct {
@@ -65,7 +65,7 @@ func (h *Handler) learningDay(r *http.Request, userID int64, plan study.DailyPla
 	if h.shadowing != nil {
 		day.ShadowRound = h.shadowing(ctx, userID, now, done)
 	}
-	if h.aiAvailable(ctx, userID, domain.AILive) && h.missions != nil {
+	if h.aiAvailable(ctx, userID, ai.Live) && h.missions != nil {
 		spoke, err := h.missions.PracticedMission(ctx, userID, start)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load speaking mission history", "error", err)
@@ -74,8 +74,8 @@ func (h *Handler) learningDay(r *http.Request, userID int64, plan study.DailyPla
 			day.Spoke = spoke
 		}
 	}
-	if h.aiAvailable(ctx, userID, domain.AIRolePlay) {
-		lines, err := h.ai.Uses(ctx, ai.Call{UserID: userID, Now: now}, domain.AIRolePlay)
+	if h.aiAvailable(ctx, userID, ai.RolePlay) {
+		lines, err := h.ai.Uses(ctx, ai.Call{UserID: userID, Now: now}, ai.RolePlay)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to load today's role-play use", "error", err)
 		}

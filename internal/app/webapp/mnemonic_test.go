@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -110,8 +111,8 @@ func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
 	if got.View != "word_mnemonic" || got.Data.Tip != "みず聽起來像「密集」的水滴。" || len(got.Data.Examples) != 1 {
 		t.Errorf("response = %q %+v, want the trimmed tip and the one non-empty example", got.View, got.Data)
 	}
-	if f.usage.total(domain.AIMnemonic) != 1 {
-		t.Errorf("counted %d memory aids, want 1", f.usage.total(domain.AIMnemonic))
+	if f.usage.total(ai.Mnemonic) != 1 {
+		t.Errorf("counted %d memory aids, want 1", f.usage.total(ai.Mnemonic))
 	}
 	prompt := modelPrompt(t, f.gemini)
 	if !strings.Contains(prompt, f.word.Kanji) || !strings.Contains(prompt, f.word.Kana) {
@@ -151,7 +152,7 @@ func TestWordMnemonicFailures(t *testing.T) {
 			if rec := f.ask(t, f.word.ItemKey()); rec.Code != http.StatusBadGateway {
 				t.Fatalf("status %d, want 502", rec.Code)
 			}
-			if got := f.usage.total(domain.AIMnemonic); got != 0 {
+			if got := f.usage.total(ai.Mnemonic); got != 0 {
 				t.Errorf("a failed call kept %d of the quota", got)
 			}
 			if browseItemGet(t, f.h, f.word.ItemKey()).Mnemonic != nil {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -150,8 +151,8 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		IsAdmin:            h.isAdmin(userID),
 		ReminderConfigured: h.reminderSettings != nil,
 		AgentsConfigured:   h.accessTokens != nil,
-		LiveAvailable:      h.aiAvailable(r.Context(), userID, domain.AILive),
-		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, domain.AIRolePlay),
+		LiveAvailable:      h.aiAvailable(r.Context(), userID, ai.Live),
+		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, ai.RolePlay),
 		ReadingAvailable:   h.hasPage("reading"),
 		WordListAvailable:  h.hasPage("browse"),
 		Readable:           readable,
