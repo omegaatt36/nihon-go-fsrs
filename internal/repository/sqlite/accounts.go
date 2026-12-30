@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 const (
@@ -15,18 +15,18 @@ const (
 	joinRequestColumns = `id, issuer, subject, email, email_verified, requested_at, declined_at`
 )
 
-func (s *Store) AccountAccess(ctx context.Context, userID int64) (domain.AccountAccess, bool, error) {
+func (s *Store) AccountAccess(ctx context.Context, userID int64) (access.Decision, bool, error) {
 	a, err := scanAccountAccess(s.db.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE user_id=?`, userID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.AccountAccess{}, false, nil
+		return access.Decision{}, false, nil
 	}
 	if err != nil {
-		return domain.AccountAccess{}, false, fmt.Errorf("sqlite: account access: %w", err)
+		return access.Decision{}, false, fmt.Errorf("sqlite: account access: %w", err)
 	}
 	return a, true, nil
 }
 
-func (s *Store) AccountAccesses(ctx context.Context) ([]domain.AccountAccess, error) {
+func (s *Store) AccountAccesses(ctx context.Context) ([]access.Decision, error) {
 	accounts, err := queryAll(ctx, s.db, scanAccountAccess, `SELECT `+accountColumns+` FROM accounts ORDER BY user_id`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list account access: %w", err)
@@ -34,7 +34,7 @@ func (s *Store) AccountAccesses(ctx context.Context) ([]domain.AccountAccess, er
 	return accounts, nil
 }
 
-func (s *Store) PutAccountAccess(ctx context.Context, a domain.AccountAccess, event domain.AccessEvent, signOut bool) error {
+func (s *Store) PutAccountAccess(ctx context.Context, a access.Decision, event access.Event, signOut bool) error {
 	return s.inTx(ctx, "put account access", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO accounts(`+accountColumns+`) VALUES(?,?,?,?,?)
@@ -53,7 +53,7 @@ func (s *Store) PutAccountAccess(ctx context.Context, a domain.AccountAccess, ev
 	})
 }
 
-func (s *Store) RecordSignOut(ctx context.Context, event domain.AccessEvent) error {
+func (s *Store) RecordSignOut(ctx context.Context, event access.Event) error {
 	return s.inTx(ctx, "sign out account", func(tx *sql.Tx) error {
 		for _, table := range []string{"sessions", "sign_in_codes"} {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id=?`, event.UserID); err != nil {
@@ -64,14 +64,14 @@ func (s *Store) RecordSignOut(ctx context.Context, event domain.AccessEvent) err
 	})
 }
 
-func (s *Store) AccessEvents(ctx context.Context, limit int) ([]domain.AccessEvent, error) {
-	events, err := queryAll(ctx, s.db, func(row rowScanner) (domain.AccessEvent, error) {
+func (s *Store) AccessEvents(ctx context.Context, limit int) ([]access.Event, error) {
+	events, err := queryAll(ctx, s.db, func(row rowScanner) (access.Event, error) {
 		var (
-			e  domain.AccessEvent
+			e  access.Event
 			at string
 		)
 		if err := row.Scan(&at, &e.AdminID, &e.Action, &e.UserID, &e.Label); err != nil {
-			return domain.AccessEvent{}, err
+			return access.Event{}, err
 		}
 		var err error
 		e.At, err = parseTime(at)
@@ -83,7 +83,7 @@ func (s *Store) AccessEvents(ctx context.Context, limit int) ([]domain.AccessEve
 	return events, nil
 }
 
-func (s *Store) PutJoinRequest(ctx context.Context, req domain.JoinRequest, maxPending int) (stored bool, err error) {
+func (s *Store) PutJoinRequest(ctx context.Context, req access.JoinRequest, maxPending int) (stored bool, err error) {
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO join_requests(issuer, subject, email, email_verified, requested_at)
 		SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM join_requests WHERE declined_at IS NULL) < ?
@@ -99,18 +99,18 @@ func (s *Store) PutJoinRequest(ctx context.Context, req domain.JoinRequest, maxP
 	return n > 0, nil
 }
 
-func (s *Store) JoinRequest(ctx context.Context, issuer, subject string) (domain.JoinRequest, bool, error) {
+func (s *Store) JoinRequest(ctx context.Context, issuer, subject string) (access.JoinRequest, bool, error) {
 	req, err := scanJoinRequest(s.db.QueryRowContext(ctx, `SELECT `+joinRequestColumns+` FROM join_requests WHERE issuer=? AND subject=?`, issuer, subject))
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.JoinRequest{}, false, nil
+		return access.JoinRequest{}, false, nil
 	}
 	if err != nil {
-		return domain.JoinRequest{}, false, fmt.Errorf("sqlite: join request: %w", err)
+		return access.JoinRequest{}, false, fmt.Errorf("sqlite: join request: %w", err)
 	}
 	return req, true, nil
 }
 
-func (s *Store) PendingJoinRequests(ctx context.Context) ([]domain.JoinRequest, error) {
+func (s *Store) PendingJoinRequests(ctx context.Context) ([]access.JoinRequest, error) {
 	requests, err := queryAll(ctx, s.db, scanJoinRequest, `SELECT `+joinRequestColumns+` FROM join_requests WHERE declined_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list join requests: %w", err)
@@ -118,7 +118,7 @@ func (s *Store) PendingJoinRequests(ctx context.Context) ([]domain.JoinRequest, 
 	return requests, nil
 }
 
-func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event domain.AccessEvent) (approved bool, err error) {
+func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event access.Event) (approved bool, err error) {
 	err = s.inTx(ctx, "approve join request", func(tx *sql.Tx) error {
 		req, err := scanJoinRequest(tx.QueryRowContext(ctx, `DELETE FROM join_requests WHERE id=? AND declined_at IS NULL RETURNING `+joinRequestColumns, id))
 		if errors.Is(err, sql.ErrNoRows) {
@@ -146,7 +146,7 @@ func (s *Store) ApproveJoinRequest(ctx context.Context, id int64, event domain.A
 	return approved && err == nil, err
 }
 
-func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event domain.AccessEvent) (declined bool, err error) {
+func (s *Store) DeclineJoinRequest(ctx context.Context, id int64, event access.Event) (declined bool, err error) {
 	err = s.inTx(ctx, "decline join request", func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `UPDATE join_requests SET declined_at=? WHERE id=? AND declined_at IS NULL RETURNING email`, formatTime(event.At), id).Scan(&event.Label)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -171,44 +171,44 @@ func (s *Store) PurgeAccess(ctx context.Context, pendingBefore, declinedBefore, 
 	})
 }
 
-func putAccessEvent(ctx context.Context, tx *sql.Tx, e domain.AccessEvent) error {
+func putAccessEvent(ctx context.Context, tx *sql.Tx, e access.Event) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO access_events(at, admin_id, action, user_id, label) VALUES(?,?,?,?,?)`, formatTime(e.At), e.AdminID, e.Action, e.UserID, e.Label)
 	return err
 }
 
-func scanAccountAccess(row rowScanner) (domain.AccountAccess, error) {
+func scanAccountAccess(row rowScanner) (access.Decision, error) {
 	var (
-		a                   domain.AccountAccess
+		a                   access.Decision
 		approved, suspended sql.NullString
 	)
 	if err := row.Scan(&a.UserID, &approved, &suspended, &a.AI, &a.Audio); err != nil {
-		return domain.AccountAccess{}, err
+		return access.Decision{}, err
 	}
 	var err error
 	if a.ApprovedAt, err = parseNullTime(approved); err != nil {
-		return domain.AccountAccess{}, fmt.Errorf("parse approved_at: %w", err)
+		return access.Decision{}, fmt.Errorf("parse approved_at: %w", err)
 	}
 	if a.SuspendedAt, err = parseNullTime(suspended); err != nil {
-		return domain.AccountAccess{}, fmt.Errorf("parse suspended_at: %w", err)
+		return access.Decision{}, fmt.Errorf("parse suspended_at: %w", err)
 	}
 	return a, nil
 }
 
-func scanJoinRequest(row rowScanner) (domain.JoinRequest, error) {
+func scanJoinRequest(row rowScanner) (access.JoinRequest, error) {
 	var (
-		req       domain.JoinRequest
+		req       access.JoinRequest
 		requested string
 		declined  sql.NullString
 	)
 	if err := row.Scan(&req.ID, &req.Issuer, &req.Subject, &req.Email, &req.EmailVerified, &requested, &declined); err != nil {
-		return domain.JoinRequest{}, err
+		return access.JoinRequest{}, err
 	}
 	var err error
 	if req.RequestedAt, err = parseTime(requested); err != nil {
-		return domain.JoinRequest{}, fmt.Errorf("parse requested_at: %w", err)
+		return access.JoinRequest{}, fmt.Errorf("parse requested_at: %w", err)
 	}
 	if req.DeclinedAt, err = parseNullTime(declined); err != nil {
-		return domain.JoinRequest{}, fmt.Errorf("parse declined_at: %w", err)
+		return access.JoinRequest{}, fmt.Errorf("parse declined_at: %w", err)
 	}
 	return req, nil
 }

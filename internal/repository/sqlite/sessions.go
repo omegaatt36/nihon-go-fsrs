@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 const sessionColumns = `id, user_id, name, created_at, last_used_at, expires_at, idle_seconds`
 
-func (s *Store) PutSession(ctx context.Context, session domain.Session, tokenHash string) error {
+func (s *Store) PutSession(ctx context.Context, session access.Session, tokenHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO sessions(token_hash, `+sessionColumns+`) VALUES(?,?,?,?,?,?,?,?)`,
 		tokenHash, session.ID, session.UserID, session.Name, formatTime(session.CreatedAt), formatTime(session.LastUsedAt),
@@ -23,25 +23,25 @@ func (s *Store) PutSession(ctx context.Context, session domain.Session, tokenHas
 	return nil
 }
 
-func (s *Store) Session(ctx context.Context, tokenHash string, now time.Time) (domain.Session, bool, error) {
+func (s *Store) Session(ctx context.Context, tokenHash string, now time.Time) (access.Session, bool, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE token_hash=? AND expires_at>?`, tokenHash, formatTime(now))
 	session, err := scanSession(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Session{}, false, nil
+		return access.Session{}, false, nil
 	}
 	if err != nil {
-		return domain.Session{}, false, fmt.Errorf("sqlite: session: %w", err)
+		return access.Session{}, false, fmt.Errorf("sqlite: session: %w", err)
 	}
 	return session, true, nil
 }
 
-func (s *Store) UserSessions(ctx context.Context, userID int64, now time.Time) ([]domain.Session, error) {
+func (s *Store) UserSessions(ctx context.Context, userID int64, now time.Time) ([]access.Session, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE user_id=? AND expires_at>? ORDER BY last_used_at DESC, id`, userID, formatTime(now))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list sessions: %w", err)
 	}
 	defer rows.Close()
-	var sessions []domain.Session
+	var sessions []access.Session
 	for rows.Next() {
 		session, err := scanSession(rows)
 		if err != nil {
@@ -88,24 +88,24 @@ func (s *Store) PurgeSessions(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-func scanSession(row rowScanner) (domain.Session, error) {
+func scanSession(row rowScanner) (access.Session, error) {
 	var (
-		session                    domain.Session
+		session                    access.Session
 		created, lastUsed, expires string
 		idleSeconds                int64
 	)
 	if err := row.Scan(&session.ID, &session.UserID, &session.Name, &created, &lastUsed, &expires, &idleSeconds); err != nil {
-		return domain.Session{}, err
+		return access.Session{}, err
 	}
 	var err error
 	if session.CreatedAt, err = parseTime(created); err != nil {
-		return domain.Session{}, fmt.Errorf("parse created_at: %w", err)
+		return access.Session{}, fmt.Errorf("parse created_at: %w", err)
 	}
 	if session.LastUsedAt, err = parseTime(lastUsed); err != nil {
-		return domain.Session{}, fmt.Errorf("parse last_used_at: %w", err)
+		return access.Session{}, fmt.Errorf("parse last_used_at: %w", err)
 	}
 	if session.ExpiresAt, err = parseTime(expires); err != nil {
-		return domain.Session{}, fmt.Errorf("parse expires_at: %w", err)
+		return access.Session{}, fmt.Errorf("parse expires_at: %w", err)
 	}
 	session.IdleLimit = time.Duration(idleSeconds) * time.Second
 	return session, nil

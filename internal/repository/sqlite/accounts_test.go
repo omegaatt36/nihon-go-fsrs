@@ -5,17 +5,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 )
 
 var _ access.Store = (*Store)(nil)
 
 func putRequest(t *testing.T, s *Store, subject string, at time.Time) (stored bool) {
 	t.Helper()
-	stored, err := s.PutJoinRequest(t.Context(), domain.JoinRequest{Issuer: "https://id.example", Subject: subject, Email: subject + "@example.com", RequestedAt: at}, 3)
+	stored, err := s.PutJoinRequest(t.Context(), access.JoinRequest{Issuer: "https://id.example", Subject: subject, Email: subject + "@example.com", RequestedAt: at}, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestJoinRequestCapCountsWaitingOnly(t *testing.T) {
 	if putRequest(t, s, "over", now) {
 		t.Error("a request over the cap was stored")
 	}
-	if ok, err := s.DeclineJoinRequest(t.Context(), 1, domain.AccessEvent{At: now, Action: domain.AccessDecline}); err != nil || !ok {
+	if ok, err := s.DeclineJoinRequest(t.Context(), 1, access.Event{At: now, Action: access.ActionDecline}); err != nil || !ok {
 		t.Fatalf("decline = %v, %v", ok, err)
 	}
 	if !putRequest(t, s, "next", now) {
@@ -51,7 +51,7 @@ func TestApproveJoinRequestSettlesItOnce(t *testing.T) {
 	putRequest(t, s, "b", now)
 	approve := func(id, userID int64) bool {
 		t.Helper()
-		ok, err := s.ApproveJoinRequest(t.Context(), id, domain.AccessEvent{At: now, AdminID: 1, Action: domain.AccessApprove, UserID: userID})
+		ok, err := s.ApproveJoinRequest(t.Context(), id, access.Event{At: now, AdminID: 1, Action: access.ActionApprove, UserID: userID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,10 +63,10 @@ func TestApproveJoinRequestSettlesItOnce(t *testing.T) {
 	if userID, ok, err := s.IdentityUser(t.Context(), "https://id.example", "a"); err != nil || !ok || userID != 100 {
 		t.Errorf("identity belongs to %d, %v, %v", userID, ok, err)
 	}
-	if a, ok, err := s.AccountAccess(t.Context(), 100); err != nil || !ok || a != (domain.AccountAccess{UserID: 100, ApprovedAt: now}) {
+	if a, ok, err := s.AccountAccess(t.Context(), 100); err != nil || !ok || a != (access.Decision{UserID: 100, ApprovedAt: now}) {
 		t.Errorf("account = %+v, %v, %v", a, ok, err)
 	}
-	if _, err := s.LinkIdentity(t.Context(), domain.Identity{UserID: 7, Issuer: "https://id.example", Subject: "b", LinkedAt: now}); err != nil {
+	if _, err := s.LinkIdentity(t.Context(), access.LinkedIdentity{UserID: 7, Issuer: "https://id.example", Subject: "b", LinkedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if approve(2, 102) {
@@ -76,7 +76,7 @@ func TestApproveJoinRequestSettlesItOnce(t *testing.T) {
 		t.Error("approval left an account nobody can sign in to")
 	}
 	putRequest(t, s, "c", now)
-	if ok, err := s.ApproveJoinRequest(t.Context(), 3, domain.AccessEvent{At: now, UserID: 100}); err == nil || ok {
+	if ok, err := s.ApproveJoinRequest(t.Context(), 3, access.Event{At: now, UserID: 100}); err == nil || ok {
 		t.Errorf("approving into a taken account = %v, %v, want an error", ok, err)
 	}
 	if _, ok, _ := s.JoinRequest(t.Context(), "https://id.example", "c"); !ok {
@@ -103,7 +103,7 @@ func TestSuspensionDeletesCredentials(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.PutAccountAccess(t.Context(), domain.AccountAccess{UserID: 2, SuspendedAt: now}, domain.AccessEvent{At: now, Action: domain.AccessSuspend, UserID: 2}, true); err != nil {
+	if err := s.PutAccountAccess(t.Context(), access.Decision{UserID: 2, SuspendedAt: now}, access.Event{At: now, Action: access.ActionSuspend, UserID: 2}, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"sessions", "push_subscriptions", "sign_in_codes", "access_tokens", "oauth_grants"} {
@@ -124,7 +124,7 @@ func TestPurgeAccess(t *testing.T) {
 	putRequest(t, s, "stale", now.Add(-15*day))
 	putRequest(t, s, "waiting", now.Add(-13*day))
 	putRequest(t, s, "declined", now.Add(-40*day))
-	if _, err := s.DeclineJoinRequest(t.Context(), 3, domain.AccessEvent{At: now.Add(-20 * day), Action: domain.AccessDecline}); err != nil {
+	if _, err := s.DeclineJoinRequest(t.Context(), 3, access.Event{At: now.Add(-20 * day), Action: access.ActionDecline}); err != nil {
 		t.Fatal(err)
 	}
 	purge := func(at time.Time) {

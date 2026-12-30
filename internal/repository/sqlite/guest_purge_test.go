@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -141,7 +142,7 @@ func TestGuestPurgeDeletesMilestonesAndReminders(t *testing.T) {
 	if err := s.Upsert(ctx, study.Progress{UserID: practising, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -6)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutSession(ctx, domain.Session{ID: "device", UserID: signedIn, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.AddDate(0, 0, 7)}, "hash"); err != nil {
+	if err := s.PutSession(ctx, access.Session{ID: "device", UserID: signedIn, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.AddDate(0, 0, 7)}, "hash"); err != nil {
 		t.Fatal(err)
 	}
 

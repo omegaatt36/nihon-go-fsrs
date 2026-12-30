@@ -8,13 +8,13 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 )
 
 type SessionRepository interface {
-	PutSession(ctx context.Context, session domain.Session, tokenHash string) error
-	Session(ctx context.Context, tokenHash string, now time.Time) (session domain.Session, ok bool, err error)
-	UserSessions(ctx context.Context, userID int64, now time.Time) ([]domain.Session, error)
+	PutSession(ctx context.Context, session access.Session, tokenHash string) error
+	Session(ctx context.Context, tokenHash string, now time.Time) (session access.Session, ok bool, err error)
+	UserSessions(ctx context.Context, userID int64, now time.Time) ([]access.Session, error)
 	TouchSession(ctx context.Context, id string, at, expiresAt time.Time) error
 	DeleteSession(ctx context.Context, userID int64, id string) (deleted bool, err error)
 	DeleteOtherSessions(ctx context.Context, userID int64, keepID string) error
@@ -85,7 +85,7 @@ func (s *SessionStore) Issue(ctx context.Context, userID int64, name string, ter
 		return "", err
 	}
 	now := time.Now()
-	session := domain.Session{ID: id, UserID: userID, Name: name, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(terms.length)}
+	session := access.Session{ID: id, UserID: userID, Name: name, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(terms.length)}
 	if terms.renews {
 		session.IdleLimit = terms.length
 	}
@@ -95,11 +95,11 @@ func (s *SessionStore) Issue(ctx context.Context, userID int64, name string, ter
 	return cookie, nil
 }
 
-func (s *SessionStore) Session(ctx context.Context, cookie string) (domain.Session, bool) {
+func (s *SessionStore) Session(ctx context.Context, cookie string) (access.Session, bool) {
 	session, ok, err := s.repo.Session(ctx, hashSessionID(cookie), time.Now())
 	if err != nil {
 		slog.WarnContext(ctx, "session lookup failed", "error", err)
-		return domain.Session{}, false
+		return access.Session{}, false
 	}
 	return session, ok
 }
@@ -111,7 +111,7 @@ func (s *SessionStore) Get(ctx context.Context, cookie string) (int64, bool) {
 
 const sessionTouchInterval = time.Hour
 
-func (s *SessionStore) Touch(ctx context.Context, session domain.Session) (extended bool) {
+func (s *SessionStore) Touch(ctx context.Context, session access.Session) (extended bool) {
 	now := time.Now()
 	if now.Sub(session.LastUsedAt) < sessionTouchInterval {
 		return false
@@ -127,7 +127,7 @@ func (s *SessionStore) Touch(ctx context.Context, session domain.Session) (exten
 	return session.IdleLimit > 0
 }
 
-func (s *SessionStore) List(ctx context.Context, userID int64) ([]domain.Session, error) {
+func (s *SessionStore) List(ctx context.Context, userID int64) ([]access.Session, error) {
 	return s.repo.UserSessions(ctx, userID, time.Now())
 }
 

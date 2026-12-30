@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type stubAllowlist []int64
@@ -19,18 +17,18 @@ func (a stubAllowlist) IDs() []int64                   { return a }
 
 type stubStore struct {
 	Store
-	accounts map[int64]domain.AccountAccess
+	accounts map[int64]Decision
 	learners []int64
 	err      error
 }
 
-func (s stubStore) AccountAccess(_ context.Context, userID int64) (domain.AccountAccess, bool, error) {
+func (s stubStore) AccountAccess(_ context.Context, userID int64) (Decision, bool, error) {
 	a, ok := s.accounts[userID]
 	return a, ok, s.err
 }
 
-func (s stubStore) AccountAccesses(context.Context) ([]domain.AccountAccess, error) {
-	var all []domain.AccountAccess
+func (s stubStore) AccountAccesses(context.Context) ([]Decision, error) {
+	var all []Decision
 	for _, a := range s.accounts {
 		all = append(all, a)
 	}
@@ -42,7 +40,7 @@ func (s stubStore) KnownUsers(context.Context) ([]int64, error) { return s.learn
 func TestRights(t *testing.T) {
 	const admin = 1
 	now := time.Now()
-	decided := map[int64]domain.AccountAccess{
+	decided := map[int64]Decision{
 		admin: {UserID: admin, SuspendedAt: now},
 		3:     {UserID: 3, AI: false, Audio: true},
 		4:     {UserID: 4, SuspendedAt: now, AI: true, Audio: true},
@@ -94,7 +92,7 @@ func TestAccountsListsWhoMayUseTheServer(t *testing.T) {
 	now := time.Now()
 	service, err := New(Options{Allowlist: stubAllowlist{2, 7}, AdminID: 7, Store: stubStore{
 		learners: []int64{-5, 2, 99},
-		accounts: map[int64]domain.AccountAccess{50: {UserID: 50, ApprovedAt: now}},
+		accounts: map[int64]Decision{50: {UserID: 50, ApprovedAt: now}},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -119,9 +117,9 @@ func TestNewRefusesUnsafeJoinRequests(t *testing.T) {
 		wantErr string
 	}{
 		{"complete", Options{Allowlist: stubAllowlist{1}, Store: stubStore{}, AdminID: 1}, ""},
-		{"everyone may sign in already", Options{Allowlist: stubAllowlist(nil), Store: stubStore{}, AdminID: 1}, "ALLOWED_USER_IDS"},
-		{"no admin", Options{Allowlist: stubAllowlist{1}, Store: stubStore{}}, "ADMIN_USER_ID"},
-		{"admin cannot sign in", Options{Allowlist: stubAllowlist{2}, Store: stubStore{}, AdminID: 1}, "ADMIN_USER_ID"},
+		{"everyone may sign in already", Options{Allowlist: stubAllowlist(nil), Store: stubStore{}, AdminID: 1}, "allowlist"},
+		{"no admin", Options{Allowlist: stubAllowlist{1}, Store: stubStore{}}, "an admin"},
+		{"admin cannot sign in", Options{Allowlist: stubAllowlist{2}, Store: stubStore{}, AdminID: 1}, "the admin"},
 		{"nowhere to keep them", Options{Allowlist: stubAllowlist{1}, AdminID: 1}, "store"},
 	}
 	for _, tt := range tests {

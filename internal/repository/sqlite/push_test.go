@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -14,7 +15,7 @@ func TestPushSubscriptionsEndWithTheirSession(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	signIn := func(id string, userID int64, expires time.Time) {
 		t.Helper()
-		if err := s.PutSession(ctx, domain.Session{ID: id, UserID: userID, CreatedAt: now, LastUsedAt: now, ExpiresAt: expires}, "hash-"+id); err != nil {
+		if err := s.PutSession(ctx, access.Session{ID: id, UserID: userID, CreatedAt: now, LastUsedAt: now, ExpiresAt: expires}, "hash-"+id); err != nil {
 			t.Fatal(err)
 		}
 	}
