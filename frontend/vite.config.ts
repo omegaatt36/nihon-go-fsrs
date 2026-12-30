@@ -21,7 +21,7 @@ export default defineConfig({
     sveltekit({
       preprocess: vitePreprocess(),
       version: { name: hash.digest('hex').slice(0, 16) },
-      adapter: adapter({ pages: '../internal/app/webapp/frontend', assets: '../internal/app/webapp/frontend', fallback: 'index.html' }),
+      adapter: adapter({ pages: '../core/webapp/frontend', assets: '../core/webapp/frontend', fallback: 'index.html' }),
       paths: { base: '/ui' },
       serviceWorker: { register: false }
     })

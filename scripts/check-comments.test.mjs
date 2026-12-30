@@ -97,7 +97,7 @@ test('checks every file git would commit and no other', () => {
   try {
     execFileSync('git', ['init', '-q', dir]);
     writeFileSync(join(dir, '.gitignore'), 'tmp\n');
-    for (const folder of ['tools/build', 'tmp', 'internal/app/webapp/frontend']) {
+    for (const folder of ['tools/build', 'tmp', 'core/webapp/frontend']) {
       mkdirSync(join(dir, folder), { recursive: true });
       writeFileSync(join(dir, folder, 'a.js'), '// ordinary\n');
     }

@@ -14,7 +14,7 @@ export const MAX_WHY_PER_FILE = 4;
 export const MAX_WHY_LINES = 3;
 
 const CHECKED_FILES = ['*.ts', '*.svelte', '*.mjs', '*.js', '*.css', '*.sh'];
-const BUILT_FRONTEND = 'internal/app/webapp/frontend/';
+const BUILT_FRONTEND = 'core/webapp/frontend/';
 
 const SVELTE_IGNORE = String.raw`svelte-ignore [a-z0-9_-]+(, ?[a-z0-9_-]+)*( -- \S.{0,79})?`;
 const SCRIPT_DIRECTIVES = [

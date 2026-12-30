@@ -10,7 +10,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
 func TestReminders(t *testing.T) {

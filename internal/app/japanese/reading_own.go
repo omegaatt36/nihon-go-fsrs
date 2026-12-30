@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )

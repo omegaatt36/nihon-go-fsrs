@@ -29,8 +29,8 @@ func TestCoreImportsOnlyCore(t *testing.T) {
 		}
 		for _, spec := range file.Imports {
 			imp, _ := strconv.Unquote(spec.Path.Value)
-			if !coreMayImport(imp) && (imp != sqliteDriver || filepath.Dir(path) != "sqlite") {
-				t.Errorf("%s imports %s; core packages may import only the standard library, go-fsrs and other core packages, and core/sqlite its driver", path, imp)
+			if !coreMayImport(imp) && (imp != sqliteDriver || filepath.Dir(path) != "sqlite") && !webTestMayImport(path, imp) {
+				t.Errorf("%s imports %s; core packages may import only the standard library, go-fsrs and other core packages, core/sqlite its driver, and the tests of core/webapp the Japanese app", path, imp)
 			}
 		}
 		return nil
@@ -38,6 +38,10 @@ func TestCoreImportsOnlyCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func webTestMayImport(path, imp string) bool {
+	return filepath.Dir(path) == "webapp" && strings.HasSuffix(path, "_test.go") && strings.HasPrefix(imp, module+"/internal/")
 }
 
 func coreMayImport(path string) bool {
