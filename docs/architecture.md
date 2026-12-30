@@ -27,7 +27,7 @@ core/mcp            ── stateless Model Context Protocol server the webapp mo
 internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
       │
       ▼
-internal/service/practice     ── the scheduler as every study app uses it, and the daily plan
+internal/service/practice     ── the scheduler over this app's store, and the daily plan
 internal/service/jpquiz       ── Japanese question engines and scheduling rules
 internal/service/datapack     ── loads a Data Pack into a domain.Catalog
 internal/service/courseimport ── imports textbook files at start-up
@@ -79,7 +79,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/app/observability` | Operational metrics on a listener of their own |
 | `internal/service/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `internal/service/reminder` | The daily reminder loop, its wording and the admin trigger. Whoever delivers a reminder implements `Sender` |
-| `internal/service/practice` | `study.Scheduler` as every study app uses it: the scheduling rules for courses (`CoursePolicy`), the picker drills share, choice drills, sentences, lesson words, the daily plan, the study log for AI tutors and Live mission ranking |
+| `internal/service/practice` | `study.Scheduler` over this app's store: the daily plan, marks and progress reads. Also the study log for AI tutors and Live mission ranking |
 | `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
@@ -90,6 +90,7 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
 | `internal/service/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, corrections, FSRS cards and the store interfaces |
+| `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |
 | `core/course` | Reads and checks course files (JSON, CSV, TSV), textbook grammar rule files (`GrammarBookFile`, `GrammarCatalog`), and models lessons, book series, the lesson reached and what a learner can do with a lesson. Knows no language: the app passes the language's checks, word matching and progress keys. Standard library only |
 | `jpcourse` | Japanese-specific course validation rules (verb/adjective form names, pure-kana check), vocabulary matching and word-order chunking (`OrderChunks`, `InspectOrderChunks`) with the word list the app cuts by (`OrderVocabulary`), usable by external course tools without importing `internal/` |
@@ -201,12 +202,13 @@ language changes the scheduler only through `study.Policy`: which kinds take
 word marks, how much a weak mark weighs and which mark puts a new item first,
 which kinds introduce new items in pool order, which directions start a few a
 day, which kinds the daily plan starts beside the cap, which kinds rate
-themselves and when a card the learner keeps missing rests. `practice.Scheduler` wraps it with the policy an app passes in, and keeps the
-shared picker and progress reads. `practice.CoursePolicy` holds the rules for
-any course: listening to sentences and lesson words rolls out ten a day, and a
+themselves and when a card the learner keeps missing rests. `practice.Scheduler`
+wraps it with this app's store and progress reads and the policy an app passes
+in. `drill.CoursePolicy` holds the rules for any course: listening to sentences and lesson words rolls out ten a day, and a
 card missed on many days rests. The English app uses it as it is.
 `jpquiz.Policy` adds the Japanese ones: marks on vocabulary, kana and on'yomi
-in table order, listening to words, shadowing self-rated, and kana never rests.
+in table order, listening to words, one new grammar point a day beside the cap,
+shadowing self-rated, and kana never rests.
 Each app names its own drill kinds: `domain` declares the Japanese ones in
 `domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
 which asks a course's own words in any study language. Totals of due cards
@@ -231,7 +233,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
 | Web shell, design tokens and the i18n catalogs | Drill screens and graded reading |
 
-The drill pickers share `practice.PoolPicker`. A pool item only needs
+The drill pickers share `drill.PoolPicker`. A pool item only needs
 an `ItemKey()` method. Each drill supplies its kind and direction. The
 scheduler selects a key and the picker returns its first index in the
 original pool, or -1 if no item is eligible.
@@ -292,7 +294,7 @@ drills it does not offer. Shadowing has no drill, since only the reader
 presents it.
 
 `webapp.Params.ChoiceDrills` adds drills the app brings itself, listed after
-the built-in ones. Each is a `practice.ChoiceDrill`: data only, with the texts
+the built-in ones. Each is a `drill.ChoiceDrill`: data only, with the texts
 and the questions, so the app writes no handler and no view. The data also says
 whether the drill plays its learned answers and whether they can be typed. One
 pair of views, `choice_quiz` and `choice_result`, serves them all. The bootstrap response
