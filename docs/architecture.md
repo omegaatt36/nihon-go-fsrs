@@ -27,7 +27,7 @@ core/mcp            ── stateless Model Context Protocol server the webapp mo
 internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
       │
       ▼
-internal/service/practice     ── the scheduler over this app's store, and the daily plan
+core/practice                 ── the scheduler over a full store, the daily plan and the study log
 internal/service/jpquiz       ── Japanese question engines and scheduling rules
 internal/service/datapack     ── loads a Data Pack into a domain.Catalog
 internal/service/courseimport ── imports textbook files at start-up
@@ -83,7 +83,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `core/reminder` | The daily reminder loop and the admin trigger. Whoever delivers a reminder implements `Sender`, and the app words it with a `Writer` |
 | `internal/service/remindertext` | This app's `Writer`: the reminder in the learner's language, without the drills they left out of review |
-| `internal/service/practice` | `study.Scheduler` over this app's store: the daily plan, marks and progress reads. Also the study log for AI tutors and Live mission ranking |
+| `core/practice` | `study.Scheduler` over a full `Store`: the daily plan, marks and progress reads. Also the study log for AI tutors and Live mission ranking, from the words and scenes the app gives in `DigestOptions` |
 | `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |

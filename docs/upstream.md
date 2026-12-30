@@ -28,18 +28,19 @@ once nothing in it depends on Japanese or on this app. So far these are
 `core/learning` (FSRS cards), `core/study` (progress, answer history, the daily
 plan, the scheduler and the progress store interface), `core/drill` (choice,
 sentence and lesson word drills, and scheduling rules for courses),
-`core/progress` (where a learner stands), `core/learner` (corrections, lesson
-checks, milestones, reminder times and other records), `core/course` (course
-files, lessons, series, lesson progress and the course store interface),
-`core/sqlite` (one SQLite store for all of these), `core/mcp` (the MCP server),
-`core/accesstoken` and `core/oauth` (how AI assistants connect to it),
-`core/access` (who may use the server, and requests to join), `core/ai` (Gemini
-requests and their limits), `core/live` (transcripts and reviews of voice
-conversations), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
-Connect provider), `core/reminder` (the daily reminder), `core/push` and
-`core/webpush` (browser notifications), `core/publicnet` (requests to public
-addresses only), `core/ratelimit` (request limits) and `core/coordinator`
-(server lifecycle).
+`core/practice` (the scheduler with everything the pages need, and the study
+log for AI tutors), `core/progress` (where a learner stands), `core/learner`
+(corrections, lesson checks, milestones, reminder times and other records),
+`core/course` (course files, lessons, series, lesson progress and the course
+store interface), `core/sqlite` (one SQLite store for all of these), `core/mcp`
+(the MCP server), `core/accesstoken` and `core/oauth` (how AI assistants
+connect to it), `core/access` (who may use the server, and requests to join),
+`core/ai` (Gemini requests and their limits), `core/live` (transcripts and
+reviews of voice conversations), `core/otp` (sign-in codes), `core/oidc`
+(sign-in with an OpenID Connect provider), `core/reminder` (the daily
+reminder), `core/push` and `core/webpush` (browser notifications),
+`core/publicnet` (requests to public addresses only), `core/ratelimit` (request
+limits) and `core/coordinator` (server lifecycle).
 
 ## Storage contracts
 
@@ -59,8 +60,8 @@ implements it, and an app adds one when it needs what it gives.
 | `MarkStore`, `DailyPlanStore` | Pages where learners change marks and their daily plan |
 | `ProgressReports` | Pages with summaries, streaks, forecasts and item details |
 
-`practice.ProgressRepository` puts these together for this app and adds what
-only it needs, such as resetting a drill and purging guests.
+`practice.Store` puts these together for the pages of a study app and adds what
+they need besides, such as resetting a drill and purging guests.
 
 For answers without request IDs, the scheduler can use the basic
 `CardStore` methods of an alternate repository. These methods do not guarantee history.
@@ -195,17 +196,16 @@ depend on the Japanese app:
 
 | Package | Why it cannot move as it is |
 |---|---|
-| `internal/service/practice` | Wraps the scheduler with this app's store. Its study log and Live missions read words as `internal/domain` models them, with a kanji spelling and a kana reading. |
 | `internal/app/webapp`, `internal/app/webpart` | Live reviews and course pages read words from the Japanese catalog, and a drill's host lends it that catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts and a SQLite store for them, the scheduler with its daily limits and
-answer receipts, course files, the drills over them, progress reports, learner
-records, AI requests with their limits, daily reminders, and access for learners
-and AI assistants. Each app would still write its own web interface. Splitting
-the module stays a separate decision.
+answer receipts, the study log for AI tutors, course files, the drills over
+them, progress reports, learner records, AI requests with their limits, daily
+reminders, and access for learners and AI assistants. Each app would still
+write its own web interface. Splitting the module stays a separate decision.
 
 ## Constraints
 
