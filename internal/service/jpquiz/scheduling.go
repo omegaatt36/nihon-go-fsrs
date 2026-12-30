@@ -14,7 +14,6 @@ func Policy() study.Policy {
 	p := drill.CoursePolicy()
 	p.ExtraDailyStarts[domain.ItemGrammar] = domain.DailyGrammar
 	p.MarkedKinds = map[study.ItemKind]bool{domain.ItemVocab: true}
-	p.KnownMark, p.WeakMark, p.NextMark = domain.MarkKnown, domain.MarkWeak, domain.MarkNext
 	p.WeakWeight = domain.WeakWeightFactor
 	p.OrderedKinds = map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemOnyomi: true}
 	p.RolloutDirections[domain.ItemVocab] = map[string]bool{string(domain.WordListeningWord): true}

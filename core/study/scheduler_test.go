@@ -22,10 +22,7 @@ const (
 
 var testPolicy = Policy{
 	MarkedKinds:        map[ItemKind]bool{markedKind: true},
-	KnownMark:          "known",
-	WeakMark:           "weak",
 	WeakWeight:         4,
-	NextMark:           "next",
 	OrderedKinds:       map[ItemKind]bool{orderedKind: true},
 	RolloutDirections:  map[ItemKind]map[string]bool{plainKind: {"rollout": true}},
 	RolloutDailyStarts: 3,
