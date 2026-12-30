@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -52,7 +53,7 @@ func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := map[string]int{
-			"home": home.TotalDue.Count, "statistics": sections, "AI assistants": today.TotalDue, "reminder": domain.DrillDue(reminder), "forecast": stats.Forecast[0].DueCount,
+			"home": home.TotalDue.Count, "statistics": sections, "AI assistants": today.TotalDue, "reminder": drill.Due(reminder), "forecast": stats.Forecast[0].DueCount,
 		}
 		for place, n := range got {
 			if n != want {
