@@ -27,14 +27,15 @@ moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
 history, the daily plan, the scheduler and the progress store interface),
 `core/drill` (choice, sentence and lesson word drills, and scheduling rules
-for courses), `core/progress` (where a learner stands), `core/course` (course
-files, lessons, series, lesson progress and the course store interface),
-`core/mcp` (the MCP server), `core/accesstoken` and `core/oauth` (how AI
-assistants connect to it), `core/access` (who may use the server, and requests
-to join), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
-Connect provider), `core/webpush` (browser notifications), `core/publicnet`
-(requests to public addresses only), `core/ratelimit` (request limits) and
-`core/coordinator` (server lifecycle).
+for courses), `core/progress` (where a learner stands), `core/learner`
+(corrections, lesson checks, milestones, reminder times and other records),
+`core/course` (course files, lessons, series, lesson progress and the course
+store interface), `core/mcp` (the MCP server), `core/accesstoken` and
+`core/oauth` (how AI assistants connect to it), `core/access` (who may use the
+server, and requests to join), `core/otp` (sign-in codes), `core/oidc`
+(sign-in with an OpenID Connect provider), `core/webpush` (browser
+notifications), `core/publicnet` (requests to public addresses only),
+`core/ratelimit` (request limits) and `core/coordinator` (server lifecycle).
 
 ## Storage contracts
 
@@ -196,9 +197,9 @@ depend on the Japanese app:
 
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts, the scheduler with its daily limits and answer receipts, course
-files, the drills over them, progress reports, and access for learners and AI
-assistants. Each app would still write its own web interface and SQLite store.
-Splitting the module stays a separate decision.
+files, the drills over them, progress reports, learner records, and access for
+learners and AI assistants. Each app would still write its own web interface
+and SQLite store. Splitting the module stays a separate decision.
 
 ## Constraints
 
