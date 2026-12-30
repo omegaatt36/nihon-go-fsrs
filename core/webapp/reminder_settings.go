@@ -28,6 +28,7 @@ type reminderSettingsView struct {
 	status      int
 }
 
+// PushNotifier keeps the browsers that get reminders and sends to them.
 type PushNotifier interface {
 	PublicKey() string
 	Subscribe(ctx context.Context, sub push.Subscription) error

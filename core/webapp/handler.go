@@ -1,3 +1,6 @@
+// Package webapp is the web side of a study app: the pages, sign-in, drills over courses,
+// progress, AI features and access for AI assistants. An app gives NewServer its store, scheduler
+// and language.
 package webapp
 
 import (
@@ -26,6 +29,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
+// Handler answers the requests. NewServer makes it.
 type Handler struct {
 	explainTickets       *webpart.Sealer
 	scheduler            *practice.Scheduler
@@ -98,22 +102,29 @@ type Handler struct {
 	readable     func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
 }
 
+// Params is everything a study app gives its web app. Scheduler, Language, Allowlist, SessionRepo
+// and at least one drill are needed; a feature whose field is empty is off.
 type Params struct {
-	Metrics              *observability.Metrics
-	Scheduler            *practice.Scheduler
-	BotToken             string
-	Allowlist            *Allowlist
-	Access               *access.Service
-	DevMode              bool
-	AudioDir             string
-	Sessions             *SessionStore
-	SessionRepo          SessionRepository
-	SessionCookieName    string
-	Proxies              Proxies
-	External             *ExternalSignIn
-	Identities           IdentityRepository
-	OTP                  *otp.Store
-	BotSignIn            bool
+	Metrics   *observability.Metrics
+	Scheduler *practice.Scheduler
+	BotToken  string
+	// Allowlist names who may sign in, and Access adds the accounts an admin approved.
+	Allowlist *Allowlist
+	Access    *access.Service
+	DevMode   bool
+	AudioDir  string
+	Sessions  *SessionStore
+	// SessionRepo keeps sign-ins. An app that made a SessionStore of its own passes it in Sessions
+	// instead.
+	SessionRepo SessionRepository
+	// SessionCookieName keeps two study apps on one host name apart.
+	SessionCookieName string
+	Proxies           Proxies
+	External          *ExternalSignIn
+	Identities        IdentityRepository
+	OTP               *otp.Store
+	BotSignIn         bool
+	// LocalUserID signs every visitor in as this account, for a server on your own machine.
 	LocalUserID          int64
 	AdminUserID          int64
 	AdminReminderStatus  AdminReminderStatusSource
@@ -131,8 +142,11 @@ type Params struct {
 	Mistakes             learner.MistakeStore
 	Milestones           learner.MilestoneStore
 	Language             language.Language
-	LanguageParts        func(webpart.Host) webpart.Parts
-	Drills               []study.ItemKind
+	// LanguageParts returns the drills, pages and rules only this language has.
+	LanguageParts func(webpart.Host) webpart.Parts
+	// Drills are the drills to offer, in order, from the course's and the language's own.
+	Drills []study.ItemKind
+	// ChoiceDrills are drills the app brings as data.
 	ChoiceDrills         []drill.ChoiceDrill
 	DataPackFiles        []string
 	DataPackAttribution  string
@@ -142,9 +156,12 @@ type Params struct {
 	AI                   *ai.Service
 	AccessTokens         *accesstoken.Service
 	OAuth                *oauth.Service
-	PublicURL            string
-	OAuthClientHosts     []string
-	AppName              string
+	// PublicURL is the address learners open. Sign-in for AI assistants and outside accounts needs
+	// it.
+	PublicURL        string
+	OAuthClientHosts []string
+	// AppName is the name on the pages and in the browser tab.
+	AppName string
 }
 
 func newHandler(p Params) (*Handler, error) {

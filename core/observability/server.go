@@ -36,6 +36,8 @@ func (s *server) Start(ctx context.Context) error {
 
 func (s *server) Stop(ctx context.Context) error { return s.Shutdown(ctx) }
 
+// Register adds the metrics listener to the coordinator. With no address it returns nil and there
+// are no metrics.
 func Register(c *coordinator.Coordinator, addr string) *Metrics {
 	if addr == "" {
 		return nil

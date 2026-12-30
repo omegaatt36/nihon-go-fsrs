@@ -8,11 +8,13 @@ import (
 	"strings"
 )
 
+// Allowlist is the accounts that may sign in.
 type Allowlist struct {
 	ids          map[int64]struct{}
 	unrestricted bool
 }
 
+// NewAllowlist reads account IDs separated by commas. An empty text lets everyone in.
 func NewAllowlist(raw string) *Allowlist {
 	raw = strings.TrimSpace(raw)
 	a := &Allowlist{ids: make(map[int64]struct{})}
@@ -45,6 +47,7 @@ func (a *Allowlist) IsAuthorized(userID int64) bool {
 	return ok
 }
 
+// ValidateLocalUserID refuses an account for one-tap sign-in that is not allowed. Zero is none.
 func (a *Allowlist) ValidateLocalUserID(userID int64) error {
 	if userID < 0 || (userID > 0 && !a.IsAuthorized(userID)) {
 		return fmt.Errorf("local user ID must be positive and allowed")
@@ -52,6 +55,7 @@ func (a *Allowlist) ValidateLocalUserID(userID int64) error {
 	return nil
 }
 
+// Unrestricted reports whether everyone may sign in.
 func (a *Allowlist) Unrestricted() bool {
 	return a != nil && a.unrestricted
 }

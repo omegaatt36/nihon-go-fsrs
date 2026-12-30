@@ -1,3 +1,4 @@
+// Package observability serves operational metrics on a listener of their own.
 package observability
 
 import (
@@ -20,6 +21,8 @@ type histogram struct {
 	sum     float64
 }
 
+// Metrics counts web requests and serves the figures in the Prometheus text format. It keeps no
+// learner data.
 type Metrics struct {
 	inFlight  atomic.Int64
 	mu        sync.Mutex
@@ -31,8 +34,10 @@ func newMetrics() *Metrics {
 	return &Metrics{requests: make(map[string]uint64), durations: make(map[string]histogram)}
 }
 
+// Begin counts a request that has started.
 func (m *Metrics) Begin() { m.inFlight.Add(1) }
 
+// End counts a finished request under its route pattern.
 func (m *Metrics) End(method, pattern string, status int, elapsed time.Duration) {
 	m.inFlight.Add(-1)
 	switch method {
@@ -89,6 +94,7 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
+// BuildVersion is the version of the program, or dev.
 func BuildVersion() string {
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		return info.Main.Version
