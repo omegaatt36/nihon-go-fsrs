@@ -1,17 +1,16 @@
-package progress
+package domain
 
 import (
 	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type TextbookScope struct {
 	Words            map[string]bool
 	Kanji            map[string]bool
-	VerbForms        []domain.VerbForm
-	AdjForms         []domain.AdjForm
+	VerbForms        []VerbForm
+	AdjForms         []AdjForm
 	VerbFormsPending bool
 	AdjFormsPending  bool
 }
@@ -25,7 +24,7 @@ func ScopeFor(series course.Series) TextbookScope {
 				scope.Words[e.ItemKey] = true
 			}
 			for _, r := range e.Word {
-				if c := string(r); domain.IsKanjiChar(c) {
+				if c := string(r); IsKanjiChar(c) {
 					scope.Kanji[c] = true
 				}
 			}

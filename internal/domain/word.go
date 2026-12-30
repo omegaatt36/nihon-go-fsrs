@@ -187,6 +187,14 @@ func (w Word) ItemKey() string {
 	return w.Kanji + "\t" + w.Kana
 }
 
+func ItemKeyText(key string) string {
+	written, reading, ok := strings.Cut(key, "\t")
+	if !ok || written == reading || reading == "" {
+		return written
+	}
+	return written + "（" + reading + "）"
+}
+
 func WordKeyLabel(key string) string {
 	spelling, reading, _ := strings.Cut(key, "\t")
 	if reading == "" || reading == spelling {

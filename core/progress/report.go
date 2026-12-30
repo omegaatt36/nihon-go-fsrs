@@ -1,42 +1,53 @@
+// Package progress reports where a learner stands: today's work, the lesson reached in
+// their course, the words known and the items they keep missing. It only reads, and
+// knows no study language, screen or store.
 package progress
 
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
+// Schedule is what a Reporter reads. An app's store has most of it as study contracts;
+// study.Scheduler counts due cards and daily answers.
 type Schedule interface {
 	WordReader
+	study.AnswerHistory
+	// DueCounts leaves out cards the app can no longer ask.
 	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 	Streak(ctx context.Context, userID int64, now time.Time) (int, error)
-	DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, bool, error)
-	AnswersSince(ctx context.Context, userID int64, since time.Time) ([]study.AnswerRecord, error)
+	DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, error)
 	DailyAnswers(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error)
 	MostMissed(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]study.Progress, error)
 }
 
+// Describer turns an item key into words a learner can read.
 type Describer interface {
 	Describe(kind study.ItemKind, key string) (text, meaning string, ok bool)
 }
 
+// Reporter builds the reports. It is safe for concurrent use when its Schedule is.
 type Reporter struct {
 	schedule  Schedule
 	textbooks *Textbooks
 	words     CourseWords
 	describer Describer
+	selfRated map[study.ItemKind]bool
 }
 
 type ReporterParams struct {
-	Schedule  Schedule
+	Schedule Schedule
+	// Textbooks is optional. With it, Words.Key is required.
 	Textbooks *Textbooks
 	Words     CourseWords
+	// Describer is optional: without it, a report shows an item's key.
 	Describer Describer
+	// SelfRated are the kinds counted apart from the drills due, as in study.Policy.
+	SelfRated map[study.ItemKind]bool
 }
 
 func NewReporter(p ReporterParams) (*Reporter, error) {
@@ -48,36 +59,42 @@ func NewReporter(p ReporterParams) (*Reporter, error) {
 	} else if p.Words.Key == nil {
 		return nil, fmt.Errorf("progress reporter needs the key of a textbook's words")
 	}
-	return &Reporter{schedule: p.Schedule, textbooks: p.Textbooks, words: p.Words, describer: p.Describer}, nil
+	return &Reporter{schedule: p.Schedule, textbooks: p.Textbooks, words: p.Words, describer: p.Describer, selfRated: p.SelfRated}, nil
 }
 
+// Today is a learner's day so far.
 type Today struct {
-	Day        string
-	Due        map[study.ItemKind]int
-	TotalDue   int
-	ShadowDue  int
-	Streak     int
-	Answered   int
-	Correct    int
-	NewLimit   int
-	ExtraToday int
-	Introduced int
+	Day string
+	// Due and TotalDue leave out the self-rated kinds, which are in SelfRatedDue.
+	Due          map[study.ItemKind]int
+	TotalDue     int
+	SelfRatedDue map[study.ItemKind]int
+	Streak       int
+	Answered     int
+	Correct      int
+	NewLimit     int
+	ExtraToday   int
+	Introduced   int
 }
 
+// Today reports the day now falls on, in now's location.
 func (r *Reporter) Today(ctx context.Context, userID int64, now time.Time) (Today, error) {
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	t := Today{Day: midnight.Format(time.DateOnly), Due: map[study.ItemKind]int{}}
+	t := Today{Day: midnight.Format(time.DateOnly), Due: map[study.ItemKind]int{}, SelfRatedDue: map[study.ItemKind]int{}}
 	counts, err := r.schedule.DueCounts(ctx, userID, now)
 	if err != nil {
 		return Today{}, fmt.Errorf("load due counts: %w", err)
 	}
 	for kind, n := range counts {
-		if n > 0 && kind != domain.ItemShadow {
+		switch {
+		case n <= 0:
+		case r.selfRated[kind]:
+			t.SelfRatedDue[kind] = n
+		default:
 			t.Due[kind] = n
+			t.TotalDue += n
 		}
 	}
-	t.TotalDue = domain.DrillDue(counts)
-	t.ShadowDue = counts[domain.ItemShadow]
 	if t.Streak, err = r.schedule.Streak(ctx, userID, now); err != nil {
 		return Today{}, fmt.Errorf("load streak: %w", err)
 	}
@@ -91,16 +108,15 @@ func (r *Reporter) Today(ctx context.Context, userID int64, now time.Time) (Toda
 			t.Correct++
 		}
 	}
-	plan, ok, err := r.schedule.DailyPlan(ctx, userID, now)
+	plan, err := r.schedule.DailyPlan(ctx, userID, now)
 	if err != nil {
 		return Today{}, fmt.Errorf("load daily plan: %w", err)
 	}
-	if ok {
-		t.NewLimit, t.ExtraToday, t.Introduced = plan.NewLimit, plan.ExtraToday, plan.Introduced
-	}
+	t.NewLimit, t.ExtraToday, t.Introduced = plan.NewLimit, plan.ExtraToday, plan.Introduced
 	return t, nil
 }
 
+// Position is where a learner is in the series they study.
 type Position struct {
 	Series      string
 	Volume      int
@@ -111,7 +127,8 @@ type Position struct {
 	Lessons     int
 	LessonWords WordCounts
 	SeriesWords WordCounts
-	FirstUnmet  *LessonRef
+	// FirstUnmet is nil when the learner met every word up to the lesson reached.
+	FirstUnmet *LessonRef
 }
 
 type WordCounts struct {
@@ -121,6 +138,7 @@ type WordCounts struct {
 	Unseen   int
 }
 
+// LessonRef points at a lesson and says how many of its words are still unmet.
 type LessonRef struct {
 	Course string
 	Volume int
@@ -129,6 +147,7 @@ type LessonRef struct {
 	Unmet  int
 }
 
+// Position returns ok=false for a learner without a course in focus.
 func (r *Reporter) Position(ctx context.Context, userID int64) (Position, bool, error) {
 	series, ok, err := r.textbooks.FocusedSeries(ctx, userID)
 	if err != nil || !ok {
@@ -159,6 +178,7 @@ func countWords(w Words, keys []string) WordCounts {
 	return WordCounts{Total: len(keys), Learned: learned, Learning: learning, Unseen: unseen}
 }
 
+// Item is one item with its lifetime answers, all directions added up.
 type Item struct {
 	Kind    study.ItemKind
 	Text    string
@@ -167,6 +187,7 @@ type Item struct {
 	Wrong   int
 }
 
+// Weak returns the items of kind missed most, the worst first.
 func (r *Reporter) Weak(ctx context.Context, userID int64, kind study.ItemKind, limit int) ([]Item, error) {
 	rows, err := r.schedule.MostMissed(ctx, userID, kind, limit)
 	if err != nil {
@@ -193,13 +214,10 @@ func (r *Reporter) describe(kind study.ItemKind, key string) (text, meaning stri
 			return text, meaning
 		}
 	}
-	written, reading, ok := strings.Cut(key, "\t")
-	if !ok || written == reading || reading == "" {
-		return written, ""
-	}
-	return written + "（" + reading + "）", ""
+	return key, ""
 }
 
+// History counts the answers of each of the last days, the oldest first.
 func (r *Reporter) History(ctx context.Context, userID int64, now time.Time, days int) ([]study.DailyAnswerCount, error) {
 	history, err := r.schedule.DailyAnswers(ctx, userID, now, days)
 	if err != nil {

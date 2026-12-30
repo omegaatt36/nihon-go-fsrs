@@ -25,7 +25,7 @@ func TestFocusedSeries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			books := NewTextbooks(stubCourses{courses: []course.Course{primer1, primer2, reader}}, stubPreferences{focus: tt.focus})
+			books := NewTextbooks(stubCourses{courses: []course.Course{primer1, primer2, reader}}, func(context.Context, int64) string { return tt.focus })
 			series, ok, err := books.FocusedSeries(context.Background(), 7)
 			if err != nil {
 				t.Fatalf("FocusedSeries: %v", err)

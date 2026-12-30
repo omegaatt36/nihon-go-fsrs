@@ -15,3 +15,16 @@ func TestWordItemKey(t *testing.T) {
 		t.Errorf("Word.ItemKey() = %q, want %q", got, "水\tみず")
 	}
 }
+
+func TestItemKeyText(t *testing.T) {
+	for key, want := range map[string]string{
+		"先生\tせんせい": "先生（せんせい）",
+		"パン\tパン":   "パン",
+		"水\t":      "水",
+		"harbor":   "harbor",
+	} {
+		if got := ItemKeyText(key); got != want {
+			t.Errorf("ItemKeyText(%q) = %q, want %q", key, got, want)
+		}
+	}
+}

@@ -45,7 +45,6 @@ linters:
         practice:
           files:
             - "**/internal/service/practice/**"
-            - "**/internal/service/progress/**"
             - "**/internal/service/reminder/**"
             - "!$test"
           deny:
