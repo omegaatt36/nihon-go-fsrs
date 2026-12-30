@@ -14,7 +14,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -124,7 +123,7 @@ func rolePlayTurnsLeft(req rolePlayRequest) int {
 	return roleplay.MaxLearnerTurns - said
 }
 
-func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, error) {
+func (h *Handler) parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, error) {
 	var got struct {
 		Reply                string `json:"reply"`
 		Reading              string `json:"reading"`
@@ -154,9 +153,9 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 		TurnsLeft:   rolePlayTurnsLeft(req),
 		Hints:       []rolePlayHint{},
 	}
-	view.Furigana = furigana(view.Reply, view.Reading)
+	view.Furigana = h.replyRuby(view.Reply, view.Reading)
 	for _, key := range req.Targets {
-		if req.Message != "" && domain.SaysWord(req.Message, key) {
+		if req.Message != "" && h.speech.Says(req.Message, key) {
 			view.UsedTargets = append(view.UsedTargets, key)
 		}
 	}
@@ -175,7 +174,7 @@ func parseRolePlayTurn(answer string, req rolePlayRequest) (rolePlayTurnView, er
 			continue
 		}
 		reading := strings.TrimSpace(hint.Reading)
-		view.Hints = append(view.Hints, rolePlayHint{Text: text, Reading: reading, Meaning: strings.TrimSpace(hint.Meaning), Furigana: furigana(text, reading)})
+		view.Hints = append(view.Hints, rolePlayHint{Text: text, Reading: reading, Meaning: strings.TrimSpace(hint.Meaning), Furigana: h.replyRuby(text, reading)})
 		if len(view.Hints) == maxRolePlayHints {
 			break
 		}
@@ -268,7 +267,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	}
 	var view rolePlayTurnView
 	if !h.ask(w, r, userID, ai.RolePlay, ai.Prompt{Instruction: h.tutor(r).RolePlay, Text: prompt, Schema: rolePlaySchema}, func(answer string) (err error) {
-		view, err = parseRolePlayTurn(answer, req)
+		view, err = h.parseRolePlayTurn(answer, req)
 		return err
 	}) {
 		return
@@ -278,15 +277,11 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func furigana(text, reading string) []language.RubySegment {
+func (h *Handler) replyRuby(text, reading string) []language.RubySegment {
 	if reading == "" {
 		return nil
 	}
-	segs, ok := domain.Furigana(text, reading)
-	if !ok {
-		return nil
-	}
-	return segs
+	return h.speech.Ruby(text, reading)
 }
 
 func courseFirst(courses []rolePlayCourseView, id int64) []rolePlayCourseView {
@@ -303,8 +298,7 @@ func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTar
 	if !h.ai.Enabled() {
 		return nil
 	}
-	scope, _ := h.textbookScope(r.Context(), userID)
-	words := h.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), scope.Words, maxRolePlayTargets)
+	words := h.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), h.reachedWords(r.Context(), userID), maxRolePlayTargets)
 	out := make([]rolePlayTarget, 0, len(words))
 	for _, w := range words {
 		out = append(out, rolePlayTarget{Key: w.Key, Text: w.Text})
@@ -318,11 +312,11 @@ func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
 	}
 	out := make([]string, 0, len(req.Targets))
 	for _, key := range req.Targets {
-		_, meaning, ok := h.digester.Describe(domain.ItemVocab, key)
+		_, meaning, ok := h.digester.Describe(h.wordKind, key)
 		if !ok {
 			return nil, false
 		}
-		out = append(out, domain.WordKeyLabel(key)+" = "+meaning)
+		out = append(out, h.speech.Label(key)+" = "+meaning)
 	}
 	return out, true
 }

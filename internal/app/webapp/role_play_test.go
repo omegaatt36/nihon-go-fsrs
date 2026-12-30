@@ -16,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -263,7 +262,7 @@ func TestCourseVocabulary(t *testing.T) {
 		Learned:    map[string]struct{}{"水\tみず": {}},
 		Marks:      map[string]string{"猫\tねこ": domain.MarkKnown, "犬\tいぬ": domain.MarkWeak},
 	}
-	got := courseVocabulary(c, p, domain.CourseEntryKey)
+	got := courseVocabulary(c, p, domain.CourseEntryKey, domain.WordKeyLabel)
 	want := rolePlayVocabulary{
 		LessonWords:    []string{"学生(がくせい)", "ピアノ"},
 		LessonExamples: []string{"私は学生です。"},
@@ -358,7 +357,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	if err := store.Mark(context.Background(), 0, "水\tみず", domain.MarkWeak); err != nil {
 		t.Fatalf("Mark: %v", err)
 	}
-	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), digestOptions(testutil.Catalog().Words, webpart.Parts{}))
+	h.digester = practice.NewDigester(practice.NewScheduler(store, jpquiz.Policy()), japaneseDigest(testutil.Catalog()))
 
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))

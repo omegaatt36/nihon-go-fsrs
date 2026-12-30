@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 )
@@ -443,15 +441,4 @@ func TestLiveSpeakingMission(t *testing.T) {
 func japaneseCoach(t *testing.T, d practice.Digest, locale string) string {
 	t.Helper()
 	return liveCoachInstruction(domain.Japanese.TutorFor(locale).LiveCoach, d, locale, newTestHandler(t).drillTitle(locale))
-}
-
-func TestDigestOptionsShowTheReadingOnlyWhenItDiffers(t *testing.T) {
-	o := digestOptions([]domain.Word{{Kanji: "水", Kana: "みず", English: "water"}, {Kanji: "ありがとう", Kana: "ありがとう", English: "thank you"}}, webpart.Parts{})
-	want := []practice.Word{
-		{Key: "水\tみず", Text: "水（みず）", Spelling: "水", Meaning: "water"},
-		{Key: "ありがとう\tありがとう", Text: "ありがとう", Spelling: "ありがとう", Meaning: "thank you"},
-	}
-	if !slices.Equal(o.Words, want) {
-		t.Errorf("words = %+v, want %+v", o.Words, want)
-	}
 }

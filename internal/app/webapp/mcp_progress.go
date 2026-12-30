@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +19,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const mcpPath = "/mcp"
@@ -93,7 +93,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	if h.oauth != nil {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
-	tools := progressTools(h, itemDescriber{h.digester})
+	tools := progressTools(h, itemDescriber{h.digester, h.keyText})
 	instructions := fmt.Sprintf(mcpInstructions, h.language.Name)
 	if h.cardSuggestions != nil {
 		tools = append(tools, suggestCardTool(h))
@@ -117,13 +117,16 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	return server, nil
 }
 
-type itemDescriber struct{ digester *practice.Digester }
+type itemDescriber struct {
+	digester *practice.Digester
+	keyText  func(key string) string
+}
 
 func (d itemDescriber) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
 	if text, meaning, ok := d.digester.Describe(kind, key); ok {
 		return text, meaning, true
 	}
-	return domain.ItemKeyText(key), "", true
+	return d.keyText(key), "", true
 }
 
 func progressTool(h *Handler, describer progress.Describer, run func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error)) func(context.Context, json.RawMessage) (any, error) {
@@ -149,6 +152,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 		kinds = append(kinds, string(k))
 	}
 	kindsJSON, _ := json.Marshal(kinds)
+	defaultKind := cmp.Or(h.wordKind, h.drillKinds[0])
 	return []mcp.Tool{
 		{
 			Name:        "get_today",
@@ -187,7 +191,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 			Title:       "Weak items",
 			Description: "The items of one drill the learner has got wrong most often, with their lifetime right and wrong answer counts.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-				`"kind":{"type":"string","enum":` + string(kindsJSON) + `,"default":"vocab","description":"Which drill's items to list."},` +
+				`"kind":{"type":"string","enum":` + string(kindsJSON) + `,"default":"` + string(defaultKind) + `","description":"Which drill's items to list."},` +
 				`"limit":{"type":"integer","minimum":1,"maximum":` + strconv.Itoa(maxWeakItems) + `,"default":` + strconv.Itoa(defaultWeakItems) + `}` +
 				`},"additionalProperties":false}`),
 			ReadOnly: true,
@@ -195,7 +199,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 				in := struct {
 					Kind  string `json:"kind"`
 					Limit int    `json:"limit"`
-				}{Kind: string(domain.ItemVocab), Limit: defaultWeakItems}
+				}{Kind: string(defaultKind), Limit: defaultWeakItems}
 				if err := mcp.DecodeArgs(args, &in); err != nil {
 					return nil, err
 				}

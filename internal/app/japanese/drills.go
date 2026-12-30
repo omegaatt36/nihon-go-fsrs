@@ -51,7 +51,7 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 			Drills: drills, Pages: pages, WordLevels: jlptLevels(levels),
 			Dictionary: reader, Shadowing: texts.shadowRound, Readable: texts.readable,
 			Pronounce: speechScorer{h, reader}.score, Labels: choiceLabels, Kana: kanaTable(),
-			Describe: describeKana(), Missions: missionTopics,
+			Digest: digest(o.Catalog.Words), Speech: speech(o.Catalog), KeyText: domain.ItemKeyText, Mistake: mistakePattern,
 			Textbook: textbook(o.Catalog), Contents: contents(o.Catalog),
 			Credits: []webpart.Credit{dictionaryCredit}, Feeds: feedCredits(reader),
 		}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func liveCoachInstruction(coach string, d practice.Digest, locale string, title func(study.ItemKind) string) string {
@@ -81,11 +80,11 @@ func (h *Handler) drillTitle(locale string) func(study.ItemKind) string {
 	}
 }
 
-func missionInstruction(mission string, d practice.Digest) string {
+func missionInstruction(mission string, d practice.Digest, words study.ItemKind) string {
 	var b strings.Builder
 	b.WriteString(mission)
 	for _, item := range d.Items {
-		if item.Kind == domain.ItemVocab {
+		if item.Kind == words {
 			fmt.Fprintf(&b, "- %q (%q), weak=%t, misses=%d\n", item.Text, item.Meaning, item.Weak, item.Wrong)
 		}
 	}

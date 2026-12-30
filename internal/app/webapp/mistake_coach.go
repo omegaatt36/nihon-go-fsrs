@@ -4,12 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -35,7 +32,7 @@ type recurringItemView struct {
 }
 
 func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs drillInputs, now time.Time) []recurringMistakeView {
-	if h.mistakes == nil {
+	if h.mistakes == nil || h.mistakePattern == nil {
 		return nil
 	}
 	records, err := h.mistakes.MistakesSince(ctx, userID, now.Add(-coachWindow))
@@ -46,17 +43,17 @@ func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs dr
 	groups := map[string]*recurringMistakeView{}
 	var order []string
 	for _, m := range records {
-		pattern, detail, ok := mistakePattern(m)
+		pattern, ok := h.mistakePattern(m)
 		if !ok {
 			continue
 		}
-		id := pattern + "\x00" + string(m.Kind) + "\x00" + detail
-		if pattern != "particle" && pattern != "form" {
-			id = pattern
+		id := pattern.Name
+		if pattern.PerKind {
+			id += "\x00" + string(m.Kind) + "\x00" + pattern.Detail
 		}
 		g := groups[id]
 		if g == nil {
-			g = &recurringMistakeView{Pattern: pattern, Kind: m.Kind, Detail: detail}
+			g = &recurringMistakeView{Pattern: pattern.Name, Kind: m.Kind, Detail: pattern.Detail}
 			groups[id] = g
 			order = append(order, id)
 		}
@@ -74,22 +71,4 @@ func (h *Handler) recurringMistakes(ctx context.Context, userID int64, inputs dr
 	}
 	slices.SortStableFunc(out, func(a, b recurringMistakeView) int { return b.Count - a.Count })
 	return out[:min(maxCoachGroups, len(out))]
-}
-
-func mistakePattern(m learner.Mistake) (pattern, detail string, ok bool) {
-	if slip, ok := domain.ReadingSlipOf(m.Expected, m.Picked); ok {
-		return string(slip), "", true
-	}
-	switch m.Kind {
-	case domain.ItemParticle:
-		pair := []string{strings.TrimSpace(m.Expected), strings.TrimSpace(m.Picked)}
-		if pair[1] == "" {
-			return "", "", false
-		}
-		slices.Sort(pair)
-		return "particle", pair[0] + "・" + pair[1], true
-	case domain.ItemVerb, domain.ItemAdjective:
-		return "form", m.Direction, true
-	}
-	return "", "", false
 }

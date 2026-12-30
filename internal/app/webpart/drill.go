@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -24,8 +25,10 @@ type Parts struct {
 	Pronounce  func(w http.ResponseWriter, r *http.Request, userID int64)
 	Labels     map[string]any
 	Kana       []map[string]string
-	Describe   practice.Describe
-	Missions   map[string]practice.MissionTopic
+	Digest     practice.DigestOptions
+	Speech     Speech
+	KeyText    func(key string) string
+	Mistake    func(learner.Mistake) (MistakePattern, bool)
 	Textbook   Textbook
 	Contents   Contents
 }

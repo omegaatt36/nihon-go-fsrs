@@ -16,7 +16,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const maxLiveReviewPrompt = 64 << 10
@@ -57,10 +56,10 @@ var liveReviewSchema = map[string]any{
 	},
 }
 
-func liveItems(d practice.Digest) []live.Item {
+func liveItems(d practice.Digest, words study.ItemKind) []live.Item {
 	var items []live.Item
 	for _, it := range d.Items {
-		if it.Kind == domain.ItemVocab && it.Key != "" {
+		if it.Kind == words && it.Key != "" {
 			items = append(items, live.Item{Key: it.Key, Text: it.Text, Meaning: it.Meaning})
 		}
 	}
@@ -110,7 +109,7 @@ func (h *Handler) newLiveReviewView(id int64, s live.ReviewSession, review live.
 		correct, writes := it.Outcome.Writes()
 		view.Items = append(view.Items, liveReviewItemView{
 			Index: i, Text: it.Item.Text, Meaning: it.Item.Meaning, Outcome: it.Outcome,
-			ToMeaning: it.Direction == string(domain.WordReadingMeaning), LearnerSaid: it.LearnerSaid,
+			ToMeaning: it.Direction == h.speech.ToMeaning, LearnerSaid: it.LearnerSaid,
 			Writes: writes, Correct: correct, Applied: it.Applied,
 		})
 	}
@@ -239,7 +238,7 @@ func (h *Handler) parseLiveReview(answer string, s live.ReviewSession) (live.Rev
 	review := live.Review{Items: make([]live.ReviewItem, len(s.Items))}
 	judged := make([]bool, len(s.Items))
 	for i, it := range s.Items {
-		review.Items[i] = live.ReviewItem{Item: it, Outcome: live.NotAsked, Direction: string(domain.WordMeaningReading)}
+		review.Items[i] = live.ReviewItem{Item: it, Outcome: live.NotAsked, Direction: h.speech.ToWord}
 	}
 	for _, v := range raw.Items {
 		if v.Index < 0 || v.Index >= len(s.Items) || judged[v.Index] {
@@ -252,21 +251,16 @@ func (h *Handler) parseLiveReview(answer string, s live.ReviewSession) (live.Rev
 			it.Outcome = live.Unclear
 		}
 		if v.Direction == "to_meaning" {
-			it.Direction = string(domain.WordReadingMeaning)
+			it.Direction = h.speech.ToMeaning
 		}
 		it.LearnerSaid = v.LearnerSaid
-		word, found := h.catalog.FindWord(it.Item.Key)
-		if !found {
-			it.Outcome = live.Unclear
-			continue
-		}
-		*it = domain.CheckLiveAttempt(*it, s.Turns, word)
+		*it = h.speech.CheckAttempt(*it, s.Turns)
 	}
 	corrections := make([]learner.Correction, 0, len(raw.Corrections))
 	for _, c := range raw.Corrections {
 		corrections = append(corrections, learner.Correction{Said: strings.TrimSpace(c.Said), Target: strings.TrimSpace(c.Corrected), Meaning: strings.TrimSpace(c.Meaning), Note: strings.TrimSpace(c.Note)})
 	}
-	review.Corrections = domain.CheckLiveCorrections(corrections, s.Turns)
+	review.Corrections = h.speech.CheckCorrections(corrections, s.Turns)
 	return review, nil
 }
 
@@ -326,11 +320,11 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		if !writes {
 			continue
 		}
-		if _, ok := h.catalog.FindWord(it.Item.Key); !ok {
+		if _, _, ok := h.digester.Describe(h.wordKind, it.Item.Key); !ok {
 			continue
 		}
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}
-		if err := h.scheduler.RecordAnswer(ctx, userID, domain.ItemVocab, it.Direction, it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
+		if err := h.scheduler.RecordAnswer(ctx, userID, h.wordKind, it.Direction, it.Item.Key, correct, study.InputSpoken, now, attempt); err != nil {
 			if webpart.RenderAnswerConflict(w, r, err) {
 				return
 			}

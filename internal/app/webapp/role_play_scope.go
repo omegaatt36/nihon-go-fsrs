@@ -8,7 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -57,7 +56,7 @@ func (h *Handler) rolePlayScope(ctx context.Context, userID, courseID int64) (ro
 		return rolePlayVocabulary{}, nil, false, err
 	}
 	p, _ := h.loadWordProgress(ctx, userID)
-	return courseVocabulary(c, p, h.words.Key), c.Reached().Dialogue, true, nil
+	return courseVocabulary(c, p, h.words.Key, h.speech.Label), c.Reached().Dialogue, true, nil
 }
 
 func dialogueLines(lines []course.Line) []string {
@@ -71,13 +70,13 @@ func dialogueLines(lines []course.Line) []string {
 	return out
 }
 
-func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey) rolePlayVocabulary {
+func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey, label func(key string) string) rolePlayVocabulary {
 	lesson := c.Reached()
 	var v rolePlayVocabulary
 	inLesson := map[string]bool{}
 	for _, key := range c.Keys(lesson.Number, true, keyOf) {
 		inLesson[key] = true
-		v.LessonWords = append(v.LessonWords, domain.WordKeyLabel(key))
+		v.LessonWords = append(v.LessonWords, label(key))
 	}
 	for _, e := range lesson.Examples {
 		if len(v.LessonExamples) == maxRolePlayExamples {
@@ -92,7 +91,7 @@ func courseVocabulary(c course.Course, p progress.Words, keyOf course.EntryKey) 
 			return
 		}
 		known[key] = true
-		v.KnownWords = append(v.KnownWords, domain.WordKeyLabel(key))
+		v.KnownWords = append(v.KnownWords, label(key))
 	}
 	for _, key := range c.Keys(lesson.Number, false, keyOf) {
 		add(key)
