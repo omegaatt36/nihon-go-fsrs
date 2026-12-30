@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -66,5 +68,19 @@ func TestBootstrapNamesTheDrillsReviewAccepts(t *testing.T) {
 				t.Errorf("review over every offered drill = %q, want the empty queue", view)
 			}
 		})
+	}
+}
+
+func TestTheGuideNamesTheReservedKinds(t *testing.T) {
+	for _, page := range []string{"../../docs/own-app.md", "../../docs/zh-TW/own-app.md"} {
+		text, err := os.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range reservedKinds {
+			if !strings.Contains(string(text), "`"+string(kind)+"`") {
+				t.Errorf("%s does not say that %q is taken", page, kind)
+			}
+		}
 	}
 }

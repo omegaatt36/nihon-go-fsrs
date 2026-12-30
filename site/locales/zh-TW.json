@@ -142,6 +142,7 @@
   "docs.agents": "讓 Claude、ChatGPT 和寫程式的工具讀取你的學習進度，並建議句子卡片。",
   "docs.courses": "用 JSON、CSV 或 TSV 匯入自己的課本，以及匯入後 app 會怎麼用它。",
   "docs.data-pack": "資料包有哪些檔案、怎麼用開放資料或自己的牌組製作，以及音檔。",
+  "docs.own-app": "用同一套排程、資料儲存和頁面，做一個學其他語言的 app。",
   "docs.privacy": "伺服器會存什麼，以及哪些連線會離開伺服器或瀏覽器。",
   "docs.contribute": "給貢獻者看的頁面，例如架構和翻譯方式，<a href=\"{{v.repo}}/blob/main/docs/README.md#contributing\">放在 repo 裡</a>（英文）。",
   "docs.search": "搜尋文件",

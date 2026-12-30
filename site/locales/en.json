@@ -142,6 +142,7 @@
   "docs.agents": "Let Claude, ChatGPT and coding tools read your progress and suggest sentence cards.",
   "docs.courses": "Import your own textbook as JSON, CSV or TSV, and what the app does with it.",
   "docs.data-pack": "The files of a Data Pack, how to build one from open data or your own decks, and audio.",
+  "docs.own-app": "Build an app for another language on the same scheduler, storage and pages.",
   "docs.privacy": "What the server stores, and every connection that leaves it or the browser.",
   "docs.contribute": "Pages for contributors, such as the architecture and how to translate, are <a href=\"{{v.repo}}/blob/main/docs/README.md#contributing\">in the repository</a>.",
   "docs.search": "Search the documentation",

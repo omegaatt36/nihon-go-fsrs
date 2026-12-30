@@ -17,3 +17,5 @@ frontend/.svelte-kit/
 /english-web-*
 /nihon-go-fsrs-*
 /tools/course-editor/course-editor
+/examples/spanish/spanish
+/examples/spanish/*.db*
