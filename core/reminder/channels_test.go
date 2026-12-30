@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type channelSpy struct {
@@ -43,7 +42,7 @@ func TestReminderGoesOutOnEveryChannelTheLearnerHas(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 3}}}
+			counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {"kana": 3}}}
 			dedup := newDedupFake()
 			deps := testDeps([]int64{1}, counter, &senderStub{}, dedup, now)
 			settings := newSettingsFake()

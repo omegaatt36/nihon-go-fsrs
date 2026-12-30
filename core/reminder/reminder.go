@@ -1,3 +1,4 @@
+// Package reminder reminds learners once a day, at the time they chose, of what is due.
 package reminder
 
 import (
@@ -5,12 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const reminderScanInterval = time.Minute
@@ -19,10 +18,21 @@ type DueCounter interface {
 	DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error)
 }
 
-type WeekStreaker interface {
-	WeekStreak(ctx context.Context, userID int64, now time.Time) (study.WeekStreak, error)
+// Message is one reminder. Due is how many items it tells the learner about.
+type Message struct {
+	Text   string
+	Button string
+	Due    int
 }
 
+// Writer words the reminder from what is due. Now is in the learner's time zone. It returns
+// false when there is nothing to remind the learner of.
+type Writer interface {
+	WriteReminder(ctx context.Context, userID int64, due map[study.ItemKind]int, now time.Time) (Message, bool)
+}
+
+// Sender delivers a reminder. It returns ErrNoDevice when the learner has not set it up, and
+// ErrUnreachable when trying again today cannot help.
 type Sender interface {
 	SendReminder(ctx context.Context, userID int64, text, button string) error
 }
@@ -32,25 +42,26 @@ var (
 	ErrUnreachable = errors.New("reminder: learner cannot be reached")
 )
 
+// Dedup remembers who was reminded on which day, also across restarts.
 type Dedup interface {
 	MarkReminderSent(ctx context.Context, userID int64, day time.Time) error
 	ReminderSent(ctx context.Context, userID int64, day time.Time) (bool, error)
 }
 
+// Deps is what the reminders need. Telegram and Browser may be nil.
 type Deps struct {
-	Users         UserLister
-	Dues          DueCounter
-	Streak        WeekStreaker
-	Dedup         Dedup
-	Settings      learner.ReminderSettingsStore
-	Telegram      Sender
-	Browser       Sender
-	Preferences   learner.PreferencesStore
-	DefaultLocale string
-	Now           func() time.Time
-	Record        func(CycleResult)
+	Users    UserLister
+	Dues     DueCounter
+	Writer   Writer
+	Dedup    Dedup
+	Settings learner.ReminderSettingsStore
+	Telegram Sender
+	Browser  Sender
+	Now      func() time.Time
+	Record   func(CycleResult)
 }
 
+// CycleResult counts what one pass over the learners did.
 type CycleResult struct {
 	At              time.Time
 	Scanned         int
@@ -124,32 +135,12 @@ func sendToUser(ctx context.Context, deps Deps, id int64, settings learner.Remin
 		slog.Warn("query due counts failed", "user_id", id, "error", err)
 		return userOutcome{Failed: true}
 	}
-	prefs := readPrefs(ctx, deps.Preferences, id)
-	counts = maps.Clone(counts)
-	for kind := range counts {
-		if kind != domain.ItemShadow && !prefs.reviews(kind) {
-			delete(counts, kind)
-		}
-	}
-	total := 0
-	for _, n := range counts {
-		total += n
-	}
-	drills, shadow := domain.DrillDue(counts), counts[domain.ItemShadow]
-	if drills == 0 && shadow == 0 {
+	message, ok := deps.Writer.WriteReminder(ctx, id, counts, now)
+	if !ok {
 		return userOutcome{Skipped: "nothing_due"}
 	}
-	var week study.WeekStreak
-	if deps.Streak != nil {
-		if week, err = deps.Streak.WeekStreak(ctx, id, now); err != nil {
-			slog.Warn("reminder week streak read failed; sending without it", "user_id", id, "error", err)
-			week = study.WeekStreak{}
-		}
-	}
-	text := textFor(prefs.Locale, deps.DefaultLocale)
-	message := reminderMessage(text, drills, shadow, day, week, now)
-	outcome := userOutcome{TotalDue: total}
-	switch deliver(ctx, deps, id, settings, message, text.OpenButton) {
+	outcome := userOutcome{TotalDue: message.Due}
+	switch deliver(ctx, deps, id, settings, message) {
 	case notTried:
 		outcome.Skipped = "no_channel"
 		return outcome
@@ -176,7 +167,7 @@ const (
 	delivered
 )
 
-func deliver(ctx context.Context, deps Deps, id int64, settings learner.ReminderSettings, message, button string) delivery {
+func deliver(ctx context.Context, deps Deps, id int64, settings learner.ReminderSettings, message Message) delivery {
 	channels := map[string]Sender{}
 	if deps.Telegram != nil && settings.Telegram {
 		channels["telegram"] = deps.Telegram
@@ -186,7 +177,7 @@ func deliver(ctx context.Context, deps Deps, id int64, settings learner.Reminder
 	}
 	result := notTried
 	for name, channel := range channels {
-		err := channel.SendReminder(ctx, id, message, button)
+		err := channel.SendReminder(ctx, id, message.Text, message.Button)
 		switch {
 		case err == nil:
 			result = delivered
@@ -204,32 +195,6 @@ func deliver(ctx context.Context, deps Deps, id int64, settings learner.Reminder
 		}
 	}
 	return result
-}
-
-func reminderMessage(text messages, drills, shadow int, day time.Time, week study.WeekStreak, now time.Time) string {
-	pick := day.YearDay()
-	var line string
-	if drills > 0 {
-		line = fmt.Sprintf(text.Reminder[pick%len(text.Reminder)], drills)
-	} else {
-		line = fmt.Sprintf(text.ShadowReminder[pick%len(text.ShadowReminder)], shadow)
-	}
-	var weekLine string
-	switch days := week.DaysThisWeek; {
-	case days == 0:
-	case days >= study.ActiveDaysPerWeek && week.Weeks >= 2:
-		weekLine = fmt.Sprintf(text.WeekRun, days, week.Weeks)
-	case days >= study.ActiveDaysPerWeek:
-		weekLine = fmt.Sprintf(text.WeekReached, days)
-	case days == study.ActiveDaysPerWeek-1 && study.DaysIntoWeek(now) < 6:
-		weekLine = text.WeekOneMore
-	default:
-		weekLine = fmt.Sprintf(text.WeekSoFar, days)
-	}
-	if weekLine == "" {
-		return line
-	}
-	return line + "\n" + weekLine
 }
 
 func runCycle(ctx context.Context, deps Deps, now time.Time) (res CycleResult, completed bool, err error) {

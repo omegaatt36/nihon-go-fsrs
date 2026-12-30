@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
 )
 
 type statusSourceStub struct {

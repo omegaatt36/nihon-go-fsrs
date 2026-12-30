@@ -9,10 +9,11 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/push"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reminder"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/remindertext"
 )
 
 func (c *Config) ReminderFlag() cli.Flag {
@@ -34,14 +35,12 @@ func (c *Config) Reminders(ctx context.Context, store *sqlite.Store, params *web
 	}
 	settings := sqlite.ReminderSettingsStore{Store: store}
 	deps := &reminder.Deps{
-		Users:         reminder.NewAllowedUsers(store, params.Access),
-		Streak:        params.Scheduler,
-		Dedup:         store,
-		Settings:      settings,
-		Browser:       notifications,
-		Preferences:   store,
-		DefaultLocale: locale,
-		Now:           time.Now,
+		Users:    reminder.NewAllowedUsers(store, params.Access),
+		Writer:   remindertext.Writer{Streak: params.Scheduler, Preferences: store, DefaultLocale: locale},
+		Dedup:    store,
+		Settings: settings,
+		Browser:  notifications,
+		Now:      time.Now,
 	}
 	params.ReminderSettings, params.Push = settings, notifications
 	if params.AdminUserID != 0 {

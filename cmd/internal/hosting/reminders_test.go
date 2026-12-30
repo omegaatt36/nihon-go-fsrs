@@ -1,10 +1,13 @@
 package hosting
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -45,8 +48,10 @@ func TestReminders(t *testing.T) {
 			if got, want := params.AdminReminderStatus != nil && params.AdminReminderTrigger != nil, tt.enabled && tt.admin != 0; got != want {
 				t.Errorf("the admin sees reminders = %v, want %v", got, want)
 			}
-			if deps != nil && deps.DefaultLocale != "zh-TW" {
-				t.Errorf("default locale = %q, want zh-TW", deps.DefaultLocale)
+			if deps != nil {
+				if message, ok := deps.Writer.WriteReminder(t.Context(), 7, map[study.ItemKind]int{"kana": 1}, time.Now()); !ok || !strings.Contains(message.Button, "開始練習") {
+					t.Errorf("reminder = %+v, want it in the default language", message)
+				}
 			}
 		})
 	}

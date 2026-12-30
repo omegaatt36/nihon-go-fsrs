@@ -1,4 +1,4 @@
-package reminder
+package remindertext
 
 import (
 	"context"
@@ -7,10 +7,24 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
+
+type dueStub map[int64]map[study.ItemKind]int
+
+func (d dueStub) DueCounts(_ context.Context, userID int64, _ time.Time) (map[study.ItemKind]int, error) {
+	return d[userID], nil
+}
+
+type senderFake map[int64]string
+
+func (s senderFake) SendReminder(_ context.Context, userID int64, text, _ string) error {
+	s[userID] = text
+	return nil
+}
 
 func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	ctx := context.Background()
@@ -36,21 +50,22 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 
-	dues := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 1, domain.ItemVocab: 1}}}
-	first := &senderStub{}
-	deps1 := Deps{
+	dues := dueStub{1: {domain.ItemKana: 1, domain.ItemVocab: 1}}
+	first := senderFake{}
+	deps1 := reminder.Deps{
 		Users:    store1,
 		Dues:     dues,
 		Dedup:    store1,
 		Settings: settings,
+		Writer:   Writer{},
 		Telegram: first,
-		Now:      fixedClock(now),
+		Now:      func() time.Time { return now },
 	}
-	if err := runOnce(ctx, deps1, now); err != nil {
-		t.Fatalf("first-cycle runOnce: %v", err)
+	if _, _, err := deps1.RunOnce(ctx); err != nil {
+		t.Fatalf("first cycle: %v", err)
 	}
-	if len(first.sent) != 1 || first.sent[1] == "" {
-		t.Fatalf("first cycle sent = %v, want only user 1 (user 2 is not due)", first.sent)
+	if len(first) != 1 || first[1] == "" {
+		t.Fatalf("first cycle sent = %v, want only user 1 (user 2 is not due)", first)
 	}
 	if err := store1.Close(); err != nil {
 		t.Fatalf("close first store: %v", err)
@@ -62,20 +77,21 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	}
 	defer store2.Close()
 
-	second := &senderStub{}
-	deps2 := Deps{
+	second := senderFake{}
+	deps2 := reminder.Deps{
 		Users:    store2,
 		Dues:     dues,
 		Dedup:    store2,
 		Settings: sqlite.ReminderSettingsStore{Store: store2},
+		Writer:   Writer{},
 		Telegram: second,
-		Now:      fixedClock(now),
+		Now:      func() time.Time { return now },
 	}
-	if err := runOnce(ctx, deps2, now); err != nil {
-		t.Fatalf("post-restart runOnce: %v", err)
+	if _, _, err := deps2.RunOnce(ctx); err != nil {
+		t.Fatalf("post-restart cycle: %v", err)
 	}
-	if len(second.sent) != 0 {
-		t.Fatalf("post-restart cycle sent = %v, want none: dedup must persist across restarts", second.sent)
+	if len(second) != 0 {
+		t.Fatalf("post-restart cycle sent = %v, want none: dedup must persist across restarts", second)
 	}
 
 	marked, err := store2.ReminderSent(ctx, 1, time.Date(2026, 8, 27, 0, 0, 0, 0, time.UTC))

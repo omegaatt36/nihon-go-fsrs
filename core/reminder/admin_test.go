@@ -8,13 +8,12 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestReminderAdminRunOnceReportsHonestDedupSkip(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -37,8 +36,8 @@ func TestReminderAdminRunOnceReportsHonestDedupSkip(t *testing.T) {
 func TestReminderAdminRunOnceCountsAndRecordsLast(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 3},
-		2: {domain.ItemVocab: 2},
+		1: {"kana": 3},
+		2: {"vocab": 2},
 		3: {},
 	}}
 	sender := &senderStub{err: errors.New("telegram down")}
@@ -61,7 +60,7 @@ func TestReminderAdminRunOnceCountsAndRecordsLast(t *testing.T) {
 func TestReminderAdminScheduledCyclesAreRecorded(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}}
 	deps := testDeps([]int64{1}, counter, &senderStub{}, newDedupFake(), now)
 	admin := NewAdmin(&deps)
@@ -81,7 +80,7 @@ func TestReminderAdminScheduledCyclesAreRecorded(t *testing.T) {
 func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 2, domain.ItemVocab: 1},
+		1: {"kana": 2, "vocab": 1},
 		2: {},
 	}}
 	dedup := newDedupFake()
@@ -98,7 +97,7 @@ func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 	}
 	first := statuses[0]
 	if first.UserID != 1 || first.TotalDue != 3 ||
-		first.DueCounts[domain.ItemKana] != 2 || first.DueCounts[domain.ItemVocab] != 1 {
+		first.DueCounts["kana"] != 2 || first.DueCounts["vocab"] != 1 {
 		t.Fatalf("user 1 status = %+v, want total 3 with kana 2 vocab 1", first)
 	}
 	if !statuses[1].RemindedToday {
@@ -109,8 +108,8 @@ func TestReminderAdminUserStatusesShowDueAndDedup(t *testing.T) {
 func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
-		2: {domain.ItemVocab: 3},
+		1: {"kana": 5},
+		2: {"vocab": 3},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -133,7 +132,7 @@ func TestReminderAdminRunOnceSkipsDisabledUser(t *testing.T) {
 func TestReminderAdminSendUserDisabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	deps := testDeps([]int64{1}, counter, sender, newDedupFake(), now)
@@ -154,7 +153,7 @@ func TestReminderAdminSendUserDisabled(t *testing.T) {
 
 func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -163,6 +162,7 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -193,8 +193,8 @@ func TestReminderAdminSendUserMarksLocalDayForLoop(t *testing.T) {
 func TestReminderAdminUserStatusesReflectEnabled(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
-		2: {domain.ItemKana: 1},
+		1: {"kana": 1},
+		2: {"kana": 1},
 	}}
 	dedup := newDedupFake()
 	dedup.days[1] = userLocalDay(now, "UTC")
@@ -219,6 +219,7 @@ func TestReminderAdminListErrorPropagates(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{err: errors.New("db down")},
 		Dues:     &counterStub{},
+		Writer:   writerStub{},
 		Telegram: &senderStub{},
 		Dedup:    newDedupFake(),
 		Now:      fixedClock(time.Now()),
@@ -233,8 +234,8 @@ func TestReminderAdminListErrorPropagates(t *testing.T) {
 func TestReminderAdminSendUser(t *testing.T) {
 	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.Local)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 4},
-		2: {domain.ItemVocab: 2},
+		1: {"kana": 4},
+		2: {"vocab": 2},
 		3: {},
 	}}
 	dedup := newDedupFake()

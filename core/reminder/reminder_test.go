@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func captureLogs(t *testing.T) *bytes.Buffer {
@@ -54,8 +54,8 @@ func TestRunOnceEmitsStructuredSummary(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 3},
-		2: {domain.ItemVocab: 2},
+		1: {"kana": 3},
+		2: {"vocab": 2},
 		3: {},
 	}}
 	sender := &senderStub{err: errors.New("telegram down")}
@@ -79,10 +79,10 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 3},
-		2: {domain.ItemVocab: 2},
-		4: {domain.ItemKana: 4},
-		5: {domain.ItemKana: 5},
+		1: {"kana": 3},
+		2: {"vocab": 2},
+		4: {"kana": 4},
+		5: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -96,6 +96,7 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2, 3, 4, 5, 6}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -135,7 +136,7 @@ func TestRunOnceCanceledContextLogsAbortRecord(t *testing.T) {
 	buf := captureLogs(t)
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}}, &senderStub{}, newDedupFake(), now)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -259,6 +260,16 @@ func enabledSettings(minuteOfDay int, timezone string) learner.ReminderSettings 
 	return learner.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: true}
 }
 
+type writerStub struct{}
+
+func (writerStub) WriteReminder(_ context.Context, _ int64, due map[study.ItemKind]int, now time.Time) (Message, bool) {
+	total := 0
+	for _, n := range due {
+		total += n
+	}
+	return Message{Text: fmt.Sprintf("%d due at %s", total, now.Format(time.DateTime)), Button: "Open", Due: total}, total > 0
+}
+
 func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) Deps {
 	settings := newSettingsFake()
 	for _, id := range users {
@@ -267,6 +278,7 @@ func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *de
 	return Deps{
 		Users:    &listerStub{users: users},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -277,7 +289,7 @@ func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *de
 func TestRunOnceSendsOnlyWhenDueAndMarksAfterSend(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 3},
+		1: {"kana": 3},
 		2: {},
 	}}
 	sender := &senderStub{}
@@ -298,7 +310,7 @@ func TestRunOnceSendsOnlyWhenDueAndMarksAfterSend(t *testing.T) {
 func TestRunOnceSkipsAlreadySent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -316,7 +328,7 @@ func TestRunOnceSkipsAlreadySent(t *testing.T) {
 func TestRunOnceTreatsDedupReadErrorAsAlreadySent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -334,7 +346,7 @@ func TestRunOnceTreatsDedupReadErrorAsAlreadySent(t *testing.T) {
 func TestRunOnceZeroDueStaysSilent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 0, domain.ItemVocab: 0},
+		1: {"kana": 0, "vocab": 0},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -354,9 +366,9 @@ func TestRunOnceZeroDueStaysSilent(t *testing.T) {
 func TestRunOnceIsolatesPerUserFailures(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
-		2: {domain.ItemVocab: 2},
-		3: {domain.ItemVerb: 4},
+		1: {"kana": 1},
+		2: {"vocab": 2},
+		3: {"verb": 4},
 	}, err: nil}
 	sender := &senderStub{err: errors.New("telegram down")}
 	dedup := newDedupFake()
@@ -401,7 +413,7 @@ func (s *flakySenderStub) SendReminder(_ context.Context, userID int64, text, _ 
 
 func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &flakySenderStub{}
 	dedup := newDedupFake()
@@ -410,6 +422,7 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -441,7 +454,7 @@ func TestRunOnceFailedSendRetriesNextTick(t *testing.T) {
 func TestRunOnceCounterErrorIsolated(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}, err: errors.New("db down")}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -461,6 +474,7 @@ func TestRunOnceListErrorAbortsCycle(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{err: errors.New("db down")},
 		Dues:     &counterStub{},
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    newDedupFake(),
 		Settings: newSettingsFake(),
@@ -477,7 +491,7 @@ func TestRunOnceListErrorAbortsCycle(t *testing.T) {
 func TestRunOnceNilSettingsIsAnError(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}}, &senderStub{}, newDedupFake(), now)
 	deps.Settings = nil
 
@@ -489,8 +503,8 @@ func TestRunOnceNilSettingsIsAnError(t *testing.T) {
 func TestRunOnceMarkErrorDoesNotBlockOthers(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
-		2: {domain.ItemVocab: 2},
+		1: {"kana": 1},
+		2: {"vocab": 2},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -508,7 +522,7 @@ func TestRunOnceMarkErrorDoesNotBlockOthers(t *testing.T) {
 func TestRunOnceCanceledContextStopsBetweenUsers(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -535,7 +549,7 @@ func userLocalDay(now time.Time, timezone string) time.Time {
 func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -552,7 +566,7 @@ func TestScanOnceDefaultOffSendsNothing(t *testing.T) {
 
 func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -561,6 +575,7 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -591,7 +606,7 @@ func TestScanOnceFiresAtLocalTimeNotBefore(t *testing.T) {
 
 func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -600,6 +615,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -621,7 +637,7 @@ func TestScanOnceSendsOncePerLocalDay(t *testing.T) {
 
 func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 5},
+		1: {"kana": 5},
 	}}
 	sender := &senderStub{}
 	dedup := newDedupFake()
@@ -630,6 +646,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    dedup,
 		Settings: settings,
@@ -667,7 +684,7 @@ func TestScanOnceNegativeOffsetUsesLocalDay(t *testing.T) {
 
 func TestRunRemindersContextCancelExitsPromptly(t *testing.T) {
 	deps := testDeps([]int64{1}, &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 1},
+		1: {"kana": 1},
 	}}, &senderStub{}, newDedupFake(), time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC))
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -713,11 +730,12 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	settings := newSettingsFake()
 	settings.byUser[1] = enabledSettings(0, "Mars/Olympus")
 	settings.byUser[2] = enabledSettings(0, "UTC")
-	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {domain.ItemKana: 1}, 2: {domain.ItemKana: 1}}}
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {"kana": 1}, 2: {"kana": 1}}}
 	sender := &senderStub{}
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2}},
 		Dues:     counter,
+		Writer:   writerStub{},
 		Telegram: sender,
 		Dedup:    newDedupFake(),
 		Settings: settings,
@@ -733,26 +751,16 @@ func TestRunCycleCountsUnusableTimezoneAsErrored(t *testing.T) {
 	}
 }
 
-func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
-	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{
-		1: {domain.ItemKana: 2, domain.ItemShadow: 5},
-		2: {domain.ItemShadow: 4},
-	}}
+func TestRunOnceWritesInTheLearnersTimeZone(t *testing.T) {
+	now := time.Date(2026, 8, 30, 23, 0, 0, 0, time.UTC)
+	counter := &counterStub{counts: map[int64]map[study.ItemKind]int{1: {"kana": 2}}}
 	sender := &senderStub{}
-	deps := testDeps([]int64{1, 2}, counter, sender, newDedupFake(), now)
-
-	if err := runOnce(context.Background(), deps, now); err != nil {
-		t.Fatalf("runOnce: %v", err)
+	deps := testDeps([]int64{1}, counter, sender, newDedupFake(), now)
+	deps.Settings = &settingsFake{byUser: map[int64]learner.ReminderSettings{1: enabledSettings(8*60, "Asia/Tokyo")}}
+	if err := runOnce(t.Context(), deps, now); err != nil {
+		t.Fatal(err)
 	}
-	en := texts[domain.LocaleEN]
-	want := map[int64]string{
-		1: reminderMessage(en, 2, 5, now, study.WeekStreak{}, now),
-		2: reminderMessage(en, 0, 4, now, study.WeekStreak{}, now),
-	}
-	for id, text := range want {
-		if sender.sent[id] != text {
-			t.Errorf("user %d reminder = %q, want %q", id, sender.sent[id], text)
-		}
+	if got, want := sender.sent[1], "2 due at 2026-08-31 08:00:00"; got != want {
+		t.Errorf("reminder = %q, want %q", got, want)
 	}
 }
