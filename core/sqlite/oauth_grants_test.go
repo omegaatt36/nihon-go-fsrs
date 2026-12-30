@@ -8,7 +8,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestOAuthGrantLifecycle(t *testing.T) {
@@ -22,7 +21,7 @@ func TestOAuthGrantLifecycle(t *testing.T) {
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	client := "https://client.example/meta.json"
 	grant := oauth.Grant{
-		ID: "g1", UserID: 42, ClientID: client, ClientName: "Example", Scope: domain.ScopeProgressRead,
+		ID: "g1", UserID: 42, ClientID: client, ClientName: "Example", Scope: "progress:read",
 		Resource: "https://app.example/mcp", CreatedAt: now, ExpiresAt: now.Add(time.Hour), LastUsedAt: now,
 	}
 	if err := s.PutOAuthGrant(ctx, grant, "r1"); err != nil {
@@ -76,9 +75,9 @@ func TestDeleteAccessTokensForClient(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	personal := accesstoken.Token{ID: "p", UserID: 42, Name: "laptop", Scope: domain.ScopeProgressRead, CreatedAt: now}
-	app := accesstoken.Token{ID: "c", UserID: 42, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
-	other := accesstoken.Token{ID: "o", UserID: 7, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now}
+	personal := accesstoken.Token{ID: "p", UserID: 42, Name: "laptop", Scope: "progress:read", CreatedAt: now}
+	app := accesstoken.Token{ID: "c", UserID: 42, Name: "app", Scope: "progress:read", ClientID: "https://client.example", CreatedAt: now}
+	other := accesstoken.Token{ID: "o", UserID: 7, Name: "app", Scope: "progress:read", ClientID: "https://client.example", CreatedAt: now}
 	for hash, tok := range map[string]accesstoken.Token{"hp": personal, "hc": app, "ho": other} {
 		if err := s.PutAccessToken(ctx, tok, hash); err != nil {
 			t.Fatalf("PutAccessToken: %v", err)

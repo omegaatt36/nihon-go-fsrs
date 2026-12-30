@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 )
 
 func TestOnyomiGuessesKeepTheFirstOne(t *testing.T) {

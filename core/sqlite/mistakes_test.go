@@ -5,13 +5,12 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestMistakesCountARetriedAnswerOnceAndExpire(t *testing.T) {
 	s := openTestStore(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
-	old := learner.Mistake{Kind: domain.ItemVocab, Key: "切手\tきって", Direction: "kanji_to_reading", Expected: "きって", Picked: "きて", At: now.Add(-100 * 24 * time.Hour)}
+	old := learner.Mistake{Kind: itemVocab, Key: "切手\tきって", Direction: "kanji_to_reading", Expected: "きって", Picked: "きて", At: now.Add(-100 * 24 * time.Hour)}
 	if err := s.SaveMistake(t.Context(), 1, "old", old); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +31,7 @@ func TestMistakesCountARetriedAnswerOnceAndExpire(t *testing.T) {
 	if len(got) != 1 || got[0] != fresh {
 		t.Fatalf("mistakes = %+v, want the fresh one once and the old one pruned", got)
 	}
-	if err := s.ResetKind(t.Context(), 1, domain.ItemVocab); err != nil {
+	if err := s.ResetKind(t.Context(), 1, itemVocab); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.MistakesSince(t.Context(), 1, time.Time{}); len(got) != 0 {

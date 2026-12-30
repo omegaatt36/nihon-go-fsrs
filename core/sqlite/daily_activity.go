@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
 func (s *Store) RecordActivityDay(ctx context.Context, userID int64, day time.Time) error {

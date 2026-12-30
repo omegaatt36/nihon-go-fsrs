@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 )
 
 func (s *Store) UpsertReminderSettings(ctx context.Context, userID int64, enabled bool, minuteOfDay int, timezone string) error {

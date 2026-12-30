@@ -8,7 +8,7 @@ import (
 	"fmt"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite/sqlitedb"
 )
 
 var _ learner.MnemonicStore = (*Store)(nil)

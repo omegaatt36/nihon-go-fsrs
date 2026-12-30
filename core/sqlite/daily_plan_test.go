@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestDailyPlanAllowsFirstWordWithDefaults(t *testing.T) {
@@ -18,7 +17,7 @@ func TestDailyPlanAllowsFirstWordWithDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "first", time.Now())
+	ok, err := s.IntroduceItem(ctx, 1, itemVocab, "first", time.Now())
 	if err != nil || !ok {
 		t.Fatalf("first word: allowed=%v, error=%v", ok, err)
 	}
@@ -39,7 +38,7 @@ func TestDailyPlanDefaultTimezoneAndSavedZone(t *testing.T) {
 	}
 	defer s.Close()
 	now := time.Date(2026, 1, 1, 15, 30, 0, 0, time.UTC)
-	if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "word", now); err != nil || !ok {
+	if ok, err := s.IntroduceItem(ctx, 1, itemVocab, "word", now); err != nil || !ok {
 		t.Fatalf("introduce word: allowed=%v, err=%v", ok, err)
 	}
 	plan, err := s.DailyPlan(ctx, 1, now)
@@ -118,7 +117,7 @@ func TestDailyPlanReservations(t *testing.T) {
 	errs := make(chan error, 2)
 	for _, key := range []string{"a", "b"} {
 		wg.Go(func() {
-			ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, key, now)
+			ok, err := s.IntroduceItem(ctx, 1, itemVocab, key, now)
 			results <- ok
 			errs <- err
 		})
@@ -144,7 +143,7 @@ func TestDailyPlanReservations(t *testing.T) {
 	if err != nil || p.Introduced != 1 {
 		t.Fatalf("plan: %+v, %v", p, err)
 	}
-	ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, "c", now.Add(24*time.Hour))
+	ok, err := s.IntroduceItem(ctx, 1, itemVocab, "c", now.Add(24*time.Hour))
 	if err != nil || !ok {
 		t.Fatalf("new day: %v %v", ok, err)
 	}
@@ -167,16 +166,16 @@ func TestIntroducedToday(t *testing.T) {
 		key  string
 		at   time.Time
 	}{
-		{1, domain.ItemVocab, "yesterday", midnight.Add(-time.Minute)},
-		{1, domain.ItemVocab, "today", midnight},
-		{1, domain.ItemKana, "あ", midnight},
-		{2, domain.ItemVocab, "theirs", midnight},
+		{1, itemVocab, "yesterday", midnight.Add(-time.Minute)},
+		{1, itemVocab, "today", midnight},
+		{1, itemKana, "あ", midnight},
+		{2, itemVocab, "theirs", midnight},
 	} {
 		if ok, err := s.IntroduceItem(ctx, item.user, item.kind, item.key, item.at); err != nil || !ok {
 			t.Fatalf("introduce %s: allowed=%v, err=%v", item.key, ok, err)
 		}
 	}
-	keys, err := s.IntroducedToday(ctx, 1, domain.ItemVocab, midnight.Add(time.Hour))
+	keys, err := s.IntroducedToday(ctx, 1, itemVocab, midnight.Add(time.Hour))
 	if _, ok := keys["today"]; err != nil || !ok || len(keys) != 1 {
 		t.Errorf("IntroducedToday = %v, %v, want {today}", keys, err)
 	}
@@ -193,13 +192,13 @@ func TestGuestPurgeDailyPlan(t *testing.T) {
 	if err = s.SaveDailyPlan(ctx, -1, study.DailyPlan{NewLimit: 2, Timezone: "Asia/Taipei"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "word", now); err != nil {
+	if _, err = s.IntroduceItem(ctx, -1, itemVocab, "word", now); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.AllowMoreToday(ctx, -1, 5, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.IntroduceItem(ctx, -1, domain.ItemVocab, "second", now); err != nil {
+	if _, err = s.IntroduceItem(ctx, -1, itemVocab, "second", now); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.AllowMoreToday(ctx, -1, 5, now); err != nil {
@@ -253,7 +252,7 @@ func TestAllowMoreToday(t *testing.T) {
 			}
 			save(tt.limit)
 			for i := range tt.met {
-				if ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint("met", i), now); err != nil || !ok {
+				if ok, err := s.IntroduceItem(ctx, 1, itemVocab, fmt.Sprint("met", i), now); err != nil || !ok {
 					t.Fatalf("IntroduceItem = %v, %v, want true", ok, err)
 				}
 			}
@@ -272,7 +271,7 @@ func TestAllowMoreToday(t *testing.T) {
 			}
 			left := 0
 			for ; left < 20; left++ {
-				ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint("new", left), tt.at)
+				ok, err := s.IntroduceItem(ctx, 1, itemVocab, fmt.Sprint("new", left), tt.at)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -298,7 +297,7 @@ func TestAllowMoreTodayAgain(t *testing.T) {
 	fill := func() int {
 		t.Helper()
 		for i := range 50 {
-			ok, err := s.IntroduceItem(ctx, 1, domain.ItemVocab, fmt.Sprint(t.Name(), i), now)
+			ok, err := s.IntroduceItem(ctx, 1, itemVocab, fmt.Sprint(t.Name(), i), now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -348,22 +347,22 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 		key  string
 		want bool
 	}{
-		{domain.ItemKana, "あ", true},
-		{domain.ItemCloze, "s1", true},
-		{domain.ItemParticle, "s1", false},
-		{domain.ItemKana, "あ", true},
+		{itemKana, "あ", true},
+		{itemCloze, "s1", true},
+		{itemParticle, "s1", false},
+		{itemKana, "あ", true},
 	} {
 		if ok, err := s.IntroduceItem(ctx, 1, step.kind, step.key, now); err != nil || ok != step.want {
 			t.Fatalf("IntroduceItem(%s, %s) = %v, %v, want %v", step.kind, step.key, ok, err, step.want)
 		}
 	}
-	keys, err := s.IntroducedKeys(ctx, 1, domain.ItemKana)
+	keys, err := s.IntroducedKeys(ctx, 1, itemKana)
 	if _, ok := keys["あ"]; err != nil || !ok || len(keys) != 1 {
 		t.Fatalf("IntroducedKeys(kana) = %v, %v, want {あ}", keys, err)
 	}
 
 	for i := range 200 {
-		if err := s.Upsert(ctx, study.Progress{UserID: 2, ItemKind: domain.ItemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
+		if err := s.Upsert(ctx, study.Progress{UserID: 2, ItemKind: itemVocab, ItemKey: fmt.Sprint(i), Direction: "kanji_to_reading", DueAt: now.Add(-time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -371,7 +370,7 @@ func TestDailyPlanCapSharedAcrossKindsAndLoweredByDue(t *testing.T) {
 	if err != nil || plan.NewLimit != 5 {
 		t.Fatalf("DailyPlan = %+v, %v, want NewLimit=5", plan, err)
 	}
-	if ok, err := s.IntroduceItem(ctx, 2, domain.ItemVocab, "new", now); err != nil || !ok {
+	if ok, err := s.IntroduceItem(ctx, 2, itemVocab, "new", now); err != nil || !ok {
 		t.Fatalf("IntroduceItem with a 200-item backlog = %v, %v, want true", ok, err)
 	}
 }

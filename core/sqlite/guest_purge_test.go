@@ -9,7 +9,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
@@ -21,11 +20,11 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 	fresh := now.Add(-6 * 24 * time.Hour)
 
 	rows := []study.Progress{
-		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowA-guest-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
-		{UserID: -2, ItemKind: domain.ItemKana, ItemKey: "rowE-guest-stale-gone", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
-		{UserID: 0, ItemKind: domain.ItemKana, ItemKey: "rowB-zero-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
-		{UserID: 12345, ItemKind: domain.ItemKana, ItemKey: "rowC-telegram-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
-		{UserID: -1, ItemKind: domain.ItemKana, ItemKey: "rowD-guest-fresh", Direction: "kana_to_reading", DueAt: now, Correct: 0, Wrong: 0, LastSeen: fresh},
+		{UserID: -1, ItemKind: itemKana, ItemKey: "rowA-guest-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
+		{UserID: -2, ItemKind: itemKana, ItemKey: "rowE-guest-stale-gone", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
+		{UserID: 0, ItemKind: itemKana, ItemKey: "rowB-zero-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
+		{UserID: 12345, ItemKind: itemKana, ItemKey: "rowC-telegram-stale", Direction: "", DueAt: now, Correct: 0, Wrong: 0, LastSeen: stale},
+		{UserID: -1, ItemKind: itemKana, ItemKey: "rowD-guest-fresh", Direction: "kana_to_reading", DueAt: now, Correct: 0, Wrong: 0, LastSeen: fresh},
 	}
 	for _, p := range rows {
 		if err := s.Upsert(ctx, p); err != nil {
@@ -57,7 +56,7 @@ func TestDeleteGuestProgressBeforePurgesOnlyNegativeOldRows(t *testing.T) {
 		{"E expired guest deleted", -2, "", "rowE-guest-stale-gone", false},
 	}
 	for _, c := range cases {
-		_, ok, err := s.Get(ctx, c.userID, domain.ItemKana, c.direction, c.itemKey)
+		_, ok, err := s.Get(ctx, c.userID, itemKana, c.direction, c.itemKey)
 		if err != nil {
 			t.Fatalf("%s: Get failed: %v", c.name, err)
 		}
@@ -136,10 +135,10 @@ func TestGuestPurgeDeletesMilestonesAndReminders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.Upsert(ctx, study.Progress{UserID: departed, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -8)}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: departed, ItemKind: itemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -8)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Upsert(ctx, study.Progress{UserID: practising, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -6)}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: practising, ItemKind: itemKana, ItemKey: "あ", DueAt: now, LastSeen: now.AddDate(0, 0, -6)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.PutSession(ctx, access.Session{ID: "device", UserID: signedIn, CreatedAt: now, LastUsedAt: now, ExpiresAt: now.AddDate(0, 0, 7)}, "hash"); err != nil {

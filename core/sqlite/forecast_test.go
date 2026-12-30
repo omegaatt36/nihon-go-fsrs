@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 var forecastLoc = time.FixedZone("JST", 9*3600)
@@ -32,16 +31,16 @@ func seedForecast(t *testing.T, s *Store) {
 	d := func(dayOffset, hour int) time.Time {
 		return time.Date(2026, 8, 29+dayOffset, hour, 0, 0, 0, forecastLoc)
 	}
-	seedDue(t, s, 1, domain.ItemKana, "あ", d(-2, 12))
-	seedDue(t, s, 1, domain.ItemVocab, "eat", d(-1, 23))
-	seedDue(t, s, 1, domain.ItemVerb, "miru", d(0, 5))
-	seedDue(t, s, 1, domain.ItemParticle, "wa", d(1, 0))
-	seedDue(t, s, 1, domain.ItemCloze, "ga", d(2, 12))
-	seedDue(t, s, 1, domain.ItemKana, "い", d(3, 12))
-	seedDue(t, s, 1, domain.ItemVocab, "see", d(5, 12))
-	seedDue(t, s, 1, domain.ItemVerb, "taberu", d(7, 0))
-	seedDue(t, s, 1, domain.ItemParticle, "ni", d(8, 12))
-	seedDue(t, s, 2, domain.ItemKana, "う", d(1, 12))
+	seedDue(t, s, 1, itemKana, "あ", d(-2, 12))
+	seedDue(t, s, 1, itemVocab, "eat", d(-1, 23))
+	seedDue(t, s, 1, itemVerb, "miru", d(0, 5))
+	seedDue(t, s, 1, itemParticle, "wa", d(1, 0))
+	seedDue(t, s, 1, itemCloze, "ga", d(2, 12))
+	seedDue(t, s, 1, itemKana, "い", d(3, 12))
+	seedDue(t, s, 1, itemVocab, "see", d(5, 12))
+	seedDue(t, s, 1, itemVerb, "taberu", d(7, 0))
+	seedDue(t, s, 1, itemParticle, "ni", d(8, 12))
+	seedDue(t, s, 2, itemKana, "う", d(1, 12))
 }
 
 func TestForecastBucketsLearnerLocalDays(t *testing.T) {

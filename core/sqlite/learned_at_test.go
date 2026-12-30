@@ -7,7 +7,6 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
@@ -21,7 +20,7 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 		id := key + "/" + direction
 		prev, seen := cards[id]
 		if !seen {
-			prev = study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: key, Direction: direction}
+			prev = study.Progress{UserID: 1, ItemKind: itemVocab, ItemKey: key, Direction: direction}
 		}
 		next := prev
 		next.State, next.LastSeen, next.DueAt = state, at, at
@@ -45,13 +44,13 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO answer_history(user_id,item_kind,item_key,direction,answered_at,correct,input_mode,is_new) VALUES(1,'vocab','行く','kanji_to_reading',?,1,0,1)`, FormatTime(start)); err != nil {
 		t.Fatal(err)
 	}
-	cards["行く/kanji_to_reading"] = study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "行く", Direction: "kanji_to_reading", State: fsrs.Learning, LastSeen: start, DueAt: start}
+	cards["行く/kanji_to_reading"] = study.Progress{UserID: 1, ItemKind: itemVocab, ItemKey: "行く", Direction: "kanji_to_reading", State: fsrs.Learning, LastSeen: start, DueAt: start}
 	if err := s.Upsert(ctx, cards["行く/kanji_to_reading"]); err != nil {
 		t.Fatal(err)
 	}
 	answer("行く", "kanji_to_reading", fsrs.Review, start.Add(time.Hour))
 
-	got, err := s.LearnedAt(ctx, 1, domain.ItemVocab)
+	got, err := s.LearnedAt(ctx, 1, itemVocab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +67,7 @@ func TestLearnedAtIsWhenTheLastDirectionEnteredReview(t *testing.T) {
 		}
 	}
 
-	if other, err := s.LearnedAt(ctx, 2, domain.ItemVocab); err != nil || len(other) != 0 {
+	if other, err := s.LearnedAt(ctx, 2, itemVocab); err != nil || len(other) != 0 {
 		t.Errorf("LearnedAt for another user = %v, %v; want none", other, err)
 	}
 }

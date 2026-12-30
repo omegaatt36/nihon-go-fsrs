@@ -11,7 +11,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestLiveReviewIsJudgedAndAppliedOnce(t *testing.T) {
@@ -45,7 +44,7 @@ func TestLiveReviewIsJudgedAndAppliedOnce(t *testing.T) {
 		t.Error("another learner can read the session")
 	}
 
-	first := live.Review{Items: []live.ReviewItem{{Item: items[0], Outcome: live.Correct, Direction: string(domain.WordMeaningReading), LearnerSaid: "みず"}}}
+	first := live.Review{Items: []live.ReviewItem{{Item: items[0], Outcome: live.Correct, Direction: "meaning_to_reading", LearnerSaid: "みず"}}}
 	second := live.Review{Items: []live.ReviewItem{{Item: items[0], Outcome: live.Wrong}}}
 	if saved, err := s.SaveLiveReview(ctx, 7, id, first); err != nil || !saved {
 		t.Fatalf("first review: saved %v, err %v", saved, err)
@@ -89,7 +88,7 @@ func TestLiveReviewReadsRowsSavedByEarlierVersions(t *testing.T) {
 	want := live.Review{
 		Items: []live.ReviewItem{{
 			Item:    live.Item{Key: "水\tみず", Text: "水（みず）", Meaning: "water"},
-			Outcome: live.Correct, Direction: string(domain.WordMeaningReading), LearnerSaid: "みず", Applied: true,
+			Outcome: live.Correct, Direction: "meaning_to_reading", LearnerSaid: "みず", Applied: true,
 		}},
 		Corrections: []learner.Correction{{Said: "I walks.", Target: "I walk.", Meaning: "我走路。", Note: "verb"}},
 	}

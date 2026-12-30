@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestAnswersSinceReturnsScopedHistory(t *testing.T) {
@@ -16,7 +15,7 @@ func TestAnswersSinceReturnsScopedHistory(t *testing.T) {
 	early := time.Date(2026, 1, 10, 9, 0, 0, 0, time.UTC)
 	late := early.Add(2 * time.Hour)
 
-	first := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", LastSeen: early, DueAt: early}
+	first := study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: "あ", LastSeen: early, DueAt: early}
 	firstNext := first
 	firstNext.Correct = 1
 	if err := s.RecordAnswerOnce(ctx, first, firstNext, true, study.InputChoice, true, "", ""); err != nil {
@@ -58,7 +57,7 @@ func TestAnswerReceiptIsAtomicAndUserScoped(t *testing.T) {
 	s := openTestStore(t)
 	ctx := t.Context()
 	now := time.Now()
-	p := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", LastSeen: now, DueAt: now}
+	p := study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: "あ", Direction: "forward", LastSeen: now, DueAt: now}
 	next := p
 	next.Wrong = 1
 	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER fail_answer BEFORE INSERT ON answer_history BEGIN SELECT RAISE(ABORT, 'failure'); END`); err != nil {
@@ -70,7 +69,7 @@ func TestAnswerReceiptIsAtomicAndUserScoped(t *testing.T) {
 	if found, err := s.AnswerRecorded(ctx, 1, "attempt", "answer"); err != nil || found {
 		t.Fatalf("failed receipt survived: %v, %v", found, err)
 	}
-	if _, found, err := s.Get(ctx, 1, domain.ItemKana, "forward", "あ"); err != nil || found {
+	if _, found, err := s.Get(ctx, 1, itemKana, "forward", "あ"); err != nil || found {
 		t.Fatalf("failed progress survived: %v, %v", found, err)
 	}
 	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER fail_answer`); err != nil {
@@ -83,7 +82,7 @@ func TestAnswerReceiptIsAtomicAndUserScoped(t *testing.T) {
 	if err := s.RecordAnswerOnce(ctx, p, next, false, study.InputChoice, false, "attempt", "answer"); err != nil {
 		t.Fatal(err)
 	}
-	got, _, err := s.Get(ctx, 1, domain.ItemKana, "forward", "あ")
+	got, _, err := s.Get(ctx, 1, itemKana, "forward", "あ")
 	if err != nil || got.Wrong != 1 {
 		t.Fatalf("replay changed progress: %+v, %v", got, err)
 	}
@@ -106,7 +105,7 @@ func TestRecallBaselineIncludesExtraPractice(t *testing.T) {
 	s := openTestStore(t)
 	ctx := t.Context()
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
-	prev := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
+	prev := study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: "あ", Direction: "forward", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
 	if err := s.Upsert(ctx, prev); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +128,7 @@ func TestAnswerHistoryRecallAndIsolation(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
-	p := study.Progress{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
+	p := study.Progress{UserID: 1, ItemKind: itemKana, ItemKey: "あ", LastSeen: now.Add(-25 * time.Hour), DueAt: now}
 	next := p
 	next.LastSeen = now
 	next.Correct = 1
@@ -161,7 +160,7 @@ func TestRecallReportSplitsUnaidedRecallAndCountsRetention(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	review := func(key string, at time.Time, gap time.Duration, correct bool, mode study.InputMode) {
 		t.Helper()
-		prev := study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: key, Direction: "kanji_to_reading", LastSeen: at.Add(-gap), DueAt: at}
+		prev := study.Progress{UserID: 1, ItemKind: itemVocab, ItemKey: key, Direction: "kanji_to_reading", LastSeen: at.Add(-gap), DueAt: at}
 		if err := s.Upsert(ctx, prev); err != nil {
 			t.Fatal(err)
 		}

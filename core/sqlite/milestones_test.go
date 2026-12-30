@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestReachMilestonesKeepsTheFirstTime(t *testing.T) {
@@ -43,7 +42,7 @@ func TestMilestonesOfEarlierProgressAreKeptWithoutATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
-	if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now}); err != nil {
+	if err := s.Upsert(ctx, study.Progress{UserID: 1, ItemKind: itemVocab, ItemKey: "水\tみず", DueAt: now, LastSeen: now}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, migrations[31]); err != nil {
