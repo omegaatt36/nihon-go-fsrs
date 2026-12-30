@@ -7,6 +7,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -60,7 +61,7 @@ type Learner interface {
 
 type Assistant interface {
 	AIAvailable(ctx context.Context, userID int64, feature ai.Feature) bool
-	Tutor(r *http.Request) domain.TutorInstructions
+	Tutor(r *http.Request) language.Tutor
 	AskAI(ctx context.Context, userID int64, feature ai.Feature, prompt ai.Prompt, read func(answer string) error) error
 	RenderAIError(w http.ResponseWriter, r *http.Request, feature ai.Feature, err error)
 }

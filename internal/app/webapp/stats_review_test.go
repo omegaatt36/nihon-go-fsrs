@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -29,7 +30,7 @@ func newTestHandlerWithStore(t *testing.T) (*Handler, *sqlite.Store) {
 	return newTestHandlerTeaching(t, nil)
 }
 
-func newTestHandlerTeaching(t *testing.T, language *domain.StudyLanguage, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
+func newTestHandlerTeaching(t *testing.T, language *language.Language, drills ...study.ItemKind) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(context.Background(), ":memory:")
 	if err != nil {

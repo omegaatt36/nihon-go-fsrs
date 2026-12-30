@@ -8,6 +8,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -108,7 +109,7 @@ func (d languageHost) AIAvailable(ctx context.Context, userID int64, feature ai.
 	return d.h.aiAvailable(ctx, userID, feature)
 }
 
-func (d languageHost) Tutor(r *http.Request) domain.TutorInstructions { return d.h.tutor(r) }
+func (d languageHost) Tutor(r *http.Request) language.Tutor { return d.h.tutor(r) }
 
 func (d languageHost) AskAI(ctx context.Context, userID int64, feature ai.Feature, prompt ai.Prompt, read func(answer string) error) error {
 	return d.h.askAI(ctx, userID, feature, prompt, read)

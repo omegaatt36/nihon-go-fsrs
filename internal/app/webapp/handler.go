@@ -13,6 +13,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
@@ -62,7 +63,7 @@ type Handler struct {
 	mcp                  http.Handler
 	oauth                *oauthServer
 	catalog              *domain.Catalog
-	language             domain.StudyLanguage
+	language             language.Language
 	appName              string
 	drills               map[study.ItemKind]webpart.Drill
 	drillKinds           []study.ItemKind
@@ -123,7 +124,7 @@ type Params struct {
 	LessonChecks         learner.LessonCheckStore
 	Mistakes             learner.MistakeStore
 	Milestones           learner.MilestoneStore
-	Language             *domain.StudyLanguage
+	Language             *language.Language
 	LanguageParts        func(webpart.Host) webpart.Parts
 	Drills               []study.ItemKind
 	ChoiceDrills         []drill.ChoiceDrill
