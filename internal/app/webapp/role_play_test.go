@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -56,10 +57,10 @@ func postRolePlay(h *Handler, req rolePlayRequest) *httptest.ResponseRecorder {
 	return rec
 }
 
-func rolePlayLines(n int) []domain.RolePlayLine {
-	lines := []domain.RolePlayLine{{Role: domain.RolePlayPartner, Text: "いらっしゃいませ。"}}
+func rolePlayLines(n int) []roleplay.Line {
+	lines := []roleplay.Line{{Role: roleplay.Partner, Text: "いらっしゃいませ。"}}
 	for range n {
-		lines = append(lines, domain.RolePlayLine{Role: domain.RolePlayLearner, Text: "コーヒーがください。"}, domain.RolePlayLine{Role: domain.RolePlayPartner, Text: "はい。"})
+		lines = append(lines, roleplay.Line{Role: roleplay.Learner, Text: "コーヒーがください。"}, roleplay.Line{Role: roleplay.Partner, Text: "はい。"})
 	}
 	return lines
 }
@@ -77,7 +78,7 @@ func TestRolePlayTurnReturnsThePartnersLine(t *testing.T) {
 	if len(got.Hints) != maxRolePlayHints || got.Hints[1].Text != "おちゃをください。" {
 		t.Errorf("hints = %+v, want the first %d non-empty ones", got.Hints, maxRolePlayHints)
 	}
-	if got.TurnsLeft != domain.RolePlayMaxLearnerTurns-1 || got.Ended {
+	if got.TurnsLeft != roleplay.MaxLearnerTurns-1 || got.Ended {
 		t.Errorf("turns left %d, ended %v", got.TurnsLeft, got.Ended)
 	}
 	if gemini.gotKey != "secret-key" || strings.Contains(rec.Body.String(), "secret-key") {
@@ -108,7 +109,7 @@ func TestRolePlayOpeningHasNoFeedback(t *testing.T) {
 
 func TestRolePlayLastTurnEndsTheScene(t *testing.T) {
 	h, gemini, _ := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
-	rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(domain.RolePlayMaxLearnerTurns - 1), Message: "ありがとう。"})
+	rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(roleplay.MaxLearnerTurns - 1), Message: "ありがとう。"})
 	got := decodeEnvelope[rolePlayTurnView](t, rec).Data
 	if rec.Code != http.StatusOK || !got.Ended || got.TurnsLeft != 0 || len(got.Hints) != 0 {
 		t.Errorf("status %d, view %+v, want an ended scene without hints", rec.Code, got)
@@ -126,8 +127,8 @@ func TestRolePlayRejectsBadScenes(t *testing.T) {
 		{"unknown scenario", rolePlayRequest{Scenario: "space"}},
 		{"history without a message", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(1)}},
 		{"message without history", rolePlayRequest{Scenario: "cafe", Message: "こんにちは"}},
-		{"too many turns", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(domain.RolePlayMaxLearnerTurns), Message: "はい"}},
-		{"long message", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(0), Message: strings.Repeat("あ", domain.RolePlayMaxLineRunes+1)}},
+		{"too many turns", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(roleplay.MaxLearnerTurns), Message: "はい"}},
+		{"long message", rolePlayRequest{Scenario: "cafe", Lines: rolePlayLines(0), Message: strings.Repeat("あ", roleplay.MaxLineRunes+1)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -180,7 +181,7 @@ func TestRolePlayPageListsScenes(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play", nil))
 	got := decodeEnvelope[rolePlayPageView](t, rec).Data
-	if rec.Code != http.StatusOK || len(got.Scenarios) != len(domain.RolePlayScenarios()) || got.MaxTurns != domain.RolePlayMaxLearnerTurns {
+	if rec.Code != http.StatusOK || len(got.Scenarios) != len(roleplay.Scenarios()) || got.MaxTurns != roleplay.MaxLearnerTurns {
 		t.Errorf("status %d, view %+v", rec.Code, got)
 	}
 
@@ -207,7 +208,7 @@ func TestRolePlayFurigana(t *testing.T) {
 }
 
 func TestRolePlayPromptCarriesTheLessonVocabulary(t *testing.T) {
-	scene, _ := domain.FindRolePlayScenario("cafe")
+	scene, _ := roleplay.FindScenario("cafe")
 	vocabulary := &rolePlayVocabulary{LessonWords: []string{"学生(がくせい)"}, LessonExamples: []string{"私は学生です。"}, KnownWords: []string{"私(わたし)"}}
 	tests := []struct {
 		name       string
@@ -300,11 +301,11 @@ func TestRolePlayLessonDialogueScene(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=lesson_dialogue", nil))
 	page := decodeEnvelope[rolePlayPageView](t, rec).Data
-	if page.Start != domain.LessonDialogueScene || len(page.Courses) != 1 || !page.Courses[0].Dialogue {
+	if page.Start != roleplay.DialogueScene || len(page.Courses) != 1 || !page.Courses[0].Dialogue {
 		t.Errorf("page = %+v, want the dialogue scene to start and the course to offer it", page)
 	}
 
-	if rec := postRolePlay(h, rolePlayRequest{Scenario: domain.LessonDialogueScene, Course: id}); rec.Code != http.StatusOK {
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: roleplay.DialogueScene, Course: id}); rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 	config := gemini.gotBody["generationConfig"].(map[string]any)
@@ -333,7 +334,7 @@ func TestRolePlayLessonDialogueNeedsADialogue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, gemini, usage := newRolePlayTestHandler(t, http.StatusOK, rolePlayModelReply, 120)
-			req := rolePlayRequest{Scenario: domain.LessonDialogueScene}
+			req := rolePlayRequest{Scenario: roleplay.DialogueScene}
 			if tt.course {
 				req.Course = withDialogueCourse(t, h, tt.dialogue)
 			}
@@ -362,11 +363,11 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.handleRolePlayPage(rec, authenticatedTestRequest(http.MethodGet, "/ui/api/role-play?scene=weak_words", nil))
 	page := decodeEnvelope[rolePlayPageView](t, rec).Data
-	if want := []rolePlayTarget{{Key: "水\tみず", Text: "水（みず）"}}; !reflect.DeepEqual(page.WeakWords, want) || page.Start != domain.WeakWordsScene {
+	if want := []rolePlayTarget{{Key: "水\tみず", Text: "水（みず）"}}; !reflect.DeepEqual(page.WeakWords, want) || page.Start != roleplay.WeakWordsScene {
 		t.Fatalf("weak words %+v, start %q, want %+v starting the scene", page.WeakWords, page.Start, want)
 	}
 
-	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: domain.WeakWordsScene, Targets: []string{"水\tみず", "本\tほん"}, Lines: rolePlayLines(0), Message: "お水をください。"})).Data
+	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: roleplay.WeakWordsScene, Targets: []string{"水\tみず", "本\tほん"}, Lines: rolePlayLines(0), Message: "お水をください。"})).Data
 	if !reflect.DeepEqual(got.UsedTargets, []string{"水\tみず"}) {
 		t.Errorf("used targets = %q, want only 水", got.UsedTargets)
 	}
@@ -378,7 +379,7 @@ func TestRolePlayWeakWordsScene(t *testing.T) {
 	}
 
 	for name, targets := range map[string][]string{"no targets": nil, "an unknown word": {"猫\tねこ"}, "too many": {"水\tみず", "水\tみず", "水\tみず", "水\tみず", "水\tみず", "水\tみず"}} {
-		if rec := postRolePlay(h, rolePlayRequest{Scenario: domain.WeakWordsScene, Targets: targets}); rec.Code != http.StatusBadRequest {
+		if rec := postRolePlay(h, rolePlayRequest{Scenario: roleplay.WeakWordsScene, Targets: targets}); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", name, rec.Code)
 		}
 	}

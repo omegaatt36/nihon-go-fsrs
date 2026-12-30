@@ -1,6 +1,10 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
+)
 
 var japaneseTutor = map[string]TutorInstructions{
 	"en": {
@@ -8,7 +12,7 @@ var japaneseTutor = map[string]TutorInstructions{
 		Mnemonic:     japaneseMnemonicEN,
 		ReadingTutor: japaneseReadingTutorEN,
 		LiveCoach:    japaneseLiveCoachEN,
-		LiveMission:  func(s RolePlayScenario) string { return japaneseLiveMission(s, "English") },
+		LiveMission:  func(s roleplay.Scenario) string { return japaneseLiveMission(s, "English") },
 		LiveReview:   japaneseLiveReview + " Write meaning and note in clear, natural English.",
 		RolePlay:     japaneseRolePlay + " Write translation, corrected_translation, feedback and each hint's meaning in clear, natural English.",
 		Story:        japaneseStory + " Write every meaning in clear, natural English.",
@@ -18,7 +22,7 @@ var japaneseTutor = map[string]TutorInstructions{
 		Mnemonic:     japaneseMnemonicZH,
 		ReadingTutor: japaneseReadingTutorZH,
 		LiveCoach:    japaneseLiveCoachZH,
-		LiveMission:  func(s RolePlayScenario) string { return japaneseLiveMission(s, "Traditional Chinese (Taiwan)") },
+		LiveMission:  func(s roleplay.Scenario) string { return japaneseLiveMission(s, "Traditional Chinese (Taiwan)") },
 		LiveReview:   japaneseLiveReview + " Write meaning and note in Traditional Chinese as used in Taiwan.",
 		RolePlay:     japaneseRolePlay + " Write translation, corrected_translation, feedback and each hint's meaning in Traditional Chinese as used in Taiwan.",
 		Story:        japaneseStory + " Write every meaning in Traditional Chinese as used in Taiwan.",
@@ -109,7 +113,7 @@ const japaneseLiveCoachEN = `You are my Japanese speaking coach. I am a beginner
 
 `
 
-func japaneseLiveMission(s RolePlayScenario, feedback string) string {
+func japaneseLiveMission(s roleplay.Scenario, feedback string) string {
 	return fmt.Sprintf(`Run a short N5 spoken Japanese role-play. You are %s. Setting: %s.
 The learner's goal is to %s. After their greeting, stay in character. Use one short Japanese question at a time and wait. Never supply the learner's lines. Ask for repetition if unclear.
 Choose up to five relevant words from the study data below, preferring weak words. Elicit them naturally without revealing answers. Skip unrelated words and continue even with no data.

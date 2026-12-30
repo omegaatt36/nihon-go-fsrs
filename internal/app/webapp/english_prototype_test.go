@@ -13,6 +13,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -36,7 +37,7 @@ var englishTutorZH = domain.TutorInstructions{
 	Mnemonic:     "你是英文老師，用正體中文幫學習者記住一個英文單字。",
 	ReadingTutor: "你是英文閱讀老師，用正體中文回答關於選句的問題。",
 	LiveCoach:    "You are my English speaking coach. Explain in Traditional Chinese (Taiwan).\n",
-	LiveMission: func(s domain.RolePlayScenario) string {
+	LiveMission: func(s roleplay.Scenario) string {
 		return "Run a short spoken English role-play. You are " + s.Partner + ".\n"
 	},
 	LiveReview: "You check a recorded English speaking practice. Write meaning and note in Traditional Chinese as used in Taiwan.",

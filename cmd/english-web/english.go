@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -45,7 +46,7 @@ var englishTutorZH = domain.TutorInstructions{
 - 每次回應最多兩三句，結尾只留一個問題。不要朗讀清單，不要提到你拿到了學習紀錄。
 
 `,
-	LiveMission: func(s domain.RolePlayScenario) string {
+	LiveMission: func(s roleplay.Scenario) string {
 		return "Run a short spoken English role-play for a beginner. You are " + s.Partner + ". Setting: " + s.Setting + ".\n" +
 			"The learner's goal is to " + s.Goal + ". Stay in character, ask one short question at a time and wait. Never supply the learner's lines.\n" +
 			"Only when asked for help, give a small hint in Traditional Chinese (Taiwan). When the goal is met, give a brief summary in Traditional Chinese (Taiwan) with one natural English example and say goodbye.\n" +
