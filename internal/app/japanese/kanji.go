@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -127,10 +128,10 @@ func (d kanjiDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	poolSet := set
 	if focus := r.URL.Query().Get("focus"); focus != "" {
 		set, poolSet = domain.SetAllWords, domain.SetAllWords
-		pick = practice.Focus[domain.Kanji](focus)
+		pick = drill.Focus[domain.Kanji](focus)
 	} else if scope, ok := d.TextbookScope(r.Context(), userID); ok && len(scope.Kanji) > 0 {
 		poolSet = domain.SetAllWords
-		pick = practice.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
+		pick = drill.ScopedPick(func(k domain.Kanji) bool { return scope.Kanji[k.Char] }, pick)
 	}
 	q, ok, err := d.Quiz.Generate(direction, poolSet, pick)
 	if err != nil {
@@ -254,7 +255,7 @@ func (d kanjiDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due pra
 	if !d.Enabled(w, r) {
 		return
 	}
-	kq, ok, err := d.Quiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, practice.Focus[domain.Kanji](due.ItemKey))
+	kq, ok, err := d.Quiz.Generate(domain.KanjiDirection(due.Direction), domain.SetAllWords, drill.Focus[domain.Kanji](due.ItemKey))
 	if err != nil || !ok {
 		slog.ErrorContext(r.Context(), "failed to build due quiz (kanji)", "item_key", due.ItemKey, "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")

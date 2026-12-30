@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -18,7 +19,7 @@ var missionTopics = map[string]MissionTopic{
 func TestPersonalMissions(t *testing.T) {
 	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "水", Kana: "みず"}, {Kanji: "弁当", Kana: "べんとう"}}
 	repo := &testutil.StubProgressRepository{Marks: map[string]string{words[0].ItemKey(): domain.MarkWeak, words[1].ItemKey(): domain.MarkKnown}, DueRows: []study.Progress{{ItemKey: words[2].ItemKey()}}}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil, missionTopics)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), words, nil, missionTopics)
 	plans := d.Missions(t.Context(), 1, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	top := plans[0]
 	if top.ID != "convenience_store" || top.Pattern != missionTopics[top.ID].Pattern || len(top.Targets) != 2 || !top.Targets[0].Weak || !top.Targets[1].Due {
@@ -49,7 +50,7 @@ func TestColdMissionRotation(t *testing.T) {
 func TestMissionsPreferTextbookWords(t *testing.T) {
 	words := []domain.Word{{Kanji: "袋", Kana: "ふくろ"}, {Kanji: "駅", Kana: "えき"}, {Kanji: "右", Kana: "みぎ"}}
 	repo := &testutil.StubProgressRepository{Marks: map[string]string{words[0].ItemKey(): domain.MarkWeak}}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil, missionTopics)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), words, nil, missionTopics)
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if plans := d.Missions(t.Context(), 1, day); plans[0].ID != "convenience_store" {
 		t.Fatalf("without a book, top = %s, want the weak word's scene", plans[0].ID)
@@ -72,7 +73,7 @@ func TestWeakWordsTakesWeakAndMissedWordsOfAnyTopic(t *testing.T) {
 		},
 		DueRows: []study.Progress{{ItemKey: words[2].ItemKey()}},
 	}
-	d := NewDigester(NewScheduler(repo, CoursePolicy()), words, nil, missionTopics)
+	d := NewDigester(NewScheduler(repo, drill.CoursePolicy()), words, nil, missionTopics)
 	day := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	got := d.WeakWords(t.Context(), 1, day, map[string]bool{words[4].ItemKey(): true}, 5)

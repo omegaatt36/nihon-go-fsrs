@@ -3,8 +3,8 @@ package jpquiz
 import (
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type AdjectiveQuestion struct {
@@ -38,16 +38,16 @@ func NewAdjectiveQuiz(words []domain.Word) *AdjectiveQuiz {
 	return q
 }
 
-func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...practice.PickFunc[domain.Word]) AdjectiveQuestion {
+func (q *AdjectiveQuiz) Generate(form domain.AdjForm, set domain.WordSet, pick ...drill.PickFunc[domain.Word]) AdjectiveQuestion {
 	question, _, _ := q.generate(form, set, false, pick...)
 	return question
 }
 
-func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick practice.PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
+func (q *AdjectiveQuiz) GeneratePlanned(form domain.AdjForm, set domain.WordSet, pick drill.PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
 	return q.generate(form, set, true, pick)
 }
 
-func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...practice.PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
+func (q *AdjectiveQuiz) generate(form domain.AdjForm, set domain.WordSet, requirePick bool, pick ...drill.PickFunc[domain.Word]) (AdjectiveQuestion, bool, error) {
 	form = form.Default()
 	if !set.Valid() {
 		set = domain.SetAllWords
@@ -123,11 +123,11 @@ func adjectiveOptions(kana string, class domain.AdjClass, form domain.AdjForm, a
 		return out
 	}
 	wrong := pickFrom(traps, 1, nil)
-	practice.ShuffleOptions(rest)
+	drill.ShuffleOptions(rest)
 	wrong = pickFrom(rest, 3, wrong)
 	wrong = pickFrom(traps, 3, wrong)
 	options := append([]string{answer}, wrong...)
-	practice.ShuffleOptions(options)
+	drill.ShuffleOptions(options)
 	return options
 }
 

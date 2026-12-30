@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
@@ -511,7 +511,7 @@ func TestWordQuizNoOkuriganaLeak(t *testing.T) {
 			var stemOnly int
 			pool := filterHasKanji(filterWords(words, set))
 			for _, w := range pool {
-				got := q.Generate(domain.WordKanjiReading, set, practice.Focus[domain.Word](w.ItemKey()))
+				got := q.Generate(domain.WordKanjiReading, set, drill.Focus[domain.Word](w.ItemKey()))
 				if got.Word.ItemKey() != w.ItemKey() {
 					t.Fatalf("%s: focus picker drew %+v instead", w.Kanji, got.Word)
 				}
@@ -649,7 +649,7 @@ func TestWordQuizHomophoneNeverDuplicates(t *testing.T) {
 	}
 	q := NewWordQuiz(pool)
 	for i := range 500 {
-		got := q.Generate(domain.WordKanjiReading, domain.SetAllWords, practice.Focus[domain.Word](pool[0].ItemKey()))
+		got := q.Generate(domain.WordKanjiReading, domain.SetAllWords, drill.Focus[domain.Word](pool[0].ItemKey()))
 		seen := map[string]bool{}
 		for _, o := range got.Options {
 			if seen[o] {
@@ -680,7 +680,7 @@ func TestWordQuizInEnglish(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			q := quiz.InEnglish(tt.english).Generate(domain.WordReadingMeaning, domain.SetN5, practice.Focus[domain.Word](tt.key))
+			q := quiz.InEnglish(tt.english).Generate(domain.WordReadingMeaning, domain.SetN5, drill.Focus[domain.Word](tt.key))
 			if q.Answer != tt.want || !slices.Contains(q.Options, tt.want) {
 				t.Fatalf("answer %q options %v, want %q among them", q.Answer, q.Options, tt.want)
 			}
@@ -691,7 +691,7 @@ func TestWordQuizInEnglish(t *testing.T) {
 					}
 				}
 			}
-			prompt := quiz.InEnglish(tt.english).Generate(domain.WordMeaningReading, domain.SetN5, practice.Focus[domain.Word](tt.key))
+			prompt := quiz.InEnglish(tt.english).Generate(domain.WordMeaningReading, domain.SetN5, drill.Focus[domain.Word](tt.key))
 			if prompt.Prompt != tt.want {
 				t.Errorf("meaning prompt = %q, want %q", prompt.Prompt, tt.want)
 			}
@@ -723,7 +723,7 @@ func TestWordQuizGenerateByShapeAsksEachWordItsOwnWay(t *testing.T) {
 		{Kanji: "ここ", Kana: "ここ", Romaji: "koko", Simple: "here", Level: domain.LevelN5},
 	})
 	q := NewWordQuiz(pool)
-	first := func(domain.WordDirection) practice.PickFunc[domain.Word] {
+	first := func(domain.WordDirection) drill.PickFunc[domain.Word] {
 		return func([]domain.Word) (int, error) { return 0, nil }
 	}
 	shapes := map[domain.WordDirection]bool{}
@@ -754,7 +754,7 @@ func TestWordQuizGenerateByShapeAsksEachWordItsOwnWay(t *testing.T) {
 func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 	q := NewWordQuiz(slices.Concat(wordPool[:4], []domain.Word{{Kanji: "あれ", Kana: "あれ", Romaji: "are", Simple: "that", Level: domain.LevelN5}}))
 	var asked []domain.WordDirection
-	onlyKana := func(d domain.WordDirection) practice.PickFunc[domain.Word] {
+	onlyKana := func(d domain.WordDirection) drill.PickFunc[domain.Word] {
 		asked = append(asked, d)
 		return func([]domain.Word) (int, error) {
 			if d == domain.WordKanjiReading {
@@ -772,7 +772,7 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 	if !slices.Contains(asked, domain.WordKanjiReading) {
 		t.Error("the kanji shape was never tried")
 	}
-	none := func(domain.WordDirection) practice.PickFunc[domain.Word] {
+	none := func(domain.WordDirection) drill.PickFunc[domain.Word] {
 		return func([]domain.Word) (int, error) { return -1, nil }
 	}
 	if _, ok, err := q.GenerateByShape(domain.WordByShape, domain.SetN5, nil, nil, none); ok || err != nil {
@@ -783,7 +783,7 @@ func TestWordQuizGenerateByShapeTriesTheOtherShape(t *testing.T) {
 func TestWordQuizGenerateByShapeAsksFalseFriendsTheirMeaning(t *testing.T) {
 	friend := domain.Word{Kanji: "手紙", Kana: "てがみ", Romaji: "tegami", Simple: "letter", Level: domain.LevelN5, FalseFriend: "not toilet paper"}
 	q := NewWordQuiz(slices.Concat(wordPool[:4], []domain.Word{friend}))
-	pickFriend := func(domain.WordDirection) practice.PickFunc[domain.Word] {
+	pickFriend := func(domain.WordDirection) drill.PickFunc[domain.Word] {
 		return func(pool []domain.Word) (int, error) {
 			return slices.IndexFunc(pool, func(w domain.Word) bool { return w.Kanji == "手紙" }), nil
 		}
@@ -821,14 +821,14 @@ func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
 	}
 	q := NewWordQuiz(words)
 	for range 50 {
-		question, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, practice.Focus[domain.Word]("橋\tはし"))
+		question, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, drill.Focus[domain.Word]("橋\tはし"))
 		if err != nil || !ok {
 			t.Fatal("GeneratePlanned: no question for 橋")
 		}
 		if question.Prompt != "" || question.Answer != "橋" || question.Word.Kanji != "橋" {
 			t.Fatalf("question = prompt %q answer %q, want the clip as prompt and 橋 as answer", question.Prompt, question.Answer)
 		}
-		if len(question.Options) != practice.OptionCount || !slices.Contains(question.Options, "橋") {
+		if len(question.Options) != drill.OptionCount || !slices.Contains(question.Options, "橋") {
 			t.Fatalf("options = %v, want four with 橋", question.Options)
 		}
 		for _, option := range question.Options {
@@ -840,7 +840,7 @@ func TestWordQuizListeningToWordAsksTheSpellingWithoutHomophones(t *testing.T) {
 			}
 		}
 	}
-	if _, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, practice.Focus[domain.Word]("空\tそら")); ok || err != nil {
+	if _, ok, err := q.GeneratePlanned(domain.WordListeningWord, domain.SetN5, nil, drill.Focus[domain.Word]("空\tそら")); ok || err != nil {
 		t.Error("GeneratePlanned asked 空, which has no clip")
 	}
 }

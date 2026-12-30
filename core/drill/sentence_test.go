@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"errors"
@@ -7,9 +7,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func testCourseSentences() []course.Sentence {
@@ -83,7 +80,7 @@ func TestBigramSimilarity(t *testing.T) {
 }
 
 func TestGenerateSentenceOffersTheLearnersMistake(t *testing.T) {
-	correction := domain.Correction{Said: "私が学生です。", Target: "私は学生です。", Meaning: "我是學生喔。"}.Sentence()
+	correction := course.Sentence{Target: "私は学生です。", Meaning: "我是學生喔。", Wrong: "私が学生です。"}
 	tests := []struct {
 		name   string
 		answer course.Sentence
@@ -111,7 +108,7 @@ func TestGenerateListeningOptions(t *testing.T) {
 	book := append(testCourseSentences(), course.Sentence{Target: "私が学生です。", Meaning: "我不是學生", Course: 1, Lesson: 1})
 	answer := book[0]
 	for range 100 {
-		q, ok := GenerateListening(answer, book)
+		q, ok := GenerateSentenceListening(answer, book)
 		if !ok {
 			t.Fatal("no question")
 		}
@@ -137,42 +134,35 @@ func TestGenerateListeningOptions(t *testing.T) {
 
 func TestGenerateListeningLeavesOutTheLearnersMistake(t *testing.T) {
 	correction := course.Sentence{Target: "コーヒーをください。", Meaning: "請給我咖啡。", Wrong: "コーヒーがください。"}
-	q, ok := GenerateListening(correction, testCourseSentences())
+	q, ok := GenerateSentenceListening(correction, testCourseSentences())
 	if !ok || slices.Contains(q.Options, correction.Wrong) {
 		t.Errorf("options %v ok=%v, want translations only", q.Options, ok)
 	}
-	if _, ok := GenerateListening(correction, testCourseSentences()[:2]); ok {
+	if _, ok := GenerateSentenceListening(correction, testCourseSentences()[:2]); ok {
 		t.Error("a question from two other sentences, want none")
 	}
 }
 
-func TestListeningPickerKeepsToLearnedSentences(t *testing.T) {
+func TestSentenceListeningPickerKeepsToLearnedSentences(t *testing.T) {
 	pool := testCourseSentences()
 	readErr := errors.New("database closed")
 	key := pool[3].ItemKey()
 	tests := []struct {
 		name    string
-		repo    *testutil.StubProgressRepository
+		stub    *stubProgress
 		want    int
 		wantErr error
 	}{
-		{"nothing learned yet", &testutil.StubProgressRepository{}, -1, nil},
-		{"one learned sentence", &testutil.StubProgressRepository{
-			LearnedIn:  map[string]struct{}{key: {}},
-			Introduced: map[string]struct{}{key: {}},
-			Plan:       study.DailyPlan{Timezone: "UTC"},
-		}, 3, nil},
-		{"failed read", &testutil.StubProgressRepository{LearnedInErr: readErr}, -1, readErr},
+		{"nothing learned yet", &stubProgress{}, -1, nil},
+		{"one learned sentence", &stubProgress{learned: map[string]struct{}{key: {}}}, 3, nil},
+		{"failed read", &stubProgress{learnedErr: readErr}, -1, readErr},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := NewScheduler(tt.repo, CoursePolicy()).ListeningPicker(t.Context(), 1, time.Now())(pool)
+			got, err := SentenceListeningPicker(t.Context(), tt.stub, 1, time.Now())(pool)
 			if got != tt.want || !errors.Is(err, tt.wantErr) {
 				t.Errorf("picked %d, %v; want %d, %v", got, err, tt.want, tt.wantErr)
 			}
 		})
-	}
-	if got, err := (*Scheduler)(nil).ListeningPicker(t.Context(), 1, time.Now())(pool); got != -1 || err != nil {
-		t.Errorf("without a database picked %d, %v; want nothing to play", got, err)
 	}
 }

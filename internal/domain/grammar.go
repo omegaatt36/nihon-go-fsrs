@@ -6,4 +6,6 @@ import (
 
 const ItemGrammar study.ItemKind = "grammar"
 
+const DailyGrammar = 1
+
 const GrammarFill = "fill"

@@ -14,6 +14,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -469,7 +470,7 @@ func TestPlannedQuestionsReturnPickErrors(t *testing.T) {
 	s := practice.NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, Policy())
 	ctx, now := t.Context(), time.Now()
 	words := NewWordQuiz(testutil.Words())
-	byShape := func(d domain.WordDirection) practice.PickFunc[domain.Word] { return WordPicker(ctx, s, 1, d, now) }
+	byShape := func(d domain.WordDirection) drill.PickFunc[domain.Word] { return WordPicker(ctx, s, 1, d, now) }
 	tests := []struct {
 		name     string
 		generate func() (bool, error)

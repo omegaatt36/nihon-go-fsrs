@@ -3,6 +3,7 @@ package hosting
 import (
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
@@ -29,7 +30,7 @@ func TestReminders(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			params := webapp.Params{Scheduler: practice.NewScheduler(store, practice.CoursePolicy()), Access: accounts, AdminUserID: tt.admin}
+			params := webapp.Params{Scheduler: practice.NewScheduler(store, drill.CoursePolicy()), Access: accounts, AdminUserID: tt.admin}
 			c := Config{ReminderEnabled: tt.enabled}
 			deps, err := c.Reminders(t.Context(), store, &params, "zh-TW")
 			if err != nil {

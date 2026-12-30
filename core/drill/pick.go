@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"context"
@@ -9,17 +9,34 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// PickFunc chooses what to ask from a pool. It returns the item's index, or -1 when
+// nothing in the pool should be asked now.
 type PickFunc[T any] func(pool []T) (int, error)
 
-type keyed interface{ ItemKey() string }
+// Item has the key its progress is stored under, which must never change.
+type Item interface{ ItemKey() string }
 
-func Focus[T keyed](key string) PickFunc[T] {
+// Scheduler chooses the next key to ask. study.Scheduler is one.
+type Scheduler interface {
+	NextKey(ctx context.Context, userID int64, kind study.ItemKind, direction string, allKeys []string, now time.Time) (string, error)
+}
+
+// Progress also knows which items the learner has learned in one direction, for a
+// direction that waits until another is learned.
+type Progress interface {
+	Scheduler
+	LearnedKeysIn(ctx context.Context, userID int64, kind study.ItemKind, direction string) (map[string]struct{}, error)
+}
+
+// Focus picks the item with one key, such as a card from the review queue.
+func Focus[T Item](key string) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		return slices.IndexFunc(pool, func(item T) bool { return item.ItemKey() == key }), nil
 	}
 }
 
-func PoolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
+// PoolPicker lets the scheduler choose from the pool.
+func PoolPicker[T Item](ctx context.Context, s Scheduler, userID int64, kind study.ItemKind, direction string, now time.Time) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		keys := make([]string, len(pool))
 		for i, item := range pool {
@@ -33,7 +50,9 @@ func PoolPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind s
 	}
 }
 
-func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kind study.ItemKind, learnedIn, direction string, now time.Time) PickFunc[T] {
+// LearnedPicker is a PoolPicker over the items already learned in the direction
+// learnedIn.
+func LearnedPicker[T Item](ctx context.Context, s Progress, userID int64, kind study.ItemKind, learnedIn, direction string, now time.Time) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		learned, err := s.LearnedKeysIn(ctx, userID, kind, learnedIn)
 		if err != nil {
@@ -47,6 +66,7 @@ func learnedPicker[T keyed](ctx context.Context, s *Scheduler, userID int64, kin
 	}
 }
 
+// ScopedPick keeps to the items that pass keep, or to the whole pool when none does.
 func ScopedPick[T any](keep func(T) bool, pick PickFunc[T]) PickFunc[T] {
 	return func(pool []T) (int, error) {
 		if !slices.ContainsFunc(pool, keep) {

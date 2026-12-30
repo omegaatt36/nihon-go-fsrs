@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 func testClozeSentences() []domain.ClozeSentence {
@@ -49,8 +49,8 @@ func TestClozeQuizGenerateBasics(t *testing.T) {
 		if want := question.Sentence.Prefix + "◯" + question.Sentence.Suffix; question.Prompt != want {
 			t.Fatalf("prompt %q does not blank the sentence (want %q)", question.Prompt, want)
 		}
-		if len(question.Options) != practice.OptionCount {
-			t.Fatalf("got %d options, want %d", len(question.Options), practice.OptionCount)
+		if len(question.Options) != drill.OptionCount {
+			t.Fatalf("got %d options, want %d", len(question.Options), drill.OptionCount)
 		}
 		if len(question.Accepted) == 0 || question.Accepted[0] != question.Answer {
 			t.Fatalf("accepted %v does not lead with answer %q", question.Accepted, question.Answer)
@@ -88,7 +88,7 @@ func TestClozeQuizPromptNeverContainsAnswer(t *testing.T) {
 func TestClozeQuizSetFilterWidening(t *testing.T) {
 	q := NewClozeQuiz(testClozeSentences(), testClozeWords())
 	question := q.Generate(domain.SetN1)
-	if len(question.Options) != practice.OptionCount {
+	if len(question.Options) != drill.OptionCount {
 		t.Fatalf("widened generate returned %d options", len(question.Options))
 	}
 }
@@ -97,12 +97,12 @@ func TestClozeQuizFocusPicker(t *testing.T) {
 	q := NewClozeQuiz(testClozeSentences(), testClozeWords())
 	want := testClozeSentences()[6].ItemKey()
 	for range 50 {
-		question := q.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](want))
+		question := q.Generate(domain.SetAllWords, drill.Focus[domain.ClozeSentence](want))
 		if question.Sentence.ItemKey() != want {
 			t.Fatalf("focus pick ignored: got key %q, want %q", question.Sentence.ItemKey(), want)
 		}
 	}
-	question := q.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence]("no\tsuch"))
+	question := q.Generate(domain.SetAllWords, drill.Focus[domain.ClozeSentence]("no\tsuch"))
 	if question.Sentence.ItemKey() == "" {
 		t.Fatal("fallback focus pick produced empty key")
 	}
@@ -121,7 +121,7 @@ func TestClozeQuizDistractorScriptMatchesBlank(t *testing.T) {
 		append(testClozeWords(), domain.Word{Kanji: "ひらがな", Kana: "ひらがな", Level: domain.LevelN5}),
 	)
 	for range 100 {
-		question := q.Generate(domain.SetAllWords, practice.Focus[domain.ClozeSentence](kanaSentence.ItemKey()))
+		question := q.Generate(domain.SetAllWords, drill.Focus[domain.ClozeSentence](kanaSentence.ItemKey()))
 		if question.Answer != "ひらがな" {
 			t.Fatalf("answer %q, want the kana blank", question.Answer)
 		}
@@ -151,7 +151,7 @@ func TestClozeQuizReturnsFalseWhenDistractorsAreInsufficient(t *testing.T) {
 		{Kanji: "飲", Kana: "のむ", Level: domain.LevelN5},
 	}
 	q := NewClozeQuiz(sentences, words)
-	if _, ok, err := q.GeneratePlanned(domain.SetN5, practice.Focus[domain.ClozeSentence]("食\tたべる")); ok || err != nil {
+	if _, ok, err := q.GeneratePlanned(domain.SetN5, drill.Focus[domain.ClozeSentence]("食\tたべる")); ok || err != nil {
 		t.Fatal("expected GeneratePlanned to return ok=false when fewer than 3 distractors exist")
 	}
 }

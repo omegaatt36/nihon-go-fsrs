@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -41,14 +42,14 @@ type choiceAnswerView struct {
 }
 
 type choiceQuiz struct {
-	practice.ChoiceDrill
+	drill.ChoiceDrill
 	h     *Handler
-	items map[string]practice.ChoiceItem
+	items map[string]drill.ChoiceItem
 	keys  []string
 }
 
-func (h *Handler) choiceDrill(d practice.ChoiceDrill) webpart.Drill {
-	q := choiceQuiz{ChoiceDrill: d, h: h, items: make(map[string]practice.ChoiceItem, len(d.Items))}
+func (h *Handler) choiceDrill(d drill.ChoiceDrill) webpart.Drill {
+	q := choiceQuiz{ChoiceDrill: d, h: h, items: make(map[string]drill.ChoiceItem, len(d.Items))}
 	for _, item := range d.Items {
 		q.items[item.Key] = item
 		q.keys = append(q.keys, item.Key)
@@ -66,7 +67,7 @@ func (h *Handler) choiceDrill(d practice.ChoiceDrill) webpart.Drill {
 		Askable: func(context.Context, int64) webpart.AskableFunc {
 			return func(due practice.DueItem) (bool, error) {
 				_, ok := known[due.ItemKey]
-				return ok && (due.Direction != practice.ChoiceListening || q.Listens()), nil
+				return ok && (due.Direction != drill.ChoiceListening || q.Listens()), nil
 			}
 		},
 		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
@@ -74,7 +75,7 @@ func (h *Handler) choiceDrill(d practice.ChoiceDrill) webpart.Drill {
 		},
 		RetryHref: func(key, direction string, _ bool) string {
 			href := q.href("") + "&focus=" + url.QueryEscape(key)
-			if direction == practice.ChoiceListening {
+			if direction == drill.ChoiceListening {
 				href += "&direction=" + direction
 			}
 			return href
@@ -88,11 +89,11 @@ func (q choiceQuiz) href(direction string) string {
 	return "/ui/quiz?kind=" + url.QueryEscape(string(q.Kind)) + mixedQuery(direction)
 }
 
-func (q choiceQuiz) focus(key, direction string) []drillAsk[practice.ChoiceItem] {
-	if direction != practice.ChoiceListening || !q.Listens() {
-		direction = practice.ChoicePick
+func (q choiceQuiz) focus(key, direction string) []drillAsk[drill.ChoiceItem] {
+	if direction != drill.ChoiceListening || !q.Listens() {
+		direction = drill.ChoicePick
 	}
-	return []drillAsk[practice.ChoiceItem]{{direction, practice.Focus[practice.ChoiceItem](key)}}
+	return []drillAsk[drill.ChoiceItem]{{direction, drill.Focus[drill.ChoiceItem](key)}}
 }
 
 func (q choiceQuiz) label(key string) string {
@@ -117,13 +118,13 @@ func (q choiceQuiz) quiz(w http.ResponseWriter, r *http.Request, userID int64) {
 		direction = ""
 	}
 	asks := roundAsks(direction,
-		drillAsk[practice.ChoiceItem]{practice.ChoicePick, q.h.scheduler.ChoicePicker(r.Context(), userID, q.Kind, now)},
-		drillAsk[practice.ChoiceItem]{practice.ChoiceListening, q.h.scheduler.ChoiceListeningPicker(r.Context(), userID, q.Kind, now)})
+		drillAsk[drill.ChoiceItem]{drill.ChoicePick, drill.ChoicePicker(r.Context(), q.h.scheduler, userID, q.Kind, now)},
+		drillAsk[drill.ChoiceItem]{drill.ChoiceListening, drill.ChoiceListeningPicker(r.Context(), q.h.scheduler, userID, q.Kind, now)})
 	q.render(w, r, userID, asks, q.href(direction), false)
 }
 
-func (q choiceQuiz) render(w http.ResponseWriter, r *http.Request, userID int64, asks []drillAsk[practice.ChoiceItem], nextHref string, fromDueQueue bool) {
-	item, direction, ok, err := nextQuestion(q.Items, asks, func(item practice.ChoiceItem, _ string) (practice.ChoiceItem, bool) { return item, true })
+func (q choiceQuiz) render(w http.ResponseWriter, r *http.Request, userID int64, asks []drillAsk[drill.ChoiceItem], nextHref string, fromDueQueue bool) {
+	item, direction, ok, err := nextQuestion(q.Items, asks, func(item drill.ChoiceItem, _ string) (drill.ChoiceItem, bool) { return item, true })
 	if err != nil {
 		q.h.renderProgressUnavailable(w, r, "failed to pick the next question", err)
 		return
@@ -143,11 +144,11 @@ func (q choiceQuiz) render(w http.ResponseWriter, r *http.Request, userID int64,
 		NextHref:     nextHref,
 		FromDueQueue: fromDueQueue,
 	}
-	if direction == practice.ChoiceListening {
+	if direction == drill.ChoiceListening {
 		view.Prompt, view.Answer, view.Options = item.Answer, item.Prompt, q.ListeningOptions(item)
 		view.PromptAudio, view.Speech = true, item.Answer
 	} else {
-		view.Prompt, view.Answer, view.Options = item.Prompt, item.Answer, practice.ChoiceOptions(item)
+		view.Prompt, view.Answer, view.Options = item.Prompt, item.Answer, drill.ChoiceOptions(item)
 		view.Typable = q.Typed
 		if !fromDueQueue && q.h.scheduler.NeverAnswered(r.Context(), userID, q.Kind, item.Key) {
 			view.First, view.Reading = true, item.Reading
@@ -166,9 +167,9 @@ func (q choiceQuiz) answer(w http.ResponseWriter, r *http.Request, userID int64,
 		return
 	}
 	picked := r.PostFormValue("picked")
-	direction, prompt, answer, input := practice.ChoicePick, item.Prompt, item.Answer, webpart.InputChoice
-	if q.Listens() && r.PostFormValue("direction") == practice.ChoiceListening {
-		direction, prompt, answer = practice.ChoiceListening, item.Answer, item.Prompt
+	direction, prompt, answer, input := drill.ChoicePick, item.Prompt, item.Answer, webpart.InputChoice
+	if q.Listens() && r.PostFormValue("direction") == drill.ChoiceListening {
+		direction, prompt, answer = drill.ChoiceListening, item.Answer, item.Prompt
 	} else if q.Typed {
 		input = webpart.InputMode(r.PostFormValue("input"))
 	}

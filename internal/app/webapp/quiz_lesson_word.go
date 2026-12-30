@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -96,7 +97,7 @@ func focusLessonWord(key, direction string) []drillAsk[course.Word] {
 	if direction != domain.LessonWordListening {
 		direction = domain.LessonWordRecall
 	}
-	return []drillAsk[course.Word]{{direction, practice.Focus[course.Word](key)}}
+	return []drillAsk[course.Word]{{direction, drill.Focus[course.Word](key)}}
 }
 
 func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -132,10 +133,10 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 		scheduler = scheduler.From(study.BucketDue)
 	}
 	asks := roundAsks(direction,
-		drillAsk[course.Word]{domain.LessonWordRecall, scheduler.LessonWordPicker(r.Context(), userID, now)},
-		drillAsk[course.Word]{domain.LessonWordListening, scheduler.LessonWordListeningPicker(r.Context(), userID, now)})
+		drillAsk[course.Word]{domain.LessonWordRecall, drill.LessonWordPicker(r.Context(), scheduler, userID, now)},
+		drillAsk[course.Word]{domain.LessonWordListening, drill.LessonWordListeningPicker(r.Context(), scheduler, userID, now)})
 	if scope.Plan {
-		fresh := h.scheduler.From(study.BucketNew).LessonWordPicker(r.Context(), userID, now)
+		fresh := drill.LessonWordPicker(r.Context(), h.scheduler.From(study.BucketNew), userID, now)
 		asks = append([]drillAsk[course.Word]{{domain.LessonWordRecall, fresh}}, asks...)
 	}
 	if focus := query.Get("focus"); focus != "" {
@@ -152,11 +153,11 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 }
 
 func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, at webpart.Asking) {
-	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (practice.LessonWordQuestion, bool) {
+	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (drill.LessonWordQuestion, bool) {
 		if direction == domain.LessonWordListening {
-			return practice.GenerateLessonWordListening(word, words.course(word.Course))
+			return drill.GenerateLessonWordListening(word, words.course(word.Course))
 		}
-		return practice.GenerateLessonWord(word, words.course(word.Course))
+		return drill.GenerateLessonWord(word, words.course(word.Course))
 	})
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)

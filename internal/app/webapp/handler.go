@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
@@ -123,7 +124,7 @@ type Params struct {
 	Language             *domain.StudyLanguage
 	LanguageParts        func(webpart.Host) webpart.Parts
 	Drills               []study.ItemKind
-	ChoiceDrills         []practice.ChoiceDrill
+	ChoiceDrills         []drill.ChoiceDrill
 	Catalog              *domain.Catalog
 	DataPackFiles        []string
 	DataPackAttribution  string

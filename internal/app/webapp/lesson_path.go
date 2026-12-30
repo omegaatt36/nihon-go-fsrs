@@ -5,9 +5,9 @@ import (
 	"log/slog"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
@@ -130,14 +130,14 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 		keys = append(keys, g.ItemKey())
 	}
 	if offers(domain.ItemGrammar, keys, 1) {
-		planned("grammar", domain.ItemGrammar, domain.GrammarFill, keys, practice.PlanGrammar)
+		planned("grammar", domain.ItemGrammar, domain.GrammarFill, keys, domain.DailyGrammar)
 	}
 	keys = nil
 	for _, s := range c.Sentences(lesson, true) {
 		keys = append(keys, s.ItemKey())
 	}
 	if offers(domain.ItemSentence, keys, lessonMinSentences) {
-		planned("sentences", domain.ItemSentence, domain.SentenceCompose, keys, practice.PlanSentences)
+		planned("sentences", domain.ItemSentence, domain.SentenceCompose, keys, drill.DailySentences)
 	}
 	keys = nil
 	for _, o := range h.catalog.CourseOrders(c, lesson, true) {

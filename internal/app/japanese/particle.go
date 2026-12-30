@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -34,7 +35,7 @@ func (d particleDrill) serve(w http.ResponseWriter, r *http.Request, userID int6
 
 	pick := jpquiz.ParticlePicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.Focus[domain.ParticleSentence](focus)
+		pick = drill.Focus[domain.ParticleSentence](focus)
 	}
 	q, ok, err := d.Quiz.GeneratePlanned(set, pick)
 	if err != nil {
@@ -157,7 +158,7 @@ func (d particleDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due 
 	if !d.Enabled(w, r) {
 		return
 	}
-	pq := d.Quiz.Generate(domain.SetAllWords, practice.Focus[domain.ParticleSentence](due.ItemKey))
+	pq := d.Quiz.Generate(domain.SetAllWords, drill.Focus[domain.ParticleSentence](due.ItemKey))
 	if err := d.Render(w, r, "particle_quiz", ParticleQuizView{
 		Set:          pq.Set,
 		Prompt:       pq.Prompt,

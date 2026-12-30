@@ -1,4 +1,4 @@
-package practice
+package drill
 
 import (
 	"context"
@@ -12,10 +12,15 @@ import (
 )
 
 const (
-	ChoicePick      = "pick"
+	// ChoicePick is the direction that shows the prompt and asks for the answer.
+	ChoicePick = "pick"
+	// ChoiceListening is the direction that plays the answer and asks for the prompt.
 	ChoiceListening = "listening"
 )
 
+// ChoiceDrill is a multiple-choice drill written as data. Kind and the keys of Items
+// name stored progress, so keep them once anyone has answered. ListenHint turns on
+// listening, and Typed lets the learner type the answer.
 type ChoiceDrill struct {
 	Kind         study.ItemKind
 	Title        string
@@ -29,6 +34,8 @@ type ChoiceDrill struct {
 	Items        []ChoiceItem
 }
 
+// ChoiceItem is one question: a prompt in the learner's language and its answer in the
+// one being learned, with at least DistractorCount wrong answers.
 type ChoiceItem struct {
 	Key     string
 	Prompt  string
@@ -37,10 +44,13 @@ type ChoiceItem struct {
 	Wrong   []string
 }
 
+// ItemKey returns Key.
 func (i ChoiceItem) ItemKey() string { return i.Key }
 
+// Listens reports whether the drill also asks by ear.
 func (d ChoiceDrill) Listens() bool { return d.ListenHint != "" }
 
+// Validate says what an incomplete drill is missing.
 func (d ChoiceDrill) Validate() error {
 	if d.Kind == "" {
 		return errors.New("choice drill without a kind")
@@ -95,18 +105,22 @@ func (d ChoiceDrill) otherPrompts(item ChoiceItem) []string {
 	return prompts
 }
 
-func (s *Scheduler) ChoicePicker(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
+// ChoicePicker picks an item to ask by its prompt.
+func ChoicePicker(ctx context.Context, s Scheduler, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
 	return PoolPicker[ChoiceItem](ctx, s, userID, kind, ChoicePick, now)
 }
 
-func (s *Scheduler) ChoiceListeningPicker(ctx context.Context, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
-	return learnedPicker[ChoiceItem](ctx, s, userID, kind, ChoicePick, ChoiceListening, now)
+// ChoiceListeningPicker picks an item to ask by ear, once it is learned by its prompt.
+func ChoiceListeningPicker(ctx context.Context, s Progress, userID int64, kind study.ItemKind, now time.Time) PickFunc[ChoiceItem] {
+	return LearnedPicker[ChoiceItem](ctx, s, userID, kind, ChoicePick, ChoiceListening, now)
 }
 
+// ChoiceOptions returns the answer among wrong ones, shuffled.
 func ChoiceOptions(item ChoiceItem) []string {
 	return choiceAmong(item.Answer, item.Wrong)
 }
 
+// ListeningOptions returns the prompt among those of items with another answer, shuffled.
 func (d ChoiceDrill) ListeningOptions(item ChoiceItem) []string {
 	return choiceAmong(item.Prompt, d.otherPrompts(item))
 }

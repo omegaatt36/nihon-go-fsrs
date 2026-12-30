@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -99,7 +100,7 @@ func (d onyomiParts) drill() webpart.Drill {
 		Answer:  d.answer,
 		Askable: func(context.Context, int64) webpart.AskableFunc { return webpart.AskableIn(webpart.KeySet(keys), nil) },
 		Ask: func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool) {
-			d.ask(w, r, userID, practice.Focus[domain.OnyomiRule](due.ItemKey), nextHref, queue)
+			d.ask(w, r, userID, drill.Focus[domain.OnyomiRule](due.ItemKey), nextHref, queue)
 		},
 		RetryHref: func(key, _ string, _ bool) string { return onyomiNextHref + "&focus=" + url.QueryEscape(key) },
 		AgainHref: func(*http.Request) string { return onyomiNextHref },
@@ -121,12 +122,12 @@ func onyomiSoundsEN(r domain.OnyomiRule) (from, to string) { return r.FromEN, r.
 func (d onyomiParts) serveQuestion(w http.ResponseWriter, r *http.Request, userID int64) {
 	pick := jpquiz.OnyomiPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := r.URL.Query().Get("focus"); focus != "" {
-		pick = practice.Focus[domain.OnyomiRule](focus)
+		pick = drill.Focus[domain.OnyomiRule](focus)
 	}
 	d.ask(w, r, userID, pick, onyomiNextHref, false)
 }
 
-func (d onyomiParts) ask(w http.ResponseWriter, r *http.Request, userID int64, pick practice.PickFunc[domain.OnyomiRule], nextHref string, queue bool) {
+func (d onyomiParts) ask(w http.ResponseWriter, r *http.Request, userID int64, pick drill.PickFunc[domain.OnyomiRule], nextHref string, queue bool) {
 	q, ok, err := jpquiz.GenerateOnyomi(pick, d.met(r.Context(), userID))
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)

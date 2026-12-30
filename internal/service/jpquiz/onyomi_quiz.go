@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
@@ -27,11 +28,11 @@ func OnyomiRuleKeys() []string {
 	return keys
 }
 
-func OnyomiPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) practice.PickFunc[domain.OnyomiRule] {
-	return practice.PoolPicker[domain.OnyomiRule](ctx, s, userID, domain.ItemOnyomi, domain.OnyomiGuessDirection, now)
+func OnyomiPicker(ctx context.Context, s *practice.Scheduler, userID int64, now time.Time) drill.PickFunc[domain.OnyomiRule] {
+	return drill.PoolPicker[domain.OnyomiRule](ctx, s, userID, domain.ItemOnyomi, domain.OnyomiGuessDirection, now)
 }
 
-func GenerateOnyomi(pick practice.PickFunc[domain.OnyomiRule], studied map[string]bool) (OnyomiQuestion, bool, error) {
+func GenerateOnyomi(pick drill.PickFunc[domain.OnyomiRule], studied map[string]bool) (OnyomiQuestion, bool, error) {
 	i, err := pick(domain.OnyomiRules)
 	if err != nil {
 		return OnyomiQuestion{}, false, err
@@ -46,7 +47,7 @@ func GenerateOnyomi(pick practice.PickFunc[domain.OnyomiRule], studied map[strin
 	}
 	kanji := pool[rand.IntN(len(pool))]
 	options := rule.Options(kanji)
-	practice.ShuffleOptions(options)
+	drill.ShuffleOptions(options)
 	return OnyomiQuestion{Rule: rule, Kanji: kanji, Options: options}, true, nil
 }
 

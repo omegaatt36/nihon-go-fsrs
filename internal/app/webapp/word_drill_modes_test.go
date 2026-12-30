@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 
 type wordDrillCase struct {
@@ -43,18 +43,18 @@ func wordDrillCases() []wordDrillCase {
 		},
 		{
 			name: "a drill the app brought", kind: "snack", key: "ice",
-			recall: practice.ChoicePick, listening: practice.ChoiceListening, meaning: "冰淇淋",
+			recall: drill.ChoicePick, listening: drill.ChoiceListening, meaning: "冰淇淋",
 			handler: func(t *testing.T) (*Handler, *sqlite.Store) { return newChoiceTestHandlerWith(t, snacksDrill()) },
 		},
 	}
 }
 
-func snacksDrill() practice.ChoiceDrill {
+func snacksDrill() drill.ChoiceDrill {
 	wrong := []string{"soup", "rice", "milk"}
-	return practice.ChoiceDrill{
+	return drill.ChoiceDrill{
 		Kind: "snack", Title: "點心", TitleEN: "Snacks", Hint: "選出英文。", HintEN: "Pick the English.", Badge: "點",
 		ListenHint: "聽英文，選出意思。", ListenHintEN: "Listen and pick the meaning.", Typed: true,
-		Items: []practice.ChoiceItem{
+		Items: []drill.ChoiceItem{
 			{Key: "ice", Prompt: "冰淇淋", Answer: "ice cream", Reading: "ˈaɪs kriːm", Wrong: wrong},
 			{Key: "bread", Prompt: "麵包", Answer: "bread", Wrong: wrong},
 			{Key: "coffee", Prompt: "咖啡", Answer: "coffee", Wrong: wrong},
@@ -181,15 +181,15 @@ func TestWordDrillsTakeTypedAnswers(t *testing.T) {
 
 func TestChoiceDrillWithoutListeningOrTyping(t *testing.T) {
 	h, store := newChoiceTestHandler(t)
-	seedProgressDue(t, store, capitalKind, practice.ChoiceListening, "it", time.Now().Add(-time.Hour))
+	seedProgressDue(t, store, capitalKind, drill.ChoiceListening, "it", time.Now().Add(-time.Hour))
 	if view := decodeEnvelope[choiceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=due", nil)).View; view != "due_unavailable" {
 		t.Errorf("due = %s, want nothing to review", view)
 	}
 	q := decodeEnvelope[choiceQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=capital&focus=it&direction=listening", nil)).Data
-	if q.Direction != practice.ChoicePick || q.Typable || q.PromptAudio {
+	if q.Direction != drill.ChoicePick || q.Typable || q.PromptAudio {
 		t.Errorf("question = %+v, want the item asked from its prompt with options", q)
 	}
-	form := url.Values{"kind": {"capital"}, "key": {"it"}, "direction": {practice.ChoicePick}, "picked": {"rome"}, "input": {"type"}}
+	form := url.Values{"kind": {"capital"}, "key": {"it"}, "direction": {drill.ChoicePick}, "picked": {"rome"}, "input": {"type"}}
 	if got := decodeEnvelope[choiceAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data; got.Correct {
 		t.Error("a drill without typing scored a typed spelling")
 	}

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -81,9 +82,9 @@ func (d vocabDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	var ok bool
 	var err error
 	for _, source := range sources {
-		pickFor := func(direction domain.WordDirection) practice.PickFunc[domain.Word] {
+		pickFor := func(direction domain.WordDirection) drill.PickFunc[domain.Word] {
 			if focus != "" {
-				return practice.Focus[domain.Word](focus)
+				return drill.Focus[domain.Word](focus)
 			}
 			return jpquiz.WordPicker(r.Context(), source, userID, direction, now)
 		}
@@ -353,7 +354,7 @@ func (d vocabDrill) ask(w http.ResponseWriter, r *http.Request, userID int64, du
 		return
 	}
 	direction := domain.WordDirection(due.Direction).Default()
-	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, jpquiz.VocabFilter(r.Context(), d.Scheduler(), userID), practice.Focus[domain.Word](due.ItemKey))
+	wq, ok := d.learnerQuiz(r, userID).GenerateFiltered(direction, domain.SetAllWords, jpquiz.VocabFilter(r.Context(), d.Scheduler(), userID), drill.Focus[domain.Word](due.ItemKey))
 	if !ok {
 		d.RenderDueUnavailable(w, r)
 		return

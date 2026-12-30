@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite"
@@ -17,10 +18,10 @@ import (
 
 const capitalKind study.ItemKind = "capital"
 
-func capitalsDrill() practice.ChoiceDrill {
-	return practice.ChoiceDrill{
+func capitalsDrill() drill.ChoiceDrill {
+	return drill.ChoiceDrill{
 		Kind: capitalKind, Title: "首都", TitleEN: "Capitals", Hint: "選出首都。", HintEN: "Pick the capital.", Badge: "都",
-		Items: []practice.ChoiceItem{
+		Items: []drill.ChoiceItem{
 			{Key: "fr", Prompt: "法國", Answer: "Paris", Reading: "ˈpær.ɪs", Wrong: []string{"Lyon", "Nice", "Lille"}},
 			{Key: "it", Prompt: "義大利", Answer: "Rome", Wrong: []string{"Milan", "Turin", "Naples"}},
 		},
@@ -32,7 +33,7 @@ func newChoiceTestHandler(t *testing.T) (*Handler, *sqlite.Store) {
 	return newChoiceTestHandlerWith(t, capitalsDrill())
 }
 
-func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *sqlite.Store) {
+func newChoiceTestHandlerWith(t *testing.T, d drill.ChoiceDrill) (*Handler, *sqlite.Store) {
 	t.Helper()
 	store, err := sqlite.Open(t.Context(), ":memory:")
 	if err != nil {
@@ -43,7 +44,7 @@ func newChoiceTestHandlerWith(t *testing.T, d practice.ChoiceDrill) (*Handler, *
 		Scheduler:    practice.NewScheduler(store, jpquiz.Policy()),
 		Language:     &englishForMandarin,
 		Drills:       []study.ItemKind{},
-		ChoiceDrills: []practice.ChoiceDrill{d},
+		ChoiceDrills: []drill.ChoiceDrill{d},
 		Catalog:      &domain.Catalog{},
 		Allowlist:    NewAllowlist(""),
 		DevMode:      true,
@@ -89,7 +90,7 @@ func TestAppBringsItsOwnDrill(t *testing.T) {
 		t.Errorf("entry = %+v leads to %+v, want the same item again", miss, retried)
 	}
 
-	seedDueProgress(t, store, capitalKind, practice.ChoicePick, "it")
+	seedDueProgress(t, store, capitalKind, drill.ChoicePick, "it")
 	home := getHome(t, h)
 	if len(home.Cards) != 1 || home.Cards[0].Title != "首都" || home.Cards[0].Coverage.Total != 2 || home.TotalDue.Count == 0 {
 		t.Errorf("home cards = %+v with %d due, want the drill with its two items", home.Cards, home.TotalDue.Count)
@@ -100,14 +101,14 @@ func TestAppBringsItsOwnDrill(t *testing.T) {
 	}
 
 	summary := decodeEnvelope[summaryView](t, serve(t, h.handleSummary, "/ui/api/summary", url.Values{
-		"kind": {"capital"}, "correct": {"0"}, "total": {"1"}, "miss_kind": {"capital"}, "miss_key": {"fr"}, "miss_direction": {practice.ChoicePick},
+		"kind": {"capital"}, "correct": {"0"}, "total": {"1"}, "miss_kind": {"capital"}, "miss_key": {"fr"}, "miss_direction": {drill.ChoicePick},
 	})).Data
 	if summary.AgainHref != "/ui/quiz?kind=capital" || len(summary.Missed) != 1 || summary.Missed[0].Label != "法國：Paris" {
 		t.Errorf("summary = %+v, want the missed item and another round of the drill", summary)
 	}
 
 	serve(t, h.handleProgressReset, "/ui/api/progress/reset", url.Values{"kind": {"capital"}})
-	if _, found, err := store.Get(t.Context(), 0, capitalKind, practice.ChoicePick, "fr"); err != nil || found {
+	if _, found, err := store.Get(t.Context(), 0, capitalKind, drill.ChoicePick, "fr"); err != nil || found {
 		t.Errorf("progress after a reset: found = %v (err %v), want none", found, err)
 	}
 }
@@ -120,7 +121,7 @@ func TestChoiceDrillAnswerNeedsAKnownItem(t *testing.T) {
 }
 
 func TestDrillOfferRejectsWhatItCannotServe(t *testing.T) {
-	named := func(kind study.ItemKind) practice.ChoiceDrill {
+	named := func(kind study.ItemKind) drill.ChoiceDrill {
 		d := capitalsDrill()
 		d.Kind = kind
 		return d
@@ -129,17 +130,17 @@ func TestDrillOfferRejectsWhatItCannotServe(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		kinds   []study.ItemKind
-		brought []practice.ChoiceDrill
+		brought []drill.ChoiceDrill
 		want    string
 	}{
 		{"nothing", nil, nil, "at least one drill"},
 		{"unknown built-in kind", []study.ItemKind{capitalKind}, nil, "not registered"},
 		{"built-in kind twice", []study.ItemKind{domain.ItemSentence, domain.ItemSentence}, nil, "listed twice"},
-		{"a built-in drill's kind", nil, []practice.ChoiceDrill{named(domain.ItemKana)}, "already taken"},
-		{"the shadowing cards' kind", nil, []practice.ChoiceDrill{named(domain.ItemShadow)}, "already taken"},
-		{"the review queue's name", nil, []practice.ChoiceDrill{named("due")}, "already taken"},
-		{"the same drill twice", nil, []practice.ChoiceDrill{capitalsDrill(), capitalsDrill()}, "already taken"},
-		{"an incomplete drill", nil, []practice.ChoiceDrill{{Kind: capitalKind}}, "needs a title"},
+		{"a built-in drill's kind", nil, []drill.ChoiceDrill{named(domain.ItemKana)}, "already taken"},
+		{"the shadowing cards' kind", nil, []drill.ChoiceDrill{named(domain.ItemShadow)}, "already taken"},
+		{"the review queue's name", nil, []drill.ChoiceDrill{named("due")}, "already taken"},
+		{"the same drill twice", nil, []drill.ChoiceDrill{capitalsDrill(), capitalsDrill()}, "already taken"},
+		{"an incomplete drill", nil, []drill.ChoiceDrill{{Kind: capitalKind}}, "needs a title"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := h.newDrillOffer(h.courseDrills(), tt.kinds, tt.brought); err == nil || !strings.Contains(err.Error(), tt.want) {

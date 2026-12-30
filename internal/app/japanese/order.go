@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -125,7 +126,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 
 	pick := jpquiz.OrderPicker(r.Context(), d.Scheduler(), userID, time.Now())
 	if focus := query.Get("focus"); focus != "" {
-		pick = practice.Focus[jpcourse.CourseOrder](focus)
+		pick = drill.Focus[jpcourse.CourseOrder](focus)
 		if !scoped {
 			pool = orders.all()
 		}
@@ -137,7 +138,7 @@ func (d orderDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) 
 	d.renderQuestion(w, r, userID, pool, pick, orderNextHref(scope), webpart.Asking{Teach: true})
 }
 
-func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []jpcourse.CourseOrder, pick practice.PickFunc[jpcourse.CourseOrder], nextHref string, at webpart.Asking) {
+func (d orderDrill) renderQuestion(w http.ResponseWriter, r *http.Request, userID int64, pool []jpcourse.CourseOrder, pick drill.PickFunc[jpcourse.CourseOrder], nextHref string, at webpart.Asking) {
 	i, err := pick(pool)
 	if err != nil {
 		d.RenderProgressUnavailable(w, r, "failed to pick the next question", err)
@@ -238,7 +239,7 @@ func newOrderDrill(h webpart.Host) webpart.Drill {
 				webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 				return
 			}
-			d.renderQuestion(w, r, userID, orders.all(), practice.Focus[jpcourse.CourseOrder](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
+			d.renderQuestion(w, r, userID, orders.all(), drill.Focus[jpcourse.CourseOrder](due.ItemKey), nextHref, webpart.Asking{Queue: queue})
 		},
 		RetryHref: func(key, _ string, _ bool) string {
 			return orderNextHref(webpart.CourseScope{}) + "&focus=" + url.QueryEscape(key)

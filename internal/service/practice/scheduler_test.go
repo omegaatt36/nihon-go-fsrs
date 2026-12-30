@@ -10,6 +10,8 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -19,7 +21,7 @@ var _ ProgressRepository = (*testutil.StubProgressRepository)(nil)
 
 func TestRecordAnswerNewItemStartsLearning(t *testing.T) {
 	repo := &testutil.StubProgressRepository{GetOK: false}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
@@ -43,7 +45,7 @@ func TestRecordAnswerExistingItemAdvances(t *testing.T) {
 			State: fsrs.Review, Stability: 5, Difficulty: 5, LastSeen: now.AddDate(0, 0, -5), Correct: 1,
 		},
 	}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", false, study.InputType, now); err != nil {
 		t.Fatalf("RecordAnswer failed: %v", err)
@@ -72,7 +74,7 @@ func TestRecordAnswerEarlyCorrectDoesNotAdvanceLearning(t *testing.T) {
 			prev := first
 			prev.State = state
 			repo := &testutil.StubProgressRepository{GetOK: true, GetResult: prev}
-			s := NewScheduler(repo, CoursePolicy())
+			s := NewScheduler(repo, drill.CoursePolicy())
 			if err := s.RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", true, study.InputChoice, now.Add(20*time.Second)); err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +97,7 @@ func TestRecordAnswerEarlyCorrectDoesNotAdvanceLearning(t *testing.T) {
 func TestRecordAnswerEarlyMissStillSchedulesRelearning(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	repo := &testutil.StubProgressRepository{GetOK: true, GetResult: study.Progress{UserID: 7, ItemKind: domain.ItemKana, ItemKey: "あ", Direction: "forward", State: fsrs.Review, DueAt: now.Add(time.Hour), LastSeen: now.Add(-time.Hour), Stability: 5, Difficulty: 5}}
-	if err := NewScheduler(repo, CoursePolicy()).RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", false, study.InputChoice, now); err != nil {
+	if err := NewScheduler(repo, drill.CoursePolicy()).RecordAnswer(t.Context(), 7, domain.ItemKana, "forward", "あ", false, study.InputChoice, now); err != nil {
 		t.Fatal(err)
 	}
 	if len(repo.Upserted) != 1 || repo.Upserted[0].State != fsrs.Relearning {
@@ -105,7 +107,7 @@ func TestRecordAnswerEarlyMissStillSchedulesRelearning(t *testing.T) {
 
 func TestRecordAnswerGetError(t *testing.T) {
 	repo := &testutil.StubProgressRepository{GetErr: errors.New("boom")}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	if err := s.RecordAnswer(context.Background(), 1, domain.ItemKana, "forward", "あ", true, study.InputType, time.Now()); err == nil {
 		t.Error("RecordAnswer: want error propagated from repo.Get")
 	}
@@ -113,7 +115,7 @@ func TestRecordAnswerGetError(t *testing.T) {
 
 func TestRecordAnswerUpsertError(t *testing.T) {
 	repo := &testutil.StubProgressRepository{UpsertErr: errors.New("boom")}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	if err := s.RecordAnswer(context.Background(), 1, domain.ItemKana, "forward", "あ", true, study.InputType, time.Now()); err == nil {
 		t.Error("RecordAnswer: want error propagated from repo.Upsert")
 	}
@@ -121,7 +123,7 @@ func TestRecordAnswerUpsertError(t *testing.T) {
 
 func TestRecordAnswerRecordsActivityDay(t *testing.T) {
 	repo := &testutil.StubProgressRepository{GetOK: false}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	now := time.Date(2026, 1, 1, 13, 45, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
@@ -141,7 +143,7 @@ func TestRecordAnswerRecordsActivityDay(t *testing.T) {
 
 func TestRecordAnswerActivityDayErrorDoesNotFailAnswer(t *testing.T) {
 	repo := &testutil.StubProgressRepository{GetOK: false, ActivityErr: errors.New("boom")}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	if err := s.RecordAnswer(context.Background(), 7, domain.ItemKana, "forward", "あ", true, study.InputType, now); err != nil {
@@ -153,7 +155,7 @@ func TestRecordAnswerActivityDayErrorDoesNotFailAnswer(t *testing.T) {
 }
 
 func TestNextKeyEmptyPoolReturnsEmptyWithoutPanic(t *testing.T) {
-	s := NewScheduler(&testutil.StubProgressRepository{}, CoursePolicy())
+	s := NewScheduler(&testutil.StubProgressRepository{}, drill.CoursePolicy())
 	if got := nextKey(t, s, domain.ItemKana, "forward", nil, time.Now()); got != "" {
 		t.Errorf("NextKey(empty pool) = %q, want empty string", got)
 	}
@@ -169,7 +171,7 @@ func TestNextKeyNilSchedulerFallsBackToRandom(t *testing.T) {
 }
 
 func TestNextKeyNilRepoFallsBackToRandom(t *testing.T) {
-	s := NewScheduler(nil, CoursePolicy())
+	s := NewScheduler(nil, drill.CoursePolicy())
 	keys := []string{"a", "b", "c"}
 	got := nextKey(t, s, domain.ItemKana, "forward", keys, time.Now())
 	if !slices.Contains(keys, got) {
@@ -190,7 +192,7 @@ func TestNextKeyHonorsSpentDailyPlan(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &testutil.StubProgressRepository{Seen: tt.seen, NoSlots: true}
-			s := NewScheduler(repo, CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(5, 6))))
+			s := NewScheduler(repo, drill.CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(5, 6))))
 			for range 200 {
 				if got := nextKey(t, s, domain.ItemCloze, "fill", []string{"a", "b", "c"}, now); !tt.want[got] {
 					t.Fatalf("NextKey = %q, want one of %v", got, tt.want)
@@ -211,7 +213,7 @@ func nextKey(t *testing.T, s *Scheduler, kind study.ItemKind, direction string, 
 
 func TestNextKeyReturnsReadErrors(t *testing.T) {
 	want := errors.New("boom")
-	s := NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, CoursePolicy())
+	s := NewScheduler(&testutil.StubProgressRepository{SeenErr: want}, drill.CoursePolicy())
 	if got, err := s.NextKey(t.Context(), 1, domain.ItemKana, "forward", []string{"a", "b"}, time.Now()); got != "" || !errors.Is(err, want) {
 		t.Errorf("NextKey = (%q, %v), want no key and the store's error", got, err)
 	}
@@ -222,7 +224,7 @@ func TestNextKeyAllBranchesReachable(t *testing.T) {
 		DueRows: []study.Progress{{ItemKey: "due1"}},
 		Seen:    map[string]struct{}{"due1": {}, "other1": {}, "other2": {}},
 	}
-	s := NewScheduler(repo, CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(1, 2))))
+	s := NewScheduler(repo, drill.CoursePolicy(), study.WithRand(rand.New(rand.NewPCG(1, 2))))
 	allKeys := []string{"due1", "new1", "new2", "other1", "other2"}
 
 	sawDue, sawNew, sawSeen := false, false, false
@@ -257,7 +259,7 @@ func TestNextDuePicksFirstRowAcrossKinds(t *testing.T) {
 			{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ", DueAt: now.Add(time.Hour)},
 		},
 	}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 
 	got, ok, err := s.NextDue(context.Background(), 1, now)
 	if err != nil {
@@ -276,7 +278,7 @@ func TestNextDueRequestsABoundedScan(t *testing.T) {
 	repo := &testutil.StubProgressRepository{
 		DueAcross: []study.Progress{{ItemKind: domain.ItemKana, Direction: "forward", ItemKey: "あ"}},
 	}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || !ok {
 		t.Fatalf("NextDue = (ok=%v, err=%v), want (true, nil)", ok, err)
@@ -294,7 +296,7 @@ func TestNextDueSkipsUnresolvableHead(t *testing.T) {
 			{ItemKind: domain.ItemVerb, Direction: "te", ItemKey: "話す\tはなす", DueAt: now.Add(time.Hour)},
 		},
 	}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 	resolves := func(d DueItem) (bool, error) { return d.ItemKey != "ghost-key", nil }
 
 	got, ok, err := s.NextDueWhere(context.Background(), 1, now, resolves)
@@ -318,7 +320,7 @@ func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 			{ItemKind: domain.ItemVocab, Direction: "kanji_to_reading", ItemKey: "ghost-2", DueAt: now},
 		},
 	}
-	s := NewScheduler(repo, CoursePolicy())
+	s := NewScheduler(repo, drill.CoursePolicy())
 
 	if _, ok, err := s.NextDueWhere(context.Background(), 1, now, func(DueItem) (bool, error) { return false, nil }); err != nil || ok {
 		t.Errorf("NextDueWhere = (ok=%v, err=%v), want (false, nil)", ok, err)
@@ -326,7 +328,7 @@ func TestNextDueAllUnresolvableReportsNothingDue(t *testing.T) {
 }
 
 func TestNextDueEmptyListReportsNothingDue(t *testing.T) {
-	s := NewScheduler(&testutil.StubProgressRepository{DueAcross: nil}, CoursePolicy())
+	s := NewScheduler(&testutil.StubProgressRepository{DueAcross: nil}, drill.CoursePolicy())
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
@@ -334,7 +336,7 @@ func TestNextDueEmptyListReportsNothingDue(t *testing.T) {
 
 func TestNextDuePropagatesQueueReadFailure(t *testing.T) {
 	want := errors.New("queue read failed")
-	s := NewScheduler(&testutil.StubProgressRepository{DueAcrossErr: want}, CoursePolicy())
+	s := NewScheduler(&testutil.StubProgressRepository{DueAcrossErr: want}, drill.CoursePolicy())
 	if _, ok, err := s.NextDue(t.Context(), 1, time.Now()); ok || !errors.Is(err, want) {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, %v)", ok, err, want)
 	}
@@ -348,7 +350,7 @@ func TestNextDueNilSchedulerReportsNothingDue(t *testing.T) {
 }
 
 func TestNextDueNilRepoReportsNothingDue(t *testing.T) {
-	s := NewScheduler(nil, CoursePolicy())
+	s := NewScheduler(nil, drill.CoursePolicy())
 	if _, ok, err := s.NextDue(context.Background(), 1, time.Now()); err != nil || ok {
 		t.Errorf("NextDue = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
@@ -363,7 +365,7 @@ func TestDueCountsNilSchedulerReturnsNilNoError(t *testing.T) {
 }
 
 func TestDueCountsNilRepoReturnsNilNoError(t *testing.T) {
-	s := NewScheduler(nil, CoursePolicy())
+	s := NewScheduler(nil, drill.CoursePolicy())
 	got, err := s.DueCounts(context.Background(), 1, time.Now(), nil)
 	if err != nil || got != nil {
 		t.Errorf("DueCounts(nil repo) = (%v, %v), want (nil, nil)", got, err)
@@ -379,9 +381,25 @@ func TestForecastNilSchedulerReturnsNilNoError(t *testing.T) {
 }
 
 func TestForecastNilRepoReturnsNilNoError(t *testing.T) {
-	s := NewScheduler(nil, CoursePolicy())
+	s := NewScheduler(nil, drill.CoursePolicy())
 	got, err := s.Forecast(context.Background(), 1, time.Now(), 7, nil)
 	if err != nil || got != nil {
 		t.Errorf("Forecast(nil repo) = (%v, %v), want (nil, nil)", got, err)
+	}
+}
+
+func TestPickersPlayNothingWithoutADatabase(t *testing.T) {
+	pool := []course.Sentence{{Target: "a"}, {Target: "b"}}
+	if got, err := drill.SentenceListeningPicker(t.Context(), (*Scheduler)(nil), 1, time.Now())(pool); got != -1 || err != nil {
+		t.Errorf("picked %d, %v; want nothing to play", got, err)
+	}
+}
+
+func TestPoolPickerCountsANewItem(t *testing.T) {
+	repo := &testutil.StubProgressRepository{}
+	pool := []course.Word{{Text: "harbor"}}
+	pick := drill.LessonWordPicker(t.Context(), NewScheduler(repo, drill.CoursePolicy()), 1, time.Now())
+	if got, err := pick(pool); got != 0 || err != nil || !slices.Equal(repo.IntroducedCalls, []string{pool[0].ItemKey()}) {
+		t.Errorf("pick = %d, %v, introduced = %v, want the one word", got, err, repo.IntroducedCalls)
 	}
 }

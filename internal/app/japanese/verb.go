@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -58,9 +59,9 @@ func (d verbDrill) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	}
 	pick := jpquiz.VerbPicker(r.Context(), d.Scheduler(), userID, form, time.Now())
 	if focus != "" {
-		pick = practice.Focus[domain.Word](focus)
+		pick = drill.Focus[domain.Word](focus)
 	} else if keep != nil {
-		pick = practice.ScopedPick(keep, pick)
+		pick = drill.ScopedPick(keep, pick)
 	}
 	vq, ok, err := d.Quiz.GeneratePlanned(form, poolSet, pick)
 	if err != nil {
@@ -204,7 +205,7 @@ func (d verbDrill) ask(w http.ResponseWriter, r *http.Request, _ int64, due prac
 		return
 	}
 	form := domain.VerbForm(due.Direction).Default()
-	vq := d.Quiz.Generate(form, domain.SetAllWords, practice.Focus[domain.Word](due.ItemKey))
+	vq := d.Quiz.Generate(form, domain.SetAllWords, drill.Focus[domain.Word](due.ItemKey))
 	if err := d.Render(w, r, "verb_quiz", VerbQuizView{
 		Form:         vq.Form,
 		Set:          vq.Set,
