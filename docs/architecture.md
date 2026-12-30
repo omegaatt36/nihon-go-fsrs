@@ -36,7 +36,7 @@ core/otp                      ── one-time sign-in codes
 core/webpush                  ── encrypted browser notifications
 core/publicnet                ── HTTP to addresses others chose, public ones only
 core/oidc                     ── sign-in with Google or another OpenID Connect provider
-internal/service/progress     ── where a learner stands: today, textbook lesson, weak items
+core/progress                 ── where a learner stands: today, course lesson, weak items
 internal/service/reminder     ── the daily reminder: who is due, when, and what it says
 internal/service/push         ── browser notifications to the devices that asked for them
 internal/service/access       ── who may use the server and what for, requests to join, the admin's decisions
@@ -84,13 +84,13 @@ internal/repository/sqlite ── modernc.org/sqlite store, sqlc queries, migrat
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
 | `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
-| `internal/service/progress` | Read-only progress reports: today's work, the focused textbook series and lesson, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `internal/service/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
 | `internal/service/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. Trusting a client's metadata document is the webapp's job |
 | `internal/service/ai` | The Gemini client. `Service.Ask` puts every text request through the same busy check, hourly limits and daily quota, and `ReserveLive` guards Live conversations. It returns a `LimitError` and the webapp words the message. It knows nothing of prompts or HTTP handlers |
 | `internal/service/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, corrections, FSRS cards and the store interfaces |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
+| `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |
 | `core/course` | Reads and checks course files (JSON, CSV, TSV), textbook grammar rule files (`GrammarBookFile`, `GrammarCatalog`), and models lessons, book series, the lesson reached and what a learner can do with a lesson. Knows no language: the app passes the language's checks, word matching and progress keys. Standard library only |
 | `jpcourse` | Japanese-specific course validation rules (verb/adjective form names, pure-kana check), vocabulary matching and word-order chunking (`OrderChunks`, `InspectOrderChunks`) with the word list the app cuts by (`OrderVocabulary`), usable by external course tools without importing `internal/` |
@@ -192,27 +192,27 @@ upstream project that other language apps can build on, with nihon-go-fsrs as
 the Japanese downstream. The [upstream plan](upstream.md) describes the
 order of work and the English course used to test the design.
 
-`core/learning` depends only on the standard library and `go-fsrs`.
-It accepts card state, a rating and a timestamp. `core/study` holds
-`Progress`, which keeps the learner, drill, item key and direction, and maps
-drill answers and shadow ratings to FSRS ratings. It also holds `ItemKind`,
-the answer history, the daily plan, the storage interfaces and
-`study.Scheduler`, which picks the next item and records answers. A study
-language changes the scheduler only through `study.Policy`: which kinds take
-word marks, how much a weak mark weighs and which mark puts a new item first,
-which kinds introduce new items in pool order, which directions start a few a
-day, which kinds the daily plan starts beside the cap, which kinds rate
-themselves and when a card the learner keeps missing rests. `practice.Scheduler`
-wraps it with this app's store and progress reads and the policy an app passes
-in. `drill.CoursePolicy` holds the rules for any course: listening to sentences and lesson words rolls out ten a day, and a
+`core/learning` depends only on the standard library and `go-fsrs`. It accepts
+card state, a rating and a timestamp. `core/study` holds `Progress`, which
+keeps the learner, drill, item key and direction, and maps drill answers and
+shadow ratings to FSRS ratings. It also holds `ItemKind`, the answer history,
+the daily plan, the storage interfaces and `study.Scheduler`, which picks the
+next item and records answers. A study language changes the scheduler only
+through `study.Policy`: which kinds take the known, weak and next marks, how
+much a weak mark weighs, which kinds introduce new items in pool order, which
+directions start a few a day, which kinds the daily plan starts beside the
+cap, which kinds rate themselves and when a card the learner keeps missing
+rests. `practice.Scheduler` wraps it with this app's store and progress reads
+and the policy an app passes in. `drill.CoursePolicy` holds the rules for any
+course: listening to sentences and lesson words rolls out ten a day, and a
 card missed on many days rests. The English app uses it as it is.
 `jpquiz.Policy` adds the Japanese ones: marks on vocabulary, kana and on'yomi
-in table order, listening to words, one new grammar point a day beside the cap,
-shadowing self-rated, and kana never rests.
-Each app names its own drill kinds: `domain` declares the Japanese ones in
-`domain.JapaneseDrills`, and `domain.ItemKinds` adds the lesson word drill,
-which asks a course's own words in any study language. Totals of due cards
-count every kind except shadowing, so they include drills an app brings.
+in table order, listening to words, one new grammar point a day beside the
+cap, shadowing self-rated, and kana never rests. Each app names its own drill
+kinds: `domain` declares the Japanese ones in `domain.JapaneseDrills`, and
+`domain.ItemKinds` adds the lesson word drill, which asks a course's own words
+in any study language. Totals of due cards count every kind except shadowing,
+so they include drills an app brings.
 
 Course examples, dialogue lines, corrections, card suggestions and drill
 sentences use `Target` for the text being learned and `Meaning` for its
