@@ -35,9 +35,9 @@ store interface), `core/mcp` (the MCP server), `core/accesstoken` and
 server, and requests to join), `core/ai` (Gemini requests and their limits),
 `core/live` (transcripts and reviews of voice conversations), `core/otp`
 (sign-in codes), `core/oidc` (sign-in with an OpenID Connect provider),
-`core/webpush` (browser notifications), `core/publicnet` (requests to public
-addresses only), `core/ratelimit` (request limits) and `core/coordinator`
-(server lifecycle).
+`core/reminder` (the daily reminder), `core/push` and `core/webpush` (browser
+notifications), `core/publicnet` (requests to public addresses only),
+`core/ratelimit` (request limits) and `core/coordinator` (server lifecycle).
 
 ## Storage contracts
 
@@ -200,9 +200,9 @@ depend on the Japanese app:
 Publishing `core/` now would give a second app FSRS cards, the storage
 contracts, the scheduler with its daily limits and answer receipts, course
 files, the drills over them, progress reports, learner records, AI requests with
-their limits, and access for learners and AI assistants. Each app would still
-write its own web interface and SQLite store. Splitting the module stays a
-separate decision.
+their limits, daily reminders, and access for learners and AI assistants. Each
+app would still write its own web interface and SQLite store. Splitting the
+module stays a separate decision.
 
 ## Constraints
 
