@@ -19,6 +19,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/courseimport"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
@@ -26,7 +27,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 )
 
 var (
@@ -164,7 +164,9 @@ func loadCourses(ctx context.Context, store course.Store, catalog *domain.Catalo
 		owner, ok = coursesUserID, coursesUserID > 0
 	}
 	if ok {
-		courseimport.AtStartupFor(ctx, store, catalog, owner, coursesDir, englishForMandarin.CourseRules)
+		courseimport.Importer{
+			Store: store, Rules: englishForMandarin.CourseRules, Build: catalog.BuildCourse, Key: domain.CourseEntryKey,
+		}.AtStartup(ctx, owner, coursesDir)
 	} else if strings.TrimSpace(coursesDir) != "" {
 		slog.WarnContext(ctx, "course import skipped: set --courses-user-id to a positive account ID")
 	}

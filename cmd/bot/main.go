@@ -18,7 +18,6 @@ import (
 	telegrambot "github.com/omegaatt36/nihon-go-fsrs/internal/app/bot"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 )
 
 var (
@@ -59,7 +58,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if courseOwner == 0 {
 		courseOwner = adminID
 	}
-	courseimport.AtStartup(ctx, store, params.Catalog, courseOwner, config.CoursesDir)
+	config.ImportCourses(ctx, store, params.Catalog, courseOwner)
 	bot := telegrambot.NewServer(telegrambot.Config{
 		BotToken:      config.BotToken,
 		WebAppURL:     webAppURL,

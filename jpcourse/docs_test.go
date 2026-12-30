@@ -1,4 +1,4 @@
-package courseimport
+package jpcourse
 
 import (
 	"os"
@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 var docExample = regexp.MustCompile("(?s)```(json|csv)\n(.*?)```")
@@ -15,7 +14,7 @@ var docExample = regexp.MustCompile("(?s)```(json|csv)\n(.*?)```")
 func TestCourseGuideExamplesImport(t *testing.T) {
 	for _, page := range []string{"courses.md", "zh-TW/courses.md"} {
 		t.Run(page, func(t *testing.T) {
-			raw, err := os.ReadFile("../../../docs/" + page)
+			raw, err := os.ReadFile("../docs/" + page)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -24,7 +23,7 @@ func TestCourseGuideExamplesImport(t *testing.T) {
 				t.Fatal("no json or csv examples")
 			}
 			for i, m := range examples {
-				if _, err := course.Parse(strings.NewReader(m[2]), jpcourse.LessonRules); err != nil {
+				if _, err := course.Parse(strings.NewReader(m[2]), LessonRules); err != nil {
 					t.Errorf("example %d (%s): %v", i+1, m[1], err)
 				}
 			}

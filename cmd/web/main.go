@@ -17,7 +17,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/courseimport"
 )
 
 var (
@@ -49,7 +48,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if courseOwner == 0 && devMode {
 		courseOwner = devUserID
 	}
-	courseimport.AtStartup(ctx, store, params.Catalog, courseOwner, config.CoursesDir)
+	config.ImportCourses(ctx, store, params.Catalog, courseOwner)
 	accounts, err := access.New(access.Options{Allowlist: params.Allowlist, Store: store})
 	if err != nil {
 		return err
