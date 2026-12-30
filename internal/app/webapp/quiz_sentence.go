@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type sentenceQuizView struct {
@@ -33,12 +32,11 @@ type sentenceQuizView struct {
 }
 
 func (h *Handler) previewSentence(ctx context.Context, userID int64, s course.Sentence, at webpart.Asking) webpart.SentencePreview {
-	if !at.Teach || s.Wrong != "" ||
-		!h.scheduler.NeverAnswered(ctx, userID, drill.KindSentence, s.ItemKey()) ||
-		!h.scheduler.NeverAnswered(ctx, userID, domain.ItemOrder, s.ItemKey()) {
+	met := func(kind study.ItemKind) bool { return !h.scheduler.NeverAnswered(ctx, userID, kind, s.ItemKey()) }
+	if !at.Teach || s.Wrong != "" || slices.ContainsFunc(h.sentenceKinds, met) {
 		return webpart.SentencePreview{}
 	}
-	return webpart.SentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.catalog.ExampleAudio(s.Target)}
+	return webpart.SentencePreview{First: true, Ruby: h.sentenceRuby(ctx, s.Target), Audio: h.textbook.LineAudio(s.Target)}
 }
 
 type sentenceAnswerView struct {
@@ -228,7 +226,7 @@ func (h *Handler) renderSentenceQuestion(w http.ResponseWriter, r *http.Request,
 	if direction == drill.SentenceListening {
 		view.PromptAudio = true
 		view.Speech = q.Sentence.Target
-		view.Audio = h.catalog.ExampleAudio(q.Sentence.Target)
+		view.Audio = h.textbook.LineAudio(q.Sentence.Target)
 	} else {
 		view.SentencePreview = h.previewSentence(r.Context(), userID, q.Sentence, at)
 	}
@@ -275,7 +273,7 @@ func (h *Handler) handleSentenceAnswer(w http.ResponseWriter, r *http.Request, u
 		Answer:     answer,
 		AnswerRuby: h.sentenceRuby(r.Context(), s.Target),
 		Prompt:     prompt,
-		Audio:      h.catalog.ExampleAudio(s.Target),
+		Audio:      h.textbook.LineAudio(s.Target),
 		Speech:     s.Target,
 		NextHref:   nextHref,
 	}); err != nil {

@@ -8,7 +8,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type lessonStepView struct {
@@ -31,10 +30,7 @@ const (
 	lessonMinSentences = 4
 )
 
-const (
-	lessonOrderGoal    = 3
-	lessonRolePlayGoal = 3
-)
+const lessonRolePlayGoal = 3
 
 func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
 	hasWords := len(steps) > 0 && steps[0].Kind == "words"
@@ -125,26 +121,26 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 			steps = append(steps, step)
 		}
 	}
+	for _, d := range h.lessonDrills {
+		if part := d.Lesson; !part.Optional {
+			if keys := part.Keys(c, lesson); offers(d.Kind, keys, 1) {
+				planned(part.Step, d.Kind, part.Direction, keys, part.Goal)
+			}
+		}
+	}
 	var keys []string
-	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
-		keys = append(keys, g.ItemKey())
-	}
-	if offers(domain.ItemGrammar, keys, 1) {
-		planned("grammar", domain.ItemGrammar, domain.GrammarFill, keys, domain.DailyGrammar)
-	}
-	keys = nil
 	for _, s := range c.Sentences(lesson, true) {
 		keys = append(keys, s.ItemKey())
 	}
 	if offers(drill.KindSentence, keys, lessonMinSentences) {
 		planned("sentences", drill.KindSentence, drill.SentenceCompose, keys, drill.DailySentences)
 	}
-	keys = nil
-	for _, o := range h.catalog.CourseOrders(c, lesson, true) {
-		keys = append(keys, o.ItemKey())
-	}
-	if offers(domain.ItemOrder, keys, 1) {
-		steps = append(steps, lessonStepView{Kind: "order", Count: day.answeredOf(domain.ItemOrder, keys), Goal: min(lessonOrderGoal, len(keys)), Optional: true})
+	for _, d := range h.lessonDrills {
+		if part := d.Lesson; part.Optional {
+			if keys := part.Keys(c, lesson); offers(d.Kind, keys, 1) {
+				steps = append(steps, lessonStepView{Kind: part.Step, Count: day.answeredOf(d.Kind, keys), Goal: min(part.Goal, len(keys)), Optional: true})
+			}
+		}
 	}
 	if rolePlay {
 		steps = append(steps, lessonStepView{Kind: "rolePlay", Count: day.rolePlayLines, Goal: lessonRolePlayGoal, Optional: true})

@@ -48,9 +48,7 @@ func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
 	if view.AudioPackFiles == nil {
 		view.AudioPackFiles = []string{}
 	}
-	view.Words = len(h.catalog.Words)
-	view.Kanji = len(h.catalog.Kanji)
-	view.Grammar = len(h.catalog.OpenGrammarDrill(""))
+	view.Words, view.Kanji, view.Grammar = h.contents.Words, h.contents.Kanji, h.contents.Grammar
 	if view.Reading == nil {
 		view.Reading = []webpart.Credit{}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 )
 
 type coursesView struct {
@@ -228,7 +229,7 @@ func (h *Handler) handleCourseImport(w http.ResponseWriter, r *http.Request) {
 		h.renderCourses(w, r, userID, coursesView{Error: msg, Data: data, status: http.StatusUnprocessableEntity})
 		return
 	}
-	built := h.catalog.BuildCourse(parsed)
+	built := h.textbook.Build(parsed)
 	id, err := h.courses.SaveCourse(r.Context(), userID, built, !parsed.Partial)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to save course", "error", err)
@@ -311,7 +312,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 		askable = h.checkableWords(r.Context(), userID)
 	}
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: len(h.catalog.CourseOrders(c, l.Number, true)), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: h.lessonOrders(c, l.Number), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
 		if askable != nil {
 			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
 		}
@@ -321,15 +322,15 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 				JA:         ex.Target,
 				ZH:         ex.Meaning,
 				Understood: strings.TrimSpace(ex.Meaning) != "" && knowsSentence(ja),
-				Audio:      h.catalog.ExampleAudio(ex.Target),
+				Audio:      h.textbook.LineAudio(ex.Target),
 			})
 		}
 		for _, d := range l.Dialogue {
-			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.Target, ZH: d.Meaning, Audio: h.catalog.ExampleAudio(d.Target)})
+			lv.Dialogue = append(lv.Dialogue, courseLineView{Speaker: d.Speaker, JA: d.Target, ZH: d.Meaning, Audio: h.textbook.LineAudio(d.Target)})
 		}
 		for _, e := range l.Entries {
 			key := h.words.Key(e)
-			audio, demoAudio, demoText := h.catalog.CourseEntryAudio(e)
+			audio := h.textbook.WordAudio(e)
 			ev := courseEntryView{
 				Word:           e.Word,
 				Reading:        e.Reading,
@@ -337,9 +338,9 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 				POS:            e.POS,
 				Key:            key,
 				Own:            h.ownEntry(e, key),
-				Audio:          audio,
-				PitchDemoAudio: demoAudio,
-				PitchDemoText:  demoText,
+				Audio:          audio.Audio,
+				PitchDemoAudio: audio.PitchDemoAudio,
+				PitchDemoText:  audio.PitchDemoText,
 			}
 			if key != "" {
 				lv.Matched++
@@ -439,12 +440,21 @@ func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key s
 
 func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	var out []grammarNoteView
-	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
-		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
-		for _, e := range g.Examples {
-			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.catalog.GrammarAudio(g.Point.Key, e.Target)})
+	for _, n := range h.textbook.Notes(c, lesson) {
+		v := grammarNoteView{Key: n.Key, Title: n.Title, Pattern: n.Pattern, Note: n.Note}
+		for _, e := range n.Examples {
+			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: e.Audio})
 		}
 		out = append(out, v)
 	}
 	return out
+}
+
+func (h *Handler) lessonOrders(c course.Course, lesson int) int {
+	for _, d := range h.lessonDrills {
+		if d.Lesson.Step == webpart.StepOrder {
+			return len(d.Lesson.Keys(c, lesson))
+		}
+	}
+	return 0
 }
