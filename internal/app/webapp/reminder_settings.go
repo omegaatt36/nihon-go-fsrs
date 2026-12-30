@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type reminderSettingsView struct {
@@ -30,7 +30,7 @@ type reminderSettingsView struct {
 
 type PushNotifier interface {
 	PublicKey() string
-	Subscribe(ctx context.Context, sub domain.PushSubscription) error
+	Subscribe(ctx context.Context, sub push.Subscription) error
 	Unsubscribe(ctx context.Context, sessionID string) error
 	Devices(ctx context.Context, userID int64) ([]string, error)
 	SendTest(ctx context.Context, userID int64, sessionID, title string) error
@@ -92,7 +92,7 @@ func (h *Handler) handleReminderPush(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusBadRequest, "invalid form")
 			return
 		}
-		sub := domain.PushSubscription{SessionID: sessionID, UserID: userID, Endpoint: r.Form.Get("endpoint"), P256dh: p256dh, Auth: auth}
+		sub := push.Subscription{SessionID: sessionID, UserID: userID, Endpoint: r.Form.Get("endpoint"), P256dh: p256dh, Auth: auth}
 		if err := h.push.Subscribe(r.Context(), sub); err != nil {
 			slog.ErrorContext(r.Context(), "failed to turn on notifications", "user_id", userID, "error", err)
 			view.Error, view.status = localeText(r, "Could not turn on notifications. Please try again.", "無法開啟通知，請再試一次。"), http.StatusInternalServerError

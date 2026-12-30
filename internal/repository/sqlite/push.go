@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 )
 
 func (s *Store) PushKey(ctx context.Context, candidate []byte) ([]byte, error) {
@@ -19,7 +19,7 @@ func (s *Store) PushKey(ctx context.Context, candidate []byte) ([]byte, error) {
 	return key, nil
 }
 
-func (s *Store) PutPushSubscription(ctx context.Context, sub domain.PushSubscription) error {
+func (s *Store) PutPushSubscription(ctx context.Context, sub push.Subscription) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: put push subscription: %w", err)
@@ -38,7 +38,7 @@ func (s *Store) PutPushSubscription(ctx context.Context, sub domain.PushSubscrip
 	return nil
 }
 
-func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]domain.PushSubscription, error) {
+func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Time) ([]push.Subscription, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.session_id, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN sessions s ON s.id=p.session_id
 		WHERE p.user_id=? AND s.expires_at>? ORDER BY p.session_id`, userID, formatTime(now))
@@ -46,9 +46,9 @@ func (s *Store) PushSubscriptions(ctx context.Context, userID int64, now time.Ti
 		return nil, fmt.Errorf("sqlite: list push subscriptions: %w", err)
 	}
 	defer rows.Close()
-	var subs []domain.PushSubscription
+	var subs []push.Subscription
 	for rows.Next() {
-		sub := domain.PushSubscription{UserID: userID}
+		sub := push.Subscription{UserID: userID}
 		if err := rows.Scan(&sub.SessionID, &sub.Endpoint, &sub.P256dh, &sub.Auth); err != nil {
 			return nil, fmt.Errorf("sqlite: list push subscriptions: %w", err)
 		}

@@ -8,7 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 )
 
 var _ access.Store = (*Store)(nil)
@@ -90,7 +90,7 @@ func TestSuspensionDeletesCredentials(t *testing.T) {
 	for _, userID := range []int64{2, 3} {
 		id := strconv.FormatInt(userID, 10)
 		putTestSession(t, s, id, userID, now, now.Add(time.Hour))
-		if err := s.PutPushSubscription(t.Context(), domain.PushSubscription{SessionID: "id-" + id, UserID: userID, Endpoint: "https://push.example/" + id, P256dh: []byte("key"), Auth: []byte("auth")}); err != nil {
+		if err := s.PutPushSubscription(t.Context(), push.Subscription{SessionID: "id-" + id, UserID: userID, Endpoint: "https://push.example/" + id, P256dh: []byte("key"), Auth: []byte("auth")}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.PutCode(t.Context(), id, userID, now.Add(time.Hour)); err != nil {
