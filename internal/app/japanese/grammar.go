@@ -323,7 +323,16 @@ func newGrammarDrill(h host) webpart.Drill {
 			scope, _ := webpart.ParseCourseScope(r.PostForm)
 			return grammarNextHref(scope)
 		},
+		Lesson: webpart.LessonPart{Step: "grammar", Keys: d.lessonKeys, Direction: domain.GrammarFill, Goal: domain.DailyGrammar, Questions: 1},
 	}
+}
+
+func (d grammarDrill) lessonKeys(c course.Course, lesson int) []string {
+	var keys []string
+	for _, g := range d.catalog.CourseGrammar(c, lesson, true) {
+		keys = append(keys, g.ItemKey())
+	}
+	return keys
 }
 
 func (d grammarDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {

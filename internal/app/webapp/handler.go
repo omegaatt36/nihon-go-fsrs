@@ -63,6 +63,10 @@ type Handler struct {
 	mcp                  http.Handler
 	oauth                *oauthServer
 	catalog              *domain.Catalog
+	textbook             webpart.Textbook
+	contents             webpart.Contents
+	lessonDrills         []webpart.Drill
+	sentenceKinds        []study.ItemKind
 	language             language.Language
 	appName              string
 	drills               map[study.ItemKind]webpart.Drill
@@ -232,6 +236,16 @@ func newHandler(p Params) (*Handler, error) {
 	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
 	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
 	h.choiceLabels, h.kana = parts.Labels, parts.Kana
+	h.textbook, h.contents = parts.Textbook.WithDefaults(), parts.Contents
+	h.sentenceKinds = []study.ItemKind{drill.KindSentence}
+	for _, d := range parts.Drills {
+		if d.Lesson.Keys != nil {
+			h.lessonDrills = append(h.lessonDrills, d)
+		}
+		if d.OfSentences {
+			h.sentenceKinds = append(h.sentenceKinds, d.Kind)
+		}
+	}
 	h.digester = practice.NewDigester(p.Scheduler, digestOptions(cat.Words, parts))
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)

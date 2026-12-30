@@ -15,7 +15,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type lessonCheckView struct {
@@ -87,11 +86,7 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 	}
 }
 
-const (
-	lessonCheckSentences = 2
-	lessonCheckGrammar   = 1
-	lessonCheckOrders    = 1
-)
+const lessonCheckSentences = 2
 
 func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, askable func(key string) bool) []learner.LessonCheckItem {
 	sentences := learner.LessonCheckPart{Kind: drill.KindSentence, Most: lessonCheckSentences}
@@ -100,13 +95,9 @@ func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, aska
 			sentences.Keys = append(sentences.Keys, s.ItemKey())
 		}
 	}
-	grammar := learner.LessonCheckPart{Kind: domain.ItemGrammar, Most: lessonCheckGrammar}
-	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
-		grammar.Keys = append(grammar.Keys, g.ItemKey())
-	}
-	orders := learner.LessonCheckPart{Kind: domain.ItemOrder, Most: lessonCheckOrders}
-	for _, o := range h.catalog.CourseOrders(c, lesson, true) {
-		orders.Keys = append(orders.Keys, o.ItemKey())
+	parts := []learner.LessonCheckPart{sentences}
+	for _, d := range h.lessonDrills {
+		parts = append(parts, learner.LessonCheckPart{Kind: d.Kind, Most: d.Lesson.Questions, Keys: d.Lesson.Keys(c, lesson)})
 	}
 	words := learner.LessonCheckPart{Kind: h.words.Kind, Most: learner.LessonCheckSize}
 	for _, key := range c.Keys(lesson, true, h.words.Key) {
@@ -114,7 +105,7 @@ func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, aska
 			words.Keys = append(words.Keys, key)
 		}
 	}
-	return learner.PickLessonCheck(seed, sentences, grammar, orders, words)
+	return learner.PickLessonCheck(seed, append(parts, words)...)
 }
 
 func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, userID int64) {

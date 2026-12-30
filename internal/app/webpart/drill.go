@@ -26,6 +26,8 @@ type Parts struct {
 	Kana       []map[string]string
 	Describe   practice.Describe
 	Missions   map[string]practice.MissionTopic
+	Textbook   Textbook
+	Contents   Contents
 }
 
 type WordLevel struct {
@@ -78,24 +80,26 @@ type Asking struct {
 }
 
 type Drill struct {
-	Kind       study.ItemKind
-	Title      string
-	TitleEN    string
-	Enabled    func(w http.ResponseWriter, r *http.Request) bool
-	Available  func() bool
-	Coverage   func(ctx context.Context, userID int64) (Progress, bool)
-	Quiz       func(w http.ResponseWriter, r *http.Request, userID int64)
-	Answer     func(w http.ResponseWriter, r *http.Request, userID int64, queue bool)
-	Askable    func(ctx context.Context, userID int64) AskableFunc
-	Ask        func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool)
-	RetryHref  func(key, direction string, typed bool) string
-	AgainHref  func(r *http.Request) string
-	Typable    func(direction string) bool
-	Label      func(key string) string
-	LabelEN    func(key string) string
-	DetailHref func(key string) string
-	CheckAs    func(ctx context.Context, userID int64, key string) string
-	CourseKey  course.EntryKey
+	Kind        study.ItemKind
+	Title       string
+	TitleEN     string
+	Enabled     func(w http.ResponseWriter, r *http.Request) bool
+	Available   func() bool
+	Coverage    func(ctx context.Context, userID int64) (Progress, bool)
+	Quiz        func(w http.ResponseWriter, r *http.Request, userID int64)
+	Answer      func(w http.ResponseWriter, r *http.Request, userID int64, queue bool)
+	Askable     func(ctx context.Context, userID int64) AskableFunc
+	Ask         func(w http.ResponseWriter, r *http.Request, userID int64, due practice.DueItem, nextHref string, queue bool)
+	RetryHref   func(key, direction string, typed bool) string
+	AgainHref   func(r *http.Request) string
+	Typable     func(direction string) bool
+	Label       func(key string) string
+	LabelEN     func(key string) string
+	DetailHref  func(key string) string
+	CheckAs     func(ctx context.Context, userID int64, key string) string
+	CourseKey   course.EntryKey
+	Lesson      LessonPart
+	OfSentences bool
 }
 
 type AskableFunc func(practice.DueItem) (bool, error)

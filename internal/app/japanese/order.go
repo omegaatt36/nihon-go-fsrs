@@ -248,7 +248,17 @@ func newOrderDrill(h host) webpart.Drill {
 			scope, _ := webpart.ParseCourseScope(r.PostForm)
 			return orderNextHref(scope)
 		},
+		Lesson:      webpart.LessonPart{Step: webpart.StepOrder, Keys: d.lessonKeys, Goal: 3, Optional: true, Questions: 1},
+		OfSentences: true,
 	}
+}
+
+func (d orderDrill) lessonKeys(c course.Course, lesson int) []string {
+	var keys []string
+	for _, o := range d.catalog.CourseOrders(c, lesson, true) {
+		keys = append(keys, o.ItemKey())
+	}
+	return keys
 }
 
 func (d orderDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {
