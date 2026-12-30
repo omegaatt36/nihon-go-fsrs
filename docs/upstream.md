@@ -26,8 +26,9 @@ library, `go-fsrs` and each other; `core/doc_test.go` enforces this. A package
 moves there once nothing in it depends on Japanese or on this app. So far
 these are `core/learning` (FSRS cards), `core/study` (progress, answer
 history, the daily plan, the scheduler and the progress store interface),
-`core/course` (course files, lessons, series, lesson progress and the course
-store interface), `core/mcp` (the MCP server), `core/otp` (sign-in codes),
+`core/drill` (choice, sentence and lesson word drills, and scheduling rules for
+courses), `core/course` (course files, lessons, series, lesson progress and the
+course store interface), `core/mcp` (the MCP server), `core/otp` (sign-in codes),
 `core/oidc` (sign-in with an OpenID Connect provider), `core/webpush` (browser
 notifications), `core/publicnet` (requests to public addresses only) and
 `core/coordinator` (server lifecycle).
@@ -118,14 +119,14 @@ before step 8.
 An app adds a multiple-choice drill as data, without a handler or a view:
 
 ```go
-var capitals = practice.ChoiceDrill{
+var capitals = drill.ChoiceDrill{
 	Kind:    "capital",
 	Title:   "首都",
 	TitleEN: "Capitals",
 	Hint:    "選出這個國家的首都。",
 	HintEN:  "Choose the country's capital.",
 	Badge:   "都",
-	Items: []practice.ChoiceItem{
+	Items: []drill.ChoiceItem{
 		{Key: "fr", Prompt: "法國", Answer: "Paris", Reading: "ˈpær.ɪs", Wrong: []string{"Lyon", "Nice", "Lille"}},
 	},
 }
@@ -171,8 +172,8 @@ These checks pass today:
   behind `CardStore` and `QueueReader` and runs new cards, a miss that comes
   back soon, a longer gap after a right answer and a due-order queue. It also
   lets `study.Scheduler` pick its questions, with new cards held to its daily
-  plan and a missed card back in the review queue, and it imports a course file
-  with its own progress keys.
+  plan and a missed card back in the review queue, asks a choice drill it
+  brings, and imports a course file with its own progress keys.
 - The English prototype runs on the same scheduler, storage and web
   interface, including a retry after a lost response and a correction that
   falls due (step 7). It offers no Japanese reading.
@@ -183,15 +184,15 @@ depend on the Japanese app:
 
 | Package | Why it cannot move as it is |
 |---|---|
-| `internal/service/practice` | Knows no Japanese quiz, but its study log and Live missions read words as `internal/domain` models them, with a kanji spelling and a kana reading. |
+| `internal/service/practice` | Wraps the scheduler with this app's store. Its study log and Live missions read words as `internal/domain` models them, with a kanji spelling and a kana reading. |
 | `internal/app/webapp`, `internal/app/webpart` | Live reviews and course pages read words from the Japanese catalog, and a drill's host lends it that catalog. The Japanese drills, pronunciation scoring and pages, from the mock test to the JLPT exam plan, are already apart, in `internal/app/japanese`. |
 | `internal/domain` | Study languages and tutor instructions share files with kana, conjugation and furigana rules. |
 | `internal/service/courseimport` | Matches and keys words through `internal/domain`. |
 | `internal/repository/sqlite` | Stores this app's own records, such as corrections, lesson checks and access tokens, beside the shared ones. |
 
 Publishing `core/` now would give a second app FSRS cards, the storage
-contracts, the scheduler with its daily limits and answer receipts, and course
-files. Each app would still write its own web interface and SQLite store.
+contracts, the scheduler with its daily limits and answer receipts, course files
+and the drills over them. Each app would still write its own web interface and SQLite store.
 Splitting the module stays a separate decision.
 
 ## Constraints
