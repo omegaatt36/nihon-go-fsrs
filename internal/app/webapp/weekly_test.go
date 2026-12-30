@@ -67,7 +67,7 @@ func TestHomeShowsLastWeekRecapInTheFirstDaysOfAWeek(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	ctx := t.Context()
 	now := learnerNow(t)
-	monday := domain.WeekStart(now)
+	monday := study.WeekStart(now)
 	lastWeek := monday.AddDate(0, 0, -5)
 	if err := store.RecordActivityDay(ctx, 0, lastWeek); err != nil {
 		t.Fatal(err)

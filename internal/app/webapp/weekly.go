@@ -119,7 +119,7 @@ func comebackWord(answers []study.AnswerRecord, words study.ItemKind, start, end
 func (h *Handler) recentWeeks(ctx context.Context, userID int64, now time.Time, count int) ([]weekView, error) {
 	mondays := make([]time.Time, count)
 	for i := range mondays {
-		mondays[i] = domain.WeekStart(now).AddDate(0, 0, -7*i)
+		mondays[i] = study.WeekStart(now).AddDate(0, 0, -7*i)
 	}
 	answers, err := h.scheduler.AnswersSince(ctx, userID, mondays[count-1])
 	if err != nil {
@@ -145,10 +145,10 @@ func (h *Handler) weekInputs(ctx context.Context, userID int64) ([]string, map[s
 }
 
 func (h *Handler) weeklyRecap(ctx context.Context, userID int64, now time.Time) *weeklyRecapView {
-	if h.scheduler == nil || domain.DaysIntoWeek(now) >= recapDays {
+	if h.scheduler == nil || study.DaysIntoWeek(now) >= recapDays {
 		return nil
 	}
-	end := domain.WeekStart(now)
+	end := study.WeekStart(now)
 	start := end.AddDate(0, 0, -7)
 	answers, err := h.scheduler.AnswersSince(ctx, userID, start.Add(-comebackLookback))
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -112,7 +113,7 @@ func TestSuggestionRequestsRefuse(t *testing.T) {
 		"no meaning":      `{"ja":"コーヒーをください。"}`,
 		"nothing changed": `{"ja":"はい。","meaning":"是。","said":"はい"}`,
 		"unknown field":   `{"ja":"はい。","meaning":"是。","card":"x"}`,
-		"too long":        `{"ja":"` + strings.Repeat("あ", domain.CorrectionMaxRunes+1) + `","meaning":"是。"}`,
+		"too long":        `{"ja":"` + strings.Repeat("あ", learner.CorrectionMaxRunes+1) + `","meaning":"是。"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, res := callTool(t, server, writeSecret, "suggest_sentence_card", args); !res.IsError {

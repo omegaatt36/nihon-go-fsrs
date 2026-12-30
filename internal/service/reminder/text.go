@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -79,7 +80,7 @@ func (p storedPrefs) reviews(kind study.ItemKind) bool {
 var originalReviewKinds = []study.ItemKind{domain.ItemKana, domain.ItemVocab, domain.ItemVerb, domain.ItemParticle, domain.ItemCloze}
 
 // why: which drills are left out must match storedReviewOff in frontend/src/lib/settings.ts, or reminder counts differ from Home's
-func readPrefs(ctx context.Context, store domain.LearnerPreferencesStore, userID int64) storedPrefs {
+func readPrefs(ctx context.Context, store learner.PreferencesStore, userID int64) storedPrefs {
 	if store == nil {
 		return storedPrefs{}
 	}

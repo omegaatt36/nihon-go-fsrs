@@ -3,8 +3,8 @@ package japanese
 import (
 	"net/http"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
@@ -12,10 +12,10 @@ type readingPages struct {
 	webpart.Host
 	reader   *reading.Reader
 	index    *readingCatalogIndex
-	ownTexts domain.OwnTextStore
+	ownTexts learner.OwnTextStore
 }
 
-func newReadingPages(h webpart.Host, reader *reading.Reader, ownTexts domain.OwnTextStore) readingPages {
+func newReadingPages(h webpart.Host, reader *reading.Reader, ownTexts learner.OwnTextStore) readingPages {
 	return readingPages{Host: h, reader: reader, index: newReadingCatalogIndex(h.Catalog().Words), ownTexts: ownTexts}
 }
 

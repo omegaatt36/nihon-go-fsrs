@@ -12,6 +12,7 @@ import (
 
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -133,7 +134,7 @@ func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 	h, _, imported := newEnglishLessons(t)
 	id := strconv.FormatInt(imported.ID, 10)
 	href, words := "/ui/api/quiz?kind=checkpoint&course="+id+"&lesson=1", 0
-	for range domain.LessonCheckSize + 1 {
+	for range learner.LessonCheckSize + 1 {
 		got := decodeEnvelope[struct {
 			ItemKey, Answer, NextHref string
 			First                     bool
@@ -168,7 +169,7 @@ func TestEnglishLessonCheckAsksLessonWords(t *testing.T) {
 	if c := got.Check; c == nil || !c.Passed || c.Total != 6 || c.Next == nil || c.Next.Lesson != 2 {
 		t.Fatalf("check result = %+v, want a pass over four words and two sentences, and lesson 2 next", c)
 	}
-	if len(got.Milestones) != 1 || got.Milestones[0].Kind != domain.MilestoneLesson || got.Milestones[0].Lesson != 1 {
+	if len(got.Milestones) != 1 || got.Milestones[0].Kind != learner.MilestoneLesson || got.Milestones[0].Lesson != 1 {
 		t.Errorf("milestones = %+v, want lesson 1 finished", got.Milestones)
 	}
 }

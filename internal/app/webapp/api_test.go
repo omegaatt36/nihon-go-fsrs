@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
@@ -381,11 +382,11 @@ func TestAPICrossOriginRegisteredMutationDoesNotPersist(t *testing.T) {
 
 type failingReminderSettingsStore struct{}
 
-func (failingReminderSettingsStore) Get(context.Context, int64) (domain.ReminderSettings, error) {
-	return domain.ReminderSettings{}, errors.New("storage unavailable")
+func (failingReminderSettingsStore) Get(context.Context, int64) (learner.ReminderSettings, error) {
+	return learner.ReminderSettings{}, errors.New("storage unavailable")
 }
 
-func (failingReminderSettingsStore) Save(context.Context, int64, domain.ReminderSettings) error {
+func (failingReminderSettingsStore) Save(context.Context, int64, learner.ReminderSettings) error {
 	return errors.New("storage unavailable")
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/open-spaced-repetition/go-fsrs/v4"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -25,7 +26,7 @@ func TestSummaryAnnouncesAMilestoneOnceAndStatsListIt(t *testing.T) {
 	}
 
 	got := postSummary(t, h, "correct=10", "total=10", "kind=due")
-	if len(got.Milestones) != 1 || got.Milestones[0].Kind != domain.MilestoneWords || got.Milestones[0].Count != 10 || got.Milestones[0].ReachedAt == nil {
+	if len(got.Milestones) != 1 || got.Milestones[0].Kind != learner.MilestoneWords || got.Milestones[0].Count != 10 || got.Milestones[0].ReachedAt == nil {
 		t.Fatalf("summary milestones = %+v, want 10 mastered words, dated", got.Milestones)
 	}
 	if again := postSummary(t, h, "correct=0", "total=0", "kind=due"); len(again.Milestones) != 0 {
@@ -43,14 +44,14 @@ func TestMilestonesNameAFinishedLessonUntilItsCourseIsRemoved(t *testing.T) {
 	h := &Handler{}
 	courses := map[int64]course.Course{7: {ID: 7, Title: "初級日語 2", Series: "初級日語", Volume: 2}}
 	at := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
-	v, ok := h.describeMilestone(domain.LessonMilestone(7, 3).ID, at, courses)
+	v, ok := h.describeMilestone(learner.LessonMilestone(7, 3).ID, at, courses)
 	if !ok || v.Lesson != 3 || v.Volume != 2 || v.Book != "初級日語" || v.ReachedAt == nil || !v.ReachedAt.Equal(at) {
 		t.Errorf("describeMilestone = %+v, %v; want lesson 3 of volume 2 of 初級日語", v, ok)
 	}
-	if _, ok := h.describeMilestone(domain.LessonMilestone(8, 1).ID, at, courses); ok {
+	if _, ok := h.describeMilestone(learner.LessonMilestone(8, 1).ID, at, courses); ok {
 		t.Error("a milestone of a removed course is still described")
 	}
-	if v, ok := h.describeMilestone(domain.WordsMilestone(50).ID, time.Time{}, courses); !ok || v.ReachedAt != nil {
+	if v, ok := h.describeMilestone(learner.WordsMilestone(50).ID, time.Time{}, courses); !ok || v.ReachedAt != nil {
 		t.Errorf("an undated milestone = %+v, %v; want no date", v, ok)
 	}
 }

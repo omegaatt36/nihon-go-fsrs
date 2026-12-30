@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 const (
@@ -171,7 +171,7 @@ func (h *Handler) adoptDeviceTimezone(r *http.Request, userID int64) {
 }
 
 func (h *Handler) adoptTimezone(r *http.Request, userID int64, zone string) {
-	if _, err := domain.ParseTimezone(zone); err != nil {
+	if _, err := study.ParseTimezone(zone); err != nil {
 		return
 	}
 	if err := h.scheduler.InitializeDailyPlan(r.Context(), userID, zone); err != nil {

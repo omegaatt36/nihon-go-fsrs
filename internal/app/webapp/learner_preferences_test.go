@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -16,15 +17,15 @@ import (
 )
 
 type fakeLearnerPreferencesStore struct {
-	rows map[int64]domain.LearnerPreferences
+	rows map[int64]learner.Preferences
 }
 
-func (s *fakeLearnerPreferencesStore) LearnerPreferences(_ context.Context, userID int64) (domain.LearnerPreferences, bool, error) {
+func (s *fakeLearnerPreferencesStore) LearnerPreferences(_ context.Context, userID int64) (learner.Preferences, bool, error) {
 	row, ok := s.rows[userID]
 	return row, ok, nil
 }
 
-func (s *fakeLearnerPreferencesStore) SaveLearnerPreferences(_ context.Context, userID int64, preferences domain.LearnerPreferences) error {
+func (s *fakeLearnerPreferencesStore) SaveLearnerPreferences(_ context.Context, userID int64, preferences learner.Preferences) error {
 	s.rows[userID] = preferences
 	return nil
 }
@@ -32,7 +33,7 @@ func (s *fakeLearnerPreferencesStore) SaveLearnerPreferences(_ context.Context, 
 func newPreferencesTestHandler(t *testing.T) (*Handler, *fakeLearnerPreferencesStore) {
 	t.Helper()
 	h := newTestHandler(t)
-	store := &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{}}
+	store := &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	h.preferences = store
 	return h, store
 }
@@ -126,7 +127,7 @@ func TestDueQueueHonorsTypedPreferences(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, store := newTestHandlerWithStore(t)
-			h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{
+			h.preferences = &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{
 				0: {Settings: json.RawMessage(tc.settings), Prefs: json.RawMessage(`{}`)},
 			}}
 			seedProgressDue(t, store, tc.kind, tc.direction, tc.itemKey, time.Now().Add(-time.Hour))

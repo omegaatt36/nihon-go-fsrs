@@ -1,27 +1,9 @@
 package domain
 
 import (
-	"context"
 	"strings"
-	"time"
 	"unicode"
-
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
-
-type MistakeRecord struct {
-	Kind      study.ItemKind
-	Key       string
-	Direction string
-	Expected  string
-	Picked    string
-	At        time.Time
-}
-
-type MistakeStore interface {
-	SaveMistake(ctx context.Context, userID int64, requestID string, m MistakeRecord) error
-	MistakesSince(ctx context.Context, userID int64, since time.Time) ([]MistakeRecord, error)
-}
 
 type ReadingSlip string
 

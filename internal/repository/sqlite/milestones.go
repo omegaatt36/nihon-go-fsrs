@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/repository/sqlite/sqlitedb"
 )
 
-var _ domain.MilestoneStore = (*Store)(nil)
+var _ learner.MilestoneStore = (*Store)(nil)
 
 const backfillMilestone = "backfill"
 

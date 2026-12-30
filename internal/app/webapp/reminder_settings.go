@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -56,7 +58,7 @@ func (h *Handler) storedReminderSettings(r *http.Request, userID int64) reminder
 		view.status = http.StatusInternalServerError
 	} else {
 		view.Enabled = settings.Enabled
-		view.Time = domain.FormatReminderTime(settings.MinuteOfDay)
+		view.Time = learner.FormatReminderTime(settings.MinuteOfDay)
 		view.Timezone = settings.Timezone
 		view.Telegram = settings.Telegram
 	}
@@ -143,21 +145,21 @@ func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Requ
 	}
 
 	view := reminderSettingsView{Enabled: enabled, Time: timeRaw, Timezone: timezone, Telegram: telegram}
-	minuteOfDay, err := domain.ParseReminderTime(timeRaw)
+	minuteOfDay, err := learner.ParseReminderTime(timeRaw)
 	if err != nil {
 		view.Error = localeText(r, "Time must be formatted as HH:MM (for example 05:30).", "時間格式須為 HH:MM（例如 05:30）。")
 		view.status = http.StatusUnprocessableEntity
 		h.renderReminderSettings(w, r, userID, view)
 		return
 	}
-	if _, err := domain.ParseTimezone(timezone); err != nil {
+	if _, err := study.ParseTimezone(timezone); err != nil {
 		view.Error = localeText(r, "Enter a valid timezone name (for example Asia/Taipei) or tap \"Use device timezone\".", "請輸入有效的時區名稱（例如 Asia/Taipei），或按「使用裝置時區」。")
 		view.status = http.StatusUnprocessableEntity
 		h.renderReminderSettings(w, r, userID, view)
 		return
 	}
 
-	settings := domain.ReminderSettings{Enabled: enabled, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: telegram}
+	settings := learner.ReminderSettings{Enabled: enabled, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: telegram}
 	if err := h.reminderSettings.Save(r.Context(), userID, settings); err != nil {
 		slog.ErrorContext(r.Context(), "failed to save reminder settings", "user_id", userID, "error", err)
 		view.Error = localeText(r, "Could not save settings. Please try again.", "無法儲存設定，請再試一次。")
@@ -168,7 +170,7 @@ func (h *Handler) handleReminderSettingsSave(w http.ResponseWriter, r *http.Requ
 	slog.Info("reminder settings saved", "user_id", userID, "enabled", enabled, "minute_of_day", minuteOfDay, "timezone", timezone)
 
 	view.Saved = true
-	view.Time = domain.FormatReminderTime(minuteOfDay)
+	view.Time = learner.FormatReminderTime(minuteOfDay)
 	h.renderReminderSettings(w, r, userID, view)
 }
 

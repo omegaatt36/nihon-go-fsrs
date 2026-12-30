@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func TestReminderSettingsStoreRoundtrip(t *testing.T) {
@@ -29,7 +29,7 @@ func TestReminderSettingsStoreRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get settings for absent user: %v", err)
 	}
-	defaults := domain.DefaultReminderSettings()
+	defaults := learner.DefaultReminderSettings()
 	if defaults.Timezone != "America/Sao_Paulo" {
 		t.Fatalf("default timezone = %q, want the process zone", defaults.Timezone)
 	}
@@ -37,7 +37,7 @@ func TestReminderSettingsStoreRoundtrip(t *testing.T) {
 		t.Fatalf("absent user settings = %+v, want defaults %+v", got, defaults)
 	}
 
-	want := domain.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns", Telegram: false}
+	want := learner.ReminderSettings{Enabled: true, MinuteOfDay: 1350, Timezone: "America/St_Johns", Telegram: false}
 	if err := adapter.Save(ctx, 42, want); err != nil {
 		t.Fatalf("save settings: %v", err)
 	}

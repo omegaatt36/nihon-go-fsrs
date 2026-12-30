@@ -258,10 +258,10 @@ func (s *Scheduler) ActivityDays(ctx context.Context, userID int64) ([]string, e
 	return days, nil
 }
 
-func (s *Scheduler) WeekStreak(ctx context.Context, userID int64, now time.Time) (domain.WeekStreak, error) {
+func (s *Scheduler) WeekStreak(ctx context.Context, userID int64, now time.Time) (study.WeekStreak, error) {
 	days, err := s.ActivityDays(ctx, userID)
 	if err != nil {
-		return domain.WeekStreak{}, err
+		return study.WeekStreak{}, err
 	}
-	return domain.WeeklyStreak(days, now), nil
+	return study.WeeklyStreak(days, now), nil
 }

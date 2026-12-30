@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
@@ -84,25 +85,34 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 	}
 }
 
-func (h *Handler) lessonCheckPool(c course.Course, lesson int, askable func(key string) bool) domain.LessonCheckPool {
-	pool := domain.LessonCheckPool{WordKind: h.words.Kind}
+const (
+	lessonCheckSentences = 2
+	lessonCheckGrammar   = 1
+	lessonCheckOrders    = 1
+)
+
+func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, askable func(key string) bool) []learner.LessonCheckItem {
+	sentences := learner.LessonCheckPart{Kind: domain.ItemSentence, Most: lessonCheckSentences}
+	if all := c.Sentences(lesson, true); len(all) >= lessonMinSentences {
+		for _, s := range all {
+			sentences.Keys = append(sentences.Keys, s.ItemKey())
+		}
+	}
+	grammar := learner.LessonCheckPart{Kind: domain.ItemGrammar, Most: lessonCheckGrammar}
+	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
+		grammar.Keys = append(grammar.Keys, g.ItemKey())
+	}
+	orders := learner.LessonCheckPart{Kind: domain.ItemOrder, Most: lessonCheckOrders}
+	for _, o := range h.catalog.CourseOrders(c, lesson, true) {
+		orders.Keys = append(orders.Keys, o.ItemKey())
+	}
+	words := learner.LessonCheckPart{Kind: h.words.Kind, Most: learner.LessonCheckSize}
 	for _, key := range c.Keys(lesson, true, h.words.Key) {
 		if askable(key) {
-			pool.Words = append(pool.Words, key)
+			words.Keys = append(words.Keys, key)
 		}
 	}
-	if sentences := c.Sentences(lesson, true); len(sentences) >= lessonMinSentences {
-		for _, s := range sentences {
-			pool.Sentences = append(pool.Sentences, s.ItemKey())
-		}
-	}
-	for _, g := range h.catalog.CourseGrammar(c, lesson, true) {
-		pool.Grammar = append(pool.Grammar, g.ItemKey())
-	}
-	for _, o := range h.catalog.CourseOrders(c, lesson, true) {
-		pool.Orders = append(pool.Orders, o.ItemKey())
-	}
-	return pool
+	return learner.PickLessonCheck(seed, sentences, grammar, orders, words)
 }
 
 func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, userID int64) {
@@ -124,7 +134,7 @@ func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, 
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
-	picked := h.lessonCheckPool(c, check.lesson, h.checkableWords(r.Context(), userID)).Pick(check.seed(userID))
+	picked := h.pickLessonCheck(check.seed(userID), c, check.lesson, h.checkableWords(r.Context(), userID))
 	items := make([]practice.DueItem, len(picked))
 	for i, it := range picked {
 		items[i] = practice.DueItem{Kind: it.Kind, ItemKey: it.ItemKey}
@@ -154,21 +164,21 @@ func (h *Handler) lessonCheckResult(r *http.Request, userID int64) (*lessonCheck
 		}
 		return nil, false
 	}
-	items := h.lessonCheckPool(c, check.lesson, h.checkableWords(ctx, userID)).Pick(check.seed(userID))
+	items := h.pickLessonCheck(check.seed(userID), c, check.lesson, h.checkableWords(ctx, userID))
 	answers, err := h.scheduler.AnswersSince(ctx, userID, check.since)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to load answers for a lesson check result", "error", err)
 		return nil, false
 	}
-	correct, answered := domain.LessonCheckScore(items, answers)
+	correct, answered := learner.LessonCheckScore(items, answers)
 	v := &lessonCheckResultView{
 		Course: check.course, Lesson: check.lesson,
 		Correct: correct, Total: len(items),
 		Finished: len(items) > 0 && answered == len(items),
 	}
-	v.Passed = v.Finished && domain.LessonCheckPasses(correct, len(items))
+	v.Passed = v.Finished && learner.LessonCheckPasses(correct, len(items))
 	if v.Finished && h.lessonChecks != nil {
-		if _, err := h.lessonChecks.SaveLessonCheck(ctx, userID, domain.LessonCheck{CourseID: check.course, Lesson: check.lesson, Correct: correct, Total: len(items)}, now); err != nil {
+		if _, err := h.lessonChecks.SaveLessonCheck(ctx, userID, learner.LessonCheck{CourseID: check.course, Lesson: check.lesson, Correct: correct, Total: len(items)}, now); err != nil {
 			slog.ErrorContext(ctx, "failed to save a lesson check", "error", err)
 		}
 	}
@@ -199,7 +209,7 @@ func (h *Handler) nextAfterLesson(ctx context.Context, userID int64, c course.Co
 	return nil
 }
 
-func (h *Handler) lessonChecksFor(ctx context.Context, userID, course int64) map[int]domain.LessonCheck {
+func (h *Handler) lessonChecksFor(ctx context.Context, userID, course int64) map[int]learner.LessonCheck {
 	if h.lessonChecks == nil {
 		return nil
 	}
@@ -211,13 +221,13 @@ func (h *Handler) lessonChecksFor(ctx context.Context, userID, course int64) map
 	return checks
 }
 
-func (h *Handler) lessonCheckFor(c course.Course, lesson int, askable func(key string) bool, checks map[int]domain.LessonCheck) *lessonCheckView {
+func (h *Handler) lessonCheckFor(c course.Course, lesson int, askable func(key string) bool, checks map[int]learner.LessonCheck) *lessonCheckView {
 	if h.lessonChecks == nil {
 		return nil
 	}
 	best := checks[lesson]
 	return &lessonCheckView{
-		Ready:   len(h.lessonCheckPool(c, lesson, askable).Pick(0)) > 0,
+		Ready:   len(h.pickLessonCheck(0, c, lesson, askable)) > 0,
 		Correct: best.Correct,
 		Total:   best.Total,
 		Passed:  best.Passed(),

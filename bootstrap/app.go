@@ -15,7 +15,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 type App struct {
@@ -80,7 +80,7 @@ func hostTimezone(localtimePath string) *time.Location {
 	if !ok {
 		return time.UTC
 	}
-	location, err := domain.ParseTimezone(name)
+	location, err := study.ParseTimezone(name)
 	if err != nil {
 		return time.UTC
 	}

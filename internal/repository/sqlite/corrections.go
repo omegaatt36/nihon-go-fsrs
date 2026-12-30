@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
-var _ domain.CorrectionStore = (*Store)(nil)
+var _ learner.CorrectionStore = (*Store)(nil)
 
-func (s *Store) SaveCorrection(ctx context.Context, userID int64, c domain.Correction) (domain.Correction, error) {
+func (s *Store) SaveCorrection(ctx context.Context, userID int64, c learner.Correction) (learner.Correction, error) {
 	var created string
 	err := s.db.QueryRowContext(ctx,
 		`INSERT INTO corrections(user_id, said, ja, zh, note, created_at) VALUES(?,?,?,?,?,?)
@@ -17,24 +17,24 @@ func (s *Store) SaveCorrection(ctx context.Context, userID int64, c domain.Corre
 		 RETURNING id, created_at`,
 		userID, c.Said, c.Target, c.Meaning, c.Note, formatTime(c.Created)).Scan(&c.ID, &created)
 	if err != nil {
-		return domain.Correction{}, fmt.Errorf("sqlite: save correction: %w", err)
+		return learner.Correction{}, fmt.Errorf("sqlite: save correction: %w", err)
 	}
 	if c.Created, err = parseTime(created); err != nil {
-		return domain.Correction{}, fmt.Errorf("sqlite: correction time: %w", err)
+		return learner.Correction{}, fmt.Errorf("sqlite: correction time: %w", err)
 	}
 	return c, nil
 }
 
-func (s *Store) Corrections(ctx context.Context, userID int64) ([]domain.Correction, error) {
+func (s *Store) Corrections(ctx context.Context, userID int64) ([]learner.Correction, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, said, ja, zh, note, created_at FROM corrections WHERE user_id=? ORDER BY id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list corrections: %w", err)
 	}
 	defer rows.Close()
-	var out []domain.Correction
+	var out []learner.Correction
 	for rows.Next() {
-		var c domain.Correction
+		var c learner.Correction
 		var created string
 		if err := rows.Scan(&c.ID, &c.Said, &c.Target, &c.Meaning, &c.Note, &created); err != nil {
 			return nil, fmt.Errorf("sqlite: scan correction: %w", err)

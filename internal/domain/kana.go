@@ -1,6 +1,9 @@
 package domain
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 type Mode string
 
@@ -388,3 +391,5 @@ func ConfusableRomaji(mode Mode, r string) []string {
 	}
 	return out
 }
+
+func HasKana(s string) bool { return strings.ContainsFunc(s, isKana) }

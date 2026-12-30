@@ -1,4 +1,4 @@
-package domain
+package learner
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 )
 
+// WordMilestones are the counts of learned words worth celebrating.
 var WordMilestones = []int{10, 25, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 2000}
 
 type MilestoneKind string
@@ -18,6 +19,8 @@ const (
 	MilestoneLesson MilestoneKind = "lesson"
 )
 
+// Milestone is something reached for the first time. Its ID is stored, so it never
+// changes.
 type Milestone struct {
 	ID        string
 	Kind      MilestoneKind
@@ -43,6 +46,7 @@ func LessonMilestone(course int64, lesson int) Milestone {
 	}
 }
 
+// ParseMilestone reads the ID of a stored milestone.
 func ParseMilestone(id string) (Milestone, error) {
 	parts := strings.Split(id, ":")
 	switch MilestoneKind(parts[0]) {
@@ -69,6 +73,7 @@ func ParseMilestone(id string) (Milestone, error) {
 }
 
 type MilestoneStore interface {
+	// ReachMilestones returns only the IDs that are new.
 	ReachMilestones(ctx context.Context, userID int64, ids []string, at time.Time) ([]string, error)
 	Milestones(ctx context.Context, userID int64) (map[string]time.Time, error)
 }

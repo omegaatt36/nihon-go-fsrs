@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
@@ -139,7 +140,7 @@ func TestStoriesNeedWordsAndRoom(t *testing.T) {
 	})
 	t.Run("no room", func(t *testing.T) {
 		f := newStoryFixture(t, testCatalogWords(t, storyMinWords))
-		for range domain.OwnTextLimit {
+		for range learner.OwnTextLimit {
 			saveOwn(t, f.h, "", "朝です。")
 		}
 		if rec := serveStatus(pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusConflict || len(f.avoid) != 0 {

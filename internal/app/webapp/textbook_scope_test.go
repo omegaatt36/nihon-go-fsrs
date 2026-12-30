@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -18,7 +19,7 @@ const scopeCourseJSON = `{"book":"Primer","lessons":[
 
 func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	prefs := &fakeLearnerPreferencesStore{rows: map[int64]domain.LearnerPreferences{}}
+	prefs := &fakeLearnerPreferencesStore{rows: map[int64]learner.Preferences{}}
 	h.preferences = prefs
 	course := decodeEnvelope[courseView](t, serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {scopeCourseJSON}})).Data
 	if course.Lessons[0].Matched != 3 || course.Lessons[0].Entries[1].Own || course.Lessons[1].Matched != 1 {
@@ -44,7 +45,7 @@ func TestDrillsKeepToTheFocusedTextbook(t *testing.T) {
 		t.Errorf("adjective question = %s in %s, want 赤い in the negative form", a.Word.Kanji, a.Form)
 	}
 
-	prefs.rows[0] = domain.LearnerPreferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
+	prefs.rows[0] = learner.Preferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
 	if v := decodeEnvelope[japanese.VerbQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=verb&form=te&set=n5", nil)).Data; v.Form != domain.FormTe {
 		t.Errorf("verb form = %s with an N5 focus, want the requested te form", v.Form)
 	}

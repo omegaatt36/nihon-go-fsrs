@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
@@ -42,20 +43,20 @@ type Handler struct {
 	audio                *audioHandler
 	adminStatus          AdminReminderStatusSource
 	adminTrigger         AdminReminderTrigger
-	reminderSettings     domain.ReminderSettingsStore
+	reminderSettings     learner.ReminderSettingsStore
 	push                 PushNotifier
-	preferences          domain.LearnerPreferencesStore
+	preferences          learner.PreferencesStore
 	ai                   *ai.Service
 	digester             *practice.Digester
 	liveSessions         domain.LiveSessionStore
 	liveReviews          domain.LiveReviewStore
 	missions             MissionHistory
 	courses              course.Store
-	corrections          domain.CorrectionStore
-	cardSuggestions      domain.CardSuggestionStore
-	lessonChecks         domain.LessonCheckStore
-	milestones           domain.MilestoneStore
-	mistakes             domain.MistakeStore
+	corrections          learner.CorrectionStore
+	cardSuggestions      learner.CardSuggestionStore
+	lessonChecks         learner.LessonCheckStore
+	milestones           learner.MilestoneStore
+	mistakes             learner.MistakeStore
 	accessTokens         *accesstoken.Service
 	mcp                  http.Handler
 	oauth                *oauthServer
@@ -109,18 +110,18 @@ type Params struct {
 	AdminUserID          int64
 	AdminReminderStatus  AdminReminderStatusSource
 	AdminReminderTrigger AdminReminderTrigger
-	ReminderSettings     domain.ReminderSettingsStore
+	ReminderSettings     learner.ReminderSettingsStore
 	Push                 PushNotifier
-	LearnerPreferences   domain.LearnerPreferencesStore
+	LearnerPreferences   learner.PreferencesStore
 	LiveSessions         domain.LiveSessionStore
 	MissionHistory       MissionHistory
 	LiveReviews          domain.LiveReviewStore
 	Courses              course.Store
-	Corrections          domain.CorrectionStore
-	CardSuggestions      domain.CardSuggestionStore
-	LessonChecks         domain.LessonCheckStore
-	Mistakes             domain.MistakeStore
-	Milestones           domain.MilestoneStore
+	Corrections          learner.CorrectionStore
+	CardSuggestions      learner.CardSuggestionStore
+	LessonChecks         learner.LessonCheckStore
+	Mistakes             learner.MistakeStore
+	Milestones           learner.MilestoneStore
 	Language             *domain.StudyLanguage
 	LanguageParts        func(webpart.Host) webpart.Parts
 	Drills               []study.ItemKind

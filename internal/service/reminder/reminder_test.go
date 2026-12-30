@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -90,7 +91,7 @@ func TestRunCycleMixedOutcomesCountsExact(t *testing.T) {
 	settings.byUser[1] = enabledSettings(0, "UTC")
 	settings.byUser[2] = enabledSettings(0, "UTC")
 	settings.errOn[6] = errors.New("db down")
-	settings.byUser[4] = domain.ReminderSettings{Enabled: false, MinuteOfDay: 0, Timezone: "UTC"}
+	settings.byUser[4] = learner.ReminderSettings{Enabled: false, MinuteOfDay: 0, Timezone: "UTC"}
 	settings.byUser[5] = enabledSettings(9*60+30, "UTC")
 	deps := Deps{
 		Users:    &listerStub{users: []int64{1, 2, 3, 4, 5, 6}},
@@ -231,31 +232,31 @@ func (f *dedupFake) ReminderSent(_ context.Context, userID int64, day time.Time)
 }
 
 type settingsFake struct {
-	byUser map[int64]domain.ReminderSettings
+	byUser map[int64]learner.ReminderSettings
 	errOn  map[int64]error
 }
 
 func newSettingsFake() *settingsFake {
-	return &settingsFake{byUser: map[int64]domain.ReminderSettings{}, errOn: map[int64]error{}}
+	return &settingsFake{byUser: map[int64]learner.ReminderSettings{}, errOn: map[int64]error{}}
 }
 
-func (s *settingsFake) Get(_ context.Context, userID int64) (domain.ReminderSettings, error) {
+func (s *settingsFake) Get(_ context.Context, userID int64) (learner.ReminderSettings, error) {
 	if err, ok := s.errOn[userID]; ok {
-		return domain.ReminderSettings{}, err
+		return learner.ReminderSettings{}, err
 	}
 	if settings, ok := s.byUser[userID]; ok {
 		return settings, nil
 	}
-	return domain.DefaultReminderSettings(), nil
+	return learner.DefaultReminderSettings(), nil
 }
 
-func (s *settingsFake) Save(_ context.Context, userID int64, settings domain.ReminderSettings) error {
+func (s *settingsFake) Save(_ context.Context, userID int64, settings learner.ReminderSettings) error {
 	s.byUser[userID] = settings
 	return nil
 }
 
-func enabledSettings(minuteOfDay int, timezone string) domain.ReminderSettings {
-	return domain.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: true}
+func enabledSettings(minuteOfDay int, timezone string) learner.ReminderSettings {
+	return learner.ReminderSettings{Enabled: true, MinuteOfDay: minuteOfDay, Timezone: timezone, Telegram: true}
 }
 
 func testDeps(users []int64, counter *counterStub, sender *senderStub, dedup *dedupFake, now time.Time) Deps {
@@ -746,8 +747,8 @@ func TestRunOnceCountsShadowingApartFromReviews(t *testing.T) {
 	}
 	en := texts[domain.LocaleEN]
 	want := map[int64]string{
-		1: reminderMessage(en, 2, 5, now, domain.WeekStreak{}, now),
-		2: reminderMessage(en, 0, 4, now, domain.WeekStreak{}, now),
+		1: reminderMessage(en, 2, 5, now, study.WeekStreak{}, now),
+		2: reminderMessage(en, 0, 4, now, study.WeekStreak{}, now),
 	}
 	for id, text := range want {
 		if sender.sent[id] != text {

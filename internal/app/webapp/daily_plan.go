@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const moreNewItems = 5
@@ -32,7 +31,7 @@ func (h *Handler) handleDailyPlanSave(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, e1 := strconv.Atoi(r.PostFormValue("new_limit"))
 	timezone := r.PostFormValue("timezone")
-	if _, err := domain.ParseTimezone(timezone); err != nil || e1 != nil || limit < 0 || limit > 100 {
+	if _, err := study.ParseTimezone(timezone); err != nil || e1 != nil || limit < 0 || limit > 100 {
 		renderError(w, r, http.StatusBadRequest, "invalid daily plan")
 		return
 	}

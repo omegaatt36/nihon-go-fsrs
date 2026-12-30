@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func storyAnswer(t *testing.T, title string, sentences ...string) string {
@@ -27,7 +27,7 @@ func storyAnswer(t *testing.T, title string, sentences ...string) string {
 }
 
 func TestParseStoryRefusesWhatIsNoStory(t *testing.T) {
-	long := strings.Repeat("あ", domain.OwnTextLineMaxRunes+1)
+	long := strings.Repeat("あ", learner.OwnTextLineMaxRunes+1)
 	for name, answer := range map[string]string{
 		"not JSON":       "昔々",
 		"too short":      storyAnswer(t, "朝", "朝です。", " ", "夜です。"),

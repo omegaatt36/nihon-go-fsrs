@@ -1,19 +1,23 @@
-package domain
+package learner
 
 import (
 	"context"
 	"fmt"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
+// ReminderSettings say when to remind a learner, in their own time zone.
 type ReminderSettings struct {
-	Enabled     bool
+	Enabled bool
+	// MinuteOfDay counts from midnight.
 	MinuteOfDay int
 	Timezone    string
 	Telegram    bool
 }
 
 func DefaultReminderSettings() ReminderSettings {
-	return ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: DefaultTimezone(), Telegram: true}
+	return ReminderSettings{Enabled: false, MinuteOfDay: 330, Timezone: study.DefaultTimezone(), Telegram: true}
 }
 
 type ReminderSettingsStore interface {
@@ -25,12 +29,13 @@ func (s ReminderSettings) Validate() error {
 	if s.MinuteOfDay < 0 || s.MinuteOfDay > 23*60+59 {
 		return fmt.Errorf("minute of day %d out of range 0..1439", s.MinuteOfDay)
 	}
-	if _, err := ParseTimezone(s.Timezone); err != nil {
+	if _, err := study.ParseTimezone(s.Timezone); err != nil {
 		return err
 	}
 	return nil
 }
 
+// ParseReminderTime reads a time like 05:30 as a minute of the day.
 func ParseReminderTime(raw string) (int, error) {
 	if len(raw) != 5 || raw[2] != ':' {
 		return 0, fmt.Errorf("reminder time %q must be zero-padded HH:MM", raw)
@@ -53,6 +58,7 @@ func parseTwoDigits(s string) (int, error) {
 	return int(s[0]-'0')*10 + int(s[1]-'0'), nil
 }
 
+// FormatReminderTime is the reverse of ParseReminderTime.
 func FormatReminderTime(minutes int) string {
 	return fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
 }

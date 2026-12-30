@@ -1,9 +1,11 @@
-package domain
+package study
 
 import "time"
 
 const dateLayout = "2006-01-02"
 
+// Streak counts consecutive days up to now, or up to yesterday when today has no practice
+// yet. Days are dates like 2026-12-30.
 func Streak(days []string, now time.Time) int {
 	active := make(map[string]struct{}, len(days))
 	for _, d := range days {

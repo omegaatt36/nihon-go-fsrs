@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 func TestSaveLessonCheckKeepsBestAndFirstPass(t *testing.T) {
@@ -28,7 +28,7 @@ func TestSaveLessonCheckKeepsBestAndFirstPass(t *testing.T) {
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			now := at.Add(time.Duration(i) * time.Hour)
-			got, err := s.SaveLessonCheck(ctx, 7, domain.LessonCheck{CourseID: 3, Lesson: 2, Correct: tt.correct, Total: tt.total}, now)
+			got, err := s.SaveLessonCheck(ctx, 7, learner.LessonCheck{CourseID: 3, Lesson: 2, Correct: tt.correct, Total: tt.total}, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -38,7 +38,7 @@ func TestSaveLessonCheckKeepsBestAndFirstPass(t *testing.T) {
 		})
 	}
 
-	if _, err := s.SaveLessonCheck(ctx, 8, domain.LessonCheck{CourseID: 3, Lesson: 2, Correct: 1, Total: 10}, at); err != nil {
+	if _, err := s.SaveLessonCheck(ctx, 8, learner.LessonCheck{CourseID: 3, Lesson: 2, Correct: 1, Total: 10}, at); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.LessonChecks(ctx, 7, 3)

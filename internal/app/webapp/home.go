@@ -97,7 +97,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			slog.WarnContext(r.Context(), "failed to load week streak", "error", err)
 		} else {
-			streak = streakView{Show: true, DaysThisWeek: week.DaysThisWeek, Weeks: week.Weeks, WeekGoal: domain.ActiveDaysPerWeek}
+			streak = streakView{Show: true, DaysThisWeek: week.DaysThisWeek, Weeks: week.Weeks, WeekGoal: study.ActiveDaysPerWeek}
 		}
 	}
 

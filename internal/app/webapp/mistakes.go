@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -25,7 +26,7 @@ func mistakesHref(since time.Time) string {
 }
 
 type mistakes struct {
-	corrections []domain.Correction
+	corrections []learner.Correction
 	missed      map[study.ItemKind][]study.Progress
 }
 

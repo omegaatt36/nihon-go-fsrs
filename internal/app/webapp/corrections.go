@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 )
 
 type correctionView struct {
@@ -20,7 +20,7 @@ func (h *Handler) handleCorrectionSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-	c := domain.Correction{
+	c := learner.Correction{
 		Said:    strings.TrimSpace(r.PostFormValue("said")),
 		Target:  strings.TrimSpace(r.PostFormValue("ja")),
 		Meaning: strings.TrimSpace(r.PostFormValue("zh")),
