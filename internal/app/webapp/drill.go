@@ -7,10 +7,10 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 func (h *Handler) courseDrills() []webpart.Drill {

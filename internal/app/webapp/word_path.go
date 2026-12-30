@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 type wordPathView struct {
@@ -24,7 +24,7 @@ func (h *Handler) loadWordProgress(ctx context.Context, userID int64) (progress.
 	if h.scheduler == nil {
 		return progress.Words{}, false
 	}
-	words, err := progress.LoadWords(ctx, h.scheduler, userID, h.words.Kind)
+	words, err := progress.LoadWords(ctx, reportSchedule{h.scheduler, h}, userID, h.words.Kind)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load word progress", "error", err)
 		return progress.Words{}, false

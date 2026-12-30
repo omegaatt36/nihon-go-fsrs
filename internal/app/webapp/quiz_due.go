@@ -98,6 +98,15 @@ type reportSchedule struct {
 	h *Handler
 }
 
+func (s reportSchedule) MarksFor(ctx context.Context, userID int64) (map[string]string, error) {
+	return s.Scheduler.MarksFor(ctx, userID), nil
+}
+
+func (s reportSchedule) DailyPlan(ctx context.Context, userID int64, now time.Time) (study.DailyPlan, error) {
+	plan, _, err := s.Scheduler.DailyPlan(ctx, userID, now)
+	return plan, err
+}
+
 func (s reportSchedule) DueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
 	return s.h.dueCounts(ctx, userID, now)
 }

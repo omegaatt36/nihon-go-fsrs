@@ -2,12 +2,10 @@ package progress
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type stubCourses struct {
@@ -35,16 +33,6 @@ func (s stubCourses) Course(_ context.Context, _, id int64) (course.Course, bool
 	return course.Course{}, false, nil
 }
 
-type stubPreferences struct{ focus string }
-
-func (s stubPreferences) LearnerPreferences(context.Context, int64) (domain.LearnerPreferences, bool, error) {
-	if s.focus == "" {
-		return domain.LearnerPreferences{}, false, nil
-	}
-	prefs, err := json.Marshal(map[string]string{"focus": s.focus})
-	return domain.LearnerPreferences{Prefs: prefs}, true, err
-}
-
 type stubSchedule struct {
 	due        map[study.ItemKind]int
 	streak     int
@@ -55,6 +43,7 @@ type stubSchedule struct {
 	learned    map[string]struct{}
 	introduced map[string]struct{}
 	marks      map[string]string
+	marksErr   error
 }
 
 func (s stubSchedule) DueCounts(context.Context, int64, time.Time) (map[study.ItemKind]int, error) {
@@ -63,8 +52,8 @@ func (s stubSchedule) DueCounts(context.Context, int64, time.Time) (map[study.It
 
 func (s stubSchedule) Streak(context.Context, int64, time.Time) (int, error) { return s.streak, nil }
 
-func (s stubSchedule) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan, bool, error) {
-	return s.plan, true, nil
+func (s stubSchedule) DailyPlan(context.Context, int64, time.Time) (study.DailyPlan, error) {
+	return s.plan, nil
 }
 
 func (s stubSchedule) AnswersSince(context.Context, int64, time.Time) ([]study.AnswerRecord, error) {
@@ -87,7 +76,9 @@ func (s stubSchedule) IntroducedKeys(context.Context, int64, study.ItemKind) (ma
 	return s.introduced, nil
 }
 
-func (s stubSchedule) MarksFor(context.Context, int64) map[string]string { return s.marks }
+func (s stubSchedule) MarksFor(context.Context, int64) (map[string]string, error) {
+	return s.marks, s.marksErr
+}
 
 func textbook(id int64, title string, current int, lessons ...[]string) course.Course {
 	c := course.Course{ID: id, Title: title, CurrentLesson: current}

@@ -2,13 +2,19 @@ package progress
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+)
+
+const (
+	testWords    study.ItemKind = "words"
+	testLetters  study.ItemKind = "letters"
+	testSpeaking study.ItemKind = "speaking"
 )
 
 var testNow = time.Date(2026, 3, 4, 20, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
@@ -17,7 +23,8 @@ func newTestReporter(t *testing.T, schedule stubSchedule, courses ...course.Cour
 	t.Helper()
 	r, err := NewReporter(ReporterParams{
 		Schedule: schedule, Textbooks: NewTextbooks(stubCourses{courses: courses}, nil),
-		Words: CourseWords{Kind: domain.ItemVocab, Key: domain.CourseEntryKey},
+		Words:     CourseWords{Kind: testWords, Key: func(e course.Entry) string { return e.ItemKey }},
+		SelfRated: map[study.ItemKind]bool{testSpeaking: true},
 	})
 	if err != nil {
 		t.Fatalf("NewReporter: %v", err)
@@ -36,13 +43,13 @@ func TestNewReporterNeedsItsParts(t *testing.T) {
 
 func TestToday(t *testing.T) {
 	schedule := stubSchedule{
-		due:    map[study.ItemKind]int{domain.ItemVocab: 4, domain.ItemKana: 0, domain.ItemShadow: 2},
+		due:    map[study.ItemKind]int{testWords: 4, testLetters: 0, testSpeaking: 2},
 		streak: 3,
 		plan:   study.DailyPlan{NewLimit: 10, ExtraToday: 5, Introduced: 6},
 		answers: []study.AnswerRecord{
-			{ItemKind: domain.ItemVocab, Correct: true},
-			{ItemKind: domain.ItemVocab, Correct: false},
-			{ItemKind: domain.ItemShadow, Correct: true, InputMode: study.InputSpoken},
+			{ItemKind: testWords, Correct: true},
+			{ItemKind: testWords, Correct: false},
+			{ItemKind: testSpeaking, Correct: true, InputMode: study.InputSpoken},
 		},
 	}
 	got, err := newTestReporter(t, schedule).Today(context.Background(), 7, testNow)
@@ -50,7 +57,7 @@ func TestToday(t *testing.T) {
 		t.Fatalf("Today: %v", err)
 	}
 	want := Today{
-		Day: "2026-03-04", Due: map[study.ItemKind]int{domain.ItemVocab: 4}, TotalDue: 4, ShadowDue: 2,
+		Day: "2026-03-04", Due: map[study.ItemKind]int{testWords: 4}, TotalDue: 4, SelfRatedDue: map[study.ItemKind]int{testSpeaking: 2},
 		Streak: 3, Answered: 3, Correct: 2, NewLimit: 10, ExtraToday: 5, Introduced: 6,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -67,7 +74,7 @@ func TestPosition(t *testing.T) {
 	schedule := stubSchedule{
 		learned:    map[string]struct{}{"三\tさん": {}},
 		introduced: map[string]struct{}{"三\tさん": {}, "四\tよん": {}, "一\tいち": {}},
-		marks:      map[string]string{"六\tろく": domain.MarkKnown},
+		marks:      map[string]string{"六\tろく": study.MarkKnown},
 	}
 	got, ok, err := newTestReporter(t, schedule, book).Position(context.Background(), 7)
 	if err != nil || !ok {
@@ -103,25 +110,33 @@ func (stubDescriber) Describe(_ study.ItemKind, key string) (text, meaning strin
 
 func TestWeakMergesDirectionsAndDescribesKeys(t *testing.T) {
 	schedule := stubSchedule{missed: []study.Progress{
-		{ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "ja-en", Correct: 1, Wrong: 4},
-		{ItemKind: domain.ItemVocab, ItemKey: "先生\tせんせい", Correct: 2, Wrong: 3},
-		{ItemKind: domain.ItemVocab, ItemKey: "水\tみず", Direction: "en-ja", Correct: 2, Wrong: 1},
-		{ItemKind: domain.ItemVocab, ItemKey: "パン\tパン", Wrong: 2},
+		{ItemKind: testWords, ItemKey: "水\tみず", Direction: "ja-en", Correct: 1, Wrong: 4},
+		{ItemKind: testWords, ItemKey: "先生\tせんせい", Correct: 2, Wrong: 3},
+		{ItemKind: testWords, ItemKey: "水\tみず", Direction: "en-ja", Correct: 2, Wrong: 1},
+		{ItemKind: testWords, ItemKey: "パン\tパン", Wrong: 2},
 	}}
 	r, err := NewReporter(ReporterParams{Schedule: schedule, Describer: stubDescriber{}})
 	if err != nil {
 		t.Fatalf("NewReporter: %v", err)
 	}
-	got, err := r.Weak(context.Background(), 7, domain.ItemVocab, 10)
+	got, err := r.Weak(context.Background(), 7, testWords, 10)
 	if err != nil {
 		t.Fatalf("Weak: %v", err)
 	}
 	want := []Item{
-		{Kind: domain.ItemVocab, Text: "水（みず）", Meaning: "water", Correct: 3, Wrong: 5},
-		{Kind: domain.ItemVocab, Text: "先生（せんせい）", Correct: 2, Wrong: 3},
-		{Kind: domain.ItemVocab, Text: "パン", Wrong: 2},
+		{Kind: testWords, Text: "水（みず）", Meaning: "water", Correct: 3, Wrong: 5},
+		{Kind: testWords, Text: "先生\tせんせい", Correct: 2, Wrong: 3},
+		{Kind: testWords, Text: "パン\tパン", Wrong: 2},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Weak = %+v\nwant %+v", got, want)
+	}
+}
+
+func TestPositionReportsAMarkReadError(t *testing.T) {
+	want := errors.New("disk gone")
+	_, _, err := newTestReporter(t, stubSchedule{marksErr: want}, textbook(1, "Primer 1", 1, []string{"a"})).Position(t.Context(), 7)
+	if !errors.Is(err, want) {
+		t.Errorf("Position error = %v, want %v", err, want)
 	}
 }

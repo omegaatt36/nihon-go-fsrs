@@ -2,33 +2,36 @@ package progress
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
+// CourseReader reads a learner's courses. A course.Store is one.
 type CourseReader interface {
 	Courses(ctx context.Context, userID int64) ([]course.Summary, error)
 	Course(ctx context.Context, userID, id int64) (course.Course, bool, error)
 }
 
-type PreferenceReader interface {
-	LearnerPreferences(ctx context.Context, userID int64) (domain.LearnerPreferences, bool, error)
-}
+// Focus returns the track the learner chose to study, as CourseTrackID or SeriesTrackID
+// write it. An empty focus means none was chosen.
+type Focus func(ctx context.Context, userID int64) string
 
+// Textbooks finds the courses a learner studies and the series in focus.
 type Textbooks struct {
 	courses CourseReader
-	prefs   PreferenceReader
+	focus   Focus
 }
 
-func NewTextbooks(courses CourseReader, prefs PreferenceReader) *Textbooks {
-	return &Textbooks{courses: courses, prefs: prefs}
+// NewTextbooks accepts nil courses for an app without any, and a nil focus for one that
+// always follows the first series.
+func NewTextbooks(courses CourseReader, focus Focus) *Textbooks {
+	return &Textbooks{courses: courses, focus: focus}
 }
 
+// Courses returns the learner's courses with their lessons.
 func (t *Textbooks) Courses(ctx context.Context, userID int64) ([]course.Course, error) {
 	if t.courses == nil {
 		return nil, nil
@@ -50,23 +53,8 @@ func (t *Textbooks) Courses(ctx context.Context, userID int64) ([]course.Course,
 	return courses, nil
 }
 
-func (t *Textbooks) Focus(ctx context.Context, userID int64) string {
-	if t.prefs == nil {
-		return ""
-	}
-	prefs, found, err := t.prefs.LearnerPreferences(ctx, userID)
-	if err != nil || !found {
-		return ""
-	}
-	var p struct {
-		Focus string `json:"focus"`
-	}
-	if json.Unmarshal(prefs.Prefs, &p) != nil {
-		return ""
-	}
-	return p.Focus
-}
-
+// FocusedSeries returns the series in focus, or the first one without a focus. A focus
+// on something other than a course has no series.
 func (t *Textbooks) FocusedSeries(ctx context.Context, userID int64) (series course.Series, ok bool, err error) {
 	courses, err := t.Courses(ctx, userID)
 	if err != nil {
@@ -76,7 +64,10 @@ func (t *Textbooks) FocusedSeries(ctx context.Context, userID int64) (series cou
 	if len(all) == 0 {
 		return course.Series{}, false, nil
 	}
-	focus := t.Focus(ctx, userID)
+	var focus string
+	if t.focus != nil {
+		focus = t.focus(ctx, userID)
+	}
 	if focus == "" {
 		return all[0], true, nil
 	}
@@ -87,10 +78,12 @@ func (t *Textbooks) FocusedSeries(ctx context.Context, userID int64) (series cou
 	return all[i], true, nil
 }
 
+// CourseTrackID names a single course as a focus.
 func CourseTrackID(id int64) string {
 	return "course:" + strconv.FormatInt(id, 10)
 }
 
+// SeriesTrackID names a series of courses as a focus.
 func SeriesTrackID(name string) string {
 	return "series:" + name
 }

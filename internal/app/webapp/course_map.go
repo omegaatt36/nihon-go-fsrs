@@ -5,7 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 )
 
 type courseSummaryView struct {

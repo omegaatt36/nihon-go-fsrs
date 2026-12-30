@@ -2,22 +2,41 @@ package webapp
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func (h *Handler) textbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool) {
+func (h *Handler) textbookScope(ctx context.Context, userID int64) (domain.TextbookScope, bool) {
 	series, ok := h.focusedSeries(ctx, userID)
 	if !ok {
-		return progress.TextbookScope{}, false
+		return domain.TextbookScope{}, false
 	}
-	return progress.ScopeFor(series), true
+	return domain.ScopeFor(series), true
 }
 
 func (h *Handler) textbooks() *progress.Textbooks {
-	return progress.NewTextbooks(h.courses, h.preferences)
+	return progress.NewTextbooks(h.courses, h.focusedTrack)
+}
+
+func (h *Handler) focusedTrack(ctx context.Context, userID int64) string {
+	if h.preferences == nil {
+		return ""
+	}
+	prefs, found, err := h.preferences.LearnerPreferences(ctx, userID)
+	if err != nil || !found {
+		return ""
+	}
+	var p struct {
+		Focus string `json:"focus"`
+	}
+	if json.Unmarshal(prefs.Prefs, &p) != nil {
+		return ""
+	}
+	return p.Focus
 }
 
 func (h *Handler) focusedSeries(ctx context.Context, userID int64) (course.Series, bool) {

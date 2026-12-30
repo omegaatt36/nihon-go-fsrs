@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
 )
 
 type Host interface {
@@ -54,7 +54,7 @@ type Learner interface {
 	HasCourses() bool
 	CoursesEnabled(w http.ResponseWriter, r *http.Request) bool
 	Courses(ctx context.Context, userID int64) ([]course.Course, error)
-	TextbookScope(ctx context.Context, userID int64) (progress.TextbookScope, bool)
+	TextbookScope(ctx context.Context, userID int64) (domain.TextbookScope, bool)
 	FocusedSeries(ctx context.Context, userID int64) (course.Series, bool)
 }
 

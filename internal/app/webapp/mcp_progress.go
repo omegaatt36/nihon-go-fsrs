@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/ratelimit"
 )
 
@@ -91,7 +92,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	if h.oauth != nil {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
-	tools := progressTools(h, h.digester)
+	tools := progressTools(h, itemDescriber{h.digester})
 	instructions := fmt.Sprintf(mcpInstructions, h.language.Name)
 	if h.cardSuggestions != nil {
 		tools = append(tools, suggestCardTool(h))
@@ -115,13 +116,25 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	return server, nil
 }
 
+type itemDescriber struct{ digester *practice.Digester }
+
+func (d itemDescriber) Describe(kind study.ItemKind, key string) (text, meaning string, ok bool) {
+	if text, meaning, ok := d.digester.Describe(kind, key); ok {
+		return text, meaning, true
+	}
+	return domain.ItemKeyText(key), "", true
+}
+
 func progressTool(h *Handler, describer progress.Describer, run func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error)) func(context.Context, json.RawMessage) (any, error) {
 	return func(ctx context.Context, args json.RawMessage) (any, error) {
 		userID, ok := mcpUserID(ctx)
 		if !ok {
 			return nil, errors.New("no learner on the request")
 		}
-		r, err := progress.NewReporter(progress.ReporterParams{Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: describer})
+		r, err := progress.NewReporter(progress.ReporterParams{
+			Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: describer,
+			SelfRated: map[study.ItemKind]bool{domain.ItemShadow: true},
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +258,7 @@ func todayResult(t progress.Today) todayJSON {
 		due[string(kind)] = n
 	}
 	return todayJSON{
-		Day: t.Day, DueByDrill: due, TotalDue: t.TotalDue, ShadowingDue: t.ShadowDue, StreakDays: t.Streak,
+		Day: t.Day, DueByDrill: due, TotalDue: t.TotalDue, ShadowingDue: t.SelfRatedDue[domain.ItemShadow], StreakDays: t.Streak,
 		AnsweredToday: t.Answered, CorrectToday: t.Correct, NewPerDay: t.NewLimit, ExtraToday: t.ExtraToday, NewToday: t.Introduced,
 	}
 }
