@@ -8,8 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
 var tokenLifetimes = map[string]time.Duration{
@@ -163,7 +164,7 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 	}
 }
 
-func connectedApps(grants []domain.OAuthGrant, suggest bool) []agentAppView {
+func connectedApps(grants []oauth.Grant, suggest bool) []agentAppView {
 	var apps []agentAppView
 	index := map[string]int{}
 	for _, g := range grants {

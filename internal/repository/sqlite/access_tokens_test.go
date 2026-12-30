@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -18,8 +19,8 @@ func TestAccessTokenLifecycle(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-	forever := domain.AccessToken{ID: "a1", UserID: 42, Name: "laptop", Scope: domain.ScopeProgressRead, CreatedAt: now}
-	hour := domain.AccessToken{ID: "b2", UserID: 42, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now.Add(time.Second), ExpiresAt: now.Add(time.Hour)}
+	forever := accesstoken.Token{ID: "a1", UserID: 42, Name: "laptop", Scope: domain.ScopeProgressRead, CreatedAt: now}
+	hour := accesstoken.Token{ID: "b2", UserID: 42, Name: "app", Scope: domain.ScopeProgressRead, ClientID: "https://client.example", CreatedAt: now.Add(time.Second), ExpiresAt: now.Add(time.Hour)}
 	if err := s.PutAccessToken(ctx, forever, "hash-a"); err != nil {
 		t.Fatalf("PutAccessToken: %v", err)
 	}

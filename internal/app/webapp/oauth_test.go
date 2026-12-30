@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 )
 
 const (
@@ -40,7 +40,7 @@ func newOAuthTestHandlerServing(t *testing.T, docs map[string]string) (*Handler,
 		t.Fatal(err)
 	}
 	h.accessTokens = tokens
-	service, err := oauth.New(store, tokens, testPublicURL+mcpPath)
+	service, err := oauth.New(store, tokens, testPublicURL+mcpPath, AgentScopes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,5 +456,14 @@ func TestAgentsDisconnectNeedsOAuth(t *testing.T) {
 	h, _ := newAgentsTestHandler(t)
 	if rec := postAgents(h, url.Values{"action": {"disconnect"}, "client_id": {testClientID}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("disconnect without OAuth = %d, want 400", rec.Code)
+	}
+}
+
+func TestNarrowScope(t *testing.T) {
+	if got := narrowScope("progress:read cards:suggest", false); got != "progress:read" {
+		t.Errorf("narrowScope without suggestions = %q, want progress:read", got)
+	}
+	if got := narrowScope("progress:read cards:suggest", true); got != "progress:read cards:suggest" {
+		t.Errorf("narrowScope with suggestions = %q, want both", got)
 	}
 }

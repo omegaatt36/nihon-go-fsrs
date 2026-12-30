@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/access"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/practice"
 )
 

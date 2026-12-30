@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
 )
 
 func issueToken(t *testing.T, h *Handler, name, scope string) string {

@@ -6,31 +6,29 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type fakeStore struct {
-	byHash  map[string]domain.AccessToken
+	byHash  map[string]Token
 	touched map[string]time.Time
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{byHash: map[string]domain.AccessToken{}, touched: map[string]time.Time{}}
+	return &fakeStore{byHash: map[string]Token{}, touched: map[string]time.Time{}}
 }
 
-func (f *fakeStore) PutAccessToken(_ context.Context, t domain.AccessToken, hash string) error {
+func (f *fakeStore) PutAccessToken(_ context.Context, t Token, hash string) error {
 	f.byHash[hash] = t
 	return nil
 }
 
-func (f *fakeStore) AccessTokenByHash(_ context.Context, hash string) (domain.AccessToken, bool, error) {
+func (f *fakeStore) AccessTokenByHash(_ context.Context, hash string) (Token, bool, error) {
 	t, ok := f.byHash[hash]
 	return t, ok, nil
 }
 
-func (f *fakeStore) AccessTokens(_ context.Context, userID int64) ([]domain.AccessToken, error) {
-	var out []domain.AccessToken
+func (f *fakeStore) AccessTokens(_ context.Context, userID int64) ([]Token, error) {
+	var out []Token
 	for _, t := range f.byHash {
 		if t.UserID == userID {
 			out = append(out, t)
@@ -49,7 +47,7 @@ func (f *fakeStore) DeleteAccessToken(_ context.Context, userID int64, id string
 	return false, nil
 }
 
-func (f *fakeStore) DeleteAccessTokenByHash(_ context.Context, hash string) (domain.AccessToken, bool, error) {
+func (f *fakeStore) DeleteAccessTokenByHash(_ context.Context, hash string) (Token, bool, error) {
 	t, ok := f.byHash[hash]
 	delete(f.byHash, hash)
 	return t, ok, nil
@@ -92,7 +90,7 @@ func newTestService(t *testing.T) (*Service, *fakeStore) {
 
 func TestIssueAndVerify(t *testing.T) {
 	s, store := newTestService(t)
-	issued, err := s.Issue(context.Background(), IssueRequest{UserID: 7, Name: " laptop ", Scope: domain.ScopeProgressRead, TTL: time.Hour}, testNow)
+	issued, err := s.Issue(context.Background(), IssueRequest{UserID: 7, Name: " laptop ", Scope: "progress:read", TTL: time.Hour}, testNow)
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
@@ -209,7 +207,7 @@ func TestRevokeSecretAndClient(t *testing.T) {
 }
 
 func TestHasScope(t *testing.T) {
-	if !HasScope("a progress:read b", domain.ScopeProgressRead) || HasScope("progress:readx", domain.ScopeProgressRead) {
+	if !HasScope("a progress:read b", "progress:read") || HasScope("progress:readx", "progress:read") {
 		t.Error("HasScope must match whole space-separated scopes")
 	}
 }

@@ -9,20 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 )
 
 type fakeGrants struct {
-	byHash map[string]domain.OAuthGrant
+	byHash map[string]Grant
 }
 
-func (f *fakeGrants) PutOAuthGrant(_ context.Context, g domain.OAuthGrant, hash string) error {
+func (f *fakeGrants) PutOAuthGrant(_ context.Context, g Grant, hash string) error {
 	f.byHash[hash] = g
 	return nil
 }
 
-func (f *fakeGrants) OAuthGrantByRefresh(_ context.Context, hash string) (domain.OAuthGrant, bool, error) {
+func (f *fakeGrants) OAuthGrantByRefresh(_ context.Context, hash string) (Grant, bool, error) {
 	g, ok := f.byHash[hash]
 	return g, ok, nil
 }
@@ -38,8 +37,8 @@ func (f *fakeGrants) RotateOAuthGrant(_ context.Context, id, oldHash, newHash st
 	return true, nil
 }
 
-func (f *fakeGrants) OAuthGrants(_ context.Context, userID int64) ([]domain.OAuthGrant, error) {
-	var out []domain.OAuthGrant
+func (f *fakeGrants) OAuthGrants(_ context.Context, userID int64) ([]Grant, error) {
+	var out []Grant
 	for _, g := range f.byHash {
 		if g.UserID == userID {
 			out = append(out, g)
@@ -89,10 +88,10 @@ func (f *fakeTokens) Issue(_ context.Context, req accesstoken.IssueRequest, _ ti
 	return accesstoken.Issued{Secret: secret}, nil
 }
 
-func (f *fakeTokens) RevokeSecret(_ context.Context, secret string) (domain.AccessToken, bool, error) {
+func (f *fakeTokens) RevokeSecret(_ context.Context, secret string) (accesstoken.Token, bool, error) {
 	_, ok := f.live[secret]
 	delete(f.live, secret)
-	return domain.AccessToken{}, ok, nil
+	return accesstoken.Token{}, ok, nil
 }
 
 func (f *fakeTokens) RevokeClient(_ context.Context, userID int64, clientID string) error {
@@ -111,6 +110,8 @@ const (
 	testVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 )
 
+var testScopes = Scopes{Always: []string{"progress:read"}, OnRequest: []string{"cards:suggest"}}
+
 var testNow = time.Date(2026, 3, 4, 12, 0, 0, 0, time.UTC)
 
 func challengeFor(verifier string) string {
@@ -120,9 +121,9 @@ func challengeFor(verifier string) string {
 
 func newTestService(t *testing.T) (*Service, *fakeGrants, *fakeTokens) {
 	t.Helper()
-	grants := &fakeGrants{byHash: map[string]domain.OAuthGrant{}}
+	grants := &fakeGrants{byHash: map[string]Grant{}}
 	tokens := &fakeTokens{live: map[string]accesstoken.IssueRequest{}}
-	s, err := New(grants, tokens, testResource)
+	s, err := New(grants, tokens, testResource, testScopes)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -154,7 +155,7 @@ func TestCodeFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Exchange: %v", err)
 	}
-	if set.Scope != domain.ScopeProgressRead || set.ExpiresIn != AccessTTL || !strings.HasPrefix(set.RefreshToken, RefreshPrefix) {
+	if set.Scope != "progress:read" || set.ExpiresIn != AccessTTL || !strings.HasPrefix(set.RefreshToken, RefreshPrefix) {
 		t.Errorf("Exchange = %+v; want progress:read, one hour, a refresh token", set)
 	}
 	req, ok := tokens.live[set.AccessToken]
@@ -323,7 +324,7 @@ func TestDisplayName(t *testing.T) {
 	}
 }
 
-func TestCheckScope(t *testing.T) {
+func TestScopesGrant(t *testing.T) {
 	tests := []struct {
 		name    string
 		scope   string
@@ -339,20 +340,17 @@ func TestCheckScope(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := CheckScope(tt.scope)
+			got, err := testScopes.Grant(tt.scope)
 			if !errors.Is(err, tt.wantErr) || got != tt.want {
-				t.Errorf("CheckScope(%q) = %q, %v; want %q, %v", tt.scope, got, err, tt.want, tt.wantErr)
+				t.Errorf("Grant(%q) = %q, %v; want %q, %v", tt.scope, got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
 }
 
-func TestNarrowScope(t *testing.T) {
-	if got := NarrowScope("progress:read cards:suggest", false); got != "progress:read" {
-		t.Errorf("NarrowScope without suggestions = %q, want progress:read", got)
-	}
-	if got := NarrowScope("progress:read cards:suggest", true); got != "progress:read cards:suggest" {
-		t.Errorf("NarrowScope with suggestions = %q, want both", got)
+func TestNewNeedsAScope(t *testing.T) {
+	if _, err := New(&fakeGrants{}, &fakeTokens{}, testResource, Scopes{OnRequest: []string{"cards:suggest"}}); err == nil {
+		t.Error("New without a scope for every app = nil error, want an error")
 	}
 }
 

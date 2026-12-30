@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 )
 
 const accessTokenColumns = `id, user_id, name, scope, client_id, created_at, expires_at, last_used_at`
 
-func (s *Store) PutAccessToken(ctx context.Context, t domain.AccessToken, tokenHash string) error {
+func (s *Store) PutAccessToken(ctx context.Context, t accesstoken.Token, tokenHash string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO access_tokens(id, token_hash, user_id, name, scope, client_id, created_at, expires_at, last_used_at) VALUES(?,?,?,?,?,?,?,?,?)`,
 		t.ID, tokenHash, t.UserID, t.Name, t.Scope, t.ClientID, formatTime(t.CreatedAt), nullTime(t.ExpiresAt), nullTime(t.LastUsedAt))
@@ -22,25 +22,25 @@ func (s *Store) PutAccessToken(ctx context.Context, t domain.AccessToken, tokenH
 	return nil
 }
 
-func (s *Store) AccessTokenByHash(ctx context.Context, tokenHash string) (domain.AccessToken, bool, error) {
+func (s *Store) AccessTokenByHash(ctx context.Context, tokenHash string) (accesstoken.Token, bool, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT `+accessTokenColumns+` FROM access_tokens WHERE token_hash=?`, tokenHash)
 	t, err := scanAccessToken(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.AccessToken{}, false, nil
+		return accesstoken.Token{}, false, nil
 	}
 	if err != nil {
-		return domain.AccessToken{}, false, fmt.Errorf("sqlite: access token by hash: %w", err)
+		return accesstoken.Token{}, false, fmt.Errorf("sqlite: access token by hash: %w", err)
 	}
 	return t, true, nil
 }
 
-func (s *Store) AccessTokens(ctx context.Context, userID int64) ([]domain.AccessToken, error) {
+func (s *Store) AccessTokens(ctx context.Context, userID int64) ([]accesstoken.Token, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+accessTokenColumns+` FROM access_tokens WHERE user_id=? ORDER BY created_at DESC, id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: list access tokens: %w", err)
 	}
 	defer rows.Close()
-	var tokens []domain.AccessToken
+	var tokens []accesstoken.Token
 	for rows.Next() {
 		t, err := scanAccessToken(rows)
 		if err != nil {
@@ -66,14 +66,14 @@ func (s *Store) DeleteAccessToken(ctx context.Context, userID int64, id string) 
 	return n > 0, nil
 }
 
-func (s *Store) DeleteAccessTokenByHash(ctx context.Context, tokenHash string) (domain.AccessToken, bool, error) {
+func (s *Store) DeleteAccessTokenByHash(ctx context.Context, tokenHash string) (accesstoken.Token, bool, error) {
 	row := s.db.QueryRowContext(ctx, `DELETE FROM access_tokens WHERE token_hash=? RETURNING `+accessTokenColumns, tokenHash)
 	t, err := scanAccessToken(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.AccessToken{}, false, nil
+		return accesstoken.Token{}, false, nil
 	}
 	if err != nil {
-		return domain.AccessToken{}, false, fmt.Errorf("sqlite: delete access token by hash: %w", err)
+		return accesstoken.Token{}, false, fmt.Errorf("sqlite: delete access token by hash: %w", err)
 	}
 	return t, true, nil
 }
@@ -106,24 +106,24 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-func scanAccessToken(row rowScanner) (domain.AccessToken, error) {
+func scanAccessToken(row rowScanner) (accesstoken.Token, error) {
 	var (
-		t                   domain.AccessToken
+		t                   accesstoken.Token
 		created             string
 		expires, lastUsedAt sql.NullString
 	)
 	if err := row.Scan(&t.ID, &t.UserID, &t.Name, &t.Scope, &t.ClientID, &created, &expires, &lastUsedAt); err != nil {
-		return domain.AccessToken{}, err
+		return accesstoken.Token{}, err
 	}
 	var err error
 	if t.CreatedAt, err = parseTime(created); err != nil {
-		return domain.AccessToken{}, fmt.Errorf("parse created_at: %w", err)
+		return accesstoken.Token{}, fmt.Errorf("parse created_at: %w", err)
 	}
 	if t.ExpiresAt, err = parseNullTime(expires); err != nil {
-		return domain.AccessToken{}, fmt.Errorf("parse expires_at: %w", err)
+		return accesstoken.Token{}, fmt.Errorf("parse expires_at: %w", err)
 	}
 	if t.LastUsedAt, err = parseNullTime(lastUsedAt); err != nil {
-		return domain.AccessToken{}, fmt.Errorf("parse last_used_at: %w", err)
+		return accesstoken.Token{}, fmt.Errorf("parse last_used_at: %w", err)
 	}
 	return t, nil
 }
