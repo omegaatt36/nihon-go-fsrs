@@ -30,7 +30,7 @@ internal/app/bot    ── Telegram bot: /start, /otp, delivering reminders
 core/practice                 ── the scheduler over a full store, the daily plan and the study log
 internal/service/jpquiz       ── Japanese question engines and scheduling rules
 internal/service/datapack     ── loads a Data Pack into a domain.Catalog
-internal/service/courseimport ── imports textbook files at start-up
+core/courseimport             ── imports a folder of course files at start-up
 internal/service/reading      ── graded passages and RSS feeds with furigana
 core/otp                      ── one-time sign-in codes
 core/webpush                  ── encrypted browser notifications
@@ -88,7 +88,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/practice` | `study.Scheduler` over a full `Store`: the daily plan, marks and progress reads. Also the study log for AI tutors and Live mission ranking, from the words and scenes the app gives in `DigestOptions` |
 | `internal/service/jpquiz` | One question engine per Japanese drill (`quiz.go`, `word_quiz.go`, `verb_quiz.go`, ...) built by `BuildQuizzes`, their pickers, the mock test and the Japanese scheduling rules (`Policy`). The lint rules keep it out of `practice` and the web app, and a test keeps it out of the English app |
 | `internal/service/datapack` | Reads pack files and the audio manifest, merges them with the built-in data, audits audio |
-| `internal/service/courseimport` | Imports `NIHONGO_COURSES_DIR`; its tests keep course files out of the repository |
+| `core/courseimport` | Imports a folder of course files, such as `NIHONGO_COURSES_DIR`. The app gives it the course checks, the match against its word list and the key of any other word. `cmd/internal/server` does this for the Japanese app, and a test in `jpcourse` keeps course files out of the repository |
 | `internal/service/reading` | Built-in graded passages, feed fetching and caching, furigana |
 | `core/accesstoken` | Issues, checks and revokes the tokens AI assistants use; only hashes are stored |
 | `core/oauth` | OAuth 2.1 for public clients: authorization codes with S256 PKCE, one-hour access tokens and rotating refresh tokens. The app says which scopes exist. Trusting a client's metadata document is the webapp's job |
