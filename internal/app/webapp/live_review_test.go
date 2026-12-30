@@ -299,7 +299,7 @@ func TestLiveItemsKeepsOnlyVocabulary(t *testing.T) {
 		{Kind: domain.ItemVocab, Key: "水\tみず", Text: "水（みず）", Meaning: "water"},
 		{Kind: domain.ItemKana, Key: "あ", Text: "あ・ア"},
 		{Kind: domain.ItemVerb, Key: "食べる\tたべる", Text: "食べる（たべる）"},
-	}})
+	}}, domain.ItemVocab)
 	if len(got) != 1 || got[0].Key != "水\tみず" {
 		t.Errorf("items = %+v, want the vocabulary item only", got)
 	}

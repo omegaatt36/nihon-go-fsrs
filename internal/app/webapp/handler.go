@@ -65,6 +65,10 @@ type Handler struct {
 	catalog              *domain.Catalog
 	textbook             webpart.Textbook
 	contents             webpart.Contents
+	speech               webpart.Speech
+	wordKind             study.ItemKind
+	keyText              func(key string) string
+	mistakePattern       func(learner.Mistake) (webpart.MistakePattern, bool)
 	lessonDrills         []webpart.Drill
 	sentenceKinds        []study.ItemKind
 	language             language.Language
@@ -237,6 +241,11 @@ func newHandler(p Params) (*Handler, error) {
 	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
 	h.choiceLabels, h.kana = parts.Labels, parts.Kana
 	h.textbook, h.contents = parts.Textbook.WithDefaults(), parts.Contents
+	h.speech, h.wordKind = parts.Speech.WithDefaults(), parts.Digest.WordKind
+	h.keyText, h.mistakePattern = parts.KeyText, parts.Mistake
+	if h.keyText == nil {
+		h.keyText = func(key string) string { return key }
+	}
 	h.sentenceKinds = []study.ItemKind{drill.KindSentence}
 	for _, d := range parts.Drills {
 		if d.Lesson.Keys != nil {
@@ -246,7 +255,7 @@ func newHandler(p Params) (*Handler, error) {
 			h.sentenceKinds = append(h.sentenceKinds, d.Kind)
 		}
 	}
-	h.digester = practice.NewDigester(p.Scheduler, digestOptions(cat.Words, parts))
+	h.digester = practice.NewDigester(p.Scheduler, digestOptions(parts.Digest))
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {

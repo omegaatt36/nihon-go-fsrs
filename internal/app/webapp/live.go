@@ -13,7 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type liveTokenResponse struct {
@@ -107,7 +106,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 	var instruction string
 	if found {
-		instruction = live.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest)
+		instruction = live.MissionPrefix + scene.ID + "\n" + missionInstruction(h.tutor(r).LiveMission(scene), digest, h.wordKind)
 		if pattern != "" {
 			instruction += "\nInvite the learner to use this pattern naturally: " + pattern
 		}
@@ -122,7 +121,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if sessionID > 0 && h.liveReviews != nil {
-		if err := h.liveReviews.SaveLiveItems(r.Context(), userID, sessionID, liveItems(digest)); err != nil {
+		if err := h.liveReviews.SaveLiveItems(r.Context(), userID, sessionID, liveItems(digest, h.wordKind)); err != nil {
 			slog.WarnContext(r.Context(), "failed to record live items", "error", err)
 		}
 	}
@@ -201,28 +200,13 @@ func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request
 	}
 }
 
-func digestOptions(words []domain.Word, parts webpart.Parts) practice.DigestOptions {
-	o := practice.DigestOptions{
-		Words: make([]practice.Word, 0, len(words)), WordKind: domain.ItemVocab,
-		Describe: parts.Describe, Topics: parts.Missions,
-	}
-	for _, dir := range []domain.WordDirection{domain.WordKanjiReading, domain.WordReadingMeaning, domain.WordMeaningReading, domain.WordListening, domain.WordListeningWord} {
-		o.WordDirections = append(o.WordDirections, string(dir))
-	}
+func digestOptions(o practice.DigestOptions) practice.DigestOptions {
 	for _, scene := range roleplay.Scenarios() {
 		o.Scenes = append(o.Scenes, scene.ID)
-	}
-	for _, w := range words {
-		text := w.Kana
-		if w.Kanji != w.Kana {
-			text = w.Kanji + "（" + w.Kana + "）"
-		}
-		o.Words = append(o.Words, practice.Word{Key: w.ItemKey(), Text: text, Spelling: w.Kanji, Meaning: w.English})
 	}
 	return o
 }
 
 func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
-	scope, _ := h.textbookScope(ctx, userID)
-	return h.digester.MissionsFor(ctx, userID, now, scope.Words)
+	return h.digester.MissionsFor(ctx, userID, now, h.reachedWords(ctx, userID))
 }

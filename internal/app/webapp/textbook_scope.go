@@ -7,15 +7,22 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
-func (h *Handler) textbookScope(ctx context.Context, userID int64) (domain.TextbookScope, bool) {
+func (h *Handler) reachedWords(ctx context.Context, userID int64) map[string]bool {
 	series, ok := h.focusedSeries(ctx, userID)
 	if !ok {
-		return domain.TextbookScope{}, false
+		return nil
 	}
-	return domain.ScopeFor(series), true
+	words := map[string]bool{}
+	for _, r := range series.ReachedLessons() {
+		for _, e := range r.Lesson.Entries {
+			if e.ItemKey != "" {
+				words[e.ItemKey] = true
+			}
+		}
+	}
+	return words
 }
 
 func (h *Handler) textbooks() *progress.Textbooks {
