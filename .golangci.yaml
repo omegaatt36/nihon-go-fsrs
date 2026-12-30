@@ -24,6 +24,10 @@ linters:
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app
               desc: services and the domain know nothing of the web app or the bot
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/core/webapp
+              desc: services and the domain know nothing of the web app
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/core/webpart
+              desc: services and the domain know nothing of the web app
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/repository
               desc: take an interface; the store is wired in at main
         domain:
@@ -33,17 +37,6 @@ linters:
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service
               desc: the domain is the innermost layer
-        webapp:
-          files:
-            - "**/internal/app/webapp/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/domain
-              desc: what every language shares with the web app knows no Japanese
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese
-              desc: the web app reaches a language only through webpart
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz
-              desc: Japanese questions stay with the Japanese drills
         remindertext:
           files:
             - "**/internal/service/remindertext/**"
@@ -54,18 +47,10 @@ linters:
         japanese:
           files:
             - "**/internal/app/japanese/**"
-            - "**/internal/app/webpart/**"
             - "!$test"
           deny:
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp
+            - pkg: github.com/omegaatt36/nihon-go-fsrs/core/webapp
               desc: a language reaches the web app only through webpart
-        webpart:
-          files:
-            - "**/internal/app/webpart/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/domain
-              desc: what every language shares with the web app knows no Japanese
   exclusions:
     generated: lax
     presets:

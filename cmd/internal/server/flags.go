@@ -8,7 +8,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webapp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
 type Config struct {

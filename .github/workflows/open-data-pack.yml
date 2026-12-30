@@ -80,12 +80,12 @@ jobs:
 
       # go test runs in the package directory, so the pack path is absolute.
       - name: Smoke-test zh-TW pack
-        run: go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+        run: go test ./core/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
         env:
           NIHONGO_SMOKE_DATA_DIR: ${{ github.workspace }}/tmp/open-pack-zh-TW
 
       - name: Smoke-test en pack
-        run: go test ./internal/app/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
+        run: go test ./core/webapp -run '^TestOpenDataPackSmoke$' -count=1 -v
         env:
           NIHONGO_SMOKE_DATA_DIR: ${{ github.workspace }}/tmp/open-pack-en
 

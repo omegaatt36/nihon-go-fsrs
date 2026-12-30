@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-export function verifyFrontend(cwd = process.cwd(), path = 'internal/app/webapp/frontend') {
+export function verifyFrontend(cwd = process.cwd(), path = 'core/webapp/frontend') {
   execFileSync('git', ['diff', '--exit-code', '--', path], { cwd, stdio: 'pipe' });
   const extra = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', path], { cwd, encoding: 'utf8' });
   if (extra.trim()) throw new Error(`Untracked frontend output:\n${extra}`);

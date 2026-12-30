@@ -1,0 +1,72 @@
+package webapp
+
+import (
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
+)
+
+var builtinCredits = []webpart.Credit{
+	{Name: "nihon-go-fsrs", URL: "https://github.com/omegaatt36/nihon-go-fsrs", License: "MIT"},
+	{Name: "go-fsrs (FSRS scheduler)", URL: "https://github.com/open-spaced-repetition/go-fsrs", License: "MIT"},
+}
+
+type aboutView struct {
+	Credits              []webpart.Credit
+	Reading              []webpart.Credit
+	Words                int
+	Kanji                int
+	Grammar              int
+	PackFiles            []string
+	PackAttribution      string
+	Audio                bool
+	AudioPackFiles       []string
+	AudioPackAttribution string
+	AudioPackClips       int
+}
+
+func (h *Handler) handleAbout(w http.ResponseWriter, r *http.Request) {
+	view := aboutView{
+		Credits:              h.credits,
+		Reading:              h.feeds,
+		PackFiles:            h.packFiles,
+		PackAttribution:      h.packAttribution,
+		Audio:                h.audio != nil && h.audio.root != nil,
+		AudioPackFiles:       h.audioPackFiles,
+		AudioPackAttribution: h.audioPackAttribution,
+		AudioPackClips:       h.audioPackClips,
+	}
+	if _, signedIn := h.sessionUserID(r); !signedIn && !h.access.Unrestricted() {
+		view.PackFiles = publicPackFiles(view.PackFiles)
+	}
+	if view.PackFiles == nil {
+		view.PackFiles = []string{}
+	}
+	if view.AudioPackFiles == nil {
+		view.AudioPackFiles = []string{}
+	}
+	view.Words, view.Kanji, view.Grammar = h.contents.Words, h.contents.Kanji, h.contents.Grammar
+	if view.Reading == nil {
+		view.Reading = []webpart.Credit{}
+	}
+	if err := h.render(w, r, "about", view); err != nil {
+		slog.ErrorContext(r.Context(), "failed to render the about page", "error", err)
+		renderError(w, r, http.StatusInternalServerError, "failed to load about page")
+	}
+}
+
+func publicPackFiles(files []string) []string {
+	var public []string
+	for _, name := range files {
+		if strings.HasPrefix(name, "grammar/") {
+			name = "grammar/*.json"
+		}
+		if !slices.Contains(public, name) {
+			public = append(public, name)
+		}
+	}
+	return public
+}

@@ -75,7 +75,7 @@ tasks:
     cmds:
       - rm -rf tmp/api-responses
       - mkdir -p tmp/api-responses
-      - API_RESPONSES_DIR="$PWD/tmp/api-responses" go test -count=1 ./internal/app/webapp
+      - API_RESPONSES_DIR="$PWD/tmp/api-responses" go test -count=1 ./core/webapp
       - node scripts/check-api-types.mjs tmp/api-responses
 
   comments:
