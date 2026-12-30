@@ -97,7 +97,7 @@ func (d languageHost) PreviewSentence(ctx context.Context, userID int64, s cours
 	return d.h.previewSentence(ctx, userID, s, at)
 }
 
-func (d languageHost) SentenceRuby(ctx context.Context, text string) []domain.RubySegment {
+func (d languageHost) SentenceRuby(ctx context.Context, text string) []language.RubySegment {
 	return d.h.sentenceRuby(ctx, text)
 }
 

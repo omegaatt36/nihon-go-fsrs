@@ -19,7 +19,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const (
@@ -144,13 +143,18 @@ func (o *oauthServer) scopes() []string {
 	return o.service.Scopes().Always
 }
 
-var AgentScopes = oauth.Scopes{Always: []string{domain.ScopeProgressRead}, OnRequest: []string{domain.ScopeCardsSuggest}}
+const (
+	scopeProgressRead = "progress:read"
+	scopeCardsSuggest = "cards:suggest"
+)
+
+var AgentScopes = oauth.Scopes{Always: []string{scopeProgressRead}, OnRequest: []string{scopeCardsSuggest}}
 
 func narrowScope(scope string, allowSuggest bool) string {
 	if allowSuggest {
 		return scope
 	}
-	return strings.Join(slices.DeleteFunc(strings.Fields(scope), func(f string) bool { return f == domain.ScopeCardsSuggest }), " ")
+	return strings.Join(slices.DeleteFunc(strings.Fields(scope), func(f string) bool { return f == scopeCardsSuggest }), " ")
 }
 
 func (o *oauthServer) handleServerMetadata(w http.ResponseWriter, _ *http.Request) {

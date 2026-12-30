@@ -24,7 +24,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -319,7 +318,7 @@ func TestSuspensionEndsEverythingAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := s.h.accessTokens.Issue(t.Context(), accesstoken.IssueRequest{UserID: testMemberID, Name: "mine", Scope: domain.ScopeProgressRead}, time.Now())
+	token, err := s.h.accessTokens.Issue(t.Context(), accesstoken.IssueRequest{UserID: testMemberID, Name: "mine", Scope: scopeProgressRead}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

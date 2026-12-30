@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 // why: consent pages are plain server-rendered HTML that must work pre-sign-in in an AI app's window and must never be framed, unlike the Mini App
@@ -129,7 +128,7 @@ func renderOAuthConsent(w http.ResponseWriter, r *http.Request, req authorizeReq
 		},
 	}
 	limit := oauthText(r, " It cannot change anything.", "它無法修改任何東西。")
-	if accesstoken.HasScope(req.scope, domain.ScopeCardsSuggest) {
+	if accesstoken.HasScope(req.scope, scopeCardsSuggest) {
 		consent.Suggest = oauthText(r,
 			"Also let it suggest sentences to practise. They wait in your mistakes notebook, and none becomes a card until you add it.",
 			"也讓它建議要練習的句子。建議會放在錯誤本裡等你決定，你加入之前都不會變成卡片。")

@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {
@@ -24,7 +24,7 @@ func (h *Handler) sentenceProgress(ctx context.Context, userID int64) (webpart.P
 	if h.scheduler == nil {
 		return webpart.Progress{}, true
 	}
-	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
+	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, drill.KindSentence, drill.SentenceCompose)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load learned course sentences for home", "error", err)
 		return webpart.Progress{}, true

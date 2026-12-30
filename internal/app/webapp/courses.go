@@ -15,6 +15,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -517,7 +518,7 @@ func (h *Handler) findWord(ctx context.Context, userID int64, key string) (domai
 }
 
 func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key string) bool {
-	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, domain.ItemSentence, domain.SentenceCompose)
+	learned, err := h.scheduler.LearnedKeysIn(ctx, userID, drill.KindSentence, drill.SentenceCompose)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load learned course sentences", "error", err)
 	}

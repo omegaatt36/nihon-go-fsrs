@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 )
 
-func (h *Handler) sentenceRuby(ctx context.Context, text string) []domain.RubySegment {
+func (h *Handler) sentenceRuby(ctx context.Context, text string) []language.RubySegment {
 	if h.dictionary == nil {
 		return nil
 	}
@@ -17,7 +17,7 @@ func (h *Handler) sentenceRuby(ctx context.Context, text string) []domain.RubySe
 		slog.WarnContext(ctx, "failed to add readings to an answer", "error", err)
 		return nil
 	}
-	if !slices.ContainsFunc(segs, func(s domain.RubySegment) bool { return s.Reading != "" }) {
+	if !slices.ContainsFunc(segs, func(s language.RubySegment) bool { return s.Reading != "" }) {
 		return nil
 	}
 	return segs

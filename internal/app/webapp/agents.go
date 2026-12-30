@@ -10,7 +10,6 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 var tokenLifetimes = map[string]time.Duration{
@@ -74,9 +73,9 @@ func (h *Handler) handleAgentsSave(w http.ResponseWriter, r *http.Request) {
 			renderError(w, r, http.StatusBadRequest, "invalid token lifetime")
 			return
 		}
-		scope := domain.ScopeProgressRead
+		scope := scopeProgressRead
 		if r.Form.Get("suggest") == "1" && h.cardSuggestions != nil {
-			scope += " " + domain.ScopeCardsSuggest
+			scope += " " + scopeCardsSuggest
 		}
 		issued, err := h.accessTokens.Issue(r.Context(), accesstoken.IssueRequest{
 			UserID: userID, Name: r.Form.Get("name"), Scope: scope, TTL: ttl,
@@ -142,7 +141,7 @@ func (h *Handler) renderAgents(w http.ResponseWriter, r *http.Request, userID in
 		for _, t := range tokens {
 			view.Tokens = append(view.Tokens, agentTokenView{
 				ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt, ExpiresAt: optionalTime(t.ExpiresAt), LastUsedAt: optionalTime(t.LastUsedAt),
-				CanSuggest: view.Suggest && accesstoken.HasScope(t.Scope, domain.ScopeCardsSuggest),
+				CanSuggest: view.Suggest && accesstoken.HasScope(t.Scope, scopeCardsSuggest),
 			})
 		}
 	}
@@ -168,7 +167,7 @@ func connectedApps(grants []oauth.Grant, suggest bool) []agentAppView {
 	var apps []agentAppView
 	index := map[string]int{}
 	for _, g := range grants {
-		canSuggest := suggest && accesstoken.HasScope(g.Scope, domain.ScopeCardsSuggest)
+		canSuggest := suggest && accesstoken.HasScope(g.Scope, scopeCardsSuggest)
 		i, seen := index[g.ClientID]
 		if !seen {
 			host := g.ClientID

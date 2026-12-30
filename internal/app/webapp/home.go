@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type homeCardView struct {
@@ -125,7 +125,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 	if hasDueRepo && planAvailable && learningState != "unavailable" {
 		day = h.learningDay(r, userID, plan, now)
 		if day != nil {
-			day.ShadowDue = dueCounts[domain.ItemShadow]
+			day.ShadowDue = dueCounts[drill.KindShadow]
 		}
 	}
 	progress, progressOK := h.loadWordProgress(r.Context(), userID)

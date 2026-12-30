@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -66,14 +67,14 @@ type rolePlayHint struct {
 	Text     string
 	Reading  string
 	Meaning  string
-	Furigana []domain.RubySegment
+	Furigana []language.RubySegment
 }
 
 type rolePlayTurnView struct {
 	Reply                string
 	Reading              string
 	Translation          string
-	Furigana             []domain.RubySegment
+	Furigana             []language.RubySegment
 	Corrected            string
 	CorrectedTranslation string
 	Feedback             string
@@ -277,7 +278,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func furigana(text, reading string) []domain.RubySegment {
+func furigana(text, reading string) []language.RubySegment {
 	if reading == "" {
 		return nil
 	}

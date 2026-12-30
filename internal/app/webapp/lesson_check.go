@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -73,7 +75,7 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 	marks, askable := h.scheduler.MarksFor(ctx, userID), d.Askable(ctx, userID)
 	unreadable := false
 	return func(key string) bool {
-		if unreadable || marks[key] == domain.MarkKnown {
+		if unreadable || marks[key] == study.MarkKnown {
 			return false
 		}
 		ok, err := askable(practice.DueItem{Kind: h.words.Kind, ItemKey: key})
@@ -92,7 +94,7 @@ const (
 )
 
 func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, askable func(key string) bool) []learner.LessonCheckItem {
-	sentences := learner.LessonCheckPart{Kind: domain.ItemSentence, Most: lessonCheckSentences}
+	sentences := learner.LessonCheckPart{Kind: drill.KindSentence, Most: lessonCheckSentences}
 	if all := c.Sentences(lesson, true); len(all) >= lessonMinSentences {
 		for _, s := range all {
 			sentences.Keys = append(sentences.Keys, s.ItemKey())

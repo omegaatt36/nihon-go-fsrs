@@ -31,12 +31,12 @@ type Renderer interface {
 	RenderProgressUnavailable(w http.ResponseWriter, r *http.Request, msg string, err error)
 	RenderDueUnavailable(w http.ResponseWriter, r *http.Request)
 	PreviewSentence(ctx context.Context, userID int64, s course.Sentence, at Asking) SentencePreview
-	SentenceRuby(ctx context.Context, text string) []domain.RubySegment
+	SentenceRuby(ctx context.Context, text string) []language.RubySegment
 }
 
 type SentencePreview struct {
 	First bool
-	Ruby  []domain.RubySegment
+	Ruby  []language.RubySegment
 	Audio string
 }
 

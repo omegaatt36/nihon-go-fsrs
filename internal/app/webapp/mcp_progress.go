@@ -11,6 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/access"
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/mcp"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
@@ -76,7 +77,7 @@ func (a tokenAuthenticator) Authenticate(ctx context.Context, secret string) (co
 	if token.UserID < 0 || !a.access.Allowed(ctx, token.UserID) {
 		return nil, mcp.ErrInvalidToken
 	}
-	if !accesstoken.HasScope(token.Scope, domain.ScopeProgressRead) {
+	if !accesstoken.HasScope(token.Scope, scopeProgressRead) {
 		return nil, mcp.ErrInsufficientScope
 	}
 	if !a.limit.Allow(strconv.FormatInt(token.UserID, 10), now) {
@@ -106,7 +107,7 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 			tokens: h.accessTokens, access: h.access,
 			limit: ratelimit.New(mcpCallsPerWindow, mcpCallWindow, mcpLimiterKeys),
 		},
-		Scope:            domain.ScopeProgressRead,
+		Scope:            scopeProgressRead,
 		ResourceMetadata: resourceMetadata,
 		Tools:            tools,
 	})
@@ -133,7 +134,7 @@ func progressTool(h *Handler, describer progress.Describer, run func(ctx context
 		}
 		r, err := progress.NewReporter(progress.ReporterParams{
 			Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: describer,
-			SelfRated: map[study.ItemKind]bool{domain.ItemShadow: true},
+			SelfRated: map[study.ItemKind]bool{drill.KindShadow: true},
 		})
 		if err != nil {
 			return nil, err
@@ -258,7 +259,7 @@ func todayResult(t progress.Today) todayJSON {
 		due[string(kind)] = n
 	}
 	return todayJSON{
-		Day: t.Day, DueByDrill: due, TotalDue: t.TotalDue, ShadowingDue: t.SelfRatedDue[domain.ItemShadow], StreakDays: t.Streak,
+		Day: t.Day, DueByDrill: due, TotalDue: t.TotalDue, ShadowingDue: t.SelfRatedDue[drill.KindShadow], StreakDays: t.Streak,
 		AnsweredToday: t.Answered, CorrectToday: t.Correct, NewPerDay: t.NewLimit, ExtraToday: t.ExtraToday, NewToday: t.Introduced,
 	}
 }

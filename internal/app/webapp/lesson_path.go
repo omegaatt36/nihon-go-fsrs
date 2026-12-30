@@ -136,8 +136,8 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 	for _, s := range c.Sentences(lesson, true) {
 		keys = append(keys, s.ItemKey())
 	}
-	if offers(domain.ItemSentence, keys, lessonMinSentences) {
-		planned("sentences", domain.ItemSentence, domain.SentenceCompose, keys, drill.DailySentences)
+	if offers(drill.KindSentence, keys, lessonMinSentences) {
+		planned("sentences", drill.KindSentence, drill.SentenceCompose, keys, drill.DailySentences)
 	}
 	keys = nil
 	for _, o := range h.catalog.CourseOrders(c, lesson, true) {

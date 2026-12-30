@@ -19,6 +19,12 @@ const (
 	ReadingIPA      ReadingAid = "ipa"
 )
 
+// RubySegment is a piece of text with its reading, which is empty where none is shown.
+type RubySegment struct {
+	Text    string
+	Reading string
+}
+
 // SampleWord is a word of a CourseSample with its reading.
 type SampleWord struct {
 	Text    string

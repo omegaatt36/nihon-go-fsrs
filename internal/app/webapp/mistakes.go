@@ -10,11 +10,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 const mistakesRoundSize = 10
@@ -62,7 +62,7 @@ func (m mistakes) round(resolves webpart.AskableFunc, marks map[string]string) (
 	})
 	var corrections, others []practice.DueItem
 	addAskable := func(items *[]practice.DueItem, item practice.DueItem) error {
-		if marks[item.ItemKey] == domain.MarkKnown {
+		if marks[item.ItemKey] == study.MarkKnown {
 			return nil
 		}
 		ok, err := resolves(item)
@@ -75,7 +75,7 @@ func (m mistakes) round(resolves webpart.AskableFunc, marks map[string]string) (
 		return nil
 	}
 	for _, c := range m.corrections {
-		if err := addAskable(&corrections, practice.DueItem{Kind: domain.ItemSentence, ItemKey: c.Sentence().ItemKey()}); err != nil {
+		if err := addAskable(&corrections, practice.DueItem{Kind: drill.KindSentence, ItemKey: c.Sentence().ItemKey()}); err != nil {
 			return nil, err
 		}
 	}
