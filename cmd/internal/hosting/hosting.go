@@ -27,6 +27,8 @@ type Config struct {
 	OIDCName          string
 	PublicURL         string
 	ReminderEnabled   bool
+	MCPEnabled        bool
+	OAuthClientHosts  string
 	DBPath            string
 }
 

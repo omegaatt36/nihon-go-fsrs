@@ -1,26 +1,23 @@
 package server
 
 import (
-	"strings"
+	"slices"
 
 	"github.com/urfave/cli/v3"
 
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
-	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
 type Config struct {
 	hosting.Config
 
-	DataDir          string
-	AudioDir         string
-	GeminiLiveModel  string
-	GeminiTextModel  string
-	CoursesDir       string
-	MCPEnabled       bool
-	OAuthClientHosts string
+	DataDir         string
+	AudioDir        string
+	GeminiLiveModel string
+	GeminiTextModel string
+	CoursesDir      string
 
 	BotToken      string
 	GeminiAPIKey  string
@@ -36,7 +33,7 @@ type Config struct {
 }
 
 func (c *Config) Flags() []cli.Flag {
-	return append(c.Config.Flags(":7003", "./tmp/nihon-go.db"),
+	return append(slices.Concat(c.Config.Flags(":7003", "./tmp/nihon-go.db"), c.AgentFlags()),
 		&cli.StringFlag{
 			Name:        "data-dir",
 			Sources:     cli.EnvVars("NIHONGO_DATA_DIR"),
@@ -69,19 +66,6 @@ func (c *Config) Flags() []cli.Flag {
 			Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
 			Destination: &c.CoursesDir,
 			Usage:       "directory of textbook course JSON files to import at startup (off when empty)",
-		},
-		&cli.BoolFlag{
-			Name:        "mcp-enabled",
-			Sources:     cli.EnvVars("MCP_ENABLED"),
-			Destination: &c.MCPEnabled,
-			Usage:       "let signed-in learners connect AI assistants that read their progress, read-only",
-		},
-		&cli.StringFlag{
-			Name:        "mcp-oauth-client-hosts",
-			Sources:     cli.EnvVars("MCP_OAUTH_CLIENT_HOSTS"),
-			Destination: &c.OAuthClientHosts,
-			Value:       strings.Join(webapp.DefaultOAuthClientHosts, ","),
-			Usage:       "comma-separated hosts whose AI apps may sign in with OAuth, matched against the host of the app's client ID URL; * allows any",
 		},
 		sharedflags.DailyLimitFlag(ai.Reading, &c.dailyReading),
 		sharedflags.DailyLimitFlag(ai.Pronounce, &c.dailyPronounce),
