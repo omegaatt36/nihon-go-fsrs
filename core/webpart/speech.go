@@ -3,6 +3,7 @@ package webpart
 import (
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
@@ -11,7 +12,7 @@ import (
 // Speech is how spoken lines are compared and shown in Live conversations and role-play.
 type Speech struct {
 	// ToWord is the direction of a card that asks for the word, and ToMeaning of one that asks for
-	// its meaning.
+	// its meaning. Without them, they are those of the lesson word drill.
 	ToWord    string
 	ToMeaning string
 	// Label writes a word as a prompt and the pages show it.
@@ -28,6 +29,9 @@ type Speech struct {
 
 // WithDefaults compares plain text where the language brings no rule.
 func (s Speech) WithDefaults() Speech {
+	if s.ToWord == "" && s.ToMeaning == "" {
+		s.ToWord, s.ToMeaning = drill.LessonWordRecall, drill.LessonWordListening
+	}
 	if s.Label == nil {
 		s.Label = func(key string) string { return key }
 	}
@@ -39,7 +43,12 @@ func (s Speech) WithDefaults() Speech {
 	}
 	if s.CheckAttempt == nil {
 		s.CheckAttempt = func(it live.ReviewItem, turns []live.Turn) live.ReviewItem {
-			return live.CheckAttempt(it, turns, live.PlainSpeech, nil)
+			if it.Direction != s.ToWord {
+				return live.CheckAttempt(it, turns, live.PlainSpeech, nil)
+			}
+			return live.CheckAttempt(it, turns, live.PlainSpeech, func(quote string) bool {
+				return strings.Contains(quote, live.PlainSpeech(it.Item.Text))
+			})
 		}
 	}
 	if s.CheckCorrections == nil {

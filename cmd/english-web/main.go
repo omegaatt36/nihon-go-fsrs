@@ -37,8 +37,10 @@ var (
 	coursesUserID int64
 	geminiAPIKey  string
 	geminiModel   string
+	liveModel     string
 	dailyExplain  int
 	dailyRolePlay int
+	dailyLive     int
 )
 
 func Main(ctx context.Context, _ *cli.Command) error {
@@ -80,7 +82,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		return err
 	}
 
-	assistant, err := ai.New(ai.Options{APIKey: geminiAPIKey, TextModel: geminiModel, Usage: store, DailyLimits: englishAILimits()})
+	assistant, err := ai.New(ai.Options{APIKey: geminiAPIKey, TextModel: geminiModel, LiveModel: liveModel, Usage: store, DailyLimits: englishAILimits()})
 	if err != nil {
 		return fmt.Errorf("set up AI features: %w", err)
 	}
@@ -101,6 +103,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		PublicURL:          host.PublicURL,
 		DevMode:            devMode,
 		LearnerPreferences: store,
+		LiveSessions:       store,
+		MissionHistory:     store,
+		LiveReviews:        store,
 		Courses:            store,
 		Corrections:        store,
 		CardSuggestions:    store,
@@ -146,7 +151,7 @@ func englishAILimits() map[ai.Feature]int {
 		ai.RolePlay:  dailyRolePlay,
 		ai.Reading:   0,
 		ai.Pronounce: 0,
-		ai.Live:      0,
+		ai.Live:      dailyLive,
 		ai.Mnemonic:  0,
 		ai.Story:     0,
 	}
@@ -209,6 +214,7 @@ func flags() []cli.Flag {
 		host.ReminderFlag(),
 		sharedflags.DailyLimitFlag(ai.Explain, &dailyExplain),
 		sharedflags.DailyLimitFlag(ai.RolePlay, &dailyRolePlay),
+		sharedflags.DailyLimitFlag(ai.Live, &dailyLive),
 		&cli.StringFlag{
 			Name:        "courses-dir",
 			Sources:     cli.EnvVars("NIHONGO_COURSES_DIR"),
@@ -225,14 +231,21 @@ func flags() []cli.Flag {
 			Name:        "gemini-api-key",
 			Sources:     cli.EnvVars("GEMINI_API_KEY"),
 			Destination: &geminiAPIKey,
-			Usage:       "Gemini API key for answer explanations and role-play (empty = AI off; open to the local and dev accounts, the admin and accounts on the allowlist)",
+			Usage:       "Gemini API key for answer explanations, role-play and voice chat (empty = AI off; open to the local and dev accounts, the admin and accounts on the allowlist)",
 		},
 		&cli.StringFlag{
 			Name:        "gemini-text-model",
 			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL"),
 			Destination: &geminiModel,
 			Value:       "gemini-helium",
-			Usage:       "Gemini text model id used for answer explanations and role-play",
+			Usage:       "Gemini text model id used for answer explanations, role-play and the review of a voice chat",
+		},
+		&cli.StringFlag{
+			Name:        "gemini-live-model",
+			Sources:     cli.EnvVars("GEMINI_LIVE_MODEL"),
+			Destination: &liveModel,
+			Value:       "gemini-4-live",
+			Usage:       "Gemini Live model id used for voice chat",
 		},
 	)
 }

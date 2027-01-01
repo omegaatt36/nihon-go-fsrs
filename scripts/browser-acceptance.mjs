@@ -438,7 +438,7 @@ try {
   console.log('PASS reading source switch, ruby, saved position, AI retry, article revision recovery and attribution');
 
   await goto('/ui/live');
-  await waitText('AI 日語對話');
+  await waitText('AI 日文對話');
   await clickText('開始語音對話');
   await waitText('こんにちは。一緒に練習しましょう。');
   await waitText('本次剩餘');
@@ -727,7 +727,7 @@ try {
 
   await evaluate('sessionStorage.testTelegram = "yes"');
   await goto('/ui/live');
-  await waitText('AI 日語對話');
+  await waitText('AI 日文對話');
   assert.ok(await evaluate('Telegram.WebApp.BackButton.visible && !document.querySelector("button.back")'), 'duplicated native navigation');
   assert.ok(await evaluate('document.documentElement.classList.contains("dark")'), 'Telegram dark mode missing');
   assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector("main")).paddingTop) >= 40'), 'Telegram top insets missing');
@@ -1232,7 +1232,7 @@ try {
   const englishPort = englishSocket.address().port;
   await new Promise(resolve => englishSocket.close(resolve));
   const englishOrigin = `http://127.0.0.1:${englishPort}`;
-  englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
+  englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${englishOrigin}/ui/health`)).ok; } catch { return false; } }, 'the English app did not start');
   await send('Page.navigate', { url: `${englishOrigin}/ui/` });
   await until(() => evaluate(`location.origin === ${JSON.stringify(englishOrigin)}`), 'the English app did not open');
@@ -1290,6 +1290,19 @@ try {
   await waitText('3 / 3');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
   console.log('PASS shadowing the sentences of the English course from home');
+
+  await send('Page.navigate', { url: `${englishOrigin}/ui/live` });
+  await waitText('AI 英文對話');
+  await waitText("Hi! I'd like to practice my English.");
+  assert.ok(!/[ぁ-んァ-ヶ]/.test(await text()), 'the English voice chat shows Japanese');
+  await evaluate('window.liveReply = "Good morning! What did you work on yesterday?"');
+  await clickText('開始語音對話');
+  await waitText('Good morning! What did you work on yesterday?');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English voice chat overflow');
+  await clickText('結束對話');
+  await waitText('對話已結束');
+  assert.equal(await evaluate('window.liveTrack.stopped'), true, 'ending the English chat kept the microphone open');
+  console.log('PASS a voice chat in English (fake upstream)');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {

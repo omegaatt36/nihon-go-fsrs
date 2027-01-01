@@ -157,6 +157,7 @@ export interface StudyLanguage {
   LearnerLanguages: string[];
   Reading: 'furigana' | 'ipa';
   SpeechVoice: string;
+  Greeting: string;
   CourseSample: CourseSample;
 }
 

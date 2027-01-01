@@ -178,6 +178,10 @@ class App {
     return this.config?.Language?.SpeechVoice || 'ja-JP';
   }
 
+  get greeting(): string {
+    return this.config?.Language?.Greeting ?? '';
+  }
+
   get labels(): Labels {
     return localizedLabels(this.locale, this.config?.Labels);
   }

@@ -40,13 +40,15 @@ type CourseSample struct {
 }
 
 // Language is what an app teaches. Target, SpeechVoice and LearnerLanguages are BCP 47 tags; the
-// first learner language is the default. Name is the English name, for AI prompts.
+// first learner language is the default. Name is the English name, for AI prompts. Greeting is a
+// line to open a voice conversation with, which the page suggests; it is optional.
 type Language struct {
 	Target           string
 	Name             string
 	LearnerLanguages []string
 	Reading          ReadingAid
 	SpeechVoice      string
+	Greeting         string
 	CourseRules      course.LessonRules
 	CourseSample     CourseSample
 	Tutor            map[string]Tutor

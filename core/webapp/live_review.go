@@ -310,6 +310,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	digester := h.digesterFor(ctx, userID)
 	review := live.Review{Items: append([]live.ReviewItem(nil), session.Review.Items...), Corrections: session.Review.Corrections}
 	for _, i := range body.Items {
 		if i < 0 || i >= len(review.Items) || review.Items[i].Applied {
@@ -320,7 +321,7 @@ func (h *Handler) handleLiveReviewApply(w http.ResponseWriter, r *http.Request) 
 		if !writes {
 			continue
 		}
-		if _, _, ok := h.digester.Describe(h.wordKind, it.Item.Key); !ok {
+		if _, _, ok := digester.Describe(h.wordKind, it.Item.Key); !ok {
 			continue
 		}
 		attempt := study.AnswerAttempt{ID: "live-" + strconv.FormatInt(body.SessionID, 10) + "-" + strconv.Itoa(i), Picked: it.LearnerSaid}

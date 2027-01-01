@@ -11,6 +11,7 @@ var Japanese = language.Language{
 	LearnerLanguages: []string{"en", "zh-TW"},
 	Reading:          language.ReadingFurigana,
 	SpeechVoice:      "ja-JP",
+	Greeting:         "こんにちは。日本語を練習したいです。",
 	CourseRules:      jpcourse.LessonRules,
 	CourseSample: language.CourseSample{
 		I: language.SampleWord{Text: "私", Reading: "わたし"}, Student: language.SampleWord{Text: "学生", Reading: "がくせい"}, Book: language.SampleWord{Text: "本", Reading: "ほん"}, Water: language.SampleWord{Text: "水", Reading: "みず"},
