@@ -56,3 +56,17 @@ func TestGenerateGrammarNeedsASentence(t *testing.T) {
 		t.Error("GenerateGrammar with no sentence succeeded")
 	}
 }
+
+func TestGenerateGrammarSkipsBlanksWithTooFewOptions(t *testing.T) {
+	g := grammarFixture()
+	g.Point.Options = []string{"これ", "それ", "あれ", "どれ"}
+	for range 20 {
+		if q, ok := GenerateGrammar(g); !ok || q.Answer != "これ" {
+			t.Fatalf("question = %+v, %v; want the one blank with three wrong options", q, ok)
+		}
+	}
+	g.Point.Options = g.Point.Options[:3]
+	if _, ok := GenerateGrammar(g); ok || CanAskGrammar(g) {
+		t.Error("a question without three wrong options")
+	}
+}
