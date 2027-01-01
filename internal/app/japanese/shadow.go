@@ -18,7 +18,7 @@ func shadowKey(a reading.Article, i int) string {
 	return fmt.Sprintf("%s:%s:%d", a.ID, a.Revision, i)
 }
 
-func (rd readingPages) shadowDue(ctx context.Context, userID int64, feed reading.Feed, now time.Time) (map[string][]int, error) {
+func (rd readingPages) shadowDueKeys(ctx context.Context, userID int64, now time.Time) (map[string]bool, error) {
 	rows, err := rd.Scheduler().ShadowDue(ctx, userID, now)
 	if err != nil {
 		return nil, err
@@ -26,6 +26,14 @@ func (rd readingPages) shadowDue(ctx context.Context, userID int64, feed reading
 	due := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		due[row.ItemKey] = true
+	}
+	return due, nil
+}
+
+func (rd readingPages) shadowDue(ctx context.Context, userID int64, feed reading.Feed, now time.Time) (map[string][]int, error) {
+	due, err := rd.shadowDueKeys(ctx, userID, now)
+	if err != nil {
+		return nil, err
 	}
 	result := map[string][]int{}
 	for _, a := range feed.Articles {

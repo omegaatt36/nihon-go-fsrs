@@ -30,7 +30,7 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {payload}})
 
 	day := getHome(t, h).Day
-	if day == nil || day.ShadowSource != "course" || len(day.Sentences) != 1 {
+	if day == nil || day.ShadowHref != "/ui/reading?source=course&shadow=daily" || len(day.Sentences) != 1 {
 		t.Fatalf("day = %+v, want one textbook sentence to shadow", day)
 	}
 
@@ -62,8 +62,8 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 	}
 
 	prefs.rows[0] = learner.Preferences{Settings: []byte(`{}`), Prefs: []byte(`{"focus":"n5"}`)}
-	if day := getHome(t, h).Day; day.ShadowSource != "n5" {
-		t.Errorf("shadow source = %q with an N5 focus, want n5", day.ShadowSource)
+	if day := getHome(t, h).Day; day.ShadowHref != "/ui/reading?source=n5&shadow=daily" {
+		t.Errorf("shadowing opens %q with an N5 focus, want the N5 passages", day.ShadowHref)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
 			shadow(step.due, "again", time.Now().Add(-24*time.Hour))
 		}
 		day := getHome(t, h).Day
-		if day == nil || day.Shadowed != 3 || day.ShadowSource != step.want {
+		if day == nil || day.Shadowed != 3 || day.ShadowHref != "/ui/reading?source="+step.want {
 			t.Fatalf("%s: day = %+v, want three shadowed and source %q", step.name, day, step.want)
 		}
 	}

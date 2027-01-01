@@ -1,26 +1,26 @@
 package japanese
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-const shadowGoal = 3
-
 func (rd readingPages) shadowRound(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound {
-	if len(done) >= shadowGoal {
+	if len(done) >= drill.ShadowGoal {
 		source, err := rd.reviewShadowSource(ctx, userID, now)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to find the reading list with due shadowing sentences", "error", err)
 		}
-		return webpart.ShadowRound{ShadowSource: source}
+		return webpart.ShadowRound{ShadowHref: shadowListHref(cmp.Or(source, "n5"))}
 	}
 	round, err := rd.pickShadowRound(ctx, userID, now, done)
 	if err != nil {
@@ -51,13 +51,13 @@ func (rd readingPages) pickShadowRound(ctx context.Context, userID int64, now ti
 	if err != nil {
 		return webpart.ShadowRound{}, fmt.Errorf("load introduced shadowing sentences: %w", err)
 	}
-	if feed, ok := rd.courseShadowFeed(ctx, userID); ok && len(feed.Articles) > 0 {
-		due, err := rd.shadowDue(ctx, userID, feed, now)
-		if err != nil {
-			return webpart.ShadowRound{}, fmt.Errorf("load due textbook shadowing sentences: %w", err)
-		}
+	due, err := rd.shadowDueKeys(ctx, userID, now)
+	if err != nil {
+		return webpart.ShadowRound{}, fmt.Errorf("load due shadowing sentences: %w", err)
+	}
+	if feed, ok := rd.courseShadowFeed(ctx, userID); ok {
 		if round, ok := chooseArticle(feed.Articles, due, seen, done); ok {
-			round.ShadowSource = courseShadowSource
+			round.ShadowHref = dailyShadowHref(courseShadowSource)
 			return round, nil
 		}
 	}
@@ -65,13 +65,9 @@ func (rd readingPages) pickShadowRound(ctx context.Context, userID int64, now ti
 	if err != nil {
 		return webpart.ShadowRound{}, fmt.Errorf("load n5 reading feed: %w", err)
 	}
-	due, err := rd.shadowDue(ctx, userID, feed, now)
-	if err != nil {
-		return webpart.ShadowRound{}, fmt.Errorf("load due shadowing sentences: %w", err)
-	}
 	round, ok := chooseArticle(feed.Articles, due, seen, done)
 	if ok {
-		round.ShadowSource = "n5"
+		round.ShadowHref = dailyShadowHref("n5")
 	}
 	return round, nil
 }
@@ -104,42 +100,20 @@ func (rd readingPages) reviewShadowSource(ctx context.Context, userID int64, now
 	return fallback, nil
 }
 
-func chooseArticle(articles []reading.Article, due map[string][]int, seen map[string]struct{}, done map[string]bool) (webpart.ShadowRound, bool) {
-	var round webpart.ShadowRound
-	left := shadowGoal - len(done)
-	best := -1
-	for _, a := range articles {
-		var scheduled, fresh, extra []int
-		isDue := map[int]bool{}
-		for _, i := range due[a.ID] {
-			isDue[i] = true
-		}
+func chooseArticle(articles []reading.Article, due map[string]bool, seen map[string]struct{}, done map[string]bool) (webpart.ShadowRound, bool) {
+	passages := make([][]string, len(articles))
+	for p, a := range articles {
 		for i := range a.Sentences {
-			key := shadowKey(a, i)
-			if done[key] {
-				continue
-			}
-			_, introduced := seen[key]
-			switch {
-			case isDue[i]:
-				scheduled = append(scheduled, i)
-			case !introduced:
-				fresh = append(fresh, i)
-			default:
-				extra = append(extra, i)
-			}
+			passages[p] = append(passages[p], shadowKey(a, i))
 		}
-		score := min(left, len(scheduled))*(shadowGoal+1) + min(left, len(fresh))
-		if score <= best {
-			continue
-		}
-		queue := append(scheduled, fresh...)
-		queue = append(queue, extra...)
-		if len(queue) == 0 {
-			continue
-		}
-		best = score
-		round = webpart.ShadowRound{Article: a.ID, Title: a.Title, Sentences: queue[:min(left, len(queue))]}
 	}
-	return round, best >= 0
+	p, sentences, ok := drill.PickShadow(passages, due, seen, done)
+	if !ok {
+		return webpart.ShadowRound{}, false
+	}
+	return webpart.ShadowRound{Article: articles[p].ID, Title: articles[p].Title, Sentences: sentences}, true
 }
+
+func shadowListHref(source string) string { return "/ui/reading?source=" + source }
+
+func dailyShadowHref(source string) string { return shadowListHref(source) + "&shadow=daily" }
