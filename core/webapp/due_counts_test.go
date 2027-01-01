@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -11,6 +12,35 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
+
+func wantDueFigures(t *testing.T, h *Handler, mcpServer http.Handler, secret, when string, want int) {
+	t.Helper()
+	home := getHome(t, h)
+	stats, sections := getStats(t, h), 0
+	for _, section := range stats.Sections {
+		sections += section.DueNow
+	}
+	_, res := callTool(t, mcpServer, secret, "get_today", `{}`)
+	var today todayJSON
+	if err := json.Unmarshal(res.StructuredContent, &today); err != nil {
+		t.Fatal(err)
+	}
+	reminder, err := (&Server{handler: h}).DueCounts(t.Context(), 0, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{
+		"home": home.TotalDue.Count, "statistics": sections, "AI assistants": today.TotalDue, "reminder": drill.Due(reminder), "forecast": stats.Forecast[0].DueCount,
+	}
+	for place, n := range got {
+		if n != want {
+			t.Errorf("%s: %s says %d due, want %d", when, place, n, want)
+		}
+	}
+	if home.DueAvailable != (want > 0) {
+		t.Errorf("%s: home offers the queue = %v with %d due", when, home.DueAvailable, want)
+	}
+}
 
 func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 	h, mcpServer, secret := newMCPTestHandler(t, nil)
@@ -37,39 +67,11 @@ func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	agree := func(when string, want int) {
-		t.Helper()
-		home := getHome(t, h)
-		stats, sections := getStats(t, h), 0
-		for _, section := range stats.Sections {
-			sections += section.DueNow
-		}
-		_, res := callTool(t, mcpServer, secret, "get_today", `{}`)
-		var today todayJSON
-		if err := json.Unmarshal(res.StructuredContent, &today); err != nil {
-			t.Fatal(err)
-		}
-		reminder, err := (&Server{handler: h}).DueCounts(t.Context(), 0, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got := map[string]int{
-			"home": home.TotalDue.Count, "statistics": sections, "AI assistants": today.TotalDue, "reminder": drill.Due(reminder), "forecast": stats.Forecast[0].DueCount,
-		}
-		for place, n := range got {
-			if n != want {
-				t.Errorf("%s: %s says %d due, want %d", when, place, n, want)
-			}
-		}
-		if home.DueAvailable != (want > 0) {
-			t.Errorf("%s: home offers the queue = %v with %d due", when, home.DueAvailable, want)
-		}
-	}
-	agree("with the textbook", 4)
+	wantDueFigures(t, h, mcpServer, secret, "with the textbook", 4)
 	if _, err := store.DeleteCourse(t.Context(), 0, id); err != nil {
 		t.Fatal(err)
 	}
-	agree("without the textbook", 3)
+	wantDueFigures(t, h, mcpServer, secret, "without the textbook", 3)
 
 	asked := 0
 	for ; asked <= 5; asked++ {

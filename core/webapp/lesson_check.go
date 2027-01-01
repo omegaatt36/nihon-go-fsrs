@@ -31,6 +31,7 @@ type lessonCheckResultView struct {
 	Total    int
 	Passed   bool
 	Finished bool
+	Untested int             `json:",omitempty"`
 	Next     *nextLessonView `json:",omitempty"`
 }
 
@@ -177,6 +178,7 @@ func (h *Handler) lessonCheckResult(r *http.Request, userID int64) (*lessonCheck
 	}
 	if v.Passed {
 		v.Next = h.nextAfterLesson(ctx, userID, c, check.lesson)
+		v.Untested = h.untestedInLesson(ctx, userID, c, check.lesson, now)
 	}
 	return v, true
 }

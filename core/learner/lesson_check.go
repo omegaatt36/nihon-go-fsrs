@@ -19,6 +19,9 @@ const (
 	LessonCheckPassPercent = 80
 	// LessonCheckMinItems is the fewest questions worth a check.
 	LessonCheckMinItems = 4
+	// UntestedPerDay is how many items that a passed check never asked join the due review in
+	// a day, beside the learner's daily limit.
+	UntestedPerDay = 10
 )
 
 // LessonCheckItem is one question of a check.

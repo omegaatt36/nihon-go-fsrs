@@ -47,8 +47,11 @@ func (h *Handler) handleDueQuiz(w http.ResponseWriter, r *http.Request, userID i
 		renderError(w, r, http.StatusBadRequest, "unknown drill")
 		return
 	}
-	resolves := h.itemResolver(r.Context(), userID, only)
-	due, ok, err := h.scheduler.NextDueWhere(r.Context(), userID, time.Now(), resolves, excluded...)
+	now, resolves := time.Now(), h.itemResolver(r.Context(), userID, only)
+	due, ok, err := h.scheduler.NextDueWhere(r.Context(), userID, now, resolves, excluded...)
+	if err == nil && !ok {
+		due, ok, err = h.nextUntested(r.Context(), userID, now, only, excluded)
+	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load review queue", "error", err)
 		renderError(w, r, http.StatusServiceUnavailable, "failed to load review queue")
@@ -97,7 +100,18 @@ func (h *Handler) countsAsDue(ctx context.Context, userID int64) webpart.Askable
 }
 
 func (h *Handler) dueCounts(ctx context.Context, userID int64, now time.Time) (map[study.ItemKind]int, error) {
-	return h.scheduler.DueCounts(ctx, userID, now, h.countsAsDue(ctx, userID))
+	counts, err := h.scheduler.DueCounts(ctx, userID, now, h.countsAsDue(ctx, userID))
+	if err != nil || counts == nil {
+		return counts, err
+	}
+	untested, err := h.untestedItems(ctx, userID, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range untested.forToday() {
+		counts[item.kind]++
+	}
+	return counts, nil
 }
 
 type reportSchedule struct {

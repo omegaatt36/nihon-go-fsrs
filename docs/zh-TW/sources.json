@@ -65,7 +65,7 @@
     "if-you-want-more": "bad706ecb9c5",
     "if-you-stop-halfway": "b83693274176",
     "when-you-want-to-learn-more": "270d45f846af",
-    "with-a-textbook": "c549ab8c4590",
+    "with-a-textbook": "e329024c9d7e",
     "without-a-textbook": "2d7041f0c8e3",
     "drills-to-try-later": "f8e349ae4c1b"
   },
@@ -124,7 +124,8 @@
   "rules": {
     "how-practice-is-counted": "eeb9d4613d07",
     "when-an-item-comes-back": "609e52e9c831",
-    "new-items": "20edae9cf0e4",
+    "new-items": "e416c01ca5ce",
+    "what-a-passed-check-did-not-ask": "edccfc71c5a7",
     "a-short-session": "147a099e38d3",
     "typed-readings": "7f84113e88cb",
     "words-that-count-as-mastered": "3c27e6c8ab93",
@@ -191,7 +192,7 @@
     "volumes-of-one-series": "bfc3e0972a95",
     "textbook-map": "555cde7d9c75",
     "lesson-dialogue": "4d93d4692c3f",
-    "end-of-lesson-check": "63632c4c34a7",
+    "end-of-lesson-check": "4aa9db6c2286",
     "drills-that-follow-the-textbook": "b772784ab7ae",
     "how-words-are-matched": "377252609041",
     "textbook-grammar-rules": "42933c1bbc52"

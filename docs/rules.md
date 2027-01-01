@@ -26,9 +26,27 @@ toward the next one. Kana and shadowed sentences never rest. See
 | Words you know that join Listening → Kanji | 10 a day, not counted as new |
 | Textbook sentences that join listening | 10 a day, not counted as new |
 | New sentences and grammar points in the daily plan's lesson steps | 2 sentences and 1 point a day, not counted as new. None when the limit is 0 |
+| Items of a lesson that its passed check did not ask | 10 a day in your due reviews, not counted as new. None when the limit is 0 |
 
 A word you meet in a second direction is not new again. Words you practise while
 catching up on earlier lessons are.
+
+## What a passed check did not ask
+
+After you pass an [end-of-lesson check](courses.md#end-of-lesson-check), the lesson's
+words, grammar points and example sentences that you never answered wait for your
+due reviews. Cards that are due come first. Then come up to ten of these a day, a
+word, a grammar point and a sentence in turn, counted from midnight in your time
+zone. Items you start some other way do not use up the ten: answers in the check
+before you passed it, and new words within your daily limit.
+
+They are in the number of due reviews everywhere, and the forecast spreads the rest
+over the days that follow.
+
+The first question comes without showing you the item. A right answer means you
+knew it, so the card goes straight to review and comes back in 6 to 10 days. A word
+or sentence then counts as mastered or understood until you miss it. A wrong answer
+puts the card in the first learning steps, like any new item.
 
 ## A short session
 

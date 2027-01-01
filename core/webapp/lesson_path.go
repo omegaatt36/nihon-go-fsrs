@@ -32,18 +32,19 @@ const (
 
 const lessonRolePlayGoal = 3
 
-func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, day *learningDay) []lessonStepView {
+func (h *Handler) catchUpWords(steps []lessonStepView, s course.Series, p progress.Words, inPassed map[string]bool, day *learningDay) []lessonStepView {
+	met := func(key string) bool { return p.Met(key) || inPassed[key] }
 	hasWords := len(steps) > 0 && steps[0].Kind == "words"
 	if hasWords && steps[0].Count < steps[0].Goal {
 		return steps
 	}
 	current := s.Current()
 	for _, key := range current.Keys(current.Reached().Number, true, h.words.Key) {
-		if !p.Met(key) {
+		if !met(key) {
 			return steps
 		}
 	}
-	c, l, unmet, ok := s.FirstUnmet(h.words.Key, p.Met)
+	c, l, unmet, ok := s.FirstUnmet(h.words.Key, met)
 	if !ok || len(c.Keys(l.Number, false, h.words.Key)) < lessonMinWords {
 		return steps
 	}
@@ -89,7 +90,7 @@ func (d *learningDay) wordStep(kind study.ItemKind, keys []string, p progress.Wo
 	return lessonStepView{Kind: "words", Count: started, Goal: goal}, goal > 0
 }
 
-func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course, lesson int, p progress.Words, day *learningDay, rolePlay bool) []lessonStepView {
+func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course, lesson int, p progress.Words, day *learningDay, passed, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	offers := func(kind study.ItemKind, keys []string, minimum int) bool {
 		_, offered := h.drill(kind)
@@ -102,6 +103,9 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 		return true
 	}
 	planned := func(name string, kind study.ItemKind, direction string, keys []string, goal int) {
+		if passed {
+			return
+		}
 		done := day.answeredOf(kind, keys)
 		if done < goal {
 			left, err := h.scheduler.PlannedLeft(ctx, userID, kind, direction, keys, day.now)
@@ -117,7 +121,7 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 	}
 
 	if keys := c.Keys(lesson, true, h.words.Key); offers(h.words.Kind, keys, lessonMinWords) {
-		if step, ok := day.wordStep(h.words.Kind, keys, p); ok {
+		if step, ok := day.wordStep(h.words.Kind, keys, p); ok && !passed {
 			steps = append(steps, step)
 		}
 	}

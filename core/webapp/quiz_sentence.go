@@ -292,6 +292,7 @@ func (h *Handler) sentenceDrill() webpart.Drill {
 		Coverage:  h.sentenceProgress,
 		Quiz:      h.handleSentenceQuiz,
 		Answer:    h.handleSentenceAnswer,
+		CheckAs:   func(context.Context, int64, string) string { return drill.SentenceCompose },
 		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
 			return webpart.AskableIn(h.sentenceKeys(ctx, userID))
 		},

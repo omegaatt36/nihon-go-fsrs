@@ -285,6 +285,7 @@ func (h *Handler) lessonWordDrill() webpart.Drill {
 		Coverage:  h.lessonWordProgress,
 		Quiz:      h.handleLessonWordQuiz,
 		Answer:    h.handleLessonWordAnswer,
+		CheckAs:   func(context.Context, int64, string) string { return drill.LessonWordRecall },
 		Askable: func(ctx context.Context, userID int64) webpart.AskableFunc {
 			return webpart.AskableIn(h.lessonWordKeys(ctx, userID))
 		},

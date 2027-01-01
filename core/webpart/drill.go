@@ -152,7 +152,8 @@ type Drill struct {
 	Label      func(key string) string
 	LabelEN    func(key string) string
 	DetailHref func(key string) string
-	// CheckAs is the direction a lesson check asks an item in.
+	// CheckAs is the direction a lesson check asks an item in, and the due review one that no
+	// check asked.
 	CheckAs func(ctx context.Context, userID int64, key string) string
 	// CourseKey is set by a drill that asks a course's words: the progress key of an entry.
 	CourseKey course.EntryKey

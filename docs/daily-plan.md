@@ -65,10 +65,14 @@ shadowing if your device can record.
   sentences, or sooner if you pass the short
   [end-of-lesson check](courses.md#end-of-lesson-check). Home then offers the next
   lesson, also across [volumes of a series](courses.md#volumes-of-one-series).
+- **After a passed check.** The lesson's own steps leave the plan, and
+  [what the check did not ask](courses.md#end-of-lesson-check) joins your due
+  reviews, up to ten items a day.
 - **What you can do with it.** Each lesson shows how many of its sentences you
   understand and how many of its words you know.
 - **Skipped words come back.** When you have met every word of the lesson, the
-  plan returns to the earliest lesson with a word you have not met.
+  plan returns to the earliest lesson with a word you have not met, except the
+  lessons whose check you passed: their words come in your reviews.
 - **Other drills keep up.** Kanji, verbs and adjectives
   [ask only about lessons you have reached](courses.md#drills-that-follow-the-textbook).
 - **Dialogues.** If the lesson has one, you can
