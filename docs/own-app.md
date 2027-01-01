@@ -176,7 +176,9 @@ older one may not open it afterwards.
 ## Going further
 
 - **AI features.** Create a client with `ai.New` and pass it as `Params.AI`. Each
-  learner has daily limits, which you set there.
+  learner has daily limits, which you set there. With a store in
+  `Params.Mnemonics`, a lesson word the learner keeps missing gets a page where they can
+  ask for a memory aid. The model is told its `Word`, `Reading` and `Meaning`.
 - **Scenes of your own for role-play and voice chat.** `Params.LanguageParts`
   returns them in `Parts.Scenes`, each with a title and a goal in every learner
   language. Without them, the app offers the built-in everyday scenes, and you can add

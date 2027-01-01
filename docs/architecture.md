@@ -311,6 +311,11 @@ lesson words and sentences practised today. A spoken answer counts for the
 lesson word drill when the learner said the word itself. Its missions aim
 for course words where the language gives a scene a topic in `Digest.Topics`.
 
+`webpart.Mnemonics` asks for the memory aid of a word the learner finds hard and
+keeps it. The Japanese word pages use it with what the word list says, and the
+page of a lesson word, `/ui/word`, with what the course says. An app gets that
+page by passing `webapp.Params.Mnemonics`.
+
 A scene an app brings has its title and goal in every learner language in
 `roleplay.Scenario.Texts`, which the bootstrap response carries to the web app.
 Startup rejects one without them. The built-in scenes have theirs in

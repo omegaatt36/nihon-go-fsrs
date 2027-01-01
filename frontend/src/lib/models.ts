@@ -639,6 +639,17 @@ export interface BrowseItemData {
   Mnemonic?: WordMnemonic | null;
 }
 
+export interface CourseWordData {
+  Word: string;
+  Reading: string;
+  Meaning: string;
+  Lesson: number;
+  Correct: number;
+  Wrong: number;
+  MnemonicAllowed: boolean;
+  Mnemonic: WordMnemonic | null;
+}
+
 export interface WordMnemonic {
   Tip: string;
   Examples: { Japanese: string; Reading: string; Meaning: string }[] | null;
@@ -1046,6 +1057,7 @@ export type Envelope =
   | { view: 'review'; data: ReviewData }
   | { view: 'browse'; data: BrowseData }
   | { view: 'browse_item'; data: BrowseItemData }
+  | { view: 'course_word'; data: CourseWordData }
   | { view: 'exam_plan'; data: ExamPlanData }
   | { view: 'grammar_list'; data: GrammarListData }
   | { view: 'onyomi_rules'; data: OnyomiRulesData }

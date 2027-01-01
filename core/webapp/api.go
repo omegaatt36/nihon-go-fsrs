@@ -88,6 +88,10 @@ func (h *Handler) registerAPIRoutes(mux router) {
 	mux.HandleFunc("GET /ui/api/course", h.handleCourse)
 	mux.HandleFunc("POST /ui/api/course/current", h.handleCourseCurrent)
 	mux.HandleFunc("POST /ui/api/course/delete", h.handleCourseDelete)
+	if h.mnemonics != nil {
+		mux.HandleFunc("GET /ui/api/word", h.signedIn(h.handleCourseWord))
+		mux.HandleFunc("POST /ui/api/mnemonic", h.signedIn(h.courseMnemonics().Write))
+	}
 	if h.courseShadow {
 		mux.HandleFunc("GET /ui/api/shadow", h.signedIn(h.handleShadow))
 		mux.HandleFunc("POST /ui/api/shadow", h.signedIn(h.handleShadowRating))

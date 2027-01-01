@@ -297,6 +297,7 @@ func (h *Handler) lessonWordDrill() webpart.Drill {
 			}
 			h.renderLessonWordQuestion(w, r, userID, words, words.all(), focusLessonWord(due.ItemKey, due.Direction), nextHref, webpart.Asking{Queue: queue})
 		},
+		DetailHref: h.courseWordHref,
 		RetryHref: func(key, direction string, _ bool) string {
 			href := "/ui/quiz?kind=lesson_word&focus=" + url.QueryEscape(key)
 			if direction == drill.LessonWordListening {

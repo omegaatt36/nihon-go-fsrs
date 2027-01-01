@@ -145,11 +145,11 @@ func TestAIOpensToTheLocalAccount(t *testing.T) {
 }
 
 func TestEnglishAILimits(t *testing.T) {
-	dailyExplain, dailyRolePlay, dailyLive = 5, 7, 2
+	dailyExplain, dailyRolePlay, dailyLive, dailyMnemonic = 5, 7, 2, 3
 	limits := englishAILimits()
 	want := map[ai.Feature]int{
 		ai.Explain: 5, ai.RolePlay: 7, ai.Live: 2,
-		ai.Reading: 0, ai.Pronounce: 0, ai.Mnemonic: 0,
+		ai.Reading: 0, ai.Pronounce: 0, ai.Mnemonic: 3,
 		ai.Story: 0,
 	}
 	if !maps.Equal(limits, want) {
