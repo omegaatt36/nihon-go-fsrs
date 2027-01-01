@@ -97,7 +97,7 @@
   "agents.new.copy": "複製權杖",
   "agents.new.once": "請現在複製並貼到你的助理裡，之後不會再顯示。",
   "agents.new.title": "你的新權杖",
-  "agents.suggestIntro": "如果你允許，助理也可以建議要練習的句子，例如修正你寫給它的日文。每一句都會先放在錯誤本裡，你加入之後才會變成卡片。",
+  "agents.suggestIntro": "如果你允許，助理也可以建議要練習的句子，例如修正你寫給它的{language}。每一句都會先放在錯誤本裡，你加入之後才會變成卡片。",
   "agents.title": "AI 助理",
   "agents.tokens.created": "建立於 {date}",
   "agents.tokens.expires": "{date} 到期",

@@ -299,7 +299,7 @@ func newHandler(p Params) (*Handler, error) {
 		if p.AccessTokens == nil {
 			return nil, fmt.Errorf("newHandler: oauth needs access tokens")
 		}
-		oauthServer, err := newOAuthServer(p.OAuth, p.PublicURL, p.OAuthClientHosts, p.Proxies)
+		oauthServer, err := newOAuthServer(p.OAuth, p.PublicURL, p.OAuthClientHosts, p.Proxies, h.appName)
 		if err != nil {
 			return nil, fmt.Errorf("newHandler: %w", err)
 		}

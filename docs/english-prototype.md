@@ -63,7 +63,8 @@ services:
 
 [Sign in with Google](self-hosting.md#sign-in-with-google) needs a redirect URI for
 this host name too. `REMINDER_ENABLED` turns on the [daily reminder](#reminders).
-[Backups](self-hosting.md#backups) and
+`MCP_ENABLED` lets learners connect [AI assistants](agents.md), which need the paths
+named there on this host name too. [Backups](self-hosting.md#backups) and
 [upgrades](self-hosting.md#upgrading) work as for the Japanese app.
 
 ## Reminders
@@ -137,6 +138,9 @@ and a short conversation. At five new words a day it lasts about 80 days.
   Japanese app's, none of them named after a language.
 - Sign-in with one-time codes and Google, signed-in devices, the admin page and daily
   reminders, all from the same settings as the Japanese app.
+- [AI assistants](agents.md) such as ChatGPT can read a learner's progress, if the
+  operator turns that on, and suggest English sentences to practise. They see the
+  course words with their meanings, and the app under its own name.
 - Its own name, `english-fsrs`, on the pages, in the browser tab and under its icon on a
   phone. Pages shared with the Japanese app say which language they teach.
 - Tests that run the English flow on the shared storage contract: an answer
@@ -149,7 +153,7 @@ and a short conversation. At five new words a day it lasts about 80 days.
   so these stay off.
 - English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither.
-- Telegram, data packs, audio and assistant access.
+- Telegram, data packs and audio.
 
 ## Flags
 
@@ -161,7 +165,9 @@ and a short conversation. At five new words a day it lasts about 80 days.
 | `--allowed-user-ids` | `ALLOWED_USER_IDS`, `ALLOWED_TELEGRAM_IDS`, alias `--allowed-telegram-ids` | | Comma-separated account IDs that may sign in and use the AI features. Empty allows only the local and dev accounts when `LOCAL_USER_ID` is set, and otherwise anyone, including guests. |
 | `--admin-user-id` | `ADMIN_USER_ID`, `ADMIN_TELEGRAM_ID`, alias `--admin-telegram-id` | | Account given the admin page and AI access. |
 | `--reminder-enabled` | `REMINDER_ENABLED` | `false` | Runs the [daily reminder](#reminders). Learners still opt in from Home. |
-| `--public-url` | `PUBLIC_URL` | | Address learners reach the app at, such as `https://english.example.com`. Google sign-in needs it, and push services get it as the sender's contact. |
+| `--public-url` | `PUBLIC_URL` | | Address learners reach the app at, such as `https://english.example.com`. Google sign-in needs it, AI apps such as ChatGPT sign in through it when `MCP_ENABLED` is set, and push services get it as the sender's contact. |
+| `--mcp-enabled` | `MCP_ENABLED` | `false` | Lets signed-in learners connect [AI assistants](agents.md) that read their progress. |
+| `--mcp-oauth-client-hosts` | `MCP_OAUTH_CLIENT_HOSTS` | `claude.ai,chatgpt.com,openai.com` | Comma-separated hosts whose AI apps may sign in. |
 | `--oidc-client-id` | `OIDC_CLIENT_ID` | | Client ID from Google or another OpenID Connect provider. Empty turns that sign-in off. |
 | `--oidc-client-secret` | `OIDC_CLIENT_SECRET` | | Client secret that goes with it. |
 | `--oidc-issuer` | `OIDC_ISSUER` | `https://accounts.google.com` | The provider the client belongs to. |

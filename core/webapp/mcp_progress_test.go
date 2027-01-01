@@ -10,11 +10,19 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
+	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
 func newMCPTestHandler(t *testing.T, allowlist *Allowlist) (*Handler, http.Handler, string) {
 	t.Helper()
 	h, store := newTestHandlerWithStore(t)
+	return newMCPTestHandlerOver(t, h, store, allowlist)
+}
+
+func newMCPTestHandlerOver(t *testing.T, h *Handler, store *sqlite.Store, allowlist *Allowlist) (*Handler, http.Handler, string) {
+	t.Helper()
 	tokens, err := accesstoken.New(store)
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +111,35 @@ func TestProgressToolsReadTheTokenOwner(t *testing.T) {
 	}
 	if position.HasTextbook || position.Note == "" {
 		t.Errorf("get_textbook_position = %+v; want no textbook and a note", position)
+	}
+}
+
+func TestProgressToolsReadACourseInAnotherLanguage(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, drill.KindLessonWord, drill.KindSentence)
+	h.appName = "english-app"
+	_, server, secret := newMCPTestHandlerOver(t, h, store, nil)
+	if _, res := callTool(t, server, secret, "get_textbook_position", `{}`); !strings.Contains(string(res.StructuredContent), `"note":"The learner has no textbook in focus."`) {
+		t.Errorf("position without a course = %s, want no word of built-in lists", res.StructuredContent)
+	}
+	importEnglishCourse(t, h)
+	if err := h.scheduler.RecordAnswer(t.Context(), 0, drill.KindLessonWord, drill.LessonWordRecall, "station", false, study.InputChoice, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	status, res := callTool(t, server, secret, "get_weak_items", `{}`)
+	if want := `{"kind":"lesson_word","items":[{"text":"station","meaning":"車站","correct":0,"wrong":1}]}`; status != http.StatusOK || string(res.StructuredContent) != want {
+		t.Errorf("weak items = %d %s, want %s", status, res.StructuredContent, want)
+	}
+	if _, res := callTool(t, server, secret, "get_textbook_position", `{}`); !strings.Contains(string(res.StructuredContent), `"course":"Everyday English"`) {
+		t.Errorf("position = %s, want the course", res.StructuredContent)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, mcpPath, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+secret)
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), "English study in english-app") {
+		t.Errorf("the server introduces itself as %s", rec.Body)
 	}
 }
 

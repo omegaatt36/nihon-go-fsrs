@@ -97,7 +97,7 @@
   "agents.new.copy": "Copy token",
   "agents.new.once": "Copy it now and paste it into your assistant. It will not be shown again.",
   "agents.new.title": "Your new token",
-  "agents.suggestIntro": "If you allow it, an assistant can also suggest sentences to practise, such as corrections of what you wrote to it. Each one waits in your mistakes notebook and becomes a card only when you add it.",
+  "agents.suggestIntro": "If you allow it, an assistant can also suggest sentences to practise, such as corrections of the {language} you wrote to it. Each one waits in your mistakes notebook and becomes a card only when you add it.",
   "agents.title": "AI assistants",
   "agents.tokens.created": "Created {date}",
   "agents.tokens.expires": "expires {date}",

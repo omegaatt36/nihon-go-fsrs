@@ -72,9 +72,10 @@ type oauthServer struct {
 	limit   *ratelimit.Limiter
 	replay  *assertionReplay
 	proxies Proxies
+	appName string
 }
 
-func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []string, proxies Proxies) (*oauthServer, error) {
+func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []string, proxies Proxies, appName string) (*oauthServer, error) {
 	resource, err := MCPResource(publicURL)
 	if err != nil {
 		return nil, err
@@ -99,6 +100,7 @@ func newOAuthServer(service *oauth.Service, publicURL string, clientHosts []stri
 		limit:   ratelimit.New(oauthRequestsPerWindow, oauthRequestWindow, oauthLimiterKeys),
 		replay:  newAssertionReplay(),
 		proxies: proxies,
+		appName: appName,
 	}, nil
 }
 
@@ -130,7 +132,7 @@ func (h *Handler) registerOAuthRoutes(mux router) {
 func (o *oauthServer) handleProtectedResource(w http.ResponseWriter, _ *http.Request) {
 	writeMetadata(w, map[string]any{
 		"resource":                 o.service.Resource(),
-		"resource_name":            "nihon-go-fsrs",
+		"resource_name":            o.appName,
 		"authorization_servers":    []string{o.issuer},
 		"scopes_supported":         o.scopes(),
 		"bearer_methods_supported": []string{"header"},
@@ -274,7 +276,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, ok := h.sessionUserID(r)
 	if !ok {
-		renderOAuthSignIn(w, r, "/ui/?resume="+url.QueryEscape(r.URL.RequestURI()))
+		h.oauth.renderSignIn(w, r, "/ui/?resume="+url.QueryEscape(r.URL.RequestURI()))
 		return
 	}
 	if userID < 0 {
