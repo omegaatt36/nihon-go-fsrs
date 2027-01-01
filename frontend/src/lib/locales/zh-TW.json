@@ -1145,6 +1145,7 @@
   "summary.check.passed": "通過！可以往下一課了。",
   "summary.check.title": "第 {lesson} 課小測",
   "summary.check.unfinished": "這次小測還沒做完，所以先不算成績。",
+  "summary.check.untested": "這課還有 {count} 個沒考到，會分批排進到期複習。",
   "summary.gains.learned": "新熟練的字：{count} 個",
   "summary.gains.lesson": "第 {lesson} 課：熟練 {learned} / {total} 字，這回合多了 {added} 字",
   "summary.gains.level": "{level} 單字：熟練 {learned} / {total} 字，這回合多了 {added} 字",

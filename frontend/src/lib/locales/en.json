@@ -1145,6 +1145,7 @@
   "summary.check.passed": "Passed! You can move on to the next lesson.",
   "summary.check.title": "Lesson {lesson} check",
   "summary.check.unfinished": "This check isn’t finished, so it doesn’t count yet.",
+  "summary.check.untested": "The check didn’t ask {count} of this lesson’s items. They will come up in your due reviews, a few each day.",
   "summary.gains.learned": "Newly mastered words: {count}",
   "summary.gains.lesson": "Lesson {lesson}: {learned} / {total} words mastered, {added} more this round",
   "summary.gains.level": "{level} words: {learned} / {total} mastered, {added} more this round",

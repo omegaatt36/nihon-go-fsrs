@@ -105,7 +105,9 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
 		}
 		if day != nil {
-			v.Today = h.catchUpWords(h.lessonPath(ctx, userID, c, v.CurrentLesson, p, day, rolePlay), s, p, day)
+			passed := v.Check != nil && v.Check.Passed
+			steps := h.lessonPath(ctx, userID, c, v.CurrentLesson, p, day, passed, rolePlay)
+			v.Today = h.catchUpWords(steps, s, p, h.passedWords(ctx, userID, s), day)
 		}
 		t := trackView{ID: progress.CourseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}
 		if len(s.Volumes) > 1 {

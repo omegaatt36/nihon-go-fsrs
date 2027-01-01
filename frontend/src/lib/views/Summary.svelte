@@ -72,6 +72,7 @@
     </div>
     <div class="feedback">
       {#if data.Total || check}<p><strong>{message}</strong></p>{/if}
+      {#if check?.Untested}<p>{app.t('summary.check.untested', { count: check.Untested })}</p>{/if}
       {#if steps && data.Total}
         <p class="hint">{app.t('summary.session.firstAttempts', { correct: data.Correct, missed: data.Total - data.Correct })}</p>
       {:else}

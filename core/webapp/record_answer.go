@@ -21,7 +21,11 @@ func (h *Handler) recordAnswer(w http.ResponseWriter, r *http.Request, userID in
 		renderError(w, r, http.StatusBadRequest, "invalid answer request ID")
 		return false
 	}
-	if err := h.scheduler.RecordAnswer(ctx, userID, kind, direction, key, correct, mode, time.Now(), study.AnswerAttempt{ID: requestID, Picked: r.PostFormValue("picked")}); err != nil {
+	attempt := study.AnswerAttempt{
+		ID: requestID, Picked: r.PostFormValue("picked"),
+		Untaught: correct && r.PostFormValue("due") != "" && h.scheduler.NeverAnswered(ctx, userID, kind, key),
+	}
+	if err := h.scheduler.RecordAnswer(ctx, userID, kind, direction, key, correct, mode, time.Now(), attempt); err != nil {
 		if webpart.RenderAnswerConflict(w, r, err) {
 			return false
 		}

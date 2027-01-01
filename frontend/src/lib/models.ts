@@ -240,6 +240,7 @@ export interface LessonCheckResult {
   Total: number;
   Passed: boolean;
   Finished: boolean;
+  Untested?: number;
   Next?: NextLesson;
 }
 

@@ -230,6 +230,16 @@ are still on their way through review. Each answer is also an ordinary review
 for that item. The best finished result is kept per lesson; leaving a check
 halfway keeps nothing, and taking it again asks a new set of items.
 
+What the check did not ask is not lost. Once you pass, the lesson's words, grammar
+points and example sentences that you never answered come up in your due reviews,
+after the cards that are due: up to ten a day, the kinds in turn, for every lesson
+you have passed so far. Like the check, the review asks them without showing them
+first. Get one right and it comes back after about a week;
+miss it and you see the answer, and it starts like any new item. Until you answer
+them they do not count as learned. Word-order questions stay optional, and words
+you marked as known stay out.
+([The numbers](rules.md#what-a-passed-check-did-not-ask))
+
 ## Drills that follow the textbook
 
 While a textbook is your focus on the home page, the kanji, verb and adjective

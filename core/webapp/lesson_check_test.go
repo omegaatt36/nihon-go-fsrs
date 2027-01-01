@@ -117,6 +117,11 @@ func TestLessonCheckAsksEachItemOnceAndPasses(t *testing.T) {
 		t.Errorf("AgainHref = %q, want a new check of the lesson", sum.AgainHref)
 	}
 
+	asked[learner.LessonCheckItem{Kind: domain.ItemSentence, ItemKey: "私は学生です。"}] = true
+	if want := 9 - len(asked); c.Untested != want {
+		t.Errorf("untested = %d, want the %d of the lesson's five words and four sentences never asked", c.Untested, want)
+	}
+
 	page := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
 	if ch := page.Lessons[0].Check; ch == nil || !ch.Passed || !ch.Ready {
 		t.Errorf("lesson 1 check = %+v, want ready and passed", ch)

@@ -122,6 +122,12 @@ func (h *Handler) forecastView(r *http.Request, userID int64, now time.Time) ([]
 		slog.WarnContext(r.Context(), "failed to load due forecast", "error", err)
 		return nil, 0
 	}
+	untested, err := h.untestedItems(r.Context(), userID, now)
+	if err != nil {
+		slog.WarnContext(r.Context(), "failed to load untested items for the forecast", "error", err)
+		return nil, 0
+	}
+	untested.addTo(days)
 	if len(days) == 0 {
 		return nil, 0
 	}

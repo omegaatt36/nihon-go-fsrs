@@ -131,6 +131,12 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
   out. An item already met in another direction starts in a new direction for free, except in a direction that rolls out
   gradually (listening to a word, a course's word or a textbook sentence), where only ten such
   items start each learner-local day, counted from the answer history.
+- The items of a passed lesson that have no card are no cards in the store.
+  `Handler.untestedItems` works them out from `lesson_checks` and the course each
+  time, and the due queue asks them after the cards that are due. How many of the
+  day's ten (`learner.UntestedPerDay`) are used comes from the answer history. A right
+  first answer there is recorded with `AnswerAttempt.Untaught`, which grades it easy
+  and skips the learning steps.
 - A textbook sentence starts in listening once its translation card is in
   review, and only that card decides whether the sentence counts as learned. A
   course's word and an item of a drill the app brought start in listening the
@@ -147,7 +153,8 @@ What learners see is in [Features](features.md) and
 - When the review queue cannot be loaded, the API answers HTTP 503. The app shows
   an empty queue only after a successful lookup, never after an error.
 - Every number of due reviews, on Home, in the statistics, in reminders and for AI
-  assistants, comes from `Handler.dueCounts`, which counts what the queue can ask. A
+  assistants, comes from `Handler.dueCounts`, which counts what the queue can ask,
+  today's share of what passed checks left out included. A
   card of a word marked as known or of a deleted course stays stored and is not
   counted.
 - The app gives up on a reply after 35 seconds, and on a question or an answer after
@@ -262,7 +269,7 @@ item's progress direction, the review page's retry link, the round summary's
 has learned. It also supplies how its items are named on the review page,
 mistakes notebook and round summaries, which progress directions may ask for
 a typed answer, which page is about an item, such as a word's, and which
-direction a lesson check asks an item in.
+direction a lesson check, or the first review after it, asks an item in.
 
 A drill that asks the words of a course also says which progress key it asks an
 entry under (`webpart.Drill.CourseKey`). The first one a server offers is where
