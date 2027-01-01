@@ -1312,6 +1312,17 @@ try {
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English role-play overflow');
   console.log('PASS the scenes at work in the English role-play');
 
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 680, deviceScaleFactor: 1, mobile: true });
+  await send('Page.navigate', { url: `${englishOrigin}/ui/word?key=${encodeURIComponent('as soon as possible')}` });
+  await waitText('第 6 課');
+  await waitText('答對 0 次，答錯 0 次');
+  assert.ok(!(await text()).includes('產生記憶法'), 'a word never missed offers a memory aid');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'course word overflow at 320');
+  await clickText('錯誤本');
+  await until(() => evaluate("location.pathname === '/ui/review'"), 'back from a word should open the mistakes notebook');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
+  console.log('PASS the page of a course word');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
   const page = await describePage().catch(() => 'the page did not answer');

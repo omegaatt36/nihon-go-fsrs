@@ -25,6 +25,11 @@ func (h *Handler) serveFrontend(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+	case courseWordPath:
+		if h.mnemonics == nil {
+			http.NotFound(w, r)
+			return
+		}
 	default:
 		if !h.hasPage(strings.TrimPrefix(r.URL.Path, "/ui/")) {
 			http.NotFound(w, r)

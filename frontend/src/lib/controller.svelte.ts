@@ -654,6 +654,8 @@ class App {
     } else if (view === 'question' || view === 'result') {
       if (this.tally.total > 0 || this.guide?.index) await this.end();
       else await this.go(HOME);
+    } else if (view === 'course_word') {
+      await this.go('/ui/review');
     } else if (view === 'browse_item') {
       const origin = navigationState(globalThis.history.state).browseReturn;
       if (origin) {

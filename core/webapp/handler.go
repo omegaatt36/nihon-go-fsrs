@@ -63,6 +63,7 @@ type Handler struct {
 	cardSuggestions      learner.CardSuggestionStore
 	lessonChecks         learner.LessonCheckStore
 	milestones           learner.MilestoneStore
+	mnemonics            learner.MnemonicStore
 	mistakes             learner.MistakeStore
 	accessTokens         *accesstoken.Service
 	mcp                  http.Handler
@@ -145,7 +146,10 @@ type Params struct {
 	LessonChecks         learner.LessonCheckStore
 	Mistakes             learner.MistakeStore
 	Milestones           learner.MilestoneStore
-	Language             language.Language
+	// Mnemonics keeps the AI memory aids for the words of a course. An app with a word list of its
+	// own brings a page for them instead.
+	Mnemonics learner.MnemonicStore
+	Language  language.Language
 	// LanguageParts returns the drills, pages and rules only this language has.
 	LanguageParts func(webpart.Host) webpart.Parts
 	// Drills are the drills to offer, in order, from the course's and the language's own.
@@ -230,6 +234,7 @@ func newHandler(p Params) (*Handler, error) {
 		lessonChecks:         p.LessonChecks,
 		mistakes:             p.Mistakes,
 		milestones:           p.Milestones,
+		mnemonics:            p.Mnemonics,
 		accessTokens:         p.AccessTokens,
 		language:             p.Language,
 		packFiles:            p.DataPackFiles,

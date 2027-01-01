@@ -9,6 +9,7 @@
   import BrowseItem from './views/BrowseItem.svelte';
   import Course from './views/Course.svelte';
   import Courses from './views/Courses.svelte';
+  import CourseWord from './views/CourseWord.svelte';
   import Devices from './views/Devices.svelte';
   import ExamPlan from './views/ExamPlan.svelte';
   import GrammarList from './views/GrammarList.svelte';
@@ -67,7 +68,7 @@
       {#if app.tally.streak > 1}<span class="chip streak" title={app.t('app.round.streakTitle')}><Icon name="streak" /> {app.tally.streak}</span>{/if}
     </div>
   {:else if hasBack && !app.nativeBack}
-      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}><Icon name="back" /> {screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
+      <button class="btn ghost back" disabled={app.pending} onclick={() => app.back()}><Icon name="back" /> {screen.view === 'course_word' ? app.t('app.back.review') : screen.view === 'browse_item' ? (app.detailReturn.startsWith('/ui/reading') ? app.t('app.back.article') : app.t('app.back.browse')) : screen.view === 'reading' && screen.data.Article ? app.t('app.back.articles') : screen.view === 'about' && !app.loggedIn ? app.t('login.submit') : app.t('app.back.home')}</button>
   {/if}
 
   {#if app.loggedIn && (['params', 'preferences'].includes(screen.view) || (screen.view === 'home' && app.preferenceStatus === 'failed'))}
@@ -123,6 +124,7 @@
     {:else if screen.view === 'shadow'}{#key screen.data}<Shadow data={screen.data} />{/key}
     {:else if screen.view === 'browse'}<Browse data={screen.data} />
     {:else if screen.view === 'browse_item'}<BrowseItem data={screen.data} />
+    {:else if screen.view === 'course_word'}<CourseWord data={screen.data} />
     {:else if screen.view === 'exam_plan'}<ExamPlan data={screen.data} />
     {:else if screen.view === 'grammar_list'}<GrammarList data={screen.data} />
     {:else if screen.view === 'onyomi_rules'}<OnyomiRules data={screen.data} />

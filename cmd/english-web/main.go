@@ -40,6 +40,7 @@ var (
 	liveModel     string
 	dailyExplain  int
 	dailyRolePlay int
+	dailyMnemonic int
 	dailyLive     int
 )
 
@@ -111,6 +112,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		CardSuggestions:    store,
 		LessonChecks:       store,
 		Milestones:         store,
+		Mnemonics:          store,
 		AI:                 assistant,
 		AppName:            "english-fsrs",
 		Language:           englishForMandarin,
@@ -152,7 +154,7 @@ func englishAILimits() map[ai.Feature]int {
 		ai.Reading:   0,
 		ai.Pronounce: 0,
 		ai.Live:      dailyLive,
-		ai.Mnemonic:  0,
+		ai.Mnemonic:  dailyMnemonic,
 		ai.Story:     0,
 	}
 }
@@ -214,6 +216,7 @@ func flags() []cli.Flag {
 		host.ReminderFlag(),
 		sharedflags.DailyLimitFlag(ai.Explain, &dailyExplain),
 		sharedflags.DailyLimitFlag(ai.RolePlay, &dailyRolePlay),
+		sharedflags.DailyLimitFlag(ai.Mnemonic, &dailyMnemonic),
 		sharedflags.DailyLimitFlag(ai.Live, &dailyLive),
 		&cli.StringFlag{
 			Name:        "courses-dir",
@@ -231,14 +234,14 @@ func flags() []cli.Flag {
 			Name:        "gemini-api-key",
 			Sources:     cli.EnvVars("GEMINI_API_KEY"),
 			Destination: &geminiAPIKey,
-			Usage:       "Gemini API key for answer explanations, role-play and voice chat (empty = AI off; open to the local and dev accounts, the admin and accounts on the allowlist)",
+			Usage:       "Gemini API key for answer explanations, memory aids, role-play and voice chat (empty = AI off; open to the local and dev accounts, the admin and accounts on the allowlist)",
 		},
 		&cli.StringFlag{
 			Name:        "gemini-text-model",
 			Sources:     cli.EnvVars("GEMINI_TEXT_MODEL"),
 			Destination: &geminiModel,
 			Value:       "gemini-helium",
-			Usage:       "Gemini text model id used for answer explanations, role-play and the review of a voice chat",
+			Usage:       "Gemini text model id used for answer explanations, memory aids, role-play and the review of a voice chat",
 		},
 		&cli.StringFlag{
 			Name:        "gemini-live-model",
