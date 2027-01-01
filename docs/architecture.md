@@ -99,7 +99,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, Japanese as a study language with its AI instructions, and how Japanese speech in a Live review is compared |
 | `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/language` | `Language`, what an app teaches: tags, reading aid, speech voice, course rules, and the AI instructions for each learner language |
-| `core/roleplay` | The built-in role-play scenes, the scenes made from a lesson's dialogue or from weak words, and the limits on a conversation |
+| `core/roleplay` | The built-in everyday role-play scenes, what a scene of an app needs, the scenes made from a lesson's dialogue or from weak words, and the limits on a conversation |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
 | `core/learner` | Records about a learner besides cards, with a store interface for each: corrections and suggestions, mistakes, lesson checks, milestones, own texts, memory aids, preferences and reminder times |
 | `core/learning` | FSRS card transitions, resets, recall probability and retention bands |
@@ -242,7 +242,7 @@ MCP tools and SQLite map their existing field names to the domain types.
 | Daily plan, can-do progress and the lesson path | Built-in words, kanji and N5 grammar content |
 | Course files (JSON, CSV, TSV), lessons, series and lesson progress (`core/course`), course storage and own-word drilling | Matching course words to Japanese readings, masu stems and okurigana |
 | Corrections as cards, word marks and memory-aid storage | Word-order chunking, which splits at Japanese particles |
-| AI quotas, usage counting, the Gemini client (`core/ai`) and the choice of instructions by learner language | Role-play scenes, Live missions and the text of every instruction |
+| AI quotas, usage counting, the Gemini client (`core/ai`) and the choice of instructions by learner language | The words of each Live mission and the text of every instruction |
 | Sign-in, sessions, guests, allowlist, the Telegram bot and reminders | Pronunciation scoring against kana readings |
 | Access tokens, OAuth sign-in, the MCP server and the read-only progress tools | Tool wording that names Japanese drills |
 | SQLite store, migrations, Data Pack loading as a mechanism, the audio manifest with its versioned clip URLs and the generic plan, render and verify steps | Pack builders (JMdict, KANJIDIC2, Tatoeba, Anki, VOICEVOX), the pack file formats, and audio item keys built from kana and readings |
@@ -299,7 +299,8 @@ the kana table for the browser; the word list, mission topics and kana cards
 of the study log; how a spoken answer is checked in Live and in role-play, and
 the ruby over a reply; which slip a wrong answer shows; what a course page needs (the match against
 the word list, grammar notes and recordings); and the counts and credits for the
-about page. A drill with something to practise in each lesson says so in
+about page; and the scenes of role-play and Live missions, if not the built-in
+ones. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
 lesson check: grammar and word order do this for Japanese. The English app
 brings only credits, and its binary carries no Japanese dictionary.
@@ -307,8 +308,13 @@ brings only credits, and its binary carries no Japanese dictionary.
 A language that names no words of its own for the study log gets those of the
 learner's courses, read from the store for each request. Live then asks about the
 lesson words and sentences practised today. A spoken answer counts for the
-lesson word drill when the learner said the word itself. Its missions are the
-shared scenes, without words to aim for.
+lesson word drill when the learner said the word itself. Its missions aim
+for course words where the language gives a scene a topic in `Digest.Topics`.
+
+A scene an app brings has its title and goal in every learner language in
+`roleplay.Scenario.Texts`, which the bootstrap response carries to the web app.
+Startup rejects one without them. The built-in scenes have theirs in
+`frontend/src/lib/locales`.
 
 `drill.PickShadow` chooses the day's shadowing sentences for every language: due
 ones first, then new ones, all from one passage. A language that brings no

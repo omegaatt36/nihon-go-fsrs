@@ -207,7 +207,7 @@ func TestRolePlayFurigana(t *testing.T) {
 }
 
 func TestRolePlayPromptCarriesTheLessonVocabulary(t *testing.T) {
-	scene, _ := roleplay.FindScenario("cafe")
+	scene, _ := roleplay.FindScenario(roleplay.Scenarios(), "cafe")
 	vocabulary := &rolePlayVocabulary{LessonWords: []string{"学生(がくせい)"}, LessonExamples: []string{"私は学生です。"}, KnownWords: []string{"私(わたし)"}}
 	tests := []struct {
 		name       string

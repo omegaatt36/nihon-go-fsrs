@@ -8,18 +8,40 @@ import (
 )
 
 func TestRolePlayScenariosAreComplete(t *testing.T) {
-	seen := map[string]bool{}
+	if err := CheckScenarios(Scenarios(), []string{"en", "zh-TW"}); err != nil {
+		t.Error(err)
+	}
 	for _, s := range Scenarios() {
-		if s.ID == "" || s.Partner == "" || s.Setting == "" || s.Goal == "" || seen[s.ID] {
-			t.Errorf("scenario %+v is incomplete or repeated", s)
-		}
-		seen[s.ID] = true
-		if got, ok := FindScenario(s.ID); !ok || got != s {
+		if got, ok := FindScenario(Scenarios(), s.ID); !ok || got.Goal != s.Goal {
 			t.Errorf("FindScenario(%q) = %+v, %v", s.ID, got, ok)
 		}
 	}
-	if _, ok := FindScenario("missing"); ok {
+	if _, ok := FindScenario(Scenarios(), "missing"); ok {
 		t.Error("an unknown scenario was found")
+	}
+}
+
+func TestCheckScenarios(t *testing.T) {
+	stall := Scenario{ID: "stall", Partner: "a stall owner", Setting: "A market.", Goal: "buy fruit", Texts: map[string]SceneText{"en": {Title: "At a stall", Goal: "Buy fruit"}}}
+	if err := CheckScenarios(append(Scenarios(), stall), []string{"en"}); err != nil {
+		t.Errorf("a scene with its text was refused: %v", err)
+	}
+	unnamed, silent, reserved := stall, stall, stall
+	unnamed.Texts, silent.Goal, reserved.ID = nil, "", WeakWordsScene
+	for name, scenes := range map[string][]Scenario{
+		"none":               {},
+		"repeated":           {stall, stall},
+		"no text":            {unnamed},
+		"no goal":            {silent},
+		"ID of a made scene": {reserved},
+		"no built-in text":   append(Scenarios(), unnamed),
+	} {
+		if CheckScenarios(scenes, []string{"en"}) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if CheckScenarios([]Scenario{stall}, []string{"en", "zh-TW"}) == nil {
+		t.Error("a scene without a text for every learner language was accepted")
 	}
 }
 
@@ -31,7 +53,7 @@ func TestDialogueScenario(t *testing.T) {
 	if !ok || s.ID != DialogueScene || s.Partner == "" || s.Setting == "" || s.Goal == "" {
 		t.Errorf("DialogueScenario = %+v, %v, want a complete scene", s, ok)
 	}
-	if _, ok := FindScenario(DialogueScene); ok {
+	if _, ok := FindScenario(Scenarios(), DialogueScene); ok {
 		t.Error("the dialogue scene is in the fixed list, so it could start without a dialogue")
 	}
 }

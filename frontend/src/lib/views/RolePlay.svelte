@@ -44,7 +44,6 @@
   let disposed = false;
   onDestroy(() => { disposed = true; });
 
-  const sceneText = (id: string, part: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${part}` as MessageKey);
   let started = false;
   $effect(() => {
     if (started) return;
@@ -145,29 +144,29 @@
   <div class="role-play-scenes">
     {#if data.WeakWords?.length}
       <button type="button" class="card role-play-scene" onclick={() => start(WEAK_SCENE)}>
-        <strong>{sceneText(WEAK_SCENE, 'title')}</strong>
-        <span class="hint">{sceneText(WEAK_SCENE, 'goal')}</span>
+        <strong>{app.sceneText(WEAK_SCENE, 'Title')}</strong>
+        <span class="hint">{app.sceneText(WEAK_SCENE, 'Goal')}</span>
         <span class="hint" lang={app.targetLang}>{data.WeakWords.map((w) => w.Text).join('、')}</span>
       </button>
     {/if}
     {#if scope?.Dialogue}
       <button type="button" class="card role-play-scene" onclick={() => start(DIALOGUE_SCENE)}>
-        <strong>{sceneText(DIALOGUE_SCENE, 'title')}</strong>
-        <span class="hint">{sceneText(DIALOGUE_SCENE, 'goal')}</span>
+        <strong>{app.sceneText(DIALOGUE_SCENE, 'Title')}</strong>
+        <span class="hint">{app.sceneText(DIALOGUE_SCENE, 'Goal')}</span>
       </button>
     {/if}
     {#each data.Scenarios as id (id)}
       <button type="button" class="card role-play-scene" onclick={() => start(id)}>
-        <strong>{sceneText(id, 'title')}</strong>
-        <span class="hint">{sceneText(id, 'goal')}</span>
+        <strong>{app.sceneText(id, 'Title')}</strong>
+        <span class="hint">{app.sceneText(id, 'Goal')}</span>
       </button>
     {/each}
   </div>
   <p class="hint">{app.t('rolePlay.privacy')}</p>
 {:else}
   <section class="card role-play-head">
-    <strong>{sceneText(scene, 'title')}</strong>
-    <p class="hint">{app.t('rolePlay.goal', { goal: sceneText(scene, 'goal') })}</p>
+    <strong>{app.sceneText(scene, 'Title')}</strong>
+    <p class="hint">{app.t('rolePlay.goal', { goal: app.sceneText(scene, 'Goal') })}</p>
     {#if scope}<p class="hint">{app.t('rolePlay.scopeNote', { lesson: lessonName(scope) })}</p>{/if}
     {#if targets.length}
       <div class="role-play-targets" role="list" aria-label={app.t('rolePlay.targetsAria')}>

@@ -37,7 +37,6 @@
   const recommended = $derived(data.Missions[0]);
   const plan = $derived(data.Missions.find(p => p.ID === mission));
   let hide = $state(false);
-  const sceneText = (id: string, field: 'title' | 'goal') => app.t(`rolePlay.scenario.${id}.${field}` as MessageKey);
 
   const ui: LiveUI = {
     get mission() { return mission; },
@@ -82,17 +81,17 @@
 <section class="card voice-panel" aria-label={app.t('live.panelAria')}>
   {#if recommended && !running && mission !== recommended.ID}
     <button class="btn block" onclick={() => { mission = recommended.ID; status = null; }}>
-      {app.t('live.suggested')} · {sceneText(recommended.ID, 'title')}
+      {app.t('live.suggested')} · {app.sceneText(recommended.ID, 'Title')}
     </button>
   {/if}
   <label class="field">{app.t('live.mission')}
     <select bind:value={mission} disabled={running} onchange={() => { status = null; }}>
       <option value="">{app.t('live.free')}</option>
-      {#each data.Missions as item}<option value={item.ID}>{sceneText(item.ID, 'title')}</option>{/each}
+      {#each data.Missions as item}<option value={item.ID}>{app.sceneText(item.ID, 'Title')}</option>{/each}
     </select>
   </label>
   {#if mission}
-    <p>{sceneText(mission, 'goal')}</p>
+    <p>{app.sceneText(mission, 'Goal')}</p>
     {#if plan && (plan.Targets.length || plan.Pattern)}
       <details>
         <summary>{app.t('live.targets')} · {plan.Targets.length}{#if plan.Pattern} · <span lang={app.targetLang}>{plan.Pattern}</span>{/if}</summary>

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
@@ -30,7 +31,7 @@ func newJapaneseHandler(quizzes jpquiz.Quizzes, p Params) (*Handler, error) {
 }
 
 func japaneseDigest(catalog *domain.Catalog) practice.DigestOptions {
-	return digestOptions(japanese.Parts(japanese.Options{Catalog: catalog})(languageHost{&Handler{}}).Digest)
+	return digestOptions(japanese.Parts(japanese.Options{Catalog: catalog})(languageHost{&Handler{}}).Digest, roleplay.Scenarios())
 }
 
 func japaneseDrill(t *testing.T, h *Handler, catalog *domain.Catalog, quizzes jpquiz.Quizzes, kind study.ItemKind) webpart.Drill {

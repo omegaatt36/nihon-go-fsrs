@@ -182,6 +182,16 @@ func (h *Handler) parseRolePlayTurn(answer string, req rolePlayRequest) (rolePla
 	return view, nil
 }
 
+func (h *Handler) sceneTexts() map[string]map[string]roleplay.SceneText {
+	texts := map[string]map[string]roleplay.SceneText{}
+	for _, s := range h.scenes {
+		if s.Texts != nil {
+			texts[s.ID] = s.Texts
+		}
+	}
+	return texts
+}
+
 func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.requireAuth(w, r)
 	if !ok {
@@ -200,7 +210,7 @@ func (h *Handler) handleRolePlayPage(w http.ResponseWriter, r *http.Request) {
 	if id, err := strconv.ParseInt(r.URL.Query().Get("course"), 10, 64); err == nil {
 		view.Courses = courseFirst(view.Courses, id)
 	}
-	for _, s := range roleplay.Scenarios() {
+	for _, s := range h.scenes {
 		view.Scenarios = append(view.Scenarios, s.ID)
 	}
 	if err := h.render(w, r, "role_play", view); err != nil {
@@ -225,7 +235,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Message = strings.TrimSpace(req.Message)
-	scenario, found := roleplay.FindScenario(req.Scenario)
+	scenario, found := roleplay.FindScenario(h.scenes, req.Scenario)
 	dialogue := req.Scenario == roleplay.DialogueScene && req.Course != 0
 	targets, targeted := h.rolePlayTargetWords(req)
 	if req.Scenario == roleplay.WeakWordsScene && targeted {

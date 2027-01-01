@@ -137,6 +137,12 @@ export interface Bootstrap {
   Preferences?: { Settings: unknown; Prefs: unknown } | null;
   Language?: StudyLanguage;
   Drills?: OfferedDrill[];
+  Scenes: Record<string, Record<string, SceneText>>;
+}
+
+export interface SceneText {
+  Title: string;
+  Goal: string;
 }
 
 export interface OfferedDrill {
