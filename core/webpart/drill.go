@@ -30,7 +30,7 @@ type Parts struct {
 	Credits []Credit
 	Feeds   []Credit
 	// Shadowing picks the day's sentences to repeat aloud; done holds the ones already repeated
-	// today.
+	// today. Without it the learner repeats the sentences of their courses.
 	Shadowing func(ctx context.Context, userID int64, now time.Time, done map[string]bool) ShadowRound
 	// Readable lists the passages the learner can read with the words they know.
 	Readable func(ctx context.Context, userID int64, known progress.Words) []ReadablePassage

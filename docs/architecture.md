@@ -216,11 +216,12 @@ directions start a few a day, which kinds the daily plan starts beside the
 cap, which kinds rate themselves and when a card the learner keeps missing
 rests. `practice.Scheduler` wraps it with this app's store and progress reads
 and the policy an app passes in. `drill.CoursePolicy` holds the rules for any
-course: listening to sentences and lesson words rolls out ten a day, and a
-card missed on many days rests. The English app uses it as it is.
+course: listening to sentences and lesson words rolls out ten a day, a card
+missed on many days rests, and the learner rates shadowed sentences, which
+never rest. The English app uses it as it is.
 `jpquiz.Policy` adds the Japanese ones: marks on vocabulary, kana and on'yomi
 in table order, listening to words, one new grammar point a day beside the
-cap, shadowing self-rated, and kana never rests. Each app names its own drill
+cap, and kana never rests. Each app names its own drill
 kinds: `domain` declares the Japanese ones in `domain.JapaneseDrills`, and
 `domain.ItemKinds` adds the lesson word drill, which asks a course's own words
 in any study language. Totals of due cards count every kind except shadowing,
@@ -301,8 +302,16 @@ the word list, grammar notes and recordings); and the counts and credits for the
 about page. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
 lesson check: grammar and word order do this for Japanese. The English app
-brings only credits, so its day has no shadowing step, and its
-binary carries no Japanese dictionary.
+brings only credits, and its binary carries no Japanese dictionary.
+
+`drill.PickShadow` chooses the day's shadowing sentences for every language: due
+ones first, then new ones, all from one passage. A language that brings no
+`Shadowing` of its own gets the page `/ui/shadow`, over the example sentences of
+the lessons reached. It has no clips unless `webpart.Textbook.LineAudio` gives
+them, so the browser's voice reads them. Progress there belongs to the sentence
+itself, and a sentence that leaves the lessons no longer counts as due. The
+Japanese reader keeps its own keys, made of the passage, its revision and the
+sentence's place.
 
 The browser saves each drill's answer mode under its kind, and the labels it
 receives name every drill the server built. `webapp.Params.Drills` names the
@@ -310,8 +319,8 @@ ones a server offers, in the order the home page, statistics, drill reset,
 assistant tools and review queue list them; the Japanese servers pass
 `domain.JapaneseDrills`. A kind the server does not offer gets its
 first drill, kana for Japanese, and a lesson's path leaves out the steps of
-drills it does not offer. Shadowing has no drill, since only the reader
-presents it.
+drills it does not offer. Shadowing has no drill, since the reader or the
+shadowing page presents it.
 
 `webapp.Params.ChoiceDrills` adds drills the app brings itself, listed after
 the built-in ones. Each is a `drill.ChoiceDrill`: data only, with the texts

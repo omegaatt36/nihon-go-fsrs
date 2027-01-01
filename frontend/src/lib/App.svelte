@@ -26,6 +26,7 @@
   import Review from './views/Review.svelte';
   import RolePlay from './views/RolePlay.svelte';
   import Reading from './views/Reading.svelte';
+  import Shadow from './views/Shadow.svelte';
   import Stats from './views/Stats.svelte';
   import Summary from './views/Summary.svelte';
   import './style.css';
@@ -119,6 +120,7 @@
     {:else if screen.view === 'stats'}<Stats data={screen.data} />
     {:else if screen.view === 'review'}<Review data={screen.data} />
     {:else if screen.view === 'reading'}<Reading data={screen.data} />
+    {:else if screen.view === 'shadow'}{#key screen.data}<Shadow data={screen.data} />{/key}
     {:else if screen.view === 'browse'}<Browse data={screen.data} />
     {:else if screen.view === 'browse_item'}<BrowseItem data={screen.data} />
     {:else if screen.view === 'exam_plan'}<ExamPlan data={screen.data} />

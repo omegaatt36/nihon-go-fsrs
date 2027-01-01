@@ -99,6 +99,7 @@ type Handler struct {
 	credits      []webpart.Credit
 	feeds        []webpart.Credit
 	shadowing    func(ctx context.Context, userID int64, now time.Time, done map[string]bool) webpart.ShadowRound
+	courseShadow bool
 	readable     func(ctx context.Context, userID int64, known progress.Words) []webpart.ReadablePassage
 }
 
@@ -244,6 +245,9 @@ func newHandler(p Params) (*Handler, error) {
 	}
 	h.wordLevels, h.pages, h.dictionary = parts.WordLevels, parts.Pages, parts.Dictionary
 	h.shadowing, h.readable, h.pronounce = parts.Shadowing, parts.Readable, parts.Pronounce
+	if h.shadowing == nil && h.courses != nil {
+		h.shadowing, h.courseShadow = h.courseShadowRound, true
+	}
 	h.choiceLabels, h.kana = parts.Labels, parts.Kana
 	h.textbook, h.contents = parts.Textbook.WithDefaults(), parts.Contents
 	h.speech, h.wordKind = parts.Speech.WithDefaults(), parts.Digest.WordKind
