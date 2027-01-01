@@ -147,3 +147,22 @@ func TestAppScenesReachRolePlayAndVoiceChat(t *testing.T) {
 		t.Error("the app started with a scene nobody can read")
 	}
 }
+
+func TestRolePlayOffersMissedCourseWords(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, drill.KindLessonWord)
+	h.devMode = true
+	importEnglishCourse(t, h)
+	if err := h.scheduler.RecordAnswer(t.Context(), 0, drill.KindLessonWord, drill.LessonWordRecall, "station", false, study.InputChoice, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	h.ai = testAI(t, newFakeGemini(t, http.StatusOK, geminiTextReply(t, `{"reply":"This way.","reading":"","translation":"這邊。","corrected":"","corrected_translation":"","feedback":"","hints":[],"goal_met":false}`)), newFakeAIUsage(), nil)
+	page := decodeEnvelope[rolePlayPageView](t, serve(t, h.handleRolePlayPage, "/ui/api/role-play", nil)).Data
+	if len(page.WeakWords) != 1 || page.WeakWords[0].Key != "station" {
+		t.Fatalf("words = %+v, want the one missed", page.WeakWords)
+	}
+	lines := []roleplay.Line{{Role: roleplay.Partner, Text: "Hello!"}}
+	got := decodeEnvelope[rolePlayTurnView](t, postRolePlay(h, rolePlayRequest{Scenario: roleplay.WeakWordsScene, Targets: []string{"station"}, Lines: lines, Message: "Station, please."})).Data
+	if len(got.UsedTargets) != 1 {
+		t.Errorf("used = %q, want the word at the start of the sentence counted", got.UsedTargets)
+	}
+}

@@ -1,6 +1,7 @@
 package webapp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -237,7 +238,7 @@ func (h *Handler) handleRolePlayTurn(w http.ResponseWriter, r *http.Request) {
 	req.Message = strings.TrimSpace(req.Message)
 	scenario, found := roleplay.FindScenario(h.scenes, req.Scenario)
 	dialogue := req.Scenario == roleplay.DialogueScene && req.Course != 0
-	targets, targeted := h.rolePlayTargetWords(req)
+	targets, targeted := h.rolePlayTargetWords(r.Context(), userID, req)
 	if req.Scenario == roleplay.WeakWordsScene && targeted {
 		scenario, found = roleplay.WeakWordsScenario(), true
 	} else {
@@ -308,7 +309,7 @@ func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTar
 	if !h.ai.Enabled() {
 		return nil
 	}
-	words := h.digester.WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), h.reachedWords(r.Context(), userID), maxRolePlayTargets)
+	words := h.digesterFor(r.Context(), userID).WeakWords(r.Context(), userID, h.learnerNow(r, userID, time.Now()), h.reachedWords(r.Context(), userID), maxRolePlayTargets)
 	out := make([]rolePlayTarget, 0, len(words))
 	for _, w := range words {
 		out = append(out, rolePlayTarget{Key: w.Key, Text: w.Text})
@@ -316,13 +317,14 @@ func (h *Handler) rolePlayWeakWords(r *http.Request, userID int64) []rolePlayTar
 	return out
 }
 
-func (h *Handler) rolePlayTargetWords(req rolePlayRequest) ([]string, bool) {
+func (h *Handler) rolePlayTargetWords(ctx context.Context, userID int64, req rolePlayRequest) ([]string, bool) {
 	if !h.ai.Enabled() || len(req.Targets) == 0 || len(req.Targets) > maxRolePlayTargets {
 		return nil, false
 	}
+	digester := h.digesterFor(ctx, userID)
 	out := make([]string, 0, len(req.Targets))
 	for _, key := range req.Targets {
-		_, meaning, ok := h.digester.Describe(h.wordKind, key)
+		_, meaning, ok := digester.Describe(h.wordKind, key)
 		if !ok {
 			return nil, false
 		}

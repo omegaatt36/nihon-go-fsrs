@@ -36,7 +36,7 @@ func (s Speech) WithDefaults() Speech {
 		s.Label = func(key string) string { return key }
 	}
 	if s.Says == nil {
-		s.Says = strings.Contains
+		s.Says = func(line, key string) bool { return strings.Contains(live.PlainSpeech(line), live.PlainSpeech(key)) }
 	}
 	if s.Ruby == nil {
 		s.Ruby = func(string, string) []language.RubySegment { return nil }

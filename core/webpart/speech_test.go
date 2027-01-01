@@ -27,7 +27,7 @@ func TestSpeechWithDefaultsComparesPlainText(t *testing.T) {
 	if got := s.CheckCorrections([]learner.Correction{{Said: "A ship", Target: "It is a ship.", Meaning: "是一艘船。"}}, turns); len(got) != 1 {
 		t.Errorf("corrections = %+v, want the one the learner said", got)
 	}
-	if s.Label("ship") != "ship" || !s.Says("A ship!", "ship") || s.Says("A dock!", "ship") || s.Ruby("ship", "ʃɪp") != nil {
+	if s.Label("ship") != "ship" || !s.Says("Ship it!", "ship") || s.Says("A dock!", "ship") || s.Ruby("ship", "ʃɪp") != nil {
 		t.Error("a language that brings nothing still changed a word")
 	}
 }
