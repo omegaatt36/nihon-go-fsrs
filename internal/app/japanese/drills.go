@@ -43,7 +43,7 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 		reader := reading.New(o.ReadingSources...)
 		texts := newReadingPages(h, reader, o.OwnTexts)
 		levels := quizzes.WordLevels()
-		pages := append(wordPages{host: h, mnemonics: o.Mnemonics}.pages(), texts.page(), newGrammarListPage(h), sounds.page(), examPlans{h, levels}.page())
+		pages := append(wordPages{host: h, mnemonics: wordMnemonics(h, o.Mnemonics)}.pages(), texts.page(), newGrammarListPage(h), sounds.page(), examPlans{h, levels}.page())
 		if builder := quizzes.MockExams(h.catalog.Kanji); builder != nil {
 			pages = append(pages, newMockExams(h, builder, drills).page())
 		}

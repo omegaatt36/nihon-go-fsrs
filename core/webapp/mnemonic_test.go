@@ -14,6 +14,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz"
@@ -106,7 +107,7 @@ func TestWordMnemonicOnlyForWeakCards(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
 	}
-	got := decodeEnvelope[japanese.MnemonicView](t, rec)
+	got := decodeEnvelope[webpart.MnemonicView](t, rec)
 	if got.View != "word_mnemonic" || got.Data.Tip != "みず聽起來像「密集」的水滴。" || len(got.Data.Examples) != 1 {
 		t.Errorf("response = %q %+v, want the trimmed tip and the one non-empty example", got.View, got.Data)
 	}
