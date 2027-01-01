@@ -303,7 +303,7 @@ about page; and the scenes of role-play and Live missions, if not the built-in
 ones. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
 lesson check: grammar and word order do this for Japanese. The English app
-brings only credits, and its binary carries no Japanese dictionary.
+brings credits and scenes at work, and its binary carries no Japanese dictionary.
 
 A language that names no words of its own for the study log gets those of the
 learner's courses, read from the store for each request. Live then asks about the
