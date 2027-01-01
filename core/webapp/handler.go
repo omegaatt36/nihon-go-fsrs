@@ -25,6 +25,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ratelimit"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
@@ -70,6 +71,7 @@ type Handler struct {
 	contents             webpart.Contents
 	speech               webpart.Speech
 	wordKind             study.ItemKind
+	scenes               []roleplay.Scenario
 	keyText              func(key string) string
 	mistakePattern       func(learner.Mistake) (webpart.MistakePattern, bool)
 	lessonDrills         []webpart.Drill
@@ -271,7 +273,14 @@ func newHandler(p Params) (*Handler, error) {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	h.drills, h.drillKinds, h.drillViews, h.words = offer.drills, offer.kinds, offer.views, offer.words
-	digest := digestOptions(parts.Digest)
+	h.scenes = parts.Scenes
+	if h.scenes == nil {
+		h.scenes = roleplay.Scenarios()
+	}
+	if err := roleplay.CheckScenarios(h.scenes, h.language.LearnerLanguages); err != nil {
+		return nil, fmt.Errorf("newHandler: %w", err)
+	}
+	digest := digestOptions(parts.Digest, h.scenes)
 	if digest.WordKind == "" && h.words.Kind == drill.KindLessonWord {
 		digest.WordKind, digest.WordDirections = drill.KindLessonWord, []string{drill.LessonWordRecall, drill.LessonWordListening}
 		digest.Describe = func(kind study.ItemKind, key string) (string, bool) { return key, kind == drill.KindSentence }

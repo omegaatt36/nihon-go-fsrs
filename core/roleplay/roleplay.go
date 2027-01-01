@@ -1,8 +1,10 @@
 // Package roleplay holds the scenes a learner can act out with an AI partner, and the limits on
-// what they send. The scenes are written in English and fit any language.
+// what they send. The built-in scenes are written in English and fit any language.
 package roleplay
 
 import (
+	"errors"
+	"fmt"
 	"unicode/utf8"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -19,6 +21,15 @@ type Scenario struct {
 	Partner string
 	Setting string
 	Goal    string
+	// Texts are what the learner reads about a scene an app brings, by learner language. The web
+	// app has those of the built-in scenes.
+	Texts map[string]SceneText
+}
+
+// SceneText names a scene and its goal for the learner.
+type SceneText struct {
+	Title string
+	Goal  string
 }
 
 var rolePlayScenarios = []Scenario{
@@ -71,14 +82,41 @@ func Scenarios() []Scenario {
 	return append([]Scenario(nil), rolePlayScenarios...)
 }
 
-// FindScenario finds a built-in scene.
-func FindScenario(id string) (Scenario, bool) {
-	for _, s := range rolePlayScenarios {
+// FindScenario finds a scene by its ID.
+func FindScenario(scenes []Scenario, id string) (Scenario, bool) {
+	for _, s := range scenes {
 		if s.ID == id {
 			return s, true
 		}
 	}
 	return Scenario{}, false
+}
+
+// CheckScenarios reports a scene that lacks a part, repeats an ID, or lacks its text in one of the
+// learner languages.
+func CheckScenarios(scenes []Scenario, learnerLanguages []string) error {
+	seen := map[string]bool{"": true, DialogueScene: true, WeakWordsScene: true}
+	for _, s := range scenes {
+		if seen[s.ID] {
+			return fmt.Errorf("role-play scene %q has no ID of its own", s.ID)
+		}
+		seen[s.ID] = true
+		if s.Partner == "" || s.Setting == "" || s.Goal == "" {
+			return fmt.Errorf("role-play scene %q needs a partner, a setting and a goal", s.ID)
+		}
+		if _, builtin := FindScenario(rolePlayScenarios, s.ID); builtin && s.Texts == nil {
+			continue
+		}
+		for _, l := range learnerLanguages {
+			if s.Texts[l].Title == "" || s.Texts[l].Goal == "" {
+				return fmt.Errorf("role-play scene %q has no text for learner language %q", s.ID, l)
+			}
+		}
+	}
+	if len(scenes) == 0 {
+		return errors.New("role-play has no scenes")
+	}
+	return nil
 }
 
 // DialogueScene is the scene that replays the dialogue of a lesson.

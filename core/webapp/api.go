@@ -8,6 +8,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 )
 
 type apiView struct {
@@ -163,7 +164,8 @@ func (h *Handler) handleBootstrap(w http.ResponseWriter, r *http.Request) {
 		Preferences    *learnerPreferencesView
 		Language       studyLanguageView
 		Drills         []offeredDrillView
-	}{AppName: h.appName, DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.usesCodes(), BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.pronounce != nil && h.aiAvailable(r.Context(), userID, ai.Pronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: h.labels(), Kana: append([]map[string]string{}, h.kana...), Preferences: preferences, Language: newStudyLanguageView(h.language), Drills: h.drillViews}
+		Scenes         map[string]map[string]roleplay.SceneText
+	}{AppName: h.appName, DevMode: h.devMode, AllowGuest: h.access.Unrestricted(), CodeSignIn: h.usesCodes(), BotSignIn: h.botSignIn, ExternalSignIn: h.externalSignInName(), JoinRequests: h.access.RequestsOpen(), LocalSignIn: h.localUserID > 0, HasSession: hasSession, UserID: accountID, AdminEnabled: h.adminID != 0, LiveEnabled: h.ai.Enabled(), SpeakEnabled: hasSession && h.pronounce != nil && h.aiAvailable(r.Context(), userID, ai.Pronounce), ClipsEnabled: h.access.Unrestricted() || hasSession && h.access.Rights(r.Context(), userID).Audio, Labels: h.labels(), Kana: append([]map[string]string{}, h.kana...), Preferences: preferences, Language: newStudyLanguageView(h.language), Drills: h.drillViews, Scenes: h.sceneTexts()}
 	if err := h.render(w, r, "bootstrap", data); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render the bootstrap data", "error", err)
 		renderError(w, r, http.StatusInternalServerError, "failed to load application")

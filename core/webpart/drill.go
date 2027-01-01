@@ -12,6 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 )
 
@@ -42,6 +43,9 @@ type Parts struct {
 	Kana []map[string]string
 	// Digest names the words, mission topics and cards of the study log and of Live missions.
 	Digest practice.DigestOptions
+	// Scenes are those of role-play and of Live missions, in order. Without them, the built-in
+	// everyday scenes are offered.
+	Scenes []roleplay.Scenario
 	Speech Speech
 	// KeyText is how a progress key reads in a study log; without it, the key itself.
 	KeyText func(key string) string

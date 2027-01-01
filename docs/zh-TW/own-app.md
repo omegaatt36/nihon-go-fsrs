@@ -138,5 +138,6 @@ go run .
 ## 更進一步
 
 - **AI 功能**：用 `ai.New` 建立用戶端，再放進 `Params.AI`。每位學習者每天的用量上限也在那裡設定。
+- **自己的情境對話場景**：`Params.LanguageParts` 可以在 `Parts.Scenes` 傳回情境對話和語音對話的場景，每個場景都要有各個學習者語言的標題和目標。沒有傳回時，app 會提供內建的日常場景。用 `roleplay.Scenarios()` 可以把內建場景加進你的清單。
 - **自己的練習和頁面**：`Params.LanguageParts` 可以傳回自己出題的練習、更多頁面、字典、錄音，以及口說答案的比對規則。每個部分的說明寫在 `core/webpart` 套件裡，最完整的例子是 `internal/app/japanese`。如果要新的畫面，還得修改 `frontend/` 裡的介面。
 - **放到伺服器給更多人用**：把 `LocalUserID` 換成登入碼（`core/otp`）或 Google 之類的外部帳號（`webapp.NewExternalSignIn`），並讓 app 走 HTTPS。[`cmd/english-web`](../../cmd/english-web) 就是這樣做的，裡面的參數可以直接參考。哪些安全措施要自己處理，寫在[安全性](security.md)。

@@ -39,7 +39,7 @@ func (h *Handler) handleLivePage(w http.ResponseWriter, r *http.Request) {
 	}
 	plans := h.liveMissions(r.Context(), userID, h.learnerNow(r, userID, time.Now()))
 	selected := r.URL.Query().Get("mission")
-	if _, ok := roleplay.FindScenario(selected); !ok {
+	if _, ok := roleplay.FindScenario(h.scenes, selected); !ok {
 		selected = ""
 	}
 	if err := h.render(w, r, "live", struct {
@@ -62,7 +62,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mission := r.URL.Query().Get("mission")
-	scene, found := roleplay.FindScenario(mission)
+	scene, found := roleplay.FindScenario(h.scenes, mission)
 	if mission != "" && !found {
 		renderError(w, r, http.StatusBadRequest, "unknown speaking mission")
 		return
@@ -200,8 +200,8 @@ func (h *Handler) handleAdminLiveSessions(w http.ResponseWriter, r *http.Request
 	}
 }
 
-func digestOptions(o practice.DigestOptions) practice.DigestOptions {
-	for _, scene := range roleplay.Scenarios() {
+func digestOptions(o practice.DigestOptions, scenes []roleplay.Scenario) practice.DigestOptions {
+	for _, scene := range scenes {
 		o.Scenes = append(o.Scenes, scene.ID)
 	}
 	return o

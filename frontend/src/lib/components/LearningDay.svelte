@@ -98,7 +98,7 @@
     const list = lessonSteps.filter((step) => step.optional);
     if (day.Mission) list.push({
       name: app.t('home.day.mission'),
-      detail: day.Spoke ? app.t('home.day.exchange') : app.t(`rolePlay.scenario.${day.Mission}.title` as MessageKey),
+      detail: day.Spoke ? app.t('home.day.exchange') : app.sceneText(day.Mission, 'Title'),
       count: Number(day.Spoke), goal: 1, optional: true, more: true, run: () => app.go('/ui/live?mission=' + day.Mission).then(() => {}),
     });
     return list;

@@ -182,6 +182,12 @@ class App {
     return this.config?.Language?.Greeting ?? '';
   }
 
+  sceneText(id: string, part: 'Title' | 'Goal'): string {
+    const own = this.config?.Scenes?.[id];
+    if (own) return (own[this.locale] ?? Object.values(own)[0])[part];
+    return this.t(`rolePlay.scenario.${id}.${part.toLowerCase()}` as MessageKey);
+  }
+
   get labels(): Labels {
     return localizedLabels(this.locale, this.config?.Labels);
   }

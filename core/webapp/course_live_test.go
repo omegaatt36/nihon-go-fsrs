@@ -9,7 +9,10 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
+	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
 func mintLiveToken(t *testing.T, h *Handler, mission string) liveTokenResponse {
@@ -91,5 +94,56 @@ func TestVoiceChatMissionWithoutTargets(t *testing.T) {
 	token := mintLiveToken(t, h, "cafe")
 	if !strings.HasPrefix(token.SystemInstruction, live.MissionPrefix+"cafe\nRun a short spoken English role-play.") || strings.Contains(token.SystemInstruction, "pattern") {
 		t.Errorf("instruction = %q, want the English scene and no pattern", token.SystemInstruction)
+	}
+}
+
+func TestAppScenesReachRolePlayAndVoiceChat(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, drill.KindLessonWord)
+	params := Params{
+		Language: englishForMandarin, Scheduler: h.scheduler, Courses: store, DevMode: true, LiveSessions: store,
+		Drills: []study.ItemKind{drill.KindLessonWord}, Allowlist: NewAllowlist(""), Sessions: NewSessionStore(newMemorySessionRepo()),
+	}
+	stall := roleplay.Scenario{ID: "stall", Partner: "a stall owner", Setting: "A market.", Goal: "buy a coffee", Texts: map[string]roleplay.SceneText{"zh-TW": {Title: "在攤位上", Goal: "買一杯咖啡"}}}
+	params.LanguageParts = func(webpart.Host) webpart.Parts {
+		return webpart.Parts{Scenes: []roleplay.Scenario{stall}, Digest: practice.DigestOptions{Topics: map[string]practice.MissionTopic{"stall": {Words: "coffee", Pattern: "Can I have …?"}}}}
+	}
+	h, err := newHandler(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.sessions.Close)
+	putSession(t, h.sessions, "test-session", 0)
+	importEnglishCourse(t, h)
+
+	gemini := newFakeGemini(t, http.StatusOK, geminiTextReply(t, `{"reply":"Hello!","reading":"","translation":"你好！","corrected":"","corrected_translation":"","feedback":"","hints":[],"goal_met":false}`))
+	h.ai = testAI(t, gemini, newFakeAIUsage(), nil)
+	boot := decodeEnvelope[struct {
+		Scenes map[string]map[string]roleplay.SceneText
+	}](t, serve(t, h.handleBootstrap, "/ui/api/bootstrap", nil)).Data
+	if len(boot.Scenes) != 1 || boot.Scenes["stall"]["zh-TW"].Title != "在攤位上" {
+		t.Errorf("scene texts = %+v, want those of the stall", boot.Scenes)
+	}
+	page := decodeEnvelope[rolePlayPageView](t, serve(t, h.handleRolePlayPage, "/ui/api/role-play", nil)).Data
+	if len(page.Scenarios) != 1 || page.Scenarios[0] != "stall" {
+		t.Errorf("scenes = %q, want only the one the app brings", page.Scenarios)
+	}
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: "stall"}); rec.Code != http.StatusOK || !strings.Contains(modelPrompt(t, gemini), "a stall owner") {
+		t.Errorf("status %d, prompt %s", rec.Code, modelPrompt(t, gemini))
+	}
+	if rec := postRolePlay(h, rolePlayRequest{Scenario: "cafe"}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a scene the app does not offer started with status %d", rec.Code)
+	}
+
+	h.ai = testAI(t, newFakeGemini(t, http.StatusOK, `{"name":"auth_tokens/abc123"}`), newFakeAIUsage(), nil)
+	token := mintLiveToken(t, h, "stall")
+	for _, want := range []string{"stall\n", `"coffee" ("咖啡")`, "Can I have …?"} {
+		if !strings.Contains(token.SystemInstruction, want) {
+			t.Errorf("instruction lacks %q:\n%s", want, token.SystemInstruction)
+		}
+	}
+
+	stall.Texts = nil
+	if _, err := newHandler(params); err == nil {
+		t.Error("the app started with a scene nobody can read")
 	}
 }

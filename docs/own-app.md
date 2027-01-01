@@ -177,6 +177,10 @@ older one may not open it afterwards.
 
 - **AI features.** Create a client with `ai.New` and pass it as `Params.AI`. Each
   learner has daily limits, which you set there.
+- **Scenes of your own for role-play and voice chat.** `Params.LanguageParts`
+  returns them in `Parts.Scenes`, each with a title and a goal in every learner
+  language. Without them, the app offers the built-in everyday scenes, and you can add
+  those to yours with `roleplay.Scenarios()`.
 - **Drills and pages of your own.** `Params.LanguageParts` returns drills with
   their own questions, more pages, a dictionary, recordings and rules for spoken
   answers. The package `core/webpart` describes each part, and
