@@ -76,13 +76,13 @@ type Credit struct {
 	License string
 }
 
-// ShadowRound is the day's sentences to repeat aloud: where they come from and which passage they
-// open.
+// ShadowRound is the day's sentences to repeat aloud, the passage they come from, and the page to
+// repeat them on. Article is empty when there are none.
 type ShadowRound struct {
-	ShadowSource string
-	Article      string
-	Title        string
-	Sentences    []int
+	ShadowHref string
+	Article    string
+	Title      string
+	Sentences  []int
 }
 
 // ReadablePassage is a passage to read now. Pct is how much of it the learner knows.

@@ -61,7 +61,7 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	}
 	id := r.URL.Query().Get("id")
 	if view.ShadowEnabled && r.URL.Query().Get("shadow") == "daily" {
-		if round, ok := rd.todaysRound(r, userID); ok && round.ShadowSource == source {
+		if round, ok := rd.todaysRound(r, userID); ok && round.ShadowHref == dailyShadowHref(source) {
 			id = round.Article
 			view.DailyShadow = round.Sentences
 		}
