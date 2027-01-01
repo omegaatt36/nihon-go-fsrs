@@ -530,6 +530,40 @@ func TestRecordAnswerSelfRatedKindUsesTheRating(t *testing.T) {
 	}
 }
 
+func TestRecordAnswerToAnUntaughtItem(t *testing.T) {
+	tests := []struct {
+		name     string
+		untaught bool
+		correct  bool
+		met      bool
+		learned  bool
+	}{
+		{"a right first answer skips the learning steps", true, true, false, true},
+		{"a wrong one starts them", true, false, false, false},
+		{"a taught item starts them either way", false, true, false, false},
+		{"a card that exists keeps its steps", true, true, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newStubSchedulerStore()
+			s, at := seededScheduler(store), testNow
+			if tt.met {
+				if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "item", false, InputChoice, at, AnswerAttempt{}); err != nil {
+					t.Fatal(err)
+				}
+				at = at.Add(2 * time.Minute)
+			}
+			if err := s.RecordAnswer(t.Context(), 1, plainKind, "forward", "item", tt.correct, InputChoice, at, AnswerAttempt{Untaught: tt.untaught}); err != nil {
+				t.Fatal(err)
+			}
+			card := store.cards[cardID{1, plainKind, "forward", "item"}]
+			if gap := card.DueAt.Sub(at); card.InReview() != tt.learned || (gap > 48*time.Hour) != tt.learned {
+				t.Errorf("card in review = %v, due after %v; want learned %v", card.InReview(), gap, tt.learned)
+			}
+		})
+	}
+}
+
 type restingStore struct {
 	*stubSchedulerStore
 	misses []time.Time

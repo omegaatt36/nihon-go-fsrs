@@ -52,11 +52,11 @@ func TestGenerateSentenceOptions(t *testing.T) {
 func TestGenerateSentenceWidensToLaterLessons(t *testing.T) {
 	book := testCourseSentences()
 	q, ok := GenerateSentence(book[6], book[6:9])
-	if ok {
+	if ok || CanAskSentence(book[6], book[6:9]) {
 		t.Fatalf("question %v from two other sentences, want none", q)
 	}
 	q, ok = GenerateSentence(book[6], book[:9])
-	if !ok || len(q.Options) != OptionCount {
+	if !ok || len(q.Options) != OptionCount || !CanAskSentence(book[6], book[:9]) {
 		t.Fatalf("question %v ok=%v, want one from the earlier lesson", q, ok)
 	}
 	q, ok = GenerateSentence(book[0], append([]course.Sentence{book[0]}, book[6:9]...))

@@ -36,7 +36,10 @@ func TestGenerateLessonWord(t *testing.T) {
 	if !slices.Contains(q.Options, "coffee") {
 		t.Errorf("options %v lack the later lesson's word, the only one left to fill them", q.Options)
 	}
-	if _, ok := GenerateLessonWord(answer, book[:4]); ok {
+	if !CanAskLessonWord(answer, book) {
+		t.Error("CanAskLessonWord = false for a word with a question")
+	}
+	if _, ok := GenerateLessonWord(answer, book[:4]); ok || CanAskLessonWord(answer, book[:4]) {
 		t.Error("a question from fewer than three usable words")
 	}
 }
