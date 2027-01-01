@@ -1304,6 +1304,13 @@ try {
   assert.equal(await evaluate('window.liveTrack.stopped'), true, 'ending the English chat kept the microphone open');
   console.log('PASS a voice chat in English (fake upstream)');
 
+  await send('Page.navigate', { url: `${englishOrigin}/ui/role-play` });
+  await waitText('每日站會');
+  await waitText('說昨天做完什麼、今天要做什麼，還有一件卡住的事');
+  await waitText('在咖啡店點飲料');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English role-play overflow');
+  console.log('PASS the scenes at work in the English role-play');
+
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
   const page = await describePage().catch(() => 'the page did not answer');

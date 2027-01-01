@@ -1,7 +1,10 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
+	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
@@ -26,9 +29,13 @@ var englishForMandarin = language.Language{
 var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}
 
 func englishParts(webpart.Host) webpart.Parts {
-	return webpart.Parts{Credits: []webpart.Credit{
-		{Name: "CMU Pronouncing Dictionary (Work English IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
-	}}
+	return webpart.Parts{
+		Credits: []webpart.Credit{
+			{Name: "CMU Pronouncing Dictionary (Work English IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
+		},
+		Scenes: append(slices.Clone(workScenes), roleplay.Scenarios()...),
+		Digest: practice.DigestOptions{Topics: workTopics},
+	}
 }
 
 var englishTutorZH = language.Tutor{

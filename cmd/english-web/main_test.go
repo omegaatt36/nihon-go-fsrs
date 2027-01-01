@@ -156,3 +156,14 @@ func TestEnglishAILimits(t *testing.T) {
 		t.Errorf("limits = %v, want %v", limits, want)
 	}
 }
+
+func TestWorkScenesHaveWordsToPractise(t *testing.T) {
+	for _, scene := range workScenes {
+		if topic := workTopics[scene.ID]; topic.Words == "" || topic.Pattern == "" {
+			t.Errorf("scene %q has topic %+v, want words and a pattern", scene.ID, topic)
+		}
+	}
+	if len(workTopics) != len(workScenes) {
+		t.Errorf("%d topics for %d scenes", len(workTopics), len(workScenes))
+	}
+}

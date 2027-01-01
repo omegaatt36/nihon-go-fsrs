@@ -127,7 +127,10 @@ and a short conversation. At five new words a day it lasts about 80 days.
   answer, role-play with an English-speaking partner, hints and
   corrections in Mandarin, and a [voice chat](ai.md#voice-chat) with a coach who asks
   about today's course words and sentences. After a voice chat, the words answered
-  out loud can count as answers of the lesson word drill. A scene that keeps to a course
+  out loud can count as answers of the lesson word drill. Both have six scenes at work, such as a
+  daily team meeting, besides the everyday ones of the Japanese app. In voice chat, a scene
+  at work suggests a pattern and words of the course. Role-play also has a scene with the
+  course words the learner keeps missing. A scene that keeps to a course
   gives the partner its lesson's words. They are open to the one-tap local account, the
   dev account in dev mode, and signed-in accounts on `ALLOWED_USER_IDS`. The model's answers use the same fields as the
   Japanese app's, none of them named after a language.
@@ -143,8 +146,7 @@ and a short conversation. At five new words a day it lasts about 80 days.
 
 - The other AI features. Memory aids work on Japanese word cards, the reading
   tutor on the Japanese passages and pronunciation scoring on Japanese speech,
-  so these stay off. Role-play and voice chat have the everyday scenes of the Japanese
-  app and none at work, and a voice chat's scene suggests no words or pattern.
+  so these stay off.
 - English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither.
 - Telegram, data packs, audio and assistant access.
