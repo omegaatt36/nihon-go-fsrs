@@ -4,13 +4,12 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
 type wordPages struct {
 	host
-	mnemonics learner.MnemonicStore
+	mnemonics webpart.Mnemonics
 }
 
 func (p wordPages) pages() []webpart.Page {
@@ -18,7 +17,7 @@ func (p wordPages) pages() []webpart.Page {
 		{Name: "browse", Get: p.serveList},
 		{Name: "browse/item", Get: p.serveItem, Requests: []webpart.Request{
 			{Method: http.MethodPost, Path: "browse/item/mark", Serve: p.mark},
-			{Method: http.MethodPost, Path: "mnemonic", Serve: p.writeMnemonic},
+			{Method: http.MethodPost, Path: "mnemonic", Serve: p.mnemonics.Write},
 		}},
 	}
 }

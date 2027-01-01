@@ -36,7 +36,7 @@ type BrowseItemView struct {
 	Practiced       bool
 	Rows            []ProgressRowView
 	MnemonicAllowed bool
-	Mnemonic        *MnemonicView
+	Mnemonic        *webpart.MnemonicView
 }
 
 var browseItemDirectionOrder = []domain.WordDirection{
@@ -81,8 +81,8 @@ func (p wordPages) loadItem(r *http.Request, userID int64, key string) (BrowseIt
 
 	marks := p.Scheduler().MarksFor(ctx, userID)
 	view.Mark = shownMark(marks[key], view.Practiced)
-	view.MnemonicAllowed = p.mnemonicAllowed(ctx, userID, key, view.Mark)
-	view.Mnemonic = p.savedMnemonic(r, userID, key)
+	view.MnemonicAllowed = p.mnemonics.Allowed(ctx, userID, key, view.Mark)
+	view.Mnemonic = p.mnemonics.Saved(r, userID, key)
 	return view, true
 }
 
