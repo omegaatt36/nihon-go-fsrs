@@ -99,9 +99,9 @@ func renderOAuthMessage(w http.ResponseWriter, r *http.Request, status int, msg 
 	renderOAuthPage(w, r, status, oauthPage{Title: oauthText(r, "Cannot connect", "無法連線"), Message: msg})
 }
 
-func renderOAuthSignIn(w http.ResponseWriter, r *http.Request, signInURL string) {
+func (o *oauthServer) renderSignIn(w http.ResponseWriter, r *http.Request, signInURL string) {
 	renderOAuthPage(w, r, http.StatusOK, oauthPage{
-		Title:    oauthText(r, "Sign in to nihon-go-fsrs first", "請先登入 nihon-go-fsrs"),
+		Title:    oauthText(r, "Sign in to "+o.appName+" first", "請先登入 "+o.appName),
 		Message:  oauthText(r, "An app wants to read your learning progress. Sign in, and you will come back to this page to decide.", "有個 App 想讀取你的學習進度。登入後會回到這一頁，由你決定是否允許。"),
 		LinkText: oauthText(r, "Sign in", "登入"),
 		LinkURL:  signInURL,

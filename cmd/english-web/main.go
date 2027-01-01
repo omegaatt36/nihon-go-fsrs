@@ -87,6 +87,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("set up AI features: %w", err)
 	}
+	tokens, grants, err := host.AgentAccess(store)
+	if err != nil {
+		return err
+	}
 	coord := coordinator.New()
 	params := webapp.Params{
 		Metrics:            observability.Register(coord, host.MetricsListen),
@@ -114,6 +118,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 		Milestones:         store,
 		Mnemonics:          store,
 		AI:                 assistant,
+		AccessTokens:       tokens,
+		OAuth:              grants,
+		OAuthClientHosts:   host.OAuthHosts(),
 		AppName:            "english-fsrs",
 		Language:           englishForMandarin,
 		Drills:             englishDrills,
@@ -211,7 +218,7 @@ func mainAccount(adminID int64) (int64, bool) {
 }
 
 func flags() []cli.Flag {
-	return append(slices.Concat(host.Flags("127.0.0.1:7004", "./tmp/english.db"), sharedflags.DevFlags(&devMode, &devUserID)),
+	return append(slices.Concat(host.Flags("127.0.0.1:7004", "./tmp/english.db"), host.AgentFlags(), sharedflags.DevFlags(&devMode, &devUserID)),
 		host.AdminFlag(),
 		host.ReminderFlag(),
 		sharedflags.DailyLimitFlag(ai.Explain, &dailyExplain),

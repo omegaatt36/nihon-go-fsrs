@@ -21,7 +21,7 @@ The feature is off until the operator turns it on with `MCP_ENABLED=true`. See
 ## Suggesting cards
 
 An assistant the learner allowed to suggest cards (the `cards:suggest` scope)
-also sees `suggest_sentence_card`. It takes a Japanese sentence, its meaning
+also sees `suggest_sentence_card`. It takes a sentence in the language the app teaches, its meaning
 and, for a correction, what the learner wrote and a short note. Use it when a
 learner asks the assistant to save a sentence to practise, for example a
 correction of something they wrote in a chat.
@@ -32,8 +32,8 @@ into a saved correction that the sentence drill asks, with what the learner
 wrote as a wrong option. **Dismiss** drops it. Up to 50 suggestions can wait
 at once; the tool asks the assistant to wait when the list is full.
 
-Suggestions need the server's corrections store, which both `cmd/web` and
-`cmd/bot` set up. Without it the scope is not offered.
+Suggestions need the server's corrections store, which `cmd/web`, `cmd/bot` and
+`cmd/english-web` set up. Without it the scope is not offered.
 
 ## Connecting an app with sign-in
 

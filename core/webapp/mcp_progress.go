@@ -36,7 +36,7 @@ const (
 	maxHistory       = 90
 )
 
-const mcpInstructions = "Read-only view of one learner's %s study in nihon-go-fsrs, a spaced-repetition app. " +
+const mcpInstructions = "Read-only view of one learner's %s study in %s, a spaced-repetition app. " +
 	"Use get_today for what is due now, get_textbook_position for where they are in their textbook, " +
 	"get_weak_items for what they keep getting wrong and get_study_history for recent days. " +
 	"The tools cannot answer drills or change progress: suggest what to practise and let the learner do it in the app."
@@ -93,14 +93,14 @@ func newProgressMCP(h *Handler) (*mcp.Server, error) {
 	if h.oauth != nil {
 		resourceMetadata = h.oauth.resourceMetadataURL()
 	}
-	tools := progressTools(h, itemDescriber{h.digester, h.keyText})
-	instructions := fmt.Sprintf(mcpInstructions, h.language.Name)
+	tools := progressTools(h)
+	instructions := fmt.Sprintf(mcpInstructions, h.language.Name, h.appName)
 	if h.cardSuggestions != nil {
 		tools = append(tools, suggestCardTool(h))
 		instructions += mcpSuggestInstructions
 	}
 	server, err := mcp.New(mcp.Config{
-		Name:         "nihon-go-fsrs",
+		Name:         h.appName,
 		Version:      observability.BuildVersion(),
 		Instructions: instructions,
 		Auth: tokenAuthenticator{
@@ -129,14 +129,14 @@ func (d itemDescriber) Describe(kind study.ItemKind, key string) (text, meaning 
 	return d.keyText(key), "", true
 }
 
-func progressTool(h *Handler, describer progress.Describer, run func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error)) func(context.Context, json.RawMessage) (any, error) {
+func progressTool(h *Handler, run func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error)) func(context.Context, json.RawMessage) (any, error) {
 	return func(ctx context.Context, args json.RawMessage) (any, error) {
 		userID, ok := mcpUserID(ctx)
 		if !ok {
 			return nil, errors.New("no learner on the request")
 		}
 		r, err := progress.NewReporter(progress.ReporterParams{
-			Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: describer,
+			Schedule: reportSchedule{h.scheduler, h}, Textbooks: h.textbooks(), Words: h.words, Describer: itemDescriber{h.digesterFor(ctx, userID), h.keyText},
 			SelfRated: map[study.ItemKind]bool{drill.KindShadow: true},
 		})
 		if err != nil {
@@ -146,7 +146,7 @@ func progressTool(h *Handler, describer progress.Describer, run func(ctx context
 	}
 }
 
-func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
+func progressTools(h *Handler) []mcp.Tool {
 	kinds := make([]string, 0, len(h.drillKinds))
 	for _, k := range h.drillKinds {
 		kinds = append(kinds, string(k))
@@ -159,7 +159,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 			Title:       "Today's study",
 			Description: "What the learner has due today, by drill, plus their streak, today's answers and how many new items today may still bring in: newItemsPerDay plus extraNewItemsToday, which the learner added for today only, less newItemsToday. Days follow the learner's own time zone.",
 			ReadOnly:    true,
-			Call: progressTool(h, describer, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
+			Call: progressTool(h, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
 				if err := mcp.DecodeArgs(args, &struct{}{}); err != nil {
 					return nil, err
 				}
@@ -175,7 +175,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 			Title:       "Textbook position",
 			Description: "Where the learner is in the textbook series they study from: volume, lesson, how many of that lesson's and the whole series' words they have learned, and the earliest lesson with words they have not met yet.",
 			ReadOnly:    true,
-			Call: progressTool(h, describer, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
+			Call: progressTool(h, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
 				if err := mcp.DecodeArgs(args, &struct{}{}); err != nil {
 					return nil, err
 				}
@@ -183,7 +183,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
-				return positionResult(position, ok), nil
+				return positionResult(position, ok, len(h.wordLevels) > 0), nil
 			}),
 		},
 		{
@@ -195,7 +195,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 				`"limit":{"type":"integer","minimum":1,"maximum":` + strconv.Itoa(maxWeakItems) + `,"default":` + strconv.Itoa(defaultWeakItems) + `}` +
 				`},"additionalProperties":false}`),
 			ReadOnly: true,
-			Call: progressTool(h, describer, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
+			Call: progressTool(h, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
 				in := struct {
 					Kind  string `json:"kind"`
 					Limit int    `json:"limit"`
@@ -224,7 +224,7 @@ func progressTools(h *Handler, describer progress.Describer) []mcp.Tool {
 				`"days":{"type":"integer","minimum":1,"maximum":` + strconv.Itoa(maxHistory) + `,"default":` + strconv.Itoa(defaultHistory) + `}` +
 				`},"additionalProperties":false}`),
 			ReadOnly: true,
-			Call: progressTool(h, describer, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
+			Call: progressTool(h, func(ctx context.Context, r *progress.Reporter, userID int64, args json.RawMessage) (any, error) {
 				in := struct {
 					Days int `json:"days"`
 				}{Days: defaultHistory}
@@ -298,9 +298,12 @@ type positionJSON struct {
 	FirstUnmet  *lessonRefJSON  `json:"firstLessonWithUnmetWords,omitempty"`
 }
 
-func positionResult(p progress.Position, ok bool) positionJSON {
-	if !ok {
+func positionResult(p progress.Position, ok, wordLists bool) positionJSON {
+	if !ok && wordLists {
 		return positionJSON{Note: "The learner has no textbook in focus; they study the built-in word lists."}
+	}
+	if !ok {
+		return positionJSON{Note: "The learner has no textbook in focus."}
 	}
 	out := positionJSON{
 		HasTextbook: true, Series: p.Series, Volume: p.Volume, Volumes: p.Volumes,

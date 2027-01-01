@@ -44,7 +44,7 @@ func newOAuthTestHandlerServing(t *testing.T, docs map[string]string) (*Handler,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.oauth, err = newOAuthServer(service, testPublicURL, nil, Proxies{}); err != nil {
+	if h.oauth, err = newOAuthServer(service, testPublicURL, nil, Proxies{}, defaultAppName); err != nil {
 		t.Fatal(err)
 	}
 	h.oauth.suggest = h.cardSuggestions != nil

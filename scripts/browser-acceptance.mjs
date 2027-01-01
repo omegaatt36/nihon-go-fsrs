@@ -1232,7 +1232,7 @@ try {
   const englishPort = englishSocket.address().port;
   await new Promise(resolve => englishSocket.close(resolve));
   const englishOrigin = `http://127.0.0.1:${englishPort}`;
-  englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
+  englishServer = spawn(resolve('build/english-web'), ['--local-user-id=1', '--mcp-enabled', '--gemini-api-key=acceptance-fake-key', `--ui-listen=127.0.0.1:${englishPort}`, `--db-path=${join(dir, 'english.db')}`], { stdio: 'ignore' });
   await until(async () => { try { return (await fetch(`${englishOrigin}/ui/health`)).ok; } catch { return false; } }, 'the English app did not start');
   await send('Page.navigate', { url: `${englishOrigin}/ui/` });
   await until(() => evaluate(`location.origin === ${JSON.stringify(englishOrigin)}`), 'the English app did not open');
@@ -1322,6 +1322,10 @@ try {
   await until(() => evaluate("location.pathname === '/ui/review'"), 'back from a word should open the mistakes notebook');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
   console.log('PASS the page of a course word');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/agents` });
+  await waitText('例如修正你寫給它的英文');
+  assert.ok(!(await text()).includes('日文'), 'the English assistants page names Japanese');
+  console.log('PASS the AI assistants page in the English app');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {
