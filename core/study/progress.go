@@ -30,6 +30,9 @@ type InputMode int
 type AnswerAttempt struct {
 	ID     string
 	Picked string
+	// Untaught is set when the item was asked without being shown first. A right first answer
+	// then means the learner knew it, so its card skips the learning steps.
+	Untaught bool
 }
 
 type RecallCount struct {
@@ -141,6 +144,11 @@ func grade(correct bool) fsrs.Rating {
 
 func Advance(p Progress, correct bool, now time.Time) (Progress, error) {
 	return advanceRated(p, grade(correct), now)
+}
+
+// AdvanceKnown is Advance for a right answer to an item the learner was never shown.
+func AdvanceKnown(p Progress, now time.Time) (Progress, error) {
+	return advanceRated(p, fsrs.Easy, now)
 }
 
 // AdvanceShadow is Advance for a learner who rates themselves: rating is "again",

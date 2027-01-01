@@ -3,6 +3,7 @@ package drill
 import (
 	"cmp"
 	"context"
+	"iter"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -69,20 +70,36 @@ type scoredSentence struct {
 	score float64
 }
 
+// CanAskSentence reports whether book has enough other sentences for GenerateSentence.
+func CanAskSentence(answer course.Sentence, book []course.Sentence) bool {
+	return atLeast(DistractorCount, sentenceDistractors(answer, book, func(c course.Sentence) string { return c.Target }))
+}
+
+func sentenceDistractors(answer course.Sentence, book []course.Sentence, text func(course.Sentence) string, taken ...string) iter.Seq[course.Sentence] {
+	return func(yield func(course.Sentence) bool) {
+		target := sentenceCore(answer.Target)
+		seen := map[string]bool{sentenceCore(text(answer)): true}
+		for _, t := range taken {
+			seen[sentenceCore(t)] = true
+		}
+		for _, s := range book {
+			shown := sentenceCore(text(s))
+			if sentenceCore(s.Target) == target || seen[shown] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
+				continue
+			}
+			seen[shown] = true
+			if !yield(s) {
+				return
+			}
+		}
+	}
+}
+
 func sentenceOptions(answer course.Sentence, book []course.Sentence, text func(course.Sentence) string, distractors ...string) ([]string, bool) {
 	target := sentenceCore(answer.Target)
-	seen := map[string]bool{sentenceCore(text(answer)): true}
-	for _, d := range distractors {
-		seen[sentenceCore(d)] = true
-	}
 	var earlier, later []scoredSentence
-	for _, s := range book {
-		core, shown := sentenceCore(s.Target), sentenceCore(text(s))
-		if core == target || seen[shown] || s.Meaning == answer.Meaning || (answer.Course != 0 && s.Course != answer.Course) {
-			continue
-		}
-		seen[shown] = true
-		c := scoredSentence{text: text(s), score: bigramSimilarity(target, core)}
+	for s := range sentenceDistractors(answer, book, text, distractors...) {
+		c := scoredSentence{text: text(s), score: bigramSimilarity(target, sentenceCore(s.Target))}
 		if s.Lesson <= answer.Lesson {
 			earlier = append(earlier, c)
 		} else {

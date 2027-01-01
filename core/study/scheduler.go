@@ -665,9 +665,12 @@ func (s *Scheduler) saveAnswer(ctx context.Context, recorder AnswerRecorder, car
 		return nil
 	}
 	var next Progress
-	if s.policy.SelfRatedKinds[card.ItemKind] {
+	switch {
+	case s.policy.SelfRatedKinds[card.ItemKind]:
 		next, err = AdvanceShadow(prev, attempt.Picked, now)
-	} else {
+	case attempt.Untaught && correct && !ok:
+		next, err = AdvanceKnown(prev, now)
+	default:
 		next, err = Advance(prev, correct, now)
 	}
 	if err != nil {

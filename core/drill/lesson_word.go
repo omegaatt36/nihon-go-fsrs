@@ -2,6 +2,7 @@ package drill
 
 import (
 	"context"
+	"iter"
 	"math/rand/v2"
 	"strings"
 	"time"
@@ -52,15 +53,30 @@ func GenerateLessonWordListening(answer course.Word, book []course.Word) (Lesson
 	return LessonWordQuestion{Word: answer, Prompt: answer.Text, Answer: answer.Meaning, Options: options}, ok
 }
 
-func lessonWordOptions(answer course.Word, book []course.Word, text func(course.Word) string) ([]string, bool) {
-	seen := map[string]bool{}
-	var earlier, later []string
-	for _, w := range book {
-		key := strings.ToLower(text(w))
-		if seen[key] || strings.EqualFold(w.Text, answer.Text) || w.Meaning == answer.Meaning || w.Course != answer.Course {
-			continue
+// CanAskLessonWord reports whether book has enough other words for GenerateLessonWord.
+func CanAskLessonWord(answer course.Word, book []course.Word) bool {
+	return atLeast(DistractorCount, lessonWordDistractors(answer, book, func(w course.Word) string { return w.Text }))
+}
+
+func lessonWordDistractors(answer course.Word, book []course.Word, text func(course.Word) string) iter.Seq[course.Word] {
+	return func(yield func(course.Word) bool) {
+		seen := map[string]bool{}
+		for _, w := range book {
+			key := strings.ToLower(text(w))
+			if seen[key] || strings.EqualFold(w.Text, answer.Text) || w.Meaning == answer.Meaning || w.Course != answer.Course {
+				continue
+			}
+			seen[key] = true
+			if !yield(w) {
+				return
+			}
 		}
-		seen[key] = true
+	}
+}
+
+func lessonWordOptions(answer course.Word, book []course.Word, text func(course.Word) string) ([]string, bool) {
+	var earlier, later []string
+	for w := range lessonWordDistractors(answer, book, text) {
 		if w.Lesson <= answer.Lesson {
 			earlier = append(earlier, text(w))
 		} else {
