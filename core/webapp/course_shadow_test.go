@@ -25,6 +25,9 @@ func shadowRating(sentence, rating, attempt string) url.Values {
 
 func TestShadowingRepeatsCourseSentences(t *testing.T) {
 	h, store := newTestHandlerTeaching(t, &englishForMandarin, drill.KindSentence)
+	if rec := serveStatus(h.serveFrontend, "/ui/shadow", nil); rec.Code != http.StatusOK {
+		t.Errorf("opening the page from its address: status %d", rec.Code)
+	}
 	if day := getHome(t, h).Day; day == nil || day.Article != "" {
 		t.Fatalf("day without a course = %+v, want nothing to shadow", day)
 	}

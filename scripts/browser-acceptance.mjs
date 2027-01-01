@@ -1275,6 +1275,7 @@ try {
   await clickText('逐句跟讀');
   await waitText('剩下 3 句');
   assert.equal(await evaluate('location.pathname'), '/ui/shadow');
+  assert.equal((await fetch(`${englishOrigin}/ui/shadow`)).status, 200, 'the shadowing page should open from its address');
   for (const left of [3, 2, 1]) {
     await waitText(`剩下 ${left} 句`);
     await until(() => evaluate('window.spokenWord === document.querySelector(".shadow p").textContent'), 'the sentence should be read aloud');
