@@ -3,6 +3,7 @@ package jpquiz
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
@@ -22,21 +23,23 @@ func GrammarPicker(ctx context.Context, s *practice.Scheduler, userID int64, now
 	return drill.PoolPicker[course.CourseGrammar](ctx, s, userID, domain.ItemGrammar, domain.GrammarFill, now)
 }
 
+func askableBlanks(g course.CourseGrammar) []course.GrammarBlank {
+	return slices.DeleteFunc(slices.Clone(g.Examples), func(e course.GrammarBlank) bool {
+		return e.Repeat || len(g.Point.Distractors(e.Blank)) < drill.DistractorCount
+	})
+}
+
+func CanAskGrammar(g course.CourseGrammar) bool {
+	return len(askableBlanks(g)) > 0
+}
+
 func GenerateGrammar(g course.CourseGrammar) (GrammarQuestion, bool) {
-	if len(g.Examples) == 0 {
+	asked := askableBlanks(g)
+	if len(asked) == 0 {
 		return GrammarQuestion{}, false
-	}
-	asked := make([]course.GrammarBlank, 0, len(g.Examples))
-	for _, e := range g.Examples {
-		if !e.Repeat {
-			asked = append(asked, e)
-		}
 	}
 	e := asked[rand.IntN(len(asked))]
 	distractors := g.Point.Distractors(e.Blank)
-	if len(distractors) < drill.DistractorCount {
-		return GrammarQuestion{}, false
-	}
 	rand.Shuffle(len(distractors), func(i, j int) { distractors[i], distractors[j] = distractors[j], distractors[i] })
 	options := append(distractors[:drill.DistractorCount:drill.DistractorCount], e.Blank)
 	drill.ShuffleOptions(options)
