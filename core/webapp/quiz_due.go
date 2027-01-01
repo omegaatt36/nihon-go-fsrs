@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -81,9 +83,14 @@ func (h *Handler) itemResolver(ctx context.Context, userID int64, only []study.I
 
 func (h *Handler) countsAsDue(ctx context.Context, userID int64) webpart.AskableFunc {
 	resolves := h.itemResolver(ctx, userID, nil)
+	shadows := sync.OnceValue(func() map[string]course.Sentence { return sentencesByKey(h.shadowLessons(ctx, userID)) })
 	return func(d practice.DueItem) (bool, error) {
 		if d.Kind == drill.KindShadow {
-			return true, nil
+			if !h.courseShadow {
+				return true, nil
+			}
+			_, found := shadows()[d.ItemKey]
+			return found, nil
 		}
 		return resolves(d)
 	}

@@ -84,6 +84,10 @@ export interface KnownWords {
   Next: string[] | null;
 }
 
+export interface ShadowData {
+  Title: string;
+  Sentences: { Text: string; Meaning: string; Audio: string }[];
+}
 export interface ReadingData {
   DailyShadow: number[] | null;
   ShadowEnabled: boolean;
@@ -1008,6 +1012,7 @@ export type ResultView = (typeof RESULT_VIEWS)[number];
 export type Envelope =
   | { view: 'bootstrap'; data: Bootstrap }
   | { view: 'home'; data: HomeData }
+  | { view: 'shadow'; data: ShadowData }
   | { view: 'shadow_saved'; data: null }
   | { view: 'reading'; data: ReadingData }
   | { view: 'reading_answer'; data: { Answer: string } }

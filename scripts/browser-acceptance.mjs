@@ -44,6 +44,18 @@ const provider = createHTTPServer(async (request, response) => {
   }
 });
 await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
+const fakeRecorder = `window.MediaRecorder = class {
+  start() { this.state = 'recording'; }
+  stop() {
+    this.state = 'inactive';
+    this.ondataavailable({ data: new Blob(['test'], { type: 'audio/webm' }) });
+    this.onstop();
+  }
+}`;
+const fakeSpeech = `void Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+  getVoices: () => [], cancel() {},
+  speak(line) { window.spokenWord = line.text; setTimeout(() => { line.onstart?.(); line.onend?.(); }, 0); },
+} })`;
 let server, joinServer, englishServer, browser, ws;
 const errors = [];
 let describePage = async () => 'the browser was not up yet';
@@ -319,14 +331,7 @@ try {
   await waitText('目前選擇第 1 / 2 句');
   assert.ok(await evaluate('document.querySelectorAll(".reading-text ruby rt").length > 0'), 'reading ruby missing');
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
-  await evaluate(`window.MediaRecorder = class {
-    start() { this.state = 'recording'; }
-    stop() {
-      this.state = 'inactive';
-      this.ondataavailable({ data: new Blob(['test'], { type: 'audio/webm' }) });
-      this.onstop();
-    }
-  }`);
+  await evaluate(fakeRecorder);
   await clickText('開始連續跟讀');
   await clickText('開始錄音');
   await waitText('停止錄音');
@@ -1253,10 +1258,7 @@ try {
   await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
   await waitText('可練習的 20 個字裡已熟練 0 個');
   await waitText('做這一課的小測');
-  await evaluate(`void Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
-    getVoices: () => [], cancel() {},
-    speak(line) { window.spokenWord = line.text; setTimeout(() => { line.onstart?.(); line.onend?.(); }, 0); },
-  } })`);
+  await evaluate(fakeSpeech);
   await click('.entry-audio .audio');
   assert.equal(await evaluate('window.spokenWord'), await evaluate('document.querySelector(".entry-word").textContent.trim()'), 'the audio button should say the word, not its IPA');
   await clickText('複習到這一課');
@@ -1264,6 +1266,30 @@ try {
   assert.equal(await evaluate('new URLSearchParams(location.search).get("kind")'), 'lesson_word');
   assert.equal(await evaluate('document.querySelectorAll(".opt").length'), 4);
   console.log('PASS a lesson of the English course counts, says and drills its words');
+
+  await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
+  await waitText('逐句跟讀');
+  await evaluate(fakeRecorder);
+  await evaluate(fakeSpeech);
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  await clickText('逐句跟讀');
+  await waitText('剩下 3 句');
+  assert.equal(await evaluate('location.pathname'), '/ui/shadow');
+  for (const left of [3, 2, 1]) {
+    await waitText(`剩下 ${left} 句`);
+    await until(() => evaluate('window.spokenWord === document.querySelector(".shadow p").textContent'), 'the sentence should be read aloud');
+    await clickText('開始錄音');
+    await clickText('停止錄音');
+    await waitText('這次跟讀得如何');
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English shadowing overflow at 320');
+    await clickText(left === 1 ? '再練一次' : '順暢');
+  }
+  await waitText('本輪完成');
+  await waitText('重練不熟的句子（1）');
+  await clickText('今日學習計畫');
+  await waitText('3 / 3');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 680, deviceScaleFactor: 1, mobile: true });
+  console.log('PASS shadowing the sentences of the English course from home');
 
   assert.deepEqual(errors, [], 'uncaught browser exceptions');
 } catch (error) {

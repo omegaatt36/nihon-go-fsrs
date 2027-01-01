@@ -17,8 +17,7 @@ func Policy() study.Policy {
 	p.WeakWeight = domain.WeakWeightFactor
 	p.OrderedKinds = map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemOnyomi: true}
 	p.RolloutDirections[domain.ItemVocab] = map[string]bool{string(domain.WordListeningWord): true}
-	p.SelfRatedKinds = map[study.ItemKind]bool{domain.ItemShadow: true}
-	p.Rest.Never = map[study.ItemKind]bool{domain.ItemKana: true, domain.ItemShadow: true}
+	p.Rest.Never[domain.ItemKana] = true
 	return p
 }
 

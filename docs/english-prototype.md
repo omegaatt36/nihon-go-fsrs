@@ -115,6 +115,9 @@ and a short conversation. At five new words a day it lasts about 80 days.
   The shared packages know nothing about it.
 - Course import with no Japanese course checks, from the built-in one, the courses
   page or `--courses-dir`.
+- Shadowing. The daily plan asks for three sentences of the lessons reached. The
+  device's own voice reads each one, the learner records themselves and rates how it
+  went, and a hard one comes back sooner. Recordings stay on the device.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
   lesson pages, listing only these three drills. A lesson's path starts with
   its words in the lesson word drill, and every page counts words learned
@@ -141,7 +144,7 @@ and a short conversation. At five new words a day it lasts about 80 days.
   and Live grades Japanese words, so these stay off. Role-play has the everyday
   scenes of the Japanese app and none at work.
 - English reading and a word list outside courses. The Japanese app brings its own pages
-  for both, so this one has neither, and its daily plan has no shadowing step.
+  for both, so this one has neither.
 - Telegram, data packs, audio and assistant access.
 
 ## Flags

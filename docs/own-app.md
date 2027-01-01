@@ -13,6 +13,7 @@ What your app gets:
 - The FSRS schedule, kept in a SQLite file.
 - Two drills that work for any language, over the words and the sentences of a
   course file, and drills you write as a list.
+- Shadowing: three sentences of the course a day to hear, repeat and record.
 
 Before you start:
 

@@ -257,8 +257,8 @@ func TestEnglishAppOffersNoJapaneseReading(t *testing.T) {
 	if home.WordListAvailable {
 		t.Error("home offers the word list in the English app")
 	}
-	if home.Day != nil && (home.Day.Article != "" || home.Day.ShadowHref != "") {
-		t.Errorf("daily plan shadowing = %q from %q, want none", home.Day.Article, home.Day.ShadowHref)
+	if home.Day == nil || home.Day.ShadowHref != "/ui/shadow" {
+		t.Errorf("day = %+v, want shadowing away from the Japanese reader", home.Day)
 	}
 
 	japanese, _ := newTestHandlerWithStore(t)
