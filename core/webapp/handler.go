@@ -53,6 +53,7 @@ type Handler struct {
 	preferences          learner.PreferencesStore
 	ai                   *ai.Service
 	digester             *practice.Digester
+	courseDigest         *practice.DigestOptions
 	liveSessions         live.SessionStore
 	liveReviews          live.ReviewStore
 	missions             MissionHistory
@@ -250,7 +251,7 @@ func newHandler(p Params) (*Handler, error) {
 	}
 	h.choiceLabels, h.kana = parts.Labels, parts.Kana
 	h.textbook, h.contents = parts.Textbook.WithDefaults(), parts.Contents
-	h.speech, h.wordKind = parts.Speech.WithDefaults(), parts.Digest.WordKind
+	h.speech = parts.Speech.WithDefaults()
 	h.keyText, h.mistakePattern = parts.KeyText, parts.Mistake
 	if h.keyText == nil {
 		h.keyText = func(key string) string { return key }
@@ -264,13 +265,19 @@ func newHandler(p Params) (*Handler, error) {
 			h.sentenceKinds = append(h.sentenceKinds, d.Kind)
 		}
 	}
-	h.digester = practice.NewDigester(p.Scheduler, digestOptions(parts.Digest))
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	h.drills, h.drillKinds, h.drillViews, h.words = offer.drills, offer.kinds, offer.views, offer.words
+	digest := digestOptions(parts.Digest)
+	if digest.WordKind == "" && h.words.Kind == drill.KindLessonWord {
+		digest.WordKind, digest.WordDirections = drill.KindLessonWord, []string{drill.LessonWordRecall, drill.LessonWordListening}
+		digest.Describe = func(kind study.ItemKind, key string) (string, bool) { return key, kind == drill.KindSentence }
+		h.courseDigest = &digest
+	}
+	h.digester, h.wordKind = practice.NewDigester(p.Scheduler, digest), digest.WordKind
 	if p.Corrections != nil {
 		h.cardSuggestions = p.CardSuggestions
 	}

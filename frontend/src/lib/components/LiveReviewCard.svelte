@@ -100,7 +100,7 @@
               {/if}
               <span class="live-review-word">
                 <strong lang={app.targetLang}>{item.Text}</strong>
-                <span class="hint">{item.Meaning} · {item.ToMeaning ? app.t('liveReview.toMeaning') : app.t('liveReview.toJapanese')}</span>
+                <span class="hint">{item.Meaning} · {item.ToMeaning ? app.t('liveReview.toMeaning') : app.t('liveReview.toWord')}</span>
               </span>
               <span class="live-review-outcome" class:good={item.Writes && item.Correct} class:bad={item.Writes && !item.Correct}>{app.t(`liveReview.outcome.${item.Outcome}` as MessageKey)}</span>
             </label>

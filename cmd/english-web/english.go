@@ -14,6 +14,7 @@ var englishForMandarin = language.Language{
 	LearnerLanguages: []string{"zh-TW"},
 	Reading:          language.ReadingIPA,
 	SpeechVoice:      "en-US",
+	Greeting:         "Hi! I'd like to practice my English.",
 	CourseSample: language.CourseSample{
 		I: language.SampleWord{Text: "I", Reading: "aɪ"}, Student: language.SampleWord{Text: "student", Reading: "ˈstuːdənt"},
 		Book: language.SampleWord{Text: "book", Reading: "bʊk"}, Water: language.SampleWord{Text: "water", Reading: "ˈwɔːtɚ"},

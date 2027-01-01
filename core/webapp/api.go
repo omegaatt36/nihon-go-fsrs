@@ -175,9 +175,10 @@ type studyLanguageView struct {
 	LearnerLanguages []string
 	Reading          language.ReadingAid
 	SpeechVoice      string
+	Greeting         string
 	CourseSample     language.CourseSample
 }
 
 func newStudyLanguageView(l language.Language) studyLanguageView {
-	return studyLanguageView{Target: l.Target, LearnerLanguages: l.LearnerLanguages, Reading: l.Reading, SpeechVoice: l.SpeechVoice, CourseSample: l.CourseSample}
+	return studyLanguageView{Target: l.Target, LearnerLanguages: l.LearnerLanguages, Reading: l.Reading, SpeechVoice: l.SpeechVoice, Greeting: l.Greeting, CourseSample: l.CourseSample}
 }

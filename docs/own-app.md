@@ -67,6 +67,7 @@ var spanish = language.Language{
   `ReadingFurigana` for Japanese.
 - `CourseSample` fills in the example on the page where a learner imports a
   course.
+- `Greeting`, if you set it, is a line the voice chat page suggests to start with.
 - `Tutor` holds the instructions for the AI features, for each learner language.
   They are required, even while your app has no AI: the server does not start when
   one is missing, and says which. A sentence each is enough to begin with.

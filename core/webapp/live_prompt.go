@@ -50,7 +50,7 @@ func liveCoachInstruction(coach string, d practice.Digest, locale string, title 
 		b.WriteString("今天還沒練習任何項目，就從日常話題開始。\n")
 		return b.String()
 	}
-	b.WriteString("今天練習的項目（格式：[類型] 寫法（標準讀音） = 英文意思；還在學習中、今天答錯多的排前面；答對／答錯是今天的次數）：\n")
+	b.WriteString("今天練習的項目（格式：[類型] 寫法（標準讀音） = 意思；還在學習中、今天答錯多的排前面；答對／答錯是今天的次數）：\n")
 	for _, it := range d.Items {
 		fmt.Fprintf(&b, "- [%s] %s", title(it.Kind), it.Text)
 		if it.Meaning != "" {

@@ -123,10 +123,12 @@ and a short conversation. At five new words a day it lasts about 80 days.
   its words in the lesson word drill, and every page counts words learned
   there: a lesson's progress, its end-of-lesson check, the textbook map, round
   summaries, weekly figures and milestones.
-- Two AI features with `--gemini-api-key`: an explanation of a wrong sentence
-  answer and role-play with an English-speaking partner, hints and
-  corrections in Mandarin. A scene that keeps to a course gives the partner
-  its lesson's words. Both features are open to the one-tap local account, the
+- Three AI features with `--gemini-api-key`: an explanation of a wrong sentence
+  answer, role-play with an English-speaking partner, hints and
+  corrections in Mandarin, and a [voice chat](ai.md#voice-chat) with a coach who asks
+  about today's course words and sentences. After a voice chat, the words answered
+  out loud can count as answers of the lesson word drill. A scene that keeps to a course
+  gives the partner its lesson's words. They are open to the one-tap local account, the
   dev account in dev mode, and signed-in accounts on `ALLOWED_USER_IDS`. The model's answers use the same fields as the
   Japanese app's, none of them named after a language.
 - Sign-in with one-time codes and Google, signed-in devices, the admin page and daily
@@ -140,9 +142,9 @@ and a short conversation. At five new words a day it lasts about 80 days.
 ## What it does not have yet
 
 - The other AI features. Memory aids work on Japanese word cards, the reading
-  tutor on the Japanese passages, pronunciation scoring on Japanese speech,
-  and Live grades Japanese words, so these stay off. Role-play has the everyday
-  scenes of the Japanese app and none at work.
+  tutor on the Japanese passages and pronunciation scoring on Japanese speech,
+  so these stay off. Role-play and voice chat have the everyday scenes of the Japanese
+  app and none at work, and a voice chat's scene suggests no words or pattern.
 - English reading and a word list outside courses. The Japanese app brings its own pages
   for both, so this one has neither.
 - Telegram, data packs, audio and assistant access.
@@ -168,8 +170,10 @@ and a short conversation. At five new words a day it lasts about 80 days.
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
 | `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the Work English course. Use a loopback IP address or `localhost`. |
 | `--gemini-api-key` | `GEMINI_API_KEY` | | Gemini API key. Empty turns the AI features off. |
-| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations and role-play. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations, role-play and the review of a voice chat. |
+| `--gemini-live-model` | `GEMINI_LIVE_MODEL` | `gemini-4-live` | Model for voice chat. |
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | Role-play partner replies per learner per day. |
+| `--gemini-daily-live` | `GEMINI_DAILY_LIVE` | `6` | Voice chats per learner per day, up to 15 minutes each. The admin is exempt; `0` turns them off for everyone. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |
 | `--courses-user-id` | `NIHONGO_COURSES_USER_ID` | `0` | A positive ID overrides the default owner. Otherwise, the local account comes before the dev account, including dev account 0, and the dev account before the admin. |

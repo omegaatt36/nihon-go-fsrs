@@ -304,6 +304,12 @@ about page. A drill with something to practise in each lesson says so in
 lesson check: grammar and word order do this for Japanese. The English app
 brings only credits, and its binary carries no Japanese dictionary.
 
+A language that names no words of its own for the study log gets those of the
+learner's courses, read from the store for each request. Live then asks about the
+lesson words and sentences practised today. A spoken answer counts for the
+lesson word drill when the learner said the word itself. Its missions are the
+shared scenes, without words to aim for.
+
 `drill.PickShadow` chooses the day's shadowing sentences for every language: due
 ones first, then new ones, all from one passage. A language that brings no
 `Shadowing` of its own gets the page `/ui/shadow`, over the example sentences of
@@ -344,8 +350,8 @@ the language writes and reads it, so the methods that count words take a
 
 `language.Language` describes what a deployment teaches: the target
 language and its English name, the learner languages, the reading aid
-(furigana or IPA), the speech voice and the words of the sample course on the
-courses page. Each app passes one in `webapp.Params.Language`, and the web app
+(furigana or IPA), the speech voice, a line to open a voice chat with, and the
+words of the sample course on the courses page. Each app passes one in `webapp.Params.Language`, and the web app
 does not start without it. The Japanese app passes `domain.Japanese`. The bootstrap response carries it
 to the web app, which uses the voice for browser speech and for transcribing
 Live speech. A message in `frontend/src/lib/locales` that names the language

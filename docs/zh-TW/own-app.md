@@ -51,6 +51,7 @@ var spanish = language.Language{
 - `Target`、`LearnerLanguages` 和 `SpeechVoice` 都是語言標籤，例如 `es` 或 `es-ES`。沒有錄音的單字，會用瀏覽器裡 `SpeechVoice` 的語音念出來，前提是裝置上有這個語音。
 - `Reading` 是發音的標示方式：`ReadingIPA`，日文則用 `ReadingFurigana`。
 - `CourseSample` 會填進匯入課本頁面的範例。
+- `Greeting` 可以不填。填了的話，語音對話的頁面會建議用這句話開場。
 - `Tutor` 是給 AI 功能的指示，每種學習者的語言各一份。就算 app 沒有 AI 也要寫：少了任何一項，伺服器就不會啟動，並會說明缺了哪一項。一開始每項寫一句就夠了。
 
 ## 用清單寫一種練習

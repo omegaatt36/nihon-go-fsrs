@@ -4,6 +4,7 @@
   import { onBackground } from '../telegram';
   import { app } from '../controller.svelte';
   import type { MessageKey } from '../i18n';
+  import Icon from '../components/Icon.svelte';
   import LiveReviewCard from '../components/LiveReviewCard.svelte';
   import { type LiveTurn, type LiveUI, type Role, type StatusKey, muteLive, stopLive, toggleLive } from '../live';
 
@@ -92,11 +93,11 @@
   </label>
   {#if mission}
     <p>{sceneText(mission, 'goal')}</p>
-    {#if plan}
+    {#if plan && (plan.Targets.length || plan.Pattern)}
       <details>
-        <summary>{app.t('live.targets')} · {plan.Targets.length} · <span lang="ja">{plan.Pattern}</span></summary>
+        <summary>{app.t('live.targets')} · {plan.Targets.length}{#if plan.Pattern} · <span lang={app.targetLang}>{plan.Pattern}</span>{/if}</summary>
         {#each plan.Targets as target}
-          <p><strong lang="ja">{target.Text}</strong>
+          <p><strong lang={app.targetLang}>{target.Text}</strong>
             {#if target.Weak}<span class="chip">{app.t('live.weak')}</span>{/if}
             {#if target.Due}<span class="chip">{app.t('live.due')}</span>{/if}
             {#if target.Wrong}<small>{app.t('live.misses', { n: target.Wrong })}</small>{/if}
@@ -108,7 +109,7 @@
   {/if}
   {#if !running}<p class="hint privacy">{app.t('live.startersPrivacy')}</p>{/if}
   <div class="voice-state">
-    <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{muted ? 'Ⅱ' : 'あ'}</span>
+    <span class="voice-icon" class:active={connected && !muted} aria-hidden="true">{#if muted}Ⅱ{:else if app.targetLang === 'ja'}あ{:else}<Icon name="mic" />{/if}</span>
     <p class="voice-status" role="status">{muted ? app.t('live.msgMuted') : status ? statusMessage(status) : app.t('live.msgReady')}</p>
   </div>
   {#if running && expires}<p class="hint">{remainingParts[0]}<strong>{clock(remaining)}</strong>{remainingParts[1]}</p>{/if}
@@ -133,7 +134,7 @@
 {#if !mission && !running && !lines.length}
   <section class="card starters">
     <h3>{app.t('live.startersTitle')}</h3>
-    <p lang="ja">「こんにちは。日本語を練習したいです。」</p>
+    {#if app.greeting}<p lang={app.targetLang}>「{app.greeting}」</p>{/if}
     <p>{app.t('live.startersHint')}</p>
   </section>
 {/if}

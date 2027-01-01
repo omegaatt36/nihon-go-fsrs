@@ -89,7 +89,7 @@ func (h *Handler) handleLiveToken(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var due map[study.ItemKind]int
 		if due, err = h.dueCounts(r.Context(), userID, localNow); err == nil {
-			digest, err = h.digester.Today(r.Context(), userID, localNow, due)
+			digest, err = h.digesterFor(r.Context(), userID).Today(r.Context(), userID, localNow, due)
 		}
 	}
 	if err != nil {
@@ -207,6 +207,27 @@ func digestOptions(o practice.DigestOptions) practice.DigestOptions {
 	return o
 }
 
+func (h *Handler) digesterFor(ctx context.Context, userID int64) *practice.Digester {
+	if h.courseDigest == nil {
+		return h.digester
+	}
+	courses, err := h.loadCourses(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load the course words for the study log", "error", err)
+		return h.digester
+	}
+	o := *h.courseDigest
+	for _, c := range courses {
+		if len(c.Lessons) == 0 {
+			continue
+		}
+		for _, w := range c.Words(c.Lessons[len(c.Lessons)-1].Number, false) {
+			o.Words = append(o.Words, practice.Word{Key: w.ItemKey(), Text: w.Text, Spelling: w.Text, Meaning: w.Meaning})
+		}
+	}
+	return practice.NewDigester(h.scheduler, o)
+}
+
 func (h *Handler) liveMissions(ctx context.Context, userID int64, now time.Time) []practice.Mission {
-	return h.digester.MissionsFor(ctx, userID, now, h.reachedWords(ctx, userID))
+	return h.digesterFor(ctx, userID).MissionsFor(ctx, userID, now, h.reachedWords(ctx, userID))
 }
