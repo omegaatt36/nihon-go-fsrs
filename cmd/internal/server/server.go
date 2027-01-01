@@ -3,11 +3,8 @@ package server
 import (
 	"context"
 	"fmt"
-	"strings"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/accesstoken"
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
-	"github.com/omegaatt36/nihon-go-fsrs/core/oauth"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
@@ -47,7 +44,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		_ = store.Close()
 		return nil, fmt.Errorf("set up AI features: %w", err)
 	}
-	tokens, grants, err := c.agentAccess(store)
+	tokens, grants, err := c.AgentAccess(store)
 	if err != nil {
 		_ = store.Close()
 		return nil, err
@@ -84,7 +81,7 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 		AccessTokens:         tokens,
 		OAuth:                grants,
 		PublicURL:            c.PublicURL,
-		OAuthClientHosts:     strings.Split(c.OAuthClientHosts, ","),
+		OAuthClientHosts:     c.OAuthHosts(),
 	}}, nil
 }
 
@@ -109,26 +106,4 @@ func (c *Config) aiLimits() map[ai.Feature]int {
 		ai.RolePlay:  c.dailyRolePlay,
 		ai.Story:     c.dailyStory,
 	}
-}
-
-func (c *Config) agentAccess(store *sqlite.Store) (*accesstoken.Service, *oauth.Service, error) {
-	if !c.MCPEnabled {
-		return nil, nil, nil
-	}
-	tokens, err := accesstoken.New(store)
-	if err != nil {
-		return nil, nil, fmt.Errorf("set up access tokens: %w", err)
-	}
-	if c.PublicURL == "" {
-		return tokens, nil, nil
-	}
-	resource, err := webapp.MCPResource(c.PublicURL)
-	if err != nil {
-		return nil, nil, fmt.Errorf("check PUBLIC_URL: %w", err)
-	}
-	grants, err := oauth.New(store, tokens, resource, webapp.AgentScopes)
-	if err != nil {
-		return nil, nil, fmt.Errorf("set up oauth: %w", err)
-	}
-	return tokens, grants, nil
 }
