@@ -1,4 +1,4 @@
-package domain
+package language
 
 import "strings"
 
@@ -7,6 +7,8 @@ const (
 	LocaleZhTW = "zh-TW"
 )
 
+// ResolveLocale finds the interface language for a language tag such as "zh-Hant". It reports
+// false for a tag of any other language.
 func ResolveLocale(tag string) (string, bool) {
 	lower := strings.ToLower(strings.TrimSpace(tag))
 	switch {

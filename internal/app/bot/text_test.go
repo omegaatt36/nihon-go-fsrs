@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 )
 
 func TestTextFor(t *testing.T) {
@@ -14,12 +14,12 @@ func TestTextFor(t *testing.T) {
 		fallback string
 		want     string
 	}{
-		{"telegram zh-hant", "zh-hant", "", domain.LocaleZhTW},
-		{"telegram plain zh", "zh", "", domain.LocaleZhTW},
-		{"telegram en-US", "en-US", "zh-TW", domain.LocaleEN},
-		{"unsupported uses fallback", "ja", "zh-TW", domain.LocaleZhTW},
-		{"unsupported without fallback is English", "ja", "", domain.LocaleEN},
-		{"stored preference", "zh-TW", "en", domain.LocaleZhTW},
+		{"telegram zh-hant", "zh-hant", "", language.LocaleZhTW},
+		{"telegram plain zh", "zh", "", language.LocaleZhTW},
+		{"telegram en-US", "en-US", "zh-TW", language.LocaleEN},
+		{"unsupported uses fallback", "ja", "zh-TW", language.LocaleZhTW},
+		{"unsupported without fallback is English", "ja", "", language.LocaleEN},
+		{"stored preference", "zh-TW", "en", language.LocaleZhTW},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

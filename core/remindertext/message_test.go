@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestReminderMessage(t *testing.T) {
-	en := texts[domain.LocaleEN]
+	en := texts[language.LocaleEN]
 	wednesday := time.Date(2026, 8, 26, 9, 0, 0, 0, time.UTC)
 	sunday := time.Date(2026, 8, 30, 9, 0, 0, 0, time.UTC)
 	line := fmt.Sprintf(en.Reminder[wednesday.YearDay()%len(en.Reminder)], 3)
@@ -43,7 +44,7 @@ func TestReminderMessage(t *testing.T) {
 }
 
 func TestReminderMessageChangesByDay(t *testing.T) {
-	en := texts[domain.LocaleEN]
+	en := texts[language.LocaleEN]
 	day := time.Date(2026, 8, 26, 0, 0, 0, 0, time.UTC)
 	seen := map[string]bool{}
 	for i := range len(en.Reminder) {
@@ -56,24 +57,24 @@ func TestReminderMessageChangesByDay(t *testing.T) {
 
 func TestReminderCountsOnlyTheDrillsHomeReviews(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	en := texts[domain.LocaleEN]
+	en := texts[language.LocaleEN]
 	tests := []struct {
 		name   string
 		prefs  prefsStub
 		counts map[study.ItemKind]int
 		want   string
 	}{
-		{"drills left out", `{"reviewOff":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, study.WeekStreak{}, now)},
-		{"nothing due but drills left out", `{"reviewOff":["kana","kanji"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemKanji: 1}, ""},
-		{"shadowing counts with drills left out", `{"reviewOff":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, study.WeekStreak{}, now)},
-		{"nothing left out wins over an older list", `{"reviewOff":[],"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemVocab: 5}, reminderMessage(en, 5, 0, study.WeekStreak{}, now)},
-		{"chosen drills only", `{"reviewKinds":["kana"]}`, map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemVocab: 5}, reminderMessage(en, 2, 0, study.WeekStreak{}, now)},
-		{"nothing due in chosen drills", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3}, ""},
-		{"shadowing still counts", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{domain.ItemKana: 3, domain.ItemShadow: 2}, reminderMessage(en, 0, 2, study.WeekStreak{}, now)},
-		{"every original drill means every drill", `{"reviewKinds":["kana","vocab","verb","particle","cloze"]}`, map[study.ItemKind]int{domain.ItemKanji: 4}, reminderMessage(en, 4, 0, study.WeekStreak{}, now)},
-		{"shadowing is counted apart", "", map[study.ItemKind]int{domain.ItemKana: 2, domain.ItemShadow: 5}, reminderMessage(en, 2, 5, study.WeekStreak{}, now)},
-		{"nothing due", "", map[study.ItemKind]int{domain.ItemKana: 0}, ""},
-		{"none saved means every drill", `{"locale":"en"}`, map[study.ItemKind]int{domain.ItemKanji: 1}, reminderMessage(en, 1, 0, study.WeekStreak{}, now)},
+		{"drills left out", `{"reviewOff":["vocab"]}`, map[study.ItemKind]int{"kana": 2, "vocab": 5}, reminderMessage(en, 2, 0, study.WeekStreak{}, now)},
+		{"nothing due but drills left out", `{"reviewOff":["kana","kanji"]}`, map[study.ItemKind]int{"kana": 3, "kanji": 1}, ""},
+		{"shadowing counts with drills left out", `{"reviewOff":["kana"]}`, map[study.ItemKind]int{"kana": 3, drill.KindShadow: 2}, reminderMessage(en, 0, 2, study.WeekStreak{}, now)},
+		{"nothing left out wins over an older list", `{"reviewOff":[],"reviewKinds":["kana"]}`, map[study.ItemKind]int{"vocab": 5}, reminderMessage(en, 5, 0, study.WeekStreak{}, now)},
+		{"chosen drills only", `{"reviewKinds":["kana"]}`, map[study.ItemKind]int{"kana": 2, "vocab": 5}, reminderMessage(en, 2, 0, study.WeekStreak{}, now)},
+		{"nothing due in chosen drills", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{"kana": 3}, ""},
+		{"shadowing still counts", `{"reviewKinds":["vocab"]}`, map[study.ItemKind]int{"kana": 3, drill.KindShadow: 2}, reminderMessage(en, 0, 2, study.WeekStreak{}, now)},
+		{"every original drill means every drill", `{"reviewKinds":["kana","vocab","verb","particle","cloze"]}`, map[study.ItemKind]int{"kanji": 4}, reminderMessage(en, 4, 0, study.WeekStreak{}, now)},
+		{"shadowing is counted apart", "", map[study.ItemKind]int{"kana": 2, drill.KindShadow: 5}, reminderMessage(en, 2, 5, study.WeekStreak{}, now)},
+		{"nothing due", "", map[study.ItemKind]int{"kana": 0}, ""},
+		{"none saved means every drill", `{"locale":"en"}`, map[study.ItemKind]int{"kanji": 1}, reminderMessage(en, 1, 0, study.WeekStreak{}, now)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,7 +97,7 @@ func (s streakStub) WeekStreak(context.Context, int64, time.Time) (study.WeekStr
 
 func TestReminderAddsTheWeek(t *testing.T) {
 	now := time.Date(2026, 8, 27, 9, 0, 0, 0, time.UTC)
-	en := texts[domain.LocaleEN]
+	en := texts[language.LocaleEN]
 	tests := []struct {
 		name   string
 		streak streakStub
@@ -107,7 +108,7 @@ func TestReminderAddsTheWeek(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			message, _ := Writer{Streak: tt.streak}.WriteReminder(t.Context(), 1, map[study.ItemKind]int{domain.ItemKana: 2}, now)
+			message, _ := Writer{Streak: tt.streak}.WriteReminder(t.Context(), 1, map[study.ItemKind]int{"kana": 2}, now)
 			got := message.Text
 			if !strings.HasPrefix(got, fmt.Sprintf(en.Reminder[now.YearDay()%len(en.Reminder)], 2)) {
 				t.Fatalf("reminder = %q, want the due line first", got)

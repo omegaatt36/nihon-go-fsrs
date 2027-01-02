@@ -1,3 +1,4 @@
+// Package remindertext writes the daily reminder in the learner's interface language.
 package remindertext
 
 import (
@@ -10,10 +11,10 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type messages struct {
@@ -27,7 +28,7 @@ type messages struct {
 }
 
 var texts = map[string]messages{
-	domain.LocaleEN: {
+	language.LocaleEN: {
 		OpenButton: "Start practice 🎌",
 		Reminder: [4]string{
 			"🍵 %d cards are waiting for you, about one cup of tea's worth.",
@@ -44,7 +45,7 @@ var texts = map[string]messages{
 		WeekReached: "%d days this week, so the week's goal is already reached 🎉",
 		WeekRun:     "%d days this week, and %d weeks in a row on goal 🔥",
 	},
-	domain.LocaleZhTW: {
+	language.LocaleZhTW: {
 		OpenButton: "開始練習 🎌",
 		Reminder: [4]string{
 			"🍵 有 %d 張卡片在等你，大概一杯茶的時間就能清完。",
@@ -63,10 +64,13 @@ var texts = map[string]messages{
 	},
 }
 
+// WeekStreaker counts the days a learner practised this week.
 type WeekStreaker interface {
 	WeekStreak(ctx context.Context, userID int64, now time.Time) (study.WeekStreak, error)
 }
 
+// Writer counts what is due as Home does, without the drills the learner left out of review.
+// DefaultLocale is for learners who chose no interface language. Streak and Preferences may be nil.
 type Writer struct {
 	Streak        WeekStreaker
 	Preferences   learner.PreferencesStore
@@ -78,13 +82,13 @@ func (w Writer) WriteReminder(ctx context.Context, userID int64, due map[study.I
 	counts := maps.Clone(due)
 	total := 0
 	for kind, n := range due {
-		if kind != domain.ItemShadow && !prefs.reviews(kind) {
+		if kind != drill.KindShadow && !prefs.reviews(kind) {
 			delete(counts, kind)
 			continue
 		}
 		total += n
 	}
-	drills, shadow := drill.Due(counts), counts[domain.ItemShadow]
+	drills, shadow := drill.Due(counts), counts[drill.KindShadow]
 	if drills == 0 && shadow == 0 {
 		return reminder.Message{}, false
 	}
@@ -127,13 +131,13 @@ func reminderMessage(text messages, drills, shadow int, week study.WeekStreak, n
 }
 
 func textFor(tag, fallback string) messages {
-	if locale, ok := domain.ResolveLocale(tag); ok {
+	if locale, ok := language.ResolveLocale(tag); ok {
 		return texts[locale]
 	}
-	if locale, ok := domain.ResolveLocale(fallback); ok {
+	if locale, ok := language.ResolveLocale(fallback); ok {
 		return texts[locale]
 	}
-	return texts[domain.LocaleEN]
+	return texts[language.LocaleEN]
 }
 
 type storedPrefs struct {
@@ -146,7 +150,7 @@ func (p storedPrefs) reviews(kind study.ItemKind) bool {
 	return !p.ReviewOff[kind] && (p.ReviewOnly == nil || p.ReviewOnly[kind])
 }
 
-var originalReviewKinds = []study.ItemKind{domain.ItemKana, domain.ItemVocab, domain.ItemVerb, domain.ItemParticle, domain.ItemCloze}
+var originalReviewKinds = []study.ItemKind{"kana", "vocab", "verb", "particle", "cloze"}
 
 // why: which drills are left out must match storedReviewOff in frontend/src/lib/settings.ts, or reminder counts differ from Home's
 func readPrefs(ctx context.Context, store learner.PreferencesStore, userID int64) storedPrefs {
