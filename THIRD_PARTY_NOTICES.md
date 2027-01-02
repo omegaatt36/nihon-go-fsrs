@@ -11,7 +11,8 @@ this project without a textbook or website as reference
 (`internal/domain/starter_grammar.go`; their example sentences come only from a
 generated data pack), an English course for work written for this project
 (`cmd/english-web/courses/work-english.json`; only its IPA comes from the
-dictionary below), and open-source software dependencies.
+dictionary below), an English-Chinese dictionary made from open data
+(`cmd/english-web/dictionary`, from the three sources below), and open-source software dependencies.
 No third-party decks, copyrighted textbooks, or pre-generated audio clips are
 redistributed in this repository.
 
@@ -22,7 +23,8 @@ redistributed in this repository.
   Dictionary License), redistributed as part of Go dependencies to tokenize
   reading passages and particle drills on the server.
 - **CMU Pronouncing Dictionary (`https://github.com/cmusphinx/cmudict`)**
-  The IPA in `cmd/english-web/courses/work-english.json` is converted from it.
+  The IPA in `cmd/english-web/courses/work-english.json` and
+  `cmd/english-web/dictionary/words.tsv` is converted from it.
   BSD-2-Clause License:
 
   > Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
@@ -51,6 +53,79 @@ redistributed in this repository.
   > THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
   > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
   > OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+- **Chinese Open Wordnet 1.1 (`https://github.com/bond-lab/cow`) and Princeton WordNet 3.0 (`https://wordnet.princeton.edu/`)**
+  The Chinese meanings in `cmd/english-web/dictionary/words.tsv` come from the
+  first, matched to English words through the second, converted to Traditional
+  Chinese with Taiwan wording and shortened. The irregular forms in
+  `irregular.tsv` next to it come from the second. Both allow use, changes and
+  copies with their notice:
+
+  > Copyright: 2013, 2014 Francis Bond, Shan Wang
+  >            2015-2022 Francis Bond, Luís Morgado da Costa
+  >            2023-2026 Francis Bond
+  >
+  > Chinese Open WordNet
+  >
+  > This software and database is being provided to you, the LICENSEE
+  > under the following license.  By obtaining, using and/or copying this
+  > software and database, you agree that you have read, understood, and
+  > will comply with these terms and conditions:
+  >
+  >   Permission to use, copy, modify and distribute this software and
+  >   database and its documentation for any purpose and without fee or
+  >   royalty is hereby granted, provided that you agree to comply with
+  >   the following copyright notice and statements, including the
+  >   disclaimer, and that the same appear on ALL copies of the software,
+  >   database and documentation, including modifications that you make
+  >   for internal use or for distribution.
+  >
+  > Chinese Open Wordnet Copyright 2013,2014 by Francis Bond and Shan
+  > Wang; 2015-2022 by Francis Bond and Luís Morgado da Costa; 2023-2026
+  > by Francis Bond.  All rights reserved.
+  >
+  > THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND WE MAKE NO
+  > REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED.  BY WAY OF EXAMPLE,
+  > BUT NOT LIMITATION, WE MAKE NO REPRESENTATIONS OR WARRANTIES OF
+  > MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+  > OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE
+  > ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+  >
+  > Title to copyright in this software, database and any associated
+  > documentation shall at all times remain with the copyright holders and
+  > LICENSEE agrees to preserve same.
+
+  > WordNet Release 3.0
+  >
+  > This software and database is being provided to you, the LICENSEE, by
+  > Princeton University under the following license.  By obtaining, using
+  > and/or copying this software and database, you agree that you have
+  > read, understood, and will comply with these terms and conditions.:
+  >
+  > Permission to use, copy, modify and distribute this software and
+  > database and its documentation for any purpose and without fee or
+  > royalty is hereby granted, provided that you agree to comply with
+  > the following copyright notice and statements, including the disclaimer,
+  > and that the same appear on ALL copies of the software, database and
+  > documentation, including modifications that you make for internal
+  > use or for distribution.
+  >
+  > WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+  >
+  > THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+  > UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+  > IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+  > UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+  > ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+  > OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+  > INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+  > OTHER RIGHTS.
+  >
+  > The name of Princeton University or Princeton may not be used in
+  > advertising or publicity pertaining to distribution of the software
+  > and/or database.  Title to copyright in this software, database and
+  > any associated documentation shall at all times remain with
+  > Princeton University and LICENSEE agrees to preserve same.
 
 - **Global Voices 日本語 (`https://jp.globalvoices.org/`)**
   Live RSS feed fetched at runtime in the reading tab. Articles remain the
