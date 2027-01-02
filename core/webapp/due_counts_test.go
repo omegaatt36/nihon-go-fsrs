@@ -44,7 +44,7 @@ func wantDueFigures(t *testing.T, h *Handler, mcpServer http.Handler, secret, wh
 
 func TestDueFiguresMatchTheReviewQueue(t *testing.T) {
 	h, mcpServer, secret := newMCPTestHandler(t, nil)
-	store := h.courses.(*sqlite.Store)
+	store := h.ownWords.Store.(*sqlite.Store)
 	now := time.Now()
 	overdue := now.Add(-time.Hour)
 	kana, verb := findKana(t, domain.KindYoon), findVerb(t, domain.LevelN4)

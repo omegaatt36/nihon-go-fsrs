@@ -211,19 +211,14 @@ func (h *Handler) digesterFor(ctx context.Context, userID int64) *practice.Diges
 	if h.courseDigest == nil {
 		return h.digester
 	}
-	courses, err := h.loadCourses(ctx, userID)
+	words, err := h.loadLearnerWords(ctx, userID)
 	if err != nil {
 		slog.WarnContext(ctx, "failed to load the course words for the study log", "error", err)
 		return h.digester
 	}
 	o := *h.courseDigest
-	for _, c := range courses {
-		if len(c.Lessons) == 0 {
-			continue
-		}
-		for _, w := range c.Words(c.Lessons[len(c.Lessons)-1].Number, false) {
-			o.Words = append(o.Words, practice.Word{Key: w.ItemKey(), Text: w.Text, Spelling: w.Text, Meaning: w.Meaning})
-		}
+	for _, w := range words.all() {
+		o.Words = append(o.Words, practice.Word{Key: w.ItemKey(), Text: w.Text, Spelling: w.Text, Meaning: w.Meaning})
 	}
 	return practice.NewDigester(h.scheduler, o)
 }

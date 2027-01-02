@@ -59,6 +59,7 @@ type Handler struct {
 	liveReviews          live.ReviewStore
 	missions             MissionHistory
 	courses              course.Store
+	ownWords             course.OwnWords
 	corrections          learner.CorrectionStore
 	cardSuggestions      learner.CardSuggestionStore
 	lessonChecks         learner.LessonCheckStore
@@ -229,7 +230,6 @@ func newHandler(p Params) (*Handler, error) {
 		liveSessions:         p.LiveSessions,
 		missions:             p.MissionHistory,
 		liveReviews:          p.LiveReviews,
-		courses:              p.Courses,
 		corrections:          p.Corrections,
 		lessonChecks:         p.LessonChecks,
 		mistakes:             p.Mistakes,
@@ -246,6 +246,9 @@ func newHandler(p Params) (*Handler, error) {
 		guestLimit:           ratelimit.New(guestMintsPerWindow, guestMintWindow, guestLimiterKeys),
 		joinLimit:            ratelimit.New(joinsPerWindow, joinWindow, guestLimiterKeys),
 		proxies:              p.Proxies,
+	}
+	if p.Courses != nil {
+		h.courses, h.ownWords = course.Textbooks(p.Courses), course.OwnWords{Store: p.Courses}
 	}
 	var parts webpart.Parts
 	if p.LanguageParts != nil {

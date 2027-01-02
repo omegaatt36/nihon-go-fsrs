@@ -101,7 +101,7 @@ func TestAMissedUntestedItemStartsAsNew(t *testing.T) {
 		t.Fatal("nothing to review after the check")
 	}
 	answerDue(t, h, item, q, false)
-	card := onlyCard(t, h.courses.(*sqlite.Store), item)
+	card := onlyCard(t, h.ownWords.Store.(*sqlite.Store), item)
 	if gap := time.Until(card.DueAt); card.State != fsrs.Learning || gap > time.Hour {
 		t.Errorf("%v: state %v, back in %v; want the first learning step", item, card.State, gap)
 	}
@@ -131,7 +131,7 @@ func TestUntestedItemsJoinTheDueReview(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h, id := tt.app(t)
-			store := h.courses.(*sqlite.Store)
+			store := h.ownWords.Store.(*sqlite.Store)
 			h, mcpServer, secret := newMCPTestHandlerOver(t, h, store, nil)
 			wantDueFigures(t, h, mcpServer, secret, "before the check", 0)
 			for lesson := 1; lesson <= 2; lesson++ {
@@ -189,7 +189,7 @@ func TestUntestedItemsLeaveOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := h.courses.(*sqlite.Store)
+	store := h.ownWords.Store.(*sqlite.Store)
 	now := time.Now()
 	passCheck(t, h, id, 2, now.Add(-time.Hour))
 	waiting := func() []roundItem {
@@ -241,7 +241,7 @@ func TestUntestedItemsLeaveOut(t *testing.T) {
 
 func TestUntestedItemsNeedEnoughOptions(t *testing.T) {
 	h, _, _ := newEnglishLessons(t)
-	store := h.courses.(*sqlite.Store)
+	store := h.ownWords.Store.(*sqlite.Store)
 	id, err := store.SaveCourse(t.Context(), 0, course.Course{Title: "Short notes", CurrentLesson: 1, Lessons: []course.Lesson{{
 		Number:   1,
 		Entries:  []course.Entry{{Word: "ink", Meaning: "墨水"}, {Word: "pen", Meaning: "筆"}, {Word: "desk", Meaning: "書桌"}, {Word: "lamp", Meaning: "檯燈"}},
@@ -262,7 +262,7 @@ func TestUntestedItemsNeedEnoughOptions(t *testing.T) {
 
 func TestUntestedItemsCountTheDaysStarts(t *testing.T) {
 	h, _, imported := newEnglishLessons(t)
-	store := h.courses.(*sqlite.Store)
+	store := h.ownWords.Store.(*sqlite.Store)
 	zone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestUntestedItemsCountTheDaysStarts(t *testing.T) {
 
 func TestUntestedItemsWaitBehindDueCards(t *testing.T) {
 	h, _, imported := newEnglishLessons(t)
-	store := h.courses.(*sqlite.Store)
+	store := h.ownWords.Store.(*sqlite.Store)
 	passCheck(t, h, imported.ID, 1, time.Now().Add(-time.Hour))
 	seedDueProgress(t, store, domain.ItemLessonWord, domain.LessonWordRecall, "snow")
 	if item, _, _ := askDue(t, h, ""); item.key != "snow" {

@@ -15,7 +15,8 @@ const DailySentences = 2
 
 // CoursePolicy returns scheduling rules that suit any course: listening starts ten items a
 // day, and a card missed on five days of a month rests for two weeks. Shadowing is rated by
-// the learner and never rests. Each call returns a new value, so an app can add its own kinds.
+// the learner and never rests. Learners can mark lesson words. Each call returns a new value, so
+// an app can add its own kinds.
 func CoursePolicy() study.Policy {
 	return study.Policy{
 		RolloutDirections: map[study.ItemKind]map[string]bool{
@@ -24,6 +25,7 @@ func CoursePolicy() study.Policy {
 		},
 		RolloutDailyStarts: 10,
 		ExtraDailyStarts:   map[study.ItemKind]int{KindSentence: DailySentences, KindGrammar: DailyGrammar},
+		MarkedKinds:        map[study.ItemKind]bool{KindLessonWord: true},
 		SelfRatedKinds:     map[study.ItemKind]bool{KindShadow: true},
 		Rest: study.RestRule{
 			MissedDays: 5, Window: 30 * 24 * time.Hour, For: 14 * 24 * time.Hour,

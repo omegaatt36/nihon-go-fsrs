@@ -3,6 +3,7 @@ package webapp
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
@@ -16,6 +17,7 @@ type lessonStepView struct {
 	Goal     int
 	Optional bool         `json:",omitempty"`
 	CatchUp  *catchUpView `json:",omitempty"`
+	First    int          `json:",omitempty"`
 }
 
 type catchUpView struct {
@@ -90,6 +92,27 @@ func (d *learningDay) wordStep(kind study.ItemKind, keys []string, p progress.Wo
 	return lessonStepView{Kind: "words", Count: started, Goal: goal}, goal > 0
 }
 
+func (h *Handler) wordsFirst(ctx context.Context, userID int64, lesson []string, p progress.Words, day *learningDay) []string {
+	if h.words.Kind != drill.KindLessonWord {
+		return nil
+	}
+	words, err := h.loadLearnerWords(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to load the words to learn first", "error", err)
+		return nil
+	}
+	var keys []string
+	for _, w := range words.first(p.Marks) {
+		key := w.ItemKey()
+		_, ever := day.answeredWords[key]
+		_, today := day.newWords[key]
+		if (today || !ever) && !slices.Contains(lesson, key) && !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
 func (h *Handler) lessonPath(ctx context.Context, userID int64, c courseItems, lesson int, p progress.Words, day *learningDay, passed, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	offers := func(kind study.ItemKind, keys []string, minimum int) bool {
@@ -121,7 +144,16 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c courseItems, l
 	}
 
 	if keys := c.Keys(lesson, true, h.words.Key); offers(h.words.Kind, keys, lessonMinWords) {
-		if step, ok := day.wordStep(h.words.Kind, keys, p); ok && !passed {
+		first := h.wordsFirst(ctx, userID, keys, p, day)
+		if passed {
+			keys = nil
+		}
+		if step, ok := day.wordStep(h.words.Kind, append(keys, first...), p); ok {
+			for _, key := range first {
+				if _, today := day.newWords[key]; !today {
+					step.First++
+				}
+			}
 			steps = append(steps, step)
 		}
 	}
