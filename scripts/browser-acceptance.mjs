@@ -201,6 +201,7 @@ try {
         (window.shadowAttempts ??= []).push(Object.fromEntries(args[1].body));
         return new Response('{}', {status: window.shadowAttempts.length === 1 ? 503 : 409});
       }
+      if (sessionStorage.getItem('serverReading') && String(args[0]).includes('/api/reading')) return originalFetch(...args);
       if (String(args[0]).includes('/api/reading/ask')) {
         window.lastReadingQuestion = Object.fromEntries(args[1].body);
         if (window.readingRevision === 'second' && window.lastReadingQuestion.revision !== 'second') {
@@ -1323,6 +1324,25 @@ try {
   assert.ok((await evaluate('document.querySelector(".prompt.sentence p").textContent')).includes(pointed), 'the result should show the whole sentence');
   assert.ok(await evaluate('!!document.querySelector(".grammar-card .pattern")'), 'the result should explain the point');
   console.log('PASS filling a grammar point into a sentence of the English course');
+
+  await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
+  await evaluate('sessionStorage.setItem("serverReading", "1")');
+  await clickText('英文閱讀');
+  await waitText('還沒有文章');
+  assert.ok(await evaluate('!document.querySelector("input[type=file]") && !document.body.innerText.includes("ふりがな")'), 'English reading should offer nothing made for Japanese');
+  await evaluate(`(() => {
+    const field = document.querySelector('textarea[name=text]');
+    field.value = 'We postponed the launch. She carried out the plan.';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await clickText('存起來開始讀');
+  await until(() => evaluate('document.querySelectorAll(".sentence").length === 2'), 'the text should open, cut into sentences');
+  await evaluate('document.querySelectorAll(".sentence")[1].click()');
+  await clickText('查第 2 句的單字');
+  await until(() => evaluate('[...document.querySelectorAll(".lookup strong")].map((e) => e.textContent).join() === "carry out,plan"'), 'the words of the sentence should be looked up');
+  assert.ok(await evaluate('!!document.querySelector(".lookup .gloss") && document.documentElement.scrollWidth <= innerWidth'), 'words should carry a meaning and fit the screen');
+  await waitText('拆解句子結構');
+  console.log('PASS reading an own English text and looking up its words');
 
   await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
   await waitText('逐句跟讀');
