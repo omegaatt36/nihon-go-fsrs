@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +9,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -44,35 +43,26 @@ func TestIrregularPastDrillIsComplete(t *testing.T) {
 	}
 }
 
-func TestLocalListenFlags(t *testing.T) {
-	for _, tt := range []struct{ name, env, flag, want string }{
-		{"default", "", "", "127.0.0.1:7004"},
-		{"wildcard", ":7004", "", ""},
-		{"public flag", "127.0.0.1:7004", "0.0.0.0:7004", ""},
-		{"loopback flag", ":7004", "[::1]:7004", "[::1]:7004"},
-		{"localhost", "localhost:7004", "", "127.0.0.1:7004"},
+func TestLocalSignInStaysOnThisComputer(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+		want string
+		ids  string
+	}{
+		{"default address", nil, "127.0.0.1:7004", "1"},
+		{"open address", []string{"--ui-listen=:7004"}, "", ""},
+		{"with a dev account", []string{"--dev-mode", "--dev-user-id=9"}, "127.0.0.1:7004", "1,9"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("UI_LISTEN", tt.env)
-			if tt.env == "" {
-				if err := os.Unsetenv("UI_LISTEN"); err != nil {
-					t.Fatal(err)
-				}
+			t.Cleanup(func() { config, devMode, devUserID = hosting.Config{}, false, 0 })
+			cmd := &cli.Command{Flags: flags(), Action: func(context.Context, *cli.Command) error { return keepLocal() }}
+			err := cmd.Run(t.Context(), append([]string{"english-web", "--local-user-id=1"}, tt.args...))
+			if (err != nil) != (tt.want == "") {
+				t.Fatalf("keepLocal() = %v, want an address %q", err, tt.want)
 			}
-			t.Setenv("LOCAL_USER_ID", "1")
-			args := []string{"english-web"}
-			if tt.flag != "" {
-				args = append(args, "--ui-listen="+tt.flag)
-			}
-			cmd := &cli.Command{Flags: flags(), Action: func(context.Context, *cli.Command) error {
-				got, err := listenAddress(host.UIListen, host.LocalUserID)
-				if got != tt.want || (err != nil) != (tt.want == "") {
-					t.Fatalf("address=%q, err=%v, want %q", got, err, tt.want)
-				}
-				return nil
-			}}
-			if err := cmd.Run(t.Context(), args); err != nil {
-				t.Fatal(err)
+			if err == nil && (config.UIListen != tt.want || config.AllowedUserIDs != tt.ids) {
+				t.Errorf("listens on %q for accounts %q, want %q for %q", config.UIListen, config.AllowedUserIDs, tt.want, tt.ids)
 			}
 		})
 	}
@@ -97,7 +87,7 @@ func TestStartupCourseOwner(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer store.Close()
-			host.LocalUserID, devUserID, coursesUserID, devMode, coursesDir = tt.local, tt.dev, tt.explicit, tt.mode, t.TempDir()
+			config.LocalUserID, devUserID, coursesUserID, devMode, coursesDir = tt.local, tt.dev, tt.explicit, tt.mode, t.TempDir()
 			data := strings.Replace(string(workEnglish), "Work English", "Imported course", 1)
 			if err := os.WriteFile(filepath.Join(coursesDir, "lesson.json"), []byte(data), 0o600); err != nil {
 				t.Fatal(err)
@@ -121,39 +111,6 @@ func TestStartupCourseOwner(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestAIOpensToTheLocalAccount(t *testing.T) {
-	for _, tt := range []struct {
-		name       string
-		local, dev int64
-		mode       bool
-		want       string
-	}{
-		{"no local account", 0, 0, true, ""},
-		{"local account", 7, 0, false, "7"},
-		{"local and dev accounts", 7, 9, true, "7,9"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			host.LocalUserID, devUserID, devMode = tt.local, tt.dev, tt.mode
-			if got := ownAccounts(); got != tt.want {
-				t.Errorf("ownAccounts() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestEnglishAILimits(t *testing.T) {
-	dailyExplain, dailyRolePlay, dailyLive, dailyMnemonic = 5, 7, 2, 3
-	limits := englishAILimits()
-	want := map[ai.Feature]int{
-		ai.Explain: 5, ai.RolePlay: 7, ai.Live: 2,
-		ai.Reading: 0, ai.Pronounce: 0, ai.Mnemonic: 3,
-		ai.Story: 0,
-	}
-	if !maps.Equal(limits, want) {
-		t.Errorf("limits = %v, want %v", limits, want)
 	}
 }
 

@@ -1,17 +1,17 @@
 package server
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
 
 func TestImportCourses(t *testing.T) {
-	c := &Config{DBPath: filepath.Join(t.TempDir(), "progress.db"), CoursesDir: "testdata"}
-	store, err := c.OpenStore(t.Context())
+	c := &Config{CoursesDir: "testdata"}
+	store, err := sqlite.Open(t.Context(), ":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}

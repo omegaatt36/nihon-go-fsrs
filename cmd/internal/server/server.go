@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
@@ -16,16 +16,12 @@ import (
 )
 
 type Setup struct {
-	Store   *sqlite.Store
+	*hosting.Host
 	Catalog *domain.Catalog
 	Params  webapp.Params
 }
 
 func (c *Config) Setup(ctx context.Context) (*Setup, error) {
-	signIn, err := c.SignIn()
-	if err != nil {
-		return nil, err
-	}
 	loaded, err := datapack.LoadWithAudio(c.DataDir, c.AudioDir)
 	if err != nil {
 		return nil, fmt.Errorf("load data pack: %w", err)
@@ -33,56 +29,22 @@ func (c *Config) Setup(ctx context.Context) (*Setup, error) {
 	datapack.LogAudioAudit(datapack.AuditAudio(loaded.Catalog, c.AudioDir))
 	quizzes := jpquiz.BuildQuizzes(loaded.Catalog)
 
-	store, err := c.OpenStore(ctx)
+	host, err := c.Open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	assistant, err := ai.New(ai.Options{
-		APIKey: c.GeminiAPIKey, TextModel: c.GeminiTextModel, LiveModel: c.GeminiLiveModel, Usage: store, DailyLimits: c.aiLimits(),
-	})
-	if err != nil {
-		_ = store.Close()
-		return nil, fmt.Errorf("set up AI features: %w", err)
-	}
-	tokens, grants, err := c.AgentAccess(store)
-	if err != nil {
-		_ = store.Close()
-		return nil, err
-	}
-	return &Setup{Store: store, Catalog: loaded.Catalog, Params: webapp.Params{
-		Language:             domain.Japanese,
-		LanguageParts:        japanese.Parts(japaneseOptions(loaded, quizzes, store)),
-		Drills:               domain.JapaneseDrills,
-		Scheduler:            practice.NewScheduler(store, jpquiz.Policy()),
-		SessionRepo:          store,
-		Proxies:              signIn.Proxies,
-		BotToken:             c.BotToken,
-		Allowlist:            signIn.Allowlist,
-		External:             signIn.External,
-		Identities:           store,
-		LocalUserID:          c.LocalUserID,
-		AudioDir:             c.AudioDir,
-		AI:                   assistant,
-		LearnerPreferences:   store,
-		LiveSessions:         store,
-		MissionHistory:       store,
-		LiveReviews:          store,
-		Courses:              store,
-		Corrections:          store,
-		CardSuggestions:      store,
-		LessonChecks:         store,
-		Milestones:           store,
-		Mistakes:             store,
-		DataPackFiles:        loaded.Files,
-		DataPackAttribution:  loaded.Attribution,
-		AudioPackFiles:       loaded.AudioFiles,
-		AudioPackAttribution: loaded.AudioAttribution,
-		AudioPackClips:       loaded.AudioPackClips,
-		AccessTokens:         tokens,
-		OAuth:                grants,
-		PublicURL:            c.PublicURL,
-		OAuthClientHosts:     c.OAuthHosts(),
-	}}, nil
+	params := host.Params()
+	params.Language = domain.Japanese
+	params.LanguageParts = japanese.Parts(japaneseOptions(loaded, quizzes, host.Store))
+	params.Drills = domain.JapaneseDrills
+	params.Scheduler = practice.NewScheduler(host.Store, jpquiz.Policy())
+	params.BotToken = c.BotToken
+	params.AudioDir = c.AudioDir
+	params.Mistakes = host.Store
+	params.DataPackFiles, params.DataPackAttribution = loaded.Files, loaded.Attribution
+	params.AudioPackFiles, params.AudioPackAttribution = loaded.AudioFiles, loaded.AudioAttribution
+	params.AudioPackClips = loaded.AudioPackClips
+	return &Setup{Host: host, Catalog: loaded.Catalog, Params: params}, nil
 }
 
 func japaneseOptions(loaded *datapack.Loaded, quizzes jpquiz.Quizzes, store *sqlite.Store) japanese.Options {
@@ -93,17 +55,5 @@ func japaneseOptions(loaded *datapack.Loaded, quizzes jpquiz.Quizzes, store *sql
 		OwnTexts:       store,
 		OnyomiGuesses:  onyomi.NewGuesses(store),
 		ReadingSources: loaded.ReadingSources,
-	}
-}
-
-func (c *Config) aiLimits() map[ai.Feature]int {
-	return map[ai.Feature]int{
-		ai.Reading:   c.dailyReading,
-		ai.Pronounce: c.dailyPronounce,
-		ai.Live:      c.dailyLive,
-		ai.Explain:   c.dailyExplain,
-		ai.Mnemonic:  c.dailyMnemonic,
-		ai.RolePlay:  c.dailyRolePlay,
-		ai.Story:     c.dailyStory,
 	}
 }

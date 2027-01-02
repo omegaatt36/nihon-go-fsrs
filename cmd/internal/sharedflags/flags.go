@@ -1,39 +1,6 @@
 package sharedflags
 
-import (
-	"strings"
-
-	"github.com/urfave/cli/v3"
-
-	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
-)
-
-func DailyLimitFlag(feature ai.Feature, limit *int) cli.Flag {
-	var name, usage string
-	switch feature {
-	case ai.Reading:
-		name, usage = "gemini-daily-reading", "reading questions each learner may ask per local day (0 = off)"
-	case ai.Pronounce:
-		name, usage = "gemini-daily-pronounce", "pronunciation scorings each learner may request per local day (0 = off)"
-	case ai.Live:
-		name, usage = "gemini-daily-live", "voice chat sessions each learner may start per local day; the admin is exempt (0 = off for everyone)"
-	case ai.Explain:
-		name, usage = "gemini-daily-explain", "wrong-answer explanations each learner may request per local day (0 = off)"
-	case ai.Mnemonic:
-		name, usage = "gemini-daily-mnemonic", "weak-word memory aids each learner may request per local day (0 = off)"
-	case ai.RolePlay:
-		name, usage = "gemini-daily-role-play", "role-play partner replies each learner may get per local day (0 = off)"
-	case ai.Story:
-		name, usage = "gemini-daily-story", "drafts of short texts each learner may have written per local day, up to two a text (0 = off)"
-	}
-	return &cli.IntFlag{
-		Name:        name,
-		Sources:     cli.EnvVars(strings.ToUpper(strings.ReplaceAll(name, "-", "_"))),
-		Destination: limit,
-		Value:       ai.DefaultDailyLimit(feature),
-		Usage:       usage,
-	}
-}
+import "github.com/urfave/cli/v3"
 
 func DevFlags(enabled *bool, userID *int64) []cli.Flag {
 	return []cli.Flag{

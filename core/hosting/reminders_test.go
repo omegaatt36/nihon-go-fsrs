@@ -5,12 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/access"
-	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
-	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
-	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
 func TestReminders(t *testing.T) {
@@ -24,18 +19,18 @@ func TestReminders(t *testing.T) {
 		{"with an admin", true, 5},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			store, err := sqlite.Open(t.Context(), ":memory:")
+			c := Config{DBPath: ":memory:", AllowedUserIDs: "5", ReminderEnabled: tt.enabled}
+			if tt.admin != 0 {
+				c.AdminUserID = "5"
+			}
+			h, err := c.Open(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer store.Close()
-			accounts, err := access.New(access.Options{Allowlist: webapp.NewAllowlist("5"), Store: store, AdminID: tt.admin})
-			if err != nil {
-				t.Fatal(err)
-			}
-			params := webapp.Params{Scheduler: practice.NewScheduler(store, drill.CoursePolicy()), Access: accounts, AdminUserID: tt.admin}
-			c := Config{ReminderEnabled: tt.enabled}
-			deps, err := c.Reminders(t.Context(), store, &params, "zh-TW")
+			defer h.Close()
+			params := h.Params()
+			params.Language.LearnerLanguages = []string{"zh-TW"}
+			deps, err := h.reminders(t.Context(), &params)
 			if err != nil {
 				t.Fatal(err)
 			}
