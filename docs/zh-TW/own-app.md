@@ -6,7 +6,7 @@
 
 - 完整的頁面：首頁、每日計畫、課本、複習、錯題本、統計和設定，手機和電腦都能用。
 - FSRS 排程，進度存在一個 SQLite 檔案裡。
-- 兩種適用於任何語言的練習，題目來自課本檔案的單字和句子，另外還能用清單寫自己的練習。第三種是 `drill.KindOrder`，讓學習者把句子排回正確的順序，適用於詞和詞之間有空格的語言，其他語言要自己提供 `Textbook.Cut`。
+- 兩種適用於任何語言的練習，題目來自課本檔案的單字和句子，另外還能用清單寫自己的練習。還有兩種適用於詞和詞之間有空格的語言。`drill.KindOrder` 讓學習者把句子排回正確的順序，沒有空格的語言只要自己提供 `Textbook.Cut` 也能用。`drill.KindLessonCloze` 會從句子裡拿掉一個課本單字；用 `Textbook.Forms` 列出單字的其他形式，例如複數，句子裡寫成那樣也找得到。
 - 跟讀：每天從課本挑三句，聽完跟著唸並錄音。
 
 開始之前：
@@ -74,7 +74,7 @@ var questionWords = drill.ChoiceDrill{
 
 每題至少要有三個錯誤選項。第一次遇到時，會先讓學習者看答案再出題。其他設定，例如聽力和打字作答，寫在 [Bring a drill](../upstream.md#bring-a-drill)（英文）。
 
-下面這些名稱已經被這個專案的練習用掉了：`kana`、`vocab`、`verb`、`adjective`、`particle`、`cloze`、`grammar`、`order`、`counter`、`kanji`、`onyomi`、`sentence`、`lesson_word`、`shadow`、`due`、`checkpoint` 和 `mistakes`。
+下面這些名稱已經被這個專案的練習用掉了：`kana`、`vocab`、`verb`、`adjective`、`particle`、`cloze`、`grammar`、`order`、`counter`、`kanji`、`onyomi`、`sentence`、`lesson_word`、`lesson_cloze`、`shadow`、`due`、`checkpoint` 和 `mistakes`。
 
 ## 啟動伺服器
 

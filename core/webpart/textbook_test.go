@@ -21,6 +21,9 @@ func TestTextbookWithDefaultsNeedsNothingFromTheLanguage(t *testing.T) {
 	if audio := book.LineAudio("The ship is in the harbor."); audio != "" {
 		t.Errorf("line audio = %q, want none", audio)
 	}
+	if forms := book.Forms("ship"); len(forms) != 1 || forms[0] != (course.WordForm{Text: "ship"}) {
+		t.Errorf("forms = %+v, want the word itself", forms)
+	}
 }
 
 func TestTextbookWithDefaultsKeepsWhatTheLanguageBrings(t *testing.T) {

@@ -15,4 +15,7 @@ test('a learn card reads the item it teaches', () => {
 
   const lesson = { Prompt: '老師', Answer: 'teacher', Options: [], NextHref: '' };
   assert.deepEqual(learnClip('lesson_word', lesson), { audio: '', text: 'teacher' });
+
+  const cloze = { Prompt: '他昨天寄了信。', Answer: 'sent', Speech: 'send', Options: [], NextHref: '', Audio: '/audio/s.mp3' };
+  assert.deepEqual(learnClip('lesson_cloze', cloze), { audio: '', text: 'send' });
 });

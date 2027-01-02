@@ -1,5 +1,5 @@
 
-export type BuiltinKind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'onyomi' | 'lesson_word';
+export type BuiltinKind = 'kana' | 'vocab' | 'verb' | 'adjective' | 'particle' | 'cloze' | 'sentence' | 'grammar' | 'order' | 'counter' | 'kanji' | 'onyomi' | 'lesson_word' | 'lesson_cloze';
 export type Kind = BuiltinKind | (string & {});
 
 export interface Word {
@@ -22,12 +22,12 @@ export interface Word {
 }
 
 export interface Sentence {
-  Key: string;
+  Key?: string;
   Prefix: string;
   Answer: string;
   Suffix: string;
   Translation: string;
-  Level: string;
+  Level?: string;
   KanjiBlank?: boolean;
 }
 
@@ -260,7 +260,7 @@ export interface LessonCanDo {
 }
 
 export interface LessonStep {
-  Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'rolePlay';
+  Kind: 'words' | 'grammar' | 'sentences' | 'order' | 'cloze' | 'rolePlay';
   Count: number;
   Goal: number;
   Optional?: boolean;
@@ -457,6 +457,7 @@ export interface Result {
   AnswerRuby?: Segment[] | null;
   Speech?: string;
   Reading?: string;
+  Meaning?: string;
   Title?: string;
   Pattern?: string;
   Note?: string;
@@ -938,6 +939,7 @@ export interface CourseLesson {
   CanDo: LessonCanDo;
   Grammar?: GrammarNote[] | null;
   Orders?: number;
+  Clozes?: number;
   Check?: LessonCheck;
 }
 
@@ -1024,8 +1026,8 @@ export interface AdminAccount {
 
 export type AccessAction = 'approve' | 'decline' | 'suspend' | 'restore' | 'sign_out' | 'ai_on' | 'ai_off' | 'audio_on' | 'audio_off';
 
-export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'onyomi_quiz', 'lesson_word_quiz', 'choice_quiz'] as const;
-export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'onyomi_result', 'lesson_word_result', 'choice_result'] as const;
+export const QUESTION_VIEWS = ['quiz', 'type_kana', 'vocab_quiz', 'type_vocab', 'verb_quiz', 'adjective_quiz', 'particle_quiz', 'cloze_quiz', 'sentence_quiz', 'grammar_quiz', 'order_quiz', 'counter_quiz', 'kanji_quiz', 'onyomi_quiz', 'lesson_word_quiz', 'lesson_cloze_quiz', 'choice_quiz'] as const;
+export const RESULT_VIEWS = ['result', 'vocab_result', 'verb_result', 'adjective_result', 'particle_result', 'cloze_result', 'sentence_result', 'grammar_result', 'order_result', 'counter_result', 'kanji_result', 'onyomi_result', 'lesson_word_result', 'lesson_cloze_result', 'choice_result'] as const;
 export type QuestionView = (typeof QUESTION_VIEWS)[number];
 export type ResultView = (typeof RESULT_VIEWS)[number];
 
@@ -1076,6 +1078,7 @@ export type Envelope =
 export function kindOfQuestion(view: string, question: Question): Kind {
   if (question.Kind) return question.Kind;
   if (view.startsWith('lesson_word')) return 'lesson_word';
+  if (view.startsWith('lesson_cloze')) return 'lesson_cloze';
   if (view.startsWith('vocab') || view === 'type_vocab') return 'vocab';
   if (view.startsWith('verb')) return 'verb';
   if (view.startsWith('adjective')) return 'adjective';

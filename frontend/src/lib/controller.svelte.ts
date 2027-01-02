@@ -42,7 +42,7 @@ import { closeRecap, closedRecap } from './recap.ts';
 import { type RoundSnapshot, clearRound, loadRound, localDay, saveRound } from './round-resume.ts';
 import { type Guide, type GuideStep, currentStep, guideTotals, recordStep } from './guided-session.ts';
 import { Session } from './session.ts';
-import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseLessonWordHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
+import { KINDS, type Prefs, type Settings, defaultSettings, loadPrefs, loadSettings, normalizePrefs, normalizeSettings, courseHref, courseGrammarHref, courseClozeHref, courseLessonWordHref, isFixedRoundHref, lessonCheckHref, mistakesHref, courseOrderHref, courseSentenceHref, withoutListening, isListening, quizHref, reviewHref, savePrefs, wordDrillSettings, wordPathHref, saveSettings } from './settings.ts';
 import { confirmDialog, followSystemScheme, haptic, initTelegram, onBackground, setBackButton } from './telegram.ts';
 
 type Unavailable = 'due_unavailable' | 'vocab_unavailable' | 'plan_unavailable' | 'kanji_unavailable' | 'conjugation_unavailable';
@@ -758,6 +758,10 @@ class App {
 
   startCourseOrder(course: number, lesson: number, only = false): Promise<void> {
     return this.start(courseOrderHref(course, lesson, only));
+  }
+
+  startCourseCloze(course: number, lesson: number, only = false): Promise<void> {
+    return this.start(courseClozeHref(course, lesson, only));
   }
 
   advanceLesson(course: number, lesson: number): Promise<boolean> {

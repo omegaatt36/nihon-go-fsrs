@@ -13,7 +13,7 @@
 
   let { data }: { data: HomeData } = $props();
 
-  const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', onyomi: '音', lesson_word: '詞' };
+  const BADGE: Record<BuiltinKind, string> = { kana: 'あ', vocab: '語', verb: '動', adjective: '形', particle: 'は', cloze: '文', sentence: '句', grammar: '法', order: '序', counter: '数', kanji: '漢', onyomi: '音', lesson_word: '詞', lesson_cloze: '填' };
   const percent = (have: number, total: number) => (total ? Math.round((have / total) * 100) : 0);
 
   const reviewed = (kind: Kind) => !app.prefs.reviewOff.includes(kind);

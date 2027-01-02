@@ -33,6 +33,12 @@
     {#if result.Pattern}<p class="pattern" lang="ja">{result.Pattern}</p>{/if}
     {#if result.Note}<p>{result.Note}</p>{/if}
   </section>
+{:else if kind === 'lesson_cloze'}
+  <section class="card">
+    <p><strong lang={app.targetLang}>{result.Title}</strong> <AudioButton text={result.Title ?? ''} /></p>
+    {#if result.Reading}<p class="hint reading" lang={app.targetLang}>{result.Reading}</p>{/if}
+    <p>{result.Meaning}</p>
+  </section>
 {:else if kind === 'order'}
   <section class="card order-card">
     <p class="chunks" lang={app.targetLang}>{#each result.Chunks ?? [] as chunk, index}{#if index > 0}<span class="sep" aria-hidden="true">{[q.Joiner, '/', q.Joiner].join('')}</span>{/if}<span>{chunk}</span>{/each} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>

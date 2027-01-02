@@ -15,4 +15,6 @@ const (
 	ItemLessonWord      = drill.KindLessonWord
 	LessonWordRecall    = drill.LessonWordRecall
 	LessonWordListening = drill.LessonWordListening
+
+	ItemLessonCloze = drill.KindLessonCloze
 )

@@ -18,6 +18,7 @@ export interface Settings {
   sentence: { direction: string };
   grammar: Record<string, never>;
   order: Record<string, never>;
+  lesson_cloze: Record<string, never>;
   counter: { group: string };
   kanji: { direction: string; set: string };
   onyomi: Record<string, never>;
@@ -25,7 +26,7 @@ export interface Settings {
   app_drills: Record<string, WordDrillSettings>;
 }
 
-export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word'];
+export const KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word', 'lesson_cloze'];
 
 const ORIGINAL_KINDS: readonly BuiltinKind[] = ['kana', 'vocab', 'verb', 'particle', 'cloze'];
 
@@ -52,6 +53,7 @@ export const defaultSettings: Settings = {
   sentence: { direction: 'mixed' },
   grammar: {},
   order: {},
+  lesson_cloze: {},
   counter: { group: 'all' },
   kanji: { direction: 'read', set: 'n5' },
   onyomi: {},
@@ -106,6 +108,7 @@ export function normalizeSettings(stored: unknown): Settings {
     sentence: merge(defaultSettings.sentence, section('sentence')),
     grammar: {},
     order: {},
+    lesson_cloze: {},
     counter: merge(defaultSettings.counter, section('counter')),
     kanji: merge(defaultSettings.kanji, section('kanji')),
     onyomi: {},
@@ -221,6 +224,12 @@ export function courseGrammarHref(course: number, lesson: number, only = false):
 
 export function courseOrderHref(course: number, lesson: number, only = false): string {
   const params = new URLSearchParams({ kind: 'order', course: String(course), lesson: String(lesson) });
+  if (only) params.set('scope', 'only');
+  return `/ui/quiz?${params}`;
+}
+
+export function courseClozeHref(course: number, lesson: number, only = false): string {
+  const params = new URLSearchParams({ kind: 'lesson_cloze', course: String(course), lesson: String(lesson) });
   if (only) params.set('scope', 'only');
   return `/ui/quiz?${params}`;
 }

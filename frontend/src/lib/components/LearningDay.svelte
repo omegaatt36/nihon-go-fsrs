@@ -1,7 +1,7 @@
 <script lang="ts">
   import { reviewRounds, timedReviews } from '../review-round';
   import { app } from '../controller.svelte';
-  import { courseGrammarHref, courseOrderHref, courseSentenceHref, defaultSettings, planHref, quizHref, wordPathHref } from '../settings';
+  import { courseClozeHref, courseGrammarHref, courseOrderHref, courseSentenceHref, defaultSettings, planHref, quizHref, wordPathHref } from '../settings';
   import type { CatchUp, CourseTrack, HomeData, LessonStep, Track } from '../models';
   import type { MessageKey } from '../i18n';
   import { REVIEW_BACKLOG, defaultSecondsPerAnswer, planSession, planTimedSession, sessionMinutes, type StepCandidate } from '../guided-session';
@@ -44,6 +44,7 @@
       grammar: courseGrammarHref(c.ID, c.CurrentLesson, true),
       sentences: courseSentenceHref(app.settings, c.ID, c.CurrentLesson, true),
       order: courseOrderHref(c.ID, c.CurrentLesson, true),
+      cloze: courseClozeHref(c.ID, c.CurrentLesson, true),
     };
     const drill = step.Kind === 'rolePlay' ? '' : hrefs[step.Kind];
     const href = drill && !step.Optional ? planHref(drill) : drill;

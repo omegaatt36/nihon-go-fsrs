@@ -12,6 +12,6 @@ const (
 	ItemVerb  study.ItemKind = "verb"
 )
 
-var ItemKinds = append(slices.Clone(JapaneseDrills), ItemLessonWord)
+var ItemKinds = append(slices.Clone(JapaneseDrills), ItemLessonWord, ItemLessonCloze)
 
 var JapaneseDrills = []study.ItemKind{ItemKana, ItemVocab, ItemVerb, ItemAdjective, ItemParticle, ItemCloze, ItemSentence, ItemGrammar, ItemOrder, ItemCounter, ItemKanji, ItemOnyomi}

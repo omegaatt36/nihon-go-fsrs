@@ -51,6 +51,8 @@
   <p class="hint">{app.t('params.adjective.hint')}</p>
 {:else if data.Kind === 'grammar'}
   <p class="hint">{app.t('params.grammar.hint')}</p>
+{:else if data.Kind === 'lesson_cloze'}
+  <p class="hint">{app.t('params.lessonCloze.hint')}</p>
 {:else if data.Kind === 'order'}
   <p class="hint">{app.t('params.order.hint')}</p>
 {:else if data.Kind === 'sentence'}
