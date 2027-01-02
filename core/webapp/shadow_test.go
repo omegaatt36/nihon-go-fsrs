@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -53,7 +53,7 @@ func TestShadowScheduling(t *testing.T) {
 	if err := h.scheduler.RecordAnswer(t.Context(), 0, domain.ItemShadow, "repeat", missed, false, study.InputSpoken, time.Now().Add(-24*time.Hour), study.AnswerAttempt{Picked: "again"}); err != nil {
 		t.Fatal(err)
 	}
-	view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
+	view := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
 	if due := view.ShadowDue; len(due) != 1 || !slices.Equal(due[a.ID], []int{5}) {
 		t.Fatalf("due in the reading list = %v, want sentence 5 of %s", due, a.ID)
 	}

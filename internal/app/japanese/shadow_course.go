@@ -2,12 +2,11 @@ package japanese
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"strings"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -40,7 +39,7 @@ func (rd readingPages) courseShadowFeed(ctx context.Context, userID int64) (read
 		if len(a.Sentences) == 0 {
 			continue
 		}
-		a.Revision = articleRevision(a)
+		a.Revision = passage.Revision(a.Sentences)
 		feed.Articles = append(feed.Articles, a)
 	}
 	return feed, true
@@ -51,14 +50,6 @@ func courseArticleTitle(r course.ReachedLesson) string {
 		return r.Course.Title
 	}
 	return r.Course.Title + " · " + r.Lesson.Title
-}
-
-func articleRevision(a reading.Article) string {
-	sum := sha256.New()
-	for _, sentence := range a.Sentences {
-		_, _ = fmt.Fprintf(sum, "%q\n", domain.PlainSegments(sentence))
-	}
-	return hex.EncodeToString(sum.Sum(nil)[:12])
 }
 
 func (rd readingPages) withRuby(ctx context.Context, a reading.Article) reading.Article {

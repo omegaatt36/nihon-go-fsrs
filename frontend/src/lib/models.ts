@@ -65,9 +65,10 @@ export interface ReadingArticle {
 }
 
 export interface ReadingWord {
+  Key: string;
   Surface: string;
-  Kanji: string;
-  Kana: string;
+  Text: string;
+  Reading: string;
   Summary: string;
   Level: string;
   DetailHref: string;

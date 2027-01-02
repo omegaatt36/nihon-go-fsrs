@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -63,11 +64,11 @@ func TestPickMatchTakesOneEntryPerSpelling(t *testing.T) {
 		name  string
 		words progress.Words
 		want  domain.Word
-		state readingWordState
+		state passage.WordState
 	}{
-		{"none met", progress.Words{}, easy, readingWordNew},
-		{"one asked for", progress.Words{Marks: map[string]string{formal.ItemKey(): domain.MarkNext}}, formal, readingWordNext},
-		{"one met", progress.Words{Introduced: map[string]struct{}{formal.ItemKey(): {}}, Marks: map[string]string{easy.ItemKey(): domain.MarkNext}}, formal, readingWordMet},
+		{"none met", progress.Words{}, easy, passage.WordNew},
+		{"one asked for", progress.Words{Marks: map[string]string{formal.ItemKey(): domain.MarkNext}}, formal, passage.WordNext},
+		{"one met", progress.Words{Introduced: map[string]struct{}{formal.ItemKey(): {}}, Marks: map[string]string{easy.ItemKey(): domain.MarkNext}}, formal, passage.WordMet},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, state := pickMatch(matches, tt.words)
@@ -129,7 +130,7 @@ func TestArticleKnownWordsCountsAKnownHomophone(t *testing.T) {
 }
 
 func TestFrequentWordsAreADozenAndTheEasiestFirstAmongEquals(t *testing.T) {
-	words := articleWords{KnownWordsView: KnownWordsView{Words: longTextWords}}
+	words := articleWords{KnownWords: passage.KnownWords{Words: longTextWords}}
 	for i := range frequentWords + 3 {
 		words.offered = append(words.offered, &offeredWord{word: domain.Word{Kana: strings.Repeat("あ", i+1), Level: domain.LevelN3}, count: frequentAtLeast})
 	}

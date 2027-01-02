@@ -11,7 +11,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -113,8 +113,8 @@ func TestTheAIWritesFromWordsTheLearnerKnows(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newStoryFixture(t, known, tc.answers...)
-			saved := decodeEnvelope[japanese.OwnTextSavedView](t, serve(t, pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{})).Data
-			got := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own&id="+saved.ID, nil)).Data
+			saved := decodeEnvelope[passage.SavedText](t, serve(t, pageHandler(t, f.h, "POST reading/own/story"), storyPath, url.Values{})).Data
+			got := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own&id="+saved.ID, nil)).Data
 			if got.Article == nil || got.Article.Title != tc.title || !got.Article.ByAI || len(got.Article.Translations) != len(got.Article.Sentences) {
 				t.Errorf("article = %+v, want %q by the AI with a translation for each sentence", got.Article, tc.title)
 			}
@@ -131,7 +131,7 @@ func TestTheAIWritesFromWordsTheLearnerKnows(t *testing.T) {
 func TestStoriesNeedWordsAndRoom(t *testing.T) {
 	t.Run("too few words", func(t *testing.T) {
 		f := newStoryFixture(t, testCatalogWords(t, 1))
-		view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own", nil)).Data
+		view := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, f.h, "GET reading"), "/ui/api/reading?source=own", nil)).Data
 		if view.Story == nil || view.Story.Words != 1 || view.Story.Needed != storyMinWords {
 			t.Errorf("offer = %+v, want 1 of %d words", view.Story, storyMinWords)
 		}
@@ -156,7 +156,7 @@ func TestStoriesNeedWordsAndRoom(t *testing.T) {
 	})
 	t.Run("no AI", func(t *testing.T) {
 		h, _ := newTestHandlerWithStore(t)
-		if view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=own", nil)).Data; view.Story != nil {
+		if view := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=own", nil)).Data; view.Story != nil {
 			t.Errorf("offer without AI = %+v", view.Story)
 		}
 		if rec := serveStatus(pageHandler(t, h, "POST reading/own/story"), storyPath, url.Values{}); rec.Code != http.StatusForbidden {

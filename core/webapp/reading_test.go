@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
@@ -78,7 +79,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 	}
 	t.Cleanup(h.sessions.Close)
 	putSession(t, h.sessions, "test-session", 0)
-	list := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=news", nil)).Data
+	list := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=news", nil)).Data
 	if len(list.Feed.Articles) == 0 {
 		t.Fatalf("news feed = %+v, want its article", list.Feed)
 	}
@@ -95,7 +96,7 @@ func TestReadingTutorUsesServerArticleContext(t *testing.T) {
 		pageHandler(t, h, "GET reading")(rec, req)
 		var view struct {
 			View string
-			Data japanese.ReadingView
+			Data passage.View
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("reading page: %d %s (%v)", rec.Code, rec.Body.String(), err)
@@ -213,7 +214,7 @@ func TestReadingDefaultsToGradedPassages(t *testing.T) {
 		signIn(h, req, 0)
 		rec := httptest.NewRecorder()
 		pageHandler(t, h, "GET reading")(rec, req)
-		var view struct{ Data japanese.ReadingView }
+		var view struct{ Data passage.View }
 		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s (%v)", path, rec.Code, rec.Body.String(), err)
 		}
@@ -261,13 +262,13 @@ func TestReadingSentenceAudioAndStaleRejection(t *testing.T) {
 	})
 
 	t.Run("list view omits SentenceAudio", func(t *testing.T) {
-		list := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
+		list := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
 		if list.SentenceAudio != nil {
 			t.Errorf("SentenceAudio = %v, want nil on list view", list.SentenceAudio)
 		}
 	})
 
-	detail := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+article.ID, nil)).Data
+	detail := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+article.ID, nil)).Data
 	if len(detail.SentenceAudio) != len(article.Sentences) {
 		t.Fatalf("SentenceAudio len = %d, want %d", len(detail.SentenceAudio), len(article.Sentences))
 	}

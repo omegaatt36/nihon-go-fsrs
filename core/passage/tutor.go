@@ -1,6 +1,7 @@
-package japanese
+package passage
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -10,11 +11,19 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64) {
-	if !rd.AIAvailable(r.Context(), userID, ai.Reading) {
+// Tutor answers questions about a sentence with the AI.
+type Tutor struct {
+	Host webpart.Host
+	// Feed finds a source's articles; an error with articles means that they are older ones.
+	Feed func(ctx context.Context, userID int64, source string) (Feed, error)
+}
+
+// Ask answers a question about one sentence of an article. The model is sent that sentence and two on
+// each side, never the whole text.
+func (t Tutor) Ask(w http.ResponseWriter, r *http.Request, userID int64) {
+	if !t.Host.AIAvailable(r.Context(), userID, ai.Reading) {
 		webpart.RenderUserError(w, r, http.StatusForbidden, webpart.LocaleText(r, "AI reading tutor requires Gemini to be configured and an allowlisted account.", "AI 陪讀需要設定 Gemini，並以允許的帳號登入。"))
 		return
 	}
@@ -30,10 +39,7 @@ func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64)
 		return
 	}
 	source := r.PostForm.Get("source")
-	feed, err := reading.Feed{}, reading.ErrSource
-	if source != courseShadowSource {
-		feed, err = rd.readingFeed(r.Context(), userID, source)
-	}
+	feed, err := t.Feed(r.Context(), userID, source)
 	if err != nil && len(feed.Articles) == 0 {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 		webpart.RenderUserError(w, r, http.StatusBadGateway, webpart.LocaleText(r, "Could not load articles right now. Please try again later.", "目前無法取得文章，請稍後重試。"))
@@ -56,14 +62,11 @@ func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64)
 		}
 		title = article.Title
 		for i := max(0, index-2); i < min(len(article.Sentences), index+3); i++ {
-			var b strings.Builder
-			for _, s := range article.Sentences[i] {
-				b.WriteString(s.Text)
-			}
+			line := plain(article.Sentences[i])
 			if i == index {
-				selected = b.String()
+				selected = line
 			}
-			contextLines = append(contextLines, b.String())
+			contextLines = append(contextLines, line)
 		}
 		break
 	}
@@ -83,14 +86,14 @@ func (rd readingPages) ask(w http.ResponseWriter, r *http.Request, userID int64)
 		return
 	}
 	var answer string
-	if err := rd.AskAI(r.Context(), userID, ai.Reading, ai.Prompt{Instruction: rd.Tutor(r).ReadingTutor, Text: string(prompt)}, func(text string) error {
+	if err := t.Host.AskAI(r.Context(), userID, ai.Reading, ai.Prompt{Instruction: t.Host.Tutor(r).ReadingTutor, Text: string(prompt)}, func(text string) error {
 		answer = text
 		return nil
 	}); err != nil {
-		rd.RenderAIError(w, r, ai.Reading, err)
+		t.Host.RenderAIError(w, r, ai.Reading, err)
 		return
 	}
-	if err := rd.Render(w, r, "reading_answer", struct {
+	if err := t.Host.Render(w, r, "reading_answer", struct {
 		Answer string
 	}{answer}); err != nil {
 		slog.WarnContext(r.Context(), "failed to render reading answer", "error", err)
