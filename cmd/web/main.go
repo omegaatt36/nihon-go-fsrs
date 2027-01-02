@@ -12,11 +12,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/bootstrap"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/server"
 	"github.com/omegaatt36/nihon-go-fsrs/cmd/internal/sharedflags"
-	"github.com/omegaatt36/nihon-go-fsrs/core/access"
-	"github.com/omegaatt36/nihon-go-fsrs/core/coordinator"
-	"github.com/omegaatt36/nihon-go-fsrs/core/observability"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
-	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
 var (
@@ -32,9 +28,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	store, params := setup.Store, setup.Params
-	defer store.Close()
+	defer setup.Close()
+	params := setup.Params
 
+	params.OTP = nil
 	if devMode {
 		if devUserID < 0 || !params.Allowlist.IsAuthorized(devUserID) {
 			return fmt.Errorf("dev user ID must be non-negative and allowed")
@@ -48,22 +45,9 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	if courseOwner == 0 && devMode {
 		courseOwner = devUserID
 	}
-	config.ImportCourses(ctx, store, setup.Catalog, courseOwner)
-	accounts, err := access.New(access.Options{Allowlist: params.Allowlist, Store: store})
-	if err != nil {
-		return err
-	}
-	params.Access = accounts
+	config.ImportCourses(ctx, setup.Store, setup.Catalog, courseOwner)
 	params.DevMode = devMode
-	coord := coordinator.New()
-	params.Metrics = observability.Register(coord, config.MetricsListen)
-	web, err := webapp.NewServer(config.UIListen, params)
-	if err != nil {
-		return err
-	}
-	coord.Register(web)
-
-	return coord.Run(ctx)
+	return setup.Run(ctx, params)
 }
 
 func flags() []cli.Flag {
@@ -73,12 +57,6 @@ func flags() []cli.Flag {
 			Sources:     cli.EnvVars("BOT_TOKEN"),
 			Destination: &config.BotToken,
 			Usage:       "Telegram bot token used to validate Mini App initData (optional in dev mode)",
-		},
-		&cli.StringFlag{
-			Name:        "gemini-api-key",
-			Sources:     cli.EnvVars("GEMINI_API_KEY"),
-			Destination: &config.GeminiAPIKey,
-			Usage:       "Gemini API key for voice chat and reading questions (empty = AI off; needs an admin or allowlist)",
 		},
 		&cli.Int64Flag{
 			Name:        "courses-user-id",

@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/urfave/cli/v3"
-
 	"github.com/omegaatt36/nihon-go-fsrs/core/publicnet"
 	"github.com/omegaatt36/nihon-go-fsrs/core/push"
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
@@ -16,29 +14,25 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/webapp"
 )
 
-func (c *Config) ReminderFlag() cli.Flag {
-	return &cli.BoolFlag{
-		Name:        "reminder-enabled",
-		Sources:     cli.EnvVars("REMINDER_ENABLED"),
-		Destination: &c.ReminderEnabled,
-		Usage:       "enable daily reminders, as browser notifications and over the Telegram bot if there is one; per-user opt-in settings govern who receives reminders (off by default)",
-	}
-}
-
-func (c *Config) Reminders(ctx context.Context, store *sqlite.Store, params *webapp.Params, locale string) (*reminder.Deps, error) {
-	if !c.ReminderEnabled {
+func (h *Host) reminders(ctx context.Context, params *webapp.Params) (*reminder.Deps, error) {
+	if !h.config.ReminderEnabled {
 		return nil, nil
 	}
-	notifications, err := push.New(ctx, store, c.pushContact(), publicnet.NewClient(10*time.Second))
+	notifications, err := push.New(ctx, h.Store, h.config.pushContact(), publicnet.NewClient(10*time.Second))
 	if err != nil {
 		return nil, fmt.Errorf("set up browser notifications: %w", err)
 	}
-	settings := sqlite.ReminderSettingsStore{Store: store}
+	locale := h.ReminderLocale
+	if locale == "" && len(params.Language.LearnerLanguages) > 0 {
+		locale = params.Language.LearnerLanguages[0]
+	}
+	settings := sqlite.ReminderSettingsStore{Store: h.Store}
 	deps := &reminder.Deps{
-		Users:    reminder.NewAllowedUsers(store, params.Access),
-		Writer:   remindertext.Writer{Streak: params.Scheduler, Preferences: store, DefaultLocale: locale},
-		Dedup:    store,
+		Users:    reminder.NewAllowedUsers(h.Store, params.Access),
+		Writer:   remindertext.Writer{Streak: params.Scheduler, Preferences: h.Store, DefaultLocale: locale},
+		Dedup:    h.Store,
 		Settings: settings,
+		Telegram: h.Telegram,
 		Browser:  notifications,
 		Now:      time.Now,
 	}

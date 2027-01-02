@@ -17,6 +17,7 @@ They are the first parts of the shared core that the
 cmd/web, cmd/bot ── bootstrap (flags, signals, time zone)
       │
       ▼
+core/hosting     ── the settings of a server, and the wiring of everything below
 core/coordinator ── starts and stops the servers together
       │
       ▼
@@ -67,9 +68,8 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `cmd/web` | Web app alone, with `--dev-mode` for local work |
 | `cmd/bot` | Web app plus the Telegram bot; the container image runs this |
 | `cmd/english-web` | The [English prototype](english-prototype.md), a second study app on the same core; the image holds it too |
-| `cmd/internal/hosting` | Who may sign in, how a server is reached and daily reminders: the flags, their wiring and the `sign-in-code` command, for every study app |
-| `cmd/internal/server` | The rest of the flags and wiring that `cmd/web` and `cmd/bot` share |
-| `cmd/internal/sharedflags` | The daily AI limits and dev flags the English prototype has too |
+| `cmd/internal/server` | What `cmd/web` and `cmd/bot` add to `core/hosting`: the data pack, recordings, courses and the Japanese parts |
+| `cmd/internal/sharedflags` | The dev flags of `cmd/web` and the English prototype |
 | `cmd/pack-jmdict`, `cmd/gen-particles`, `cmd/gen-cloze` | Build an open-data pack |
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
@@ -83,6 +83,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `core/observability` | Operational metrics on a listener of their own |
+| `core/hosting` | Runs any study app as a server. `Config` has the address, the database, who may sign in, reminders, AI assistants and AI features, and describes each as a `Setting`, a flag with its environment variables. `Open` wires them to one store, and `Run` serves the web app with metrics and reminders. `bootstrap` turns the settings into the flags of the commands here |
 | `core/access` | The one answer to who may sign in and use AI or audio: the configured allowlist plus the accounts the admin approved, limited or suspended. Every request asks it, so a decision works at once, and an unreadable database gives no rights |
 | `core/reminder` | The daily reminder loop and the admin trigger. Whoever delivers a reminder implements `Sender`, and the app words it with a `Writer` |
 | `core/remindertext` | A `Writer` for any study app: the reminder in the learner's interface language, without the drills they left out of review |

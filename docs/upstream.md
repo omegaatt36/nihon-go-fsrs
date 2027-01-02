@@ -46,7 +46,8 @@ Connect provider), `core/reminder` (the daily reminder), `core/remindertext`
 (what it says), `core/push` and
 `core/webpush` (browser notifications), `core/publicnet` (requests to public
 addresses only), `core/ratelimit` (request limits) and `core/coordinator`
-(server lifecycle).
+(server lifecycle) and `core/hosting` (the settings of a server, and the wiring
+of all of these).
 
 ## Storage contracts
 
@@ -204,11 +205,9 @@ give it FSRS cards, the storage contracts and a SQLite store for them, the
 scheduler with its daily limits and answer receipts, the study log for AI
 tutors, course files and their import, the drills over them, study languages,
 role-play scenes, progress reports, learner records, AI requests with their
-limits, daily reminders, access for learners and AI assistants, and the web app
-with its interface. What is left before that:
+limits, daily reminders, access for learners and AI assistants, the web app
+with its interface, and the settings that host it. What is left before that:
 
-- The flags and wiring of a server are still in `cmd/internal/hosting`, so a
-  second app writes its own.
 - The interface has its own pages and names for the Japanese drill kinds, so an
   app cannot use one of these names for a drill of its own.
 - How `core/` is versioned is not decided. Splitting the module stays a separate
