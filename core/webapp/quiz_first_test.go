@@ -81,7 +81,7 @@ func TestSentenceQuizShowsANewSentenceFirst(t *testing.T) {
 		t.Fatalf("answer view = %q, want sentence_result", got)
 	}
 	for _, target := range []string{sentence, order} {
-		again := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+		again := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 		if again.ItemKey != key || again.First || again.Ruby != nil {
 			t.Errorf("%s: question = %+v, want it asked straight away", target, again)
 		}
@@ -92,7 +92,7 @@ func TestOrderQuizShowsANewSentenceFirst(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
 	importSampleCourse(t, h)
 	const key = "私は友達に写真をもらいました。"
-	asked := decodeEnvelope[japanese.OrderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
+	asked := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/quiz?kind=order&focus="+url.QueryEscape(key), nil)).Data
 	if asked.ItemKey != key || !asked.First {
 		t.Errorf("question = %+v, want %q shown first", asked, key)
 	}

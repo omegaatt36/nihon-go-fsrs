@@ -78,7 +78,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `core/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps. Knows no Japanese; only its tests run it with the Japanese parts |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi, grammar and word order. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi and grammar. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
 | `core/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
@@ -97,7 +97,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `core/live` | What is kept of a Live conversation, and the checks of a model's review against the transcript. The app says how to compare spoken text in its language and which words count as an answer |
 | `core/ratelimit` | Counts requests per key in fixed windows, in memory, for the AI limits and the webapp's |
 | `internal/domain` | Kana, words, kanji, conjugation and counter rules, grammar, matching course words to them, Japanese as a study language with its AI instructions, and how Japanese speech in a Live review is compared |
-| `core/drill` | The drills that work for any course, its sentences and lesson words, and choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
+| `core/drill` | The drills that work for any course: its sentences, their word order and its lesson words. Also choice drills written as data: which item to ask, the question and its options. Also the scheduling rules that suit any course (`CoursePolicy`) |
 | `core/language` | `Language`, what an app teaches: tags, reading aid, speech voice, course rules, and the AI instructions for each learner language |
 | `core/roleplay` | The built-in everyday role-play scenes, what a scene of an app needs, the scenes made from a lesson's dialogue or from weak words, and the limits on a conversation |
 | `core/progress` | Read-only progress reports: today's work, the course series and lesson in focus, word counts and most-missed items. The home page and anything else that reports progress read it, so they agree |
@@ -282,7 +282,7 @@ word list too. The English app offers the shared lesson word drill, which uses
 marks the drill, so the browser opens a lesson's words in it.
 
 The web package builds only the drills that work for any language's courses,
-sentences and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
+sentences, word order and lesson words. The rest belong to the study language and arrive through `webapp.Params.LanguageParts`. For Japanese that is
 `japanese.Parts`, whose drills own their question engines and item keys and
 reach the web app through `webpart.Host`: rendering a view, recording an answer,
 reading the learner's settings and textbooks, and asking the AI. The word list
@@ -309,7 +309,8 @@ the word list, grammar notes and recordings); and the counts and credits for the
 about page; and the scenes of role-play and Live missions, if not the built-in
 ones. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
-lesson check: grammar and word order do this for Japanese. The English app
+lesson check, as Japanese grammar does. So does the shared word-order drill. Where a sentence is cut
+depends on the language, so that comes from `webpart.Textbook.Cut`. The English app
 brings credits and scenes at work, and its binary carries no Japanese dictionary.
 
 A language that names no words of its own for the study log gets those of the

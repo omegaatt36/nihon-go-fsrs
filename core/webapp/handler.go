@@ -263,21 +263,21 @@ func newHandler(p Params) (*Handler, error) {
 	if h.keyText == nil {
 		h.keyText = func(key string) string { return key }
 	}
-	h.sentenceKinds = []study.ItemKind{drill.KindSentence}
-	for _, d := range parts.Drills {
-		if d.Lesson.Keys != nil {
-			h.lessonDrills = append(h.lessonDrills, d)
-		}
-		if d.OfSentences {
-			h.sentenceKinds = append(h.sentenceKinds, d.Kind)
-		}
-	}
 	h.credits, h.feeds = append(slices.Clone(builtinCredits), parts.Credits...), parts.Feeds
 	offer, err := h.newDrillOffer(append(h.courseDrills(), parts.Drills...), p.Drills, p.ChoiceDrills)
 	if err != nil {
 		return nil, fmt.Errorf("newHandler: %w", err)
 	}
 	h.drills, h.drillKinds, h.drillViews, h.words = offer.drills, offer.kinds, offer.views, offer.words
+	for _, kind := range h.drillKinds {
+		d := h.drills[kind]
+		if d.Lesson.Keys != nil {
+			h.lessonDrills = append(h.lessonDrills, d)
+		}
+		if d.OfSentences {
+			h.sentenceKinds = append(h.sentenceKinds, kind)
+		}
+	}
 	h.scenes = parts.Scenes
 	if h.scenes == nil {
 		h.scenes = roleplay.Scenarios()

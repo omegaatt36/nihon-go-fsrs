@@ -1,15 +1,14 @@
-package jpquiz
+package drill
 
 import (
 	"slices"
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
-	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 )
 
 func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
-	o := jpcourse.CourseOrder{
+	o := course.CutSentence{
 		Sentence: course.Sentence{Target: "私はバスで学校へ行きます。", Meaning: "我搭公車去學校。", Lesson: 5},
 		Chunks:   []string{"私は", "バスで", "学校へ", "行きます。"},
 	}
@@ -28,7 +27,7 @@ func TestGenerateOrderNeverKeepsTheSentenceOrder(t *testing.T) {
 			t.Fatalf("chunks %q are not the sentence's %q", q.Chunks, o.Chunks)
 		}
 	}
-	if _, ok := GenerateOrder(jpcourse.CourseOrder{Chunks: []string{"はい。"}}); ok {
+	if _, ok := GenerateOrder(course.CutSentence{Chunks: []string{"はい。"}}); ok {
 		t.Error("a single chunk cannot be shuffled")
 	}
 }

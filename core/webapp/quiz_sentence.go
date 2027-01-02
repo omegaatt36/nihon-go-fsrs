@@ -316,5 +316,6 @@ func (h *Handler) sentenceDrill() webpart.Drill {
 			scope, _ := webpart.ParseCourseScope(r.PostForm)
 			return sentenceNextHref(r.PostFormValue("direction"), scope)
 		},
+		OfSentences: true,
 	}
 }

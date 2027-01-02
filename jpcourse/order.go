@@ -14,15 +14,6 @@ const (
 	OrderMaxChunks = 7
 )
 
-type CourseOrder struct {
-	course.Sentence
-	Chunks []string
-}
-
-func (o CourseOrder) ItemKey() string {
-	return o.Target
-}
-
 var orderParticles = []string{"から", "まで", "より", "では", "には", "へは", "とは", "でも", "など", "だけ", "は", "が", "を", "に", "で", "へ", "と", "も", "の", "や"}
 
 var orderCopulas = []string{"ではありません", "じゃありません", "でしょう", "でした", "です", "じゃ"}
@@ -315,17 +306,17 @@ func wordSet(words ...string) map[string]bool {
 	return set
 }
 
-func CourseOrders(c course.Course, through int, only bool, extraWords ...map[string]bool) []CourseOrder {
+func CourseOrders(c course.Course, through int, only bool, extraWords ...map[string]bool) []course.CutSentence {
 	words := CourseOrderWords(c)
 	for _, m := range extraWords {
 		for w := range m {
 			words[w] = true
 		}
 	}
-	var out []CourseOrder
+	var out []course.CutSentence
 	for _, s := range c.Sentences(through, only) {
 		if chunks, ok := OrderChunks(s.Target, words); ok {
-			out = append(out, CourseOrder{Sentence: s, Chunks: chunks})
+			out = append(out, course.CutSentence{Sentence: s, Chunks: chunks})
 		}
 	}
 	return out

@@ -7,6 +7,9 @@ const (
 	SentenceCompose   = drill.SentenceCompose
 	SentenceListening = drill.SentenceListening
 
+	ItemOrder    = drill.KindOrder
+	OrderArrange = drill.OrderArrange
+
 	ItemShadow = drill.KindShadow
 
 	ItemLessonWord      = drill.KindLessonWord

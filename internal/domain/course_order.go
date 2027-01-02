@@ -1,13 +1,6 @@
 package domain
 
-import (
-	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/jpcourse"
-)
-
-const ItemOrder study.ItemKind = "order"
-
-const OrderArrange = "arrange"
+import "github.com/omegaatt36/nihon-go-fsrs/jpcourse"
 
 func OrderVocabulary(words []Word) map[string]bool {
 	out := make(map[string]bool)

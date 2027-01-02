@@ -10,6 +10,7 @@ func textbook(catalog *domain.Catalog) webpart.Textbook {
 	return webpart.Textbook{
 		Build:     catalog.BuildCourse,
 		LineAudio: catalog.ExampleAudio,
+		Cut:       catalog.CourseOrders,
 		WordAudio: func(e course.Entry) webpart.WordAudio {
 			audio, demoAudio, demoText := catalog.CourseEntryAudio(e)
 			return webpart.WordAudio{Audio: audio, PitchDemoAudio: demoAudio, PitchDemoText: demoText}

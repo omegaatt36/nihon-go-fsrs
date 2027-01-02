@@ -207,6 +207,6 @@ func (c *Catalog) OrderKanaWords() map[string]bool {
 	return c.orderKanaWords
 }
 
-func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []jpcourse.CourseOrder {
+func (c *Catalog) CourseOrders(book course.Course, through int, only bool) []course.CutSentence {
 	return jpcourse.CourseOrders(book, through, only, c.OrderKanaWords())
 }

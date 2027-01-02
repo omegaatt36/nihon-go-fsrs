@@ -11,6 +11,9 @@ type Textbook struct {
 	// WordAudio is the recording of an entry, and LineAudio that of a sentence.
 	WordAudio func(course.Entry) WordAudio
 	LineAudio func(text string) string
+	// Cut lists the sentences of the lessons up to through, or of that lesson only, in the pieces
+	// the word-order drill shuffles. It leaves out the ones that do not suit the drill.
+	Cut func(c course.Course, through int, only bool) []course.CutSentence
 }
 
 // WithDefaults fills in what a language without grammar notes and recordings needs.
@@ -28,6 +31,9 @@ func (t Textbook) WithDefaults() Textbook {
 	}
 	if t.LineAudio == nil {
 		t.LineAudio = func(string) string { return "" }
+	}
+	if t.Cut == nil {
+		t.Cut = func(course.Course, int, bool) []course.CutSentence { return nil }
 	}
 	return t
 }
@@ -69,9 +75,6 @@ type LessonPart struct {
 	// Questions is the most a lesson check asks of this drill.
 	Questions int
 }
-
-// StepOrder is the name of the word-order step.
-const StepOrder = "order"
 
 // Contents counts what the app ships, for the about page.
 type Contents struct {

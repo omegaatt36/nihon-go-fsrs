@@ -13,7 +13,7 @@ import (
 )
 
 func (h *Handler) courseDrills() []webpart.Drill {
-	return []webpart.Drill{h.sentenceDrill(), h.lessonWordDrill()}
+	return []webpart.Drill{h.sentenceDrill(), h.lessonWordDrill(), h.orderDrill()}
 }
 
 func (h *Handler) drill(kind study.ItemKind) (webpart.Drill, bool) {
@@ -45,8 +45,8 @@ type offeredDrillView struct {
 }
 
 var reservedKinds = []study.ItemKind{
-	"kana", "vocab", "verb", "adjective", "particle", "cloze", "grammar", "order", "counter", "kanji", "onyomi",
-	drill.KindSentence, drill.KindLessonWord, drill.KindShadow, "due", "checkpoint", "mistakes",
+	"kana", "vocab", "verb", "adjective", "particle", "cloze", "grammar", "counter", "kanji", "onyomi",
+	drill.KindSentence, drill.KindLessonWord, drill.KindOrder, drill.KindShadow, "due", "checkpoint", "mistakes",
 }
 
 type drillOffer struct {
