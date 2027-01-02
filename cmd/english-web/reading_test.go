@@ -8,10 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
-	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 )
 
 func TestSplitEnglish(t *testing.T) {
@@ -43,16 +41,14 @@ func TestSplitEnglish(t *testing.T) {
 	}
 }
 
-func testFinder(known ...string) wordFinder {
-	lesson := course.Lesson{Number: 1}
-	for _, w := range [][2]string{{"meet", "達到（期限）"}, {"follow up", "後續追蹤"}, {"launch", "上線"}, {"run out of time", "時間不夠用了"}} {
-		lesson.Entries = append(lesson.Entries, course.Entry{Word: w[0], Meaning: w[1], ItemKey: w[0]})
-	}
-	p := progress.Words{Introduced: map[string]struct{}{}}
-	for _, key := range known {
-		p.Introduced[key] = struct{}{}
-	}
-	return wordFinder{openDictionary(), courseWordForms([]course.Course{{Title: "Test", CurrentLesson: 1, Lessons: []course.Lesson{lesson}}}), p}
+func testFinder() wordFinder {
+	return wordFinder{openDictionary(), wordForms([]passage.Word{
+		{Key: "meet", Text: "meet", Summary: "達到（期限）"},
+		{Key: "follow up", Text: "follow up", Summary: "後續追蹤"},
+		{Key: "launch", Text: "launch", Summary: "上線", State: passage.WordMet},
+		{Key: "run out of time", Text: "run out of time", Summary: "時間不夠用了"},
+		{Key: "forgive", Text: "forgive", Summary: "原諒", Own: true},
+	})}
 }
 
 func TestWordsOfASentence(t *testing.T) {
@@ -87,9 +83,12 @@ func TestWordsOfASentence(t *testing.T) {
 }
 
 func TestCourseMeaningComesFirst(t *testing.T) {
-	words := testFinder("launch").find("We launched a database.")
+	words := testFinder().find("We launched a database.")
 	if len(words) != 2 || words[0].Key != "launch" || words[0].Summary != "上線" || words[0].State != passage.WordMet {
 		t.Fatalf("words = %+v, want launch with the meaning of the course, already met", words)
+	}
+	if own := testFinder().find("She forgave them."); len(own) != 1 || !own[0].Own || own[0].Surface != "forgave" {
+		t.Errorf("words = %+v, want the word the learner saved for its irregular past", own)
 	}
 	if words[1].Key != "" || words[1].Reading == "" || words[1].Summary != "" {
 		t.Errorf("database = %+v, want its IPA and no meaning to study", words[1])

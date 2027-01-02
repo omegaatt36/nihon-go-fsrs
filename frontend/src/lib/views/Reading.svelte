@@ -4,6 +4,8 @@
   import { localizedFeedWarning, localizedReadingSource } from '../i18n';
   import type { ReadingData } from '../models';
   import { MAX_SUBTITLE_BYTES, readSubtitles, subtitleTitle, type SubtitleProblem } from '../subtitles';
+  import StudyWord from '../components/StudyWord.svelte';
+  import type { ReadingWord } from '../models';
   import ReadingArticle from './ReadingArticle.svelte';
 
   let { data }: { data: ReadingData } = $props();
@@ -41,6 +43,8 @@
     writing = true;
     try { await app.writeStory(); } finally { writing = false; }
   }
+  // svelte-ignore state_referenced_locally -- the page is built anew on every visit
+  let studied = $state<ReadingWord[]>([...(data.Study?.Words ?? [])]);
   const graded = $derived(data.Feed.Source.Graded);
   const currentSource = $derived(localizedReadingSource(data.Feed.Source, app.locale, app.targetLang));
   const articles = $derived(category === 'all' ? data.Feed.Articles : data.Feed.Articles.filter((a) => /科学|技術|テクノロジー|\b(?:IT|AI)\b|ロボット|宇宙|デジタル/i.test([a.Title, ...(a.Categories ?? [])].join(' '))));
@@ -49,7 +53,7 @@
 {#if data.Feed.Warning}<p class="notice" role="status">{localizedFeedWarning(data.Feed.Warning, app.locale)} {data.Feed.Stale ? app.t('reading.staleNote') : ''}</p>{/if}
 {#if data.Article}
   {#key `${data.Feed.Source.ID}:${data.Article.ID}:${data.Article.Revision}`}
-    <ReadingArticle vocabulary={data.Known?.[data.Article.ID]} frequent={data.Frequent} daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
+    <ReadingArticle vocabulary={data.Known?.[data.Article.ID]} frequent={data.Frequent} daily={data.DailyShadow} scheduled={data.ShadowEnabled} due={data.ShadowDue?.[data.Article.ID] ?? []} review={data.ReviewShadow} article={data.Article} study={!!data.Study} sentenceAudio={data.SentenceAudio ?? []} source={data.Feed.Source} aiAllowed={data.AIAllowed} />
   {/key}
   {#if own}
     {@const article = data.Article}
@@ -117,6 +121,17 @@
       <button class="btn primary block" disabled={app.pending || !text.trim() || length > MAX_TEXT}>{app.t('reading.own.save')}</button>
       <p class="hint">{app.t('reading.own.hint', { limit: MAX_TEXTS })}</p>
     </form>
+  {/if}
+  {#if studied.length}
+    <section class="card">
+      <h3>{app.t('reading.study.title', { count: studied.filter((word) => word.Own).length })}</h3>
+      <p class="hint">{app.t('reading.study.hint')}</p>
+      <div class="list">
+        {#each studied as word, i (word.Text)}
+          {#if word.Own}<StudyWord {word} onchange={(changed) => { studied[i] = changed; }} />{/if}
+        {/each}
+      </div>
+    </section>
   {/if}
   {#if !graded}
     <button class="btn block" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}`)}>{app.t('reading.reload')}</button>

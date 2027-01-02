@@ -66,6 +66,7 @@ export interface ReadingArticle {
 
 export interface ReadingWord {
   Key: string;
+  Own?: boolean;
   Surface: string;
   Text: string;
   Reading: string;
@@ -108,6 +109,7 @@ export interface ReadingData {
   Frequent?: ReadingWord[];
   AIAllowed: boolean;
   Story?: { Words: number; Needed: number };
+  Study?: { Words: ReadingWord[] | null };
 }
 
 export interface KanaEntry {
@@ -266,6 +268,7 @@ export interface LessonStep {
   Goal: number;
   Optional?: boolean;
   CatchUp?: CatchUp;
+  First?: number;
 }
 
 export interface CatchUp {

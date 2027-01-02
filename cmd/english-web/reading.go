@@ -13,7 +13,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
-	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
@@ -47,20 +46,31 @@ func wordSet(list string) map[string]bool {
 	return set
 }
 
-func ownEnglishTexts(h webpart.Host, store learner.OwnTextStore) passage.OwnPage {
+func ownEnglishTexts(h webpart.Host, store learner.OwnTextStore, courses course.Store) passage.OwnPage {
+	words := passage.StudyWords{
+		Host: h, Own: course.OwnWords{Store: courses},
+		Reading: func(word string) string { return openDictionary().entries[strings.ToLower(word)].ipa },
+	}
 	return passage.OwnPage{
-		Host: h,
+		Host: h, Study: &words,
 		Texts: passage.OwnTexts{
 			Host: h, Store: store, Split: splitEnglish, Problem: notEnglish,
 			PerMinute: readingRunesPerMinute, TitleLength: readingTitleLength,
 		},
 		Words: func(ctx context.Context, userID int64, sentence string) ([]passage.Word, error) {
-			courses, err := h.Courses(ctx, userID)
+			textbook, own, err := words.Words(ctx, userID)
 			if err != nil {
-				return nil, fmt.Errorf("load the learner's courses: %w", err)
+				return nil, fmt.Errorf("load the learner's words: %w", err)
 			}
 			known, _ := h.WordProgress(ctx, userID)
-			return wordFinder{openDictionary(), courseWordForms(courses), known}.find(sentence), nil
+			var views []passage.Word
+			for _, w := range textbook {
+				views = append(views, words.View(w, false, known))
+			}
+			for _, w := range own {
+				views = append(views, words.View(w, true, known))
+			}
+			return wordFinder{openDictionary(), wordForms(views)}.find(sentence), nil
 		},
 	}
 }
@@ -81,18 +91,16 @@ func notEnglish(r *http.Request, text string) string {
 	return webpart.LocaleText(r, "Paste a text in English.", "請貼上英文文章，這段文字大部分不是英文。")
 }
 
-func courseWordForms(courses []course.Course) map[string]course.Word {
-	words := map[string]course.Word{}
-	for _, c := range courses {
-		for _, w := range c.Words(c.LastLesson(), false) {
-			for _, form := range englishForms(strings.ToLower(w.Text)) {
-				if _, taken := words[form.Text]; !taken || form.Name == "" {
-					words[form.Text] = w
-				}
+func wordForms(words []passage.Word) map[string]passage.Word {
+	forms := map[string]passage.Word{}
+	for _, w := range words {
+		for _, form := range englishForms(strings.ToLower(w.Text)) {
+			if _, taken := forms[form.Text]; !taken || form.Name == "" {
+				forms[form.Text] = w
 			}
 		}
 	}
-	return words
+	return forms
 }
 
 type token struct {
@@ -117,8 +125,7 @@ func sentenceTokens(sentence string) []token {
 
 type wordFinder struct {
 	dictionary englishDictionary
-	course     map[string]course.Word
-	known      progress.Words
+	studied    map[string]passage.Word
 }
 
 func (f wordFinder) find(sentence string) []passage.Word {
@@ -149,8 +156,8 @@ func (f wordFinder) at(sentence string, tokens []token, i int) (int, []passage.W
 	}
 	t := tokens[i]
 	word := strings.ToLower(t.text)
-	if w, ok := f.course[word]; ok {
-		found := []passage.Word{f.courseWord(w)}
+	if w, ok := f.studied[word]; ok {
+		found := []passage.Word{w}
 		if exact, first, _ := f.dictionary.exact(word); first && exact.meaning != "" && !strings.EqualFold(w.Text, word) {
 			found = append([]passage.Word{exact.asWord()}, found...)
 		}
@@ -165,7 +172,11 @@ func (f wordFinder) at(sentence string, tokens []token, i int) (int, []passage.W
 	}
 	var out []passage.Word
 	for _, e := range entries {
-		out = append(out, e.asWord())
+		if w, ok := f.studied[strings.ToLower(e.word)]; ok {
+			out = append(out, w)
+		} else {
+			out = append(out, e.asWord())
+		}
 	}
 	return 1, out
 }
@@ -191,8 +202,8 @@ func (f wordFinder) phrase(words []string) (passage.Word, bool) {
 			middle := append([]string{first}, words[1:last]...)
 			for _, joiner := range []string{" ", "-"} {
 				text := strings.Join(append(middle, end), joiner)
-				if w, ok := f.course[text]; ok {
-					return f.courseWord(w), true
+				if w, ok := f.studied[text]; ok {
+					return w, true
 				}
 				if e := f.dictionary.entries[text]; e.meaning != "" && !onlyGrammar(words) {
 					return e.asWord(), true
@@ -207,14 +218,6 @@ func onlyGrammar(words []string) bool {
 	return !slices.ContainsFunc(words, func(w string) bool { return !grammarWords[w] })
 }
 
-func (f wordFinder) courseWord(w course.Word) passage.Word {
-	word := passage.Word{Key: w.ItemKey(), Text: w.Text, Reading: w.Reading, Summary: w.Meaning}
-	if f.known.Met(w.ItemKey()) {
-		word.State = passage.WordMet
-	}
-	return word
-}
-
 func (e dictionaryEntry) asWord() passage.Word {
-	return passage.Word{Text: e.word, Reading: e.ipa, Summary: e.meaning}
+	return passage.Word{Text: e.word, Reading: e.ipa, Summary: e.meaning, State: passage.WordNew}
 }

@@ -55,14 +55,14 @@ func Main(ctx context.Context, _ *cli.Command) error {
 			return fmt.Errorf("start dev login console: %w", err)
 		}
 	}
-	if err := loadCourses(ctx, host.Store, &domain.Catalog{}, host.AdminID); err != nil {
+	if err := loadCourses(ctx, course.Textbooks(host.Store), &domain.Catalog{}, host.AdminID); err != nil {
 		return err
 	}
 	params.DevMode = devMode
 	params.SessionCookieName = "english_session"
 	params.AppName = "english-fsrs"
 	params.Language = englishForMandarin
-	params.LanguageParts = func(h webpart.Host) webpart.Parts { return englishParts(h, grammar, host.Store) }
+	params.LanguageParts = func(h webpart.Host) webpart.Parts { return englishParts(h, grammar, host.Store, host.Store) }
 	params.Drills = englishDrills
 	params.ChoiceDrills = []drill.ChoiceDrill{irregularPast}
 	params.Mnemonics = host.Store

@@ -5,14 +5,14 @@
   import { app } from '../controller.svelte';
   import { htmlLang, localizedReadingSource } from '../i18n';
   import { difficult, rateSentence, startRound, type Rating, type Round } from '../shadow-round';
-  import AudioButton from '../components/AudioButton.svelte';
+  import StudyWord from '../components/StudyWord.svelte';
   import Shadowing from '../components/Shadowing.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
   import type { KnownWords, ReadingArticle, ReadingSource, ReadingWord } from '../models';
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
-  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary, frequent: frequentWords = [] }: { vocabulary?: KnownWords; frequent?: ReadingWord[]; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
+  let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary, frequent: frequentWords = [], study = false }: { study?: boolean; vocabulary?: KnownWords; frequent?: ReadingWord[]; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
   const japanese = $derived(app.targetLang === 'ja');
   const sentences = $derived(article.Sentences ?? []);
   const sourceInfo = $derived(localizedReadingSource(source, app.locale, app.targetLang));
@@ -155,6 +155,12 @@
     finally { if (!disposed) lookingUp = null; }
   }
 
+  function restudy(before: ReadingWord, after: ReadingWord): void {
+    for (const sentence of Object.values(words)) {
+      sentence.forEach((same, i) => { if (same.Text === before.Text) sentence[i] = { ...after, Surface: same.Surface }; });
+    }
+  }
+
   async function learnNext(word: ReadingWord): Promise<void> {
     if (marking) return;
     marking = true;
@@ -240,18 +246,13 @@
       {#if word.Reading && word.Reading !== word.Text}<small lang={app.targetLang} class="muted">{word.Reading}</small>{/if}
       {#if word.Surface !== word.Text && word.Surface !== word.Reading}<small lang={app.targetLang} class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
     </span>
-    <span class="word-sum">{#if word.Summary}<Gloss text={word.Summary} inline />{:else}<span class="muted">{app.t('reading.lookup.noMeaning')}</span>{/if}</span>
+    <span class="word-sum"><Gloss text={word.Summary} inline /></span>
     <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.Count}<small class="muted">{app.t('reading.frequent.count', { count: word.Count })}</small>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
 {/snippet}
 
 {#snippet wordRow(word: ReadingWord)}
   <div class="lookup-word">
-  {#if word.DetailHref}
   <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>{@render wordText(word)}</button>
-  {:else}
-  <div class="word-row plain">{@render wordText(word)}</div>
-  <AudioButton text={word.Text} />
-  {/if}
   {#if word.State === 'new' || word.State === 'next'}
     <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Text || word.Reading })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
   {/if}
@@ -381,8 +382,8 @@
     {#if words[selected].length}
       <p class="hint">{app.t(japanese ? 'reading.lookup.found' : 'reading.lookup.foundInDictionary', { n: selected + 1 })}</p>
       <div class="list">
-        {#each words[selected] as word}
-          {@render wordRow(word)}
+        {#each words[selected] as word (word.Key + word.Text)}
+          {#if study}<StudyWord {word} onchange={(changed) => restudy(word, changed)} />{:else}{@render wordRow(word)}{/if}
         {/each}
       </div>
     {:else}
@@ -446,9 +447,6 @@
   .lookup .list, .frequent .list { margin-top: .75rem; }
   .lookup-word { display: flex; align-items: stretch; gap: var(--space-2); }
   .lookup-word .word-row { flex: 1; min-width: 0; }
-  .lookup-word .plain { cursor: default; }
-  .lookup-word:has(.plain) { align-items: center; }
-  .lookup-word .plain .word-main { flex-wrap: wrap; }
   .lookup-word .btn { flex: none; }
   blockquote { margin: .75rem 0; padding-left: .75rem; border-left: 3px solid var(--accent); overflow-wrap: anywhere; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; padding: .6rem; resize: vertical; }

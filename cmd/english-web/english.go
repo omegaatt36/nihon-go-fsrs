@@ -30,9 +30,9 @@ var englishForMandarin = language.Language{
 
 var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindGrammar, drill.KindLessonCloze, drill.KindOrder}
 
-func englishParts(h webpart.Host, grammar *course.GrammarCatalog, texts learner.OwnTextStore) webpart.Parts {
+func englishParts(h webpart.Host, grammar *course.GrammarCatalog, texts learner.OwnTextStore, courses course.Store) webpart.Parts {
 	return webpart.Parts{
-		Pages: []webpart.Page{ownEnglishTexts(h, texts).Page()},
+		Pages: []webpart.Page{ownEnglishTexts(h, texts, courses).Page()},
 		Credits: []webpart.Credit{
 			{Name: "CMU Pronouncing Dictionary (IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
 			{Name: "Chinese Open Wordnet", URL: "https://github.com/bond-lab/cow", License: "WordNet License"},
