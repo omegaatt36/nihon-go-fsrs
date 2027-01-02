@@ -255,12 +255,14 @@ func (h *Handler) orderDrill() webpart.Drill {
 	}
 }
 
-func (h *Handler) orderKeysOf(c course.Course, lesson int) []string {
-	var keys []string
-	for _, s := range h.textbook.Cut(c, lesson, true) {
-		keys = append(keys, s.ItemKey())
+func (h *Handler) orderKeysOf(c course.Course) func(lesson int) []string {
+	return func(lesson int) []string {
+		var keys []string
+		for _, s := range h.textbook.Cut(c, lesson, true) {
+			keys = append(keys, s.ItemKey())
+		}
+		return keys
 	}
-	return keys
 }
 
 func (h *Handler) orderProgress(ctx context.Context, userID int64) (webpart.Progress, bool) {

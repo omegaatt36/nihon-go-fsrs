@@ -172,7 +172,7 @@ func (h *Handler) itemsOf(passed []passedLesson) []passedItems {
 	collect(h.words.Kind, func(c course.Course, lesson int) []string { return c.Keys(lesson, true, h.words.Key) })
 	for _, d := range h.lessonDrills {
 		if !d.Lesson.Optional {
-			collect(d.Kind, d.Lesson.Keys)
+			collect(d.Kind, func(c course.Course, lesson int) []string { return d.Lesson.Keys(c)(lesson) })
 		}
 	}
 	collect(drill.KindSentence, func(c course.Course, lesson int) []string {

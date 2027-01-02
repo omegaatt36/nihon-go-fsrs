@@ -66,8 +66,8 @@ type WordAudio struct {
 type LessonPart struct {
 	// Step names the step on the lesson path.
 	Step string
-	// Keys are the items of the lesson.
-	Keys      func(c course.Course, lesson int) []string
+	// Keys lists the items of each lesson of a course.
+	Keys      func(c course.Course) func(lesson int) []string
 	Direction string
 	// Goal is how many of them the step asks for in a day.
 	Goal int

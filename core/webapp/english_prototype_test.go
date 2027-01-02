@@ -303,7 +303,7 @@ func TestLessonPathOffersOnlyServedDrills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := newTestHandlerTeaching(t, nil, tt.drills...)
 			var kinds []string
-			for _, step := range h.lessonPath(t.Context(), 0, course, 1, progress.Words{}, day, false, false) {
+			for _, step := range h.lessonPath(t.Context(), 0, h.itemsIn(course), 1, progress.Words{}, day, false, false) {
 				kinds = append(kinds, step.Kind)
 			}
 			if !slices.Contains(kinds, "sentences") || slices.Contains(kinds, "words") != tt.words {

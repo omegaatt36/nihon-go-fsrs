@@ -112,7 +112,7 @@ func TestLessonPath(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.day.now = time.Now()
-			got := h.lessonPath(t.Context(), 0, tt.course, 1, tt.progress, &tt.day, false, tt.rolePlay)
+			got := h.lessonPath(t.Context(), 0, h.itemsIn(tt.course), 1, tt.progress, &tt.day, false, tt.rolePlay)
 			got = slices.DeleteFunc(got, func(s lessonStepView) bool { return s.Kind == "grammar" || s.Kind == "order" })
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("lessonPath = %+v, want %+v", got, tt.want)

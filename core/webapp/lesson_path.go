@@ -90,7 +90,7 @@ func (d *learningDay) wordStep(kind study.ItemKind, keys []string, p progress.Wo
 	return lessonStepView{Kind: "words", Count: started, Goal: goal}, goal > 0
 }
 
-func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course, lesson int, p progress.Words, day *learningDay, passed, rolePlay bool) []lessonStepView {
+func (h *Handler) lessonPath(ctx context.Context, userID int64, c courseItems, lesson int, p progress.Words, day *learningDay, passed, rolePlay bool) []lessonStepView {
 	var steps []lessonStepView
 	offers := func(kind study.ItemKind, keys []string, minimum int) bool {
 		_, offered := h.drill(kind)
@@ -125,9 +125,9 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 			steps = append(steps, step)
 		}
 	}
-	for _, d := range h.lessonDrills {
+	for _, d := range c.drills {
 		if part := d.Lesson; !part.Optional {
-			if keys := part.Keys(c, lesson); offers(d.Kind, keys, 1) {
+			if keys := d.keys(lesson); offers(d.Kind, keys, 1) {
 				planned(part.Step, d.Kind, part.Direction, keys, part.Goal)
 			}
 		}
@@ -139,9 +139,9 @@ func (h *Handler) lessonPath(ctx context.Context, userID int64, c course.Course,
 	if offers(drill.KindSentence, keys, lessonMinSentences) {
 		planned("sentences", drill.KindSentence, drill.SentenceCompose, keys, drill.DailySentences)
 	}
-	for _, d := range h.lessonDrills {
+	for _, d := range c.drills {
 		if part := d.Lesson; part.Optional {
-			if keys := part.Keys(c, lesson); offers(d.Kind, keys, 1) {
+			if keys := d.keys(lesson); offers(d.Kind, keys, 1) {
 				steps = append(steps, lessonStepView{Kind: part.Step, Count: day.answeredOf(d.Kind, keys), Goal: min(part.Goal, len(keys)), Optional: true})
 			}
 		}

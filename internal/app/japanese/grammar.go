@@ -327,14 +327,16 @@ func newGrammarDrill(h host) webpart.Drill {
 	}
 }
 
-func (d grammarDrill) lessonKeys(c course.Course, lesson int) []string {
-	var keys []string
-	for _, g := range d.catalog.CourseGrammar(c, lesson, true) {
-		if jpquiz.CanAskGrammar(g) {
-			keys = append(keys, g.ItemKey())
+func (d grammarDrill) lessonKeys(c course.Course) func(lesson int) []string {
+	return func(lesson int) []string {
+		var keys []string
+		for _, g := range d.catalog.CourseGrammar(c, lesson, true) {
+			if jpquiz.CanAskGrammar(g) {
+				keys = append(keys, g.ItemKey())
+			}
 		}
+		return keys
 	}
-	return keys
 }
 
 func (d grammarDrill) progress(ctx context.Context, userID int64) (webpart.Progress, bool) {

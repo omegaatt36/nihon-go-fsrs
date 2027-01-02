@@ -17,6 +17,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
 type coursesView struct {
@@ -310,10 +311,11 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	if h.lessonChecks != nil {
 		askable = h.checkableWords(r.Context(), userID)
 	}
+	items := h.itemsIn(c)
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: h.lessonOrders(c, l.Number), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: items.count(orderStep, l.Number), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
 		if askable != nil {
-			lv.Check = h.lessonCheckFor(c, l.Number, askable, checks)
+			lv.Check = h.lessonCheckFor(items, l.Number, askable, checks)
 		}
 		for _, ex := range l.Examples {
 			ja := strings.TrimSpace(ex.Target)
@@ -449,10 +451,28 @@ func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	return out
 }
 
-func (h *Handler) lessonOrders(c course.Course, lesson int) int {
+type courseItems struct {
+	course.Course
+	drills []drillItems
+}
+
+type drillItems struct {
+	webpart.Drill
+	keys func(lesson int) []string
+}
+
+func (h *Handler) itemsIn(c course.Course) courseItems {
+	items := courseItems{Course: c}
 	for _, d := range h.lessonDrills {
-		if d.Lesson.Step == orderStep {
-			return len(d.Lesson.Keys(c, lesson))
+		items.drills = append(items.drills, drillItems{d, d.Lesson.Keys(c)})
+	}
+	return items
+}
+
+func (c courseItems) count(step string, lesson int) int {
+	for _, d := range c.drills {
+		if d.Lesson.Step == step {
+			return len(d.keys(lesson))
 		}
 	}
 	return 0
