@@ -100,3 +100,17 @@ func TestWorkEnglishAtStartup(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkEnglishHasWordOrderInEveryLesson(t *testing.T) {
+	parsed, err := course.Parse(bytes.NewReader(workEnglish), englishForMandarin.CourseRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := (&domain.Catalog{}).BuildCourse(parsed)
+	cut := englishParts(nil).Textbook.Cut
+	for _, l := range c.Lessons {
+		if got, all := len(cut(c, l.Number, true)), len(l.Examples); got < all*3/4 {
+			t.Errorf("lesson %d: only %d of %d sentences suit the word-order drill", l.Number, got, all)
+		}
+	}
+}

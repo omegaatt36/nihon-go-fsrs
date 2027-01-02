@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -115,5 +116,35 @@ func TestOrderAnswerAudio(t *testing.T) {
 				t.Errorf("got (Audio=%q, Speech=%q), want (%q, %q)", res.Audio, res.Speech, tc.wantAudio, tc.key)
 			}
 		})
+	}
+}
+
+func TestOrderQuizInALanguageWithSpaces(t *testing.T) {
+	h, store := newTestHandlerTeaching(t, &englishForMandarin, drill.KindSentence, drill.KindOrder)
+	id := importEnglishCourse(t, h)
+	q := decodeEnvelope[orderQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=order&course="+id+"&lesson=1", nil)).Data
+	if q.Joiner != " " || !q.First || len(q.Options) < 3 || strings.Join(q.Options, " ") == q.Answer {
+		t.Fatalf("question = %+v, want the words of an English sentence out of order", q)
+	}
+	if got := strings.Fields(q.Answer); !slices.Equal(slices.Sorted(slices.Values(q.Options)), slices.Sorted(slices.Values(got))) {
+		t.Errorf("pieces %q, want the words %q", q.Options, got)
+	}
+	res := decodeEnvelope[orderAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", url.Values{"kind": {"order"}, "key": {q.ItemKey}, "picked": {q.Answer}})).Data
+	if !res.Correct || res.Speech != q.Answer {
+		t.Errorf("result = %+v, want the sentence scored correct", res)
+	}
+	if _, found, err := store.Get(t.Context(), 0, drill.KindOrder, drill.OrderArrange, q.Answer); err != nil || !found {
+		t.Errorf("progress for %q: found = %v (err %v)", q.Answer, found, err)
+	}
+	if got := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data.Lessons[0]; got.Orders != len(got.Examples) {
+		t.Errorf("the course page counts %d word-order sentences of %d", got.Orders, len(got.Examples))
+	}
+}
+
+func TestOrderStaysOffWhereItIsNotOffered(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, drill.KindSentence)
+	id := importEnglishCourse(t, h)
+	if got := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data.Lessons[0]; got.Orders != 0 {
+		t.Errorf("the course page counts %d word-order sentences without the drill", got.Orders)
 	}
 }

@@ -3,12 +3,13 @@ package main
 import (
 	"slices"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 var englishForMandarin = language.Language{
@@ -26,7 +27,7 @@ var englishForMandarin = language.Language{
 	Tutor: map[string]language.Tutor{"zh-TW": englishTutorZH},
 }
 
-var englishDrills = []study.ItemKind{domain.ItemLessonWord, domain.ItemSentence}
+var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindOrder}
 
 func englishParts(webpart.Host) webpart.Parts {
 	return webpart.Parts{
@@ -35,6 +36,9 @@ func englishParts(webpart.Host) webpart.Parts {
 		},
 		Scenes: append(slices.Clone(workScenes), roleplay.Scenarios()...),
 		Digest: practice.DigestOptions{Topics: workTopics},
+		Textbook: webpart.Textbook{
+			Cut: course.WordCutter{Leading: []string{"a", "an", "the", "my", "your", "our", "their", "its"}}.Cut,
+		},
 	}
 }
 

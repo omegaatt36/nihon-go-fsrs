@@ -26,6 +26,7 @@ type orderQuizView struct {
 	Prompt       string
 	Answer       string
 	Options      []string
+	Joiner       string `json:",omitempty"`
 	ItemKey      string
 	Lesson       int
 	NextHref     string
@@ -166,6 +167,7 @@ func (h *Handler) renderOrderQuestion(w http.ResponseWriter, r *http.Request, us
 		Prompt:          s.Meaning,
 		Answer:          s.Target,
 		Options:         q.Chunks,
+		Joiner:          s.Joiner,
 		ItemKey:         s.ItemKey(),
 		Lesson:          s.Lesson,
 		NextHref:        nextHref,

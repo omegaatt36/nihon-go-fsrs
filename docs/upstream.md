@@ -124,7 +124,7 @@ course files and public API fields throughout the work.
    only after the second-language test works without changes to those packages.
 
 The [English prototype](english-prototype.md) (`cmd/english-web`) runs the
-second language as an app, not only a test. It offers two built-in drills
+second language as an app, not only a test. It offers three built-in drills
 through `webapp.Params.Drills` and one of its own through
 `webapp.Params.ChoiceDrills`. Its list of what is missing is the work left
 before step 8.

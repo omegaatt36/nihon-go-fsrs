@@ -310,7 +310,7 @@ about page; and the scenes of role-play and Live missions, if not the built-in
 ones. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
 lesson check, as Japanese grammar does. So does the shared word-order drill. Where a sentence is cut
-depends on the language, so that comes from `webpart.Textbook.Cut`. The English app
+depends on the language: `webpart.Textbook.Cut` says, or `course.WordCutter` cuts at the spaces. The English app
 brings credits and scenes at work, and its binary carries no Japanese dictionary.
 
 A language that names no words of its own for the study log gets those of the

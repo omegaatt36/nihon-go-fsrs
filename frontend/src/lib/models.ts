@@ -352,6 +352,7 @@ export interface Question {
   Prompt: string;
   Answer: string;
   Options: string[];
+  Joiner?: string;
   Accepted?: string[];
   Romaji?: string;
   Glyph?: string;
