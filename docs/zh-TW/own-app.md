@@ -7,6 +7,7 @@
 - 完整的頁面：首頁、每日計畫、課本、複習、錯題本、統計和設定，手機和電腦都能用。
 - FSRS 排程，進度存在一個 SQLite 檔案裡。
 - 兩種適用於任何語言的練習，題目來自課本檔案的單字和句子，另外還能用清單寫自己的練習。還有兩種適用於詞和詞之間有空格的語言。`drill.KindOrder` 讓學習者把句子排回正確的順序，沒有空格的語言只要自己提供 `Textbook.Cut` 也能用。`drill.KindLessonCloze` 會從句子裡拿掉一個課本單字；用 `Textbook.Forms` 列出單字的其他形式，例如複數，句子裡寫成那樣也找得到。
+- 課本頁面上的文法說明，以及 `drill.KindGrammar`：把句子裡的文法挖空來練習。把課本的文法點寫成[文法規則](data-pack.md#文法規則)的檔案，用 `course.ParseGrammarFile` 讀進來，再經由 `webpart.CatalogGrammar` 交給 `Textbook.Grammar`。
 - 跟讀：每天從課本挑三句，聽完跟著唸並錄音。
 
 開始之前：

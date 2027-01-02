@@ -291,7 +291,7 @@
 
   <nav class="links">
     {#if data.Cards.some((card) => card.Kind === 'vocab')}<button onclick={() => app.go('/ui/exam-plan')}>{app.t('home.links.examPlan')}</button>{/if}
-    {#if data.Cards.some((card) => card.Kind === 'grammar')}<button onclick={() => app.go('/ui/grammar')}>{app.t('home.links.grammar')}</button>{/if}
+    {#if data.HasGrammarList && data.Cards.some((card) => card.Kind === 'grammar')}<button onclick={() => app.go('/ui/grammar')}>{app.t('home.links.grammar')}</button>{/if}
     {#if data.Cards.some((card) => card.Kind === 'onyomi')}<button onclick={() => app.go('/ui/onyomi')}>{app.t('onyomi.title')}</button>{/if}
     {#if data.ReminderConfigured}<button onclick={() => app.go('/ui/reminder')}>{app.t('home.links.reminder')}</button>{/if}
     {#if data.AgentsConfigured}<button onclick={() => app.go('/ui/agents')}>{app.t('home.links.agents')}</button>{/if}

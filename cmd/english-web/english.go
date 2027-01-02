@@ -27,9 +27,9 @@ var englishForMandarin = language.Language{
 	Tutor: map[string]language.Tutor{"zh-TW": englishTutorZH},
 }
 
-var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindLessonCloze, drill.KindOrder}
+var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindGrammar, drill.KindLessonCloze, drill.KindOrder}
 
-func englishParts(webpart.Host) webpart.Parts {
+func englishParts(grammar *course.GrammarCatalog) webpart.Parts {
 	return webpart.Parts{
 		Credits: []webpart.Credit{
 			{Name: "CMU Pronouncing Dictionary (Work English IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
@@ -37,8 +37,9 @@ func englishParts(webpart.Host) webpart.Parts {
 		Scenes: append(slices.Clone(workScenes), roleplay.Scenarios()...),
 		Digest: practice.DigestOptions{Topics: workTopics},
 		Textbook: webpart.Textbook{
-			Cut:   course.WordCutter{Leading: []string{"a", "an", "the", "my", "your", "our", "their", "its"}}.Cut,
-			Forms: englishForms,
+			Cut:     course.WordCutter{Leading: []string{"a", "an", "the", "my", "your", "our", "their", "its"}}.Cut,
+			Forms:   englishForms,
+			Grammar: webpart.CatalogGrammar(grammar),
 		},
 	}
 }

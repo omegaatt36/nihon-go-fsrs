@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/testutil"
 )
@@ -167,8 +170,8 @@ func TestGrammarAudioOnCourseNotesAndQuizResults(t *testing.T) {
 	})
 
 	id := importSampleCourse(t, h)
-	course := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
-	waNote := course.Lessons[0].Grammar[0]
+	page := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
+	waNote := page.Lessons[0].Grammar[0]
 	if waNote.Examples[0].Audio != "examples/watashi.mp3?v=ex01" || waNote.Examples[1].Audio != "" {
 		t.Errorf("grammar note examples audio = (%q, %q)", waNote.Examples[0].Audio, waNote.Examples[1].Audio)
 	}
@@ -202,5 +205,43 @@ func TestGrammarAudioOnCourseNotesAndQuizResults(t *testing.T) {
 				t.Errorf("Audio = %q, want %q", res.Audio, tc.wantAudio)
 			}
 		})
+	}
+}
+
+func TestGrammarOfAnotherLanguage(t *testing.T) {
+	h, _ := newTestHandlerTeaching(t, &englishForMandarin, drill.KindSentence, drill.KindGrammar)
+	id := importEnglishCourse(t, h)
+	hasCard := func(c homeCardView) bool { return c.Kind == drill.KindGrammar }
+	if home := getHome(t, h); slices.ContainsFunc(home.Cards, hasCard) {
+		t.Error("grammar card shown for a course without rules")
+	}
+
+	rules, err := course.NewGrammarCatalog(course.GrammarBookFile{Book: "Everyday English", Points: []course.GrammarPointDef{{
+		Key: "be", Lesson: 1, Title: "be 動詞", Pattern: "S + be", Note: "依主詞變化。",
+		Blanks: []string{`^I (am) `, `^She (is) `}, Options: []string{"am", "is", "are", "be"},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.textbook = webpart.Textbook{Grammar: webpart.CatalogGrammar(rules)}.WithDefaults()
+
+	home := getHome(t, h)
+	if !slices.ContainsFunc(home.Cards, hasCard) || home.HasGrammarList {
+		t.Errorf("home = %+v with the grammar list %v, want the drill and no list of built-in points", home.Cards, home.HasGrammarList)
+	}
+	c := decodeEnvelope[courseView](t, serve(t, h.handleCourse, "/ui/api/course?id="+id, nil)).Data
+	if notes := c.Lessons[0].Grammar; len(notes) != 1 || len(notes[0].Examples) != 2 {
+		t.Errorf("notes = %+v, want the point with its two sentences", notes)
+	}
+	q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar&plan=1&course="+id+"&lesson=1&scope=only", nil)).Data
+	if q.ItemKey != "be" || !q.First || q.Pattern != "S + be" || q.Example == nil {
+		t.Fatalf("question = %+v, want the new point explained in today's plan", q)
+	}
+	form := url.Values{"kind": {"grammar"}, "key": {"be"}, "prefix": {q.Sentence.Prefix}, "suffix": {q.Sentence.Suffix}, "zh": {q.Sentence.Translation}, "picked": {q.Answer}}
+	if res := decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data; !res.Correct || res.Note == "" {
+		t.Errorf("result = %+v, want a right answer with the note", res)
+	}
+	if label := h.reviewLabel(drill.KindGrammar, "be"); label != "第 1 課：be 動詞" {
+		t.Errorf("label = %q", label)
 	}
 }

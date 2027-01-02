@@ -50,7 +50,7 @@
   <Choice legend={app.t('params.common.jlptSet')} options={optionsOf(labels, 'vset')} bind:value={s.adjective.set} onchange={save} />
   <p class="hint">{app.t('params.adjective.hint')}</p>
 {:else if data.Kind === 'grammar'}
-  <p class="hint">{app.t('params.grammar.hint')}</p>
+  <p class="hint">{app.t(app.targetLang === 'ja' ? 'params.grammar.hint' : 'params.grammar.courseHint')}</p>
 {:else if data.Kind === 'lesson_cloze'}
   <p class="hint">{app.t('params.lessonCloze.hint')}</p>
 {:else if data.Kind === 'order'}

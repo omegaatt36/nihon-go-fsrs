@@ -46,6 +46,7 @@ type homeView struct {
 	RolePlayAvailable  bool
 	ReadingAvailable   bool
 	WordListAvailable  bool
+	HasGrammarList     bool
 	Readable           []webpart.ReadablePassage `json:",omitempty"`
 	Resting            int                       `json:",omitempty"`
 	CoursesAvailable   bool
@@ -155,6 +156,7 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 		RolePlayAvailable:  h.aiAvailable(r.Context(), userID, ai.RolePlay),
 		ReadingAvailable:   h.hasPage("reading"),
 		WordListAvailable:  h.hasPage("browse"),
+		HasGrammarList:     h.hasPage("grammar"),
 		Readable:           readable,
 		Resting:            len(h.restingCards(r, userID, h.reviewKinds(), now)),
 		CoursesAvailable:   h.courses != nil,
