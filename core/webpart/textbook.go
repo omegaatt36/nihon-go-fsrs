@@ -12,11 +12,12 @@ type Textbook struct {
 	WordAudio func(course.Entry) WordAudio
 	LineAudio func(text string) string
 	// Cut lists the sentences of the lessons up to through, or of that lesson only, in the pieces
-	// the word-order drill shuffles. It leaves out the ones that do not suit the drill.
+	// the word-order drill shuffles, without the ones that do not suit it. When it is nil,
+	// sentences are cut at their spaces.
 	Cut func(c course.Course, through int, only bool) []course.CutSentence
 }
 
-// WithDefaults fills in what a language without grammar notes and recordings needs.
+// WithDefaults fills in what a language without grammar notes, recordings and cuts of its own needs.
 func (t Textbook) WithDefaults() Textbook {
 	if t.Build == nil {
 		t.Build = func(in course.Import) course.Course {
@@ -33,7 +34,7 @@ func (t Textbook) WithDefaults() Textbook {
 		t.LineAudio = func(string) string { return "" }
 	}
 	if t.Cut == nil {
-		t.Cut = func(course.Course, int, bool) []course.CutSentence { return nil }
+		t.Cut = course.WordCutter{}.Cut
 	}
 	return t
 }

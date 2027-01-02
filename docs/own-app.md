@@ -12,7 +12,9 @@ What your app gets:
   and settings, on a phone or a computer.
 - The FSRS schedule, kept in a SQLite file.
 - Two drills that work for any language, over the words and the sentences of a
-  course file, and drills you write as a list.
+  course file, and drills you write as a list. A third one, `drill.KindOrder`, asks
+  the learner to put a sentence back in order. It needs a language with spaces
+  between words, or a `Textbook.Cut` of your own.
 - Shadowing: three sentences of the course a day to hear, repeat and record.
 
 Before you start:
