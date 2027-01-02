@@ -44,6 +44,7 @@ type lessonWordAnswerView struct {
 
 type learnerWords struct {
 	courses []course.Course
+	own     []course.Word
 }
 
 func (h *Handler) loadLearnerWords(ctx context.Context, userID int64) (learnerWords, error) {
@@ -51,7 +52,21 @@ func (h *Handler) loadLearnerWords(ctx context.Context, userID int64) (learnerWo
 	if err != nil {
 		return learnerWords{}, err
 	}
-	return learnerWords{courses: courses}, nil
+	words := learnerWords{courses: courses}
+	own, err := h.ownWords.Words(ctx, userID)
+	if err != nil {
+		return learnerWords{}, fmt.Errorf("load own words: %w", err)
+	}
+	taken := map[string]bool{}
+	for _, w := range words.all() {
+		taken[w.ItemKey()] = true
+	}
+	for _, w := range own {
+		if !taken[w.ItemKey()] {
+			words.own = append(words.own, w)
+		}
+	}
+	return words, nil
 }
 
 func (l learnerWords) reached() []course.Word {
@@ -59,7 +74,7 @@ func (l learnerWords) reached() []course.Word {
 	for _, c := range l.courses {
 		out = append(out, c.Words(c.CurrentLesson, false)...)
 	}
-	return out
+	return append(out, l.own...)
 }
 
 func (l learnerWords) all() []course.Word {
@@ -67,16 +82,33 @@ func (l learnerWords) all() []course.Word {
 	for _, c := range l.courses {
 		out = append(out, c.Words(c.LastLesson(), false)...)
 	}
-	return out
+	return append(out, l.own...)
 }
 
-func (l learnerWords) course(id int64) []course.Word {
+func (l learnerWords) optionsFor(word course.Word) []course.Word {
 	for _, c := range l.courses {
-		if c.ID == id {
+		if c.ID == word.Course {
 			return c.Words(c.LastLesson(), false)
 		}
 	}
-	return nil
+	if drill.CanAskLessonWord(word, l.own) {
+		return l.own
+	}
+	borrowed := l.all()
+	for i := range borrowed {
+		borrowed[i].Course = word.Course
+	}
+	return borrowed
+}
+
+func (l learnerWords) first(marks map[string]string) []course.Word {
+	var out []course.Word
+	for _, w := range l.all() {
+		if marks[w.ItemKey()] == study.MarkNext {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 func (l learnerWords) find(key string) (course.Word, bool) {
@@ -123,6 +155,9 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 			renderError(w, r, http.StatusNotFound, "course not found")
 			return
 		}
+		if scope.Plan {
+			pool = append(pool, words.first(h.scheduler.MarksFor(r.Context(), userID))...)
+		}
 	} else {
 		pool = words.reached()
 	}
@@ -154,9 +189,9 @@ func (h *Handler) handleLessonWordQuiz(w http.ResponseWriter, r *http.Request, u
 func (h *Handler) renderLessonWordQuestion(w http.ResponseWriter, r *http.Request, userID int64, words learnerWords, pool []course.Word, asks []drillAsk[course.Word], nextHref string, at webpart.Asking) {
 	q, direction, ok, err := nextQuestion(pool, asks, func(word course.Word, direction string) (drill.LessonWordQuestion, bool) {
 		if direction == drill.LessonWordListening {
-			return drill.GenerateLessonWordListening(word, words.course(word.Course))
+			return drill.GenerateLessonWordListening(word, words.optionsFor(word))
 		}
-		return drill.GenerateLessonWord(word, words.course(word.Course))
+		return drill.GenerateLessonWord(word, words.optionsFor(word))
 	})
 	if err != nil {
 		h.renderProgressUnavailable(w, r, "failed to pick the next question", err)

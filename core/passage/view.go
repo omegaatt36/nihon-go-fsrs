@@ -15,6 +15,14 @@ type View struct {
 	Known         map[string]KnownWords `json:",omitempty"`
 	Frequent      []Word                `json:",omitempty"`
 	Story         *StoryOffer           `json:",omitempty"`
+	// Study is set where the learner can study any word they find. The list of articles has the
+	// words they saved, the newest first.
+	Study *StudyList `json:",omitempty"`
+}
+
+// StudyList is the words a learner saved from texts.
+type StudyList struct {
+	Words []Word
 }
 
 // StoryOffer says how many words the learner has mastered, and how many the AI needs for a story.
@@ -34,7 +42,7 @@ type KnownWords struct {
 }
 
 // Word is a word found in a sentence, where it stands as Surface. Key is its progress key, empty
-// when the learner cannot study it.
+// when no drill asks it. Own says that the learner saved it from a text.
 type Word struct {
 	Key        string
 	Surface    string
@@ -45,6 +53,7 @@ type Word struct {
 	DetailHref string
 	State      WordState `json:",omitempty"`
 	Count      int       `json:",omitempty"`
+	Own        bool      `json:",omitempty"`
 }
 
 // WordState is how far the learner is with a word.

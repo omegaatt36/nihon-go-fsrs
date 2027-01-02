@@ -50,6 +50,8 @@
     const href = drill && !step.Optional ? planHref(drill) : drill;
     const detail = back
       ? catchUpDetail(c, back)
+      : step.Kind === 'words' && step.First
+        ? app.t('home.day.lesson.wordsFirstDetail', { learned: c.LessonLearned, total: c.LessonTotal, count: step.First })
       : step.Kind === 'words'
         ? app.t('home.day.lesson.wordsDetail', { learned: c.LessonLearned, total: c.LessonTotal })
         : app.t(`home.day.lesson.${step.Kind}Detail` as MessageKey);

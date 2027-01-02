@@ -1344,6 +1344,26 @@ try {
   await waitText('拆解句子結構');
   console.log('PASS reading an own English text and looking up its words');
 
+  await click('[aria-label="把「plan」加入練習"]');
+  await until(() => evaluate('document.querySelector(".study-word input")?.value.length > 0'), 'the form should start with the meaning of the dictionary');
+  await evaluate(`(() => {
+    const field = document.querySelector('.study-word input');
+    field.value = '計畫（上線用）';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await clickText('存起來練習');
+  await waitText('已加入');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/reading` });
+  await waitText('我的生字（1）');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
+  await waitText('先學你加入的 1 個字');
+  await send('Page.navigate', { url: `${englishOrigin}/ui/reading` });
+  await waitText('我的生字（1）');
+  await click('[aria-label="修改「plan」的意思，或移除"]');
+  await clickText('移除');
+  await until(() => evaluate('!document.querySelector(".study-word")'), 'a removed word should leave the list');
+  console.log('PASS saving a word of an English text to study, finding it in the plan and removing it');
+
   await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
   await waitText('逐句跟讀');
   await evaluate(fakeRecorder);

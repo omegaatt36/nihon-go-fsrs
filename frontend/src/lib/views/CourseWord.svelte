@@ -15,7 +15,7 @@
     </div>
     <AudioButton text={data.Word} />
   </div>
-  <span class="chip">{app.t('course.lessonTitle', { number: data.Lesson })}</span>
+  {#if data.Lesson}<span class="chip">{app.t('course.lessonTitle', { number: data.Lesson })}</span>{/if}
   <p class="word-gloss">{data.Meaning}</p>
   <p class="hint">{app.t('courseWord.answers', { correct: data.Correct, wrong: data.Wrong })}</p>
 </section>

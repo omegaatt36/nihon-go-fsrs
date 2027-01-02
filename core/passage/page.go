@@ -18,16 +18,22 @@ import (
 type OwnPage struct {
 	Host  webpart.Host
 	Texts OwnTexts
+	// Study may be left out, and then words are only looked up.
+	Study *StudyWords
 	// Words finds the words of a sentence, in order.
 	Words func(ctx context.Context, userID int64, sentence string) ([]Word, error)
 }
 
 // Page is what the web app serves.
 func (p OwnPage) Page() webpart.Page {
-	return webpart.Page{Name: "reading", Get: p.serve, Requests: append([]webpart.Request{
+	requests := append([]webpart.Request{
 		{Method: http.MethodPost, Path: "reading/ask", Serve: Tutor{Host: p.Host, Feed: p.feed}.Ask},
 		{Method: http.MethodGet, Path: "reading/words", Serve: p.sentenceWords},
-	}, p.Texts.Requests()...)}
+	}, p.Texts.Requests()...)
+	if p.Study != nil {
+		requests = append(requests, p.Study.Requests()...)
+	}
+	return webpart.Page{Name: "reading", Get: p.serve, Requests: requests}
 }
 
 func (p OwnPage) feed(ctx context.Context, userID int64, _ string) (Feed, error) {
@@ -56,6 +62,9 @@ func (p OwnPage) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 			return
 		}
 		view.Article = &feed.Articles[i]
+	}
+	if p.Study != nil {
+		view.Study = p.Study.list(r.Context(), userID, view.Article != nil)
 	}
 	if err := p.Host.Render(w, r, "reading", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)
