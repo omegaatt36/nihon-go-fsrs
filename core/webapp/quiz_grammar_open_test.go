@@ -59,7 +59,7 @@ func TestOpenGrammarWithoutCourses(t *testing.T) {
 		t.Fatal("home has no grammar card for the open points")
 	}
 
-	q := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar", nil)).Data
+	q := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, "/ui/api/quiz?kind=grammar", nil)).Data
 	if q.ItemKey != "open-n5-masu" || q.Lesson != 0 || q.Title != "ます（禮貌現在式）" || q.Answer != "ます" || len(q.Options) != 4 {
 		t.Fatalf("question = %+v, want the open ます point in Chinese with four options", q)
 	}
@@ -67,7 +67,7 @@ func TestOpenGrammarWithoutCourses(t *testing.T) {
 		t.Errorf("translation = %q, want a Chinese clue", q.Sentence.Translation)
 	}
 	form := url.Values{"kind": {"grammar"}, "key": {q.ItemKey}, "prefix": {q.Sentence.Prefix}, "suffix": {q.Sentence.Suffix}, "zh": {q.Sentence.Translation}, "picked": {q.Answer}}
-	res := decodeEnvelope[japanese.GrammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
+	res := decodeEnvelope[grammarAnswerView](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).Data
 	if !res.Correct || res.Note == "" || res.Pattern != "V-ます" {
 		t.Errorf("result = %+v, want a right answer with the explanation", res)
 	}
@@ -76,7 +76,7 @@ func TestOpenGrammarWithoutCourses(t *testing.T) {
 	req.Header.Set("X-Nihongo-Locale", "en")
 	rec := httptest.NewRecorder()
 	h.handleQuiz(rec, req)
-	en := decodeEnvelope[japanese.GrammarQuizView](t, rec).Data
+	en := decodeEnvelope[grammarQuizView](t, rec).Data
 	if en.Title != "ます (polite present)" || (en.Sentence.Translation != "I eat bread every morning." && en.Sentence.Translation != "I read books at night.") {
 		t.Errorf("English question = %+v, want the English explanation and clue", en)
 	}

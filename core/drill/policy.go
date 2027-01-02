@@ -23,7 +23,7 @@ func CoursePolicy() study.Policy {
 			KindLessonWord: {LessonWordListening: true},
 		},
 		RolloutDailyStarts: 10,
-		ExtraDailyStarts:   map[study.ItemKind]int{KindSentence: DailySentences},
+		ExtraDailyStarts:   map[study.ItemKind]int{KindSentence: DailySentences, KindGrammar: DailyGrammar},
 		SelfRatedKinds:     map[study.ItemKind]bool{KindShadow: true},
 		Rest: study.RestRule{
 			MissedDays: 5, Window: 30 * 24 * time.Hour, For: 14 * 24 * time.Hour,

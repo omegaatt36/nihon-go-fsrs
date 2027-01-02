@@ -78,7 +78,7 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `core/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps. Knows no Japanese; only its tests run it with the Japanese parts |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji, on'yomi and grammar. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji and on'yomi. Brings the grammar that the shared drill asks. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
 | `core/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
@@ -310,7 +310,8 @@ the word list, grammar notes and recordings); and the counts and credits for the
 about page; and the scenes of role-play and Live missions, if not the built-in
 ones. A drill with something to practise in each lesson says so in
 `webpart.Drill.Lesson`, and the web app puts it on the lesson path and in the
-lesson check, as Japanese grammar does. So do the shared word-order and fill-in drills. Where a sentence is cut
+lesson check, as the shared grammar, word-order and fill-in drills do. The grammar is
+what `webpart.Textbook.Grammar` lists, from grammar files with `webpart.CatalogGrammar`. Where a sentence is cut
 depends on the language: `webpart.Textbook.Cut` says, or `course.WordCutter` cuts at the spaces.
 `webpart.Textbook.Forms` lists the ways a sentence may write a word, so that the fill-in drill finds *sent* for *send*. The English app
 brings credits and scenes at work, and its binary carries no Japanese dictionary.

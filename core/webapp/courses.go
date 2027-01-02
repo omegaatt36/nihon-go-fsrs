@@ -442,10 +442,10 @@ func (h *Handler) learnedSentences(ctx context.Context, userID int64) func(key s
 
 func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 	var out []grammarNoteView
-	for _, n := range h.textbook.Notes(c, lesson) {
-		v := grammarNoteView{Key: n.Key, Title: n.Title, Pattern: n.Pattern, Note: n.Note}
-		for _, e := range n.Examples {
-			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: e.Audio})
+	for _, g := range h.textbook.Grammar.Points(c, lesson, true) {
+		v := grammarNoteView{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
+		for _, e := range g.Examples {
+			v.Examples = append(v.Examples, courseExampleView{JA: e.Target, ZH: e.Meaning, Audio: h.textbook.Grammar.Audio(g.Point.Key, e.Target)})
 		}
 		out = append(out, v)
 	}

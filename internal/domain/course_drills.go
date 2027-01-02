@@ -10,6 +10,9 @@ const (
 	ItemOrder    = drill.KindOrder
 	OrderArrange = drill.OrderArrange
 
+	ItemGrammar = drill.KindGrammar
+	GrammarFill = drill.GrammarFill
+
 	ItemShadow = drill.KindShadow
 
 	ItemLessonWord      = drill.KindLessonWord

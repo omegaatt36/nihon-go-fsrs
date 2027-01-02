@@ -33,7 +33,6 @@ func Parts(o Options) func(webpart.Host) webpart.Parts {
 			newAdjectiveDrill(h, quizzes.Adjective),
 			newParticleDrill(h, quizzes.Particle),
 			newClozeDrill(h, quizzes.Cloze),
-			newGrammarDrill(h),
 			newCounterDrill(h),
 			newKanjiDrill(h, quizzes.Kanji),
 		}

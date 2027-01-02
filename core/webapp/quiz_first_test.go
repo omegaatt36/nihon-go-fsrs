@@ -46,7 +46,7 @@ func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
 	h := newOpenGrammarHandler(t)
 	const target = "/ui/quiz?kind=grammar&focus=open-n5-masu"
 
-	asked := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	asked := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 	if !asked.First || asked.Pattern != "V-ます" || asked.Note == "" {
 		t.Fatalf("question = %+v, want the point taught before it is asked", asked)
 	}
@@ -59,7 +59,7 @@ func TestGrammarQuizTeachesAPointAtFirstSight(t *testing.T) {
 	if got := decodeEnvelope[struct{}](t, serve(t, h.handleAnswer, "/ui/api/answer", form)).View; got != "grammar_result" {
 		t.Fatalf("answer view = %q, want grammar_result", got)
 	}
-	again := decodeEnvelope[japanese.GrammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
+	again := decodeEnvelope[grammarQuizView](t, serve(t, h.handleQuiz, target, nil)).Data
 	if again.First || again.Pattern != "" || again.Example != nil {
 		t.Errorf("second question = %+v, want the point asked straight away", again)
 	}
