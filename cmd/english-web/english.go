@@ -6,6 +6,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/language"
+	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/roleplay"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
@@ -29,10 +30,13 @@ var englishForMandarin = language.Language{
 
 var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindGrammar, drill.KindLessonCloze, drill.KindOrder}
 
-func englishParts(grammar *course.GrammarCatalog) webpart.Parts {
+func englishParts(h webpart.Host, grammar *course.GrammarCatalog, texts learner.OwnTextStore) webpart.Parts {
 	return webpart.Parts{
+		Pages: []webpart.Page{ownEnglishTexts(h, texts).Page()},
 		Credits: []webpart.Credit{
-			{Name: "CMU Pronouncing Dictionary (Work English IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
+			{Name: "CMU Pronouncing Dictionary (IPA)", URL: "https://github.com/cmusphinx/cmudict", License: "BSD-2-Clause"},
+			{Name: "Chinese Open Wordnet", URL: "https://github.com/bond-lab/cow", License: "WordNet License"},
+			{Name: "Princeton WordNet 3.0", URL: "https://wordnet.princeton.edu/", License: "WordNet License"},
 		},
 		Scenes: append(slices.Clone(workScenes), roleplay.Scenarios()...),
 		Digest: practice.DigestOptions{Topics: workTopics},

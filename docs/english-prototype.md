@@ -103,6 +103,33 @@ and a short conversation. At five new words a day it lasts about 80 days.
   spelling starts it afresh. Someone who deletes the course and has another one does not
   get it back.
 
+## Read your own English
+
+Under **English reading** on the home page, paste an email, an article or notes. The app
+cuts the text into sentences, joining lines that were only wrapped, and keeps it in the
+learner's account: up to 50 texts of 20,000 characters. Nobody else sees them.
+
+Tap a sentence to look up its words, hear it, repeat it aloud, or ask the
+[reading tutor](#what-it-has) about it. A word from a course keeps the meaning the course gives it. Any
+other word, or a phrase such as *carry out*, comes from a dictionary built into the
+app, and no text leaves the server for it. Words such as *the* and *of*, and names, are
+left out.
+
+The dictionary is open data, in `cmd/english-web/dictionary`:
+
+- The Chinese comes from the [Chinese Open Wordnet](https://github.com/bond-lab/cow) 1.1,
+  which explains the word senses of Princeton WordNet 3.0. OpenCC turned it into Traditional
+  Chinese with Taiwan wording.
+- The IPA comes from the CMU Pronouncing Dictionary, one pronunciation a word.
+- It has about 58,000 words and phrases, 43,000 of them with Chinese. Common words such
+  as *database* lack it, and some have an odd first meaning, because the source
+  lists translations without saying which is usual.
+- `LICENSE` next to it holds the licences of the three sources, which allow changes and
+  copies with their notice.
+
+`go run ./cmd/gen-english-dictionary` writes the files again from the WordNet database
+files, `cow-1.1.xml` and `cmudict.dict`; `-h` lists the paths it needs.
+
 ## What it has
 
 - The study language `englishForMandarin`: English target text, Mandarin
@@ -143,8 +170,8 @@ and a short conversation. At five new words a day it lasts about 80 days.
   summaries, weekly figures and milestones. Then comes one new grammar point a day, beside
   the daily limit. Word order and the fill-in drill are optional
   steps of the path. The check asks one question of each of these three.
-- Four AI features with `--gemini-api-key`: an explanation of a wrong sentence
-  answer, a memory aid on the page of a course word missed at least twice, which the
+- Five AI features with `--gemini-api-key`: a tutor who explains a sentence of a text the
+  learner saved, an explanation of a wrong sentence answer, a memory aid on the page of a course word missed at least twice, which the
   mistakes notebook links to, role-play with an English-speaking partner, hints and
   corrections in Mandarin, and a [voice chat](ai.md#voice-chat) with a coach who asks
   about today's course words and sentences. After a voice chat, the words answered
@@ -168,10 +195,10 @@ and a short conversation. At five new words a day it lasts about 80 days.
 
 ## What it does not have yet
 
-- The other AI features. The reading tutor works on the Japanese passages and pronunciation scoring on Japanese speech,
-  so these stay off.
-- English reading and a word list outside courses. The Japanese app brings its own pages
-  for both, so this one has neither.
+- Pronunciation scoring, which works on Japanese speech, so it stays off.
+- Graded texts, news and a word list outside courses. The Japanese app brings its own
+  pages for these.
+- Studying a word found in a text. Only the words of a course are asked.
 - Telegram, data packs and audio.
 
 ## Flags
@@ -197,10 +224,11 @@ and a short conversation. At five new words a day it lasts about 80 days.
 | `--dev-user-id` | `DEV_USER_ID` | `0` | Account the dev sign-in code signs in to. |
 | `--local-user-id` | `LOCAL_USER_ID` | `0` | Signs every visitor into this account with one tap and gives it the Work English course. Use a loopback IP address or `localhost`. |
 | `--gemini-api-key` | `GEMINI_API_KEY` | | Gemini API key. Empty turns the AI features off. |
-| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations, memory aids, role-play and the review of a voice chat. |
+| `--gemini-text-model` | `GEMINI_TEXT_MODEL` | `gemini-helium` | Text model for answer explanations, memory aids, the reading tutor, role-play and the review of a voice chat. |
 | `--gemini-live-model` | `GEMINI_LIVE_MODEL` | `gemini-4-live` | Model for voice chat. |
 | `--gemini-daily-explain` | `GEMINI_DAILY_EXPLAIN` | `50` | Wrong-answer explanations per learner per day. |
 | `--gemini-daily-mnemonic` | `GEMINI_DAILY_MNEMONIC` | `20` | Memory aids for missed words per learner per day. |
+| `--gemini-daily-reading` | `GEMINI_DAILY_READING` | `30` | Reading tutor answers per learner per day. |
 | `--gemini-daily-role-play` | `GEMINI_DAILY_ROLE_PLAY` | `120` | Role-play partner replies per learner per day. |
 | `--gemini-daily-live` | `GEMINI_DAILY_LIVE` | `6` | Voice chats per learner per day, up to 15 minutes each. The admin is exempt; `0` turns them off for everyone. |
 | `--courses-dir` | `NIHONGO_COURSES_DIR` | | Directory of English course files to import at startup. |

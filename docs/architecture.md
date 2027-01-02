@@ -74,12 +74,14 @@ core/sqlite ── modernc.org/sqlite store, sqlc queries, migrations
 | `cmd/pack-anki`, `cmd/gen-kana-audio` | Build a personal pack and audio |
 | `cmd/gen-open-audio` | Plan, synthesize and verify an audio pack with `audio-manifest.json` |
 | `cmd/gen-site-trial` | Write the website's trial round from the on'yomi drill |
+| `cmd/gen-english-dictionary` | Write the English app's dictionary from the Chinese Open Wordnet, WordNet and the CMU Pronouncing Dictionary |
 | `cmd/check-reading` | Check reading feeds without storing articles |
 | `bootstrap` | Shared `urfave/cli` entry point: signal handling and the fallback time zone |
 | `core/coordinator` | Cancels sibling servers on failure and returns startup and shutdown errors |
 | `core/webapp` | Handlers, sign-in and sessions, guest mode, rate limits, the prompts and answers of the AI features, audio serving, the embedded frontend (`frontend/` is generated), and the OAuth endpoints, consent page, client metadata fetching and `private_key_jwt` checks for AI apps. Knows no Japanese; only its tests run it with the Japanese parts |
-| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji and on'yomi. Brings the grammar that the shared drill asks. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
+| `internal/app/japanese` | Asks and grades the drills only Japanese has: kana, words, conjugation, particles, cloze, counters, kanji and on'yomi. Brings the grammar that the shared drill asks. Serves the pages only it has: the mock test, the grammar list, the on'yomi rules, the word list, a word's own page with its memory aid, graded reading with shadowing, the learner's own texts (`core/passage`) and stories by the AI, and the JLPT exam plan. Scores pronunciation. `cmd/internal/server` hands it to the web app |
 | `core/webpart` | `Drill` and `Page`, what the web app needs from each, and `Host`, what they may ask of the web app. Neither side imports the other |
+| `core/passage` | Reading in any language: what an article and a word in it are, the texts a learner saved, and the tutor who answers about a sentence. A language gives it how to cut a text into sentences and how to look up words. `OwnPage` is the whole reading page of a language that has only the learner's own texts |
 | `core/mcp` | A Model Context Protocol server over stateless Streamable HTTP (revision 2026-07-28, plus the `initialize` handshake of earlier revisions). Knows nothing of Japanese or of this app: the webapp gives it the tools and a token check. Standard library only |
 | `internal/app/bot` | Bot commands, sign-in codes and delivering reminders over Telegram |
 | `core/observability` | Operational metrics on a listener of their own |
@@ -295,7 +297,7 @@ the browser app at `/ui/<name>` and the page's data to signed-in learners at
 `/ui/api/<name>`; without the page both answer 404. It also lists the other
 requests it makes, such as saving a word's mark. Japanese brings the mock test,
 the grammar list, the word list, a word's own page, the reading pages and the
-JLPT exam plan. The home page links to each only where it exists.
+JLPT exam plan. The home page links to each only where it exists. The English app brings one page, `passage.OwnPage`, to read the learner's own texts.
 
 The rest of the parts is what shared pages need from the language: the word
 list's levels in order, each with its name, its words and whether the home page
@@ -393,8 +395,9 @@ so it stays Japanese.
 The shared views are the home page and daily plan, statistics, the mistakes
 notebook (`Review.svelte`), round summaries, courses and lesson dialogues,
 assistant access and settings. They mark text in the language being learned
-with `app.targetLang` rather than `ja`. Drill views, ruby, pitch marks and
-the reading pages stay Japanese.
+with `app.targetLang` rather than `ja`, and so do the reading pages, which leave out
+furigana and subtitle files for other languages. Drill views, ruby and pitch marks
+stay Japanese.
 
 `Language.CourseRules` holds the language's course checks, so course
 import uses `jpcourse.LessonRules` only for Japanese. The web package's
