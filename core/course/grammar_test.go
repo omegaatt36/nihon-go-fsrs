@@ -95,6 +95,31 @@ func TestNewGrammarPointAndCatalogValidation(t *testing.T) {
 	}
 }
 
+func TestGrammarOptionSets(t *testing.T) {
+	def := GrammarPointDef{
+		Key:        "ing",
+		Blanks:     []string{` is (\w+ing|busy) `},
+		Options:    []string{"busy", "ready"},
+		OptionSets: [][]string{{"working", "works", "worked"}, {"testing", "tests", "tested"}},
+	}
+	p, err := NewGrammarPoint(def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	def.OptionSets[1][1] = "changed"
+	for answer, want := range map[string][]string{
+		"working": {"works", "worked"}, "testing": {"tests", "tested"}, "busy": {"ready"}, "resting": {"busy", "ready"},
+	} {
+		if got := p.Distractors(answer); !slices.Equal(got, want) {
+			t.Errorf("Distractors(%s) = %v, want %v", answer, got, want)
+		}
+	}
+	def.Options = nil
+	if _, err := NewGrammarPoint(def); err != nil {
+		t.Errorf("a point with option sets alone: %v", err)
+	}
+}
+
 func TestGrammarCatalogMatchingAndRepeats(t *testing.T) {
 	cat, err := NewGrammarCatalog(GrammarBookFile{
 		Book: "Demo Book 1",
