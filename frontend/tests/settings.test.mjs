@@ -82,7 +82,7 @@ test('review leaves out only the drills the learner turned off', () => {
 
 test('a list of drills to review, as older versions saved it, becomes the drills left out', () => {
   const off = (reviewKinds) => withStorage({ nihongo_prefs_v2: JSON.stringify({ reviewKinds }) }, () => loadPrefs().reviewOff);
-  assert.deepEqual(off(['verb', 'bogus', 'vocab', 'vocab']), ['kana', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word']);
+  assert.deepEqual(off(['verb', 'bogus', 'vocab', 'vocab']), ['kana', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word', 'lesson_cloze']);
   assert.deepEqual(off([]), KINDS);
   assert.deepEqual(off('kana'), []);
   assert.deepEqual(off(['kana', 'vocab', 'verb', 'particle', 'cloze']), [], 'every drill of the version before the adjective drill');

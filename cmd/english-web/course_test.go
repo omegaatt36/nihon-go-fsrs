@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
+	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
@@ -111,6 +112,27 @@ func TestWorkEnglishHasWordOrderInEveryLesson(t *testing.T) {
 	for _, l := range c.Lessons {
 		if got, all := len(cut(c, l.Number, true)), len(l.Examples); got < all*3/4 {
 			t.Errorf("lesson %d: only %d of %d sentences suit the word-order drill", l.Number, got, all)
+		}
+	}
+}
+
+func TestWorkEnglishHasFillInsInEveryLesson(t *testing.T) {
+	parsed, err := course.Parse(bytes.NewReader(workEnglish), englishForMandarin.CourseRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := (&domain.Catalog{}).BuildCourse(parsed)
+	book := drill.NewClozeBook(c, englishParts(nil).Textbook.Forms)
+	for _, l := range c.Lessons {
+		items := book.Items(l.Number, true)
+		if len(items) < len(l.Entries)/2 {
+			t.Errorf("lesson %d: only %d of %d words can be filled in", l.Number, len(items), len(l.Entries))
+		}
+		for _, item := range items {
+			q, ok := book.Ask(item)
+			if !ok || len(q.Options) != drill.OptionCount || !slices.Contains(q.Options, q.Gap.Blank) {
+				t.Errorf("lesson %d: %q asks %+v (%v)", l.Number, item.Text, q, ok)
+			}
 		}
 	}
 }

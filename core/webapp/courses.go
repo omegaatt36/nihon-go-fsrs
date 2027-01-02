@@ -75,6 +75,7 @@ type courseLessonView struct {
 	CanDo    course.LessonCanDo
 	Grammar  []grammarNoteView
 	Orders   int
+	Clozes   int              `json:",omitempty"`
 	Check    *lessonCheckView `json:",omitempty"`
 }
 
@@ -313,7 +314,7 @@ func (h *Handler) renderCourse(w http.ResponseWriter, r *http.Request, userID, i
 	}
 	items := h.itemsIn(c)
 	for _, l := range c.Lessons {
-		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: items.count(orderStep, l.Number), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
+		lv := courseLessonView{Number: l.Number, Title: l.Title, Words: len(l.Entries), Grammar: h.grammarNotes(c, l.Number), Orders: items.count(orderStep, l.Number), Clozes: items.count(clozeStep, l.Number), CanDo: c.CanDo(l.Number, h.words.Key, knowsWord, knowsSentence)}
 		if askable != nil {
 			lv.Check = h.lessonCheckFor(items, l.Number, askable, checks)
 		}

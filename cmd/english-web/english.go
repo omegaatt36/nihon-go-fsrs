@@ -27,7 +27,7 @@ var englishForMandarin = language.Language{
 	Tutor: map[string]language.Tutor{"zh-TW": englishTutorZH},
 }
 
-var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindOrder}
+var englishDrills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence, drill.KindLessonCloze, drill.KindOrder}
 
 func englishParts(webpart.Host) webpart.Parts {
 	return webpart.Parts{
@@ -37,7 +37,8 @@ func englishParts(webpart.Host) webpart.Parts {
 		Scenes: append(slices.Clone(workScenes), roleplay.Scenarios()...),
 		Digest: practice.DigestOptions{Topics: workTopics},
 		Textbook: webpart.Textbook{
-			Cut: course.WordCutter{Leading: []string{"a", "an", "the", "my", "your", "our", "their", "its"}}.Cut,
+			Cut:   course.WordCutter{Leading: []string{"a", "an", "the", "my", "your", "our", "their", "its"}}.Cut,
+			Forms: englishForms,
 		},
 	}
 }

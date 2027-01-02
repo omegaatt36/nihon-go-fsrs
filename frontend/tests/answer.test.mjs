@@ -152,6 +152,20 @@ test('a grammar question names its point and the sentence around the blank', () 
   assert.equal(answerBody('cloze', { ...grammar, ItemKey: undefined }, 'これ', false).get('zh'), null);
 });
 
+test('a lesson fill-in names its word and the sentence around the blank', () => {
+  const cloze = { Direction: 'fill', ItemKey: 'send', Lesson: 2, Prompt: '他昨天寄了信。', Answer: 'sent', Speech: 'send', Options: ['sent', 'went'], NextHref: '/ui/quiz?kind=lesson_cloze', Sentence: { Prefix: 'He ', Answer: 'sent', Suffix: ' the letter yesterday.', Translation: '他昨天寄了信。' } };
+  const body = answerBody('lesson_cloze', cloze, 'went', false);
+  assert.equal(body.get('key'), 'send');
+  assert.equal(body.get('prefix'), 'He ');
+  assert.equal(body.get('suffix'), ' the letter yesterday.');
+  assert.equal(body.get('zh'), null);
+  const miss = missOf('lesson_cloze', cloze);
+  assert.deepEqual(miss, { kind: 'lesson_cloze', key: 'send', direction: 'fill' });
+  const url = new URL(retryHref(miss, defaultSettings), 'http://x').searchParams;
+  assert.equal(url.get('kind'), 'lesson_cloze');
+  assert.equal(url.get('focus'), 'send');
+});
+
 test('a word-order answer sends the arranged sentence under the sentence key', () => {
   const order = { Direction: 'arrange', ItemKey: '私は映画を見ます。', Lesson: 6, Prompt: '我看電影。', Answer: '私は映画を見ます。', Options: ['見ます。', '私は', '映画を'], NextHref: '/ui/quiz?kind=order' };
   const body = answerBody('order', order, '私は映画を見ます。', false);

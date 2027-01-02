@@ -31,13 +31,14 @@
   const meaningListening = $derived((kind === 'sentence' || wordAnswer) && listening);
   const translationPrompt = $derived((kind === 'sentence' && !listening) || kind === 'order' || (wordAnswer && !listening));
   const answerLang = $derived(meaningListening ? htmlLang(app.locale) : app.targetLang);
-  const sentence = $derived(kind === 'particle' || kind === 'cloze' || kind === 'grammar' ? q.Sentence : undefined);
+  const sentence = $derived(kind === 'particle' || kind === 'cloze' || kind === 'grammar' || kind === 'lesson_cloze' ? q.Sentence : undefined);
+  const fullSentence = $derived(sentence ? [sentence.Prefix, sentence.Answer, sentence.Suffix].join('') : '');
   const twoColumns = $derived(!glossOptions && q.Options.every((option) => [...option].length <= 5));
 
   const kicker = $derived.by(() => {
     const labels = app.labels;
-    const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' || kind === 'lesson_word' ? (q.Lesson ? app.t('quiz.kicker.lesson', { lesson: q.Lesson }) : '') : q.Set === 'all' ? labels.vset?.all : q.Set?.toUpperCase();
-    const how = meaningListening ? app.t('quiz.kicker.listening') : kind === 'sentence' || kind === 'order' || kind === 'lesson_word' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : kind === 'kanji' ? labels.kdir?.[direction] : '';
+    const where = kind === 'kana' ? labels.set?.[q.Set ?? ''] : kind === 'sentence' || kind === 'grammar' || kind === 'order' || kind === 'lesson_word' || kind === 'lesson_cloze' ? (q.Lesson ? app.t('quiz.kicker.lesson', { lesson: q.Lesson }) : '') : q.Set === 'all' ? labels.vset?.all : q.Set?.toUpperCase();
+    const how = meaningListening ? app.t('quiz.kicker.listening') : kind === 'sentence' || kind === 'order' || kind === 'lesson_word' || kind === 'lesson_cloze' ? '' : kind === 'grammar' ? q.Title : kind === 'vocab' ? labels.vdir?.[direction] : kind === 'kana' ? labels.direction?.[direction] : kind === 'adjective' ? labels.adjform?.[q.Form ?? ''] : kind === 'verb' ? labels.vbform?.[q.Form ?? ''] : kind === 'kanji' ? labels.kdir?.[direction] : '';
     return [q.FromDueQueue ? app.t('quiz.kicker.due') : '', app.isRetry ? app.t('quiz.kicker.retry') : '', app.kindTitle(kind), kind === 'kana' ? labels.mode?.[q.Mode ?? ''] : '', where, how].filter(Boolean).join(' · ');
   });
 
@@ -55,6 +56,7 @@
   const learnLabels = $derived<{ title: MessageKey; hint: MessageKey }>(
     kind === 'grammar' ? { title: 'quiz.learn.grammarTitle', hint: 'quiz.learn.grammarHint' }
       : kind === 'sentence' || kind === 'order' ? { title: 'quiz.learn.sentenceTitle', hint: kind === 'order' ? 'quiz.learn.orderHint' : 'quiz.learn.sentenceHint' }
+        : kind === 'lesson_cloze' ? { title: 'quiz.learn.title', hint: 'quiz.learn.clozeHint' }
         : appHint ? { title: 'quiz.learn.itemTitle', hint: 'quiz.learn.itemHint' }
           : { title: 'quiz.learn.title', hint: 'quiz.learn.hint' },
   );
@@ -101,6 +103,14 @@
           <p class="learn-example" lang={app.targetLang}>{#if q.Ruby?.length}<Ruby segments={q.Ruby} />{:else}{q.Answer}{/if} <AudioButton audio={q.Audio ?? ''} text={q.Answer} /></p>
           <p lang={htmlLang(app.locale)}>{q.Prompt}</p>
         </div>
+      {:else if kind === 'lesson_cloze'}
+        <div class="card learn-word">
+          <p class="learn-text" lang={app.targetLang}>{q.Speech} <AudioButton text={q.Speech ?? ''} /></p>
+          {#if q.Reading}<p class="hint reading" lang={app.targetLang}>{q.Reading}</p>{/if}
+          <p lang={htmlLang(app.locale)}>{q.Meaning}</p>
+          <p class="learn-example" lang={app.targetLang}>{fullSentence} <AudioButton audio={q.Audio ?? ''} text={fullSentence} /></p>
+          <p class="hint" lang={htmlLang(app.locale)}>{q.Prompt}</p>
+        </div>
       {:else}
         <div class="card learn-word">
           <p class="learn-text" lang={app.targetLang}>{q.Answer} <AudioButton text={q.Answer} /></p>
@@ -121,9 +131,9 @@
       <p class="hint" lang={htmlLang(app.locale)}>{kind === 'kana' ? app.t('quiz.promptAudioKana') : kind === 'sentence' ? app.t('quiz.promptAudioSentence') : appHint ? app.appListenHint(kind) : direction === 'listening_to_word' ? app.t('quiz.promptAudioWord') : app.t('quiz.promptAudioVocab')}</p>
     {:else if sentence}
       <p>
-        {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && (kind === 'particle' || kind === 'cloze')} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? (sentence.Prefix + sentence.Answer + sentence.Suffix)} />{/if}
+        {sentence.Prefix}<span class="blank" class:filled={result}>{#if result?.AnswerRuby?.length}<Ruby segments={result.AnswerRuby} />{:else}{result ? sentence.Answer : '　'}{/if}</span>{sentence.Suffix}{#if result && kind !== 'grammar'} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? fullSentence} />{/if}
       </p>
-      {#if result || kind === 'grammar'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
+      {#if result || kind === 'grammar' || kind === 'lesson_cloze'}<p class="translation" lang={htmlLang(app.locale)}>{sentence.Translation}</p>{/if}
     {:else if q.StemOnly && q.Affixes}
       <p>
         <span class="dim">{q.Affixes.Prefix}</span><u>{q.Affixes.Stem || q.Prompt}</u><span class="dim">{q.Affixes.Suffix}</span>

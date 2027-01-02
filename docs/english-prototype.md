@@ -102,7 +102,7 @@ and a short conversation. At five new words a day it lasts about 80 days.
 - The study language `englishForMandarin`: English target text, Mandarin
   explanations, IPA readings, the `en-US` speech voice and English tutor
   instructions for every AI feature.
-- Three drills over the learner's courses. The lesson word drill shows a
+- Four drills over the learner's courses. The lesson word drill shows a
   word's Mandarin meaning and asks for the English word among four from the
   same course, then shows its IPA and reads it aloud. It also plays the words
   the learner has learned and asks what they mean, and its settings let the
@@ -112,7 +112,13 @@ and a short conversation. At five new words a day it lasts about 80 days.
   queue. The word order drill shows a translation and the pieces of its sentence to put
   back in order. Each word is a piece, except that a phrase of the course, such as
   *wrap up*, stays whole and an article or a word such as *my* stays with the next word.
-  A sentence of fewer than 3 or more than 8 pieces is left out.
+  A sentence of fewer than 3 or more than 8 pieces is left out. The fill-in drill
+  leaves a course word out of a sentence of its own lesson or an earlier one, shows the
+  translation and asks for the word among four. It knows the word with *-s*, *-ed*,
+  *-ing* and its irregular past, in `cmd/english-web/forms.go`, and then every option has
+  that form, spelled as the course spells it. An option never means something the
+  translation says. 320 of the 400 words can be asked; no sentence up to their lesson
+  uses the others.
 - A drill the app brings itself, `cmd/english-web/irregular_past.go`: the past
   tense of 24 common irregular verbs, with the forms beginners mix them up with
   as the wrong options. It also plays the learned forms and takes typed ones.
@@ -123,11 +129,11 @@ and a short conversation. At five new words a day it lasts about 80 days.
   device's own voice reads each one, the learner records themselves and rates how it
   went, and a hard one comes back sooner. Recordings stay on the device.
 - The shared home page, daily plan, statistics, mistakes notebook, courses and
-  lesson pages, listing only these four drills. A lesson's path starts with
+  lesson pages, listing only these five drills. A lesson's path starts with
   its words in the lesson word drill, and every page counts words learned
   there: a lesson's progress, its end-of-lesson check, the textbook map, round
-  summaries, weekly figures and milestones. Word order is an optional step of the path,
-  and the check asks one question of it.
+  summaries, weekly figures and milestones. Word order and the fill-in drill are optional
+  steps of the path, and the check asks one question of each.
 - Four AI features with `--gemini-api-key`: an explanation of a wrong sentence
   answer, a memory aid on the page of a course word missed at least twice, which the
   mistakes notebook links to, role-play with an English-speaking partner, hints and

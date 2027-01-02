@@ -15,6 +15,10 @@ type Textbook struct {
 	// the word-order drill shuffles, without the ones that do not suit it. When it is nil,
 	// sentences are cut at their spaces.
 	Cut func(c course.Course, through int, only bool) []course.CutSentence
+	// Forms lists the ways a sentence may write a word of the course, the word itself included,
+	// for the drill that leaves it out. Spellings no sentence uses do no harm. When it is nil,
+	// only the word itself counts.
+	Forms func(word string) []course.WordForm
 }
 
 // WithDefaults fills in what a language without grammar notes, recordings and cuts of its own needs.
@@ -35,6 +39,9 @@ func (t Textbook) WithDefaults() Textbook {
 	}
 	if t.Cut == nil {
 		t.Cut = course.WordCutter{}.Cut
+	}
+	if t.Forms == nil {
+		t.Forms = func(word string) []course.WordForm { return []course.WordForm{{Text: word}} }
 	}
 	return t
 }

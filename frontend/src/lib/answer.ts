@@ -11,10 +11,8 @@ export function answerBody(kind: Kind, q: Question, picked: string, typed: boole
   if (q.Form) body.set('form', q.Form);
   if (q.StemOnly) body.set('stem', '1');
   if (q.Sentence) body.set('prefix', q.Sentence.Prefix);
-  if (kind === 'grammar' && q.Sentence) {
-    body.set('suffix', q.Sentence.Suffix);
-    if (q.Sentence.Translation) body.set('zh', q.Sentence.Translation);
-  }
+  if ((kind === 'grammar' || kind === 'lesson_cloze') && q.Sentence) body.set('suffix', q.Sentence.Suffix);
+  if (kind === 'grammar' && q.Sentence?.Translation) body.set('zh', q.Sentence.Translation);
   if (q.Group) body.set('group', q.Group);
   if (q.FromDueQueue) body.set('due', '1');
   if (retry) body.set('retry', '1');

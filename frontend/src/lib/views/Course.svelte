@@ -41,6 +41,7 @@
   const sentenceCount = (list: CourseLesson[]) => new Set(list.flatMap((l) => (l.Examples ?? []).filter((e) => e.JA && e.ZH).map((e) => e.JA))).size;
   const reachedSentences = $derived(sentenceCount(reached));
   const reachedGrammar = $derived(reached.reduce((sum, l) => sum + (l.Grammar?.length ?? 0), 0));
+  const reachedClozes = $derived(reached.reduce((sum, l) => sum + (l.Clozes ?? 0), 0));
   const reachedOrders = $derived(reached.reduce((sum, l) => sum + (l.Orders ?? 0), 0));
   const dialogueRolePlay = (lesson: CourseLesson) =>
     data.RolePlay && lesson.Number === data.CurrentLesson && (lesson.Dialogue?.length ?? 0) >= 2
@@ -84,6 +85,9 @@
   {/if}
   {#if reachedGrammar > 0}
     <button class="btn block" disabled={app.pending} onclick={() => app.startCourseGrammar(data.ID, data.CurrentLesson)}>{app.t('course.drillGrammar', { count: reachedGrammar })}</button>
+  {/if}
+  {#if reachedClozes > 0}
+    <button class="btn block" disabled={app.pending} onclick={() => app.startCourseCloze(data.ID, data.CurrentLesson)}>{app.t('course.drillCloze', { count: reachedClozes })}</button>
   {/if}
   {#if reachedOrders > 0}
     <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, data.CurrentLesson)}>{app.t('course.drillOrder', { count: reachedOrders })}</button>
@@ -174,6 +178,9 @@
     <button class="btn block" disabled={app.pending || lesson.Matched < 4} onclick={() => app.startCourse(data.ID, lesson.Number, true)}>{app.t('course.lessonWordsOnly')}</button>
     {#if sentenceCount([lesson]) >= 4}
       <button class="btn block" disabled={app.pending} onclick={() => app.startCourseSentences(data.ID, lesson.Number, true)}>{app.t('course.lessonSentencesOnly')}</button>
+    {/if}
+    {#if lesson.Clozes}
+      <button class="btn block" disabled={app.pending} onclick={() => app.startCourseCloze(data.ID, lesson.Number, true)}>{app.t('course.lessonClozeOnly')}</button>
     {/if}
     {#if lesson.Orders}
       <button class="btn block" disabled={app.pending} onclick={() => app.startCourseOrder(data.ID, lesson.Number, true)}>{app.t('course.lessonOrderOnly')}</button>

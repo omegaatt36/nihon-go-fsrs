@@ -79,7 +79,7 @@ export function localizedLabels(locale: Locale, fallback?: Labels): Labels {
     kdir: { ...fallback?.kdir, ...groupFromKeys(locale, 'labels.kdir.', ['read', 'pick', 'write']) },
     ui: {
       ...fallback?.ui,
-      ...groupFromKeys(locale, 'kind.', ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word']),
+      ...groupFromKeys(locale, 'kind.', ['kana', 'vocab', 'verb', 'adjective', 'particle', 'cloze', 'sentence', 'grammar', 'order', 'counter', 'kanji', 'onyomi', 'lesson_word', 'lesson_cloze']),
       ...groupFromKeys(locale, 'labels.ui.', ['inputTag', 'questions', 'streak', 'sessionEnd', 'verdictCorrect', 'verdictIncorrect']),
       netError: formatMessage(locale, 'error.network'),
     },

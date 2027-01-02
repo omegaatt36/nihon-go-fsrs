@@ -12,9 +12,11 @@ What your app gets:
   and settings, on a phone or a computer.
 - The FSRS schedule, kept in a SQLite file.
 - Two drills that work for any language, over the words and the sentences of a
-  course file, and drills you write as a list. A third one, `drill.KindOrder`, asks
-  the learner to put a sentence back in order. It needs a language with spaces
-  between words, or a `Textbook.Cut` of your own.
+  course file, and drills you write as a list. Two more need a language with spaces
+  between words. `drill.KindOrder` asks the learner to put a sentence back in order;
+  a `Textbook.Cut` of your own makes it work without spaces. `drill.KindLessonCloze`
+  leaves a word of the course out of a sentence, and finds the word in other forms,
+  such as its plural, when `Textbook.Forms` lists them.
 - Shadowing: three sentences of the course a day to hear, repeat and record.
 
 Before you start:
@@ -100,7 +102,7 @@ other settings, such as listening and typing.
 
 These names are taken by the drills of this project: `kana`, `vocab`, `verb`,
 `adjective`, `particle`, `cloze`, `grammar`, `order`, `counter`, `kanji`,
-`onyomi`, `sentence`, `lesson_word`, `shadow`, `due`, `checkpoint` and
+`onyomi`, `sentence`, `lesson_word`, `lesson_cloze`, `shadow`, `due`, `checkpoint` and
 `mistakes`.
 
 ## Start the server

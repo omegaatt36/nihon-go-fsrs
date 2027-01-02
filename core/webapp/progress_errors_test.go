@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,7 +68,7 @@ func TestEveryDrillReportsAFailedProgressRead(t *testing.T) {
 	importSampleCourse(t, h)
 	h.scheduler = practice.NewScheduler(stubProgressReads{Store: store, seenErr: errStubRead}, jpquiz.Policy())
 	urls := []string{"/ui/quiz?kind=vocab&direction=by_shape"}
-	for _, kind := range domain.ItemKinds {
+	for _, kind := range append(slices.Clone(domain.JapaneseDrills), domain.ItemLessonWord) {
 		urls = append(urls, "/ui/quiz?kind="+string(kind))
 	}
 	for _, url := range urls {
@@ -87,7 +88,7 @@ func TestVocabQuizReportsAFailedPlanRead(t *testing.T) {
 }
 
 func TestDueQuizReportsAFailedCourseRead(t *testing.T) {
-	for _, kind := range []study.ItemKind{domain.ItemSentence, domain.ItemOrder, domain.ItemGrammar, domain.ItemLessonWord, domain.ItemVocab} {
+	for _, kind := range []study.ItemKind{domain.ItemSentence, domain.ItemOrder, domain.ItemGrammar, domain.ItemLessonWord, domain.ItemLessonCloze, domain.ItemVocab} {
 		t.Run(string(kind), func(t *testing.T) {
 			h, store := newTestHandlerTeaching(t, nil, domain.ItemKinds...)
 			seedDueProgress(t, store, kind, "", "from a course")
