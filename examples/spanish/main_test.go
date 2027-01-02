@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/omegaatt36/nihon-go-fsrs/core/hosting"
 )
 
 type learner struct {
@@ -47,20 +50,21 @@ func (l *learner) do(method, path string, form url.Values, into any) *http.Respo
 	return res
 }
 
-func start(t *testing.T, db string) (*learner, func()) {
+func start(t *testing.T, config hosting.Config) (string, func()) {
 	t.Helper()
 	free, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := free.Addr().String()
+	config.UIListen = free.Addr().String()
 	free.Close()
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, addr, db, "testdata") }()
+	go func() { done <- run(ctx, config, "testdata") }()
+	origin := "http://" + config.UIListen
 	for range 100 {
-		res, err := http.Get("http://" + addr + "/ui/health")
+		res, err := http.Get(origin + "/ui/health")
 		if err == nil {
 			res.Body.Close()
 			break
@@ -71,18 +75,23 @@ func start(t *testing.T, db string) (*learner, func()) {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	l := &learner{t: t, origin: "http://" + addr}
-	cookies := l.do(http.MethodPost, "/ui/api/auth?local=true", nil, nil).Cookies()
-	if len(cookies) != 1 {
-		t.Fatalf("sign-in set %d cookies, want 1", len(cookies))
-	}
-	l.cookie = cookies[0]
-	return l, func() {
+	return origin, func() {
 		cancel()
 		if err := <-done; err != nil {
 			t.Errorf("stop: %v", err)
 		}
 	}
+}
+
+func signIn(t *testing.T, origin string) *learner {
+	t.Helper()
+	l := &learner{t: t, origin: origin}
+	cookies := l.do(http.MethodPost, "/ui/api/auth?local=true", nil, nil).Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("sign-in set %d cookies, want 1", len(cookies))
+	}
+	l.cookie = cookies[0]
+	return l
 }
 
 func (l *learner) learned(kind string) (have, total int) {
@@ -106,8 +115,9 @@ func (l *learner) learned(kind string) (have, total int) {
 }
 
 func TestALearnerAnswersAndComesBack(t *testing.T) {
-	db := filepath.Join(t.TempDir(), "spanish.db")
-	l, stop := start(t, db)
+	config := hosting.Config{DBPath: filepath.Join(t.TempDir(), "spanish.db"), LocalUserID: 1}
+	origin, stop := start(t, config)
+	l := signIn(t, origin)
 
 	var boot struct {
 		AppName  string
@@ -141,10 +151,42 @@ func TestALearnerAnswersAndComesBack(t *testing.T) {
 	}
 	stop()
 
-	l, stop = start(t, db)
+	origin, stop = start(t, config)
 	defer stop()
+	l = signIn(t, origin)
 	if _, total := l.learned(""); total != len(kinds) {
 		t.Errorf("after a restart the stats count %d cards, want %d", total, len(kinds))
+	}
+}
+
+func TestALearnerSignsInWithACodeOnAServer(t *testing.T) {
+	config := hosting.Config{DBPath: filepath.Join(t.TempDir(), "spanish.db"), AllowedUserIDs: "5", AdminUserID: "5"}
+	origin, stop := start(t, config)
+	defer stop()
+	var out strings.Builder
+	if err := config.SignInCode(t.Context(), 0, &out); err != nil {
+		t.Fatal(err)
+	}
+	code := regexp.MustCompile(`account 5: (\S+)`).FindStringSubmatch(out.String())
+	if code == nil {
+		t.Fatalf("sign-in-code wrote %q, want a code for account 5", out.String())
+	}
+	for _, try := range []struct {
+		code string
+		want int
+	}{{"wrong", http.StatusForbidden}, {code[1], http.StatusOK}} {
+		body, err := json.Marshal(map[string]string{"code": try.code})
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := http.Post(origin+"/ui/api/auth/otp", "application/json", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != try.want {
+			t.Errorf("signing in with %q = %d, want %d", try.code, res.StatusCode, try.want)
+		}
 	}
 }
 

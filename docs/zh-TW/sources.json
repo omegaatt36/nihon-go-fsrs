@@ -214,9 +214,10 @@
     "start-a-module": "97d45b784717",
     "describe-the-language": "f1c868bbaa29",
     "write-a-drill-as-a-list": "eae8b7a978c0",
-    "start-the-server": "45e533a11ff3",
-    "add-a-lesson": "25d56e25fbbf",
+    "start-the-server": "cae83de28e92",
+    "add-a-lesson": "77798fd89715",
     "what-to-keep-the-same": "716bdbd0e1ae",
-    "going-further": "8d1fc42c5265"
+    "going-further": "9ca68abe4079",
+    "put-it-on-a-server": "25e749784a63"
   }
 }
