@@ -35,7 +35,7 @@
   </section>
 {:else if kind === 'order'}
   <section class="card order-card">
-    <p class="chunks" lang={app.targetLang}>{#each result.Chunks ?? [] as chunk, index}{#if index > 0}<span class="sep" aria-hidden="true"> / </span>{/if}<span>{chunk}</span>{/each} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>
+    <p class="chunks" lang={app.targetLang}>{#each result.Chunks ?? [] as chunk, index}{#if index > 0}<span class="sep" aria-hidden="true">{[q.Joiner, '/', q.Joiner].join('')}</span>{/if}<span>{chunk}</span>{/each} <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>
   </section>
 {:else if kind === 'counter'}
   <section class="card counter-card">
