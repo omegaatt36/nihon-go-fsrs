@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -14,14 +15,17 @@ type GrammarBookFile struct {
 }
 
 type GrammarPointDef struct {
-	Key     string     `json:"key"`
-	Lesson  int        `json:"lesson"`
-	Title   string     `json:"title"`
-	Pattern string     `json:"pattern"`
-	Note    string     `json:"note"`
-	Blanks  []string   `json:"blanks"`
-	Options []string   `json:"options"`
-	Alike   [][]string `json:"alike,omitempty"`
+	Key     string   `json:"key"`
+	Lesson  int      `json:"lesson"`
+	Title   string   `json:"title"`
+	Pattern string   `json:"pattern"`
+	Note    string   `json:"note"`
+	Blanks  []string `json:"blanks"`
+	Options []string `json:"options,omitempty"`
+	// OptionSets is for a point that blanks a different word in each sentence: a blank chooses
+	// among the set that holds it, and among Options when none does.
+	OptionSets [][]string `json:"option_sets,omitempty"`
+	Alike      [][]string `json:"alike,omitempty"`
 }
 
 type GrammarPoint struct {
@@ -32,6 +36,7 @@ type GrammarPoint struct {
 	Note    string
 	blanks  []*regexp.Regexp
 	Options []string
+	Sets    [][]string
 	Alike   [][]string
 }
 
@@ -95,6 +100,16 @@ func (p GrammarPoint) BlankPatterns() []string {
 	return out
 }
 
+// OptionsFor lists the options of a blank, the right one included when the point has it.
+func (p GrammarPoint) OptionsFor(answer string) []string {
+	for _, set := range p.Sets {
+		if slices.Contains(set, answer) {
+			return set
+		}
+	}
+	return p.Options
+}
+
 func (p GrammarPoint) Distractors(answer string) []string {
 	skip := map[string]bool{answer: true}
 	for _, group := range p.Alike {
@@ -107,7 +122,7 @@ func (p GrammarPoint) Distractors(answer string) []string {
 		}
 	}
 	var out []string
-	for _, o := range p.Options {
+	for _, o := range p.OptionsFor(answer) {
 		if !skip[o] {
 			out = append(out, o)
 		}
@@ -123,7 +138,7 @@ func NewGrammarPoint(def GrammarPointDef) (GrammarPoint, error) {
 	if len(def.Blanks) == 0 {
 		return GrammarPoint{}, fmt.Errorf("grammar point %q has no blank patterns", key)
 	}
-	if len(def.Options) == 0 {
+	if len(def.Options) == 0 && len(def.OptionSets) == 0 {
 		return GrammarPoint{}, fmt.Errorf("grammar point %q has no options", key)
 	}
 	compiled := make([]*regexp.Regexp, 0, len(def.Blanks))
@@ -146,13 +161,19 @@ func NewGrammarPoint(def GrammarPointDef) (GrammarPoint, error) {
 		blanks:  compiled,
 		Options: append([]string(nil), def.Options...),
 	}
-	if len(def.Alike) > 0 {
-		p.Alike = make([][]string, len(def.Alike))
-		for i, grp := range def.Alike {
-			p.Alike[i] = append([]string(nil), grp...)
-		}
-	}
+	p.Sets, p.Alike = cloneGroups(def.OptionSets), cloneGroups(def.Alike)
 	return p, nil
+}
+
+func cloneGroups(groups [][]string) [][]string {
+	if len(groups) == 0 {
+		return nil
+	}
+	out := make([][]string, len(groups))
+	for i, group := range groups {
+		out[i] = slices.Clone(group)
+	}
+	return out
 }
 
 func ParseGrammarFile(r io.Reader) (GrammarBookFile, error) {

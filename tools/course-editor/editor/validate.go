@@ -270,7 +270,7 @@ func Validate(book course.File, grammar course.GrammarBookFile, vocab *VocabCata
 			}
 			matched := 0
 			for _, m := range p.BlankExamples(examples) {
-				inOptions := slices.Contains(p.Options, m.Blank)
+				inOptions := slices.Contains(p.OptionsFor(m.Blank), m.Blank)
 				distractors := p.Distractors(m.Blank)
 				enough := len(distractors) >= minDistractors
 				pr.Matches = append(pr.Matches, GrammarMatchPreview{

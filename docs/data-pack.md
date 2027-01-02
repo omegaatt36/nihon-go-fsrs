@@ -96,6 +96,10 @@ files and out of this repository.
   match's first group becomes the blank.
 - `options` are the answers a blank chooses among, the right one included. A blank
   needs at least three wrong ones outside its `alike` group, or it is never asked.
+- `option_sets` is for a point that blanks a different word in each sentence, such as
+  `[["working", "work", "worked", "works"], ["testing", "test", "tested", "tests"]]`.
+  A blank chooses among the set that holds it, and among `options` when none does.
+  A point needs at least one of the two.
 - `alike` groups forms a translation cannot tell apart; one is never used as a
   wrong option for another in the same group.
 - A field with any other name is an error, and the server does not start with such
