@@ -99,14 +99,15 @@ func (h *Handler) courseTracks(ctx context.Context, userID int64, p progress.Wor
 	tracks := make([]trackView, 0, len(series))
 	for i, s := range series {
 		c := s.Current()
+		items := h.itemsIn(c)
 		v := courseTrack(s, p, h.words.Key)
 		v.CanDo = c.CanDo(v.CurrentLesson, h.words.Key, p.IsLearned, knowsSentence)
 		if askable != nil {
-			v.Check = h.lessonCheckFor(c, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
+			v.Check = h.lessonCheckFor(items, v.CurrentLesson, askable, h.lessonChecksFor(ctx, userID, c.ID))
 		}
 		if day != nil {
 			passed := v.Check != nil && v.Check.Passed
-			steps := h.lessonPath(ctx, userID, c, v.CurrentLesson, p, day, passed, rolePlay)
+			steps := h.lessonPath(ctx, userID, items, v.CurrentLesson, p, day, passed, rolePlay)
 			v.Today = h.catchUpWords(steps, s, p, h.passedWords(ctx, userID, s), day)
 		}
 		t := trackView{ID: progress.CourseTrackID(c.ID), Short: shorts[i], Title: c.Title, Course: &v}

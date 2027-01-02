@@ -89,7 +89,7 @@ func (h *Handler) checkableWords(ctx context.Context, userID int64) func(key str
 
 const lessonCheckSentences = 2
 
-func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, askable func(key string) bool) []learner.LessonCheckItem {
+func (h *Handler) pickLessonCheck(seed uint64, c courseItems, lesson int, askable func(key string) bool) []learner.LessonCheckItem {
 	sentences := learner.LessonCheckPart{Kind: drill.KindSentence, Most: lessonCheckSentences}
 	if all := c.Sentences(lesson, true); len(all) >= lessonMinSentences {
 		for _, s := range all {
@@ -97,8 +97,8 @@ func (h *Handler) pickLessonCheck(seed uint64, c course.Course, lesson int, aska
 		}
 	}
 	parts := []learner.LessonCheckPart{sentences}
-	for _, d := range h.lessonDrills {
-		parts = append(parts, learner.LessonCheckPart{Kind: d.Kind, Most: d.Lesson.Questions, Keys: d.Lesson.Keys(c, lesson)})
+	for _, d := range c.drills {
+		parts = append(parts, learner.LessonCheckPart{Kind: d.Kind, Most: d.Lesson.Questions, Keys: d.keys(lesson)})
 	}
 	words := learner.LessonCheckPart{Kind: h.words.Kind, Most: learner.LessonCheckSize}
 	for _, key := range c.Keys(lesson, true, h.words.Key) {
@@ -128,7 +128,7 @@ func (h *Handler) handleLessonCheckQuiz(w http.ResponseWriter, r *http.Request, 
 		renderError(w, r, http.StatusNotFound, "course not found")
 		return
 	}
-	picked := h.pickLessonCheck(check.seed(userID), c, check.lesson, h.checkableWords(r.Context(), userID))
+	picked := h.pickLessonCheck(check.seed(userID), h.itemsIn(c), check.lesson, h.checkableWords(r.Context(), userID))
 	items := make([]practice.DueItem, len(picked))
 	for i, it := range picked {
 		items[i] = practice.DueItem{Kind: it.Kind, ItemKey: it.ItemKey}
@@ -158,7 +158,7 @@ func (h *Handler) lessonCheckResult(r *http.Request, userID int64) (*lessonCheck
 		}
 		return nil, false
 	}
-	items := h.pickLessonCheck(check.seed(userID), c, check.lesson, h.checkableWords(ctx, userID))
+	items := h.pickLessonCheck(check.seed(userID), h.itemsIn(c), check.lesson, h.checkableWords(ctx, userID))
 	answers, err := h.scheduler.AnswersSince(ctx, userID, check.since)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to load answers for a lesson check result", "error", err)
@@ -216,7 +216,7 @@ func (h *Handler) lessonChecksFor(ctx context.Context, userID, course int64) map
 	return checks
 }
 
-func (h *Handler) lessonCheckFor(c course.Course, lesson int, askable func(key string) bool, checks map[int]learner.LessonCheck) *lessonCheckView {
+func (h *Handler) lessonCheckFor(c courseItems, lesson int, askable func(key string) bool, checks map[int]learner.LessonCheck) *lessonCheckView {
 	if h.lessonChecks == nil {
 		return nil
 	}
