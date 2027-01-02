@@ -30,7 +30,7 @@
 {:else if kind === 'grammar'}
   <section class="card grammar-card">
     <p><strong>{result.Title}</strong> <AudioButton audio={result.Audio ?? ''} text={result.Speech ?? ''} /></p>
-    {#if result.Pattern}<p class="pattern" lang="ja">{result.Pattern}</p>{/if}
+    {#if result.Pattern}<p class="pattern" lang={app.targetLang}>{result.Pattern}</p>{/if}
     {#if result.Note}<p>{result.Note}</p>{/if}
   </section>
 {:else if kind === 'lesson_cloze'}

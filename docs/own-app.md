@@ -17,6 +17,10 @@ What your app gets:
   a `Textbook.Cut` of your own makes it work without spaces. `drill.KindLessonCloze`
   leaves a word of the course out of a sentence, and finds the word in other forms,
   such as its plural, when `Textbook.Forms` lists them.
+- Grammar notes on the lesson pages, and `drill.KindGrammar`, which leaves a grammar point
+  out of a sentence. Write the points of a course in a file of
+  [grammar rules](data-pack.md#grammar-rules), read it with `course.ParseGrammarFile` and
+  pass it on as `Textbook.Grammar` with `webpart.CatalogGrammar`.
 - Shadowing: three sentences of the course a day to hear, repeat and record.
 
 Before you start:

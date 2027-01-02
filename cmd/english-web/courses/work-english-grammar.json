@@ -1,0 +1,368 @@
+{
+  "book": "Work English",
+  "points": [
+    {
+      "key": "work-english-now-ing",
+      "lesson": 1,
+      "title": "正在做的事：現在進行式",
+      "pattern": "S + am / is / are + V-ing",
+      "note": "說現在手上正在進行的事，用 be 動詞加 V-ing。兩個都要有：只有 be 動詞或只有 V-ing 都不完整。",
+      "blanks": ["currently (working) ", " is (handling) "],
+      "option_sets": [["working", "work", "worked", "works"], ["handling", "handle", "handled", "handles"]]
+    },
+    {
+      "key": "work-english-done-past",
+      "lesson": 1,
+      "title": "做完的事：過去式",
+      "pattern": "S + V-ed … yesterday / this morning",
+      "note": "句子講的是過去某個時間已經做完的事，動詞就用過去式。不規則動詞要個別記，例如 make 的過去式是 made。",
+      "blanks": ["^I (made) good progress", "^She (assigned) "],
+      "option_sets": [["made", "make", "making", "makes"], ["assigned", "assign", "assigning", "to assign"]]
+    },
+    {
+      "key": "work-english-could-you",
+      "lesson": 2,
+      "title": "客氣地請人幫忙：Could you…?",
+      "pattern": "Could you + 原形動詞 …?",
+      "note": "Could you 比 Can you 客氣。後面直接接原形動詞，不加 to，也不加 -ing。",
+      "blanks": ["^Could you (clarify) ", "^Could you (walk) "],
+      "option_sets": [["clarify", "to clarify", "clarifying", "clarified"], ["walk", "to walk", "walking", "walked"]]
+    },
+    {
+      "key": "work-english-indirect-question",
+      "lesson": 2,
+      "title": "問句放進句子裡",
+      "pattern": "what / why / how + S + V",
+      "note": "what、why 這類疑問詞放在句子中間時，後面用直述句的語序：主詞在前，動詞在後，也不用 do、does、did。",
+      "blanks": [" what (you mean) by ", " why (the page is) so "],
+      "option_sets": [["you mean", "do you mean", "mean you", "are you mean"], ["the page is", "is the page", "does the page", "the page does"]]
+    },
+    {
+      "key": "work-english-at-on",
+      "lesson": 3,
+      "title": "時間的介系詞",
+      "pattern": "at + 幾點　on + 星期幾",
+      "note": "幾點用 at，哪一天用 on。on Monday afternoon 雖然有 afternoon，但講的是特定一天的下午，所以還是用 on。",
+      "blanks": ["available (on) Monday", "conflict (at) two"],
+      "options": ["on", "at", "in", "of", "to"]
+    },
+    {
+      "key": "work-english-until-by",
+      "lesson": 3,
+      "title": "持續到何時和最晚期限",
+      "pattern": "until + 時間：一直到…　by + 時間：最晚在…",
+      "note": "until 說一個狀態會持續到什麼時候；by 說最晚什麼時候要完成。中文有時候都說「到」，英文要分開。",
+      "blanks": ["postponed (until) ", "the file (by) noon"],
+      "options": ["until", "by", "since", "during", "of"]
+    },
+    {
+      "key": "work-english-lets",
+      "lesson": 4,
+      "title": "提議一起做：Let's",
+      "pattern": "Let's + 原形動詞",
+      "note": "開會時用 Let's 帶大家進到下一步。Let's 是 let us 的縮寫，後面接原形動詞。",
+      "blanks": ["^Let's (get) started", "^Let's (move) on"],
+      "option_sets": [["get", "to get", "getting", "got"], ["move", "to move", "moving", "moved"]]
+    },
+    {
+      "key": "work-english-agreement",
+      "lesson": 4,
+      "title": "主詞和動詞要一致",
+      "pattern": "each + 單數名詞 + 單數動詞",
+      "note": "each 後面接單數名詞，動詞也用單數，現在式要加 s。people 是複數，所以用 are 或 were。",
+      "blanks": ["^Each action item (needs) ", "^Two people (were) "],
+      "option_sets": [["needs", "need", "needing", "are need"], ["were", "was", "be", "is"]]
+    },
+    {
+      "key": "work-english-if-before",
+      "lesson": 5,
+      "title": "說條件和先後的子句",
+      "pattern": "… if + S + V　… before + S + V",
+      "note": "if 說條件，before 說先後。就算講的是之後的事，這種子句的動詞也用現在式，不用 will。",
+      "blanks": ["let me know (if) you", "the recipient (before) you"],
+      "options": ["if", "before", "because", "although", "so"]
+    },
+    {
+      "key": "work-english-look-forward-to",
+      "lesson": 5,
+      "title": "期待：look forward to",
+      "pattern": "look forward to + V-ing / 名詞",
+      "note": "這裡的 to 是介系詞，所以後面接 V-ing 或名詞，不接原形動詞。信件結尾很常用。",
+      "blanks": ["look forward to (working) "],
+      "option_sets": [["working", "work", "worked", "works"]]
+    },
+    {
+      "key": "work-english-present-perfect",
+      "lesson": 6,
+      "title": "到現在的狀況：現在完成式",
+      "pattern": "have / has + 過去分詞 … yet?",
+      "note": "說一件事到目前為止發生了沒有，用 have 或 has 加過去分詞。還沒發生常常在句尾加 yet。",
+      "blanks": ["haven't (heard) from", "^(Has) the problem been"],
+      "option_sets": [["heard", "hear", "hearing", "hears"], ["Has", "Did", "Is", "Does"]]
+    },
+    {
+      "key": "work-english-verb-preposition",
+      "lesson": 6,
+      "title": "動詞和介系詞一起記",
+      "pattern": "wait for　hear from　follow up on",
+      "note": "很多動詞固定搭配一個介系詞，照中文猜常常會錯。把動詞和介系詞當成一個單位來記。",
+      "blanks": ["waiting (for) ", "heard (from) ", "following up (on) "],
+      "options": ["for", "from", "on", "at", "by"],
+      "alike": [["for", "on"]]
+    },
+    {
+      "key": "work-english-will-take",
+      "lesson": 7,
+      "title": "估計要花多久",
+      "pattern": "It will take + 一段時間",
+      "note": "估時間用 take，主詞用 it。放在 how long 後面時語序不變：how long it will take。",
+      "blanks": ["how long it (will) take", "^It (will) take"],
+      "options": ["will", "is", "was", "has", "are"]
+    },
+    {
+      "key": "work-english-to-purpose",
+      "lesson": 7,
+      "title": "說明目標和能力的內容",
+      "pattern": "goal is to + V　have the capacity to + V",
+      "note": "goal、capacity 這類名詞常用 to 加原形動詞，說明目標或能力的內容是什麼。",
+      "blanks": ["quarter is (to improve) ", "the capacity (to do) "],
+      "option_sets": [["to improve", "improve", "improved", "to improving"], ["to do", "do", "did", "to doing"]]
+    },
+    {
+      "key": "work-english-have-to",
+      "lesson": 8,
+      "title": "必須做的事",
+      "pattern": "need to / have to + 原形動詞",
+      "note": "need 和 have 後面要加 to，再接原形動詞。過去式是 needed to 和 had to。must 後面則不加 to。",
+      "blanks": ["^We (need to) prioritize", "^We (had to) say no"],
+      "option_sets": [["need to", "need", "must to", "needing to"], ["had to", "had", "must to", "having to"]]
+    },
+    {
+      "key": "work-english-countable",
+      "lesson": 8,
+      "title": "可數和不可數的數量",
+      "pattern": "several + 複數名詞　little / amount of + 不可數名詞",
+      "note": "idea 可數，用 several、many、few。value 和 work 不可數，用 little、much、an amount of。",
+      "blanks": ["adds (little) value", "no to (several) ideas", "significant (amount) of work"],
+      "option_sets": [["little", "few", "a few", "many"], ["several", "much", "little", "a little"], ["amount", "number", "many", "few"]]
+    },
+    {
+      "key": "work-english-schedule-preposition",
+      "lesson": 9,
+      "title": "進度快慢的說法",
+      "pattern": "ahead of schedule　behind schedule　on time",
+      "note": "提前是 ahead of schedule，落後是 behind schedule，準時是 on time。前面可以加上差多少，例如 two weeks behind schedule。",
+      "blanks": ["weeks (behind) schedule", "finished (ahead of) schedule", "the form (on) time"],
+      "options": ["behind", "ahead of", "on", "with", "from"],
+      "alike": [["ahead of", "on"]]
+    },
+    {
+      "key": "work-english-modal-base",
+      "lesson": 9,
+      "title": "助動詞後面的動詞",
+      "pattern": "could / will / should + 原形動詞",
+      "note": "could、will、should 後面的動詞不變化。改成問句或主詞是 nobody 時也一樣，動詞不加 s。",
+      "blanks": ["^Could we (extend) ", "the change (affect) ", "should (work) "],
+      "option_sets": [["extend", "to extend", "extending", "extended"], ["affect", "affects", "affecting", "affected"], ["work", "works", "working", "worked"]]
+    },
+    {
+      "key": "work-english-do-base",
+      "lesson": 10,
+      "title": "do、does、did 後面的動詞",
+      "pattern": "Does + S + 原形動詞 …?　did not + 原形動詞",
+      "note": "時態和單複數已經由 do、does、did 表示了，後面的動詞就用原形，不要再變化一次。",
+      "blanks": ["^Does the price (include) ", "did not (meet) "],
+      "option_sets": [["include", "includes", "including", "included"], ["meet", "met", "meets", "meeting"]]
+    },
+    {
+      "key": "work-english-to-verb",
+      "lesson": 10,
+      "title": "動詞後面再接一個動作",
+      "pattern": "need to + V　forget to + V",
+      "note": "need、forget、want、plan 這類動詞後面再接一個動作時，用 to 加原形動詞。forgot to test 是忘了去測試。",
+      "blanks": ["^We need (to define) ", "^We forgot (to test) "],
+      "option_sets": [["to define", "define", "defined", "to defining"], ["to test", "test", "tested", "to tested"]]
+    },
+    {
+      "key": "work-english-comparative",
+      "lesson": 11,
+      "title": "比較兩個東西",
+      "pattern": "A is more + 形容詞 (than B)",
+      "note": "比較長的形容詞在前面加 more，不是改字尾。比較對象很清楚時，可以不說 than 後面的部分。",
+      "blanks": ["solution is (more) "],
+      "options": ["more", "much", "many", "than"]
+    },
+    {
+      "key": "work-english-because",
+      "lesson": 11,
+      "title": "說明原因",
+      "pattern": "… because + S + V",
+      "note": "because 後面接完整的句子。如果後面只有名詞，要改用 because of。",
+      "blanks": ["this service (because) it"],
+      "options": ["because", "because of", "so", "although"]
+    },
+    {
+      "key": "work-english-should-would",
+      "lesson": 12,
+      "title": "語氣比較軟的建議和推測",
+      "pattern": "should + V：應該　would + V：（如果這樣）會",
+      "note": "提建議用 should，前面加 perhaps 更委婉。說還沒決定的方案會有什麼效果，用 would。",
+      "blanks": ["Perhaps we (should) ask", "it (would) save"],
+      "options": ["should", "would", "are", "is", "has", "was"],
+      "alike": [["should", "would"]]
+    },
+    {
+      "key": "work-english-convince-to",
+      "lesson": 12,
+      "title": "說服別人做某事",
+      "pattern": "convince + 人 + to + 原形動詞",
+      "note": "convince 後面先說對象，再用 to 加原形動詞說要他做什麼。ask、tell、remind 也用這個句型。",
+      "blanks": ["convinced the team (to try) "],
+      "option_sets": [["to try", "try", "tried", "to trying"]]
+    },
+    {
+      "key": "work-english-have-done",
+      "lesson": 13,
+      "title": "已經處理好了：現在完成式",
+      "pattern": "have + 過去分詞",
+      "note": "回覆審查意見時，用 have 加過去分詞表示已經處理好，對方現在可以再看一次。",
+      "blanks": ["^I (have addressed) "],
+      "option_sets": [["have addressed", "have address", "am addressed", "has addressed"]]
+    },
+    {
+      "key": "work-english-there-is",
+      "lesson": 13,
+      "title": "說「有」什麼：用 there 開頭",
+      "pattern": "There is + 單數或不可數名詞",
+      "note": "中文的「有」在說某處存在什麼時，用 there is 或 there are，不用 have。room 當「空間」時不可數，所以用 is。",
+      "blanks": ["^There (is) always"],
+      "options": ["is", "are", "has", "have"]
+    },
+    {
+      "key": "work-english-help-do",
+      "lesson": 14,
+      "title": "幫助別人做某事",
+      "pattern": "help + 人 + 原形動詞",
+      "note": "help 後面先說對象，再接原形動詞。也可以說 help us to catch，但口語常省略 to。",
+      "blanks": ["help us (catch) "],
+      "option_sets": [["catch", "catching", "caught", "catches"]]
+    },
+    {
+      "key": "work-english-prevent-from",
+      "lesson": 14,
+      "title": "防止某件事發生",
+      "pattern": "prevent + 名詞 + from + V-ing",
+      "note": "from 是介系詞，後面的動詞要用 V-ing。stop 也能用同樣的句型。",
+      "blanks": ["from (happening) "],
+      "option_sets": [["happening", "happen", "happened", "to happen"]]
+    },
+    {
+      "key": "work-english-there-will-be",
+      "lesson": 15,
+      "title": "說「會有」什麼：用 there 開頭",
+      "pattern": "There will be + 名詞",
+      "note": "there is 的未來式是 there will be。雖然中文說「會有」，這裡不能用 have。",
+      "blanks": ["^There will (be) "],
+      "options": ["be", "have", "is", "being"]
+    },
+    {
+      "key": "work-english-in-case",
+      "lesson": 15,
+      "title": "以防萬一：in case",
+      "pattern": "in case + S + 現在式",
+      "note": "in case 後面說的是可能發生的事，動詞用現在式，不用 will。something 當單數，所以動詞加 s。",
+      "blanks": ["something (goes) "],
+      "option_sets": [["goes", "go", "will go", "going"]]
+    },
+    {
+      "key": "work-english-passive-past",
+      "lesson": 16,
+      "title": "過去式的被動",
+      "pattern": "S + was / were + 過去分詞 (+ by …)",
+      "note": "重點是事情本身，不是誰做的，就用被動。報告事故時很常用，語氣也比較不像在怪人。",
+      "blanks": ["^The service (was restored) ", "^Nobody (was blamed) "],
+      "option_sets": [["was restored", "restored", "was restoring", "was restore"], ["was blamed", "blamed", "was blaming", "was blame"]]
+    },
+    {
+      "key": "work-english-could-have",
+      "lesson": 16,
+      "title": "原本可以做到的事",
+      "pattern": "could have + 過去分詞",
+      "note": "回頭看過去，說當時有機會卻沒做到的事。事情已經發生了，講的是檢討，不是現在的能力。",
+      "blanks": ["could have (avoided) "],
+      "option_sets": [["avoided", "avoid", "avoiding", "to avoid"]]
+    },
+    {
+      "key": "work-english-increase-by",
+      "lesson": 17,
+      "title": "增加或減少了多少",
+      "pattern": "increase / decrease by + 差距",
+      "note": "by 後面是變化的幅度。如果要說變成多少，用 to：increased to 100。",
+      "blanks": ["increased (by) "],
+      "options": ["by", "with", "of", "for", "at"]
+    },
+    {
+      "key": "work-english-sentence-opener",
+      "lesson": 17,
+      "title": "句首先交代依據",
+      "pattern": "According to + 來源, …　Compared to + 對象, …",
+      "note": "先說資料來源或比較對象，加逗號，再說結論。to 後面接名詞。",
+      "blanks": ["^(According) to", "^(Compared) to"],
+      "options": ["According", "Compared", "Because", "Despite", "Instead"]
+    },
+    {
+      "key": "work-english-about",
+      "lesson": 18,
+      "title": "關於某件事的問題或抱怨",
+      "pattern": "a question about　a complaint about",
+      "note": "question、complaint 後面用 about 說是關於什麼事。中文的「對…有疑問」不要翻成 to。",
+      "blanks": ["complaint (about) ", "a question (about) "],
+      "options": ["about", "to", "at", "by", "from"]
+    },
+    {
+      "key": "work-english-within",
+      "lesson": 18,
+      "title": "在多久以內",
+      "pattern": "within + 一段時間",
+      "note": "within a week 是一週以內，包含提早完成。in a week 常常是指一週之後。",
+      "blanks": ["refund (within) "],
+      "options": ["within", "until", "since", "during"]
+    },
+    {
+      "key": "work-english-gerund",
+      "lesson": 19,
+      "title": "把動作當名詞用",
+      "pattern": "be + V-ing 當名詞　for + V-ing",
+      "note": "動作放在名詞的位置時用 V-ing。solving problems 是「解決問題」這件事；介系詞 for 後面也用 V-ing。",
+      "blanks": ["strengths is (solving) ", "Thank you for (giving) "],
+      "option_sets": [["solving", "solve", "solved", "solves"], ["giving", "give", "gave", "gives"]]
+    },
+    {
+      "key": "work-english-one-of",
+      "lesson": 19,
+      "title": "其中之一：one of",
+      "pattern": "one of + 複數名詞 + 單數動詞",
+      "note": "從好幾個裡面挑一個，所以 of 後面用複數名詞。真正的主詞是 one，動詞用單數。",
+      "blanks": ["^One of my (strengths) "],
+      "options": ["strengths", "strength", "strong", "strongly"]
+    },
+    {
+      "key": "work-english-would-like-to",
+      "lesson": 20,
+      "title": "客氣地說想做什麼",
+      "pattern": "I'd like to + 原形動詞",
+      "note": "I'd 是 I would 的縮寫，I'd like to 比 I want to 客氣，面試和寫信都適合。",
+      "blanks": ["^I'd like (to apply) "],
+      "option_sets": [["to apply", "apply", "applied", "to applying"]]
+    },
+    {
+      "key": "work-english-do-in-question",
+      "lesson": 20,
+      "title": "疑問詞開頭的問句",
+      "pattern": "which / what … do you + 原形動詞 …?",
+      "note": "一般動詞的問句要在主詞前面加 do 或 does，疑問詞放最前面。口語中介系詞 in 可以留在句尾。",
+      "blanks": ["department (do you) "],
+      "options": ["do you", "you", "are you", "does you"]
+    }
+  ]
+}

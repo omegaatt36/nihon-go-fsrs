@@ -329,6 +329,7 @@ export interface HomeData {
   RolePlayAvailable: boolean;
   ReadingAvailable: boolean;
   WordListAvailable: boolean;
+  HasGrammarList: boolean;
   Readable?: { ID: string; Title: string; Pct: number }[];
   Resting?: number;
   CoursesAvailable: boolean;

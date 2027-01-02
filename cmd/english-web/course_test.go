@@ -136,3 +136,43 @@ func TestWorkEnglishHasFillInsInEveryLesson(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkEnglishGrammarCanBeAsked(t *testing.T) {
+	parsed, err := course.Parse(bytes.NewReader(workEnglish), englishForMandarin.CourseRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grammar, err := workEnglishGrammar()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := (&domain.Catalog{}).BuildCourse(parsed)
+	asked := 0
+	for _, l := range c.Lessons {
+		points := grammar.CourseGrammar(c, l.Number, true)
+		if len(points) < 2 {
+			t.Errorf("lesson %d has %d grammar points, want 2", l.Number, len(points))
+		}
+		asked += len(points)
+		for _, g := range points {
+			p := g.Point
+			if p.Title == "" || p.Pattern == "" || p.Note == "" {
+				t.Errorf("%s lacks its title, pattern or note", p.Key)
+			}
+			if patterns := len(p.BlankPatterns()); len(g.Examples) != patterns {
+				t.Errorf("%s: %d sentences for %d blanks", p.Key, len(g.Examples), patterns)
+			}
+			for _, e := range g.Examples {
+				if options := p.OptionsFor(e.Blank); !slices.Contains(options, e.Blank) || len(p.Distractors(e.Blank)) < drill.DistractorCount {
+					t.Errorf("%s: %q chooses among %q", p.Key, e.Blank, options)
+				}
+				if slices.Contains(strings.Fields(p.Title), e.Blank) {
+					t.Errorf("%s: the title %q gives %q away", p.Key, p.Title, e.Blank)
+				}
+			}
+		}
+	}
+	if all := grammar.PointsFor(parsed.Book); asked != len(all) {
+		t.Errorf("%d of %d points have a sentence", asked, len(all))
+	}
+}

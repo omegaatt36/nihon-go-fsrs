@@ -54,7 +54,7 @@
   const listeningBlocked = $derived(!result && listening && !app.listeningReady);
   const autoDelay = $derived(kind === 'kana' ? 900 : 2600);
   const learnLabels = $derived<{ title: MessageKey; hint: MessageKey }>(
-    kind === 'grammar' ? { title: 'quiz.learn.grammarTitle', hint: 'quiz.learn.grammarHint' }
+    kind === 'grammar' ? { title: 'quiz.learn.grammarTitle', hint: q.Example ? 'quiz.learn.grammarHint' : 'quiz.learn.grammarNoteHint' }
       : kind === 'sentence' || kind === 'order' ? { title: 'quiz.learn.sentenceTitle', hint: kind === 'order' ? 'quiz.learn.orderHint' : 'quiz.learn.sentenceHint' }
         : kind === 'lesson_cloze' ? { title: 'quiz.learn.title', hint: 'quiz.learn.clozeHint' }
         : appHint ? { title: 'quiz.learn.itemTitle', hint: 'quiz.learn.itemHint' }
@@ -91,10 +91,10 @@
       {:else if kind === 'grammar'}
         <div class="card learn-grammar">
           <p class="learn-text">{q.Title}</p>
-          {#if q.Pattern}<p class="pattern" lang="ja">{q.Pattern}</p>{/if}
+          {#if q.Pattern}<p class="pattern" lang={app.targetLang}>{q.Pattern}</p>{/if}
           {#if q.Note}<p>{q.Note}</p>{/if}
           {#if q.Example}
-            <p class="learn-example" lang="ja">{q.Example.JA} <AudioButton audio={q.Example.Audio ?? ''} text={q.Example.JA} /></p>
+            <p class="learn-example" lang={app.targetLang}>{q.Example.JA} <AudioButton audio={q.Example.Audio ?? ''} text={q.Example.JA} /></p>
             <p class="hint" lang={htmlLang(app.locale)}>{q.Example.ZH}</p>
           {/if}
         </div>

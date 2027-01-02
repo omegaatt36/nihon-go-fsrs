@@ -18,6 +18,7 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/hosting"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
+	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -41,6 +42,10 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	}
 	defer host.Close()
 
+	grammar, err := workEnglishGrammar()
+	if err != nil {
+		return err
+	}
 	params := host.Params()
 	if devMode {
 		if devUserID < 0 || !params.Allowlist.IsAuthorized(devUserID) {
@@ -57,7 +62,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	params.SessionCookieName = "english_session"
 	params.AppName = "english-fsrs"
 	params.Language = englishForMandarin
-	params.LanguageParts = englishParts
+	params.LanguageParts = func(webpart.Host) webpart.Parts { return englishParts(grammar) }
 	params.Drills = englishDrills
 	params.ChoiceDrills = []drill.ChoiceDrill{irregularPast}
 	params.Mnemonics = host.Store
