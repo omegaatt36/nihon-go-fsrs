@@ -1289,6 +1289,22 @@ try {
   assert.ok((await evaluate('document.querySelector(".order-card .chunks").textContent')).includes(' / '), 'the pieces of an English sentence need space around the slash');
   console.log('PASS putting a sentence of the English course in order');
 
+  await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
+  await clickText('單字填空到這一課（20 個）');
+  await until(() => evaluate('!!document.querySelector(".learn-word .learn-text") && !!document.querySelector(".learn-word .learn-example")'), 'a new word should be shown first, with a sentence that uses it');
+  const filled = await evaluate('document.querySelector(".learn-example").firstChild.textContent.trim()');
+  await clickText('記住了，考考我');
+  await until(() => evaluate('document.querySelectorAll(".opt").length === 4 && !!document.querySelector(".prompt .translation")'), 'the blank should come with its translation and four words');
+  const blanked = await evaluate('document.querySelector(".prompt.sentence p").textContent.trim()');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English fill-in overflow');
+  const [before, after] = blanked.split('　');
+  const missing = filled.slice(before.length, filled.length - after.length);
+  assert.equal(`${before}${missing}${after}`, filled, 'the blank should stand in the sentence just shown');
+  await evaluate(`[...document.querySelectorAll('.opt')].find(b => b.querySelector('span').textContent === ${JSON.stringify(missing)}).click()`);
+  await waitText('答對了');
+  assert.ok((await evaluate('document.querySelector(".prompt.sentence p").textContent')).includes(filled), 'the result should show the whole sentence');
+  console.log('PASS filling a word into a sentence of the English course');
+
   await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
   await waitText('逐句跟讀');
   await evaluate(fakeRecorder);
