@@ -4,5 +4,6 @@ ARG TARGETARCH
 
 COPY nihon-go-fsrs-${TARGETARCH} /nihon-go-fsrs
 COPY english-web-${TARGETARCH} /english-web
+COPY THIRD_PARTY_NOTICES.md LICENSE /
 
 CMD ["/nihon-go-fsrs"]
