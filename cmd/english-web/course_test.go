@@ -108,7 +108,7 @@ func TestWorkEnglishHasWordOrderInEveryLesson(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := (&domain.Catalog{}).BuildCourse(parsed)
-	cut := englishParts(nil).Textbook.Cut
+	cut := englishParts(nil, nil, nil).Textbook.Cut
 	for _, l := range c.Lessons {
 		if got, all := len(cut(c, l.Number, true)), len(l.Examples); got < all*3/4 {
 			t.Errorf("lesson %d: only %d of %d sentences suit the word-order drill", l.Number, got, all)
@@ -122,7 +122,7 @@ func TestWorkEnglishHasFillInsInEveryLesson(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := (&domain.Catalog{}).BuildCourse(parsed)
-	book := drill.NewClozeBook(c, englishParts(nil).Textbook.Forms)
+	book := drill.NewClozeBook(c, englishParts(nil, nil, nil).Textbook.Forms)
 	for _, l := range c.Lessons {
 		items := book.Items(l.Number, true)
 		if len(items) < len(l.Entries)/2 {

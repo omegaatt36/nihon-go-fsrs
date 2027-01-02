@@ -62,7 +62,7 @@ func Main(ctx context.Context, _ *cli.Command) error {
 	params.SessionCookieName = "english_session"
 	params.AppName = "english-fsrs"
 	params.Language = englishForMandarin
-	params.LanguageParts = func(webpart.Host) webpart.Parts { return englishParts(grammar) }
+	params.LanguageParts = func(h webpart.Host) webpart.Parts { return englishParts(h, grammar, host.Store) }
 	params.Drills = englishDrills
 	params.ChoiceDrills = []drill.ChoiceDrill{irregularPast}
 	params.Mnemonics = host.Store
@@ -111,7 +111,7 @@ func flags() []cli.Flag {
 	settings := slices.Concat(
 		config.Settings("127.0.0.1:7004", "./tmp/english.db"),
 		config.AgentSettings(),
-		config.AISettings(ai.Explain, ai.RolePlay, ai.Mnemonic, ai.Live),
+		config.AISettings(ai.Explain, ai.RolePlay, ai.Mnemonic, ai.Reading, ai.Live),
 		[]hosting.Setting{config.AdminSetting(), config.ReminderSetting()},
 	)
 	return append(append(bootstrap.HostingFlags(settings...), sharedflags.DevFlags(&devMode, &devUserID)...),
