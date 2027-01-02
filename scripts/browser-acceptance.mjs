@@ -1305,6 +1305,25 @@ try {
   assert.ok((await evaluate('document.querySelector(".prompt.sentence p").textContent')).includes(filled), 'the result should show the whole sentence');
   console.log('PASS filling a word into a sentence of the English course');
 
+  await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
+  await clickText('練習到這一課的文法（2 個）');
+  await until(() => evaluate('!!document.querySelector(".learn-grammar .pattern") && !!document.querySelector(".learn-grammar .learn-example")'), 'a new grammar point should be explained first, with another sentence that uses it');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English grammar overflow');
+  await clickText('記住了，考考我');
+  await until(() => evaluate('document.querySelectorAll(".opt").length === 4 && !!document.querySelector(".prompt .translation")'), 'the blank should come with its translation and four forms');
+  const pointed = await evaluate(`(async () => {
+    const [before, after] = document.querySelector('.prompt.sentence p').textContent.trim().split('　');
+    const { data } = await (await fetch('/ui/api/course?id=1')).json();
+    const sentence = data.Lessons[0].Examples.find((e) => e.JA.startsWith(before) && e.JA.endsWith(after)).JA;
+    const form = sentence.slice(before.length, sentence.length - after.length);
+    [...document.querySelectorAll('.opt')].find((b) => b.querySelector('span').textContent === form).click();
+    return sentence;
+  })()`);
+  await waitText('答對了');
+  assert.ok((await evaluate('document.querySelector(".prompt.sentence p").textContent')).includes(pointed), 'the result should show the whole sentence');
+  assert.ok(await evaluate('!!document.querySelector(".grammar-card .pattern")'), 'the result should explain the point');
+  console.log('PASS filling a grammar point into a sentence of the English course');
+
   await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
   await waitText('逐句跟讀');
   await evaluate(fakeRecorder);
