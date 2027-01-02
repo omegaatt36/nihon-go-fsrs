@@ -17,7 +17,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/course"
 	"github.com/omegaatt36/nihon-go-fsrs/core/drill"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
-	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 )
 
 type coursesView struct {
@@ -452,7 +451,7 @@ func (h *Handler) grammarNotes(c course.Course, lesson int) []grammarNoteView {
 
 func (h *Handler) lessonOrders(c course.Course, lesson int) int {
 	for _, d := range h.lessonDrills {
-		if d.Lesson.Step == webpart.StepOrder {
+		if d.Lesson.Step == orderStep {
 			return len(d.Lesson.Keys(c, lesson))
 		}
 	}

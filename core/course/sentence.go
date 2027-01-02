@@ -14,6 +14,12 @@ func (s Sentence) ItemKey() string {
 	return s.Target
 }
 
+// CutSentence is a sentence in the pieces a learner puts back in order.
+type CutSentence struct {
+	Sentence
+	Chunks []string
+}
+
 func (c Course) Sentences(through int, only bool) []Sentence {
 	seen := map[string]bool{}
 	var out []Sentence
