@@ -1267,6 +1267,28 @@ try {
   assert.equal(await evaluate('document.querySelectorAll(".opt").length'), 4);
   console.log('PASS a lesson of the English course counts, says and drills its words');
 
+  await send('Page.navigate', { url: `${englishOrigin}/ui/course?id=1` });
+  await clickText('排到這一課的例句語序（11 句）');
+  await until(() => evaluate('!!document.querySelector(".learn-example")'), 'a new sentence should be shown first');
+  const sentence = await evaluate('document.querySelector(".learn-example").firstChild.textContent.trim()');
+  await clickText('記住了，考考我');
+  await waitText('排成這句英文');
+  for (let rest = sentence; rest !== '';) {
+    const piece = await evaluate(`(() => {
+      const b = [...document.querySelectorAll('.order-bank .chunk')].find(b => \`\${${JSON.stringify(rest)}} \`.startsWith(\`\${b.textContent} \`));
+      b?.click();
+      return b?.textContent ?? '';
+    })()`);
+    assert.ok(piece, `no piece starts "${rest}"`);
+    rest = rest.slice(piece.length).trimStart();
+    await sleep(50);
+  }
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English word order overflow');
+  await clickText('送出');
+  await waitText('答對了');
+  assert.ok((await evaluate('document.querySelector(".order-card .chunks").textContent')).includes(' / '), 'the pieces of an English sentence need space around the slash');
+  console.log('PASS putting a sentence of the English course in order');
+
   await send('Page.navigate', { url: `${englishOrigin}/ui/home` });
   await waitText('逐句跟讀');
   await evaluate(fakeRecorder);
