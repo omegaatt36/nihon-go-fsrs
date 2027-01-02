@@ -10,25 +10,11 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
-
-type ReadingView struct {
-	Sources       []reading.Source
-	Feed          reading.Feed
-	Article       *reading.Article
-	SentenceAudio []string
-	AIAllowed     bool
-	ShadowEnabled bool
-	ShadowDue     map[string][]int
-	ReviewShadow  bool
-	DailyShadow   []int
-	Known         map[string]KnownWordsView `json:",omitempty"`
-	Frequent      []ReadingWordView         `json:",omitempty"`
-	Story         *storyOffer               `json:",omitempty"`
-}
 
 func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int64) {
 	source := r.URL.Query().Get("source")
@@ -36,8 +22,8 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if course, ok := rd.courseShadowFeed(r.Context(), userID); ok && len(course.Articles) > 0 {
 		sources = append(sources, course.Source)
 	}
-	if rd.keepsOwnTexts(userID) {
-		sources = append(sources, ownReadingSource)
+	if rd.own.Keeps(userID) {
+		sources = append(sources, passage.OwnSource)
 	}
 	if source == "" && len(sources) > 0 {
 		source = sources[0].ID
@@ -50,7 +36,7 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if err != nil {
 		slog.WarnContext(r.Context(), "reading source unavailable", "source", source, "error", err)
 	}
-	view := ReadingView{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && rd.AIAvailable(r.Context(), userID, ai.Reading)}
+	view := passage.View{Sources: sources, Feed: feed, AIAllowed: source != courseShadowSource && rd.AIAvailable(r.Context(), userID, ai.Reading)}
 	if (source == "n5" || source == courseShadowSource) && rd.Scheduler() != nil {
 		view.ShadowDue, err = rd.shadowDue(r.Context(), userID, feed, time.Now())
 		view.ShadowEnabled = err == nil
@@ -74,7 +60,7 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 			}
 		}
 		if view.Article == nil {
-			webpart.RenderUserError(w, r, http.StatusNotFound, webpart.LocaleText(r, "This article is no longer in the current source list. Please return to the list and pick another article.", "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。"))
+			passage.RenderGone(w, r)
 			return
 		}
 	}
@@ -87,7 +73,7 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 				view.SentenceAudio[i] = rd.catalog.ReadingAudio(source, view.Article.ID, view.Article.Revision, i, domain.PlainSegments(sent))
 			}
 		}
-		if source == courseShadowSource || source == ownTextSource {
+		if source == courseShadowSource || source == passage.OwnSourceID {
 			article := rd.withRuby(r.Context(), *view.Article)
 			view.Article = &article
 		}
@@ -96,22 +82,17 @@ func (rd readingPages) serve(w http.ResponseWriter, r *http.Request, userID int6
 	if view.Article != nil {
 		measured = []reading.Article{*view.Article}
 	}
-	view.Known = map[string]KnownWordsView{}
+	view.Known = map[string]passage.KnownWords{}
 	for id, words := range rd.knownWords(r.Context(), userID, measured) {
-		view.Known[id] = words.KnownWordsView
+		view.Known[id] = words.KnownWords
 		if view.Article != nil {
 			view.Frequent = frequentWordViews(words.frequent(), webpart.RequestLocale(r) == "en")
 		}
 	}
-	if source == ownTextSource && view.Article == nil {
+	if source == passage.OwnSourceID && view.Article == nil {
 		view.Story = rd.storyOffer(r, userID)
 	}
-	view.Feed.Articles = append([]reading.Article{}, feed.Articles...)
-	for i := range view.Feed.Articles {
-		view.Feed.Articles[i].Sentences = nil
-		view.Feed.Articles[i].Translations = nil
-		view.Feed.Articles[i].TranslationsEN = nil
-	}
+	view.Feed = feed.Listed()
 	if err := rd.Render(w, r, "reading", view); err != nil {
 		slog.ErrorContext(r.Context(), "failed to render reading", "error", err)
 	}
@@ -125,17 +106,24 @@ func (rd readingPages) readingFeed(ctx context.Context, userID int64, source str
 			return feed, reading.ErrSource
 		}
 		return feed, nil
-	case ownTextSource:
-		if !rd.keepsOwnTexts(userID) {
+	case passage.OwnSourceID:
+		if !rd.own.Keeps(userID) {
 			return reading.Feed{}, reading.ErrSource
 		}
-		return rd.ownTextFeed(ctx, userID)
+		return rd.own.Feed(ctx, userID)
 	}
 	feed, err := rd.reader.Load(ctx, source)
 	if err != nil {
 		return feed, fmt.Errorf("load reading source %q: %w", source, err)
 	}
 	return feed, nil
+}
+
+func (rd readingPages) tutoredFeed(ctx context.Context, userID int64, source string) (reading.Feed, error) {
+	if source == courseShadowSource {
+		return reading.Feed{}, reading.ErrSource
+	}
+	return rd.readingFeed(ctx, userID, source)
 }
 
 func (rd readingPages) findArticle(w http.ResponseWriter, r *http.Request, userID int64, source, id string) (reading.Article, bool) {
@@ -145,7 +133,7 @@ func (rd readingPages) findArticle(w http.ResponseWriter, r *http.Request, userI
 	}
 	i := slices.IndexFunc(feed.Articles, func(a reading.Article) bool { return a.ID == id })
 	if i < 0 {
-		webpart.RenderUserError(w, r, http.StatusNotFound, webpart.LocaleText(r, "This article is no longer in the current source list. Please return to the list and pick another article.", "這篇文章已不在目前的來源清單，請回文章列表選擇其他文章。"))
+		passage.RenderGone(w, r)
 		return reading.Article{}, false
 	}
 	return feed.Articles[i], true

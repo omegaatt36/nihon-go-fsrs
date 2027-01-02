@@ -14,6 +14,7 @@ import (
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/ai"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -46,16 +47,11 @@ var storySchema = map[string]any{
 	},
 }
 
-type storyOffer struct {
-	Words  int
-	Needed int
-}
-
 func (rd readingPages) canWriteStories(r *http.Request, userID int64) bool {
-	return rd.keepsOwnTexts(userID) && rd.Tutor(r).Story != "" && rd.AIAvailable(r.Context(), userID, ai.Story)
+	return rd.own.Keeps(userID) && rd.Tutor(r).Story != "" && rd.AIAvailable(r.Context(), userID, ai.Story)
 }
 
-func (rd readingPages) storyOffer(r *http.Request, userID int64) *storyOffer {
+func (rd readingPages) storyOffer(r *http.Request, userID int64) *passage.StoryOffer {
 	if !rd.canWriteStories(r, userID) {
 		return nil
 	}
@@ -63,7 +59,7 @@ func (rd readingPages) storyOffer(r *http.Request, userID int64) *storyOffer {
 	if !ok {
 		return nil
 	}
-	return &storyOffer{Words: len(masteredKeys(p)), Needed: storyMinWords}
+	return &passage.StoryOffer{Words: len(masteredKeys(p)), Needed: storyMinWords}
 }
 
 func masteredKeys(p progress.Words) []string {
@@ -95,14 +91,14 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 			"Master %d words first, and the AI can write from them.", "先練熟 %d 個字，AI 才有字可以寫。"), storyMinWords))
 		return
 	}
-	kept, err := rd.ownTexts.OwnTexts(r.Context(), userID)
+	kept, err := rd.own.Store.OwnTexts(r.Context(), userID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "failed to load own texts", "error", err)
 		webpart.RenderError(w, r, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	if len(kept) >= learner.OwnTextLimit {
-		renderOwnTextsFull(w, r)
+		rd.own.RenderFull(w, r)
 		return
 	}
 	story, err := rd.writeStory(r, userID, p, storyWords(keys))
@@ -110,7 +106,7 @@ func (rd readingPages) story(w http.ResponseWriter, r *http.Request, userID int6
 		rd.RenderAIError(w, r, ai.Story, err)
 		return
 	}
-	rd.saveOwnText(w, r, userID, story)
+	rd.own.Save(w, r, userID, story)
 }
 
 func storyWords(keys []string) []string {
@@ -142,7 +138,7 @@ func (rd readingPages) writeStory(r *http.Request, userID int64, p progress.Word
 		}); err != nil {
 			return learner.OwnText{}, articleWords{}, err
 		}
-		known, err := rd.articleKnownWords(ownArticle(story), index, p)
+		known, err := rd.articleKnownWords(rd.own.Article(story), index, p)
 		if err != nil {
 			return learner.OwnText{}, articleWords{}, fmt.Errorf("measure a story: %w", err)
 		}
@@ -197,7 +193,7 @@ func parseStory(answer string, now time.Time) (learner.OwnText, error) {
 		return learner.OwnText{}, errors.New("story is not in Japanese")
 	}
 	if story.Title == "" || utf8.RuneCountInString(story.Title) > learner.OwnTextTitleMaxRunes {
-		story.Title = titleFromText(story.Sentences[0])
+		story.Title = passage.TitleFrom(story.Sentences[0], ownTitleLength)
 	}
 	return story, nil
 }

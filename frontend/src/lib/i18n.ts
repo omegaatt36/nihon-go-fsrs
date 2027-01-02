@@ -153,12 +153,12 @@ export function localizedCounterMeaning(counter: string | undefined, fallbackMea
   return fallbackMeaning ?? '';
 }
 
-export function localizedReadingSource(source: ReadingSource, locale: Locale): { name: string; license: string; notice: string } {
+export function localizedReadingSource(source: ReadingSource, locale: Locale, targetLang = 'ja'): { name: string; license: string; notice: string } {
   if (source.ID === 'n5' || source.ID === 'globalvoices' || source.ID === 'own') {
     return {
       name: formatMessage(locale, `reading.source.${source.ID}.name` as MessageKey),
       license: formatMessage(locale, `reading.source.${source.ID}.license` as MessageKey),
-      notice: formatMessage(locale, `reading.source.${source.ID}.notice` as MessageKey),
+      notice: targetLang === 'ja' ? formatMessage(locale, `reading.source.${source.ID}.notice` as MessageKey) : '',
     };
   }
   if (source.ID === 'course') {

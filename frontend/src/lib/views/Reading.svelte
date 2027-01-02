@@ -10,6 +10,7 @@
   let category = $state('all');
   const date = (value: string) => new Date(value).toLocaleDateString(app.locale);
   const dateTime = (value: string) => new Date(value).toLocaleString(app.locale);
+  const japanese = $derived(app.targetLang === 'ja');
   const own = $derived(data.Feed.Source.ID === 'own');
   const MAX_TEXT = 20000;
   const MAX_TEXTS = 50;
@@ -41,7 +42,7 @@
     try { await app.writeStory(); } finally { writing = false; }
   }
   const graded = $derived(data.Feed.Source.Graded);
-  const currentSource = $derived(localizedReadingSource(data.Feed.Source, app.locale));
+  const currentSource = $derived(localizedReadingSource(data.Feed.Source, app.locale, app.targetLang));
   const articles = $derived(category === 'all' ? data.Feed.Articles : data.Feed.Articles.filter((a) => /科学|技術|テクノロジー|\b(?:IT|AI)\b|ロボット|宇宙|デジタル/i.test([a.Title, ...(a.Categories ?? [])].join(' '))));
 </script>
 
@@ -56,12 +57,12 @@
   {/if}
 {:else}
   <h2>{app.t('reading.title')}</h2>
-  <p class="muted center">{own ? app.t('reading.subtitleOwn') : graded ? app.t('reading.subtitleGraded') : app.t('reading.subtitleNews')}</p>
-  <nav class="source-tabs" aria-label={app.t('reading.sourcesAria')}>
+  <p class="muted center">{own ? app.t(japanese ? 'reading.subtitleOwn' : 'reading.subtitleOwnPlain') : graded ? app.t('reading.subtitleGraded') : app.t('reading.subtitleNews')}</p>
+  {#if data.Sources.length > 1}<nav class="source-tabs" aria-label={app.t('reading.sourcesAria')}>
     {#each data.Sources as source}
-      <button class="btn" class:on={source.ID === data.Feed.Source.ID} aria-pressed={source.ID === data.Feed.Source.ID} disabled={app.pending} onclick={() => { category = 'all'; void app.go(`/ui/reading?source=${source.ID}`); }}>{localizedReadingSource(source, app.locale).name}</button>
+      <button class="btn" class:on={source.ID === data.Feed.Source.ID} aria-pressed={source.ID === data.Feed.Source.ID} disabled={app.pending} onclick={() => { category = 'all'; void app.go(`/ui/reading?source=${source.ID}`); }}>{localizedReadingSource(source, app.locale, app.targetLang).name}</button>
     {/each}
-  </nav>
+  </nav>{/if}
   <p class="hint">{currentSource.notice}</p>
   {#if data.Known && Object.keys(data.Known).length}<p class="hint">{app.t('reading.knownHint')}</p>{/if}
   {#if !graded}
@@ -74,7 +75,7 @@
     {@const categories = app.locale === 'en' && article.CategoriesEN?.length ? article.CategoriesEN : (article.Categories ?? [])}
     <button class="card article-link" disabled={app.pending} onclick={() => app.go(`/ui/reading?source=${data.Feed.Source.ID}&id=${article.ID}`)}>
       <span class="hint">{article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : date(article.Published)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}{#if article.ByAI} · {app.t('reading.story.chip')}{/if}</span>
-      <strong lang="ja">{article.Title}</strong>
+      <strong lang={app.targetLang}>{article.Title}</strong>
       <span class="hint">{categories.slice(0, 3).join(' · ')}</span>
       {#if data.Known?.[article.ID]}
         {@const known = data.Known[article.ID]}
@@ -104,12 +105,14 @@
   {#if own}
     <form class="card" onsubmit={save}>
       <h3>{app.t('reading.own.add')}</h3>
-      <label class="field">{app.t('reading.own.subtitles')}<input type="file" onchange={pickSubtitles} /></label>
-      <p class="hint">{app.t('reading.own.subtitlesHint')}</p>
+      {#if japanese}
+        <label class="field">{app.t('reading.own.subtitles')}<input type="file" onchange={pickSubtitles} /></label>
+        <p class="hint">{app.t('reading.own.subtitlesHint')}</p>
+      {/if}
       {#if importProblem}<p class="notice bad" role="alert">{app.t(`reading.own.subtitles.${importProblem}`)}</p>
       {:else if imported && text}<p class="notice" role="status">{app.t('reading.own.subtitlesRead', { count: imported.lines })}</p>{/if}
-      <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang="ja" autocomplete="off" bind:value={title} /></label>
-      <label class="field">{app.t('reading.own.text')}<textarea name="text" rows="8" lang="ja" spellcheck="false" bind:value={text} required></textarea></label>
+      <label class="field">{app.t('reading.own.titleField')}<input name="title" maxlength="80" lang={app.targetLang} autocomplete="off" bind:value={title} /></label>
+      <label class="field">{app.t('reading.own.text')}<textarea name="text" rows="8" lang={app.targetLang} spellcheck="false" bind:value={text} required></textarea></label>
       <p class="hint">{app.t('reading.tutor.charCount', { count: length, max: MAX_TEXT })}{length > MAX_TEXT ? app.t('reading.own.overLimit') : ''}</p>
       <button class="btn primary block" disabled={app.pending || !text.trim() || length > MAX_TEXT}>{app.t('reading.own.save')}</button>
       <p class="hint">{app.t('reading.own.hint', { limit: MAX_TEXTS })}</p>

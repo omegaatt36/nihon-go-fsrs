@@ -5,6 +5,7 @@
   import { app } from '../controller.svelte';
   import { htmlLang, localizedReadingSource } from '../i18n';
   import { difficult, rateSentence, startRound, type Rating, type Round } from '../shadow-round';
+  import AudioButton from '../components/AudioButton.svelte';
   import Shadowing from '../components/Shadowing.svelte';
   import Gloss from '../components/Gloss.svelte';
   import Ruby from '../components/Ruby.svelte';
@@ -12,8 +13,9 @@
   import { loadReadingProgress, saveReadingProgress } from '../reading-progress';
 
   let { article, sentenceAudio = [], source, aiAllowed, scheduled, due, review, daily, vocabulary, frequent: frequentWords = [] }: { vocabulary?: KnownWords; frequent?: ReadingWord[]; daily: number[] | null; scheduled: boolean; due: number[]; review: boolean; article: ReadingArticle; sentenceAudio?: string[]; source: ReadingSource; aiAllowed: boolean } = $props();
+  const japanese = $derived(app.targetLang === 'ja');
   const sentences = $derived(article.Sentences ?? []);
-  const sourceInfo = $derived(localizedReadingSource(source, app.locale));
+  const sourceInfo = $derived(localizedReadingSource(source, app.locale, app.targetLang));
   let round = $state<Round | null>(null);
   let turn = $state(0);
 
@@ -161,16 +163,15 @@
     const index = selected;
     const add = word.State === 'new';
     try {
-      const response = await api('/ui/browse/item/mark', new URLSearchParams({ key: `${word.Kanji}\t${word.Kana}`, mark: add ? 'next' : 'unmark' }));
+      const response = await api('/ui/browse/item/mark', new URLSearchParams({ key: word.Key, mark: add ? 'next' : 'unmark' }));
       if (disposed) return;
       if (response.view !== 'browse_item') throw new Error('unexpected mark response');
       for (const same of [...frequent, ...Object.values(words).flat()]) {
-        if (same.Kanji === word.Kanji && same.Kana === word.Kana) same.State = add ? 'next' : 'new';
+        if (same.Key === word.Key) same.State = add ? 'next' : 'new';
       }
       if (passage) {
-        const key = `${word.Kanji}\t${word.Kana}`;
-        const next = (passage.Next ?? []).filter((k) => k !== key);
-        changed = { ...passage, New: Math.max(0, passage.New + (add ? -1 : 1)), Next: add ? [...next, key] : next };
+        const next = (passage.Next ?? []).filter((k) => k !== word.Key);
+        changed = { ...passage, New: Math.max(0, passage.New + (add ? -1 : 1)), Next: add ? [...next, word.Key] : next };
       }
     } catch (err) {
       if (disposed) return;
@@ -191,7 +192,7 @@
       changed = response.data;
       const next = new Set(response.data.Next);
       for (const word of [...frequent, ...Object.values(words).flat()]) {
-        if (word.State === 'new' || word.State === 'next') word.State = next.has(`${word.Kanji}\t${word.Kana}`) ? 'next' : 'new';
+        if (word.State === 'new' || word.State === 'next') word.State = next.has(word.Key) ? 'next' : 'new';
       }
     } catch (err) {
       if (!disposed) passageError = userMessage(err, app.locale);
@@ -233,32 +234,39 @@
   }
 </script>
 
+{#snippet wordText(word: ReadingWord)}
+    <span class="word-main">
+      <strong lang={app.targetLang}>{word.Text || word.Reading}</strong>
+      {#if word.Reading && word.Reading !== word.Text}<small lang={app.targetLang} class="muted">{word.Reading}</small>{/if}
+      {#if word.Surface !== word.Text && word.Surface !== word.Reading}<small lang={app.targetLang} class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
+    </span>
+    <span class="word-sum">{#if word.Summary}<Gloss text={word.Summary} inline />{:else}<span class="muted">{app.t('reading.lookup.noMeaning')}</span>{/if}</span>
+    <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.Count}<small class="muted">{app.t('reading.frequent.count', { count: word.Count })}</small>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
+{/snippet}
+
 {#snippet wordRow(word: ReadingWord)}
   <div class="lookup-word">
-  <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>
-    <span class="word-main">
-      <strong lang="ja">{word.Kanji || word.Kana}</strong>
-      {#if word.Kana !== word.Kanji}<small lang="ja" class="muted">{word.Kana}</small>{/if}
-      {#if word.Surface !== word.Kanji && word.Surface !== word.Kana}<small lang="ja" class="muted">{app.t('reading.lookup.inText', { surface: word.Surface })}</small>{/if}
-    </span>
-    <span class="word-sum"><Gloss text={word.Summary} inline /></span>
-    <span class="word-meta">{#if word.Level}<span class="chip">{word.Level}</span>{/if}{#if word.Count}<small class="muted">{app.t('reading.frequent.count', { count: word.Count })}</small>{/if}{#if word.State === 'met'}<small class="muted">{app.t('reading.lookup.met')}</small>{/if}</span>
-  </button>
+  {#if word.DetailHref}
+  <button class="word-row" disabled={app.pending} onclick={() => app.go(word.DetailHref)}>{@render wordText(word)}</button>
+  {:else}
+  <div class="word-row plain">{@render wordText(word)}</div>
+  <AudioButton text={word.Text} />
+  {/if}
   {#if word.State === 'new' || word.State === 'next'}
-    <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Kanji || word.Kana })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
+    <button class="btn" class:on={word.State === 'next'} aria-pressed={word.State === 'next'} aria-label={app.t('reading.lookup.learnNextAria', { word: word.Text || word.Reading })} disabled={marking} onclick={() => learnNext(word)}>{#if word.State === 'next'}<Icon name="check" />{/if}{app.t(word.State === 'next' ? 'reading.lookup.queued' : 'reading.lookup.learnNext')}</button>
   {/if}
   </div>
 {/snippet}
 
 <header class="article-head">
   <p class="hint">{sourceInfo.name} · {article.Lesson ? app.t('reading.article.lessonLevel', { lesson: article.Lesson }) : new Date(article.Published).toLocaleDateString(app.locale)} · {app.t('reading.article.minutes', { minutes: article.Minutes })}</p>
-  <h2 lang="ja">{article.Title}</h2>
+  <h2 lang={app.targetLang}>{article.Title}</h2>
   {#if article.ByAI}<p class="hint">{app.t('reading.story.byAI')}</p>{/if}
   {#if article.Authors.length}<p class="hint">{app.t('reading.article.authors', { authors: article.Authors.join(app.t('common.listSep')) })}</p>{/if}
   <p class="hint">{#if article.URL}<a href={article.URL} target="_blank" rel="noopener noreferrer" class="external">{app.t('reading.article.originalLink')}<Icon name="external" /></a> · {/if}{#if source.ID === 'globalvoices'}<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">{sourceInfo.license}</a>{:else}{sourceInfo.license}{/if}</p>
 </header>
-<p class="hint">{sourceInfo.notice}</p>
-<label class="toggle ruby-toggle"><span>{app.t('reading.article.showFurigana')}</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>
+{#if sourceInfo.notice}<p class="hint">{sourceInfo.notice}</p>{/if}
+{#if japanese}<label class="toggle ruby-toggle"><span>{app.t('reading.article.showFurigana')}</span><input type="checkbox" bind:checked={ruby} onchange={save} /></label>{/if}
 {#if translations.length}<label class="toggle ruby-toggle"><span>{app.t('reading.article.showTranslation')}</span><input type="checkbox" bind:checked={showTranslation} /></label>{/if}
 {#if !round}
 {#if frequent.length}
@@ -279,7 +287,7 @@
   </section>
 {/if}
 <p class="hint" bind:this={textTop}>{app.t('reading.article.contextHint')}</p>
-<div class="reading-text" lang="ja" aria-label={app.t('reading.article.textAria')}>
+<div class={['reading-text', !japanese && 'plain-lines']} lang={app.targetLang} aria-label={app.t('reading.article.textAria')}>
   {#each shown as segments, offset}
     {@const index = page * PAGE + offset}
     <button class="sentence" class:current={selected === index} aria-pressed={selected === index} onclick={() => select(index)}>
@@ -322,7 +330,7 @@
         <p>{app.t(`shadowing.${grade as Rating}`)} · {round.ratings.filter(r => r === grade).length}</p>
       {/each}
       {#each retry as i}
-        <p lang="ja">{sentences[i].map(s => s.Text).join('')}</p>
+        <p lang={app.targetLang}>{sentences[i].map(s => s.Text).join('')}</p>
       {/each}
       {#if retry.length}
         <button class="btn primary" onclick={() => round && advance({ ...round, queue: retry })}>{app.t('shadowing.repeat', { n: retry.length })}</button>
@@ -371,17 +379,17 @@
   <h3>{app.t('reading.lookup.title')}</h3>
   {#if words[selected]}
     {#if words[selected].length}
-      <p class="hint">{app.t('reading.lookup.found', { n: selected + 1 })}</p>
+      <p class="hint">{app.t(japanese ? 'reading.lookup.found' : 'reading.lookup.foundInDictionary', { n: selected + 1 })}</p>
       <div class="list">
         {#each words[selected] as word}
           {@render wordRow(word)}
         {/each}
       </div>
     {:else}
-      <p class="muted">{app.t('reading.lookup.empty', { n: selected + 1 })}</p>
+      <p class="muted">{app.t(japanese ? 'reading.lookup.empty' : 'reading.lookup.emptyInDictionary', { n: selected + 1 })}</p>
     {/if}
   {:else}
-    <p class="hint">{app.t('reading.lookup.hint')}</p>
+    <p class="hint">{app.t(japanese ? 'reading.lookup.hint' : 'reading.lookup.dictionaryHint')}</p>
     <button class="btn block" disabled={lookingUp !== null} onclick={lookUp}>{lookingUp === selected ? app.t('reading.lookup.buttonBusy') : app.t('reading.lookup.button', { n: selected + 1 })}</button>
   {/if}
   {#if wordsError}<p class="notice bad" role="alert">{wordsError}</p>{/if}
@@ -390,16 +398,16 @@
 <section class="card tutor">
   <h3>{app.t('reading.aiTitle')}</h3>
   {#if aiAllowed}
-    <blockquote lang="ja">{sentences[selected]?.map((s) => s.Text).join('')}</blockquote>
+    <blockquote lang={app.targetLang}>{sentences[selected]?.map((s) => s.Text).join('')}</blockquote>
     <p class="hint">{app.t('reading.tutor.privacy')}</p>
     <p class="hint">{app.t('reading.tutor.scope', { n: selected + 1 })}</p>
     <div class="reading-actions">
       <button class="btn" disabled={asking || !!revisionError} onclick={() => ask(app.t('reading.tutor.promptExplain'))}>{app.t('reading.tutor.btnExplain')}</button>
-      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask(app.t('reading.tutor.promptBreakdown'))}>{app.t('reading.tutor.btnBreakdown')}</button>
+      <button class="btn" disabled={asking || !!revisionError} onclick={() => ask(app.t(japanese ? 'reading.tutor.promptBreakdown' : 'reading.tutor.promptStructure'))}>{app.t(japanese ? 'reading.tutor.btnBreakdown' : 'reading.tutor.btnStructure')}</button>
     </div>
     <p class="hint">{app.t('reading.tutor.quotaNote')}</p>
     <form onsubmit={(event) => { event.preventDefault(); void ask(); }}>
-      <label class="field">{app.t('reading.tutor.questionLabel')}<textarea bind:value={question} maxlength={maxQuestionLength * 2} rows="3" placeholder={app.t('reading.tutor.placeholder')} required></textarea></label>
+      <label class="field">{app.t('reading.tutor.questionLabel')}<textarea bind:value={question} maxlength={maxQuestionLength * 2} rows="3" placeholder={app.t(japanese ? 'reading.tutor.placeholder' : 'reading.tutor.placeholderPlain')} required></textarea></label>
       <p class="hint">{app.t('reading.tutor.charCount', { count: questionLength, max: maxQuestionLength })}{questionLength > maxQuestionLength ? app.t('reading.tutor.charOverLimit') : ''}</p>
       <button class="btn primary block" disabled={asking || !!revisionError || !question.trim() || questionLength > maxQuestionLength}>{asking ? app.t('reading.tutor.submitBusy') : app.t('reading.tutor.submit')}</button>
     </form>
@@ -418,7 +426,7 @@
     </div>
     <p class="hint">{app.t('reading.tutor.historyNote')}</p>
   {:else}
-    <p class="muted">{app.t('reading.aiDisabled')}</p>
+    <p class="muted">{app.t(japanese ? 'reading.aiDisabled' : 'reading.aiDisabledPlain')}</p>
   {/if}
 </section>
 
@@ -427,6 +435,7 @@
   .article-head h2 { text-align: left; line-height: 1.7; overflow-wrap: anywhere; margin: 0; }
   .ruby-toggle { margin: 1rem 0; }
   .reading-text { margin: 1rem 0; font-size: 1.15rem; line-height: 2.6; }
+  .plain-lines { line-height: 1.8; }
   .sentence { display: block; width: 100%; padding: .55rem .7rem; border: 1px solid transparent; border-radius: .4rem; background: transparent; color: var(--ink); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
   .sentence.current { background: var(--accent-soft); border-color: var(--accent); }
   .zh { display: block; margin-top: .2rem; font-family: var(--font); font-size: .9rem; line-height: 1.6; color: var(--ink-2); }
@@ -437,6 +446,9 @@
   .lookup .list, .frequent .list { margin-top: .75rem; }
   .lookup-word { display: flex; align-items: stretch; gap: var(--space-2); }
   .lookup-word .word-row { flex: 1; min-width: 0; }
+  .lookup-word .plain { cursor: default; }
+  .lookup-word:has(.plain) { align-items: center; }
+  .lookup-word .plain .word-main { flex-wrap: wrap; }
   .lookup-word .btn { flex: none; }
   blockquote { margin: .75rem 0; padding-left: .75rem; border-left: 3px solid var(--accent); overflow-wrap: anywhere; }
   textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; padding: .6rem; resize: vertical; }

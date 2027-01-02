@@ -8,55 +8,30 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
 
-const maxLookupRunes = 400
-
-type ReadingWordView struct {
-	Surface    string
-	Kanji      string
-	Kana       string
-	Summary    string
-	Level      domain.JLPTLevel
-	DetailHref string
-	State      readingWordState `json:",omitempty"`
-	Count      int              `json:",omitempty"`
-}
-
-func newReadingWordView(word domain.Word, surface string, state readingWordState, english bool) ReadingWordView {
-	return ReadingWordView{
+func newReadingWordView(word domain.Word, surface string, state passage.WordState, english bool) passage.Word {
+	return passage.Word{
+		Key:        word.ItemKey(),
 		Surface:    surface,
-		Kanji:      word.Kanji,
-		Kana:       word.Kana,
+		Text:       word.Kanji,
+		Reading:    word.Kana,
 		Summary:    wordSummary(word, english),
-		Level:      word.Level,
+		Level:      string(word.Level),
 		DetailHref: wordHref(word.ItemKey()),
 		State:      state,
 	}
 }
 
-type readingWordState string
-
-const (
-	readingWordNew  readingWordState = "new"
-	readingWordNext readingWordState = "next"
-	readingWordMet  readingWordState = "met"
-)
-
-type ReadingWordsView struct {
-	Words []ReadingWordView
-}
-
 func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, userID int64) {
-	text := strings.TrimSpace(r.URL.Query().Get("text"))
-	if text == "" || utf8.RuneCountInString(text) > maxLookupRunes {
-		webpart.RenderUserError(w, r, http.StatusBadRequest, webpart.LocaleText(r, "Select a sentence of up to 400 characters.", "請選一句 400 字以內的句子。"))
+	text, ok := passage.LookupText(w, r)
+	if !ok {
 		return
 	}
 	lemmas, err := rd.reader.Lemmas(text)
@@ -66,7 +41,7 @@ func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, use
 		return
 	}
 	known, knownOK := rd.WordProgress(r.Context(), userID)
-	view := ReadingWordsView{Words: []ReadingWordView{}}
+	view := passage.Words{Words: []passage.Word{}}
 	index, seen := rd.learnerIndex(r.Context(), userID), map[string]bool{}
 	for _, lemma := range lemmas {
 		for _, word := range index.matches(lemma) {
@@ -75,7 +50,7 @@ func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, use
 				continue
 			}
 			seen[key] = true
-			var state readingWordState
+			var state passage.WordState
 			if knownOK {
 				state = wordState(known, key)
 			}
@@ -87,14 +62,14 @@ func (rd readingPages) sentenceWords(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-func wordState(p progress.Words, key string) readingWordState {
+func wordState(p progress.Words, key string) passage.WordState {
 	switch {
 	case p.Met(key):
-		return readingWordMet
+		return passage.WordMet
 	case p.Marks[key] == domain.MarkNext:
-		return readingWordNext
+		return passage.WordNext
 	}
-	return readingWordNew
+	return passage.WordNew
 }
 
 type readingCatalogIndex struct {

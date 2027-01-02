@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/progress"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
@@ -22,17 +23,8 @@ const (
 	frequentAtLeast  = 2
 )
 
-type KnownWordsView struct {
-	Words    int
-	Known    int
-	Pct      int
-	Readable bool
-	New      int
-	Next     []string
-}
-
 type articleWords struct {
-	KnownWordsView
+	passage.KnownWords
 	offered []*offeredWord
 	unknown []string
 }
@@ -40,14 +32,14 @@ type articleWords struct {
 type offeredWord struct {
 	word    domain.Word
 	surface string
-	state   readingWordState
+	state   passage.WordState
 	count   int
 }
 
 func newKeys(words []*offeredWord) []string {
 	var keys []string
 	for _, w := range words {
-		if w.state == readingWordNew {
+		if w.state == passage.WordNew {
 			keys = append(keys, w.word.ItemKey())
 		}
 	}
@@ -65,8 +57,8 @@ func (v articleWords) frequent() []*offeredWord {
 	return words[:min(len(words), frequentWords)]
 }
 
-func frequentWordViews(words []*offeredWord, english bool) []ReadingWordView {
-	views := make([]ReadingWordView, 0, len(words))
+func frequentWordViews(words []*offeredWord, english bool) []passage.Word {
+	views := make([]passage.Word, 0, len(words))
 	for _, w := range words {
 		view := newReadingWordView(w.word, w.surface, w.state, english)
 		view.Count = w.count
@@ -93,6 +85,14 @@ func (rd readingPages) knownWords(ctx context.Context, userID int64, articles []
 		}
 	}
 	return out
+}
+
+func (rd readingPages) knownPct(ctx context.Context, userID int64, a reading.Article) *int {
+	known, ok := rd.knownWords(ctx, userID, []reading.Article{a})[a.ID]
+	if !ok {
+		return nil
+	}
+	return &known.Pct
 }
 
 func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, p progress.Words) (articleWords, error) {
@@ -136,10 +136,10 @@ func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, 
 			addUnknown(lemma)
 		}
 		offered, again := seen[key]
-		if !again && state != readingWordMet {
+		if !again && state != passage.WordMet {
 			offered = &offeredWord{word: word, surface: lemma.Surface, state: state}
 			v.offered = append(v.offered, offered)
-			if state == readingWordNext {
+			if state == passage.WordNext {
 				v.Next = append(v.Next, key)
 			}
 		}
@@ -156,7 +156,7 @@ func (rd readingPages) articleKnownWords(a reading.Article, index learnerIndex, 
 	return v, nil
 }
 
-func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, readingWordState) {
+func pickMatch(matches []domain.Word, p progress.Words) (domain.Word, passage.WordState) {
 	rank := func(w domain.Word) int {
 		key := w.ItemKey()
 		switch {
@@ -257,7 +257,7 @@ func (rd readingPages) learnNext(w http.ResponseWriter, r *http.Request, userID 
 	if words, ok = measure(); !ok {
 		return
 	}
-	if err := rd.Render(w, r, "reading_vocabulary", words.KnownWordsView); err != nil {
+	if err := rd.Render(w, r, "reading_vocabulary", words.KnownWords); err != nil {
 		slog.ErrorContext(ctx, "failed to render an article's words", "error", err)
 	}
 }

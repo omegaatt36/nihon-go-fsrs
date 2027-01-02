@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -15,7 +15,7 @@ const ownTextPath = "/ui/api/reading/own"
 
 func saveOwn(t *testing.T, h *Handler, title, text string) string {
 	t.Helper()
-	got := decodeEnvelope[japanese.OwnTextSavedView](t, serve(t, pageHandler(t, h, "POST reading/own"), ownTextPath, url.Values{"title": {title}, "text": {text}}))
+	got := decodeEnvelope[passage.SavedText](t, serve(t, pageHandler(t, h, "POST reading/own"), ownTextPath, url.Values{"title": {title}, "text": {text}}))
 	if got.View != "own_text" || got.Data.ID == "" {
 		t.Fatalf("save = %+v, want the new article's id", got)
 	}
@@ -24,8 +24,8 @@ func saveOwn(t *testing.T, h *Handler, title, text string) string {
 
 func TestAPastedTextReadsLikeAnyArticle(t *testing.T) {
 	h, _ := newTestHandlerWithStore(t)
-	read := func(query string) japanese.ReadingView {
-		return decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?"+query, nil)).Data
+	read := func(query string) passage.View {
+		return decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?"+query, nil)).Data
 	}
 	if got := read("source=own"); len(got.Feed.Articles) != 0 || got.Feed.Source.ID != "own" {
 		t.Fatalf("own texts before the first = %+v", got.Feed)
@@ -49,7 +49,7 @@ func TestAPastedTextReadsLikeAnyArticle(t *testing.T) {
 	if known := got.Known[id]; known.Words == 0 || known.New == 0 {
 		t.Errorf("known words = %+v, want its words counted", known)
 	}
-	next := decodeEnvelope[japanese.KnownWordsView](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next", url.Values{"source": {"own"}, "id": {id}, "mark": {domain.MarkNext}})).Data
+	next := decodeEnvelope[passage.KnownWords](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next", url.Values{"source": {"own"}, "id": {id}, "mark": {domain.MarkNext}})).Data
 	if next.New != 0 || len(next.Next) == 0 {
 		t.Errorf("after learning next = %+v, want every new word queued", next)
 	}
@@ -93,7 +93,7 @@ func TestGuestsKeepNoTexts(t *testing.T) {
 	if rec := serveStatus(pageHandler(t, h, "POST reading/own"), ownTextPath, url.Values{"text": {"朝です。"}}); rec.Code != http.StatusForbidden {
 		t.Errorf("a guest's text: status %d, want 403", rec.Code)
 	}
-	got := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading", nil)).Data
+	got := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading", nil)).Data
 	for _, s := range got.Sources {
 		if s.ID == "own" {
 			t.Error("a guest is offered own texts")

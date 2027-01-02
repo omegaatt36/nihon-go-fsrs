@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/practice"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/webpart"
@@ -17,7 +18,7 @@ import (
 
 func TestReadingListMeasuresEachArticle(t *testing.T) {
 	h := newTestHandlerWithDB(t)
-	got := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
+	got := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5", nil)).Data
 	if len(got.Feed.Articles) == 0 {
 		t.Fatal("the N5 source lists no articles")
 	}
@@ -27,7 +28,7 @@ func TestReadingListMeasuresEachArticle(t *testing.T) {
 			t.Errorf("article %s known words = %+v, %v; want counted words and none known yet", a.ID, k, ok)
 		}
 	}
-	one := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+got.Feed.Articles[0].ID, nil)).Data
+	one := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+got.Feed.Articles[0].ID, nil)).Data
 	if id := got.Feed.Articles[0].ID; len(one.Known) != 1 || one.Known[id].New == 0 {
 		t.Errorf("article page known words = %+v, want its own with words to learn", one.Known)
 	}
@@ -36,11 +37,11 @@ func TestReadingListMeasuresEachArticle(t *testing.T) {
 func TestReadingLearnNextQueuesAPassagesNewWords(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
 	const id = "n5-04"
-	page := func() japanese.KnownWordsView {
-		return decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+id, nil)).Data.Known[id]
+	page := func() passage.KnownWords {
+		return decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&id="+id, nil)).Data.Known[id]
 	}
-	post := func(mark string) japanese.KnownWordsView {
-		got := decodeEnvelope[japanese.KnownWordsView](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next", url.Values{"source": {"n5"}, "id": {id}, "mark": {mark}}))
+	post := func(mark string) passage.KnownWords {
+		got := decodeEnvelope[passage.KnownWords](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next", url.Values{"source": {"n5"}, "id": {id}, "mark": {mark}}))
 		if got.View != "reading_vocabulary" {
 			t.Fatalf("view = %q", got.View)
 		}
@@ -139,21 +140,21 @@ func TestReadingFindsTheLearnersTextbookWords(t *testing.T) {
 	const course = `{"book":"課本","lessons":[{"lesson":1,"words":[{"ja":"夜市","kana":"よいち","zh":"夜市"}]}]}`
 	serve(t, h.handleCourseImport, "/ui/api/courses/import", url.Values{"data": {course}})
 
-	got := decodeEnvelope[japanese.ReadingWordsView](t, serve(t, pageHandler(t, h, "GET reading/words"), "/ui/api/reading/words?text="+url.QueryEscape("夜市へ行きました。"), nil)).Data
-	if len(got.Words) == 0 || got.Words[0].Kanji != "夜市" || got.Words[0].Summary == "" {
+	got := decodeEnvelope[passage.Words](t, serve(t, pageHandler(t, h, "GET reading/words"), "/ui/api/reading/words?text="+url.QueryEscape("夜市へ行きました。"), nil)).Data
+	if len(got.Words) == 0 || got.Words[0].Text != "夜市" || got.Words[0].Summary == "" {
 		t.Errorf("words = %+v, want the textbook's 夜市 first", got.Words)
 	}
 }
 
 func TestALongTextOffersTheWordsItRepeatsMost(t *testing.T) {
 	h, store := newTestHandlerWithStore(t)
-	page := func(id string) japanese.ReadingView {
-		return decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=own&id="+id, nil)).Data
+	page := func(id string) passage.View {
+		return decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=own&id="+id, nil)).Data
 	}
-	counts := func(v japanese.ReadingView) map[string]int {
+	counts := func(v passage.View) map[string]int {
 		out := map[string]int{}
 		for _, w := range v.Frequent {
-			out[w.Kanji] = w.Count
+			out[w.Text] = w.Count
 		}
 		return out
 	}
@@ -171,7 +172,7 @@ func TestALongTextOffersTheWordsItRepeatsMost(t *testing.T) {
 		}
 	}
 
-	next := decodeEnvelope[japanese.KnownWordsView](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next",
+	next := decodeEnvelope[passage.KnownWords](t, serve(t, pageHandler(t, h, "POST reading/learn-next"), "/ui/api/reading/learn-next",
 		url.Values{"source": {"own"}, "id": {id}, "mark": {domain.MarkNext}, "words": {"frequent"}})).Data
 	if len(next.Next) != 4 || next.New == 0 {
 		t.Errorf("after learning the frequent ones next = %+v, want four queued and the word used once left alone", next)

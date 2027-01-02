@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/live"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -49,7 +49,7 @@ func TestHomeOffersDailyReading(t *testing.T) {
 	if day == nil || day.Article == "" {
 		t.Fatalf("missing plan: %+v", day)
 	}
-	data := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&shadow=daily", nil)).Data
+	data := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=n5&shadow=daily", nil)).Data
 	if data.Article == nil || data.Article.ID != day.Article || len(data.DailyShadow) != 3 {
 		t.Fatalf("unexpected daily queue: %v", data.DailyShadow)
 	}

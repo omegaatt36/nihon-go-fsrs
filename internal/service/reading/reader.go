@@ -19,6 +19,7 @@ import (
 	"github.com/ikawaha/kagome-dict/ipa"
 	"github.com/ikawaha/kagome/v2/tokenizer"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
@@ -26,49 +27,17 @@ const maxFeedBytes = 2 << 20
 
 var ErrSource = errors.New("unknown reading source")
 
-type Source struct {
-	ID       string
-	Name     string
-	URL      string
-	FeedURL  string
-	License  string
-	Notice   string
-	AutoRuby bool
-	Graded   bool
-}
+type (
+	Source  = passage.Source
+	Article = passage.Article
+	Feed    = passage.Feed
+)
 
 func DefaultSources() []Source {
 	return []Source{
 		{ID: "n5", Name: "N5 分級短文", License: "nihon-go-fsrs 原創短文", Graded: true, Notice: "循序漸進的 N5 分級短文，從基礎句型開始，可以打開中文翻譯對照。"},
 		{ID: "globalvoices", Name: "Global Voices 日本語", URL: "https://jp.globalvoices.org/", FeedURL: "https://jp.globalvoices.org/feed/", License: "CC BY 3.0", AutoRuby: true, Notice: "原文保留；ふりがな由字典自動產生，人名、地名等讀音可能有誤。更新不固定，請留意文章日期。"},
 	}
-}
-
-type Article struct {
-	ID             string
-	Revision       string
-	Title          string
-	URL            string
-	Published      time.Time
-	Authors        []string
-	Categories     []string
-	CategoriesEN   []string `json:",omitempty"`
-	Sentences      [][]domain.RubySegment
-	Minutes        int
-	Lesson         int
-	Names          []string `json:"-"`
-	ByAI           bool     `json:",omitempty"`
-	SavedPct       *int     `json:",omitempty"`
-	Translations   []string
-	TranslationsEN []string `json:",omitempty"`
-}
-
-type Feed struct {
-	Source    Source
-	Articles  []Article
-	FetchedAt time.Time
-	Stale     bool
-	Warning   string
 }
 
 type cachedFeed struct {
@@ -248,7 +217,7 @@ func (r *Reader) parse(source Source, data []byte) ([]Article, error) {
 		articles = append(articles, Article{
 			ID: hex.EncodeToString(id[:12]), Revision: articleRevision(title, lines), Title: title, URL: u.String(),
 			Published: published, Authors: authors, Categories: item.Categories,
-			Sentences: lines, Minutes: Minutes(utf8.RuneCountInString(plainText(segments))),
+			Sentences: lines, Minutes: minutes(utf8.RuneCountInString(plainText(segments))),
 		})
 		seen[u.String()] = true
 	}
@@ -258,7 +227,9 @@ func (r *Reader) parse(source Source, data []byte) ([]Article, error) {
 	return articles, nil
 }
 
-func Minutes(runes int) int { return max(1, (runes+299)/300) }
+const RunesPerMinute = 300
+
+func minutes(runes int) int { return max(1, (runes+RunesPerMinute-1)/RunesPerMinute) }
 
 func articleRevision(title string, sentences [][]domain.RubySegment) string {
 	sum := sha256.New()

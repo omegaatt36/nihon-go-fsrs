@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
+	"github.com/omegaatt36/nihon-go-fsrs/core/passage"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/app/japanese"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 	"github.com/omegaatt36/nihon-go-fsrs/internal/service/reading"
 )
@@ -34,7 +34,7 @@ func TestShadowingFollowsTheTextbook(t *testing.T) {
 		t.Fatalf("day = %+v, want one textbook sentence to shadow", day)
 	}
 
-	view := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/reading?source=course&shadow=daily", nil)).Data
+	view := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/reading?source=course&shadow=daily", nil)).Data
 	a := view.Article
 	if a == nil || a.ID != day.Article || len(a.Sentences) != 1 || a.Translations[0] != "我是學生。" {
 		t.Fatalf("article = %+v, want lesson 1's sentence that has a clip", a)
@@ -85,7 +85,7 @@ func TestFinishedShadowingOpensTheListWithDueSentences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	course := decodeEnvelope[japanese.ReadingView](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=course", nil)).Data.Feed
+	course := decodeEnvelope[passage.View](t, serve(t, pageHandler(t, h, "GET reading"), "/ui/api/reading?source=course", nil)).Data.Feed
 	if len(course.Articles) == 0 {
 		t.Fatal("textbook has no sentence to shadow")
 	}
