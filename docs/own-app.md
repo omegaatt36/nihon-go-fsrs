@@ -107,35 +107,48 @@ These names are taken by the drills of this project: `kana`, `vocab`, `verb`,
 
 ## Start the server
 
-```go
-	web, err := webapp.NewServer(listen, webapp.Params{
-		AppName:     "Spanish",
-		Language:    spanish,
-		Scheduler:   practice.NewScheduler(store, drill.CoursePolicy()),
-		SessionRepo: store,
-		Allowlist:   webapp.NewAllowlist(fmt.Sprint(learnerID)),
-		LocalUserID: learnerID,
+The package `core/hosting` has the flags and the wiring of a server: its address and
+database, who may sign in, reminders and more. Your app picks the settings it wants,
+with an address and a database file of its own:
 
-		Drills:       []study.ItemKind{drill.KindLessonWord, drill.KindSentence},
-		ChoiceDrills: []drill.ChoiceDrill{questionWords},
+```go
+	var config hosting.Config
+	settings := append(config.Settings("127.0.0.1:7010", "spanish.db"), config.AdminSetting(), config.ReminderSetting())
+	if err := hosting.AddFlags(flag.CommandLine, settings); err != nil {
+		log.Fatal(err)
+	}
 ```
 
-- `store` is the SQLite file that `sqlite.Open` returns. The rest of the fields
-  in `main.go` give the same store to one feature each, such as courses or
-  corrections. Leave a field out and its feature is off.
-- `LocalUserID` signs in every visitor as you, without a password. Use it only
-  while the app listens on `127.0.0.1`, as this one does.
+`host` is what `config.Open` returns. It opens the database and knows who may sign in.
+Its `Params` are ready but for what makes the app yours:
+
+```go
+	params := host.Params()
+	params.AppName = "Spanish"
+	params.Language = spanish
+	params.Drills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence}
+	params.ChoiceDrills = []drill.ChoiceDrill{questionWords}
+	params.Mistakes = host.Store
+	return host.Run(ctx, params)
+```
+
+`Mistakes` turns on the mistakes notebook. Leave such a field out and its feature is off.
 
 Run it and open <http://127.0.0.1:7010/ui/>:
 
 ```sh
-go run .
+go run . -local-user-id=1
 ```
+
+`-local-user-id` signs in every visitor as that account, without a password. The app
+calls `config.KeepLocal`, so with this flag it only starts on an address of your own
+computer. `go run . -help` lists the other flags.
 
 ## Add a lesson
 
 A lesson is a JSON file like this one. Import it on the page **My Textbooks**, or
-put it in a folder and start the app with `go run . -courses <folder>`.
+put it in a folder and start the app with
+`go run . -local-user-id=1 -courses <folder>`.
 
 ```json
 {
@@ -179,10 +192,13 @@ older one may not open it afterwards.
 
 ## Going further
 
-- **AI features.** Create a client with `ai.New` and pass it as `Params.AI`. Each
-  learner has daily limits, which you set there. With a store in
+- **AI features.** Add `config.AISettings(ai.Explain, ai.RolePlay)` to the settings, with
+  the features you want. Each gets a flag for its daily limit, and `GEMINI_API_KEY` turns
+  them on. With a store in
   `Params.Mnemonics`, a lesson word the learner keeps missing gets a page where they can
   ask for a memory aid. The model is told its `Word`, `Reading` and `Meaning`.
+- **AI assistants.** Add `config.AgentSettings()` to let learners
+  [connect an assistant](agents.md) that reads their progress.
 - **Scenes of your own for role-play and voice chat.** `Params.LanguageParts`
   returns them in `Parts.Scenes`, each with a title and a goal in every learner
   language. Without them, the app offers the built-in everyday scenes, and you can add
@@ -192,7 +208,22 @@ older one may not open it afterwards.
   answers. The package `core/webpart` describes each part, and
   `internal/app/japanese` is the largest example. A new kind of view also needs a
   change to the interface in `frontend/`.
-- **More learners, on a server.** Replace `LocalUserID` with sign-in codes
-  (`core/otp`) or an outside account such as Google (`webapp.NewExternalSignIn`),
-  and put the app behind HTTPS. [`cmd/english-web`](../cmd/english-web) does this,
-  with flags you can copy. [Security](security.md) says what is left to you.
+
+## Put it on a server
+
+Leave out `-local-user-id`, and set the rest with flags or environment variables. The
+names are those of the Japanese app, in [Configuration](configuration.md):
+
+```sh
+ALLOWED_USER_IDS=1 ADMIN_USER_ID=1 PUBLIC_URL=https://spanish.example.com TRUST_FORWARDED_FOR=true ./spanish
+```
+
+Put it behind a reverse proxy with HTTPS. Then run `./spanish sign-in-code` next to it
+with the same variables, and enter the code on the sign-in page. `OIDC_CLIENT_ID` and
+`OIDC_CLIENT_SECRET` add sign-in with Google, and `REMINDER_ENABLED=true` a daily reminder
+in the browser. Without `ALLOWED_USER_IDS`, anyone who reaches the app gets in as a guest.
+[Self-hosting](self-hosting.md) describes each step for the Japanese app, and
+[Security](security.md) says what is left to you.
+
+If your app reads its flags with another package, take them from the `hosting.Setting`
+values instead of calling `hosting.AddFlags`.

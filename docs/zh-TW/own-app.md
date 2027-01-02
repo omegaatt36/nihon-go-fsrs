@@ -78,31 +78,41 @@ var questionWords = drill.ChoiceDrill{
 
 ## 啟動伺服器
 
-```go
-	web, err := webapp.NewServer(listen, webapp.Params{
-		AppName:     "Spanish",
-		Language:    spanish,
-		Scheduler:   practice.NewScheduler(store, drill.CoursePolicy()),
-		SessionRepo: store,
-		Allowlist:   webapp.NewAllowlist(fmt.Sprint(learnerID)),
-		LocalUserID: learnerID,
+`core/hosting` 套件準備好了伺服器的參數和啟動步驟：網址、資料庫、誰可以登入、提醒等等。你的 app 挑出要用的設定，再給自己的網址和資料庫檔名：
 
-		Drills:       []study.ItemKind{drill.KindLessonWord, drill.KindSentence},
-		ChoiceDrills: []drill.ChoiceDrill{questionWords},
+```go
+	var config hosting.Config
+	settings := append(config.Settings("127.0.0.1:7010", "spanish.db"), config.AdminSetting(), config.ReminderSetting())
+	if err := hosting.AddFlags(flag.CommandLine, settings); err != nil {
+		log.Fatal(err)
+	}
 ```
 
-- `store` 是 `sqlite.Open` 傳回的 SQLite 檔案。`main.go` 裡其餘的欄位，是把同一個 `store` 分別交給一項功能，例如課本或修正。不填的欄位，對應的功能就會關閉。
-- `LocalUserID` 會讓每個打開 app 的人都直接用你的帳號登入，不需要密碼。只有在 app 只接受 `127.0.0.1` 的連線時才能這樣用，這個範例就是如此。
+`host` 是 `config.Open` 傳回的，它會打開資料庫，也知道誰可以登入。`Params` 已經填好大部分欄位，只差讓這個 app 屬於你的部分：
+
+```go
+	params := host.Params()
+	params.AppName = "Spanish"
+	params.Language = spanish
+	params.Drills = []study.ItemKind{drill.KindLessonWord, drill.KindSentence}
+	params.ChoiceDrills = []drill.ChoiceDrill{questionWords}
+	params.Mistakes = host.Store
+	return host.Run(ctx, params)
+```
+
+`Mistakes` 會打開錯題本。這類欄位不填，對應的功能就會關閉。
 
 執行之後，打開 <http://127.0.0.1:7010/ui/>：
 
 ```sh
-go run .
+go run . -local-user-id=1
 ```
+
+`-local-user-id` 會讓每個打開 app 的人都直接用那個帳號登入，不需要密碼。app 會呼叫 `config.KeepLocal`，所以用了這個參數，就只能在自己電腦的位址上啟動。其他參數可以用 `go run . -help` 查看。
 
 ## 加入一課
 
-一課就是一個像這樣的 JSON 檔。你可以在**我的課本**頁面匯入，或把檔案放進一個資料夾，再用 `go run . -courses <資料夾>` 啟動 app。
+一課就是一個像這樣的 JSON 檔。你可以在**我的課本**頁面匯入，或把檔案放進一個資料夾，再用 `go run . -local-user-id=1 -courses <資料夾>` 啟動 app。
 
 ```json
 {
@@ -137,7 +147,19 @@ go run .
 
 ## 更進一步
 
-- **AI 功能**：用 `ai.New` 建立用戶端，再放進 `Params.AI`。每位學習者每天的用量上限也在那裡設定。在 `Params.Mnemonics` 傳入儲存的地方，學習者常錯的課本單字就會有自己的頁面，可以請 AI 寫記憶法；模型會收到 `Word`、`Reading` 和 `Meaning`。
+- **AI 功能**：在設定裡加上 `config.AISettings(ai.Explain, ai.RolePlay)`，列出你要的功能。每項功能都會有一個每日上限的參數，設定 `GEMINI_API_KEY` 就會啟用。在 `Params.Mnemonics` 傳入儲存的地方，學習者常錯的課本單字就會有自己的頁面，可以請 AI 寫記憶法；模型會收到 `Word`、`Reading` 和 `Meaning`。
+- **AI 助理**：加上 `config.AgentSettings()`，學習者就能[連接 AI 助理](agents.md)來讀取自己的進度。
 - **自己的情境對話場景**：`Params.LanguageParts` 可以在 `Parts.Scenes` 傳回情境對話和語音對話的場景，每個場景都要有各個學習者語言的標題和目標。沒有傳回時，app 會提供內建的日常場景。用 `roleplay.Scenarios()` 可以把內建場景加進你的清單。
 - **自己的練習和頁面**：`Params.LanguageParts` 可以傳回自己出題的練習、更多頁面、字典、錄音，以及口說答案的比對規則。每個部分的說明寫在 `core/webpart` 套件裡，最完整的例子是 `internal/app/japanese`。如果要新的畫面，還得修改 `frontend/` 裡的介面。
-- **放到伺服器給更多人用**：把 `LocalUserID` 換成登入碼（`core/otp`）或 Google 之類的外部帳號（`webapp.NewExternalSignIn`），並讓 app 走 HTTPS。[`cmd/english-web`](../../cmd/english-web) 就是這樣做的，裡面的參數可以直接參考。哪些安全措施要自己處理，寫在[安全性](security.md)。
+
+## 放到伺服器上
+
+拿掉 `-local-user-id`，其他設定用參數或環境變數指定。名稱和日文 app 相同，都列在[設定](configuration.md)裡：
+
+```sh
+ALLOWED_USER_IDS=1 ADMIN_USER_ID=1 PUBLIC_URL=https://spanish.example.com TRUST_FORWARDED_FOR=true ./spanish
+```
+
+前面要有一個提供 HTTPS 的反向代理。接著在同一台機器上，用相同的環境變數執行 `./spanish sign-in-code`，再到登入頁輸入那組代碼。設定 `OIDC_CLIENT_ID` 和 `OIDC_CLIENT_SECRET` 就能用 Google 登入，設定 `REMINDER_ENABLED=true` 則會有瀏覽器的每日提醒。沒有設定 `ALLOWED_USER_IDS` 時，任何連得到這個 app 的人都能以訪客身分進來。每個步驟的細節可以參考日文 app 的[自架](self-hosting.md)，哪些安全措施要自己處理，寫在[安全](security.md)。
+
+如果你的 app 用別的套件讀取參數，就不要呼叫 `hosting.AddFlags`，直接從 `hosting.Setting` 的內容建立參數。
