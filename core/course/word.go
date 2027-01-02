@@ -6,8 +6,16 @@ type Word struct {
 	Text    string
 	Reading string
 	Meaning string
+	POS     string
 	Course  int64
 	Lesson  int
+}
+
+// WordForm is one way a sentence may write a word, such as "sent" for "send". Name tells the
+// forms apart, such as "past", and is empty for the word as the course writes it.
+type WordForm struct {
+	Text string
+	Name string
 }
 
 func (w Word) ItemKey() string {
@@ -34,7 +42,7 @@ func (c Course) Words(through int, only bool) []Word {
 				continue
 			}
 			seen[key] = true
-			out = append(out, Word{Text: key, Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning), Course: c.ID, Lesson: l.Number})
+			out = append(out, Word{Text: key, Reading: strings.TrimSpace(e.Reading), Meaning: strings.TrimSpace(e.Meaning), POS: strings.TrimSpace(e.POS), Course: c.ID, Lesson: l.Number})
 		}
 	}
 	return out
