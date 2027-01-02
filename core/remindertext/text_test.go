@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/learner"
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 func TestTextsAreComplete(t *testing.T) {
@@ -54,14 +54,14 @@ func TestReminderUsesLearnerLanguage(t *testing.T) {
 		defaultLocale string
 		want          string
 	}{
-		{"chosen in settings", `{"locale":"zh-TW"}`, "en", domain.LocaleZhTW},
-		{"automatic uses the default", `{"locale":""}`, "zh-TW", domain.LocaleZhTW},
-		{"no preferences and no default", "", "", domain.LocaleEN},
+		{"chosen in settings", `{"locale":"zh-TW"}`, "en", language.LocaleZhTW},
+		{"automatic uses the default", `{"locale":""}`, "zh-TW", language.LocaleZhTW},
+		{"no preferences and no default", "", "", language.LocaleEN},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := Writer{Preferences: tt.prefs, DefaultLocale: tt.defaultLocale}
-			got, _ := w.WriteReminder(t.Context(), 1, map[study.ItemKind]int{domain.ItemKana: 3}, now)
+			got, _ := w.WriteReminder(t.Context(), 1, map[study.ItemKind]int{"kana": 3}, now)
 			want := reminder.Message{Text: reminderMessage(texts[tt.want], 3, 0, study.WeekStreak{}, now), Button: texts[tt.want].OpenButton, Due: 3}
 			if got != want {
 				t.Errorf("reminder = %+v, want %+v", got, want)

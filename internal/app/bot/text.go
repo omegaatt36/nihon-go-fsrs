@@ -3,7 +3,7 @@ package telegrambot
 import (
 	"gopkg.in/telebot.v4"
 
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 )
 
 type botText struct {
@@ -21,7 +21,7 @@ type botText struct {
 }
 
 var botTexts = map[string]botText{
-	domain.LocaleEN: {
+	language.LocaleEN: {
 		OpenButton:  "Start practice 🎌",
 		Welcome:     "Hi! Practice Japanese kana, vocabulary and grammar here. Tap the button below to start.",
 		TapButton:   "Tap the button below to start practicing.",
@@ -33,7 +33,7 @@ var botTexts = map[string]botText{
 		CmdStart:    "Open the practice app",
 		CmdOTP:      "Get a browser sign-in code",
 	},
-	domain.LocaleZhTW: {
+	language.LocaleZhTW: {
 		OpenButton:  "開始練習 🎌",
 		Welcome:     "你好！這裡可以練習日語五十音、單字與文法，按下方按鈕開始吧。",
 		TapButton:   "按下方按鈕開始練習。",
@@ -49,13 +49,13 @@ var botTexts = map[string]botText{
 }
 
 func textFor(tag, fallback string) botText {
-	if locale, ok := domain.ResolveLocale(tag); ok {
+	if locale, ok := language.ResolveLocale(tag); ok {
 		return botTexts[locale]
 	}
-	if locale, ok := domain.ResolveLocale(fallback); ok {
+	if locale, ok := language.ResolveLocale(fallback); ok {
 		return botTexts[locale]
 	}
-	return botTexts[domain.LocaleEN]
+	return botTexts[language.LocaleEN]
 }
 
 func senderText(c telebot.Context, fallback string) botText {

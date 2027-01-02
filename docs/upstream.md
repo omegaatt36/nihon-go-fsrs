@@ -42,7 +42,8 @@ language and the web app need from each other), `core/observability` (metrics),
 `core/access` (who may use the server, and requests to join), `core/ai` (Gemini
 requests and their limits), `core/live` (transcripts and reviews of voice
 conversations), `core/otp` (sign-in codes), `core/oidc` (sign-in with an OpenID
-Connect provider), `core/reminder` (the daily reminder), `core/push` and
+Connect provider), `core/reminder` (the daily reminder), `core/remindertext`
+(what it says), `core/push` and
 `core/webpush` (browser notifications), `core/publicnet` (requests to public
 addresses only), `core/ratelimit` (request limits) and `core/coordinator`
 (server lifecycle).

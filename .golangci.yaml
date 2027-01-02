@@ -37,13 +37,6 @@ linters:
           deny:
             - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service
               desc: the domain is the innermost layer
-        remindertext:
-          files:
-            - "**/internal/service/remindertext/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/omegaatt36/nihon-go-fsrs/internal/service/jpquiz
-              desc: what every study app uses knows no Japanese quiz
         japanese:
           files:
             - "**/internal/app/japanese/**"

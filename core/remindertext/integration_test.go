@@ -10,7 +10,6 @@ import (
 	"github.com/omegaatt36/nihon-go-fsrs/core/reminder"
 	"github.com/omegaatt36/nihon-go-fsrs/core/sqlite"
 	"github.com/omegaatt36/nihon-go-fsrs/core/study"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type dueStub map[int64]map[study.ItemKind]int
@@ -37,9 +36,9 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 	}
 	due := now.Add(-time.Hour)
 	for _, p := range []study.Progress{
-		{UserID: 1, ItemKind: domain.ItemKana, ItemKey: "あ", DueAt: due, LastSeen: due},
-		{UserID: 1, ItemKind: domain.ItemVocab, ItemKey: "水\tみず", DueAt: due, LastSeen: due},
-		{UserID: 2, ItemKind: domain.ItemKana, ItemKey: "い", DueAt: now.Add(24 * time.Hour), LastSeen: due},
+		{UserID: 1, ItemKind: "kana", ItemKey: "あ", DueAt: due, LastSeen: due},
+		{UserID: 1, ItemKind: "vocab", ItemKey: "水\tみず", DueAt: due, LastSeen: due},
+		{UserID: 2, ItemKind: "kana", ItemKey: "い", DueAt: now.Add(24 * time.Hour), LastSeen: due},
 	} {
 		if err := store1.Upsert(ctx, p); err != nil {
 			t.Fatalf("seed progress %+v: %v", p, err)
@@ -50,7 +49,7 @@ func TestRunOnceRealStoreSkipsSentAfterRestart(t *testing.T) {
 		t.Fatalf("seed user 1 reminder settings: %v", err)
 	}
 
-	dues := dueStub{1: {domain.ItemKana: 1, domain.ItemVocab: 1}}
+	dues := dueStub{1: {"kana": 1, "vocab": 1}}
 	first := senderFake{}
 	deps1 := reminder.Deps{
 		Users:    store1,

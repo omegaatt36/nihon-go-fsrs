@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/telebot.v4"
 
+	"github.com/omegaatt36/nihon-go-fsrs/core/language"
 	"github.com/omegaatt36/nihon-go-fsrs/core/otp"
-	"github.com/omegaatt36/nihon-go-fsrs/internal/domain"
 )
 
 type sentMessage struct {
@@ -49,7 +49,7 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newFakeMessenger()
-	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[domain.LocaleEN]); err != nil {
+	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[language.LocaleEN]); err != nil {
 		t.Fatalf("sendLoginCode: %v", err)
 	}
 	if len(m.sent) != 1 || !strings.Contains(m.sent[0].text, code) {
@@ -73,8 +73,8 @@ func TestSendLoginCodeMasksTheMessageOnceUsed(t *testing.T) {
 		if strings.Contains(got, code) {
 			t.Errorf("edited text still contains the code: %q", got)
 		}
-		if !strings.HasSuffix(got, botTexts[domain.LocaleEN].LoginUsed) {
-			t.Errorf("edited text = %q, want %q", got, botTexts[domain.LocaleEN].LoginUsed)
+		if !strings.HasSuffix(got, botTexts[language.LocaleEN].LoginUsed) {
+			t.Errorf("edited text = %q, want %q", got, botTexts[language.LocaleEN].LoginUsed)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("message was not edited after the code was used")
@@ -86,7 +86,7 @@ func TestSendLoginCodeSendFailureWatchesNothing(t *testing.T) {
 	code, _ := store.Issue(t.Context(), 42)
 	m := newFakeMessenger()
 	m.sendErr = errors.New("telegram down")
-	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[domain.LocaleEN]); err == nil {
+	if err := sendLoginCode(m, &telebot.Chat{ID: 42}, store, code, botTexts[language.LocaleEN]); err == nil {
 		t.Fatal("send error swallowed")
 	}
 	if _, ok, _ := store.Consume(t.Context(), code); !ok {
