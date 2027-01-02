@@ -115,6 +115,21 @@ other word, or a phrase such as *carry out*, comes from a dictionary built into 
 app, and no text leaves the server for it. Words such as *the* and *of*, and names, are
 left out.
 
+To practise a word, choose it under the sentence:
+
+- A word of a course only moves ahead of the other new words.
+- Any other word is saved with its meaning, up to 60 characters. The form starts with the
+  dictionary's, and the learner can change it to what fits the sentence.
+
+Chosen words come before the lesson's new words in the daily plan and the lesson word
+drill, within the daily limit, and come back through the review queue. **My words** on the
+reading page lists the saved ones, up to 1,000, to change or remove. Removing one stops its
+questions and keeps its history.
+
+Saved words are stored as one more course of the learner, titled `我的生字 (My words)`, which the
+textbook pages leave out. An app without this feature, such as v0.2.2, shows it as a
+textbook instead, so going back to it loses nothing.
+
 The dictionary is open data, in `cmd/english-web/dictionary`:
 
 - The Chinese comes from the [Chinese Open Wordnet](https://github.com/bond-lab/cow) 1.1,
@@ -198,7 +213,6 @@ files, `cow-1.1.xml` and `cmudict.dict`; `-h` lists the paths it needs.
 - Pronunciation scoring, which works on Japanese speech, so it stays off.
 - Graded texts, news and a word list outside courses. The Japanese app brings its own
   pages for these.
-- Studying a word found in a text. Only the words of a course are asked.
 - Telegram, data packs and audio.
 
 ## Flags
