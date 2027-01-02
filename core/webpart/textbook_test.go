@@ -12,8 +12,11 @@ func TestTextbookWithDefaultsNeedsNothingFromTheLanguage(t *testing.T) {
 	if len(c.Lessons) != 1 || len(c.Lessons[0].Entries) != 1 || c.Lessons[0].Entries[0].ItemKey != "" {
 		t.Fatalf("course = %+v, want its one word unmatched", c)
 	}
-	if notes := book.Notes(c, 1); len(notes) != 0 {
-		t.Errorf("notes = %+v, want none", notes)
+	if points := append(book.Grammar.Points(c, 1, true), book.Grammar.BuiltIn("")...); len(points) != 0 {
+		t.Errorf("grammar = %+v, want none", points)
+	}
+	if title, _, ok := book.Grammar.Title("ship"); ok {
+		t.Errorf("grammar title = %q, want none", title)
 	}
 	if audio := book.WordAudio(c.Lessons[0].Entries[0]); audio != (WordAudio{}) {
 		t.Errorf("word audio = %+v, want none", audio)
@@ -30,5 +33,8 @@ func TestTextbookWithDefaultsKeepsWhatTheLanguageBrings(t *testing.T) {
 	book := Textbook{LineAudio: func(string) string { return "ship.mp3" }}.WithDefaults()
 	if got := book.LineAudio("ship"); got != "ship.mp3" {
 		t.Errorf("line audio = %q, want the language's", got)
+	}
+	if got := book.Grammar.Audio("point", "ship"); got != "ship.mp3" {
+		t.Errorf("grammar audio = %q, want the recording of the line", got)
 	}
 }

@@ -15,17 +15,22 @@ func textbook(catalog *domain.Catalog) webpart.Textbook {
 			audio, demoAudio, demoText := catalog.CourseEntryAudio(e)
 			return webpart.WordAudio{Audio: audio, PitchDemoAudio: demoAudio, PitchDemoText: demoText}
 		},
-		Notes: func(c course.Course, lesson int) []webpart.GrammarNote {
-			var notes []webpart.GrammarNote
-			for _, g := range catalog.CourseGrammar(c, lesson, true) {
-				n := webpart.GrammarNote{Key: g.ItemKey(), Title: g.Point.Title, Pattern: g.Point.Pattern, Note: g.Point.Note}
-				for _, e := range g.Examples {
-					n.Examples = append(n.Examples, webpart.NoteExample{Target: e.Target, Meaning: e.Meaning, Audio: catalog.GrammarAudio(g.Point.Key, e.Target)})
-				}
-				notes = append(notes, n)
-			}
-			return notes
+		Grammar: webpart.Grammar{
+			Points:  catalog.CourseGrammar,
+			BuiltIn: catalog.OpenGrammarDrill,
+			Title:   grammarTitle(catalog),
+			Audio:   catalog.GrammarAudio,
 		},
+	}
+}
+
+func grammarTitle(catalog *domain.Catalog) func(key string) (string, int, bool) {
+	return func(key string) (string, int, bool) {
+		if p, ok := catalog.Grammar.PointByKey(key); ok {
+			return p.Title, p.Lesson, true
+		}
+		title, ok := catalog.OpenGrammar.Title(key, "")
+		return title, 0, ok
 	}
 }
 
